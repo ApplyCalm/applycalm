@@ -2,7 +2,7 @@
 
 ## Now
 
-Phase 1 has started (owner, 2026-12-01). Three Phase 0 items wait for the owner (Next 1); the others are answered in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices are in the specs, `approved-dependencies.txt` and DESIGN.md; the measured pass fails on a picture unlike those in `docs/design/approved/`. Claude Code here lacks `pstack:unslop`; an agent in it follows `.agents/skills/pstack-unslop/SKILL.md`.
+Phase 1 has started (owner, 2026-12-01). Three Phase 0 items wait for the owner (Next 1); the others are answered in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices are in the specs, `approved-dependencies.txt` and DESIGN.md; the measured pass fails on a picture unlike those in `docs/design/approved/`. Claude Code here lacks `pstack:unslop` and follows `.agents/skills/pstack-unslop/SKILL.md`.
 
 What `main` holds is in `docs/log/`.
 
@@ -253,7 +253,7 @@ Each waits for the owner. An answered one is in [owner-answers](./docs/log/owner
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67 and 69 to 78 are answered.
+Questions 1, 2, 4 to 67, 69 to 78 and 90 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
 

@@ -76,6 +76,7 @@ const PAGES = {
   "person-fields": { action: "/applications" },
   "person-fields-frame": {},
   "odd-fields": { action: "/applications" },
+  "odd-sources": { action: "/applications" },
   "person-values": { action: "/applications" },
   "person-values-kept": { action: "/applications" },
   "person-values-xml": { action: "/applications", xml: true },

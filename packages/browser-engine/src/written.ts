@@ -26,13 +26,8 @@ const FROM_CONTENT = new Set([
   "treeitem",
 ]);
 
-/** The tags the walk on the page reads by name, each with what it reads of them. */
+/** The tags and attributes the walk on the page reads by name, each with what it reads of them. */
 const TAGS = {
-  // Where an id names an element, by the name of the root's node.
-  scopes: [
-    ["#DOCUMENT", "Document"],
-    ["#DOCUMENT-FRAGMENT", "DocumentFragment"],
-  ],
   // The elements a label names, by their name in HTML's namespace, which alone gives an element
   // its kind, each with the kind whose prototype holds its labels.
   labelled: [
@@ -40,163 +35,375 @@ const TAGS = {
     ["select", "HTMLSelectElement"],
     ["textarea", "HTMLTextAreaElement"],
     ["button", "HTMLButtonElement"],
+    ["output", "HTMLOutputElement"],
+    ["meter", "HTMLMeterElement"],
+    ["progress", "HTMLProgressElement"],
   ],
-  // The elements a first child of a tag names.
+  // The elements a first child of a tag names: a fieldset's legend, a table's caption, a figure's
+  // caption and a drawing's title.
   captioned: [
     ["FIELDSET", "legend"],
     ["TABLE", "caption"],
+    ["FIGURE", "figcaption"],
+    ["SVG", "title"],
   ],
+  // The attributes Playwright may take an element's name from.
+  said: ["aria-label", "title", "alt", "label", "summary", "placeholder", "xlink:title"],
+  // The attributes Playwright may take a value inside another element's name from. A field's own
+  // value is its answer, which a page may copy into its value attribute, so the field's is not read.
+  valued: ["aria-valuetext", "aria-valuenow", "value"],
+  // The elements Playwright takes no words from.
+  ignored: ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"],
 } as const;
 
-/** What the walk on the page is told: whether a node is named by its text, and the tags. */
+type Tags = typeof TAGS;
+
+/** What the walk on the page is told: whether the field is named by what it holds, and the tags. */
 interface Asked {
   readonly ownText: boolean;
-  readonly tags: typeof TAGS;
+  readonly tags: Tags;
 }
+
+/**
+ * What the steps of the walk on the page share. Each step runs in the page, so it calls nothing
+ * outside, and reads at most 100,000 nodes and characters, past which the words are unread.
+ */
+interface Kit {
+  /** Calls a method or getter of a kind of node as its prototype holds it. */
+  readonly call: (kind: string, name: string, on: unknown, ...args: unknown[]) => unknown;
+  /** The items of a list the page gave, each one read. */
+  readonly listOf: (list: unknown) => unknown[];
+  /** Counts `reads` against the reads the walk makes at most. */
+  readonly charge: (reads: number) => void;
+  /** Keeps `words` when the page gave a string, each character one read. */
+  readonly keep: (words: unknown) => void;
+  /** The elements an attribute of `element` names by their ids. */
+  readonly idRefs: (element: unknown, name: string) => unknown[];
+  /** The elements whose words name `element` in place of its own. */
+  readonly labelledBy: (element: unknown) => unknown[];
+  readonly state: { unread: boolean; budget: number; readonly texts: string[] };
+}
+
+/** A node whose words name the field or a group around it, and whether it is the field's label. */
+type Root = readonly [node: unknown, label: boolean];
+
+/** Where a step of the walk stands: the node it reads from, and the field. */
+interface Place {
+  readonly root: unknown;
+  readonly label: boolean;
+  readonly field: unknown;
+  readonly roots: Root[];
+}
+
+/** What a node gives the words of the node they are read from, in order: words and nodes. */
+type Step = (node: unknown, place: Place) => unknown[];
+
+/** What stands for an element of `kind` inside a name: its words, or the nodes it shows. */
+type Inner = (node: unknown, kind: string, place: Place) => unknown[];
+
+/** The words a CSS `content` gives an element or a pseudo-element, and whether it is a block. */
+type Css = (
+  element: unknown,
+  pseudo: string | null,
+) => { readonly words: string; readonly block: boolean };
 
 const readTexts = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
-/** What names a node on its page: the words of attributes, and the nodes whose text names it. */
-interface Naming {
-  readonly said: readonly string[];
-  readonly roots: readonly unknown[];
-}
-
-/**
- * What names `node` and each group around it: its own text when asked, a <select>'s options, and
- * for it and each element around it, through a slot and out of a shadow root, its aria-label,
- * title, alt and label, the nodes its aria-labelledby names, its labels, and a fieldset's legend
- * or a table's caption. Nothing when the page hid a method or the walk does not end. It runs in
- * the page, so it calls nothing outside.
- */
-function namingOnPage(node: unknown, { ownText, tags }: Asked): Naming | undefined {
-  let unread = false;
+/** The methods every step of the walk shares, with its count of reads. */
+function kitOnPage(): Kit {
+  const texts: string[] = [];
+  const state = { unread: false, budget: 100_000, texts };
   // A form's field named as a property hides the form's own, so each is read from the prototype.
-  const method = (kind: string, name: string, needed = true) => {
+  const find = (kind: string, name: string, needed = true): unknown => {
     const made: unknown = Reflect.get(globalThis, kind);
     const shape: unknown = typeof made === "function" ? Reflect.get(made, "prototype") : undefined;
     const own =
       typeof shape === "object" && shape !== null
         ? Reflect.getOwnPropertyDescriptor(shape, name)
         : undefined;
-    const found: unknown = own?.get ?? own?.value;
-    unread ||= needed && typeof found !== "function";
-    return (on: unknown, ...args: unknown[]): unknown =>
-      typeof found === "function" ? Reflect.apply(found, on, args) : undefined;
+    const method: unknown = own?.get ?? own?.value;
+    state.unread ||= needed && typeof method !== "function";
+    return method;
+  };
+  const apply = (method: unknown, on: unknown, args: unknown[]): unknown => {
+    if (typeof method !== "function" || on === null || on === undefined) return undefined;
+    try {
+      return Reflect.apply(method, on, args);
+    } catch {
+      // A node that is not of the method's kind is one the walk cannot read, so it reads none.
+      state.unread = true;
+      return undefined;
+    }
+  };
+  const call = (kind: string, name: string, on: unknown, ...args: unknown[]): unknown =>
+    apply(find(kind, name), on, args);
+  const charge = (reads: number): void => {
+    state.budget -= reads;
+    state.unread ||= !(state.budget >= 0);
   };
   // A list with no length the page gave is unread, and so is one longer than the walk reads.
   const listOf = (list: unknown): unknown[] => {
     if (typeof list !== "object" || list === null) return [];
     const length: unknown = Reflect.get(list, "length");
-    unread ||= typeof length !== "number" || length > 100_000;
-    const count = typeof length === "number" && length <= 100_000 ? length : 0;
-    return Array.from({ length: count }, (_, index): unknown => Reflect.get(list, index));
+    const fits = typeof length === "number" && Number.isInteger(length) && length >= 0;
+    charge(fits ? length : Infinity);
+    if (!fits || state.unread) return [];
+    return Array.from({ length }, (_, at): unknown => Reflect.get(list, at));
   };
-  const [attribute, tagOf, rootOf, host, slot, parent, query, localOf, spaceOf, reflected] = [
-    method("Element", "getAttribute"),
-    method("Node", "nodeName"),
-    method("Node", "getRootNode"),
-    method("ShadowRoot", "host"),
-    method("Element", "assignedSlot"),
-    method("Node", "parentElement"),
-    method("Element", "querySelector"),
-    method("Element", "localName"),
-    method("Element", "namespaceURI"),
-    method("Element", "ariaLabelledByElements", false),
+  const keep = (words: unknown): void => {
+    if (typeof words !== "string") return;
+    charge(words.length);
+    if (words !== "") texts.push(words);
+  };
+  // Ids split as Playwright's name splits them and as its read's tree does, in the element's root.
+  const idRefs = (element: unknown, name: string): unknown[] => {
+    const ids = call("Element", "getAttribute", element, name);
+    if (typeof ids !== "string") return [];
+    charge(ids.length);
+    const root = call("Node", "getRootNode", element);
+    const type = call("Node", "nodeType", root);
+    const kind = type === 9 ? "Document" : type === 11 ? "DocumentFragment" : undefined;
+    if (state.unread || kind === undefined) return [];
+    const each = new Set([...ids.split(/[\t\n\f\r ]+/), ...ids.split(/\s+/)]);
+    return [...each].filter((id) => id !== "").map((id) => call(kind, "getElementById", root, id));
+  };
+  const labelledBy = (element: unknown): unknown[] => [
+    ...listOf(apply(find("Element", "ariaLabelledByElements", false), element, [])),
+    ...idRefs(element, "aria-labelledby"),
   ];
-  const tag = (of: unknown) => String(tagOf(of)).toUpperCase();
-  // A tag may read "INPUT" on an element of no input's kind, whose labels the page cannot give.
-  const html = (of: unknown) => (spaceOf(of) === "http://www.w3.org/1999/xhtml" ? localOf(of) : "");
-  const [scopes, labelled, captioned] = [tags.scopes, tags.labelled, tags.captioned].map(
-    (pairs) => new Map<string, string>(pairs),
-  );
-  const said: unknown[] = [];
-  const roots: unknown[] = ownText ? [node] : [];
-  if (html(node) === "select") roots.push(...listOf(method("HTMLSelectElement", "options")(node)));
-  for (let at: unknown = node, steps = 0; at !== null && at !== undefined; steps += 1) {
-    if (steps > 1000 || unread) return undefined;
-    said.push(...["aria-label", "title", "alt", "label"].map((name) => attribute(at, name)));
-    const root = rootOf(at);
-    const scope = scopes?.get(tag(root));
-    const byId = scope === undefined ? () => null : method(scope, "getElementById");
-    const ids: unknown = attribute(at, "aria-labelledby");
-    const named = typeof ids === "string" ? ids.split(/\s+/).filter((id) => id !== "") : [];
-    roots.push(...named.map((id) => byId(root, id)), ...listOf(reflected(at)));
-    const kind = labelled?.get(String(html(at)));
-    if (kind !== undefined) roots.push(...listOf(method(kind, "labels")(at)));
-    const first = captioned?.get(tag(at));
-    roots.push(first === undefined ? null : query(at, `:scope > ${first}`));
-    const whole = rootOf(at, { composed: true });
-    at = slot(at) ?? parent(at) ?? (root === whole ? null : host(root));
-  }
-  const words = said.filter((each): each is string => typeof each === "string" && each !== "");
-  return unread ? undefined : { said: words, roots };
+  return { call, listOf, charge, keep, idRefs, labelledBy, state };
 }
 
 /**
- * The words of `naming`: each attribute's, and each root's text as one, with its elements'
- * aria-label, title, alt and label, its shadow roots', and no field's value. Nothing when the page
- * hid a method or the words pass 100,000 nodes and characters. It runs in the page, so it calls
- * nothing outside.
+ * The elements whose aria-owns names each id, which the read puts around the element of that id,
+ * in the document of `node` and in every shadow root the read opens.
  */
-function textsOnPage(naming: Naming | undefined): string[] | undefined {
-  if (naming === undefined) return undefined;
-  let unread = false;
-  const method = (kind: string, name: string) => {
-    const made: unknown = Reflect.get(globalThis, kind);
-    const shape: unknown = typeof made === "function" ? Reflect.get(made, "prototype") : undefined;
-    const own =
-      typeof shape === "object" && shape !== null
-        ? Reflect.getOwnPropertyDescriptor(shape, name)
+function ownersOnPage(node: unknown, kit: Kit): Map<string, unknown[]> {
+  const owners = new Map<string, unknown[]>();
+  const scopes: unknown[] = [kit.call("Node", "ownerDocument", node)];
+  for (const [at, scope] of scopes.entries()) {
+    const kind = at === 0 ? "Document" : "DocumentFragment";
+    for (const element of kit.listOf(kit.call(kind, "querySelectorAll", scope, "*"))) {
+      const shadow = kit.call("Element", "shadowRoot", element);
+      if (shadow !== null && shadow !== undefined) scopes.push(shadow);
+      const ids = kit.call("Element", "getAttribute", element, "aria-owns");
+      if (typeof ids !== "string") continue;
+      kit.charge(ids.length);
+      for (const id of ids.split(/\s+/)) owners.set(id, [...(owners.get(id) ?? []), element]);
+    }
+  }
+  return owners;
+}
+
+/**
+ * What names `node` and each group around it, through a slot, out of a shadow root and up to an
+ * element that owns it by aria-owns: each attribute Playwright reads, kept, and the nodes whose
+ * words name them: the field's text when asked, a list's options, the elements aria-labelledby
+ * names, labels, and a fieldset's legend, a table's caption, a figure's caption or a drawing's title.
+ */
+function namingOnPage(
+  node: unknown,
+  { kit, owners, asked }: { kit: Kit; owners: Map<string, unknown[]>; asked: Asked },
+): Root[] {
+  const { call, listOf, keep, charge, labelledBy, state } = kit;
+  // A tag may read "INPUT" on an element of no input's kind, whose labels the page cannot give.
+  const html = (of: unknown): string =>
+    call("Element", "namespaceURI", of) === "http://www.w3.org/1999/xhtml"
+      ? String(call("Element", "localName", of))
+      : "";
+  const labelled = new Map<string, string>(asked.tags.labelled);
+  const captioned = new Map<string, string>(asked.tags.captioned);
+  const roots: Root[] = asked.ownText || html(node) === "select" ? [[node, false]] : [];
+  const seen = new Set<unknown>();
+  const queue: unknown[] = [node];
+  for (const element of queue) {
+    if (state.unread) break;
+    if (element === null || element === undefined || seen.has(element)) continue;
+    seen.add(element);
+    charge(1);
+    for (const name of asked.tags.said) keep(call("Element", "getAttribute", element, name));
+    for (const target of labelledBy(element)) roots.push([target, false]);
+    const kind = labelled.get(html(element));
+    const labels = kind === undefined ? [] : listOf(call(kind, "labels", element));
+    for (const label of labels) roots.push([label, element === node]);
+    const first = captioned.get(String(call("Node", "nodeName", element)).toUpperCase());
+    if (first !== undefined)
+      roots.push([call("Element", "querySelector", element, `:scope > ${first}`), false]);
+    const root = call("Node", "getRootNode", element);
+    const whole = call("Node", "getRootNode", element, { composed: true });
+    const host = root === whole ? null : call("ShadowRoot", "host", root);
+    queue.push(
+      call("Element", "assignedSlot", element) ?? call("Node", "parentElement", element) ?? host,
+    );
+    const id = call("Element", "getAttribute", element, "id");
+    for (const owner of (typeof id === "string" && owners.get(id)) || []) queue.push(owner);
+  }
+  return roots.filter(([each]) => each !== null && each !== undefined);
+}
+
+/** The words of an element's CSS `content` and its pseudo-elements', as Playwright reads them. */
+function cssOnPage(_: unknown, kit: Kit): Css {
+  return (element, pseudo) => {
+    const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
+    const style =
+      typeof computed === "function"
+        ? Reflect.apply(computed, globalThis, [element, pseudo])
         : undefined;
-    const found: unknown = own?.get ?? own?.value;
-    unread ||= typeof found !== "function";
-    return (on: unknown, ...args: unknown[]): unknown =>
-      typeof found === "function" ? Reflect.apply(found, on, args) : undefined;
+    const value = (name: string): string =>
+      String(kit.call("CSSStyleDeclaration", "getPropertyValue", style, name));
+    const content = value("content");
+    kit.charge(content.length);
+    // A string, or attr() naming an attribute, each a part of what the content writes.
+    const parts = Array.from(
+      content.matchAll(/"((?:[^"\\]|\\[\S\s])*)"|attr\(\s*([^\s),]+)/g),
+      ([, quoted, named]) =>
+        quoted === undefined
+          ? kit.call("Element", "getAttribute", element, named ?? "")
+          : quoted.replaceAll(
+              /\\(?:([\dA-Fa-f]{1,6})[\t\n\f\r ]?|([\S\s]))/g,
+              (_all, hex: unknown, other: unknown) => {
+                if (typeof hex !== "string") return other === "\n" ? "" : String(other);
+                // A code point no text may hold reads as the replacement character.
+                const code = Number.parseInt(hex, 16);
+                const fits = code > 0 && code <= 0x10_ff_ff && (code < 0xd8_00 || code > 0xdf_ff);
+                return String.fromCodePoint(fits ? code : 0xff_fd);
+              },
+            ),
+    );
+    const words = parts.map((each) => (typeof each === "string" ? each : "")).join("");
+    kit.charge(words.length);
+    return { words, block: value("display") !== "inline" };
   };
-  // A list with no length the page gave is unread, and so is one longer than the walk reads.
-  const listOf = (list: unknown): unknown[] => {
-    if (typeof list !== "object" || list === null) return [];
-    const length: unknown = Reflect.get(list, "length");
-    unread ||= typeof length !== "number" || length > 100_000;
-    const count = typeof length === "number" && length <= 100_000 ? length : 0;
-    return Array.from({ length: count }, (_, index): unknown => Reflect.get(list, index));
+}
+
+/**
+ * What stands for an element inside a name, as Playwright reads it: its aria-label, an image's alt
+ * or a field's value, else through a slot the nodes it shows, or its children a slot does not
+ * show, a shadow root's and the elements it owns by aria-owns.
+ */
+function innerOnPage(_: unknown, kit: Kit): Inner {
+  const { call, listOf, idRefs } = kit;
+  const said = (node: unknown, name: string): string | undefined => {
+    const words = call("Element", "getAttribute", node, name);
+    return typeof words === "string" && words.trim() !== "" ? words : undefined;
   };
-  const [attribute, kindOf, tagOf, valueOf, childrenOf, shadowOf] = [
-    method("Element", "getAttribute"),
-    method("Node", "nodeType"),
-    method("Node", "nodeName"),
-    method("Node", "nodeValue"),
-    method("Node", "childNodes"),
-    method("Element", "shadowRoot"),
-  ];
-  // A field's value is the person's or the page's answer, and a script or a style holds no words.
-  const skipped = new Set(["INPUT", "SELECT", "TEXTAREA", "SCRIPT", "STYLE"]);
-  const texts = [...naming.said];
-  let budget = 100_000;
-  for (const root of naming.roots.filter((each) => each !== null && each !== undefined)) {
+  const slotOf = (child: unknown): unknown => {
+    const type = call("Node", "nodeType", child);
+    if (type === 1) return call("Element", "assignedSlot", child);
+    return type === 3 ? call("Text", "assignedSlot", child) : null;
+  };
+  return (node, kind, place) => {
+    const type = kind === "input" ? String(call("HTMLInputElement", "type", node)) : "";
+    const image = kind === "img" || kind === "area" || type === "image";
+    // The field's own value names it only when it is a button's; else it is the answer.
+    const whole = node === place.field && node === place.root;
+    const valued =
+      kind === "textarea" ||
+      (kind === "input" && !["file", "checkbox", "radio", "image"].includes(type));
+    const named = !whole || ["button", "submit", "reset"].includes(type);
+    const value =
+      valued && named
+        ? call(kind === "input" ? "HTMLInputElement" : "HTMLTextAreaElement", "value", node)
+        : undefined;
+    const words = [
+      said(node, "aria-label"),
+      image ? said(node, "alt") : undefined,
+      typeof value === "string" ? value : undefined,
+    ].filter((each) => each !== undefined);
+    // A field, a list, or an element of a role the page gives, may stand in a name by its value or
+    // what it holds before its aria-label, so the walk reads all of them.
+    const holds =
+      whole ||
+      ["input", "textarea", "select"].includes(kind) ||
+      call("Element", "getAttribute", node, "role") !== null;
+    const first = words[0];
+    if (!holds && first !== undefined) return [first];
+    const spoken = words.length === 0 ? [] : [words.join(" "), " "];
+    const assigned = kind === "slot" ? listOf(call("HTMLSlotElement", "assignedNodes", node)) : [];
+    if (assigned.length > 0) return assigned;
+    const shadow = call("Element", "shadowRoot", node);
+    const light = listOf(call("Node", "childNodes", node)).filter(
+      (child) => !shadow || !slotOf(child),
+    );
+    const inside = shadow ? listOf(call("Node", "childNodes", shadow)) : [];
+    return [...spoken, ...light, ...inside, ...idRefs(node, "aria-owns")];
+  };
+}
+
+/**
+ * What each node gives the words it names, as Playwright reads a name: a text's words, and for an
+ * element its attributes, kept, the elements whose words name it, the labels of a field inside,
+ * its CSS words around what stands for it, and a space around a block.
+ */
+function stepOnPage(
+  _: unknown,
+  { kit, css, inner, tags }: { kit: Kit; css: Css; inner: Inner; tags: Tags },
+): Step {
+  const { call, listOf, keep, charge, labelledBy } = kit;
+  const html = (of: unknown): string =>
+    call("Element", "namespaceURI", of) === "http://www.w3.org/1999/xhtml"
+      ? String(call("Element", "localName", of))
+      : "";
+  const labelled = new Map<string, string>(tags.labelled);
+  const ignored = new Set<string>(tags.ignored);
+  return (node, place) => {
+    charge(1);
+    const type = call("Node", "nodeType", node);
+    const text = type === 3 ? call("Node", "nodeValue", node) : undefined;
+    if (typeof text === "string") charge(text.length);
+    if (type === 3) return [typeof text === "string" ? text : ""];
+    const name = String(call("Node", "nodeName", node)).toUpperCase();
+    // The field inside its own label adds nothing to its name, as Playwright has read it already.
+    const ownLabel = place.label && node === place.field && node !== place.root;
+    if (type !== 1 || ignored.has(name) || ownLabel) return [];
+    const names = node === place.field ? tags.said : [...tags.said, ...tags.valued];
+    for (const each of names) keep(call("Element", "getAttribute", node, each));
+    for (const target of labelledBy(node)) place.roots.push([target, false]);
+    const kind = html(node);
+    const labels = labelled.get(kind);
+    const inside =
+      labels === undefined || node === place.field ? [] : listOf(call(labels, "labels", node));
+    for (const label of inside) place.roots.push([label, false]);
+    const [own, before, after] = [css(node, null), css(node, "::before"), css(node, "::after")];
+    const [first, last] = [before, after].map(({ words, block }) =>
+      block && words !== "" ? ` ${words} ` : words,
+    );
+    const gap = own.block || name === "BR" ? " " : "";
+    const stands = inner(node, kind, place);
+    for (const words of stands) if (typeof words === "string") charge(words.length);
+    return [gap, first, own.words, ...stands, last, gap];
+  };
+}
+
+/**
+ * The words of each root as one, each node read once, with the words kept on the way, or nothing
+ * when the page kept them from the walk.
+ */
+function contentOnPage(
+  field: unknown,
+  { kit, step, roots }: { kit: Kit; step: Step; roots: Root[] },
+): string[] | undefined {
+  const seen = new Set<unknown>();
+  // The items a node gives go on the stack so that the first of them is read next.
+  const enter = (node: unknown, place: Place, stack: unknown[]): void => {
+    if (node === null || node === undefined || seen.has(node)) return;
+    seen.add(node);
+    const next = step(node, place);
+    for (let at = next.length - 1; at >= 0; at -= 1) stack.push(next[at]);
+  };
+  for (const [root, label] of roots) {
+    if (kit.state.unread) break;
+    const place = { root, label, field, roots };
     const parts: string[] = [];
     const stack: unknown[] = [root];
-    while (stack.length > 0 && budget > 0) {
-      if (unread) return undefined;
-      const at = stack.pop();
-      budget -= 1;
-      const kind = kindOf(at);
-      const value: unknown = kind === 3 ? valueOf(at) : undefined;
-      if (typeof value === "string") parts.push(value);
-      const inside = kind === 1 || kind === 11;
-      if (!inside || (at !== root && skipped.has(String(tagOf(at)).toUpperCase()))) continue;
-      const names = kind === 1 ? ["aria-label", "title", "alt", "label"] : [];
-      const named = names.map((name) => attribute(at, name));
-      texts.push(...named.filter((each): each is string => typeof each === "string"));
-      const below = [kind === 1 ? shadowOf(at) : undefined, ...listOf(childrenOf(at))];
-      stack.push(...below.toReversed().filter((each) => each !== null && each !== undefined));
+    while (stack.length > 0 && !kit.state.unread) {
+      const item = stack.pop();
+      if (typeof item === "string") parts.push(item);
+      else enter(item, place, stack);
     }
-    const text = parts.join("");
-    texts.push(text);
-    budget -= text.length;
+    kit.state.texts.push(parts.join(""));
   }
-  return unread || budget <= 0 ? undefined : texts.filter((words) => words !== "");
+  return kit.state.unread ? undefined : kit.state.texts.filter((words) => words !== "");
 }
 
 /**
@@ -208,11 +415,22 @@ export async function writtenOf(
   role: string,
 ): Promise<readonly string[] | "unread"> {
   const asked: Asked = { ownText: FROM_CONTENT.has(role), tags: TAGS };
-  const naming = await element.evaluateHandle(namingOnPage, asked);
+  const kit = await element.evaluateHandle(kitOnPage);
+  const held: { dispose(): Promise<void> }[] = [kit];
   try {
-    const texts: unknown = await naming.evaluate(textsOnPage);
+    const owners = await element.evaluateHandle(ownersOnPage, kit);
+    held.push(owners);
+    const roots = await element.evaluateHandle(namingOnPage, { kit, owners, asked });
+    held.push(roots);
+    const css = await element.evaluateHandle(cssOnPage, kit);
+    held.push(css);
+    const inner = await element.evaluateHandle(innerOnPage, kit);
+    held.push(inner);
+    const step = await element.evaluateHandle(stepOnPage, { kit, css, inner, tags: TAGS });
+    held.push(step);
+    const texts: unknown = await element.evaluate(contentOnPage, { kit, step, roots });
     return texts === undefined ? "unread" : readTexts(texts);
   } finally {
-    await naming.dispose();
+    await Promise.all(held.map((handle) => handle.dispose()));
   }
 }

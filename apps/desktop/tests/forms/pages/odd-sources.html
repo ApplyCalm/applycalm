@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- A made-up form whose fields take their names from every place a read names a field by, each
+     holding a byte order mark that the read turns into a space (Question 74): a label's own
+     aria-labelledby, an aria-labelledby inside a label, an id list split at a no-break space, a
+     slot's light text, a group that owns its field, an element a label owns, a label's ::before
+     and ::after text, a table's summary, a figure's caption, a list's group of options, an
+     output's label, a list inside a label, a long title, a long list of ids, an image's alt
+     past 900 characters, and a list, a field and a text box inside a label, each with an
+     aria-label of its own. A note, a phone whose label puts Arabic digits on a line of their own,
+     and a town whose value the page wrote with a soft hyphen are the agent's. A ticked radio the
+     pointer cannot reach stands in a group whose name holds a byte order mark. The characters are written as references, so that none hides here. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane odd sources</title>
+    <style>
+      .before::before {
+        content: "\FEFF";
+      }
+      .box {
+        display: inline-block;
+        min-width: 8em;
+        min-height: 1em;
+      }
+      .unreached {
+        pointer-events: none;
+      }
+      .after::after {
+        content: attr(data-said);
+      }
+    </style>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="f0">Notes</label>
+      <input id="f0" name="f0" />
+      <span id="w1">Ci&#xFEFF;ty</span>
+      <label for="f1" aria-labelledby="w1">Town</label>
+      <input id="f1" name="f1" />
+      <span id="w2">Ro&#xFEFF;ad</span>
+      <label for="f2"><span aria-labelledby="w2"></span></label>
+      <input id="f2" name="f2" />
+      <span id="w3&#xA0;a">Ar&#xFEFF;ea</span>
+      <input name="f3" aria-labelledby="w3&#xA0;a" />
+      <div>
+        <template shadowrootmode="open">
+          <label for="f4"><slot></slot></label>
+          <input id="f4" name="f4" />
+        </template>
+        Pl&#xFEFF;ace
+      </div>
+      <div role="group" aria-label="Se&#xFEFF;t" aria-owns="f5"></div>
+      <input id="f5" name="f5" aria-label="Lane" />
+      <span id="w6">Ru&#xFEFF;n</span>
+      <label for="f6" aria-owns="w6">Lap</label>
+      <input id="f6" name="f6" />
+      <label for="f7">Ki<i class="before"></i>te</label>
+      <input id="f7" name="f7" />
+      <label for="f8">Po<i class="after" data-said="&#xFEFF;"></i>nd</label>
+      <input id="f8" name="f8" />
+      <table summary="Ro&#xFEFF;w">
+        <tr>
+          <td><input name="f9" aria-label="Cell" /></td>
+        </tr>
+      </table>
+      <figure role="group">
+        <figcaption>Fi&#xFEFF;g</figcaption>
+        <input name="f10" aria-label="Pic" />
+      </figure>
+      <select name="f11" aria-label="Shift">
+        <option value="">Pick</option>
+        <optgroup label="Ea&#xFEFF;rly">
+          <option value="1">One</option>
+          <option value="2">Two</option>
+        </optgroup>
+      </select>
+      <label for="f12">Ou&#xFEFF;t</label>
+      <output id="f12" name="f12" role="textbox" contenteditable="true" class="box"></output>
+      <label for="f13"
+        >Code
+        <select name="s13">
+          <option>+4&#xFEFF;4</option>
+        </select></label
+      >
+      <input id="f13" name="f13" />
+      <label for="f14" id="phone-label"></label>
+      <input id="f14" name="f14" />
+      <input name="f15" aria-label="Memo" />
+      <input name="f16" aria-label="Tag" />
+      <label for="f17"><span id="pad"></span>IB<img alt="&#x661;" />AN</label>
+      <input id="f17" name="f17" />
+      <label for="f18"
+        >Dial
+        <select name="s18" aria-label="Dial code">
+          <option>+3&#xFEFF;3</option>
+        </select></label
+      >
+      <input id="f18" name="f18" />
+      <label for="f19">Unit <input name="s19" aria-label="Unit code" /></label>
+      <input id="f19" name="f19" />
+      <label for="f20">Room <span role="textbox" aria-label="Room code">R&#xFEFF;1</span></label>
+      <input id="f20" name="f20" />
+      <label for="f21">Town</label>
+      <input id="f21" name="f21" value="Lee&#xAD;ds" />
+      <div role="group" aria-label="Ba&#xFEFF;nk">
+        <label
+          ><input type="radio" name="f22" value="chase" checked class="unreached" />Chase</label
+        >
+      </div>
+      <button type="submit">Send application</button>
+    </form>
+    <script>
+      // A title past what the walk reads, ids past what it reads, a label past 900 characters.
+      document.querySelector("[name=f15]").title = "a".repeat(100001);
+      const ids = Array.from({ length: 130000 }, (_, at) => "id" + at).join(" ");
+      document.querySelector("[name=f16]").setAttribute("aria-labelledby", ids);
+      document.getElementById("pad").textContent = "Tell us more. ".repeat(70);
+      // A value a script gave a field inside a label, which no attribute shows.
+      document.querySelector("[name=s19]").value = "A" + String.fromCharCode(0xfeff) + "B";
+      // A phone's label on two lines with nothing between them, the second of Arabic digits.
+      for (const words of ["Phone", String.fromCharCode(0x660, 0x661, 0x662)]) {
+        const line = document.createElement("div");
+        line.textContent = words;
+        document.getElementById("phone-label").append(line);
+      }
+    </script>
+  </body>
+</html>

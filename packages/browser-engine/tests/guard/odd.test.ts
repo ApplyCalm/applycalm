@@ -30,22 +30,23 @@ void test("an unseen character inside a word or between two is the person's, in 
   );
 });
 
-void test("a mark of direction before the first word or after the last is not, as a page writes one", () => {
+void test("a mark of direction is the person's wherever it stands, as an override turns the words round", () => {
   assert.deepEqual(
     agents([
+      named("\u202ENABI\u202C"),
+      named("\u202Erebmun tropssaP"),
+      named("Number", { groups: ["\u202EtropssaP"] }),
+      named("Notes", { placeholder: "\u202Ehtrib fo etaD" }),
+      named("\u202Dداليملا خيرات"),
+      named("\u2067# Passport\u2069"),
+      named("\u202B# Card\u202C"),
       named("\u200FFirst name"),
       named("First name:\u200F"),
       named("الاسم الأول\u200F"),
       named("\u2067\u202BCity\u202C\u2069"),
       named("Notes", { placeholder: "\u200EAnything else?" }),
     ]),
-    [
-      "\u200FFirst name",
-      "First name:\u200F",
-      "الاسم الأول\u200F",
-      "\u2067\u202BCity\u202C\u2069",
-      "Notes",
-    ],
+    [],
   );
 });
 
@@ -78,9 +79,14 @@ void test("a control character is the person's, but a tab or a line's end, which
     "Bank\u0085",
     "Bank\u001F",
     "City\u000B",
+    // A form feed, and a line's or a paragraph's separator, draw as nothing in a page's text.
+    "Pass\fword",
+    "Pass\u2028word",
+    "Pass\u2029word",
+    "رقم ال\u2029هوية",
   ];
   assert.deepEqual(agents(controls.map((name) => named(name))), []);
-  const spaces = ["First\tname", "First name\n", "First\r\nname", "First\fname"];
+  const spaces = ["First\tname", "First name\n", "First\r\nname"];
   assert.deepEqual(agents(spaces.map((name) => named(name))), spaces);
   assert.equal(isPersonsField(wrote(["\n  Start date\n  ", "Pick a day\t"])), false);
 });
@@ -184,6 +190,55 @@ void test("the words a page wrote for a field count as its name, and words the g
   assert.equal(isPersonsField(wrote(["Card", "Hold\u00ADer name"])), true);
   assert.equal(isPersonsField(wrote([`${"Tell us more. ".repeat(70)}Start\u2060date`])), true);
   assert.equal(isPersonsField(wrote("unread")), true);
-  assert.equal(isPersonsField(wrote(["Start date", "\u200F", "Pick a day"])), false);
+  assert.equal(isPersonsField(wrote(["Start date", ":", "Pick a day"])), false);
   assert.equal(isPersonsField(wrote([])), false);
+});
+
+void test("blank Braille, which draws as a space no reading takes for one, is the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("Date\u2800of\u2800birth"),
+      named("Bank\u2800", list),
+      named("Number\u2800", { groups: ["Passport"] }),
+    ]),
+    [],
+  );
+});
+
+void test("an Arabic vowel written apart from a letter, which NFKC parts from the word with a space, is the person's beside a Latin letter", () => {
+  const apart = [
+    "FE70",
+    "FE72",
+    "FE74",
+    "FE76",
+    "FE78",
+    "FE7A",
+    "FE7C",
+    "FE7E",
+    "FC5E",
+    "FC5F",
+    "FC60",
+    "FC61",
+    "FC62",
+    "FC63",
+  ];
+  assert.deepEqual(
+    agents(apart.map((hex) => named(`City${String.fromCodePoint(Number.parseInt(hex, 16))}`))),
+    [],
+  );
+  assert.deepEqual(
+    agents([named("Card\uFE76's name"), named("Passport\uFE76-No"), named("D\uFE76.O.B.")]),
+    [],
+  );
+});
+
+void test("a sign Arabic writes is the person's inside a Latin word, as its comma, and the tail fragment beside one", () => {
+  const signs = ["060C", "061B", "061F", "FD3E", "FD3F", "204F", "2E41"];
+  assert.deepEqual(
+    agents(
+      signs.map((hex) => named(`Pass${String.fromCodePoint(Number.parseInt(hex, 16))}port number`)),
+    ),
+    [],
+  );
+  assert.deepEqual(agents([named("Pass\uFE73port number"), named("City\uFE73")]), []);
 });
