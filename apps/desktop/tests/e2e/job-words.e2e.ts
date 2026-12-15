@@ -19,7 +19,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { appWith } from "./fit-steps.ts";
+import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import {
   endings,
   firstTurnCalls,
@@ -165,21 +165,26 @@ void test(
 );
 
 void test(
-  "with the person's own setup on, the search runs locked, and only the turn after it is marked",
+  "with the person's own setup on, the search and the first turn run locked, and only the turn after the site is marked",
   LIMIT,
   async () => {
     const userData = freshFolder("job-words-own-setup");
-    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: [FOUND, READS] })}\n`);
+    const turns = [IMPORT_TURN, FOUND, READS, FIT_TURN];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
     const app = await startApp(userData, { language: "en", appearance: "light", ownSetup: true });
     const say = messagesOf("en");
     try {
       const { page } = app;
+      await importCvs(page);
       await send(page, say, WORDS.en);
-      await siteCard(page, say, FORM);
+      // The first turn opens pages the person has not confirmed, so it runs locked (Question 72).
+      const card = await siteCard(page, say, FORM);
+      await card.getByRole("button", { name: say("site.confirm") }).click();
+      await fitCard(page, say);
       const marked = (await runsShown(page)).map((run) =>
         run.events.some((event) => event.kind === "ownSetup"),
       );
-      assert.deepEqual(marked, [false, true]);
+      assert.deepEqual(marked, [false, false, true]);
     } finally {
       await app.close();
     }

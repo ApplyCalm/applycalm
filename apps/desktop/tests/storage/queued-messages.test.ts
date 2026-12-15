@@ -30,7 +30,7 @@ async function inFolder<A>(body: (folder: string) => Promise<A>): Promise<A> {
   }
 }
 
-void test("multiple messages queued across consecutive job turns each trigger a follow-up turn", () =>
+void test("multiple messages queued across consecutive job turns each trigger a follow-up turn, locked as the first is", () =>
   inFolder(async (folder) => {
     const runtime = ManagedRuntime.make(Layer.merge(storageLayer(folder), TestClock.layer()));
     const workspace: Workspace = (effect) => runtime.runPromise(effect);
@@ -47,11 +47,14 @@ void test("multiple messages queued across consecutive job turns each trigger a 
       );
       const link = "https://orchard-lane.example/jobs/1";
       const tasks: string[] = [];
+      // Whether each turn runs locked whatever the person's own setup says (Question 72).
+      const locked: boolean[] = [];
       // As the app does, the run starts, then the turn reads what it tells.
       const executeTurn = async (scope: AnyScope) => {
         await tick();
         const runId = await workspace(startRun(id, "codex"));
         tasks.push(await taskOf(scope));
+        locked.push("search" in scope || scope.locked === true);
         await tick();
         if (tasks.length === 1) await workspace(keepMessage(id, "First queued note"));
         if (tasks.length === 2) await workspace(keepMessage(id, "Second queued note"));
@@ -75,6 +78,7 @@ void test("multiple messages queued across consecutive job turns each trigger a 
         },
       );
       assert.equal(tasks.length, 3);
+      assert.deepEqual(locked, [true, true, true]);
       assert.ok(tasks[1]?.includes("First queued note"));
       assert.ok(tasks[2]?.includes("Second queued note"));
     } finally {
