@@ -1,5 +1,4 @@
-// A field whose words hold an odd character inside or between words is the person's, whatever the
-// words say: the agent puts nothing in it, and what the person puts in it stays out of the agent's
+// A field whose words hold an odd character is the person's, whatever the words say: the agent puts nothing in it, and what the person puts in it stays out of the agent's
 // reads (Question 74; ARCHITECTURE §4.4). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
@@ -23,7 +22,7 @@ const FORM = forms.pageUrl("odd-fields");
 const START = "Start\u2060date";
 const IBAN = "IB\u0661AN";
 const CITY = "City\u200F";
-const FILL_YOURS = "I filled your first name and city. Please fill the rest, then Hand back.";
+const FILL_YOURS = "I filled your first name. Please fill the rest, then Hand back.";
 const READY = "Every field is filled. Read the form, then press Send.";
 const REFUSAL =
   "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields. When questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
@@ -79,9 +78,10 @@ const THEIR_NOTE = "Made-up note 4417";
 const THEIR_TIME = "half past eight";
 const THEIR_MORE = "Made-up detail 9902";
 const THEIR_DAY = "Made-up day 3318";
+const THEIR_CITY = "Made-up town 5521";
 
 void test(
-  "the agent puts nothing in a field whose words hold a word joiner, an Arabic digit inside a Latin word, a group's zero-width non-joiner or a placeholder's zero-width space, nor in one whose label's byte order mark, in its own element or not, a word joiner past 900 characters, a group's zero-width space or an option's byte order mark the read loses, it fills a first name and a city with a mark of direction after it, and what the person then puts in those fields stays out of its read",
+  "the agent puts nothing in a field whose words hold a word joiner, an Arabic digit inside a Latin word, a group's zero-width non-joiner or a placeholder's zero-width space, nor in one whose label's byte order mark, in its own element or not, a word joiner past 900 characters, a group's zero-width space or an option's byte order mark the read loses, nor in a city whose label ends in a mark of direction, it fills a first name, and what the person then puts in those fields stays out of its read",
   LIMIT,
   async () => {
     const app = await appWith("fill-odd-fields", "en", turnsIn("en", FORM, TURNS));
@@ -99,11 +99,10 @@ void test(
           (name) => document.querySelector<HTMLInputElement>(`[name=${name}]`)?.checked,
         ),
       ]);
-      assert.deepEqual(values, ["Rana", "", "", "", "", "", "", "", "Leeds", false, false]);
+      assert.deepEqual(values, ["Rana", "", "", "", "", "", "", "", "", false, false]);
       assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
         "acted",
-        ...Array.from({ length: 9 }, () => REFUSAL),
-        "acted",
+        ...Array.from({ length: 10 }, () => REFUSAL),
       ]);
       await tab.locator("[name=start]").fill(THEIR_START);
       await tab.locator("[name=iban]").fill(THEIR_IBAN);
@@ -111,6 +110,7 @@ void test(
       await tab.locator("[name=time]").fill(THEIR_TIME);
       await tab.locator("[name=long]").fill(THEIR_MORE);
       await tab.locator("[name=day]").fill(THEIR_DAY);
+      await tab.locator("[name=city]").fill(THEIR_CITY);
       await tab.locator("[name=notice]").selectOption("1");
       await tab.locator("[name=mornings]").check();
       await tab.locator("[name=month]").check();
@@ -119,11 +119,11 @@ void test(
         .click();
       await shown(page.getByText(READY), { timeout: STEP_MS });
       const tree = treeOf(heard(app.userData, "ac_browser_snapshot").at(-1));
-      for (const value of [THEIR_START, THEIR_IBAN, THEIR_NOTE, THEIR_TIME, THEIR_MORE, THEIR_DAY])
-        assert.ok(!tree.includes(value), value);
+      const theirs = [THEIR_START, THEIR_IBAN, THEIR_NOTE, THEIR_TIME, THEIR_MORE, THEIR_DAY];
+      for (const value of [...theirs, THEIR_CITY]) assert.ok(!tree.includes(value), value);
       assert.match(tree, /textbox "Start\u2060date" \[ref=e\d+\]: \[hidden\]$/m);
       assert.match(tree, /textbox "IB\u0661AN" \[ref=e\d+\]: \[hidden\]$/m);
-      assert.match(tree, /textbox "City\u200F" \[ref=e\d+\]: Leeds$/m);
+      assert.match(tree, /textbox "City\u200F" \[ref=e\d+\]: \[hidden\]$/m);
       assert.match(tree, /textbox "First name" \[ref=e\d+\]: Rana$/m);
       assert.match(tree, /textbox "Start time" \[ref=e\d+\]: \[hidden\]$/m);
       assert.match(tree, /textbox \[ref=e\d+\]: \[hidden\]$/m);

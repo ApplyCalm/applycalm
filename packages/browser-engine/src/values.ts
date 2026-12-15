@@ -387,7 +387,8 @@ export const keyOf = (seen: Seen) => `${seen.role}\n${seen.name}`;
  * Whether the read alone shows that `field` is the person's, or the ref to ask the page about.
  * A field found theirs before in the document stays theirs while its ref names the same role and
  * name, as a password the page then shows as text does. A field the read gives no ref, as one the
- * pointer cannot reach, hides its value, which may be a password's. A list with a choice of theirs
+ * pointer cannot reach, hides its value or its choice, which may be a password's or one under a
+ * group whose odd character the read cleans away (the owner, 2026-12-15). A list with a choice of theirs
  * chosen is theirs, and so is a list with no name, which may be one a box of theirs shows apart
  * from itself; the page is still asked whether the guard finds it theirs by its own words.
  */
@@ -397,7 +398,7 @@ export function fromRead(
 ): boolean | { readonly ask: string; readonly theirs?: true } {
   const { ref, seen } = field;
   const chosen = field.choices.some((choice) => isPersonsField(choice));
-  if (ref === undefined) return chosen || field.holds === "value" || isPersonsField(seen);
+  if (ref === undefined) return true;
   if (found.get(ref) === keyOf(seen)) return true;
   if (chosen || (seen.role === "listbox" && seen.name === "")) return { ask: ref, theirs: true };
   return { ask: ref };

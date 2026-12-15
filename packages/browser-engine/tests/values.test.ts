@@ -273,8 +273,22 @@ void test("a choice or a chosen option whose words hold an odd character is thei
   ].join("\n");
   assert.deepEqual(
     fieldsOf(tree).map((field) => fromRead(field, new Map())),
-    [true, false, { ask: "e1", theirs: true }, { ask: "e2" }],
+    [true, true, { ask: "e1", theirs: true }, { ask: "e2" }],
   );
+});
+
+void test("a choice the read gives no ref is theirs in the read alone, whatever its words, as an odd character the read cleans from a group's name may hide (the owner, 2026-12-15)", () => {
+  const tree = [
+    '- group "Ba nk":',
+    '  - radio "Chase" [checked]',
+    '  - radio "Barclays"',
+    '- combobox "Notice":',
+    '  - option "One month" [selected]',
+    '- checkbox "Mornings" [checked]',
+  ].join("\n");
+  const fields = fieldsOf(tree);
+  assert.ok(fields.every((field) => fromRead(field, new Map()) === true));
+  assert.doesNotMatch(hiddenIn(tree, fields), /\[(checked|selected)\]/);
 });
 
 void test("the read alone tells a field theirs by a ref found theirs, and one by a choice of theirs chosen inside or as a list with no name, whose element the page is still asked about", () => {
@@ -317,7 +331,7 @@ void test("the read alone tells a field theirs by a ref found theirs, and one by
   const found = new Map([["e5", keyOf({ role: "textbox", name: "Notes" })]]);
   assert.deepEqual(
     fields.map((field) => fromRead(field, found)),
-    [{ ask: "e1", theirs: true }, { ask: "e3", theirs: true }, true, true, true, false],
+    [{ ask: "e1", theirs: true }, { ask: "e3", theirs: true }, true, true, true, true],
   );
   const notes = fields.find((field) => field.ref === "e5");
   assert.ok(notes !== undefined);
