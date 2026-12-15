@@ -101,7 +101,16 @@ void test("the words of a read or a move refused off the public web end the turn
   );
   assert.match(
     BrowserToolkit.tools.ac_browser_snapshot.description ?? "",
-    /and when the page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up\.$/,
+    /when the page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up, and when the tab shows no page because the host of its address could not be found, as a dead link's\.$/,
+  );
+});
+
+// A host no lookup finds is a dead link, not a page off the public web, so the turn goes on
+// without that page, and the words point to no page to open in its place (Question 77).
+void test("a read of a page whose host could not be found tells the agent to go on without it", () => {
+  assert.equal(
+    readRefusal("host_not_found"),
+    "The tab shows no page: its address is on a host that could not be found, as a dead link's is. Go on with your task without that page.",
   );
 });
 

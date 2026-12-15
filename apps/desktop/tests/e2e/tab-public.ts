@@ -1,14 +1,15 @@
 // What tab-host.ts has the agent try off the public web, for public-web.e2e.ts: a move to an
 // address of the person's own network, by its number and by a name that leads there, a move a
 // page sends on there and a read of the page it reached, a move sent on to an address there where
-// nothing answers and a read of the page Chromium shows for it, a move a page's own script sends
-// on there, to an address where nothing listens and to one that answers with no page, a page that
+// nothing answers and a read of the page Chromium shows for it, the same for a host no lookup
+// finds, which is a dead link and not off the public web, a move a page's own script sends
+// on to the person's network, to an address where nothing listens and to one that answers with no page, a page that
 // sends the tab on 150 times, one that first sends it there and one that last does, a page
 // reached through 19 redirects that sends the tab through 19 more, a redirect the tab stops, a
 // move to the public web from a page there still loading, a read of a page that frames a page
-// from there, and a read of a page that frames one from a host only a proxy reaches. The form
-// server's own sites are the local ones allowed, and it is the proxy. A page whose frames reached
-// no host at all is read.
+// from there, and a read of a page that frames one from a host only a proxy reaches, and of a page
+// from such a host. The form server's own sites are the local ones allowed, and it is the proxy. A
+// page whose frames reached no host at all is read.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
@@ -45,6 +46,9 @@ async function sentOff(reader: PageReader, tab: WebContents, page: string) {
   moved.push(await move(new URL("/moves-nowhere", page).href));
   // Chromium's page for that failed load names the address it failed at, so it is not read.
   const failedRead = await reader.snapshot();
+  // Sent on to a host no lookup finds, a dead link: the move fails, and a read of the page Chromium
+  // shows for it says so, with nothing of that page (Question 77).
+  const dead = [await move(new URL("/to-gone", page).href), await reader.snapshot()];
   // The page's own script sends the tab there as it loads, which tells the agent no more.
   moved.push(await move(new URL("/employer-leaves", page).href));
   // Or sends it to an address there that answers with no page, so no load fails and the tab keeps
@@ -65,7 +69,7 @@ async function sentOff(reader: PageReader, tab: WebContents, page: string) {
   // through as many more, is opened.
   const hops = await move(new URL("/redirects/19/employer-hops", page).href);
   const hopped = "opened" in hops ? new URL(hops.opened.address).pathname : hops;
-  return { moved, failedRead, keptOn, bounced, lateOn, hopped };
+  return { moved, failedRead, dead, keptOn, bounced, lateOn, hopped };
 }
 
 /** What the agent got for each try, and the page the tab shows after the move sent on. */
@@ -91,6 +95,8 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   await tab.session.setProxy({ proxyRules: `http=${new URL(page).host}` });
   try {
     await tab.loadURL(new URL("/employer-proxied", page).href);
+    framed.push(await reader.snapshot());
+    await tab.loadURL(`http://proxied.example:${new URL(page).port}/greenhouse`);
     framed.push(await reader.snapshot());
   } finally {
     await tab.session.setProxy({ mode: "direct" });

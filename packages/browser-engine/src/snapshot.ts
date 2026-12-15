@@ -4,7 +4,7 @@ import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { elementsOf, type Seen } from "./elements.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
-import { lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
+import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { linksOf } from "./links.ts";
 import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
@@ -27,6 +27,8 @@ export type SnapshotResult =
    * `persons_tab`: the tab is the person's, so the agent reads it no more (ARCHITECTURE §4.3).
    * `not_public`: the page or a frame of it is on this computer or the person's own network,
    * off the public web (§4.4), so nothing of it is given.
+   * `host_not_found`: the tab shows Chromium's page for a load that failed at a host no lookup
+   * finds, a dead link, which is not off the public web (Question 77).
    */
   | {
       readonly refused:
@@ -34,7 +36,8 @@ export type SnapshotResult =
         | "page_changed"
         | "read_timed_out"
         | "persons_tab"
-        | "not_public";
+        | "not_public"
+        | "host_not_found";
     };
 
 export interface PageReader {
@@ -185,6 +188,12 @@ const unfound = (cause: unknown) => {
   return false;
 };
 
+/** Nothing for a lookup that failed, which leaves open where its host is. Any other error rises. */
+const notLookedUp = (cause: unknown) => {
+  if (lookupFailure(cause) === undefined) throw cause;
+  return undefined;
+};
+
 /**
  * Whether a frame at one of `addresses` is off the public web. Playwright reads every frame,
  * though a page cannot read a frame from another site.
@@ -194,6 +203,27 @@ async function offWeb(addresses: readonly string[], resolve: Resolve): Promise<b
     onPublicWeb(address, resolve).catch(unfound),
   );
   return (await Promise.all(judged)).includes(false);
+}
+
+/**
+ * Why a read gives nothing of `tab`, whose frames are at `frames` and whose own address is `at`,
+ * if it gives nothing. A load that failed at a host no lookup finds shows Chromium's page for it,
+ * which holds nothing of that host: a dead link. Any other page whose host no lookup finds came by
+ * another way, as through a proxy, and is not judged public.
+ */
+async function offWebRefusal(
+  tab: Page,
+  frames: readonly string[],
+  at: string,
+  resolve: Resolve,
+): Promise<"not_public" | "host_not_found" | undefined> {
+  const [framesOff, atPublic] = await Promise.all([
+    offWeb(frames, resolve),
+    onPublicWeb(at, resolve).catch(notLookedUp),
+  ]);
+  if (framesOff || atPublic === false) return "not_public";
+  if (atPublic === true) return undefined;
+  return tab.mainFrame().url() === FAILED_PAGE ? "host_not_found" : "not_public";
 }
 
 /** Every frame's address, so a read can tell that none moved while it ran. */
@@ -254,10 +284,10 @@ async function readOnce(
     went() ||
     siteOf(watching.address()) !== siteOf(at);
   // No frame moves, goes or commits a document by the read's end, so it held only those judged.
-  const off = await offWeb([...frames.split("\n"), at], watching.resolve);
+  const off = await offWebRefusal(tab, frames.split("\n"), at, watching.resolve);
   // A frame that moved meanwhile may be the one whose lookup failed, so the page is read again.
   if (changed()) return undefined;
-  if (off) return { result: { refused: "not_public" }, links: new Map() };
+  if (off !== undefined) return { result: { refused: off }, links: new Map() };
   const shown = await tab.ariaSnapshot({ mode: "ai" });
   if (changed()) return undefined;
   // A lookup in a frame that went fails, and then the page is read again.
