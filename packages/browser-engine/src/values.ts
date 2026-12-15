@@ -10,7 +10,7 @@ import {
   partsOf,
   type Seen,
 } from "./elements.ts";
-import { isSensitive } from "./guard/sensitive.ts";
+import { isPersonsField } from "./guard/odd.ts";
 
 // The roles of a field whose value the read writes as its text.
 const VALUE_ROLES = new Set([
@@ -396,8 +396,8 @@ export function fromRead(
   found: ReadonlyMap<string, string>,
 ): boolean | { readonly ask: string; readonly theirs?: true } {
   const { ref, seen } = field;
-  const chosen = field.choices.some((choice) => isSensitive(choice));
-  if (ref === undefined) return chosen || field.holds === "value" || isSensitive(seen);
+  const chosen = field.choices.some((choice) => isPersonsField(choice));
+  if (ref === undefined) return chosen || field.holds === "value" || isPersonsField(seen);
   if (found.get(ref) === keyOf(seen)) return true;
   if (chosen || (seen.role === "listbox" && seen.name === "")) return { ask: ref, theirs: true };
   return { ask: ref };

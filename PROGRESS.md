@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: `site-origin` (Question 76); and Next 215 to 217 (Questions 72, 74, 75). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: Next 215 (`odd-characters`), 216 and 217 (Questions 74, 75, 72). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -226,7 +226,7 @@ Now, each in its own PR: `site-origin` (Question 76); and Next 215 to 217 (Quest
 212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
 213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back; keep no pack or draft with no file (PR 211).
 214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
-215. Refuse every field whose words hold an odd character inside or between words: an invisible character, a mark after one, a pile of marks, U+034F, or an Arabic mark, digit or sign inside or beside a Latin word. It takes the place of the later commits of `person-fields` (Question 74; rule 28).
+215. Done.
 216. Refuse every `ac_ask_user` question and draft that holds a word naming a field only the person fills, whatever its brackets or lines. It takes the place of the later commits of `ask-sensitive` (Question 75; rule 28).
 217. Lock a run's first turn whatever **Run this AI with my own setup** says, as a search turn is (Question 72; rule 28).
 218. Let a fill go on after a refused link off the confirmed hosts: the agent is told the link is refused and keeps filling (Question 73).
@@ -244,6 +244,7 @@ Now, each in its own PR: `site-origin` (Question 76); and Next 215 to 217 (Quest
 230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (PR 228 council; rule 28).
 231. Tell apart questions in the same words, as two roles' Start date.
 232. Fix the guard's `handoff` comment (rule 28); let a read wait for a frame's frames (`site-origin`).
+233. Read an Arabic digit or sign in a field's words as the guard reads a Latin one: the Arabic vowels it drops run from U+064B to U+0670 and take in U+0660 to U+066D (Next 215; rule 28).
 
 ## Questions
 
@@ -257,4 +258,4 @@ Questions 1, 2, 4 to 67 and 69 to 78 are answered.
 
 ## Log
 
-- 2026-12-15 PR 229 council answered: one board test run.
+- 2026-12-15 Next 215: odd characters make a field the person's.

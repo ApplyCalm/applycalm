@@ -1,0 +1,136 @@
+// A field whose words hold an odd character inside or between words is the person's, whatever the
+// words say, as the owner chose for Question 74 (README; ARCHITECTURE §4.4). Made-up labels only.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isPersonsField } from "../../src/guard/odd.ts";
+import type { FieldWords } from "../../src/guard/sensitive.ts";
+
+const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
+const list = { role: "combobox", tag: "select" };
+
+/** The names of the fields of `fields` left to the agent. */
+const agents = (fields: readonly FieldWords[]) =>
+  fields.filter((field) => !isPersonsField(field)).map((field) => field.name);
+
+void test("an unseen character inside a word or between two is the person's, in a name, a placeholder or a group", () => {
+  assert.deepEqual(
+    agents([
+      named("First\uFE0Fname"),
+      named("Pass\u206Aword"),
+      named("Years of\u034Fexperience"),
+      named("First\u034Fname"),
+      named("City\u2061name"),
+      named("Start\u200C date"),
+      named("الاسم\u200F الأول"),
+      named("Notes", { placeholder: "Any\u200Bthing else" }),
+      named("Number", { groups: ["Pass\u206Aport"] }),
+    ]),
+    [],
+  );
+});
+
+void test("an unseen character before the first word or after the last is not, as a page's mark of direction", () => {
+  assert.deepEqual(
+    agents([
+      named("\u200FFirst name"),
+      named("First name:\u200F"),
+      named("الاسم الأول\u200F"),
+      named("\u2709\uFE0F Email"),
+      named("Notes", { placeholder: "\u200EAnything else?" }),
+    ]),
+    ["\u200FFirst name", "First name:\u200F", "الاسم الأول\u200F", "\u2709\uFE0F Email", "Notes"],
+  );
+});
+
+void test("a mark after an unseen character is the person's wherever it stands", () => {
+  assert.deepEqual(
+    agents([
+      named("First name\u200C\u0301"),
+      named("\u2060\u0301First name"),
+      named("Do you have a bank account? (Bank name\u034F\u0301)", list),
+      named("City", { groups: ["Address\u200D\u064E"] }),
+    ]),
+    [],
+  );
+});
+
+void test("an emoji's variation selector between two words or before a keycap's mark, and a byte order mark inside a word, are the person's too", () => {
+  assert.deepEqual(
+    agents([
+      named("1\uFE0F\u20E3 First name"),
+      named("Phone \u260E\uFE0F number"),
+      named("First\uFEFFname"),
+    ]),
+    [],
+  );
+});
+
+void test("a pile of marks is the person's, as the page wrote it or as NFKC gives it", () => {
+  assert.deepEqual(
+    agents([
+      named("Why\u0301\u0301\u0301\u0301\u0301 us?"),
+      named("First name\u0300\u0301\u0302\u0303\u0304\u0305"),
+      named("City\uFF9E\uFF9E\uFF9E\uFF9F\uFF9F"),
+      // U+0344 is one mark that NFKC makes two.
+      named("City\u0344\u0344\u0344"),
+    ]),
+    [],
+  );
+});
+
+void test("up to four marks on a letter, as a word with its accents, is not", () => {
+  assert.deepEqual(agents([named("Re\u0301sume\u0301"), named("City\u0301\u0302\u0303\u0304")]), [
+    "Re\u0301sume\u0301",
+    "City\u0301\u0302\u0303\u0304",
+  ]);
+});
+
+void test("an Arabic mark, digit or sign inside or beside a Latin word is the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("IB\u0661AN"),
+      named("Pass\u066Cword"),
+      named("Start\u0661date"),
+      named("Cover\u064Eletter"),
+      named("City\u0640name"),
+      named("LinkedIn\u066DURL"),
+      named("Card\u06F1name"),
+      named("Passport\u0651"),
+      named("\u0662Passport"),
+      named("A/C:\u0661Number"),
+      named("Name", { groups: ["Card\u0661(optional)"] }),
+      named("Number", { placeholder: "A/C:\u066DNumber" }),
+      // NFKC gives the tatweel and a fathatan, and Latin letters from mathematical ones.
+      named("Pass\uFE71word"),
+      named("\u{1D408}\u{1D401}\u0661\u{1D400}\u{1D40D}"),
+    ]),
+    [],
+  );
+});
+
+void test("each Arabic mark, digit and sign the earlier readings knew is odd beside a Latin letter", () => {
+  // The vowels and other marks, the superscript alef, the tatweel, and the digits and signs.
+  const ranges = [
+    [0x64b, 0x65f],
+    [0x670, 0x670],
+    [0x640, 0x640],
+    [0x660, 0x66d],
+  ];
+  const known = ranges.flatMap(([from = 0, to = 0]) =>
+    Array.from({ length: to - from + 1 }, (_, at) => String.fromCodePoint(from + at)),
+  );
+  assert.equal(known.length, 37);
+  assert.deepEqual(agents(known.map((char) => named(`Pass${char}word`))), []);
+});
+
+void test("Arabic marks, digits and signs among Arabic words or apart from a Latin word, and Arabic stops, are not", () => {
+  const names = [
+    "الاِسْمُ الأَوّل",
+    "Phone \u0660\u0665\u0660\u0661\u0662\u0663",
+    "سنوات الخبرة \u0665",
+    "LinkedIn\u061F",
+    "رابط GitHub\u060C إن وجد",
+    "City; \u0661",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), names);
+});

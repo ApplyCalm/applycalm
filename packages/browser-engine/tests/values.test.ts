@@ -262,6 +262,21 @@ const born1990 = {
   inList: true,
 };
 
+void test("a choice or a chosen option whose words hold an odd character is theirs in the read alone (Question 74)", () => {
+  const tree = [
+    '- radio "Ye١s" [checked]',
+    '- radio "Monthly" [checked]',
+    '- combobox "Notice" [ref=e1]:',
+    '  - option "One\u200Cmonth" [selected]',
+    '- combobox "Start" [ref=e2]:',
+    '  - option "One month" [selected]',
+  ].join("\n");
+  assert.deepEqual(
+    fieldsOf(tree).map((field) => fromRead(field, new Map())),
+    [true, false, { ask: "e1", theirs: true }, { ask: "e2" }],
+  );
+});
+
 void test("the read alone tells a field theirs by a ref found theirs, and one by a choice of theirs chosen inside or as a list with no name, whose element the page is still asked about", () => {
   const tree = [
     '- combobox "Details" [ref=e1]:',

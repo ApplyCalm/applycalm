@@ -1,7 +1,7 @@
 // Layers 1, 2 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
-import { isSensitive } from "./sensitive.ts";
+import { isPersonsField } from "./odd.ts";
 import { onConfirmedSite } from "./site.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
@@ -234,7 +234,7 @@ function decideOnElement(
   if (refused !== undefined) return refused;
   // Refused, not handed over, so the agent fills the rest first and then hands over once. An
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice.
-  if (act.kind !== "upload" && (element.persons === true || isSensitive(element)))
+  if (act.kind !== "upload" && (element.persons === true || isPersonsField(element)))
     return refuse("sensitive_field");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
