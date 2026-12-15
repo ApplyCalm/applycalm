@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, one PR each: Next 216 (`ask-naming`; Questions 75, 83 to 86, 93 to 102; third round answered, then merge), then 217 (72). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, one PR each: Next 217 (`lock-first-turn`; Question 72), then 218 (73). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -228,7 +228,7 @@ Now, one PR each: Next 216 (`ask-naming`; Questions 75, 83 to 86, 93 to 102; thi
 214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
 215. Done.
 216. Done.
-217. Lock a run's first turn whatever **Run this AI with my own setup** says, as a search turn is (Question 72; rule 28).
+217. Done.
 218. Let a fill go on after a refused link off the confirmed hosts: the agent is told the link is refused and keeps filling (Question 73).
 219. End the turn in the tools when the agent opens a page off the public web, and give a host that cannot be found to the agent as a dead link without ending the turn (Question 77; rule 28).
 220. Write the agent's messages in the app's language when the person wrote nothing (Question 78).
@@ -259,4 +259,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 103 are answered.
 
 ## Log
 
-- 2026-12-16 The audit ignores the build-time semver advisory GHSA-rfgr-cjwv-66j6 until electron-builder allows semver 7.8.6 (Question 103).
+- 2026-12-15 Next 217: a run's first turn runs locked whatever **Run this AI with my own setup** says (Question 72).
