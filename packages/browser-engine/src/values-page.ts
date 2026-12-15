@@ -4,7 +4,7 @@
 import { Schema } from "effect";
 import type { ElementHandle, Page } from "playwright-core";
 import { controlOf } from "./control.ts";
-import { isSensitive } from "./guard/sensitive.ts";
+import { isPersonsField } from "./guard/odd.ts";
 import { BATCH, withElement } from "./links.ts";
 import {
   type Field,
@@ -90,7 +90,7 @@ async function isPersons(
   const lookup = await withElement(tab, read.ask, (element) => controlOf(element, field.seen));
   if (lookup.gone) return theirs || undefined;
   if (field.asInput === true && !INPUTS.has(lookup.value.tag.toUpperCase())) return theirs;
-  return isSensitive(lookup.value) ? "guard" : theirs;
+  return isPersonsField(lookup.value) ? "guard" : theirs;
 }
 
 /** What a frame shows of an input or a text area. */

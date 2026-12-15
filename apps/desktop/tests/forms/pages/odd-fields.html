@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- A made-up form whose words hold odd characters (Question 74): a start date whose two words a
+     word joiner holds together, an IBAN with an Arabic digit inside it, a notice period's box in a
+     group whose name holds a zero-width non-joiner, and a note whose placeholder holds a
+     zero-width space, which the read drops from the name it gives the field. A first name, and a
+     city with a mark of direction after its word, as an Arabic page may write one, are the agent's.
+     The characters are written as references, so that none hides in this file. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane odd words</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="first">First name</label>
+      <input id="first" name="first" />
+      <label for="start">Start&#x2060;date</label>
+      <input id="start" name="start" />
+      <label for="iban">IB&#x0661;AN</label>
+      <input id="iban" name="iban" />
+      <fieldset>
+        <legend>Notice&#x200C;period</legend>
+        <label><input type="checkbox" name="month" /> One month</label>
+      </fieldset>
+      <input name="note" placeholder="Any&#x200B;thing else" />
+      <label for="city">City&#x200F;</label>
+      <input id="city" name="city" />
+      <button type="submit">Send application</button>
+    </form>
+  </body>
+</html>
