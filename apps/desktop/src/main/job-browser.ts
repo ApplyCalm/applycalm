@@ -3,8 +3,12 @@
 // records nothing after the end.
 import { join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
-import { LOAD_LIMIT_MS, navigateWithin } from "@applycalm/browser-engine/navigate";
-import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import {
+  LOAD_LIMIT_MS,
+  type NavigateResult,
+  navigateWithin,
+} from "@applycalm/browser-engine/navigate";
+import type { PageReader, SnapshotResult } from "@applycalm/browser-engine/snapshot";
 import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedSite } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -27,20 +31,30 @@ const shown = (address: string) => {
   return `${url.host}${url.pathname}`;
 };
 
-/**
- * The tab's tools for the turn `scope`, through `reader`, the application's own. `mayDrive`
- * throws once the tab the turn drives is the person's.
- */
+/** What the tab's tools ask of the turn they work for. */
+export interface TurnOfTab {
+  /** Throws once the tab the turn drives is the person's. */
+  readonly mayDrive: () => void;
+  /** Ends the turn, which read or opened a page off the public web (Question 77). */
+  readonly offWeb: () => void;
+}
+
+/** The tab's tools for the turn `scope`, through `reader`, the application's own. */
 export function browserRun(
   options: JobRunOptions,
   reader: PageReader,
   scope: TurnRun,
-  mayDrive: () => void,
+  turn: TurnOfTab,
 ): BrowserRun {
   const { workspace, folder, changed } = options;
   const { application, link, run, cwd, ended } = scope;
+  const { mayDrive } = turn;
   const atWork = () => {
     if (ended.aborted) throw new Error("The turn has ended.");
+  };
+  // The tools end the turn themselves, so no wording the agent reads can keep it going.
+  const keptOnWeb = (result: SnapshotResult | NavigateResult) => {
+    if ("refused" in result && result.refused === "not_public") turn.offWeb();
   };
   return {
     // The run a job link starts has no handoff, so the tab stays with its agent.
@@ -49,6 +63,7 @@ export function browserRun(
       atWork();
       const read = await reader.snapshot();
       changed(application);
+      keptOnWeb(read);
       return read;
     },
     navigate: async (target) => {
@@ -71,6 +86,7 @@ export function browserRun(
         await workspace(addRunEvent(run, { kind: "step", step: "openedJob", detail }));
       }
       changed(application);
+      keptOnWeb(result);
       return result;
     },
     act: async (action) => {

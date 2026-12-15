@@ -44,10 +44,16 @@ function failedWith(error: unknown): TurnEnd {
 
 /**
  * Who stopped a turn: the person's Stop, their Take control of the tab it filled in, a turn they
- * started on another application, as one is worked on at a time (PRD §2), or the posting watch,
- * which found the job's posting closed (ARCHITECTURE §6.3).
+ * started on another application, as one is worked on at a time (PRD §2), the posting watch,
+ * which found the job's posting closed (ARCHITECTURE §6.3), or the turn's own tools, at a page off
+ * the public web (§4.4, Question 77).
  */
-export type StoppedBy = "byPerson" | "tookControl" | "otherApplication" | "postingClosed";
+export type StoppedBy =
+  | "byPerson"
+  | "tookControl"
+  | "otherApplication"
+  | "postingClosed"
+  | "notPublic";
 
 /**
  * Who a turn is kept as stopped by when `by` stops it, and `had`, if set, stopped it before. A
@@ -59,10 +65,14 @@ export const stoppedFor = (had: StoppedBy | undefined, by: StoppedBy): StoppedBy
 
 /**
  * The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed.
- * An interrupt is the person's when `by` names how they stopped it, and otherwise the app's, for
- * another turn.
+ * An interrupt is the person's when `by` names how they stopped it, the tools' when it names
+ * them, and otherwise the app's, for another turn.
  */
 export function turnEnd(exit: Exit.Exit<string, unknown>, by?: StoppedBy): TurnEnd {
+  // The tools ended the turn at a page off the public web, so neither the harness finishing first
+  // nor a call that end cut off failing is why it ended (Question 77). A defect still rises.
+  if (by === "notPublic" && (Exit.isSuccess(exit) || !Cause.hasDies(exit.cause)))
+    return { state: "ended", note: { kind: "ended", reason: "notPublic" } };
   if (Exit.isSuccess(exit)) {
     return exit.value === "completed"
       ? { state: "ended" }

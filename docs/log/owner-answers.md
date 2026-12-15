@@ -597,6 +597,9 @@ Answer, on 2026-12-15: Count 100,000 reads, about four times the longest real fo
 PR 233's councils found questions whose odd characters read one way to the person and another to ApplyCalm, as an override before "NABI" shows the person "IBAN", and a control character inside "Password" hides the word. Reading the words with and without such characters cannot catch every shape. What should `ac_ask_user` do with a question or draft that holds an odd character, by the same test as Question 74? (Question 93)
 
 Answer, on 2026-12-15: Refuse it. `ac_ask_user` refuses any question or draft that holds an odd character, and the agent asks again in plain characters. The cost: an emoji's variation selector, as in "✉️", or an Arabic question with a mark of direction is refused too.
+With Question 77 the tools end the turn on a page off the public web. A page that loaded, or a frame of it, whose host no lookup finds just then may be a public site whose lookup failed for a moment or a site of the person's own network that a proxy reached. A read refuses it today, and the old words let the agent read once more. Should the tools end the turn there too? (Question 87)
+
+Answer, on 2026-12-15: End the turn, and say so. The tools end it as for any page off the public web, and the feed's note says the page is on this computer or the person's own network, or on a site ApplyCalm could not check. A lookup that failed for a moment costs one press of Try again.
 
 PR 233's second blind round found two shapes older than the PR that the guard misses on form fields too: a word that mixes Latin letters with Cyrillic or Greek lookalikes, as "Раssport number", and Arabic's number word with "and", "with" or "your" on it, as ورقم or رقمها, which is not read with a document's name while English "Number" is. How should PR 233 end? (Question 94)
 

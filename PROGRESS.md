@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, one PR each: Next 219 (`off-web-ends`; Question 77), then 220 (78). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, one PR each: Next 219 (`off-web-ends`; Questions 77, 87), then 220 (78). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -230,7 +230,7 @@ Now, one PR each: Next 219 (`off-web-ends`; Question 77), then 220 (78). The 96 
 216. Done.
 217. Done.
 218. Done.
-219. End the turn in the tools when the agent opens a page off the public web, and give a host that cannot be found to the agent as a dead link without ending the turn (Question 77; rule 28).
+219. Done.
 220. Write the agent's messages in the app's language when the person wrote nothing (Question 78).
 221. Count a filled rule 1 px tall as ink in the design review, in a commit of its own (a judge path), then run the divider for a change of agent to the timeline's edges, as T3 Code (Question 69).
 222. Show the provider's logo on the agent picker's button, as T3 Code; a vendor's mark there is the one exception to rule 25 (Question 70).
@@ -253,10 +253,11 @@ Each waits for the owner. An answer is in [owner-answers](./docs/log/owner-answe
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78, 83 to 86, 90 to 105 and 107 are answered.
+Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105 and 107 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
 
 ## Log
 
+- 2026-12-16 Next 219: the tools end the turn at a page off the public web, and a host no lookup finds is a dead link (Questions 77, 87).
 - 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.
