@@ -115,6 +115,9 @@ void test(
   LIMIT,
   async () => {
     const userData = freshFolder("window-place-moved");
+    // A first run centres the window on the screen of the focused window, which may be the
+    // owner's other screen, where a page cannot move it to MOVED; a kept place opens on this one.
+    seed(userData, JSON.stringify(PLACE));
     const app = await startApp(userData, SETTINGS);
     try {
       await moveWindow(app.page);
@@ -132,6 +135,17 @@ void test("a window moved just before the app quits keeps that place", LIMIT, as
   await readThenQuit(userData, moveWindow);
   assert.deepEqual(kept(userData), MOVED);
 });
+
+void test(
+  "a window kept maximized stays maximized when it moves and quits before it shows",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("window-place-unshown");
+    seed(userData, JSON.stringify({ ...PLACE, maximized: true }));
+    await readThenQuit(userData, moveWindow);
+    assert.deepEqual(kept(userData), { ...MOVED, maximized: true });
+  },
+);
 
 void test("a window moved and then closed keeps that place as the app exits", LIMIT, async () => {
   const userData = freshFolder("window-place-closed");
