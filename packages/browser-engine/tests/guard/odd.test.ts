@@ -286,3 +286,83 @@ void test("an Arabic vowel written apart from a letter is the person's beside a 
   const names = ["\u2116\uFE76", "\u2100\uFE76", "S\u33CC\uFE76", "Card\u2122\uFE76 name"];
   assert.deepEqual(agents(names.map((name) => named(name))), []);
 });
+
+void test("a word whose letters come from two scripts is the person's, as a Cyrillic or Greek letter inside a Latin word", () => {
+  const names = [
+    "\u0420\u0430ssport number",
+    "P\u0430ssword",
+    "\u0399BAN",
+    "\u13AAccount number",
+    "\uA4D1assport",
+    "Bank na\u0928e",
+    "\u0399\u0412\u0391\u039D",
+    "\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0420\u0631\u0648\u0631",
+    // The owner's costs, as Questions 95 and 96 give them.
+    "Size in 5\u03BCm",
+    "T\u30B7\u30E3\u30C4 size",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), []);
+  assert.deepEqual(
+    agents([
+      named("Number", { groups: ["P\u0430ssport"] }),
+      named("Notes", { placeholder: "Date of b\u0456rth" }),
+      named("Size in 5\u00B5m"),
+    ]),
+    [],
+  );
+});
+
+void test("a word of one script, Arabic letters beside Latin ones, Japanese and Korean, and words of two scripts apart, are not", () => {
+  const names = [
+    "\u0413\u043E\u0440\u043E\u0434",
+    "\u038C\u03BD\u03BF\u03BC\u03B1",
+    "City (\u041C\u043E\u0441\u043A\u0432\u0430)",
+    "Pick \u03B1 or \u03B2",
+    "LinkedIn\u0631\u0627\u0628\u0637",
+    "\u6771\u4EAC\u30BF\u30EF\u30FC",
+    "\u98DF\u3079\u308B",
+    "\uD55C\uAD6D\u8A9E",
+    "Re\u0301sume\u0301",
+    "\u{1D402}\u{1D422}ty",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), names);
+});
+
+void test("a letter or spacing modifier of the phonetic blocks is the person's, as U+02BB or U+02BC between words", () => {
+  const names = [
+    "\u1D18assport",
+    "C\u0251rd number",
+    "Bank\u02BBaccount",
+    "Bank\u02BCaccount",
+    "Card\u02B9s name",
+    "Pass\uA78Cword",
+    "\uAB31ccount",
+    "Bank \u1D43ccount",
+    "Hawai\u02BBi",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), []);
+});
+
+void test("a mark of the Quran's, or another script's mark on an Arabic letter, is the person's", () => {
+  const names = [
+    "\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0610\u0631\u0648\u0631",
+    "\u0631\u0642\u0645 \u0627\u0644\u062C\u0648\u0627\u0632\u06D6",
+    "\u0631\u0642\u0645 \u0610\u0627\u0644\u062C\u0648\u0627\u0632",
+    "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0645\u064A\u0301\u0644\u0627\u062F",
+    "\u0627\u0644\u0628\u0646\u064E\u0301\u0643",
+    "\u0627\u0644\u0628\uFF9E\u0646\u0643",
+    "\u0627\u0644\u0640\u06DA\u0628\u0646\u0643",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), []);
+});
+
+void test("Arabic's vowels, shadda, hamza and madda on its letters are not", () => {
+  const names = [
+    "\u0627\u0644\u0627\u0650\u0633\u0652\u0645\u064F",
+    "\u0627\u0653\u0645\u0627\u0644",
+    "\u0647\u0670\u0630\u0627",
+    "\u0645\u064A\u0654\u0629",
+    "\u0627\u0644\u0645\u0651\u064E\u062F\u064A\u0646\u0629",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), names);
+});

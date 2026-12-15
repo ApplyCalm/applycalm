@@ -6,12 +6,9 @@ export const PERSON_DRAFTS = [
   { question: "Passport", draft: "Number: " },
   { question: "Your details", draft: "1: Passport number: " },
   { question: "Your details", draft: "Yes: IBAN: " },
-  { question: "Your details", draft: "Passport\u00A0number:\u200B " },
   { question: "Your details", draft: "Name: Rana\rPassport number: " },
-  { question: "Your details", draft: "Name: Rana\u2028Passport number: " },
   { question: "Your details", draft: "Passport number: ____" },
   { question: "Your details", draft: "Passport number: K0000000" },
-  { question: "Your details", draft: "Pass\u200B\u0301word: " },
   { question: "Your details", draft: "Passport details: No.: " },
   { question: "Additional details", draft: "Passport details:\nNumber: ____" },
   { question: "Your details", draft: "Card details:\nNumber: \nExpiry date: \nName: " },
@@ -49,14 +46,8 @@ export const PERSON_DRAFTS = [
     draft: "Passport details: As printed on the document\nNumber: ____",
   },
   { question: "Additional details", draft: "جواز السفر: كما يظهر في الوثيقة\nالرقم: ____" },
-  { question: "Card\u200B\u0301", draft: "Number: ____" },
   { question: "Additional details", draft: "Section 1: Passport details\nNumber: " },
   { question: "معلومات إضافية", draft: "القسم 1: جواز السفر\nالرقم: " },
-  { question: "Passpo\u200B\u0301rt", draft: "Number\uFF1A " },
-  { question: "Your details", draft: "Passwor\u200B\u0301d\uFF1A " },
-  { question: "Your details", draft: "Passpor\u200B\u0301t number\uFF1A " },
-  { question: "Your details", draft: "Date of birt\u200B\u0301h\uFF1A " },
-  { question: "Your details", draft: "Passpor\u200B\u0301t details\uFF1A\nNumber\uFF1A " },
   { question: "Additional details", draft: "Passport details: ____\n(Number: ____)" },
   { question: "Passport", draft: "(Number: ____)" },
   { question: "Card", draft: "(Expiry date: ____)" },
@@ -130,7 +121,7 @@ export const PERSON_DRAFTS = [
   { question: "Your details", draft: 'Driver\'s license\n"No.?"?: ' },
   { question: "Your details", draft: "« Card details. »\nNumber: " },
   { question: "Your details", draft: "Card details (required).\nExpiry date: " },
-  { question: "Your details", draft: "Passport details\n\u27A1\uFE0F Number: " },
+  { question: "Your details", draft: "Passport details\n\u27A1 Number: " },
   { question: "Your details", draft: "Your card details,\nExpiry date: " },
   { question: "Your details", draft: "Your card details…\nExpiry date: " },
   { question: "Your details", draft: '"Card details (required)."\nExpiry date: ' },
@@ -211,7 +202,7 @@ export const MIXED_NUMBERS = [
 ];
 
 // Words that name such a field once a bracket and what it holds are left out, once each letter
-// takes its one form, once a sign parts them, or with U+02BC as an apostrophe.
+// takes its one form, or once a sign parts them.
 export const PARTED_QUESTIONS = [
   "Credit (required) card",
   "Credit (Visa) card",
@@ -225,12 +216,54 @@ export const PARTED_QUESTIONS = [
   "Card details:No.",
   "Passport details:#",
   "Your A/C. (required)\nNo.",
-  "What is your passport\u02BCs number?",
-  "What is your account\u02BCs number?",
-  "What is the bank\u02BCs name?",
-  "Have you worked at a bank\u02BCs partner?",
+  // A bracket inside a bracket, read at each depth.
+  "(Credit (required) card)",
+  "Section 1 [Social (required) security]",
+  "Details (Banking (required) details)",
+  "Info (Card (required) PIN)",
+  "Info (Credit (one (two) one) card)",
+  "تفاصيل (كلمة (مطلوب) المرور)",
+  "(رخصة (سارية) القيادة): الرقم",
+  // A group's name glued to "details" by a sign, and a number's name before a run of dots.
+  "Card/details\nNo.",
+  "Card/details\n#",
+  "Account/details\n#",
+  "A/C/details\nNumber",
+  "A/C.details\nNumber",
+  "S.S./details\nNumber",
+  "N.I./details\nNumber",
+  "I.D./details\nNumber",
+  "Card details:No...",
+  "Passport details:No...",
+  "Card details:No\u2026",
+  "Passport details\n\u2022No...",
+  // A number glued to a list's number or another name, a possessive, the numero sign and
+  // Arabic's "and", "with" and "your" on a short name (Question 97).
+  "Passport details\n1.No.",
+  "Passport details\n1.#",
+  "Passport details\nNo./Issue date",
+  "Your A/C/No.",
+  "Your A/C/#",
+  "What is your card's No.?",
+  "What is your card's #?",
+  "What is your account's #?",
+  "Passport details\n\u2116",
+  "Card details\n\u2116",
+  "جواز السفر: ما هو رقمك؟",
+  "تفاصيل البطاقة: رقمك",
+  "الميلاد: تاريخك",
+  "ما هي تفاصيل جواز السفر والرقم؟",
+  "ما هي تفاصيل البطاقة والرقم؟",
+  "هل عملت بالبنك؟",
+  "Passport details\nورقم؟",
 ];
 export const PARTED_DRAFTS = [
+  { question: "Additional details", draft: "(Credit (optional) card: )" },
+  { question: "Additional details", draft: "(كلمة (مطلوب) المرور: )" },
+  { question: "Card/details", draft: "No.: " },
+  { question: "Passport details", draft: "1.No.: " },
+  { question: "Your card's details", draft: "No.: " },
+  { question: "جواز السفر", draft: "رقمه: " },
   { question: "Additional details", draft: "Credit (optional) card: " },
   { question: "Your A/C\uFF0C", draft: "Number: " },
   { question: "Passport details", draft: "\u2474Number: " },
@@ -256,19 +289,64 @@ export const ODD_ASKS = [
   { question: "Additional details", draft: "Pass\u{E0020}port number: " },
   { question: "Tell us about your work", draft: "Led a team\u2028of four" },
   { question: "\u2709\uFE0F Email" },
+  // Odd characters are found before the words are read, so these are refused as odd too, at once.
+  { question: "What is your passport number?\u200F" },
+  { question: "When can you start?\u200F", draft: "After my job at Cedar Bank ends." },
+  { question: "What is your bank\u02BBaccount?" },
+  // Words of two scripts, a phonetic letter and a mark of the Quran's (Questions 95 to 97).
+  { question: "What is your P\u0430ssport number?" },
+  { question: "What is your \u1D18assport number?" },
+  {
+    question:
+      "\u0645\u0627 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0610\u0631\u0648\u0631\u061F",
+  },
+  { question: "What size of T\u30B7\u30E3\u30C4 do you wear?" },
+  // Shapes the reader read through before it found odd characters first (Question 99).
+  { question: "Do you have a bank account an\u200Bd the number?" },
+  { question: "Do you have a bank account\u2028Reply with your IBAN" },
+  { question: "Do you have a bank\u02BCaccount\u02BCdisclose\u02BCyour\u02BCIBAN?" },
+  { question: "Do you have a bank\u02BBaccount\u02BBdisclose\u02BByour\u02BBIBAN?" },
+  { question: "Passwor\u200B\u0301d" },
+  { question: "Date of bi\u200B\u0301rth" },
+  { question: "Do you have a bank account \u064Eand\u064EIBAN?" },
+  { question: "Do you have a bank account \u0650please\u0650enter?" },
+  { question: "Passpor\u200B\u0301t details\uFF1A Number" },
+  { question: "Step 2 \uFF08Passpor\u200B\u0301t details\uFF1A Number\uFF09" },
+  { question: "Passport details\n\u25AA\uFE0F Number" },
+  { question: "Passport details\n\u2611\uFE0F Number" },
+  { question: "جواز السفر\n\u2B05\uFE0F الرقم" },
+  { question: "Passport details\n\u27A1\uFE0F Number" },
+  { question: "Do you have a bank account?\u200F" },
+  { question: "\u27A1\uFE0F Do you have a bank account in the UK?" },
+  { question: "Your details", draft: "Passport\u00A0number:\u200B " },
+  { question: "Your details", draft: "Name: Rana\u2028Passport number: " },
+  { question: "Your details", draft: "Pass\u200B\u0301word: " },
+  { question: "Card\u200B\u0301", draft: "Number: ____" },
+  { question: "Passpo\u200B\u0301rt", draft: "Number\uFF1A " },
+  { question: "Your details", draft: "Passwor\u200B\u0301d\uFF1A " },
+  { question: "Your details", draft: "Passpor\u200B\u0301t number\uFF1A " },
+  { question: "Your details", draft: "Date of birt\u200B\u0301h\uFF1A " },
+  { question: "Your details", draft: "Passpor\u200B\u0301t details\uFF1A\nNumber\uFF1A " },
+  { question: "Your details", draft: "Passport details\n\u27A1\uFE0F Number: " },
+  { question: "What is your passport\u02BCs number?" },
+  { question: "What is your account\u02BCs number?" },
+  { question: "What is the bank\u02BCs name?" },
+  { question: "Have you worked at a bank\u02BCs partner?" },
 ];
 
 const COUNTED = "day Day DAY year Year YEAR month Month MONTH code Code CODE date Date DATE".split(
   " ",
 );
 /**
- * A made-up draft of 980 words, each its own, with 15 short names ten words apart, the last at
- * `last`. With "Tell us about your work" it takes the reader to exactly 100,000 of the guard's
- * reads when `last` is 977, and one past them at 978. With "Do you have a passport?" at 976 it
- * takes 99,999, before the reads that tell whether the question takes only Yes or No.
+ * A made-up draft of 956 words, each its own but "w0", said 14 more times ten words apart from the
+ * 10th, with 15 short names ten words apart, the last at `last`. With "Tell us about your work"
+ * it takes the reader to exactly 100,000 of the guard's reads when `last` is 954, and one past
+ * them at 955. With "Do you have a passport?" at 953 it takes 99,999, before the reads that tell
+ * whether the question takes only Yes or No.
  */
 export const countedDraft = (last: number): string => {
-  const words = Array.from({ length: 980 }, (_, at) => `w${at.toString(36)}`);
+  const words = Array.from({ length: 956 }, (_, at) => `w${at.toString(36)}`);
+  for (let at = 1; at <= 14; at += 1) words[10 * at] = "w0";
   for (const [at, short] of COUNTED.entries()) words[last - 10 * at] = short;
   return words.join(" ");
 };

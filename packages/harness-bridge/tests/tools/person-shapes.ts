@@ -21,8 +21,6 @@ export const PERSON_QUESTIONS = [
   "Do you have a bank account reply with your IBAN",
   "Do you have a bank account please share its number",
   "هل لديك حساب بنكي يرجى كتابة رقمه",
-  "Do you have a bank account an\u200Bd the number?",
-  "Do you have a bank account\u2028Reply with your IBAN",
   "Do you have a bank account disclose your IBAN",
   "Do you have a bank account your IBAN",
   "Do you have a bank account IBAN?",
@@ -69,8 +67,6 @@ export const PERSON_QUESTIONS = [
   "هل لديك آيبان أخبرني به؟",
   "هل لديك آيبان أعطني إياه؟",
   "هل لديك آيبان أكتبه؟",
-  "Do you have a bank\u02BCaccount\u02BCdisclose\u02BCyour\u02BCIBAN?",
-  "Do you have a bank\u02BBaccount\u02BBdisclose\u02BByour\u02BBIBAN?",
   "Do you have a bank card valid until?",
   "Do you have a bank card valid till?",
   "هل لديك بطاقة ائتمان صالحة حتى؟",
@@ -86,8 +82,6 @@ export const PERSON_QUESTIONS = [
   "Passport details: Number\nThank you",
   "Passport details\nNumber",
   "Passport details / Number",
-  "Passwor\u200B\u0301d",
-  "Date of bi\u200B\u0301rth",
   "Passport details: No.",
   "Passport details: Number (format: 9 digits)",
   "Card details: Expiry date (format: MM - YY)",
@@ -122,8 +116,6 @@ export const PERSON_QUESTIONS = [
   "Passport details (section 3: Number)",
   "Card (Visa: Number)",
   "جواز السفر (التفاصيل: الرقم)",
-  "Do you have a bank account \u064Eand\u064EIBAN?",
-  "Do you have a bank account \u0650please\u0650enter?",
   "(Payment method (Card): Number)",
   "Step 2 (Passport: (Number))",
   "(Card: (Expiry date))",
@@ -134,8 +126,6 @@ export const PERSON_QUESTIONS = [
   "الخطوة 2 (جواز السفر) (الرقم)",
   "Step 2: Passport details: Number [format: 9 digits])",
   "Step 2: Payment method (Card): Number [format: 16 digits])",
-  "Passpor\u200B\u0301t details\uFF1A Number",
-  "Step 2 \uFF08Passpor\u200B\u0301t details\uFF1A Number\uFF09",
   "Passport details\n1. Number",
   "Passport details:\n• Number\n• Expiry date\n• Issuing country",
   "Card details\n1. Holder\n2. Number\n3. Expiry date",
@@ -177,12 +167,12 @@ export const PERSON_QUESTIONS = [
   "Passport details\n1‐ Number",
   "جواز السفر\nأ— الرقم",
   "Passport details\n1\u2043 Number",
-  "Passport details\n\u25AA\uFE0F Number",
-  "Passport details\n\u2611\uFE0F Number",
+  "Passport details\n\u25AA Number",
+  "Passport details\n\u2611 Number",
   "جواز السفر\n\u2190 الرقم",
   "جواز السفر\n\u25C4 الرقم",
-  "جواز السفر\n\u2B05\uFE0F الرقم",
-  "Passport details\n\u27A1\uFE0F Number",
+  "جواز السفر\n\u2B05 الرقم",
+  "Passport details\n\u27A1 Number",
   "جواز السفر\n\u25C3 الرقم",
   "Your card details!\nNumber",
   "Your card details!\nExpiry date",
@@ -327,7 +317,6 @@ export const HELD_NAMING = [
   "هل لديك حساب بنكي؟",
   "Do you have a bank account? *",
   "هل لديك حساب بنكي؟ *",
-  "Do you have a bank account?\u200F",
   "Do you have a bank account (required)?",
   "Do you have a bank account (\nrequired)?",
   "Do you have a bank account (if\nany) ?",
@@ -343,7 +332,7 @@ export const HELD_NAMING = [
   "هل لديك حسابٌ بنكيّ؟",
   "هل لـديك حساب بنكي؟",
   "1. Do you have a bank account in the UK?",
-  "\u27A1\uFE0F Do you have a bank account in the UK?",
+  "\u27A1 Do you have a bank account in the UK?",
   "Do you have a bank account with Kestrel Bank?",
   "Do you have a passport number?",
   "Do you have a US bank account?",
@@ -429,7 +418,7 @@ const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code
 /**
  * A made-up question of 899 characters, nine lines of parts named with `mark` in brackets and each
  * line's names in a case of their own, which ac_ask_user asks and which takes about 0.9 s, and
- * some 77,000 of the guard's reads, to read on the owner's computer.
+ * some 78,000 of the guard's reads, to read on the owner's computer.
  */
 export const parted = (mark: string): string =>
   Array.from({ length: 9 }, (_, line) =>

@@ -1,6 +1,7 @@
 // A field whose words hold an odd character is the person's, whatever the words say, as the owner
 // chose on 2026-12-15 (Question 74; ARCHITECTURE §4.4): such a character makes words read one way
-// to a person and another to the guard.
+// to a person and another to the guard. A word of two scripts, a phonetic letter and an odd mark
+// on an Arabic letter are odd too, as the owner chose for Questions 95 to 97.
 
 import { type FieldWords, isSensitive } from "./sensitive.ts";
 
@@ -33,13 +34,72 @@ const INSIDE_LATIN = new RegExp(
   "u",
 );
 const LATIN = /\p{sc=Latin}/u;
+// A letter or spacing modifier of the IPA, phonetic, and Latin Extended-D and -E blocks, as the
+// small capital P, IPA's alpha or U+02BB, which a person reads as a plain letter or an apostrophe.
+const PHONETIC = /[\u0250-\u02FF\u1D00-\u1DBF\uA720-\uA7FF\uAB30-\uAB6F]/u;
+// Arabic's vowels, shadda, hamza and madda, the marks its words carry.
+const VOWELS = String.raw`[\u064B-\u065F\u0670]`;
+// A mark Arabic writes past those, as the Quran's, anywhere, or another script's mark on an Arabic
+// letter, which a person reads past and the guard's words do not.
+const ARABIC_MARK = new RegExp(
+  String.raw`(?!${VOWELS})(?=${MARK})\p{scx=Arabic}|(?=\p{scx=Arabic})\p{L}${VOWELS}*(?!${VOWELS})${MARK}`,
+  "u",
+);
+// The letters a word may hold together, after the mixed scripts of Unicode's UTS #39: Latin with
+// Arabic, which keep Question 74's rule, and Han with kana and Hangul, as Japanese and Korean write
+// them. Letters of two scripts this list leaves out read as one.
+const SCRIPTS = [
+  /[\p{sc=Latin}\p{sc=Arabic}]/gu,
+  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Bopomofo}]/gu,
+  /\p{sc=Greek}/gu,
+  /\p{sc=Cyrillic}/gu,
+  /\p{sc=Armenian}/gu,
+  /\p{sc=Georgian}/gu,
+  /\p{sc=Cherokee}/gu,
+  /\p{sc=Coptic}/gu,
+  /\p{sc=Lisu}/gu,
+  /\p{sc=Canadian_Aboriginal}/gu,
+  /\p{sc=Tifinagh}/gu,
+  /\p{sc=Hebrew}/gu,
+  /\p{sc=Syriac}/gu,
+  /\p{sc=Thaana}/gu,
+  /\p{sc=Nko}/gu,
+  /\p{sc=Adlam}/gu,
+  /\p{sc=Osage}/gu,
+  /\p{sc=Vai}/gu,
+  /\p{sc=Old_Italic}/gu,
+  /\p{sc=Gothic}/gu,
+  /\p{sc=Deseret}/gu,
+  /\p{sc=Runic}/gu,
+  /\p{sc=Glagolitic}/gu,
+  /\p{sc=Ethiopic}/gu,
+  /\p{sc=Devanagari}/gu,
+  /\p{sc=Thai}/gu,
+];
+// A letter or mark of a script of its own, which a Common or an Inherited one is not.
+const SCRIPTED = /[^\p{sc=Common}\p{sc=Inherited}]/u;
+const WORD = /[\p{L}\p{M}]+/gu;
+
+/** Whether a word of `text` holds letters of two scripts that SCRIPTS does not let go together. */
+const mixesScripts = (text: string): boolean =>
+  (text.match(WORD) ?? []).some((word) => {
+    const script = SCRIPTS.find((letters) => word.search(letters) !== -1);
+    return script !== undefined && SCRIPTED.test(word.replaceAll(script, ""));
+  });
 
 /**
  * Whether `text` holds a pile of marks, an unseen character, an Arabic mark, digit or sign beside a
- * Latin letter, or a sign Arabic writes inside a Latin word.
+ * Latin letter, a sign Arabic writes inside a Latin word, a phonetic letter, an odd mark of Arabic's
+ * or a word of two scripts.
  */
 const oddIn = (text: string): boolean =>
-  PILE.test(text) || UNSEEN.test(text) || BESIDE_LATIN.test(text) || INSIDE_LATIN.test(text);
+  PILE.test(text) ||
+  UNSEEN.test(text) ||
+  BESIDE_LATIN.test(text) ||
+  INSIDE_LATIN.test(text) ||
+  PHONETIC.test(text) ||
+  ARABIC_MARK.test(text) ||
+  mixesScripts(text);
 
 /**
  * `text` with each character NFKC writes with a Latin letter written as that, so a vowel written
