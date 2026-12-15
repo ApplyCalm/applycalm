@@ -229,6 +229,7 @@ export const PARTED_QUESTIONS = [
   "Card/details\n#",
   "Account/details\n#",
   "A/C/details\nNumber",
+  "A / C/details\nNumber",
   "A/C.details\nNumber",
   "S.S./details\nNumber",
   "N.I./details\nNumber",
@@ -256,6 +257,20 @@ export const PARTED_QUESTIONS = [
   "ما هي تفاصيل البطاقة والرقم؟",
   "هل عملت بالبنك؟",
   "Passport details\nورقم؟",
+  // A name whose words a list's mark parts at the start of a line (Question 75).
+  "Social\n1. Security number",
+  "Social\n1) Security number",
+  "Social\na) Security number",
+  "Social\nStep 1: Security number",
+  "Social\n1.2 Security number",
+  "Social\ni. Security number",
+  "Social\n  1. Security number",
+  "Social\n#1 Security number",
+  "Social\nQ1. Security number",
+  "Social\n1- Security number",
+  "Social\n١. Security number",
+  "Credit\n1. Card",
+  "بطاقة\n1. الائتمان",
 ];
 export const PARTED_DRAFTS = [
   { question: "Additional details", draft: "(Credit (optional) card: )" },
@@ -281,6 +296,9 @@ export const PARTED_DRAFTS = [
 // Questions and drafts whose words read one way to a person and another to the guard, which no
 // reading of their words refuses, as an override before "NABI" shows "IBAN" (Question 93).
 export const ODD_ASKS = [
+  // An odd character is refused before the length of each letter's one form is read (Question 99).
+  { question: `\u200B${"\uFDFA".repeat(112)}` },
+  { question: "Tell us", draft: `\u200B${"\uFDFA".repeat(445)}` },
   { question: "What is your \u202ENABI\u202C?" },
   { question: "What is your Pass\u0007word?" },
   { question: "What is your S\u034FIN?" },
@@ -349,4 +367,17 @@ export const countedDraft = (last: number): string => {
   for (let at = 1; at <= 14; at += 1) words[10 * at] = "w0";
   for (const [at, short] of COUNTED.entries()) words[last - 10 * at] = short;
   return words.join(" ");
+};
+
+const LETTERS = "بتثجحخدذرزسشصضطظعغفقكلمنهوي".split("");
+/**
+ * A made-up draft of 580 characters, Arabic's number word beside made-up words of three letters
+ * and "her" a slash parts, which takes the reader some 100,000 of the guard's reads, each read of
+ * Arabic words costing it three or four times an English one (Question 101).
+ */
+export const ARABIC_READS = {
+  question: "أ",
+  draft: LETTERS.flatMap((one) => LETTERS.map((two) => `الرقم/${one}${two}${one}ها`))
+    .join(" ")
+    .slice(0, 580),
 };

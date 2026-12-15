@@ -27,6 +27,13 @@ function unlisted(line: string, marks = LISTED): string {
   return rest;
 }
 
+/** `text` with each line's list marks left out, as "Social\n1. Security number" reads as one name. */
+export const listless = (text: string): string =>
+  text
+    .split(/\r\n?|[\n\u0085\u2028\u2029]/u)
+    .map((line) => unlisted(line.trimStart()))
+    .join("\n");
+
 /** A line with a list's marks left out, with them as written, and with its form's marks kept. */
 export type MarkedLine = {
   readonly text: string;

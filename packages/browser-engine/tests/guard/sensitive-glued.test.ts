@@ -9,6 +9,7 @@ import {
   isShortName,
   isSensitive,
 } from "../../src/guard/sensitive.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 
@@ -30,6 +31,8 @@ void test("a number's name after a run of dots, a list's number or before anothe
       named("2) Number", { groups: ["Card details"] }),
       named("No./Issue date", { groups: ["Passport details"] }),
       named("Number / Expiry", { groups: ["Card"] }),
+      named("If yes, #", { groups: ["Passport details"] }),
+      named("If so, #", { groups: ["Driver's license"] }),
     ]),
     [],
   );
@@ -95,3 +98,42 @@ void test("the same words beside a thing that is no person's stay the agent's", 
   ];
   assert.deepEqual(persons(names), []);
 });
+
+/** The fewest CPU milliseconds of three the guard takes to read `field`. */
+const timeOf = (field: FieldWords) => fewestMs(() => isSensitive(field), shown(field));
+
+speedTest(
+  "a placeholder of many numbers' names a slash parts is read about as fast as as many words, alone and under groups",
+  45,
+  () => {
+    for (const groups of [[], ["Notes", "Other things", "More (optional)"]])
+      within(
+        timeOf(named("Notes", { placeholder: "Number/".repeat(4_000), groups })),
+        timeOf(named("Notes", { placeholder: "Number ".repeat(4_000), groups })),
+        20,
+        `${groups.length} groups`,
+      );
+  },
+);
+
+/** "date" with the letters `at`'s bits name in capitals, then a run of dashes and a mark of its own. */
+const casedDate = (at: number): string =>
+  `${"date"
+    .split("")
+    .map((letter, bit) => ((at >> bit) & 1 ? letter.toUpperCase() : letter))
+    .join("")}${"-".repeat(at % 3)}${"!.,;:?"[at % 6] ?? ""}`;
+
+speedTest(
+  "a name of many short names a slash parts, each in its own case and marks, under a group of many brackets, is read about as fast as as many words",
+  45,
+  () => {
+    const groups = [Array.from({ length: 220 }, (_, at) => `(x${at})`).join(" ")];
+    const dates = Array.from({ length: 224 }, (_, at) => casedDate(at));
+    within(
+      timeOf(named(dates.join("/"), { groups })),
+      timeOf(named(dates.join(" "), { groups })),
+      20,
+      "cased dates",
+    );
+  },
+);

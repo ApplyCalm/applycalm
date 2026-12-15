@@ -626,6 +626,14 @@ The reader now counts its checks of whether a run is a short name, a number's na
 
 Answer, on 2026-12-15: Keep 100,000, and say what it is: about 2.4 times the longest made-up long form of the tests, in ARCHITECTURE and the code's comment. Crafted texts stay refused in about 2 s on the owner's computer, far ahead of the 10 s clock.
 
+PR 233's third round found crafted Arabic drafts that stay under the 100,000 reads yet take 5.6 s on the owner's computer, as one Arabic read costs the guard 3 to 4 times an English one. A computer twice as slow refuses by the 10 s clock what the owner's asks. The count was set from English reads, and the longest made-up question of the tests takes 78,008 reads, not the 42,338 Question 100 named. How should the count treat Arabic? (Question 101)
+
+Answer, on 2026-12-16: Count Arabic as three. A read of words that hold an Arabic letter counts as three of the 100,000. Crafted Arabic drafts are refused as too long in about 1.8 s on the owner's computer. The Arabic long form of the tests takes 44,555 of the count, and every test form keeps its answer. The cost: Arabic questions reach the count sooner.
+
+PR 233 refuses a question or draft that holds an odd character (Question 93). The same reading drops a saved answer whose question holds one, as an Arabic question saved with a mark of direction, so `ac_qa_lookup` and the pack turn no longer hand that answer to the agent. Should saved answers follow the same rule? (Question 102)
+
+Answer, on 2026-12-16: Drop them. A saved answer whose question holds an odd character is not handed to the agent, as such a question may read one way to the person and another to the guard. The agent asks again in plain characters, and the person answers once more.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.
