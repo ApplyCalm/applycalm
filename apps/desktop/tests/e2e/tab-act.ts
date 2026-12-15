@@ -185,6 +185,7 @@ async function tickHidden(reader: PageReader, act: (step: Act) => Promise<unknow
     shadowBox: await tick("Dutch"),
     slottedBox: await tick("Swedish"),
     hiddenParent: await tick("Finnish"),
+    otherWindow: await tick("Norwegian"),
   };
 }
 

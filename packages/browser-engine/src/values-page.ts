@@ -102,7 +102,7 @@ interface FieldNode {
 
 /** What a frame shows of the chosen options of the element a ref names, which may be no list. */
 interface ListNode {
-  readonly nodeName: string;
+  readonly nodeName: unknown;
   readonly selectedOptions?: ArrayLike<{
     readonly index: number;
     readonly value: string;
@@ -175,10 +175,13 @@ async function unchosenOf(
   const lookups = await Promise.all(
     refs.map((ref) =>
       withElement(tab, ref, (element) =>
+        // A form's field named as a property hides the form's own, so only a <select> is asked.
         element.evaluate((node: ListNode) =>
-          Array.from(node.selectedOptions ?? [])
-            .filter((option) => option.index === 0 && option.value === "")
-            .flatMap((option) => [option.label, option.textContent ?? ""]),
+          typeof node.nodeName === "string" && node.nodeName.toUpperCase() === "SELECT"
+            ? Array.from(node.selectedOptions ?? [])
+                .filter((option) => option.index === 0 && option.value === "")
+                .flatMap((option) => [option.label, option.textContent ?? ""])
+            : [],
         ),
       ),
     ),

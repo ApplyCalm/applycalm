@@ -62,14 +62,12 @@ function listedOnPage(node: unknown): boolean {
         : undefined;
     return own?.get ?? own?.value;
   });
-  const shadow: unknown = Reflect.get(globalThis, "ShadowRoot");
   if (
     typeof slot !== "function" ||
     typeof parent !== "function" ||
     typeof role !== "function" ||
     typeof rootOf !== "function" ||
-    typeof host !== "function" ||
-    typeof shadow !== "function"
+    typeof host !== "function"
   )
     return true;
   let at: unknown = node;
@@ -78,9 +76,11 @@ function listedOnPage(node: unknown): boolean {
     const said: unknown = Reflect.apply(role, at, ["role"]);
     const words = (typeof said === "string" ? said : "").toLowerCase().split(/\s+/);
     if (words.some((word) => ["listbox", "combobox", "option"].includes(word))) return true;
-    // A shadow root's host is the element around it; a document has none.
+    // A shadow root's host is the element around it; a document has none. A shadow root is the one
+    // root unlike the root across shadow roots, which holds for a root another window made too.
     const root: unknown = Reflect.apply(rootOf, at, []);
-    const around: unknown = root instanceof shadow ? Reflect.apply(host, root, []) : null;
+    const whole: unknown = Reflect.apply(rootOf, at, [{ composed: true }]);
+    const around: unknown = root === whole ? null : Reflect.apply(host, root, []);
     const slotted: unknown = Reflect.apply(slot, at, []);
     const above: unknown = Reflect.apply(parent, at, []);
     at = slotted ?? above ?? around;

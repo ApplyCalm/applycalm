@@ -63,6 +63,8 @@ void test(
           assert.ok(!tree.includes(value), `${value} in\n${tree}`);
       // A password field the page made a button before the first read still hides its value.
       assert.match(filled, /group "Spare key" \[ref=e\d+\]: \[hidden\]$/m);
+      // Another list's word for no choice, which the page puts in the form's place, frees nothing.
+      assert.match(filled, /listbox "Savings account \[hidden\]" \[ref=e\d+\]:$/m);
       assert.match(filled, /textbox "Password"(?: \[active\])? \[ref=e\d+\]: \[hidden\]$/m);
       // The bank's list holds a real choice whose value is empty, as its prompt's is.
       assert.match(filled, /combobox "Bank account \[hidden\]" \[ref=e\d+\]:$/m);
