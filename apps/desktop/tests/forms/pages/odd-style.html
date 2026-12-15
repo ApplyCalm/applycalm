@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A made-up form whose script hides the method the guard reads a style sheet's words with, so the
+     guard cannot read what names its field and the field is the person's (Question 74). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane hidden style</title>
+  </head>
+  <body>
+    <form action="/applications" method="post">
+      <label for="g0">Note</label>
+      <input id="g0" name="g0" />
+      <button type="submit">Send application</button>
+    </form>
+    <script>
+      globalThis.getComputedStyle = 1;
+    </script>
+  </body>
+</html>

@@ -32,7 +32,7 @@ const INSIDE_LATIN = new RegExp(
   String.raw`\p{sc=Latin}${MARK}*(?:(?:(?![\p{M}\p{L}])\p{scx=Arabic}|${APART})${MARK}*)+\p{sc=Latin}`,
   "u",
 );
-const LATIN = /^\p{sc=Latin}$/u;
+const LATIN = /\p{sc=Latin}/u;
 
 /**
  * Whether `text` holds a pile of marks, an unseen character, an Arabic mark, digit or sign beside a
@@ -42,8 +42,9 @@ const oddIn = (text: string): boolean =>
   PILE.test(text) || UNSEEN.test(text) || BESIDE_LATIN.test(text) || INSIDE_LATIN.test(text);
 
 /**
- * `text` with each letter NFKC turns into a Latin one written as that, so a vowel written apart,
- * which NFKC parts from its word with a space, stays beside the letter, as in "Car𝐝" and U+FE76.
+ * `text` with each character NFKC writes with a Latin letter written as that, so a vowel written
+ * apart, which NFKC parts from its word with a space, stays beside the letter, as in "Car𝐝" and
+ * U+FE76, or "№" and U+FE76.
  */
 const latinOf = (text: string): string =>
   Array.from(text, (char) => {

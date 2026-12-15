@@ -12,7 +12,9 @@
      whose words are plain are the agent's, as is a drawn list whose options stand side by side, one
      Latin and one an Arabic digit. A list whose group under an element with an aria-label holds
      one, and fields named through a button whose role names a text box second and through a tick box
-     of a text box's role, each holding one, are the person's. A list the page draws whose group, option, or option
+     of a text box's role, each holding one, are the person's, as are a list in a shadow root that
+     owns such a group in the document, a field a button input owns whose value holds one, and the
+     text of a drawn text box holding a box of the person's. A list the page draws whose group, option, or option
      under a plain group holds a byte order mark, and a field named through a slider's value text
      holding one, a slider's whose role is written in capitals, and a list whose group has an
      aria-label and whose other option holds one, are the person's, as are a radio inside a drawn list under such a group, a box
@@ -151,6 +153,7 @@
       </div>
       <div role="textbox" aria-label="Extras">
         <label><input type="checkbox" name="f31" checked class="unreached" />Sav&#xFEFF;ings</label>
+        <p>Ref 2468</p>
       </div>
       <label for="f26"
         ><span role="textbox">Nick<style id="unseen"></style>name</span></label
@@ -202,6 +205,21 @@
       <input id="f34" name="f34" />
       <label for="f35">Ga<input type="checkbox" role="textbox" value="&#xFEFF;" />te</label>
       <input id="f35" name="f35" />
+      <div>
+        <template shadowrootmode="open">
+          <div
+            role="listbox"
+            aria-label="Fare"
+            aria-owns="g1"
+            style="min-width: 50px; min-height: 20px"
+          ></div>
+        </template>
+      </div>
+      <div id="g1" role="group" aria-label="Ti&#xFEFF;er">
+        <div role="option" aria-selected="true">Standard</div>
+      </div>
+      <input type="button" role="group" value="Pa&#xFEFF;ss" aria-owns="f36" />
+      <input id="f36" name="f36" aria-label="Key" />
       <button type="submit">Send application</button>
     </form>
     <script>

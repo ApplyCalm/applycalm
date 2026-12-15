@@ -149,7 +149,9 @@ export function fieldsOf(tree: string): Field[] {
       for (const field of open) field.choices.push(seen);
     const holds = holdsOf(seen.role, holders.at(-1)?.list === true);
     const end = ends[index] ?? lines.length;
-    if (VALUE_ROLES.has(seen.role)) holders.push({ end, list: LISTS.has(seen.role) });
+    // A frame's choices are its own page's, which no list outside it holds.
+    if (VALUE_ROLES.has(seen.role) || seen.role === "iframe")
+      holders.push({ end, list: LISTS.has(seen.role) });
     // A choice is one on its own line, so a row around a chosen day is none.
     const [counts, last] = holds === "value" ? [values, end] : [chosen, index + 1];
     if (holds === undefined || (counts[last] ?? 0) === (counts[index] ?? 0)) continue;
@@ -382,6 +384,20 @@ export function valueNamesOf(
     if (!empty || !may) return [];
     return [{ ...element, end, holds: "value", choices: [], named: true }];
   });
+}
+
+/**
+ * `theirs` with each field of `fields` that takes a value around a choice of theirs, as its value
+ * may tell that choice.
+ */
+export function withHolders(fields: readonly Field[], theirs: readonly Field[]): Field[] {
+  const choices = theirs.filter((field) => field.holds === "choice");
+  const around = (field: Field) =>
+    choices.some((choice) => choice.index > field.index && choice.index < field.end);
+  const holders = fields.filter(
+    (field) => field.holds === "value" && !theirs.includes(field) && around(field),
+  );
+  return [...theirs, ...holders];
 }
 
 /** What a ref found the person's names: Playwright keeps a ref while its role and name stay. */
