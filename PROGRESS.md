@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: the later commits of `person-values`, with `act-found-fields`, `drawn-check` and `label-control`, to their council and merge; those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: pull request 228 to its merge; `site-origin` (Question 76); and Next 215 to 217 (Questions 74, 75 and 72). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -240,6 +240,8 @@ Now, each in its own PR: the later commits of `person-values`, with `act-found-f
 226. Keep the refs found the person's when another application's turn reads the same page (`act-found-fields`).
 227. Done.
 228. Refuse a tick that a label, button, link or summary around it passes on (`label-control`).
+229. Refuse an act on a field the page moves under a group of a field only the person fills after the read (pull request 228 council; rule 28).
+230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (pull request 228 council; rule 28).
 
 ## Questions
 
@@ -253,4 +255,4 @@ Questions 1, 2, 4 to 67 and 69 to 78 are answered.
 
 ## Log
 
-- 2026-12-15 `person-values`, `act-found-fields`, `drawn-check` and `label-control` replayed: the agent acts only on the element the guard read.
+- 2026-12-15 Council on pull request 228: a tick in a list the page hides, behind a shadow root or a slot, or with a role of several words, is refused.

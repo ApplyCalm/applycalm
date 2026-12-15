@@ -40,6 +40,23 @@
       <option aria-checked="false">French</option>
     </div>
     <label><input type="checkbox" name="german" /> German</label>
+    <!-- Lists the page hides while their boxes show, so the read leaves the lists out: one whose
+         role is a list of words, one around a box in a shadow root, and one a box is slotted into. -->
+    <div role="custom LISTBOX" aria-label="Spoken at work" style="visibility: hidden">
+      <label style="visibility: visible"><input type="checkbox" name="italian" /> Italian</label>
+    </div>
+    <div role="listbox" aria-label="Read at work" style="visibility: hidden">
+      <div id="dutch-host" style="visibility: visible"></div>
+    </div>
+    <div id="swedish-host">
+      <label style="visibility: visible"><input type="checkbox" name="swedish" /> Swedish</label>
+    </div>
+    <script>
+      document.querySelector("#dutch-host").attachShadow({ mode: "open" }).innerHTML =
+        '<label><input type="checkbox" name="dutch" /> Dutch</label>';
+      document.querySelector("#swedish-host").attachShadow({ mode: "open" }).innerHTML =
+        '<div role="listbox" aria-label="Written at work" style="visibility: hidden"><slot></slot></div>';
+    </script>
     <script>
       // The page ticks an option of its list on a click, as a list it draws of its own parts does.
       for (const option of document.querySelectorAll('[role="option"], option'))

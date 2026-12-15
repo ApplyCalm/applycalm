@@ -176,6 +176,17 @@ async function tickMoved(
   return act({ kind: "check", ref: german, checked: true });
 }
 
+/** Ticks on boxes in lists the page hides while the boxes show, which the read leaves out. */
+async function tickHidden(reader: PageReader, act: (step: Act) => Promise<unknown>) {
+  const tick = async (name: string) =>
+    act({ kind: "check", ref: await refOf(reader, "checkbox", name), checked: true });
+  return {
+    tokenList: await tick("Italian"),
+    shadowBox: await tick("Dutch"),
+    slottedBox: await tick("Swedish"),
+  };
+}
+
 async function onConsent(reader: PageReader, tab: WebContents, page: string, boardRef: string) {
   const opened = await open(reader, tab, new URL("/consent", page).href);
   const act = (step: Act) =>
@@ -223,6 +234,7 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
       checked: true,
     }),
     movedBox: await tickMoved(reader, tab, act),
+    ...(await tickHidden(reader, act)),
     scroll: await act({ kind: "scroll", direction: "down" }),
     scrolled: await scrolled,
     tree: await treeOf(reader),
