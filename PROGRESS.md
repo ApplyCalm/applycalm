@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: Next 215 (`odd-characters`; Questions 74, 90), 216 (75) and 217 (72). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each its own PR: Next 215 (`odd-characters`; Questions 74, 90 to 92), 216 (75) and 217 (72). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -249,11 +249,11 @@ Now, each in its own PR: Next 215 (`odd-characters`; Questions 74, 90), 216 (75)
 
 ## Questions
 
-Each waits for the owner. An answered one is in [owner-answers](./docs/log/owner-answers.md) unless its line names another place.
+Each waits for the owner. An answer is in [owner-answers](./docs/log/owner-answers.md) unless its line names another place.
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78 and 90 are answered.
+Questions 1, 2, 4 to 67, 69 to 78 and 90 to 92 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
 

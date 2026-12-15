@@ -570,6 +570,14 @@ A read gives no ref to a choice the pointer cannot reach, and the agent cannot a
 
 Answer, on 2026-12-15: Hide every tick and choice the read gives no ref, whatever its words. The read shows no `[checked]` or `[selected]` on such a choice, and the test of 2026-12-10 that found "Monthly" chosen now finds it hidden. Next 215.
 
+All four reviewers of round 3 read Question 90's answer as covering an option inside a list that has a ref. A `<select>` gives its options no ref, so that reading hides which option every dropdown holds, even after the agent picks one. The guard asks the page about each list with a ref, and reads all its options and groups. How far should the hiding reach? (Question 91)
+
+Answer, on 2026-12-15: Keep a list's marks. A choice with no ref that stands on its own stays hidden. An option inside a list with a ref keeps its mark, as the guard checks that list's every option and group on the page, so the agent still sees what each dropdown holds. A choice inside a text box stands on its own. Next 215.
+
+Three blind council rounds on the odd-characters PR each found places where the guard's copy of how Playwright names a field misses a source. The guard needs that copy only because Playwright's read drops seven odd characters or turns them into spaces, and leaves out a name past 900 characters. How should the rounds end? (Question 92)
+
+Answer, on 2026-12-15: One more round, then limits. Round 4 runs on the new head. What it confirms is fixed with a failing test first, anything left is written as a limit in ARCHITECTURE §4.4 with a Next item, and then the PR merges.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.

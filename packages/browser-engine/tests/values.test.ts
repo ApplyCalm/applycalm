@@ -376,3 +376,20 @@ void test("a line found the person's field before stays a field while its ref na
     ["e8"],
   );
 });
+
+void test("a choice inside a text box is a field of its own, which the page is asked about by its ref or is theirs with none, as only a list's options are its choices (Question 74)", () => {
+  const tree = [
+    '- textbox "Details" [ref=e1]:',
+    '  - checkbox "Bank ing" [checked] [ref=e2]',
+    '  - checkbox "Sav ings" [checked]',
+  ].join("\n");
+  const fields = fieldsOf(tree);
+  assert.deepEqual(
+    fields.map((field) => [field.seen.role, fromRead(field, new Map())]),
+    [
+      ["textbox", { ask: "e1" }],
+      ["checkbox", { ask: "e2" }],
+      ["checkbox", true],
+    ],
+  );
+});

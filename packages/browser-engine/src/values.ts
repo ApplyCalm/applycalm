@@ -40,6 +40,8 @@ const MARKED_ROLES = new Set([
   "tab",
   "treeitem",
 ]);
+// The fields whose choices are their options.
+const LISTS = new Set(["combobox", "listbox"]);
 const isChoice = (role: string) => CHOICE_ROLES.has(role) || MARKED_ROLES.has(role);
 // The attributes that show what was chosen. Any marker in their place would tell the choice.
 const CHOSEN = / \[(?:checked(?:=mixed)?|selected|pressed(?:=mixed)?)\]/g;
@@ -135,8 +137,9 @@ export function fieldsOf(tree: string): Field[] {
   const fields: Field[] = [];
   // The fields that take a value whose lines are open, each with the choices found inside it.
   let open: { readonly end: number; readonly choices: Seen[] }[] = [];
-  // The index past the lines of the outermost field that takes a value, so a line before it is
-  // inside one. A choice inside a chosen row, cell, tab or button is a field of its own.
+  // The index past the lines of the outermost list, so a choice on a line before it is one of the
+  // list's options. A choice inside a text box, or a chosen row, cell, tab or button, is a field of
+  // its own, which the page is asked about by its ref.
   let outer = 0;
   for (const element of elementLinesOf(tree)) {
     const { index, seen } = element;
@@ -151,7 +154,7 @@ export function fieldsOf(tree: string): Field[] {
     const choices: Seen[] = [];
     fields.push({ ...element, end, holds, choices });
     if (holds === "value") open.push({ end, choices });
-    if (holds === "value" && index >= outer) outer = end;
+    if (holds === "value" && index >= outer && LISTS.has(seen.role)) outer = end;
   }
   return fields;
 }
