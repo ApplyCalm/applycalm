@@ -157,7 +157,7 @@ A review process for ApplyCalm's own code. Several AI reviewers, from different 
 
 ### 4.2 Reviewers
 
-- **At least three reviewers, from at least three vendors.** The first council is Claude, a GPT model through Codex, and Gemini. Gemini runs through Antigravity or an API key, because Gemini CLI no longer serves personal Google plans. Models from one family tend to miss the same things.
+- **At least three reviewers, from at least three vendors.** The council is Claude, GPT Astra 6.3 through Codex at `xhigh` effort, and Gemini Neon through Antigravity at `xhigh` thought level, as the owner chose on 2026-12-15. Gemini runs through Antigravity or an API key, because Gemini CLI no longer serves personal Google plans. Models from one family tend to miss the same things.
 - **Independent.** No reviewer sees another reviewer's output.
 - **Read-only.** A reviewer gets the diff and can read the repository. It cannot write, run the code, or see any secret.
 - **Structured findings.** Each finding gives the file, the line, a severity, and a concrete failure: this input or state leads to this wrong result.
@@ -246,7 +246,7 @@ Agents write most of the code, so commands enforce the rules they work under. A 
 
 ### 5.2 CodeRabbit
 
-CodeRabbit reviews every pull request on GitHub. It is one more reviewer beside the council of §4, and the same rules apply to it: it advises, it never approves or merges, and its review is not a required check. A finding is confirmed by a failing test or dismissed in writing, as in §4.4. Its settings are in `.coderabbit.yaml`. Installing it gives CodeRabbit read access to the repository's code, which is public.
+CodeRabbit reviews every pull request on GitHub. It is one more reviewer beside the council of §4, and the same rules apply to it: it advises, it never approves or merges, and its review is not a required check. A finding is confirmed by a failing test or dismissed in writing, as in §4.4. When CodeRabbit says its review limit is reached, nothing waits for it, and the council's review stands in its place, as the owner chose on 2026-12-15. Its settings are in `.coderabbit.yaml`. Installing it gives CodeRabbit read access to the repository's code, which is public.
 
 ---
 
