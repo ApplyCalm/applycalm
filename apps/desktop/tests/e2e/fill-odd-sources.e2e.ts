@@ -64,7 +64,9 @@ const TURN = {
 const LISTED = "I left those fields to you. Please fill them, then Hand back.";
 // The names the read gives fields named through a slider's value text, its role in capitals or
 // not, a button whose role names a text box second, an input of a text box's role that is a tick
-// box, a text box holding a style, a data list, a summary and a drawing's title, each holding a byte order mark.
+// box, a text box holding a style, a data list, a summary and a drawing's title, each holding a
+// byte order mark, and a slot of a text box's role whose own text holds a zero-width space while a
+// plain node fills it.
 const EMBEDDED = [
   "Score Lo w",
   "Level Hi gh",
@@ -75,6 +77,7 @@ const EMBEDDED = [
   "Enter",
   "Spot",
   "Key",
+  "Ward",
 ];
 const LISTS_TURN = {
   calls: [
@@ -142,10 +145,10 @@ void test(
 );
 
 void test(
-  "the read shows no choice of a list the page draws whose group, option, or option under a plain group or an element with an aria-label holds a byte order mark, nor whether a radio inside a drawn list under such a group or a box the pointer cannot reach inside a drawn text box is ticked, nor that text box's text, nor the choice of a list in a shadow root that owns such a group in the document, and shows the choice of a drawn list whose words are plain or whose options, one Latin and one an Arabic digit, stand side by side, and the agent chooses nothing in a list whose group has an aria-label and whose other option holds one, and puts nothing in a field named through a slider's value text, its role in capitals or not, a button whose role names a text box second, an input of a text box's role that is a tick box, a text box holding a style, a data list, a summary, a drawing's title or a button input that owns it, each holding one",
+  "the read shows no choice of a list the page draws whose group, option, or option under a plain group or an element with an aria-label holds a byte order mark, nor whether a radio inside a drawn list under such a group or a box the pointer cannot reach inside a drawn text box is ticked, nor that text box's text, nor the choice of a list in a shadow root that owns such a group in the document, and shows the choice of a drawn list whose words are plain or whose options, one Latin and one an Arabic digit, stand side by side, and the agent chooses nothing in a list whose group has an aria-label and whose other option holds one, and puts nothing in a field named through a slider's value text, its role in capitals or not, a button whose role names a text box second, an input of a text box's role that is a tick box, a text box holding a style, a data list, a summary, a drawing's title or a button input that owns it, each holding one, or a slot of a text box's role whose own text holds a zero-width space",
   LIMIT,
   async () => {
-    const app = await appWith("fill-odd-sources", "en", turnsIn("en", FORM, [LISTS_TURN]));
+    const app = await appWith("fill-odd-sources-lists", "en", turnsIn("en", FORM, [LISTS_TURN]));
     try {
       const { page } = app;
       await toFill(page, messagesOf("en"), FORM, "handoff");

@@ -373,7 +373,7 @@ function innerOnPage(
     if (!holds && first !== undefined) return [first];
     const spoken = words.length === 0 ? [] : [words.join(" "), " "];
     const assigned = kind === "slot" ? listOf(call("HTMLSlotElement", "assignedNodes", node)) : [];
-    if (assigned.length > 0) return assigned;
+    if (assigned.length > 0) return [...text, ...spoken, ...assigned];
     const shadow = call("Element", "shadowRoot", node);
     const light = listOf(call("Node", "childNodes", node)).filter(
       (child) => !shadow || !slotOf(child),
