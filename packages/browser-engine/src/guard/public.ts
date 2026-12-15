@@ -116,7 +116,7 @@ export type Judged = { readonly public: boolean } | { readonly host: string };
 // Documents that come from no host: a blank or written one, and Chromium's page for a load that
 // failed, which names where it failed. Of the rest, only http and https are the public web's.
 const HOSTLESS = new Set(["about:", "data:"]);
-const FAILED_PAGE = "chrome-error://chromewebdata/";
+export const FAILED_PAGE = "chrome-error://chromewebdata/";
 
 const web = (url: URL) => url.protocol === "http:" || url.protocol === "https:";
 
