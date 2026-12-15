@@ -10,7 +10,9 @@
      a town whose value the page wrote with a soft hyphen, a field in a shadow root that shares the
      id a group owns, a list whose options' values hold a word joiner and a list the page draws
      whose words are plain are the agent's, as is a drawn list whose options stand side by side, one
-     Latin and one an Arabic digit. A list the page draws whose group, option, or option
+     Latin and one an Arabic digit. A list whose group under an element with an aria-label holds
+     one, and fields named through a button whose role names a text box second and through a tick box
+     of a text box's role, each holding one, are the person's. A list the page draws whose group, option, or option
      under a plain group holds a byte order mark, and a field named through a slider's value text
      holding one, a slider's whose role is written in capitals, and a list whose group has an
      aria-label and whose other option holds one, are the person's, as are a radio inside a drawn list under such a group, a box
@@ -187,6 +189,19 @@
         </optgroup>
       </select>
       <div role="listbox" aria-label="Shade" id="shade"></div>
+      <div role="listbox" aria-label="Method">
+        <div aria-label="Kind">
+          <div role="group" aria-label="Ca&#xFEFF;rd">
+            <div role="option" aria-selected="true">Daily</div>
+          </div>
+        </div>
+      </div>
+      <label for="f34"
+        >Rou<span role="button textbox"><i class="before"></i></span>te</label
+      >
+      <input id="f34" name="f34" />
+      <label for="f35">Ga<input type="checkbox" role="textbox" value="&#xFEFF;" />te</label>
+      <input id="f35" name="f35" />
       <button type="submit">Send application</button>
     </form>
     <script>

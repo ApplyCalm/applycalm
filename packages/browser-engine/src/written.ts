@@ -53,6 +53,8 @@ const TAGS = {
   // field's own value is its answer, which a page may copy into its value attribute, so the field's
   // is not read, nor is the value of an element of another role, as an option's, which none shows.
   valued: ["aria-valuetext", "aria-valuenow", "value"],
+  // The elements that may stand in a name by their value or what they hold before their aria-label.
+  holding: ["input", "textarea", "select", "datalist", "optgroup", "option", "meter", "progress"],
   // The roles Playwright reads a value of as a range's.
   ranges: ["progressbar", "scrollbar", "slider", "spinbutton", "meter"],
   // The elements Playwright takes no words from.
@@ -303,9 +305,13 @@ function cssOnPage(_: unknown, kit: Kit): Css {
 /**
  * What stands for an element inside a name, as Playwright reads it: its aria-label, an image's alt
  * or a field's value, else through a slot the nodes it shows, or its children a slot does not
- * show, a shadow root's and the elements it owns by aria-owns.
+ * show, a shadow root's and the elements it owns by aria-owns. Inside a list the walk reads every
+ * element, since the guard checks every option and group of a list (Question 91).
  */
-function innerOnPage(_: unknown, kit: Kit): Inner {
+function innerOnPage(
+  _: unknown,
+  { kit, list, tags }: { kit: Kit; list: boolean; tags: Tags },
+): Inner {
   const { call, listOf, idRefs } = kit;
   const said = (node: unknown, name: string): string | undefined => {
     const words = call("Element", "getAttribute", node, name);
@@ -321,9 +327,16 @@ function innerOnPage(_: unknown, kit: Kit): Inner {
     const image = kind === "img" || kind === "area" || type === "image";
     // The field's own value names it only when it is a button's; else it is the answer.
     const whole = node === place.field && node === place.root;
+    // Playwright reads a role in small letters, and an input of a text box's or a list's role by
+    // its value, whatever its type.
+    const role = call("Element", "getAttribute", node, "role");
+    const roles = typeof role === "string" ? role.toLowerCase().split(/\s+/) : [];
+    const typed = roles.some((each) =>
+      ["textbox", "searchbox", "combobox", "listbox"].includes(each),
+    );
     const valued =
       kind === "textarea" ||
-      (kind === "input" && !["file", "checkbox", "radio", "image"].includes(type));
+      (kind === "input" && (typed || !["file", "checkbox", "radio", "image"].includes(type)));
     const named = !whole || ["button", "submit", "reset"].includes(type);
     const value =
       valued && named
@@ -334,26 +347,17 @@ function innerOnPage(_: unknown, kit: Kit): Inner {
       image ? said(node, "alt") : undefined,
       typeof value === "string" ? value : undefined,
     ].filter((each) => each !== undefined);
-    // A text box of the page's own inside a name stands by all its text, a style's or a script's
-    // too, as Playwright reads it. Playwright reads a role in small letters.
-    const role = call("Element", "getAttribute", node, "role");
-    const roles = typeof role === "string" ? role.toLowerCase().split(/\s+/) : [];
+    // A text box inside a name stands by all its text, a style's too, as Playwright reads it, and by
+    // what it holds, as a role's first word Playwright knows may name it, as "button textbox" does.
     const box = roles.includes("textbox") || roles.includes("searchbox");
-    if (box && !valued && node !== place.field) return [call("Node", "textContent", node)];
+    const text =
+      box && !valued && node !== place.field ? [call("Node", "textContent", node), " "] : [];
     // A field, a list, its group or option, a meter, or an element of a role the page gives, may
     // stand in a name by its value or what it holds before its aria-label, so the walk reads all.
     const holds =
+      (list && place.root === place.field) ||
       whole ||
-      [
-        "input",
-        "textarea",
-        "select",
-        "datalist",
-        "optgroup",
-        "option",
-        "meter",
-        "progress",
-      ].includes(kind) ||
+      tags.holding.some((each) => each === kind) ||
       role !== null;
     const first = words[0];
     if (!holds && first !== undefined) return [first];
@@ -365,7 +369,7 @@ function innerOnPage(_: unknown, kit: Kit): Inner {
       (child) => !shadow || !slotOf(child),
     );
     const inside = shadow ? listOf(call("Node", "childNodes", shadow)) : [];
-    return [...spoken, ...light, ...inside, ...idRefs(node, "aria-owns")];
+    return [...text, ...spoken, ...light, ...inside, ...idRefs(node, "aria-owns")];
   };
 }
 
@@ -477,7 +481,7 @@ export async function writtenOf(
     held.push(roots);
     const css = await element.evaluateHandle(cssOnPage, kit);
     held.push(css);
-    const inner = await element.evaluateHandle(innerOnPage, kit);
+    const inner = await element.evaluateHandle(innerOnPage, { kit, list: asked.list, tags: TAGS });
     held.push(inner);
     const step = await element.evaluateHandle(stepOnPage, { kit, css, inner, tags: TAGS });
     held.push(step);
