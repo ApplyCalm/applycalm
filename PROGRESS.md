@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, one PR each: Next 217 (`lock-first-turn`; Question 72), then 218 (73). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, one PR each: Next 218 (`fill-goes-on`; Question 73), then 219 (77). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -229,7 +229,7 @@ Now, one PR each: Next 217 (`lock-first-turn`; Question 72), then 218 (73). The 
 215. Done.
 216. Done.
 217. Done.
-218. Let a fill go on after a refused link off the confirmed hosts: the agent is told the link is refused and keeps filling (Question 73).
+218. Done.
 219. End the turn in the tools when the agent opens a page off the public web, and give a host that cannot be found to the agent as a dead link without ending the turn (Question 77; rule 28).
 220. Write the agent's messages in the app's language when the person wrote nothing (Question 78).
 221. Count a filled rule 1 px tall as ink in the design review, in a commit of its own (a judge path), then run the divider for a change of agent to the timeline's edges, as T3 Code (Question 69).
@@ -259,4 +259,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 86, 90 to 105 and 107 are answered.
 
 ## Log
 
+- 2026-12-15 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on (Question 73).
 - 2026-12-16 Next 217: a run's first turn, and every turn of a run off a confirmed site, runs locked whatever **Run this AI with my own setup** says, and a model outside Codex's list stops it with words that name the Agent menu, Settings, and a Codex that lists none (Questions 72, 104, 105 and 107).

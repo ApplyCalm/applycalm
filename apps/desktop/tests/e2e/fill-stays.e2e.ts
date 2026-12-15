@@ -1,6 +1,7 @@
 // While it fills, the agent holds the person's profile, so the tab opens the job link, the form the
 // person confirmed and pages on the sites they confirmed, and no other (ARCHITECTURE §4.4,
-// Questions 60). A link to another host is refused and the tab stays where it was.
+// Questions 60). A link to another host is refused, the tab stays where it was, and the fill goes
+// on (Question 73).
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { Schema } from "effect";
@@ -32,8 +33,9 @@ const BOARD = new URL(LINKS);
 BOARD.hostname = "localhost";
 const LEFT =
   "The form goes on at a site you have not confirmed. Open it yourself if it is the employer's.";
+const READY = "First name is filled. Read the form and press Submit yourself.";
 const OFF_SITE_REFUSAL =
-  "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
+  "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays where it was. Go on filling as your task says, on the form the person confirmed, which ac_browser_navigate opens with target confirmed-form. Only when the form itself goes on at that page, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
 
 // The employer's careers page frames the board's form from localhost, a host the person does not
 // confirm, so a field there is the person's (layer 6).
@@ -77,7 +79,7 @@ const refusedWith = (reply: unknown) =>
   Schema.decodeUnknownSync(Refused)(reply).content[0].text.message;
 
 void test(
-  "while it fills, the agent opens a link on the site the person confirmed, and a link to another host is refused",
+  "while it fills, the agent opens a link on the site the person confirmed, and a link to another host is refused while the fill goes on",
   LIMIT,
   async () => {
     const turn = {
@@ -88,7 +90,10 @@ void test(
         toJob,
         read,
         follow(OFF_SITE),
-        handoff("site_not_confirmed", LEFT),
+        toForm,
+        read,
+        type("First name *", "Rana"),
+        handoff("ready_to_submit", READY),
       ],
     };
     const app = await appWith("fill-stays", "en", turnsIn("en", FORM, [turn]));
@@ -104,15 +109,18 @@ void test(
         .getByRole("button", { name: say("workspace.approveCv") })
         .click();
       await untilKind(page, "handoff");
-      await shown(page.getByText(LEFT));
-      // The first turn's move and the fill turn's four: the job link, the form on the confirmed
-      // host, the job link again, and the board's link, which ApplyCalm refused.
-      const [, , onSite, , offSite, ...more] = heard(app.userData, "ac_browser_navigate");
+      await shown(page.getByText(READY));
+      // The first turn's move and the fill turn's five: the job link, the form on the confirmed
+      // host, the job link again, the board's link, which ApplyCalm refused while the tab stayed
+      // on the careers page, and the confirmed form, where the fill went on (Question 73).
+      const [, , onSite, , offSite, back, ...more] = heard(app.userData, "ac_browser_navigate");
       assert.deepEqual(more, []);
       assert.equal(openedAt(onSite), FORM);
       assert.equal(refusedWith(offSite), OFF_SITE_REFUSAL);
-      // The tab stayed on the careers page.
-      assert.equal(tabPage(app, LINKS).url(), LINKS);
+      assert.equal(openedAt(back), FORM);
+      const [typed] = heard(app.userData, "ac_browser_act");
+      Schema.decodeUnknownSync(Done)(typed);
+      assert.equal(await tabPage(app, FORM).locator("#first_name").inputValue(), "Rana");
     } finally {
       await app.close();
     }
