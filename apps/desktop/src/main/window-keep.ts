@@ -60,13 +60,23 @@ function placeAt(window: BrowserWindow, bounds: Bounds | typeof USUAL): void {
 
 function keepPlace(window: BrowserWindow, file: string, start: Opening): void {
   placeAt(window, start.bounds);
+  // Until the window first shows, it stays maximized as it was kept: it maximizes only as it
+  // shows, and a test run never shows it.
+  let shown = false;
+  window.once("show", () => {
+    shown = true;
+  });
+  const now = (): Place | undefined => {
+    const place = placeOf(window);
+    return place === undefined || shown ? place : { ...place, maximized: start.maximized };
+  };
   // The usual place a kept place off every display gave way to, maximized as the kept one was.
   const fallback = window.getBounds();
   let keeping = start.keeping;
-  let last = keeping ? placeOf(window) : undefined;
+  let last = keeping ? now() : undefined;
   let timer: NodeJS.Timeout | undefined;
   const remember = (): void => {
-    const place = placeOf(window);
+    const place = now();
     if (place === undefined) return;
     keeping ||= !sameBounds(place, fallback) || place.maximized !== start.maximized;
     if (keeping) last = place;
