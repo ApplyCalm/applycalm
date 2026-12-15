@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: the last two commits of `fit-after-site` (rule 28), both on `first-turn-tools`, the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, reusing Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now, each in its own PR: the later commits of `person-values` with `act-found-fields`, `drawn-check` and `label-control`; those of `site-origin` (Question 76); and Next 215 to 217, the owner's answers that take the place of the later commits of `person-fields` and `ask-sensitive` and lock the first turn. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -226,30 +226,26 @@ Now, each in its own PR: the last two commits of `fit-after-site` (rule 28), bot
 212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
 213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back; keep no pack or draft with no file (PR 211).
 214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
+215. Refuse every field whose words hold an odd character inside or between words: an invisible character, a mark after one, a pile of marks, U+034F, or an Arabic mark, digit or sign inside or beside a Latin word. It takes the place of the later commits of `person-fields` (Question 74; rule 28).
+216. Refuse every `ac_ask_user` question and draft that holds a word naming a field only the person fills, whatever its brackets or lines. It takes the place of the later commits of `ask-sensitive` (Question 75; rule 28).
+217. Lock a run's first turn whatever **Run this AI with my own setup** says, as a search turn is (Question 72; rule 28).
+218. Let a fill go on after a refused link off the confirmed hosts: the agent is told the link is refused and keeps filling (Question 73).
+219. End the turn in the tools when the agent opens a page off the public web, and give a host that cannot be found to the agent as a dead link without ending the turn (Question 77; rule 28).
+220. Write the agent's messages in the app's language when the person wrote nothing (Question 78).
+221. Count a filled rule 1 px tall as ink in the design review, in a commit of its own (a judge path), then run the divider for a change of agent to the timeline's edges, as T3 Code (Question 69).
+222. Show the provider's logo on the agent picker's button, as T3 Code; a vendor's mark there is the one exception to rule 25 (Question 70).
+223. Offer Codex sign-in with an API key in Settings, as T3 Code's "Sign-in method", the second credential ApplyCalm keeps, and say so in `docs/DEVELOPERS.md` (Question 71).
 
 ## Questions
 
 Each waits for the owner. An answered one is in [owner-answers](./docs/log/owner-answers.md) unless its line names another place.
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
-4. How does a person with no AI account start? OpenCode's free models were the only free route ([roadmap](./docs/ROADMAP.md), open decisions). The answer is needed before Phase 3.
 
-Questions 1, 2 and 5 to 67 are answered.
+Questions 1, 2, 4 to 67 and 69 to 78 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
-69. May the design review count a filled rule 1 px tall as ink (`design-facts.ts`, a judge path)? It skips every part under 2 px, so the divider for a change of agent stands 16 px in from each side, where T3 Code's rules run to the timeline's edges (Question 68). With the owner's yes, the review learns the 1 px rule in a commit of its own, and the divider gets T3 Code's rules back.
-70. May the agent picker's button show the provider's logo, as T3 Code's? A vendor's mark is outside the one icon set (rule 25), so it shows none.
-71. May a person sign Codex in with an API key from Settings, as T3 Code's "Sign-in method"? ApplyCalm would then keep a second credential.
-
-72. Should **Run this AI with my own setup** leave a run's first turn locked, as it leaves a search turn? See `fit-after-site` in owner-answers.
-
-73. While the agent fills, should a refused link off the confirmed hosts, such as a footer's privacy policy, let the fill go on? Today the agent hands the tab over, as the owner chose for Question 60.
-
-Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origin`.
-
-77. Should a page off the public web stop the agent by the tools rather than by words, and should a dead job link's host stop it at all? See `public-only`'s seventh council in owner-answers.
-78. In which language does the agent write when the person wrote nothing, as in a first turn from a job link alone?
 
 ## Log
 
-- 2026-12-15 `fit-after-site` replayed: a turn takes the tab or helpers, never both, each way tested (Question 72).
+- 2026-12-15 The owner answered Questions 4 and 69 to 78; Next 215 to 223 build them.

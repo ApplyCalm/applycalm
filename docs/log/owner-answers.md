@@ -518,6 +518,54 @@ PR 196 then failed CI in three long-form tests of `questions.test.ts`: CI reads 
 
 Answer, on 2026-12-13: Bring the reader forward. PR 196 took commits 127 to 131 with their messages, and the second pull request replays commits 86 to 126, so `main` ends with PR 195's tree.
 
+PR 226 put the later commits of `person-fields` and `ask-sensitive` onto `main`. Claude's council found drafts that `main` refuses and the `ask-sensitive` ports ask, such as "((optional)): IBAN" under "Your details". Gemini's found six field names that `main` refuses and the `person-fields` ports send to the agent, such as "رقم بطاقتك مطلوب" with U+034F inside "بطاقتك" and U+200B and U+0301 before "مطلوب". What lands?
+
+Answer, on 2026-12-15: Nothing of either. As each council's report came in, the owner chose to hold the last port of `ask-sensitive`, then all three, then the ports of `person-fields` too, and PR 226 was closed. The answers to Questions 74 and 75 below take their place, and the owner's two answers that day on the held port, to read the word before a bracketed status as a heading and to keep `main`'s 80 million units, lapse with it.
+
+The guard reads a field's words more ways where they hold an odd character. Fifteen councils on `person-fields` each found shapes that one reading or another misses. How should the guard treat a field whose words hold such a character? (Question 74)
+
+Answer, on 2026-12-15: Refuse every such field. A field whose words hold an invisible character, a mark after one, a pile of marks, U+034F, or an Arabic mark, digit or sign inside or beside a Latin word goes to the person, whatever the words say. It changes the guard (rule 28), so it is a task of its own, Next 215.
+
+`ac_ask_user` reads a question and its draft for words naming a field only the person fills. Nineteen councils on `ask-sensitive` each found shapes that one reader or another misses, both ways. What should it do? (Question 75)
+
+Answer, on 2026-12-15: Refuse every question and draft that holds a word naming such a field, whatever its brackets or lines, and the agent hands that field to the person. It changes a tool (rule 28), so it is a task of its own, Next 216.
+
+On `site-origin`, twelve councils found words of a refused field's handover that the agent can read wrongly, each erring toward the person. Should a read mark each page's and frame's site before the branch merges? (Question 76)
+
+Answer, on 2026-12-15: Merge first. `site-origin` merges with those limits written down, and marking each page's and frame's site follows as a task of its own.
+
+With **Run this AI with my own setup** on, the harness keeps its own tools, and a run's first turn opens pages the person has not confirmed. Should the first turn be locked, as a search turn is? (Question 72)
+
+Answer, on 2026-12-15: Lock it. The first turn runs with ApplyCalm's tools alone, whatever the switch says. It changes the lockdown (rule 28), so it is a task of its own, Next 217.
+
+While the agent fills, the guard refuses a link off the confirmed hosts, such as a footer's privacy policy, and the agent hands the tab over, as the owner chose for Question 60. Should the fill go on? (Question 73)
+
+Answer, on 2026-12-15: Go on. The agent is told the link is refused and keeps filling, as the tab never left the confirmed site. Next 218.
+
+On `public-only`, a refusal of a page off the public web tells the agent in words to end its turn, and a job link sent on to a host no longer found ends the first turn. Should the tools stop it, and should a dead host stop it at all? (Question 77)
+
+Answer, on 2026-12-15: The tools end the turn on a page off the public web, so no wording can be read wrongly. A host that cannot be found reaches the agent as a dead link, and the turn goes on without that page. Next 219.
+
+In which language does the agent write when the person wrote nothing, as in a first turn from a job link alone? (Question 78)
+
+Answer, on 2026-12-15: The app's language, Arabic or English, as the person chose it. The application keeps its own language. Next 220.
+
+May the design review count a filled rule 1 px tall as ink (`design-facts.ts`, a judge path), so the divider for a change of agent gets T3 Code's rules to the timeline's edges? (Question 69)
+
+Answer, on 2026-12-15: Yes. The review learns the 1 px rule in a commit of its own, then the divider runs to the timeline's edges. Next 221.
+
+May the agent picker's button show the provider's logo, as T3 Code's does? A vendor's mark is outside the one icon set (rule 25). (Question 70)
+
+Answer, on 2026-12-15: Show it. The provider's own mark names its provider on the picker, the one exception to rule 25. Next 222.
+
+May a person sign Codex in with an API key from Settings, as T3 Code's "Sign-in method"? ApplyCalm would keep a second credential. (Question 71)
+
+Answer, on 2026-12-15: Yes. Settings offers an API key, kept on the computer as the ChatGPT token is, and `docs/DEVELOPERS.md` will say ApplyCalm keeps two. Next 223.
+
+How does a person with no AI account start? OpenCode's free models were the only free route. (Question 4)
+
+Answer, on 2026-12-15: OpenCode's free models, in Phase 3. The spike of 2026-11-30 found that they refused a session with every built-in tool switched off, so Phase 3 starts by trying that again. The roadmap's open decision says so.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.
