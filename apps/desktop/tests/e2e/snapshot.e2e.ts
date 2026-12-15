@@ -386,14 +386,18 @@ void test(
     const listed = { refused: "drawn_list" };
     assert.deepEqual(consent["country"], listed);
     // A tick on an option of a list the page draws, or on a box in one, chooses in it too, even
-    // when the option is an <option> and when the page moves the box into the list after the read.
-    const ticks = ["optionTicked", "boxInList", "realOption", "movedBox"].map(
-      (tick) => consent[tick],
+    // when the option is an <option>, when the page moves the box into the list after the read, and
+    // when it hides the list, whose role is a list of words, or which holds the box across a shadow
+    // root or a slot.
+    const ticked = ["optionTicked", "boxInList", "realOption", "movedBox", "tokenList"];
+    const ticks = [...ticked, "shadowBox", "slottedBox"].map((tick) => consent[tick]);
+    assert.deepEqual(
+      ticks,
+      Array.from({ length: 7 }, () => listed),
     );
-    assert.deepEqual(ticks, [listed, listed, listed, listed]);
     assert.doesNotMatch(
       text(consent["tree"]),
-      /(?:option "(?:Arabic|French)"|checkbox "(?:English|German)") \[checked/,
+      /(?:option "(?:Arabic|French)"|checkbox "(?:English|German|Italian|Dutch|Swedish)") \[checked/,
     );
     // A fill Playwright would pass from the box the agent named to a label's control is refused,
     // as is one it would focus on the editable around it, from a text area made with a prefix or
