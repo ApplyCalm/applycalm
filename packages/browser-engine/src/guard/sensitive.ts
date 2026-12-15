@@ -427,10 +427,13 @@ function firstMark(run: string): string {
   return `${/^\s/u.test(run) ? " " : ""}${mark}${number}${/\s$/u.test(run) ? " " : ""}`;
 }
 
-/** `words` with each run of marks read as one, as "No..." reads "No.". */
-function lessRuns(words: Words): Words {
+/**
+ * `words` with each run of marks read as one, its plain words kept, as "If yes, #" keeps "if yes,
+ * #", and made again, as "No..." reads "No.".
+ */
+function lessRuns(words: Words): Words[] {
   const less = words.written.replaceAll(MARK_RUN, firstMark);
-  return less === words.written ? words : wordsOf(less);
+  return less === words.written ? [words] : [{ written: less, plain: words.plain }, wordsOf(less)];
 }
 
 /** Whether `words` name no count and no other thing's number, as "Passport - 9-digit number" does. */
@@ -452,7 +455,13 @@ function shortForms(own: readonly Words[]): Words[] {
   const unclitic = own.flatMap(({ plain }) =>
     lessClitics(plain) === plain ? [] : [wordsOf(lessClitics(plain))],
   );
-  return [...own, ...own.map(bare), ...open, ...parts, ...unclitic].map(lessRuns);
+  const forms = [...own, ...own.map(bare), ...open, ...parts, ...unclitic].flatMap(lessRuns);
+  // Each form once, as a slash may part a name into thousands of the same.
+  return [
+    ...new Map(
+      forms.map((words) => [JSON.stringify([words.written, words.plain]), words]),
+    ).values(),
+  ];
 }
 
 /** The forms of `group` a short name is read with: as written, unbracketed, unwrapped and without a last word such as "details". */
@@ -479,13 +488,9 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
         SHORT_NAME.test(name.plain) &&
         around.some((group) => asksForIt(joined(group, name)) || asksForIt(joined(name, group))),
     ) ||
-    names.some(
-      (name) =>
-        NUMBER_NAME.test(name.plain) &&
-        [...around, ...own.filter(namesNoOtherNumber), ...own.flatMap(bracketed)].some(
-          namesDocument,
-        ),
-    )
+    // Whether a document is named is read once, as a slash may part a name into thousands.
+    (names.some((name) => NUMBER_NAME.test(name.plain)) &&
+      [...around, ...own.filter(namesNoOtherNumber), ...own.flatMap(bracketed)].some(namesDocument))
   );
 }
 

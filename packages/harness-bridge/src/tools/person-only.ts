@@ -11,7 +11,7 @@ import {
 } from "@applycalm/browser-engine/guard/sensitive";
 import type { QuestionAsk } from "@applycalm/core/questions";
 import { heldOnly, holdsField, type Reader } from "./person-held.ts";
-import { cleanLines } from "./person-lines.ts";
+import { cleanLines, listless } from "./person-lines.ts";
 
 /** Why a question is refused: its words name such a field, its draft's do, either holds an odd character, or it is too long to read. */
 export type Refusal = "question" | "draft" | "odd" | "long";
@@ -80,14 +80,16 @@ function bracketsOf(text: string): string[] {
 }
 
 /**
- * The words of `text`, as written and with each letter in one form, each with its brackets'
- * words, without them and in each bracket alone: parted at spaces and brackets, with a full stop
- * kept and without; at every sign, with apostrophes and without; and at every sign but a
- * number's own, each way once.
+ * The words of `text`, as written and with each letter in one form, each with its lines' list
+ * marks and without, and each with its brackets' words, without them and in each bracket alone:
+ * parted at spaces and brackets, with a full stop kept and without; at every sign, with
+ * apostrophes and without; and at every sign but a number's own, each way once.
  */
 function wordsOf(text: string, short: (name: string) => boolean): string[][] {
   const plain = text.normalize("NFKC");
-  const forms = new Set([text, plain, ...bracketsOf(text), ...bracketsOf(plain)]);
+  const forms = new Set(
+    [text, plain, listless(text), listless(plain)].flatMap((form) => [form, ...bracketsOf(form)]),
+  );
   const ways = [...forms].flatMap((form) => {
     const unbracketed = form.replaceAll(BRACKET, " ");
     return [
@@ -104,9 +106,10 @@ function wordsOf(text: string, short: (name: string) => boolean): string[][] {
 }
 
 // One word with a sign inside it is read as a short name's group too, as the guard reads "A/C" in
-// "A/C/details". A group of more words is read as its runs already read it, and costs the reader
-// far more than a name does.
+// "A/C/details", and "A / C/details" with the spaces around its slash left out. A group of more
+// words is read as its runs already read it, and costs the reader far more than a name does.
 const GLUED = /^\S*[\p{L}\p{N}][^\p{L}\p{N}\p{M}\s]+[\p{L}\p{N}]\S*$/u;
+const SPACED_SLASH = /\s*\/\s*/gu;
 
 /** Each run of at most `most` of `words`, once. */
 function runsOf(words: readonly string[], most: number): string[] {
@@ -131,23 +134,30 @@ function namesField(ways: readonly (readonly string[])[], reads: Reads): boolean
   const shorts = runs.filter((run) => reads.short(run));
   if (shorts.some((run) => reads.number(run)) && runs.some((run) => reads.document(run)))
     return true;
+  const glued = new Map(runs.map((run) => [run, run.replaceAll(SPACED_SLASH, "/")]));
   return shorts.some((name) =>
-    runs.some(
-      (other) =>
+    runs.some((other) => {
+      const group = glued.get(other) ?? other;
+      return (
         reads.sensitive(`${other} ${name}`) ||
         reads.sensitive(`${name} ${other}`) ||
-        (GLUED.test(other) && reads.holds(name, [other])),
-    ),
+        (GLUED.test(group) && reads.holds(name, [group]))
+      );
+    }),
   );
 }
 
 // How long a question and its draft are read for, in the work of the thread that reads them
 // (person-read.ts).
 const READ_MS = 10_000;
-// How many of the guard's reads they take at most, about 2.4 times the longest made-up long form
-// of the tests, so a crafted text is refused at once on any computer, before the clock (Questions
-// 86 and 100).
+// How many of the guard's reads they take at most, about 2.2 times the longest made-up long form
+// of the tests and 1.3 times its longest question of parts, so a crafted text is refused at once
+// on any computer, before the clock (Questions 86, 100 and 101).
 const READ_MOST = 100_000;
+// A read of Arabic words counts as three, as it costs the guard three or four times an English one
+// (Question 101).
+const ARABIC = /\p{Script=Arabic}/u;
+const ARABIC_READ = 3;
 
 /** The milliseconds this thread worked since `since`. */
 function workedSince(since: NodeJS.CpuUsage): number {
@@ -169,6 +179,7 @@ interface Reads {
  * A reading of names as the guard reads them, each once, which past `ms` or past 100,000 reads
  * reads every name as the person's. Every read counts: a name, a name under its group, and
  * whether a run is a short name, a number's or a document's, for a card of Yes or No too.
+ * A read of words that hold an Arabic letter counts as three.
  */
 function readerOf(ms: number): Reads {
   const since = process.threadCpuUsage();
@@ -179,7 +190,7 @@ function readerOf(ms: number): Reads {
     const before = known.get(key);
     if (before !== undefined) return before;
     past ||= count >= READ_MOST;
-    count += 1;
+    count += ARABIC.test(key) ? ARABIC_READ : 1;
     const result = over() || guard();
     known.set(key, result);
     return result;
@@ -226,11 +237,11 @@ const refused = (refusal: Refusal): AskVerdict => ({ refusal, yesNo: false });
 // the person holds a thing whose words name no such field, as "Do you have a passport?", takes
 // only Yes or No, so no words of an answer give the field's number (Questions 79 and 83).
 export function askVerdict({ question, draft = "" }: QuestionAsk, ms = READ_MS): AskVerdict {
-  if (grown(question, QUESTION_MOST) || grown(draft, DRAFT_MOST)) return refused("long");
   // Words that read one way to a person and another to the guard are refused, whatever they say,
   // as "NABI" after an override shows "IBAN" (Question 93), and before they are read, so no odd
   // character takes the reader's time (Question 99).
   if (holdsOdd(question) || holdsOdd(draft)) return refused("odd");
+  if (grown(question, QUESTION_MOST) || grown(draft, DRAFT_MOST)) return refused("long");
   const reads = readerOf(ms);
   const names = (text: string): boolean => namesField(wordsOf(text, reads.short), reads);
   if (names(question)) return refused(reads.over() ? "long" : "question");

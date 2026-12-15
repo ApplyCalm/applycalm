@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { askVerdict, personOnly } from "../../src/tools/person-only.ts";
 import { type FillRun, looked, saved, slowTest, withRun } from "./fill-run.ts";
 import {
+  ARABIC_READS,
   countedDraft,
   MIXED_NUMBERS,
   ODD_ASKS,
@@ -114,6 +115,15 @@ void test("ac_qa_lookup leaves out a saved answer to a question whether the pers
     assert.deepEqual(await looked(server, "Do you have"), [[held, "Yes"]]);
   }));
 
+void test("ac_qa_lookup leaves out a saved answer whose question holds an odd character, as an Arabic question saved with a mark of direction, so the agent asks it again in plain characters (Question 102)", () =>
+  withFill(async ({ server, folder, other }) => {
+    const notice = "ما مدة الإشعار لديك؟";
+    await saved(folder, other, `${String.fromCharCode(0x200f)}${notice}`, "أربعة أسابيع");
+    await saved(folder, other, `Email ${String.fromCharCode(0x2709, 0xfe0f)} updates`, "Weekly");
+    await saved(folder, other, notice, "شهر");
+    assert.deepEqual(await looked(server, ""), [[notice, "شهر"]]);
+  }));
+
 void slowTest(
   "ac_qa_lookup reads on past a saved question refused for its reads within the 5 s",
   () =>
@@ -161,6 +171,14 @@ void test("a question and draft of exactly 100,000 of the guard's reads are read
   assert.equal(personOnly({ question: work, draft: countedDraft(955) }, 60_000), "long");
   const held = { question: "Do you have a passport?", draft: countedDraft(953) };
   assert.equal(personOnly(held, 60_000), "long");
+});
+
+void test("a read of Arabic words counts as three of the guard's reads, so a draft of them is refused as long far before the clock on any computer (Question 101)", () => {
+  const since = process.threadCpuUsage();
+  assert.equal(personOnly(ARABIC_READS, 60_000), "long");
+  const { user, system } = process.threadCpuUsage(since);
+  // The count stops it in about 2 s here, far before its 60 s.
+  assert.ok((user + system) / 1000 < 10_000, `${(user + system) / 1000} ms`);
 });
 
 void test("a read given 0.1 s of a draft past its reads stops near them", () => {
