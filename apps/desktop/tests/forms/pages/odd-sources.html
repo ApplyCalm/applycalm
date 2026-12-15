@@ -220,6 +220,15 @@
       </div>
       <input type="button" role="group" value="Pa&#xFEFF;ss" aria-owns="f36" />
       <input id="f36" name="f36" aria-label="Key" />
+      <div>
+        <template shadowrootmode="open">
+          <label
+            ><slot role="textbox" name="n"><span>Wa&#x200B;rd</span></slot
+            ><input name="f37"
+          /></label>
+        </template>
+        <span slot="n">Ward</span>
+      </div>
       <button type="submit">Send application</button>
     </form>
     <script>
