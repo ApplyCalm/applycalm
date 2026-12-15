@@ -393,3 +393,23 @@ void test("a choice inside a text box is a field of its own, which the page is a
     ],
   );
 });
+
+void test("a choice whose nearest field is a text box inside a list is a field of its own, as only the options a list holds nearest are its choices (Questions 90 and 91)", () => {
+  const tree = [
+    '- combobox "Place" [ref=e1]:',
+    '  - textbox "Area" [ref=e2]:',
+    '    - checkbox "Local" [checked]',
+    '  - listbox "Kind" [ref=e3]:',
+    '    - option "Town" [selected]',
+  ].join("\n");
+  const fields = fieldsOf(tree);
+  assert.deepEqual(
+    fields.map((field) => [field.seen.role, fromRead(field, new Map())]),
+    [
+      ["combobox", { ask: "e1" }],
+      ["textbox", { ask: "e2" }],
+      ["checkbox", true],
+      ["listbox", { ask: "e3" }],
+    ],
+  );
+});

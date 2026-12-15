@@ -9,9 +9,11 @@
      aria-label of its own. A note, a phone whose label puts Arabic digits on a line of their own,
      a town whose value the page wrote with a soft hyphen, a field in a shadow root that shares the
      id a group owns, a list whose options' values hold a word joiner and a list the page draws
-     whose words are plain are the agent's. A list the page draws whose group, option, or option
+     whose words are plain are the agent's, as is a drawn list whose options stand side by side, one
+     Latin and one an Arabic digit. A list the page draws whose group, option, or option
      under a plain group holds a byte order mark, and a field named through a slider's value text
-     holding one, are the person's, as are a radio inside a drawn list under such a group, a box
+     holding one, a slider's whose role is written in capitals, and a list whose group has an
+     aria-label and whose other option holds one, are the person's, as are a radio inside a drawn list under such a group, a box
      the pointer cannot reach inside a drawn text box, and
      fields named through a text box holding a style, a data list, a summary and a drawing's title
      that hold one. A ticked radio the
@@ -173,6 +175,18 @@
         >Score <span role="slider" aria-valuenow="1" aria-valuetext="Lo&#xFEFF;w"></span
       ></label>
       <input id="f25" name="f25" />
+      <label for="f32"
+        >Level <span role="SLIDER" aria-valuenow="1" aria-valuetext="Hi&#xFEFF;gh"></span
+      ></label>
+      <input id="f32" name="f32" />
+      <label for="f33">Rota</label>
+      <select id="f33" name="f33">
+        <optgroup aria-label="Morning">
+          <option selected>Early</option>
+          <option>La&#xFEFF;te</option>
+        </optgroup>
+      </select>
+      <div role="listbox" aria-label="Shade" id="shade"></div>
       <button type="submit">Send application</button>
     </form>
     <script>
@@ -186,6 +200,15 @@
       // A phone's label on two lines with nothing between them, the second of Arabic digits.
       // A style element reads no character reference, so its byte order mark is written here.
       document.getElementById("unseen").textContent = String.fromCharCode(0xfeff);
+      // Two options side by side with nothing between them, the second an Arabic digit.
+      for (const words of ["Teal", String.fromCharCode(0x661)]) {
+        const option = document.createElement("div");
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", String(words === "Teal"));
+        option.style.display = "inline";
+        option.textContent = words;
+        document.getElementById("shade").append(option);
+      }
       for (const words of ["Phone", String.fromCharCode(0x660, 0x661, 0x662)]) {
         const line = document.createElement("div");
         line.textContent = words;
