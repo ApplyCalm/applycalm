@@ -1,6 +1,7 @@
 // What tab-run.ts has the agent do on a page's elements: fill the board's framed form with each
 // site confirmed in turn, try every way to submit it, upload files from an application's folder,
 // and tick a box and a choice. It gives back what each act answered and what the page then held.
+import { once } from "node:events";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
@@ -391,8 +392,10 @@ async function onPopupChoice(reader: PageReader, tab: WebContents, page: string)
  * board's site confirmed: the form's site and the page's are off it, so no answer says the page is on.
  */
 async function onNested(reader: PageReader, tab: WebContents, page: string) {
-  // The page and the frames in its frame load first, so the read holds the form.
-  await tab.loadURL(new URL("/employer-nested", page).href);
+  // The opening ends at the page's document, and the frames in its frame load after it, so the
+  // tab ends loading before the read, which then holds the form.
+  await open(reader, tab, new URL("/employer-nested", page).href);
+  if (tab.isLoading()) await once(tab, "did-stop-loading");
   const nestedOrigins = tab.mainFrame.framesInSubtree.map((frame) => frame.origin);
   const ref = await refOf(reader, "textbox", "First name *");
   const scope = {
