@@ -18,7 +18,8 @@ after(async () => {
 });
 
 const FORM = forms.pageUrl("odd-sources");
-const DONE = "I filled your notes, phone and town. Please fill the rest, then Hand back.";
+const DONE =
+  "I filled your notes, phone, town, second lane and term. Please fill the rest, then Hand back.";
 // Fields the agent left empty.
 const none = (length: number): string[] => Array.from({ length }, () => "");
 const REFUSAL =
@@ -54,8 +55,18 @@ const TURN = {
     type("", "Typed"),
     ...INSIDE.map((name) => type(name, "Typed")),
     type("Town", "Leeds"),
+    type("Lane two", "Typed"),
+    choose("Term", "Autumn"),
     handoff("sensitive_field", DONE),
   ],
+};
+
+const LISTED = "I left those fields to you. Please fill them, then Hand back.";
+// The names the read gives fields named through a slider's value text, a text box holding a
+// style, a data list, a summary and a drawing's title, each holding a byte order mark.
+const EMBEDDED = ["Score Lo w", "Nick name", "Han dle", "Enter", "Spot"];
+const LISTS_TURN = {
+  calls: [read, ...EMBEDDED.map((name) => type(name, "Typed")), handoff("sensitive_field", LISTED)],
 };
 
 const Refusal = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
@@ -71,7 +82,7 @@ const outcomeOf = (reply: unknown) => {
 const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
 
 void test(
-  "the agent puts nothing in a field named through a label's own ids, ids inside a label or split at a no-break space, a slot, a group or a label that owns by id, a label's generated text, a table's summary, a figure's caption, a list's group, an output's label, a list inside a label, a title or ids past what the guard reads, or an image's alt past 900 characters, or a list, a field or a text box inside a label that has an aria-label of its own, each holding a byte order mark, it fills a note, a phone whose digits stand on their own line and a town whose value held a soft hyphen, and the read shows no tick on a radio the pointer cannot reach under a group whose name holds a byte order mark",
+  "the agent puts nothing in a field named through a label's own ids, ids inside a label or split at a no-break space, a slot, a group or a label that owns by id, a label's generated text, a table's summary, a figure's caption, a list's group, an output's label, a list inside a label, a title or ids past what the guard reads, or an image's alt past 900 characters, or a list, a field or a text box inside a label that has an aria-label of its own, each holding a byte order mark, it fills a note, a phone whose digits stand on their own line, a town whose value held a soft hyphen, a field in a shadow root that shares the id a group owns and a list whose options' values hold a word joiner, and the read shows no tick on a radio the pointer cannot reach under a group whose name holds a byte order mark",
   LIMIT,
   async () => {
     const app = await appWith("fill-odd-sources", "en", turnsIn("en", FORM, [TURN]));
@@ -89,6 +100,8 @@ void test(
         REFUSAL,
         ...INSIDE.map(() => REFUSAL),
         "acted",
+        "acted",
+        "acted",
       ]);
       // The owner chose on 2026-12-15 that the read shows no choice of a field without a ref.
       const tree = Schema.decodeUnknownSync(Read)(heard(app.userData, "ac_browser_snapshot")[0])
@@ -97,16 +110,41 @@ void test(
       assert.doesNotMatch(tree, /radio "Chase".*\[checked\]/);
       const tab = tabPage(app, FORM);
       const values = await tab.evaluate(() =>
-        Array.from({ length: 22 }, (_, at) => `f${at}`).map(
-          (name) =>
-            document.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ??
-            document
-              .querySelector("div")
-              ?.shadowRoot?.querySelector<HTMLInputElement>(`[name=${name}]`)?.value,
+        [...Array.from({ length: 22 }, (_, at) => `f${at}`), "f23", "f24"].map((name) =>
+          [document, ...Array.from(document.querySelectorAll("div"), (div) => div.shadowRoot)]
+            .map((root) => root?.querySelector<HTMLInputElement>(`[name=${name}]`)?.value)
+            .find((value) => value !== undefined),
         ),
       );
-      const filled = ["Typed", ...none(13), "0123", ...none(6), "Leeds"];
+      const autumn = `a${String.fromCharCode(0x2060)}2`;
+      const filled = ["Typed", ...none(13), "0123", ...none(6), "Leeds", "Typed", autumn];
       assert.deepEqual(values, filled);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "the read shows no choice of a list the page draws whose group, option, or option under a plain group holds a byte order mark, nor whether a radio inside a drawn list under such a group is ticked, and shows the choice of a drawn list whose words are plain, and the agent puts nothing in a field named through a slider's value text, a text box holding a style, a data list, a summary or a drawing's title, each holding one",
+  LIMIT,
+  async () => {
+    const app = await appWith("fill-odd-sources", "en", turnsIn("en", FORM, [LISTS_TURN]));
+    try {
+      const { page } = app;
+      await toFill(page, messagesOf("en"), FORM, "handoff");
+      await shown(page.getByText(LISTED));
+      assert.deepEqual(
+        heard(app.userData, "ac_browser_act").map(outcomeOf),
+        EMBEDDED.map(() => REFUSAL),
+      );
+      // A list the page draws holds the choices of its options and of their groups (Question 74).
+      const tree = Schema.decodeUnknownSync(Read)(heard(app.userData, "ac_browser_snapshot")[0])
+        .structuredContent.tree;
+      for (const option of ["Monthly", "Pass port number", "Wee kly"])
+        assert.doesNotMatch(tree, new RegExp(`option "${option}" \\[selected\\]`));
+      assert.doesNotMatch(tree, /radio "Savings".*\[checked\]/);
+      assert.match(tree, /option "Blue" \[selected\]/);
     } finally {
       await app.close();
     }

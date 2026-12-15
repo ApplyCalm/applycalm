@@ -49,18 +49,25 @@ const TAGS = {
   ],
   // The attributes Playwright may take an element's name from.
   said: ["aria-label", "title", "alt", "label", "summary", "placeholder", "xlink:title"],
-  // The attributes Playwright may take a value inside another element's name from. A field's own
-  // value is its answer, which a page may copy into its value attribute, so the field's is not read.
+  // The attributes Playwright takes the value of a range inside another element's name from. A
+  // field's own value is its answer, which a page may copy into its value attribute, so the field's
+  // is not read, nor is the value of an element of another role, as an option's, which none shows.
   valued: ["aria-valuetext", "aria-valuenow", "value"],
+  // The roles Playwright reads a value of as a range's.
+  ranges: ["progressbar", "scrollbar", "slider", "spinbutton", "meter"],
   // The elements Playwright takes no words from.
   ignored: ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"],
 } as const;
 
 type Tags = typeof TAGS;
 
-/** What the walk on the page is told: whether the field is named by what it holds, and the tags. */
+/**
+ * What the walk on the page is told: whether the field is named by what it holds, whether it is a
+ * list, whose options and their groups the walk reads as it reads a select's, and the tags.
+ */
 interface Asked {
   readonly ownText: boolean;
+  readonly list: boolean;
   readonly tags: Tags;
 }
 
@@ -184,12 +191,18 @@ function ownersOnPage(node: unknown, kit: Kit): Map<string, unknown[]> {
   for (const [at, scope] of scopes.entries()) {
     const kind = at === 0 ? "Document" : "DocumentFragment";
     for (const element of kit.listOf(kit.call(kind, "querySelectorAll", scope, "*"))) {
+      if (kit.state.unread) return owners;
       const shadow = kit.call("Element", "shadowRoot", element);
       if (shadow !== null && shadow !== undefined) scopes.push(shadow);
       const ids = kit.call("Element", "getAttribute", element, "aria-owns");
       if (typeof ids !== "string") continue;
       kit.charge(ids.length);
-      for (const id of ids.split(/\s+/)) owners.set(id, [...(owners.get(id) ?? []), element]);
+      // Each id once, its owner added in place, so a list that repeats one id costs its length.
+      for (const id of new Set(ids.split(/\s+/))) {
+        const each = owners.get(id) ?? [];
+        each.push(element);
+        owners.set(id, each);
+      }
     }
   }
   return owners;
@@ -213,7 +226,8 @@ function namingOnPage(
       : "";
   const labelled = new Map<string, string>(asked.tags.labelled);
   const captioned = new Map<string, string>(asked.tags.captioned);
-  const roots: Root[] = asked.ownText || html(node) === "select" ? [[node, false]] : [];
+  const roots: Root[] =
+    asked.ownText || asked.list || html(node) === "select" ? [[node, false]] : [];
   const seen = new Set<unknown>();
   const queue: unknown[] = [node];
   for (const element of queue) {
@@ -226,7 +240,11 @@ function namingOnPage(
     const kind = labelled.get(html(element));
     const labels = kind === undefined ? [] : listOf(call(kind, "labels", element));
     for (const label of labels) roots.push([label, element === node]);
-    const first = captioned.get(String(call("Node", "nodeName", element)).toUpperCase());
+    // A summary is named by what it holds, and an element of a drawing by its own title.
+    if (html(element) === "summary") roots.push([element, false]);
+    const drawn = call("Element", "namespaceURI", element) === "http://www.w3.org/2000/svg";
+    const tag = String(call("Node", "nodeName", element)).toUpperCase();
+    const first = captioned.get(tag) ?? (drawn ? "title" : undefined);
     if (first !== undefined)
       roots.push([call("Element", "querySelector", element, `:scope > ${first}`), false]);
     const root = call("Node", "getRootNode", element);
@@ -235,8 +253,13 @@ function namingOnPage(
     queue.push(
       call("Element", "assignedSlot", element) ?? call("Node", "parentElement", element) ?? host,
     );
+    // The read puts an element under its owner only where the document's lookup of its id finds it.
     const id = call("Element", "getAttribute", element, "id");
-    for (const owner of (typeof id === "string" && owners.get(id)) || []) queue.push(owner);
+    if (typeof id === "string") charge(id.length);
+    const ownerDocument = call("Node", "ownerDocument", element);
+    const owned =
+      typeof id === "string" && call("Document", "getElementById", ownerDocument, id) === element;
+    for (const owner of (owned && owners.get(id)) || []) queue.push(owner);
   }
   return roots.filter(([each]) => each !== null && each !== undefined);
 }
@@ -310,12 +333,18 @@ function innerOnPage(_: unknown, kit: Kit): Inner {
       image ? said(node, "alt") : undefined,
       typeof value === "string" ? value : undefined,
     ].filter((each) => each !== undefined);
-    // A field, a list, or an element of a role the page gives, may stand in a name by its value or
-    // what it holds before its aria-label, so the walk reads all of them.
+    // A text box of the page's own inside a name stands by all its text, a style's or a script's
+    // too, as Playwright reads it.
+    const role = call("Element", "getAttribute", node, "role");
+    const roles = typeof role === "string" ? role.split(/\s+/) : [];
+    const box = roles.includes("textbox") || roles.includes("searchbox");
+    if (box && !valued && node !== place.field) return [call("Node", "textContent", node)];
+    // A field, a list, a meter, or an element of a role the page gives, may stand in a name by its
+    // value or what it holds before its aria-label, so the walk reads all of them.
     const holds =
       whole ||
-      ["input", "textarea", "select"].includes(kind) ||
-      call("Element", "getAttribute", node, "role") !== null;
+      ["input", "textarea", "select", "datalist", "meter", "progress"].includes(kind) ||
+      role !== null;
     const first = words[0];
     if (!holds && first !== undefined) return [first];
     const spoken = words.length === 0 ? [] : [words.join(" "), " "];
@@ -356,10 +385,18 @@ function stepOnPage(
     // The field inside its own label adds nothing to its name, as Playwright has read it already.
     const ownLabel = place.label && node === place.field && node !== place.root;
     if (type !== 1 || ignored.has(name) || ownLabel) return [];
-    const names = node === place.field ? tags.said : [...tags.said, ...tags.valued];
+    const kind = html(node);
+    const role = call("Element", "getAttribute", node, "role");
+    if (typeof role === "string") charge(role.length);
+    const input = kind === "input" ? String(call("HTMLInputElement", "type", node)) : "";
+    const range =
+      (typeof role === "string" &&
+        role.split(/\s+/).some((token) => tags.ranges.some((each) => each === token))) ||
+      ["meter", "progress"].includes(kind) ||
+      ["range", "number"].includes(input);
+    const names = node !== place.field && range ? [...tags.said, ...tags.valued] : tags.said;
     for (const each of names) keep(call("Element", "getAttribute", node, each));
     for (const target of labelledBy(node)) place.roots.push([target, false]);
-    const kind = html(node);
     const labels = labelled.get(kind);
     const inside =
       labels === undefined || node === place.field ? [] : listOf(call(labels, "labels", node));
@@ -414,7 +451,11 @@ export async function writtenOf(
   element: ElementHandle,
   role: string,
 ): Promise<readonly string[] | "unread"> {
-  const asked: Asked = { ownText: FROM_CONTENT.has(role), tags: TAGS };
+  const asked: Asked = {
+    ownText: FROM_CONTENT.has(role),
+    list: ["listbox", "combobox"].includes(role),
+    tags: TAGS,
+  };
   const kit = await element.evaluateHandle(kitOnPage);
   const held: { dispose(): Promise<void> }[] = [kit];
   try {

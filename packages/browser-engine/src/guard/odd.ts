@@ -15,19 +15,24 @@ const UNSEEN = new RegExp(
   String.raw`(?![\t\n\r])[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zl}\p{Zp}\u2800]`,
   "u",
 );
-// An Arabic mark, digit or sign: an Arabic character that is no letter, the vowels and the
-// superscript alef, which Unicode gives no script of their own, the tatweel, a vowel written apart
-// from a letter, which NFKC turns into a space and the vowel, and the tail fragment.
-const ARABIC = String.raw`(?:(?!\p{L})\p{sc=Arabic}|[\u064B-\u0655\u0670\u0640\uFC5E-\uFC63\uFE70\uFE72-\uFE74\uFE76\uFE78\uFE7A\uFE7C\uFE7E])`;
+// The tatweel, a vowel written apart from a letter, which NFKC turns into a space and the vowel,
+// and the tail fragment, which Unicode counts as letters.
+const APART = String.raw`[\u0640\uFC5E-\uFC63\uFE70\uFE72-\uFE74\uFE76\uFE78\uFE7A\uFE7C\uFE7E]`;
+// An Arabic mark, digit or sign: a character Arabic writes that is no letter, as its vowels and the
+// signs and digits Unicode gives no script of their own, or one of those above, but the comma,
+// semicolon and question mark, which an English label may end with.
+const ARABIC = String.raw`(?:(?![\u060C\u061B\u061F\p{L}])\p{scx=Arabic}|${APART})`;
 const BESIDE_LATIN = new RegExp(
   String.raw`\p{sc=Latin}${MARK}*${ARABIC}|${ARABIC}${MARK}*\p{sc=Latin}`,
   "u",
 );
-// A sign Arabic writes and no Latin word holds, as its comma, which an English label may end with.
+// Signs Arabic writes, digits and tatweels, as its commas, with the marks on them, which no Latin
+// word holds. A sign here is no mark, so each character of the run is read one way only.
 const INSIDE_LATIN = new RegExp(
-  String.raw`\p{sc=Latin}${MARK}*(?!\p{L})\p{scx=Arabic}${MARK}*\p{sc=Latin}`,
+  String.raw`\p{sc=Latin}${MARK}*(?:(?:(?![\p{M}\p{L}])\p{scx=Arabic}|${APART})${MARK}*)+\p{sc=Latin}`,
   "u",
 );
+const LATIN = /^\p{sc=Latin}$/u;
 
 /**
  * Whether `text` holds a pile of marks, an unseen character, an Arabic mark, digit or sign beside a
@@ -37,10 +42,22 @@ const oddIn = (text: string): boolean =>
   PILE.test(text) || UNSEEN.test(text) || BESIDE_LATIN.test(text) || INSIDE_LATIN.test(text);
 
 /**
- * Whether `text` holds an odd character as the page wrote it or in the form NFKC gives it, as
- * "𝐈𝐁" reads "IB". A pile is found first, as NFKC takes a time that grows with a pile's square.
+ * `text` with each letter NFKC turns into a Latin one written as that, so a vowel written apart,
+ * which NFKC parts from its word with a space, stays beside the letter, as in "Car𝐝" and U+FE76.
  */
-const holdsOdd = (text: string): boolean => oddIn(text) || oddIn(text.normalize("NFKC"));
+const latinOf = (text: string): string =>
+  Array.from(text, (char) => {
+    const plain = char.normalize("NFKC");
+    return LATIN.test(plain) ? plain : char;
+  }).join("");
+
+/**
+ * Whether `text` holds an odd character as the page wrote it, in the form NFKC gives it, as
+ * "𝐈𝐁" reads "IB", or with its letters NFKC makes Latin written so. A pile is found first, as NFKC
+ * takes a time that grows with a pile's square.
+ */
+const holdsOdd = (text: string): boolean =>
+  oddIn(text) || oddIn(text.normalize("NFKC")) || oddIn(latinOf(text));
 
 /** A field's words, with the words its page wrote for it when the guard read them there. */
 export interface OddWords extends FieldWords {

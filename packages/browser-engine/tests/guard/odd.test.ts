@@ -242,3 +242,42 @@ void test("a sign Arabic writes is the person's inside a Latin word, as its comm
   );
   assert.deepEqual(agents([named("Pass\uFE73port number"), named("City\uFE73")]), []);
 });
+
+void test("a run of Arabic signs, digits, vowels or tatweels inside a Latin word is the person's", () => {
+  const names = [
+    "Pass\u060C\u060Cword",
+    "IB\u060C\u060CAN",
+    "Pass\u061B\u061Bword",
+    "Pass\u061F\u061Fword",
+    "Pass\uFD3E\uFD3Fword",
+    "IB\u060C\u0661\u060CAN",
+    "Pass\u060C\u064E\u060Cword",
+    "Pass\u060C\u0640\u060Cword",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), []);
+});
+
+void test("a sign or digit Arabic writes that Unicode gives no script of its own is the person's beside a Latin letter, but the Arabic comma, semicolon and question mark", () => {
+  const names = [
+    "City\uFD3E",
+    "\uFD3FCity",
+    "City\u204F",
+    "City\u2E41",
+    "City\u{102E0}",
+    "City\u{102E1} code",
+    "\uFD3ECard\uFD3F number",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), []);
+  const stops = ["City\u060C", "City\u061B", "City\u061F"];
+  assert.deepEqual(agents(stops.map((name) => named(name))), stops);
+});
+
+void test("an Arabic vowel written apart from a letter is the person's beside a letter NFKC turns into a Latin one", () => {
+  const names = [
+    "Cit\u{1D432}\uFE76",
+    "Cit\u{1D432}\uFC5E",
+    "Car\u{1D41D}\uFE76's name",
+    "\u{1D403}\uFE76.O.B.",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), []);
+});
