@@ -41,13 +41,20 @@
     </div>
     <label><input type="checkbox" name="german" /> German</label>
     <!-- Lists the page hides while their boxes show, so the read leaves the lists out: one whose
-         role is a list of words, one around a box in a shadow root, and one a box is slotted into. -->
+         role is a list of words, one around a box in a shadow root, one a box is slotted into, and
+         one around a form whose field outside it hides the form's parent. -->
     <div role="custom LISTBOX" aria-label="Spoken at work" style="visibility: hidden">
       <label style="visibility: visible"><input type="checkbox" name="italian" /> Italian</label>
     </div>
     <div role="listbox" aria-label="Read at work" style="visibility: hidden">
       <div id="dutch-host" style="visibility: visible"></div>
     </div>
+    <div role="listbox" aria-label="Used at work" style="visibility: hidden">
+      <form id="finnish-form">
+        <label style="visibility: visible"><input type="checkbox" name="finnish" /> Finnish</label>
+      </form>
+    </div>
+    <output name="parentElement" form="finnish-form" style="visibility: hidden"></output>
     <div id="swedish-host">
       <label style="visibility: visible"><input type="checkbox" name="swedish" /> Swedish</label>
     </div>

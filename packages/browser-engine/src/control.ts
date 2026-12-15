@@ -18,26 +18,6 @@ interface ControlNode {
   readonly control?: unknown;
   readonly matches?: unknown;
   readonly closest?: unknown;
-  readonly getAttribute?: unknown;
-  readonly getRootNode?: unknown;
-  /** The slot it shows in, inside a shadow root. */
-  readonly assignedSlot?: ControlNode | null;
-}
-
-/** A node whose own `getAttribute` the page has not hidden. */
-interface Attributed extends ControlNode {
-  readonly getAttribute: (name: string) => string | null;
-}
-
-/** The root a node stands in: a document, or a shadow root with the element it hangs from. */
-interface Root {
-  readonly nodeName?: unknown;
-  readonly host?: ControlNode | null;
-}
-
-/** A node whose own `getRootNode` the page has not hidden. */
-interface Rooted extends ControlNode {
-  readonly getRootNode: () => Root;
 }
 
 /** A node whose own `closest` the page has not hidden. */
@@ -62,23 +42,48 @@ interface OnPage {
  * Whether `node` stands in a list box, a combobox or an option now, as the page may move it into
  * one after the read, or hide the list from the read while the node shows. The walk goes up the
  * tree the page shows, through a slot and out of a shadow root, and reads a role as words in any
- * case. A node whose methods the page hides, or a walk that does not end, counts as in a list. It
- * runs in the page, so it calls nothing outside.
+ * case. A walk that does not end counts as in a list. It runs in the page, so it calls nothing
+ * outside.
  */
-function listedOnPage(node: ControlNode): boolean {
-  const attributed = (each: ControlNode): each is Attributed =>
-    typeof each.getAttribute === "function";
-  const rooted = (each: ControlNode): each is Rooted => typeof each.getRootNode === "function";
-  let at: ControlNode | null | undefined = node;
+function listedOnPage(node: unknown): boolean {
+  // A form's field named as a property hides the form's own, so each is read from the prototype.
+  const [slot, parent, role, rootOf, host] = [
+    ["Element", "assignedSlot"],
+    ["Node", "parentElement"],
+    ["Element", "getAttribute"],
+    ["Node", "getRootNode"],
+    ["ShadowRoot", "host"],
+  ].map(([kind = "", name = ""]): unknown => {
+    const made: unknown = Reflect.get(globalThis, kind);
+    const shape: unknown = typeof made === "function" ? Reflect.get(made, "prototype") : undefined;
+    const own =
+      typeof shape === "object" && shape !== null
+        ? Reflect.getOwnPropertyDescriptor(shape, name)
+        : undefined;
+    return own?.get ?? own?.value;
+  });
+  const shadow: unknown = Reflect.get(globalThis, "ShadowRoot");
+  if (
+    typeof slot !== "function" ||
+    typeof parent !== "function" ||
+    typeof role !== "function" ||
+    typeof rootOf !== "function" ||
+    typeof host !== "function" ||
+    typeof shadow !== "function"
+  )
+    return true;
+  let at: unknown = node;
   for (let steps = 0; at !== null && at !== undefined; steps += 1) {
-    if (!attributed(at) || steps > 1000) return true;
-    const words = (at.getAttribute("role") ?? "").toLowerCase().split(/\s+/);
+    if (steps > 1000) return true;
+    const said: unknown = Reflect.apply(role, at, ["role"]);
+    const words = (typeof said === "string" ? said : "").toLowerCase().split(/\s+/);
     if (words.some((word) => ["listbox", "combobox", "option"].includes(word))) return true;
     // A shadow root's host is the element around it; a document has none.
-    const root: Root | undefined = rooted(at) ? at.getRootNode() : undefined;
-    const host: ControlNode | null | undefined =
-      root?.nodeName === "#document-fragment" ? root.host : null;
-    at = at.assignedSlot ?? at.parentElement ?? host;
+    const root: unknown = Reflect.apply(rootOf, at, []);
+    const around: unknown = root instanceof shadow ? Reflect.apply(host, root, []) : null;
+    const slotted: unknown = Reflect.apply(slot, at, []);
+    const above: unknown = Reflect.apply(parent, at, []);
+    at = slotted ?? above ?? around;
   }
   return false;
 }

@@ -69,7 +69,11 @@ void test("a list's chosen option that the page says is no choice yet cuts no na
     '    - option "Bank" [selected]',
     '    - option "Chase"',
   ].join("\n");
-  const unchosen = new Set(["Day", "Month", "Bank"]);
+  const unchosen = new Map([
+    ["e2", new Set(["Day"])],
+    ["e3", new Set(["Month"])],
+    ["e5", new Set(["Bank"])],
+  ]);
   assert.equal(hiddenIn(tree, fieldsOf(tree), unchosen), tree.replaceAll(" [selected]", ""));
   // A label around the list names it with the option chosen in it.
   const chosen = [
@@ -78,8 +82,23 @@ void test("a list's chosen option that the page says is no choice yet cuts no na
     '  - option "14" [selected]',
   ].join("\n");
   assert.equal(
-    hiddenIn(chosen, fieldsOf(chosen), new Set(["Day"])),
+    hiddenIn(chosen, fieldsOf(chosen), new Map([["e2", new Set(["Day"])]])),
     ['- combobox "Day [hidden]" [ref=e2]:', '  - option "Day"', '  - option "14"'].join("\n"),
+  );
+});
+
+void test("a list's word for no choice yet is no word for another list's choice", () => {
+  const tree = [
+    '- combobox "Primary bank" [ref=e1]:',
+    '  - option "Cedar Trust" [selected]',
+    '  - option "Aspen Bank"',
+    '- combobox "Bank name Cedar Trust" [ref=e2]:',
+    '  - option "Choose a bank"',
+    '  - option "Cedar Trust" [selected]',
+  ].join("\n");
+  assert.equal(
+    hiddenIn(tree, fieldsOf(tree), new Map([["e1", new Set(["Cedar Trust"])]])),
+    tree.replaceAll(" [selected]", "").replace("Bank name Cedar Trust", "Bank name [hidden]"),
   );
 });
 
