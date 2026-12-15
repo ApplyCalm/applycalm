@@ -598,6 +598,34 @@ PR 233's councils found questions whose odd characters read one way to the perso
 
 Answer, on 2026-12-15: Refuse it. `ac_ask_user` refuses any question or draft that holds an odd character, and the agent asks again in plain characters. The cost: an emoji's variation selector, as in "✉️", or an Arabic question with a mark of direction is refused too.
 
+PR 233's second blind round found two shapes older than the PR that the guard misses on form fields too: a word that mixes Latin letters with Cyrillic or Greek lookalikes, as "Раssport number", and Arabic's number word with "and", "with" or "your" on it, as ورقم or رقمها, which is not read with a document's name while English "Number" is. How should PR 233 end? (Question 94)
+
+Answer, on 2026-12-15: Fix both in PR 233, and run another blind round before it merges.
+
+Should a word that mixes Latin letters with Cyrillic or Greek ones count as an odd character, like the invisible characters of Question 74, so a field with such a word goes to the person and `ac_ask_user` refuses a question or draft holding one? (Question 95)
+
+Answer, on 2026-12-15: Yes, it is odd. The cost: a word that really mixes the scripts, as a Greek μ inside "5μm", is refused too.
+
+Letters of other scripts look Latin too, as Cherokee "Ꭺ" or Lisu "ꓑ", and so do Latin letters from the phonetic blocks, as the small capital "ᴘ" or IPA "ɑ". How wide should the rule of Question 95 be? (Question 96)
+
+Answer, on 2026-12-15: Every lookalike. A word whose letters come from more than one script is odd, but Arabic beside Latin, which keeps Question 74's rule, and so is a word holding a Latin letter from the IPA or phonetic blocks. The cost: such words are refused too, as Japanese "Tシャツ" or a phonetic spelling.
+
+The same round found shapes that the reader before PR 233 asked too: a number glued to signs, as "1.No." or "Your A/C/No."; a possessive before a number, as "your card's No."; U+02BB as an apostrophe or a gap, as "bankʻaccount"; a Quranic or foreign mark on an Arabic letter, as in "كلمة المؐرور"; Arabic "and", "with" or "your" on other short names, as "الميلاد: تاريخك", "والرقم" or "بالبنك"; and "№" under "Passport details". Fix them in PR 233 too? (Question 97)
+
+Answer, on 2026-12-15: Fix all in PR 233, test first, in the reader and, where the guard misses them on fields too, in the guard. U+02BB and the marks become odd characters, as Questions 74 and 96 read them.
+
+Each blind round on PR 233 has found new shapes. How should its rounds end? (Question 98)
+
+Answer, on 2026-12-15: One more round, then limits, as Question 92. Round 3 runs on the new head. What it confirms that is a regression is fixed test-first, anything else is written as a limit in ARCHITECTURE §4.4 with a Next item, and then the PR merges.
+
+All three reviewers found that `ac_ask_user` reads a question's words before it checks for odd characters, so a crafted draft takes seconds before its odd refusal, and a slower computer gives "too long" instead, against Question 86. Should the odd check run first? (Question 99)
+
+Answer, on 2026-12-15: Odd first. A question or draft that holds an odd character is refused at once, for that reason. The tests that gave the reader such characters to read through expect the odd refusal now, and the reader's reading through them stays as a second layer that no test reaches.
+
+The reader now counts its checks of whether a run is a short name, a number's name or a document's name too, and reads each bracket's own words, so the longest made-up long form of the tests takes 42,338 reads, 37,812 before this round: 2.4 times under the count, not four. Every test form is still read in full, and a crafted text is refused in under 2 s on the owner's computer. What should the count be? (Question 100)
+
+Answer, on 2026-12-15: Keep 100,000, and say what it is: about 2.4 times the longest made-up long form of the tests, in ARCHITECTURE and the code's comment. Crafted texts stay refused in about 2 s on the owner's computer, far ahead of the 10 s clock.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.

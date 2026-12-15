@@ -206,7 +206,7 @@ void test("a question or draft that holds an odd character is refused with no ca
         messageOf(result),
         JSON.stringify({
           message:
-            "ApplyCalm asks no question and shows no draft that holds a character no reader sees, such as a zero-width space, a mark of direction or a control, or an odd mark, such as an Arabic digit inside an English word: the person could read its words one way and ApplyCalm another. Ask this question again in plain characters. Ask every question still to ask, and end your turn when you asked any this turn.",
+            "ApplyCalm asks no question and shows no draft that holds a character no reader sees, such as a zero-width space, a mark of direction or a control, or an odd mark or letter, such as an Arabic digit, sign or tatweel inside or beside an English word, a Cyrillic or Greek letter inside a Latin word, any word whose letters come from two scripts, a phonetic letter or a mark of the Quran's: the person could read its words one way and ApplyCalm another. Ask this question again in plain characters. Ask every question still to ask, and end your turn when you asked any this turn.",
         }),
         ask.question,
       );
@@ -239,11 +239,11 @@ void slowTest(
   "a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own",
   () =>
     withFill(async ({ server, folder, application }) => {
-      const marks = String.fromCharCode(0x200b, 0x301);
+      const mark = String.fromCharCode(0x301);
       for (const ask of [
         PAST_READS,
         { question: "a", draft: PAST_READS.draft.replaceAll(/(\S+) (\S+)/gu, "($1)($2)") },
-        { question: "a", draft: PAST_READS.draft.replaceAll(" w", ` w${marks}`) },
+        { question: "a", draft: PAST_READS.draft.replaceAll(" w", ` w${mark}`) },
       ]) {
         const result = await call(server, "ac_ask_user", ask);
         assert.equal(result?.isError, true, ask.draft.slice(0, 40));

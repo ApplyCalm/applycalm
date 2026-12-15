@@ -147,19 +147,19 @@ void test("a question and draft past 100,000 of the guard's reads are refused as
   const { user, system } = process.threadCpuUsage(since);
   // The count stops each in about 1 s here, far before its 60 s.
   assert.ok((user + system) / 1000 < 10_000, `${(user + system) / 1000} ms`);
-  // A question of 77,000 reads is read in full, and refused when its time runs out first.
+  // A question of 78,000 reads is read in full, and refused when its time runs out first.
   assert.equal(personOnly({ question: parted("count") }, 60_000), undefined);
   assert.equal(personOnly({ question: parted("count") }, 50), "long");
 });
 
 void test("a question and draft of exactly 100,000 of the guard's reads are read, one more is refused as long, and the reads for a card of Yes or No count too (Question 86)", () => {
   const work = "Tell us about your work";
-  assert.deepEqual(askVerdict({ question: work, draft: countedDraft(977) }, 60_000), {
+  assert.deepEqual(askVerdict({ question: work, draft: countedDraft(954) }, 60_000), {
     refusal: undefined,
     yesNo: false,
   });
-  assert.equal(personOnly({ question: work, draft: countedDraft(978) }, 60_000), "long");
-  const held = { question: "Do you have a passport?", draft: countedDraft(976) };
+  assert.equal(personOnly({ question: work, draft: countedDraft(955) }, 60_000), "long");
+  const held = { question: "Do you have a passport?", draft: countedDraft(953) };
   assert.equal(personOnly(held, 60_000), "long");
 });
 
@@ -174,8 +174,6 @@ void test("a read given 0.1 s of a draft past its reads stops near them", () => 
 void slowTest(
   "a question whether the person holds a field only they fill takes only Yes or No, and a refused or any other question does not",
   () => {
-    // Words no list holds that still ask for the value, which only Yes or No keeps from the card.
-    const asking = ["هل لديك إقامة رقمك؟", "هل لديك بطاقة رقمك؟"];
     // A thing before a place, and an Arabic thing, whose number stands before it, as "رقم رخصة".
     const placed = [
       "Do you have a BRP in the UK?",
@@ -185,11 +183,10 @@ void slowTest(
       "Do you have a driver's license?",
       "Do you have a driver’s license in Texas?",
       "هل لديك رخصة سارية؟",
-      "هل لديك حساب رقمك؟",
       "هل لديك إقامة في الإمارات؟",
       "هل لديك حساب؟",
     ];
-    for (const question of [...HELD_QUESTIONS, ...asking, ...placed])
+    for (const question of [...HELD_QUESTIONS, ...placed])
       assert.deepEqual(askVerdict({ question }), { refusal: undefined, yesNo: true }, question);
     const drafted = {
       question: "Do you have a passport issued in Ireland?",
@@ -228,6 +225,10 @@ void test("a question or draft whose words name a field only the person fills is
     ...HELD_NAMING,
     "هل لديك حساب بنكي رقمك؟",
     "هل لديك رقم جواز سفرك؟",
+    // Arabic's "your" on a number's name, as in "رقمك", leaves the number's name (Question 97).
+    "هل لديك إقامة رقمك؟",
+    "هل لديك بطاقة رقمك؟",
+    "هل لديك حساب رقمك؟",
     "Do you have a bank account with your details?",
     "Do you have a bank card with MM YY?",
     "Do you have a BIC with your full details?",

@@ -1,7 +1,7 @@
 // Whether a question of ac_ask_user, or its draft, holds words that name a field only the person
 // fills, read as the guard reads a field's name, whatever their brackets, marks or lines, or an
-// odd character (ARCHITECTURE §3.6; Questions 75, 83 to 86 and 93). A change here is the owner's
-// to read line by line (AGENTS.md, rule 28).
+// odd character (ARCHITECTURE §3.6; Questions 75, 83 to 86 and 93 to 100). A change here is the
+// owner's to read line by line (AGENTS.md, rule 28).
 import { holdsOdd } from "@applycalm/browser-engine/guard/odd";
 import {
   isNumberName,
@@ -54,38 +54,59 @@ const split = (text: string, each: (word: string) => string): string[] =>
     .filter((word) => word !== "");
 
 /** `word` without the full stops at its end, unless only they make it a short name, as "No." is. */
-function shortDot(word: string): string {
+function shortDot(word: string, short: (name: string) => boolean): string {
   const bare = word.replace(/\.+$/u, "");
-  return bare !== word && isShortName(word) && !isShortName(bare) ? word : bare;
+  return bare !== word && short(word) && !short(bare) ? word : bare;
 }
 
-/** `text` without each bracket and what it holds, the innermost first. */
-function bareOf(text: string): string {
+/**
+ * `text` without each bracket and what it holds, the innermost first, then what each bracket
+ * held without the brackets inside it, as "Info (Credit (required) card)" holds "Credit card".
+ */
+function bracketsOf(text: string): string[] {
+  const insides: string[] = [];
+  const inside = (found: string): string => {
+    insides.push(found.replaceAll(/^\p{Ps}|\p{Pe}$/gu, ""));
+    return " ";
+  };
   let bare = text;
-  for (let next = bare.replaceAll(INSIDE, " "); next !== bare; next = bare.replaceAll(INSIDE, " "))
+  for (
+    let next = bare.replaceAll(INSIDE, inside);
+    next !== bare;
+    next = bare.replaceAll(INSIDE, inside)
+  )
     bare = next;
-  return bare;
+  return [bare, ...insides];
 }
 
 /**
  * The words of `text`, as written and with each letter in one form, each with its brackets'
- * words and without: parted at spaces and brackets, with a full stop kept and without; at every
- * sign, with apostrophes and without; and at every sign but a number's own, each way once.
+ * words, without them and in each bracket alone: parted at spaces and brackets, with a full stop
+ * kept and without; at every sign, with apostrophes and without; and at every sign but a
+ * number's own, each way once.
  */
-function wordsOf(text: string): string[][] {
+function wordsOf(text: string, short: (name: string) => boolean): string[][] {
   const plain = text.normalize("NFKC");
-  const ways = [...new Set([text, plain, bareOf(text), bareOf(plain)])].flatMap((form) => {
+  const forms = new Set([text, plain, ...bracketsOf(text), ...bracketsOf(plain)]);
+  const ways = [...forms].flatMap((form) => {
     const unbracketed = form.replaceAll(BRACKET, " ");
     return [
       split(unbracketed, dotted),
       split(unbracketed, (word) => word.replace(TAIL, "").replace(LEAD, "")),
       split(form.replaceAll(NOT_WORD, " "), (word) => word.replaceAll(APOSTROPHES, "")),
       split(form.replaceAll(NOT_LETTER, " "), (word) => word),
-      split(form.replaceAll(NOT_NAMED, " "), (word) => shortDot(word.replaceAll(APOSTROPHES, ""))),
+      split(form.replaceAll(NOT_NAMED, " "), (word) =>
+        shortDot(word.replaceAll(APOSTROPHES, ""), short),
+      ),
     ];
   });
   return [...new Map(ways.map((words) => [words.join(" "), words])).values()];
 }
+
+// One word with a sign inside it is read as a short name's group too, as the guard reads "A/C" in
+// "A/C/details". A group of more words is read as its runs already read it, and costs the reader
+// far more than a name does.
+const GLUED = /^\S*[\p{L}\p{N}][^\p{L}\p{N}\p{M}\s]+[\p{L}\p{N}]\S*$/u;
 
 /** Each run of at most `most` of `words`, once. */
 function runsOf(words: readonly string[], most: number): string[] {
@@ -97,27 +118,35 @@ function runsOf(words: readonly string[], most: number): string[] {
 }
 
 /**
- * Whether `words` name such a field: a run of them read as a field's name, a short name read
- * with any other run of them, before it or after it, as "Expiry date" with "card" in "Card
- * details (required). Expiry date", or a number's name with a document's, as "رقم" with
- * "Passport", however far apart (Question 85).
+ * Whether the words of `ways` name such a field: a run of a way's words read as a field's name, a
+ * short name read with any other run of any way, before it or after it, or under one word a sign
+ * glues, as "Expiry date" with "card" in "Card details (required). Expiry date", "No." with "Card"
+ * in "Card/details No." and "Number" under "A/C/details", or a number's name with a document's,
+ * as "رقم" with "Passport", however far apart (Question 85).
  */
-function namesField(words: readonly string[], sensitive: (name: string) => boolean): boolean {
-  if (runsOf(words, NAME_WORDS).some((run) => sensitive(run))) return true;
-  const others = runsOf(words, SHORT_WORDS);
-  const shorts = others.filter((run) => isShortName(run));
-  if (shorts.some((run) => isNumberName(run)) && others.some((run) => namesADocument(run)))
+function namesField(ways: readonly (readonly string[])[], reads: Reads): boolean {
+  if (ways.some((words) => runsOf(words, NAME_WORDS).some((run) => reads.sensitive(run))))
+    return true;
+  const runs = [...new Set(ways.flatMap((words) => runsOf(words, SHORT_WORDS)))];
+  const shorts = runs.filter((run) => reads.short(run));
+  if (shorts.some((run) => reads.number(run)) && runs.some((run) => reads.document(run)))
     return true;
   return shorts.some((name) =>
-    others.some((other) => sensitive(`${other} ${name}`) || sensitive(`${name} ${other}`)),
+    runs.some(
+      (other) =>
+        reads.sensitive(`${other} ${name}`) ||
+        reads.sensitive(`${name} ${other}`) ||
+        (GLUED.test(other) && reads.holds(name, [other])),
+    ),
   );
 }
 
 // How long a question and its draft are read for, in the work of the thread that reads them
 // (person-read.ts).
 const READ_MS = 10_000;
-// How many names they are read as at most, about four times the longest real form, so a crafted
-// text is refused at once on any computer, before the clock (Question 86).
+// How many of the guard's reads they take at most, about 2.4 times the longest made-up long form
+// of the tests, so a crafted text is refused at once on any computer, before the clock (Questions
+// 86 and 100).
 const READ_MOST = 100_000;
 
 /** The milliseconds this thread worked since `since`. */
@@ -126,28 +155,49 @@ function workedSince(since: NodeJS.CpuUsage): number {
   return (user + system) / 1000;
 }
 
+/** The guard's readings of names, each read once, and whether the reading ran past its time or count. */
+interface Reads {
+  readonly sensitive: (name: string) => boolean;
+  readonly holds: Reader;
+  readonly short: (name: string) => boolean;
+  readonly number: (name: string) => boolean;
+  readonly document: (name: string) => boolean;
+  readonly over: () => boolean;
+}
+
 /**
- * A reading of names as the guard reads them, each once, which past `ms` or past 100,000 names
- * reads every name as the person's. The names read for a card of Yes or No count with the rest.
+ * A reading of names as the guard reads them, each once, which past `ms` or past 100,000 reads
+ * reads every name as the person's. Every read counts: a name, a name under its group, and
+ * whether a run is a short name, a number's or a document's, for a card of Yes or No too.
  */
-function readerOf(ms: number) {
+function readerOf(ms: number): Reads {
   const since = process.threadCpuUsage();
-  const read = new Map<string, boolean>();
-  const held = new Map<string, boolean>();
+  let count = 0;
   let past = false;
   const over = (): boolean => past || workedSince(since) > ms;
   const once = (known: Map<string, boolean>, key: string, guard: () => boolean): boolean => {
     const before = known.get(key);
     if (before !== undefined) return before;
-    past ||= read.size + held.size >= READ_MOST;
+    past ||= count >= READ_MOST;
+    count += 1;
     const result = over() || guard();
     known.set(key, result);
     return result;
   };
-  const sensitive = (name: string): boolean => once(read, name, () => isSensitive({ name }));
-  const holds: Reader = (name, groups) =>
-    once(held, JSON.stringify([name, groups]), () => isSensitive({ name, groups }));
-  return { sensitive, holds, over };
+  const names = new Map<string, boolean>();
+  const held = new Map<string, boolean>();
+  const shorts = new Map<string, boolean>();
+  const numbers = new Map<string, boolean>();
+  const documents = new Map<string, boolean>();
+  return {
+    sensitive: (name) => once(names, name, () => isSensitive({ name })),
+    holds: (name, groups) =>
+      once(held, JSON.stringify([name, groups]), () => isSensitive({ name, groups })),
+    short: (name) => once(shorts, name, () => isShortName(name)),
+    number: (name) => once(numbers, name, () => isNumberName(name)),
+    document: (name) => once(documents, name, () => namesADocument(name)),
+    over,
+  };
 }
 
 // Twice the tool's limits on a question and a draft, as one character can stand for many once
@@ -177,19 +227,20 @@ const refused = (refusal: Refusal): AskVerdict => ({ refusal, yesNo: false });
 // only Yes or No, so no words of an answer give the field's number (Questions 79 and 83).
 export function askVerdict({ question, draft = "" }: QuestionAsk, ms = READ_MS): AskVerdict {
   if (grown(question, QUESTION_MOST) || grown(draft, DRAFT_MOST)) return refused("long");
-  const { sensitive, holds, over } = readerOf(ms);
-  const names = (text: string): boolean =>
-    wordsOf(text).some((words) => namesField(words, sensitive));
-  if (names(question)) return refused(over() ? "long" : "question");
-  if (draft !== "" && names(`${question}\n${draft}`)) return refused(over() ? "long" : "draft");
   // Words that read one way to a person and another to the guard are refused, whatever they say,
-  // as "NABI" after an override shows "IBAN" (Question 93).
+  // as "NABI" after an override shows "IBAN" (Question 93), and before they are read, so no odd
+  // character takes the reader's time (Question 99).
   if (holdsOdd(question) || holdsOdd(draft)) return refused("odd");
+  const reads = readerOf(ms);
+  const names = (text: string): boolean => namesField(wordsOf(text, reads.short), reads);
+  if (names(question)) return refused(reads.over() ? "long" : "question");
+  if (draft !== "" && names(`${question}\n${draft}`))
+    return refused(reads.over() ? "long" : "draft");
   const yesNo =
-    oneLine(question, (line) => heldOnly(line, holds)) &&
-    oneLine(question, (line) => holdsField(line, holds));
+    oneLine(question, (line) => heldOnly(line, reads.holds)) &&
+    oneLine(question, (line) => holdsField(line, reads.holds));
   // A reader past its time reads every name as the person's, yesNo with them.
-  if (over()) return refused("long");
+  if (reads.over()) return refused("long");
   return { refusal: undefined, yesNo };
 }
 

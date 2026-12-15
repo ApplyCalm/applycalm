@@ -4,6 +4,7 @@
 
 import { ARABIC, ARABIC_PATTERNS, ownForm } from "./sensitive-arabic.ts";
 import { CAPITALS, CARD_NAME, ENGLISH, SHORT_OR_BESIDE } from "./sensitive-english.ts";
+import { lessClitics, partsOf, POSSESSIVE } from "./sensitive-glued.ts";
 
 /** What the guard reads of a field to tell whether it is the person's to fill. */
 export interface FieldWords {
@@ -40,7 +41,7 @@ const OWN_NUMBER =
   /\b(?:passport|driv(?:er'?s?|ing)[ _\-‐‑‒–—]licen[cs]e|residence[ _\-‐‑‒–—]permit|(?<!\b(?:twitter|github|gitlab|linkedin|instagram|facebook|social media|email)[ _\-‐‑‒–—])account|routing|(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?)[ _\-‐‑‒–—])card|transit|iban|(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job|vacancy|position|posting|opening)[ _\-‐‑‒–—])i\.?d\.?|identity|identification|tax|taxpayer|pin(?! no ?[/|,(] ?(?:zip|postal|post ?code))|sin|tin|travel[ _\-‐‑‒–—]document)(?:[ _\-‐‑‒–—]document)?[ _\-‐‑‒–—]no(?![a-z])(?! (?:longer|more|later|matter|documents?|available|points)\b)/;
 // A/C is an account only with its slash, as "a C# developer" is not one.
 const ACCOUNT_SHORT =
-  /\ba ?\/ ?c(?![a-z0-9])[ _\-‐‑‒–—:]*(?:number|num\b|no\b|#|holder)|\bbank a ?\/ ?c(?![a-z0-9])/;
+  /\ba ?\/ ?c(?![a-z0-9])[ _\-‐‑‒–—:/.]*(?:number|num\b|no\b|#|holder)|\bbank a ?\/ ?c(?![a-z0-9])/;
 
 // A short name, as "Number" under "Card" or "التاريخ" under "الميلاد", names the field with its
 // group's words, read either way round. A number, as "Number" under "Passport details" or "License
@@ -109,12 +110,16 @@ const fewMarks = (_pile: string, first: string, rest: string): string =>
 const UNSEEN_MARKS =
   /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF](?:(?![\u0653-\u0655])\p{M})*/gu;
 
-/** `text` with no invisible mark, no pile of combining marks, and one form of each letter. */
+/** `text` with no invisible mark, no pile of combining marks, one form of each letter, and "\u2116" as "No.". */
 const readable = (text: string): string =>
-  text.replaceAll(UNSEEN_MARKS, "").replaceAll(MARK_PILE, fewMarks).normalize("NFKC");
+  text
+    .replaceAll(UNSEEN_MARKS, "")
+    .replaceAll(MARK_PILE, fewMarks)
+    .replaceAll("\u2116", "No.")
+    .normalize("NFKC");
 
 /**
- * `text` in lower case, with one space between words, one kind of apostrophe, no marks of
+ * `text` in lower case, with one space between words, one kind of apostrophe, no possessive, no marks of
  * direction, a hyphen, a slash, a colon or a required mark as a space, and Arabic without its marks
  * and with one form of each letter that pages write in several.
  */
@@ -125,6 +130,7 @@ function plainWords(text: string): string {
     .replaceAll(INVISIBLE, "")
     .replaceAll(/[-‐‑‒–—_/:*]/g, " ")
     .replaceAll(/[‘’ʼ`]/g, "'")
+    .replaceAll(POSSESSIVE, "")
     .replaceAll(/[ً-ٰٟـ]/g, "")
     .replaceAll(/[أإآٱ]/g, "ا")
     .replaceAll(/[ىی]/g, "ي")
@@ -144,6 +150,7 @@ const markedWords = (text: string): string =>
     .toLowerCase()
     .replaceAll(INVISIBLE, "")
     .replaceAll(/[‘’ʼ`]/g, "'")
+    .replaceAll(POSSESSIVE, "")
     .replaceAll(/[ً-ٰٟـ]/g, "")
     .replaceAll(/\s+/g, " ")
     .trim();
@@ -319,7 +326,10 @@ function asksForIt({ written, plain }: Words, whole = true): boolean {
     CAPITALS.test(written) ||
     SHORT_OR_BESIDE.some(({ word, beside }) => word.test(plain) && (short || beside.test(plain))) ||
     namesIt(plain) ||
-    (whole && bothForms(plain).some((form) => wholeNames(form).some((named) => WHOLE.has(named))))
+    (whole &&
+      [...new Set([...bothForms(plain), lessClitics(plain)])].some((form) =>
+        wholeNames(form).some((named) => WHOLE.has(named)),
+      ))
   );
 }
 
@@ -417,11 +427,11 @@ function firstMark(run: string): string {
   return `${/^\s/u.test(run) ? " " : ""}${mark}${number}${/\s$/u.test(run) ? " " : ""}`;
 }
 
-/** `words` with each run of marks read as one. */
-const lessRuns = ({ written, plain }: Words): Words => ({
-  written: written.replaceAll(MARK_RUN, firstMark),
-  plain,
-});
+/** `words` with each run of marks read as one, as "No..." reads "No.". */
+function lessRuns(words: Words): Words {
+  const less = words.written.replaceAll(MARK_RUN, firstMark);
+  return less === words.written ? words : wordsOf(less);
+}
 
 /** Whether `words` name no count and no other thing's number, as "Passport - 9-digit number" does. */
 const namesNoOtherNumber = ({ plain }: Words): boolean => !OTHER_NUMBER.test(plain);
@@ -430,12 +440,19 @@ const namesNoOtherNumber = ({ plain }: Words): boolean => !OTHER_NUMBER.test(pla
 const namesDocument = ({ plain }: Words): boolean =>
   bothForms(plain).some((form) => DOCUMENT.test(form));
 
-/** The forms of `own` read as a short name: as written, unbracketed, and with a bracket left open read as none. */
+/**
+ * The forms of `own` read as a short name: as written, unbracketed, with a bracket left open read
+ * as none, without a list's number, in the parts a slash makes, and without Arabic's clitics.
+ */
 function shortForms(own: readonly Words[]): Words[] {
   // A bracket may hide what names the field, as "(optional)" does, or say it, as "(passport)" does,
   // and one left open may stand before it, as in "Licence (no.".
   const open = own.filter(({ plain }) => leavesOpen(plain)).map(openAsNone);
-  return [...own, ...own.map(bare), ...open].map(lessRuns);
+  const parts = own.flatMap(({ written }) => partsOf(written).map(wordsOf));
+  const unclitic = own.flatMap(({ plain }) =>
+    lessClitics(plain) === plain ? [] : [wordsOf(lessClitics(plain))],
+  );
+  return [...own, ...own.map(bare), ...open, ...parts, ...unclitic].map(lessRuns);
 }
 
 /** The forms of `group` a short name is read with: as written, unbracketed, unwrapped and without a last word such as "details". */

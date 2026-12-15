@@ -60,7 +60,7 @@ const DRAFT_ONLY =
 const TOO_LONG =
   "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.";
 const ODD =
-  "ApplyCalm asks no question and shows no draft that holds a character no reader sees, such as a zero-width space, a mark of direction or a control, or an odd mark, such as an Arabic digit inside an English word: the person could read its words one way and ApplyCalm another. Ask this question again in plain characters. Ask every question still to ask, and end your turn when you asked any this turn.";
+  "ApplyCalm asks no question and shows no draft that holds a character no reader sees, such as a zero-width space, a mark of direction or a control, or an odd mark or letter, such as an Arabic digit, sign or tatweel inside or beside an English word, a Cyrillic or Greek letter inside a Latin word, any word whose letters come from two scripts, a phonetic letter or a mark of the Quran's: the person could read its words one way and ApplyCalm another. Ask this question again in plain characters. Ask every question still to ask, and end your turn when you asked any this turn.";
 const REFUSALS: Record<Refusal, string> = {
   question: PERSON_ONLY,
   draft: DRAFT_ONLY,
