@@ -1,6 +1,6 @@
-// A field whose words hold an odd character inside or between words is the person's, whatever
-// the words say, as the owner chose on 2026-12-15 (Question 74; ARCHITECTURE §4.4): such a
-// character makes words read one way to a person and another to the guard.
+// A field whose words hold an odd character is the person's, whatever the words say, as the owner
+// chose on 2026-12-15 (Question 74; ARCHITECTURE §4.4): such a character makes words read one way
+// to a person and another to the guard.
 
 import { type FieldWords, isSensitive } from "./sensitive.ts";
 
@@ -8,11 +8,14 @@ import { type FieldWords, isSensitive } from "./sensitive.ts";
 const MARK = String.raw`[\p{M}\uFF9E\uFF9F]`;
 // A letter carries no more than a few marks.
 const PILE = new RegExp(`${MARK}{5}`, "u");
-// A character no reader sees, as U+200C, U+2060, U+034F or a variation selector, or one that
-// only shapes the text around it, as a mark of direction.
-const UNSEEN = String.raw`[\p{Default_Ignorable_Code_Point}\p{Cf}]`;
-const ANY_UNSEEN = new RegExp(UNSEEN, "u");
+// A character no reader sees, as U+200C, U+2060, U+034F, a variation selector, a Hangul filler or
+// any control other than a tab or a line's end, or one that only shapes the text around it.
+const UNSEEN = String.raw`(?![\t\n\f\r])[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]`;
 const MARK_AFTER_UNSEEN = new RegExp(`${UNSEEN}${MARK}`, "u");
+// A mark of direction, which a page may write before or after its words to set their direction.
+const DIRECTION = String.raw`[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]`;
+const ANY_DIRECTION = new RegExp(DIRECTION, "u");
+const UNSEEN_BUT_DIRECTION = new RegExp(`(?!${DIRECTION})${UNSEEN}`, "u");
 // An Arabic mark, digit or sign: an Arabic character that is no letter, the vowels and the
 // superscript alef, which Unicode gives no script of their own, and the tatweel.
 const ARABIC = String.raw`(?:(?!\p{L})\p{sc=Arabic}|[\u064B-\u0655\u0670\u0640])`;
@@ -31,11 +34,16 @@ function amongWords(text: string): string {
   return first < 0 ? "" : characters.slice(first, last + 1).join("");
 }
 
-/** Whether `text` holds a pile of marks, a mark after an unseen character, one among its words, or an Arabic mark, digit or sign beside a Latin letter. */
+/**
+ * Whether `text` holds a pile of marks, a mark after an unseen character, an unseen character other
+ * than a mark of direction before its first word or after its last, or an Arabic mark, digit or sign
+ * beside a Latin letter. The older rules drop a mark of direction, so there it changes no word.
+ */
 const oddIn = (text: string): boolean =>
   PILE.test(text) ||
   MARK_AFTER_UNSEEN.test(text) ||
-  ANY_UNSEEN.test(amongWords(text)) ||
+  UNSEEN_BUT_DIRECTION.test(text) ||
+  (ANY_DIRECTION.test(text) && ANY_DIRECTION.test(amongWords(text))) ||
   BESIDE_LATIN.test(text);
 
 /**
