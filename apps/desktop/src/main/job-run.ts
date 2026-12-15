@@ -71,7 +71,7 @@ export interface TurnTools {
   readonly drive: () => TabOwner;
   /**
    * Makes the turn's runner of helper sessions, which the turn's end stops. A helper reads the
-   * profile, so only a turn with no browser takes it: the fit turn (Questions 61).
+   * profile, so only a turn that does not reach the tab takes it: the fit turn (Questions 61).
    */
   readonly helpers: () => HelperRunner;
   /** The application's first tab, the form's, for what the turn keeps of it. */

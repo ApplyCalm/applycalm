@@ -59,16 +59,12 @@ const FIT_ASKS = { calls: [...ASKS, ...FIT_TURN.calls] };
 /** Whether each call of `tool` the fake harness made was answered, the first first. */
 const answered = (userData: string, tool: string) =>
   heard(userData, tool).map((answer) => answer !== undefined);
-/** What a tool answers: whether it failed, its words, and a helper's task and status. */
-const Answer = Schema.Struct({
-  isError: Schema.Boolean,
-  content: Schema.Array(Schema.Struct({ text: Schema.String })),
-  structuredContent: Schema.optionalKey(
-    Schema.Struct({
-      taskId: Schema.optionalKey(Schema.Number),
-      status: Schema.optionalKey(Schema.String),
-    }),
-  ),
+/** Whether a tool's answer is a failure. */
+const Answer = Schema.Struct({ isError: Schema.Boolean });
+/** A helper the turn started, with the task it can be asked about. */
+const Started = Schema.Struct({
+  isError: Schema.Literal(false),
+  structuredContent: Schema.Struct({ taskId: Schema.Int, status: Schema.Literal("working") }),
 });
 /** The answer to the call of `tool` at `at`, the first first. */
 const answerOf = (userData: string, tool: string, at: number) =>
@@ -113,10 +109,8 @@ for (const language of ["en", "ar"] as const) {
         }
         // The fit turn's helper starts as a task of its own. Task 1 is none of the fit turn's, so
         // ac_task_status answers that it found no such helper.
-        const started = answerOf(app.userData, "ac_delegate", 1);
-        assert.equal(started.isError, false);
-        assert.equal(started.structuredContent?.status, "working");
-        assert.notEqual(started.structuredContent?.taskId, 1);
+        const [, delegated] = heard(app.userData, "ac_delegate");
+        assert.notEqual(Schema.decodeUnknownSync(Started)(delegated).structuredContent.taskId, 1);
         const [, status] = heard(app.userData, "ac_task_status");
         assert.equal(
           Schema.decodeUnknownSync(Refused)(status).content[0].text.message,

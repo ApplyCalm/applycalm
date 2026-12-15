@@ -57,15 +57,34 @@ void test("a turn that took helpers is refused the tab's page and driving, and o
 });
 
 void test("a turn whose browser failed to open, or that was refused once, is refused helpers again", () => {
+  const made = { helpers: 0 };
   const reach = oneReach({
     browser: () => {
       throw new Error("The tab is gone");
     },
     drive: () => 0,
-    helpers: () => ({}),
+    helpers: () => ({ helpers: ++made.helpers }),
     page: () => 0,
   });
   assert.throws(() => reach.browser(), /The tab is gone/u);
   assert.throws(() => reach.helpers(), BrowserWithHelpers);
   assert.throws(() => reach.helpers(), BrowserWithHelpers);
+  assert.equal(made.helpers, 0);
+});
+
+void test("a turn whose helpers failed to start is refused the tab by its tools, its driving and its page", () => {
+  const made = { tab: 0 };
+  const reach = oneReach({
+    browser: () => ++made.tab,
+    drive: () => ++made.tab,
+    helpers: () => {
+      throw new Error("No helper could start");
+    },
+    page: () => ++made.tab,
+  });
+  assert.throws(() => reach.helpers(), /No helper could start/u);
+  assert.throws(() => reach.browser(), BrowserWithHelpers);
+  assert.throws(() => reach.drive(), BrowserWithHelpers);
+  assert.throws(() => reach.page(), BrowserWithHelpers);
+  assert.equal(made.tab, 0);
 });

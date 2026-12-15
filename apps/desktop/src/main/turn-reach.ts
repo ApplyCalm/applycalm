@@ -1,10 +1,10 @@
 /** What a turn reaches past its own tools: the tab, or helpers that read the profile. */
 type Reach = "tab" | "helpers";
 
-/** A turn asked for the browser and for helpers, which would carry the profile onto its pages. */
+/** A turn asked for the tab and for helpers, which would carry the profile onto its pages. */
 export class BrowserWithHelpers extends Error {
   constructor() {
-    super("A turn takes the browser or helpers, never both.");
+    super("A turn takes the tab or helpers, never both.");
   }
 }
 
