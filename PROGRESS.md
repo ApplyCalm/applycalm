@@ -252,4 +252,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-15 `fit-after-site` replayed: a turn takes the tab or helpers, never both (Question 72).
+- 2026-12-15 `fit-after-site` replayed: a turn takes the tab or helpers, never both, each way tested (Question 72).
