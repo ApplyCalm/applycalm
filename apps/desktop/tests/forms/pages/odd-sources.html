@@ -7,7 +7,13 @@
      output's label, a list inside a label, a long title, a long list of ids, an image's alt
      past 900 characters, and a list, a field and a text box inside a label, each with an
      aria-label of its own. A note, a phone whose label puts Arabic digits on a line of their own,
-     and a town whose value the page wrote with a soft hyphen are the agent's. A ticked radio the
+     a town whose value the page wrote with a soft hyphen, a field in a shadow root that shares the
+     id a group owns, a list whose options' values hold a word joiner and a list the page draws
+     whose words are plain are the agent's. A list the page draws whose group, option, or option
+     under a plain group holds a byte order mark, and a field named through a slider's value text
+     holding one, are the person's, as are a radio inside a drawn list under such a group, and
+     fields named through a text box holding a style, a data list, a summary and a drawing's title
+     that hold one. A ticked radio the
      pointer cannot reach stands in a group whose name holds a byte order mark. The characters are written as references, so that none hides here. -->
 <html lang="en">
   <head>
@@ -107,6 +113,62 @@
           ><input type="radio" name="f22" value="chase" checked class="unreached" />Chase</label
         >
       </div>
+      <div>
+        <template shadowrootmode="open">
+          <input id="f5" name="f23" aria-label="Lane two" />
+        </template>
+      </div>
+      <select name="f24" aria-label="Term">
+        <option value="">Pick</option>
+        <option value="s&#x2060;1">Spring</option>
+        <option value="a&#x2060;2">Autumn</option>
+      </select>
+      <div role="listbox" aria-label="Payment">
+        <div role="group" aria-label="Ba&#xFEFF;nk">
+          <div role="option" aria-selected="true">Monthly</div>
+        </div>
+      </div>
+      <div role="listbox" aria-label="Document">
+        <div role="option" aria-selected="true">Pass&#xFEFF;port number</div>
+      </div>
+      <div role="listbox" aria-label="Plan">
+        <div role="group" aria-label="Kind">
+          <div role="option" aria-selected="true">Wee&#xFEFF;kly</div>
+        </div>
+      </div>
+      <div role="listbox" aria-label="Colour">
+        <div role="option" aria-selected="true">Blue</div>
+      </div>
+      <div role="combobox" aria-label="Details">
+        <div role="group" aria-label="Ba&#xFEFF;nk">
+          <label><input type="radio" name="f30" checked class="unreached" />Savings</label>
+        </div>
+      </div>
+      <label for="f26"
+        ><span role="textbox">Nick<style id="unseen"></style>name</span></label
+      >
+      <input id="f26" name="f26" />
+      <label for="f27"
+        ><datalist style="display: inline" aria-label="Info">
+          <option style="display: inline" aria-selected="true">Han&#xFEFF;dle</option>
+        </datalist></label
+      >
+      <input id="f27" name="f27" />
+      <details open>
+        <summary role="group">Re&#xFEFF;gion <input name="f28" aria-label="Enter" /></summary>
+      </details>
+      <svg width="300" height="40">
+        <g role="group">
+          <title>Zo&#xFEFF;ne</title>
+          <foreignObject width="300" height="40">
+            <input xmlns="http://www.w3.org/1999/xhtml" name="f29" aria-label="Spot" />
+          </foreignObject>
+        </g>
+      </svg>
+      <label for="f25"
+        >Score <span role="slider" aria-valuenow="1" aria-valuetext="Lo&#xFEFF;w"></span
+      ></label>
+      <input id="f25" name="f25" />
       <button type="submit">Send application</button>
     </form>
     <script>
@@ -118,6 +180,8 @@
       // A value a script gave a field inside a label, which no attribute shows.
       document.querySelector("[name=s19]").value = "A" + String.fromCharCode(0xfeff) + "B";
       // A phone's label on two lines with nothing between them, the second of Arabic digits.
+      // A style element reads no character reference, so its byte order mark is written here.
+      document.getElementById("unseen").textContent = String.fromCharCode(0xfeff);
       for (const words of ["Phone", String.fromCharCode(0x660, 0x661, 0x662)]) {
         const line = document.createElement("div");
         line.textContent = words;
