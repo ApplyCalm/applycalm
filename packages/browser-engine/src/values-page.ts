@@ -2,7 +2,7 @@
 // §4.4). This part asks the page what a read does not say. A change here is the owner's to read
 // line by line (AGENTS.md, rule 28).
 import { Schema } from "effect";
-import type { Page } from "playwright-core";
+import type { ElementHandle, Page } from "playwright-core";
 import { controlOf } from "./control.ts";
 import { isSensitive } from "./guard/sensitive.ts";
 import { BATCH, withElement } from "./links.ts";
@@ -158,6 +158,17 @@ async function pageFieldsOf(tab: Page): Promise<PageFields> {
   };
 }
 
+/** The text of the chosen first option of `element` whose value is empty, when it is a <select>. */
+const placeholdersOf = (element: ElementHandle) =>
+  // A form's field named as a property hides the form's own, so only a <select> is asked.
+  element.evaluate((node: ListNode) =>
+    typeof node.nodeName === "string" && node.nodeName.toUpperCase() === "SELECT"
+      ? Array.from(node.selectedOptions ?? [])
+          .filter((option) => option.index === 0 && option.value === "")
+          .flatMap((option) => [option.label, option.textContent ?? ""])
+      : [],
+  );
+
 /**
  * By its ref, the text of the chosen first option whose value is empty of each field of `theirs`
  * that takes a value, the list's own word for no choice, as HTML's placeholder option is, or
@@ -172,24 +183,14 @@ async function unchosenOf(
       theirs.flatMap(({ ref, holds }) => (ref !== undefined && holds === "value" ? [ref] : [])),
     ),
   ];
-  const lookups = await Promise.all(
-    refs.map((ref) =>
-      withElement(tab, ref, (element) =>
-        // A form's field named as a property hides the form's own, so only a <select> is asked.
-        element.evaluate((node: ListNode) =>
-          typeof node.nodeName === "string" && node.nodeName.toUpperCase() === "SELECT"
-            ? Array.from(node.selectedOptions ?? [])
-                .filter((option) => option.index === 0 && option.value === "")
-                .flatMap((option) => [option.label, option.textContent ?? ""])
-            : [],
-        ),
-      ),
-    ),
-  );
   const unchosen = new Map<string, ReadonlySet<string>>();
-  for (const [index, lookup] of lookups.entries()) {
-    if (lookup.gone) return undefined;
-    unchosen.set(refs[index] ?? "", named(readTexts(lookup.value)));
+  for (let start = 0; start < refs.length; start += BATCH) {
+    const batch = refs.slice(start, start + BATCH);
+    const lookups = await Promise.all(batch.map((ref) => withElement(tab, ref, placeholdersOf)));
+    for (const [index, lookup] of lookups.entries()) {
+      if (lookup.gone) return undefined;
+      unchosen.set(batch[index] ?? "", named(readTexts(lookup.value)));
+    }
   }
   return unchosen;
 }
