@@ -22,6 +22,15 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
   assert.equal(actRefusal("drawn_list", false), actRefusal("drawn_list", true));
 });
 
+// A link off the confirmed sites leaves the tab where it was, so the fill goes on, and hands over
+// only when the form itself goes on there (Question 73).
+void test("a move to a site not confirmed tells the agent to go on filling", () => {
+  assert.match(
+    moveRefusal("unconfirmed_host"),
+    /That page is on a site the person has not confirmed, so the tab stays where it was\. Go on filling as your task says, on the form the person confirmed, which ac_browser_navigate opens with target confirmed-form\. Only when the form itself goes on at that page, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn\.$/,
+  );
+});
+
 // A fill turn has no site card to ask with, so the fields of a page or frame on a site the person
 // has not confirmed get nothing and are asked nothing of, and the tab goes to the person once the
 // rest is filled (§4.4).

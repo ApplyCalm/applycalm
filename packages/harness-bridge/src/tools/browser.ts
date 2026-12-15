@@ -99,7 +99,7 @@ const NAVIGATE_REFUSALS = {
   unnamed_host:
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
   unconfirmed_host:
-    "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.",
+    "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays where it was. Go on filling as your task says, on the form the person confirmed, which ac_browser_navigate opens with target confirmed-form. Only when the form itself goes on at that page, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.",
   not_filling:
     "ApplyCalm opens the form the person confirmed only while you fill it. Open the job link, or a link of a read.",
   download:
