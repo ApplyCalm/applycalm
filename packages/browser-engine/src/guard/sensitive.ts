@@ -438,6 +438,16 @@ function shortForms(own: readonly Words[]): Words[] {
   return [...own, ...own.map(bare), ...open].map(lessRuns);
 }
 
+/** The forms of `group` a short name is read with: as written, unbracketed, unwrapped and without a last word such as "details". */
+const groupForms = (group: Words): Words[] => [
+  group,
+  bare(group),
+  lessDetails(bare(group)),
+  ...unwrapped(lessStatus(group)).map(lessDetails),
+  ...(leavesOpen(group.plain) ? [openAsNone(group), lessDetails(openAsNone(group))] : []),
+  ...bracketed(group).flatMap((words) => [words, lessDetails(words)]),
+];
+
 /**
  * Whether a short name of `own`, read with a group of `groups`, names the field. A number's name
  * counts beside a name of its own that names a document and no number, as "Passport" does beside
@@ -445,14 +455,7 @@ function shortForms(own: readonly Words[]): Words[] {
  */
 function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean {
   const names = shortForms(own);
-  const around = groups.flatMap((group) => [
-    group,
-    bare(group),
-    lessDetails(bare(group)),
-    ...unwrapped(lessStatus(group)).map(lessDetails),
-    ...(leavesOpen(group.plain) ? [openAsNone(group), lessDetails(openAsNone(group))] : []),
-    ...bracketed(group).flatMap((words) => [words, lessDetails(words)]),
-  ]);
+  const around = groups.flatMap(groupForms);
   return (
     names.some(
       (name) =>
@@ -517,16 +520,27 @@ const marksApart = (text: string): string =>
       latin === undefined ? "\u034F" : `${latin} `,
     );
 
+/** The forms of `name` read as a short name, both ways where it holds an odd mark (`isSensitive`). */
+const shortNamesOf = (name: string): Words[] =>
+  shortForms((ODD_MARKS.test(name) ? [name, marksApart(name)] : [name]).map(wordsOf));
+
 /**
  * Whether the guard reads `name` as a short name, which names such a field only with a group's
- * words, as "Number" does under "Card", read both ways where it holds an odd mark (`isSensitive`).
+ * words, as "Number" does under "Card".
  */
-export function isShortName(name: string): boolean {
-  const forms = ODD_MARKS.test(name) ? [name, marksApart(name)] : [name];
-  return shortForms(forms.map(wordsOf)).some(
-    ({ plain }) => SHORT_NAME.test(plain) || NUMBER_NAME.test(plain),
-  );
-}
+export const isShortName = (name: string): boolean =>
+  shortNamesOf(name).some(({ plain }) => SHORT_NAME.test(plain) || NUMBER_NAME.test(plain));
+
+/**
+ * Whether the guard reads `name` as a number's name, as "No." or "رقم", which names such a field
+ * under a group that names a document, whatever language each is in (`shortNameAsks`).
+ */
+export const isNumberName = (name: string): boolean =>
+  shortNamesOf(name).some(({ plain }) => NUMBER_NAME.test(plain));
+
+/** Whether the guard reads `group`, as a group's name, as naming a document that has a number, as "Passport". */
+export const namesADocument = (group: string): boolean =>
+  groupForms(wordsOf(group)).some(namesDocument);
 
 /**
  * Whether `field` asks for a government ID, a date of birth, bank details or a password: by its

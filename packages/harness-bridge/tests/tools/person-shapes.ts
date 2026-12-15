@@ -428,8 +428,8 @@ export const PAST_READS_QUESTION = shortNames(0).slice(0, 1000);
 const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
 /**
  * A made-up question of 899 characters, nine lines of parts named with `mark` in brackets and each
- * line's names in a case of their own, which ac_ask_user asks and which takes about 0.7 s, and
- * some 57,000 of the guard's reads, to read on the owner's computer.
+ * line's names in a case of their own, which ac_ask_user asks and which takes about 0.9 s, and
+ * some 77,000 of the guard's reads, to read on the owner's computer.
  */
 export const parted = (mark: string): string =>
   Array.from({ length: 9 }, (_, line) =>

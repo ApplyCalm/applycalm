@@ -25,7 +25,7 @@ async function firstOf(reading: Promise<unknown>): Promise<string> {
 }
 
 /**
- * Holds the reader with four reads of about 0.7 s each, which the returned function stops once a
+ * Holds the reader with four reads of about 0.9 s each, which the returned function stops once a
  * test's changes are made, so a read queued behind them waits for those changes.
  */
 function holding(mark: string): () => Promise<void> {

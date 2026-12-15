@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, one PR each: Next 216 (`ask-naming`; Questions 75, 83 to 86), then 217 (72). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, one PR each: Next 216 (`ask-naming`; Questions 75, 83 to 86, 93), then 217 (72). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -244,7 +244,7 @@ Now, one PR each: Next 216 (`ask-naming`; Questions 75, 83 to 86), then 217 (72)
 230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (PR 228 council; rule 28).
 231. Tell apart questions in the same words, as two roles' Start date.
 232. Fix the guard's `handoff` comment (rule 28); let a read wait for a frame's frames (`site-origin`).
-233. Read an Arabic digit or sign inside an Arabic word as two words (rule 28).
+233. Read an Arabic digit or sign inside an Arabic word as two words, and Arabic's "your" on a short name, as رقمك (rule 28).
 234. Read a name past 900 characters, an input with no ref named a button and groups around a frame; cap the placeholder read; show a list's choice in a chosen row with no ref (PR 230; rule 28).
 
 ## Questions
@@ -253,10 +253,10 @@ Each waits for the owner. An answer is in [owner-answers](./docs/log/owner-answe
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 92 are answered.
+Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 93 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
 
 ## Log
 
-- 2026-12-15 Next 216: `ac_ask_user` refuses any words that name a person's field, held or far apart, past 100,000 reads too.
+- 2026-12-15 Next 216: `ac_ask_user` refuses any words that name a person's field, held or far apart, past 100,000 reads too, or odd characters.

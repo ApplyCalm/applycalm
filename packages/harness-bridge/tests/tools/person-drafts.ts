@@ -176,3 +176,99 @@ export const PERSON_DRAFTS = [
   { question: "Your details", draft: "Your a / c. (required):\nNumber: " },
   { question: "Your details", draft: "Card details (\nrequired) / “Expiry date”: " },
 ];
+
+// Characters no reader sees that the guard's own reading keeps inside a word or reads as a space,
+// as U+206A, a tag, a musical beam, the Arabic number sign, a Hangul filler and a variation
+// selector: a question or draft that hides a field's name with one is refused.
+export const UNSEEN = [
+  "\u206A",
+  "\u206B",
+  "\u206F",
+  "\uFFF9",
+  "\uFFFB",
+  "\u{E0001}",
+  "\u{E0061}",
+  "\u{1D173}",
+  "\u0600",
+  "\u06DD",
+  "\u070F",
+  "\u08E2",
+  "\u{110BD}",
+  "\u3164",
+  "\uFE0F",
+];
+
+// A document's name in one language and its number's in the other, side by side or far apart.
+export const MIXED_NUMBERS = [
+  "Passport: \u0631\u0642\u0645",
+  "\u062C\u0648\u0627\u0632 \u0627\u0644\u0633\u0641\u0631: Number",
+  "Driver's licence: \u0627\u0644\u0631\u0642\u0645",
+  "\u0627\u0644\u0625\u0642\u0627\u0645\u0629: #",
+  "\u0631\u062E\u0635\u0629 \u0627\u0644\u0642\u064A\u0627\u062F\u0629: ID",
+  "Passport\n\u0631\u0642\u0645",
+  "\u062C\u0648\u0627\u0632 \u0627\u0644\u0633\u0641\u0631 (Number)",
+  "Your passport. And many words here to separate them. No.",
+];
+
+// Words that name such a field once a bracket and what it holds are left out, once each letter
+// takes its one form, once a sign parts them, or with U+02BC as an apostrophe.
+export const PARTED_QUESTIONS = [
+  "Credit (required) card",
+  "Credit (Visa) card",
+  "Social (required) security",
+  "Banking (required) details",
+  "Card (required) PIN",
+  "\u0645\u0627 \u0647\u064A \u0643\u0644\u0645\u0629 (\u0645\u0637\u0644\u0648\u0628) \u0627\u0644\u0645\u0631\u0648\u0631\u061F",
+  "Do you have a credit (required) card?",
+  "Passport details\nNo.\uFF1F",
+  "Passport details:No.",
+  "Card details:No.",
+  "Passport details:#",
+  "Your A/C. (required)\nNo.",
+  "What is your passport\u02BCs number?",
+  "What is your account\u02BCs number?",
+  "What is the bank\u02BCs name?",
+  "Have you worked at a bank\u02BCs partner?",
+];
+export const PARTED_DRAFTS = [
+  { question: "Additional details", draft: "Credit (optional) card: " },
+  { question: "Your A/C\uFF0C", draft: "Number: " },
+  { question: "Passport details", draft: "\u2474Number: " },
+  {
+    question:
+      "\u0628\u064A\u0627\u0646\u0627\u062A\uFE76\u0627\u0644\u0628\u0637\u0627\u0642\u0629",
+    draft: "\u0627\u0644\u0631\u0642\u0645: ",
+  },
+  { question: "Passport details", draft: "\u2022No.: " },
+  { question: "Passport details", draft: "\u2022#: " },
+  { question: "Payroll A / C. details", draft: "No.: " },
+  { question: "A/C:details", draft: "Number: " },
+];
+
+// Questions and drafts whose words read one way to a person and another to the guard, which no
+// reading of their words refuses, as an override before "NABI" shows "IBAN" (Question 93).
+export const ODD_ASKS = [
+  { question: "What is your \u202ENABI\u202C?" },
+  { question: "What is your Pass\u0007word?" },
+  { question: "What is your S\u034FIN?" },
+  { question: "What is your Pass\u{E0020}word?" },
+  { question: "Do you have a b\u{E0020}ank account?" },
+  { question: "Additional details", draft: "Pass\u{E0020}port number: " },
+  { question: "Tell us about your work", draft: "Led a team\u2028of four" },
+  { question: "\u2709\uFE0F Email" },
+];
+
+const COUNTED = "day Day DAY year Year YEAR month Month MONTH code Code CODE date Date DATE".split(
+  " ",
+);
+/**
+ * A made-up draft of 980 words, each its own, with 15 short names ten words apart, the last at
+ * `last`. With "Tell us about your work" it takes the reader to exactly 100,000 of the guard's
+ * reads when `last` is 977, and one past them at 978. With "Do you have a passport?" at 976 it
+ * takes 99,999, before the reads that tell whether the question takes only Yes or No.
+ */
+export const countedDraft = (last: number): string => {
+  const words = Array.from({ length: 980 }, (_, at) => `w${at.toString(36)}`);
+  for (const [at, short] of COUNTED.entries()) words[last - 10 * at] = short;
+  return words.join(" ");
+};
