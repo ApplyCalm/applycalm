@@ -255,4 +255,4 @@ Questions 1, 2, 4 to 67 and 69 to 78 are answered.
 
 ## Log
 
-- 2026-12-15 Council round 2 on pull request 228 answered: lists are asked in batches, and older gaps are written limits.
+- 2026-12-15 Council round 3 on pull request 228 answered: nothing new to fix, and three gaps are written limits.
