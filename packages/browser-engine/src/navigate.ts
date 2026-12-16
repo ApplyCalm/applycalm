@@ -149,12 +149,15 @@ export async function publicOrFailed(
   }
 }
 
+/** Whether an address is on the public web, or the failure its host's lookup gave. */
+type Judged = boolean | { readonly failed: string };
+
 /** Whether every one of `addresses` is on the public web, or the failure a lookup gave. */
 async function everyOnWeb(
   addresses: readonly string[],
   resolve: Resolve,
   limit: number,
-): Promise<boolean | { readonly failed: string }> {
+): Promise<Judged> {
   const judged = await Promise.all(addresses.map((one) => publicOrFailed(one, resolve, limit)));
   if (judged.includes(false)) return false;
   return judged.find((one) => one !== true) ?? true;
@@ -216,6 +219,24 @@ function sentOn(page: WebContents) {
   };
 }
 
+/**
+ * What the agent hears of a move whose load ended as `result`, from the addresses the tab was sent
+ * on to, `onTheWay`, past `MOST_SENT` of them when `over`, and the page it opened, `landed`.
+ */
+export function movedTo(
+  result: NavigateResult,
+  over: boolean,
+  onTheWay: Judged,
+  landed: Judged,
+): NavigateResult {
+  if (onTheWay === false || landed === false) return { refused: "not_public" };
+  if (over) return { failed: "ERR_TOO_MANY_REDIRECTS" };
+  // A page opened on a host no lookup finds is one ApplyCalm could not check (Question 87), and a
+  // dead host on the way, as a page's script may send the tab to, is a dead link (Question 77).
+  if (landed !== true) return { refused: "not_public" };
+  return onTheWay === true ? result : onTheWay;
+}
+
 /** What one move of a turn keeps to, past the guard's own rules. */
 export interface MoveScope {
   /** Throws once the move may load nothing, as when its turn has ended or the tab is the person's. */
@@ -261,14 +282,16 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       const { over, noted } = sent.addresses();
       // Where a move sent on too often ended is not judged, and a noted address off the web still
       // refuses it, so how a load there ended does not decide what the agent hears.
-      const opened = "opened" in result && !over ? [result.opened.address] : [];
-      const judged = await everyOnWeb([...new Set([...noted, ...opened])], resolve, limit);
-      if (judged === false) return { refused: "not_public" };
-      if (over) return { failed: "ERR_TOO_MANY_REDIRECTS" };
-      if (judged === true) return result;
-      // A page opened on a host whose lookup failed is one ApplyCalm could not check, which the
-      // person sees alone (Question 87). A load that opened none fails as its lookup did (Question 77).
-      return "opened" in result ? { refused: "not_public" } : judged;
+      const opened: readonly string[] = "opened" in result && !over ? [result.opened.address] : [];
+      const [onTheWay, landed] = await Promise.all([
+        everyOnWeb(
+          [...new Set(noted)].filter((one) => !opened.includes(one)),
+          resolve,
+          limit,
+        ),
+        everyOnWeb(opened, resolve, limit),
+      ]);
+      return movedTo(result, over, onTheWay, landed);
     });
 }
 
