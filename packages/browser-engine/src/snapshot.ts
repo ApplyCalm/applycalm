@@ -3,6 +3,7 @@
 import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { elementsOf, type Seen } from "./elements.ts";
+import { failedLoadOf } from "./failed-load.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { linksOf } from "./links.ts";
@@ -80,19 +81,12 @@ const ABORTED = -3;
  * is parsed, its load fails or the tab stops loading. Playwright that connects while a document
  * commits waits on a world the page discarded, as T3 Code found. A page whose picture never
  * answers never stops loading, so the wait ends at its document. `onCommit` runs once a new
- * document is in, which a download or an empty answer never brings. Returns the wait, its end and
- * how the tab's last load failed while Chromium shows its page for that, as ERR_NAME_NOT_RESOLVED.
+ * document is in, which a download or an empty answer never brings. Returns the wait and its end.
  */
 function followDocument(page: WebContents, onNewDocument: () => void, onCommit: () => void) {
   // A page whose main response is in has committed its document, or does so at once.
   let ready = !page.isLoading() || !page.isWaitingForResponse();
   const waiting: (() => void)[] = [];
-  let failure: string | undefined;
-  // Chromium's page for a failed load commits with no did-navigate, so a document that does ends it.
-  const committed = () => {
-    failure = undefined;
-    onCommit();
-  };
   const there = () => {
     ready = true;
     for (const wake of waiting.splice(0)) wake();
@@ -102,30 +96,28 @@ function followDocument(page: WebContents, onNewDocument: () => void, onCommit: 
     ready = false;
     onNewDocument();
   };
-  const fails = (...failed: [unknown, number, string, string, boolean]) => {
-    const [, code, why, , isMainFrame] = failed;
-    if (!isMainFrame || code === ABORTED) return;
-    failure = why;
-    there();
+  const failed = (...failure: [unknown, number, string, string, boolean]) => {
+    const [, code, , , isMainFrame] = failure;
+    if (isMainFrame && code !== ABORTED) there();
   };
   page.on("did-start-navigation", started);
-  page.on("did-navigate", committed);
+  page.on("did-navigate", onCommit);
   page.on("dom-ready", there);
   page.on("did-stop-loading", there);
-  page.on("did-fail-load", fails);
+  page.on("did-fail-load", failed);
   // A load that leaves no new document leaves the one there.
   const unfollow = onLoadWithoutDocument(page, there);
   const wait = () => (ready ? Promise.resolve() : new Promise<void>((wake) => waiting.push(wake)));
   const stop = () => {
     page.off("did-start-navigation", started);
-    page.off("did-navigate", committed);
+    page.off("did-navigate", onCommit);
     page.off("dom-ready", there);
     page.off("did-stop-loading", there);
-    page.off("did-fail-load", fails);
+    page.off("did-fail-load", failed);
     unfollow();
     there();
   };
-  return { wait, stop, failure: () => failure };
+  return { wait, stop };
 }
 
 interface Connection {
@@ -273,15 +265,11 @@ interface Watching {
   readonly failure: () => string | undefined;
 }
 
-const watchingOf = (
-  page: WebContents,
-  frames: FrameWatch,
-  failure: () => string | undefined,
-): Watching => ({
+const watchingOf = (page: WebContents, frames: FrameWatch): Watching => ({
   resolve: resolverOf(page.session),
   commits: frames.commits,
   address: () => page.getURL(),
-  failure,
+  failure: failedLoadOf(page),
 });
 
 /** The site an address is on, which a move within its page keeps, as a page's script may move. */
@@ -451,6 +439,9 @@ export function pageReaderFor(
 ): PageReader {
   const state = newState();
   const named = new Set<string>(initialHosts);
+  const frames = frameWatchOf(page);
+  // How a load failed is noted before the read the failure wakes goes on.
+  const watching = watchingOf(page, frames);
   const document = followDocument(
     page,
     () => {
@@ -459,12 +450,10 @@ export function pageReaderFor(
     },
     () => forgetFound(state.found),
   );
-  const frames = frameWatchOf(page);
   const closing = new AbortController();
   const closed = () => closing.signal.aborted;
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
-  const watching = watchingOf(page, frames, document.failure);
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await frames.wait(limit, closing.signal);

@@ -20,6 +20,7 @@ import {
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
+import { failedLoadOf } from "./failed-load.ts";
 import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
 import {
@@ -498,8 +499,9 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   const page = first.webContents;
   page.once("destroyed", () => tabOwners.forget(page.id));
   lockPage(tabs, page);
-  // The agent's reads know each frame on its way, from the tab's first page on.
+  // The agent's reads know each frame on its way, and how a load failed, from the tab's first page on.
   frameWatchOf(page);
+  failedLoadOf(page);
   const onShown = (act: (shown: WebContents) => void) => () => {
     const shown = shownPage(tabs);
     if (shown !== undefined) act(shown);
