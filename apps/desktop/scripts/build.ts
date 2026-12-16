@@ -25,7 +25,7 @@ const clean = process.argv.includes("--clean");
 const output = join(desktop, "dist", target.output);
 // electron-builder and electron keep their downloads in ~/Library/Caches unless told otherwise.
 process.env["ELECTRON_BUILDER_CACHE"] ??= join(desktop, "dist", "cache", "builder");
-process.env["electron_config_cache"] ??= join(desktop, "dist", "cache", "electron");
+process.env["electron_config_cache"] ||= join(desktop, "dist", "cache", "electron");
 
 function manifestOf(file: string): Record<string, unknown> {
   const manifest: unknown = JSON.parse(readFileSync(file, "utf8"));
@@ -147,14 +147,7 @@ const packConfig = {
   files: ["**/*"],
   electronVersion,
   ...distribution,
-  ...(windows
-    ? {
-        win: {
-          signAndEditExecutable: false,
-          artifactName: "ApplyCalm-${version}-alpha-win-x64.zip",
-        },
-      }
-    : {}),
+  ...(target.win ? { win: target.win } : {}),
   npmRebuild: false,
   nodeGypRebuild: false,
   // As a shipped build: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { Arch, Platform } from "electron-builder";
 import { buildTarget, verifyZip, windowsElectron } from "../../scripts/build-target.ts";
@@ -11,7 +11,43 @@ void test("the private alpha packs only Windows x64 and keeps both Mac builds", 
   assert.deepEqual(alpha.targets, Platform.WINDOWS.createTarget("zip", Arch.x64));
   assert.equal(alpha.output, "pack-win-x64");
   assert.equal(alpha.forTests, false);
+  assert.equal(alpha.win?.signExecutable, false);
+  assert.equal(Object.hasOwn(alpha.win ?? {}, "signAndEditExecutable"), false);
   assert.throws(() => buildTarget(["--test", "--win-x64"]), /test/i);
+});
+
+const checksum = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+void test("a relative cache locates the same verified zip from the staging folder", async () => {
+  const cache = mkdtempSync(join(tmpdir(), "applycalm-relative-"));
+  try {
+    const file = join(cache, "electron-v1.2.3-win32-x64.zip");
+    writeFileSync(file, "abc");
+    const config = await windowsElectron(relative(process.cwd(), cache), "1.2.3", checksum);
+    assert.equal(config.electronDist, file);
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
+  }
+});
+
+void test("a preloaded Windows zip loses the stock app before packaging", async () => {
+  const cache = mkdtempSync(join(tmpdir(), "applycalm-preloaded-"));
+  try {
+    writeFileSync(join(cache, "electron-v1.2.3-win32-x64.zip"), "abc");
+    const config = await windowsElectron(cache, "1.2.3", checksum);
+    const resources = join(cache, "resources");
+    mkdirSync(resources);
+    const stock = join(resources, "default_app.asar");
+    const version = join(cache, "version");
+    const license = join(cache, "LICENSE.electron.txt");
+    for (const file of [stock, version, license]) writeFileSync(file, "example");
+    await config.afterExtract?.({ appOutDir: cache });
+    assert.equal(existsSync(stock), false);
+    assert.equal(existsSync(version), false);
+    assert.equal(readFileSync(license, "utf8"), "example");
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
+  }
 });
 
 void test("Mac test builds and regular builds still have separate folders", () => {
@@ -24,14 +60,12 @@ void test("Mac test builds and regular builds still have separate folders", () =
 });
 
 void test("an Electron archive must match its pinned digest before packaging", () => {
-  const digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-  verifyZip(Buffer.from("abc"), digest);
-  assert.throws(() => verifyZip(Buffer.from("abd"), digest), /checksum/i);
+  verifyZip(Buffer.from("abc"), checksum);
+  assert.throws(() => verifyZip(Buffer.from("abd"), checksum), /checksum/i);
 });
 
 void test("two builds can recover from the same partial Windows download", async () => {
   const cache = mkdtempSync(join(tmpdir(), "applycalm-electron-"));
-  const checksum = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
   const name = "electron-v1.2.3-win32-x64.zip";
   try {
     writeFileSync(join(cache, name), "ab");

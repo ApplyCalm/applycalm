@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 239. Clean Windows download and zip passed. First run awaits Windows. Draw marks from ApplyCalm's letters. Next 220 (78) follows. Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+PR 239. First run awaits Windows. Keep the alpha local pending Next 9. Next 220 (78) follows. Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-16 PR 239. Fix cache paths, name the exe and omit the stock app.
 - 2026-12-16 PR 239. Let electron-builder recover partial downloads and share its cache.
 - 2026-12-16 Built an unsigned Windows x64 zip. First run still needs Windows.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs, pending cards and later turns.
