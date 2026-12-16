@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+Next 159. All 11 Electron suites passed. Council review and CI are next. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
 
 ## Next
 
@@ -170,7 +170,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 156. Log the page's failed promises: they reach its console alone (council on 134).
 157. Ask the owner whether a run keeps what a tool gave back, for an open step to show as T3 Code's does: a new place for what the agent read (rule 28).
 158. Start the time on a run's line at its column's start, as every other line's. A button centres it.
-159. Measure a step again when its detail comes after it is drawn. `useCut` measures on draw or open, so a step for filled fields that gets its first field's name later is no button until its run is folded and opened. Found by reading (council on 135); no test shows it yet.
+159. Done.
 160. Read the trait pickers' words through `wordOf`, as the feed's line does: an id of Codex's such as `constructor` reads what every object answers to (`TraitPickers.tsx`, from before 135).
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
@@ -262,6 +262,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-17 Next 159. You can expand a long field name that arrives after its step. It wraps below the label and stays in view.
 
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.

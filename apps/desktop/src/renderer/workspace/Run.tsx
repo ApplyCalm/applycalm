@@ -2,7 +2,7 @@
 // (TimelineWorkEntryRow.tsx): only when its line cuts what it says, by a press, Enter or Space.
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronRight, LoaderCircle } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -13,18 +13,25 @@ import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
 import { stepWords } from "./words.ts";
 
 /** Whether the step's line cuts its detail. An open step has no cut line, and keeps its answer. */
-function useCut(open: boolean) {
+function useCut(open: boolean, text: string | undefined) {
   const detail = useRef<HTMLElement>(null);
   const [cut, setCut] = useState(false);
-  useEffect(() => {
+  // The focused step can grow past the bottom of the feed when the person opens it.
+  useLayoutEffect(() => {
+    const button = detail.current?.parentElement;
+    if (open && button && button === document.activeElement)
+      button.scrollIntoView({ block: "nearest" });
+  }, [open]);
+  // The first named field can arrive after the step, when there was no detail to observe.
+  useLayoutEffect(() => {
     const words = detail.current;
-    if (words === null || open) return undefined;
+    if (words === null || open || text === undefined) return undefined;
     const measure = () => setCut(words.scrollWidth > words.clientWidth);
     measure();
     const sizes = new ResizeObserver(measure);
     sizes.observe(words);
     return () => sizes.disconnect();
-  }, [open]);
+  }, [open, text]);
   return { detail, cut };
 }
 
@@ -43,7 +50,7 @@ interface StepProps {
 
 function Step({ row, live, open, onToggle }: StepProps) {
   const { t } = useTranslation();
-  const { detail, cut } = useCut(open);
+  const { detail, cut } = useCut(open, row.detail);
   // A step that shows all it has on its line opens nothing, so it is no button.
   const opens = row.detail !== undefined && (cut || open);
   const byKeys = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -55,11 +62,12 @@ function Step({ row, live, open, onToggle }: StepProps) {
   const button = opens
     ? { role: "button", tabIndex: 0, "aria-expanded": open, onClick: onToggle, onKeyDown: byKeys }
     : {};
+  const layout = open ? "grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-y-1" : "flex";
   return (
     <li data-part="step">
       <div
         {...button}
-        className={`flex min-h-6 items-baseline gap-2 text-small ${opens ? `rounded-control ${FOCUS}` : ""}`}
+        className={`${layout} min-h-6 items-baseline gap-x-2 text-small ${opens ? `rounded-control ${FOCUS}` : ""}`}
       >
         <When at={row.at} />
         <span className={`w-4 shrink-0 ${open ? "mt-0.5 self-start" : "self-center"}`}>
@@ -75,7 +83,7 @@ function Step({ row, live, open, onToggle }: StepProps) {
           <bdi
             ref={detail}
             onClick={open ? keepOpen : undefined}
-            className={`min-w-0 text-ink-muted ${open ? "cursor-text break-words whitespace-pre-wrap select-text" : "truncate"}`}
+            className={`min-w-0 text-ink-muted ${open ? "col-start-3 row-start-2 cursor-text break-words whitespace-pre-wrap select-text" : "truncate"}`}
           >
             {row.detail}
           </bdi>

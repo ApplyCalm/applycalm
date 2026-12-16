@@ -122,8 +122,8 @@ const WHY: FeedItem = {
   saveable: false,
 };
 
-const KESTREL_FILL: Readonly<Record<string, RunState>> = {
-  filling: {
+function filling(fields: StepRow): RunState {
+  return {
     unread: false,
     application: {
       ...onForm,
@@ -131,10 +131,20 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
       page: formPage(3),
       feed: [
         ...onForm.feed,
-        { kind: "run", at: at(11, 19), seconds: 41, steps: [opened, filledThree], live: true },
+        { kind: "run", at: at(11, 19), seconds: 41, steps: [opened, fields], live: true },
       ],
     },
-  },
+  };
+}
+
+const KESTREL_FILL: Readonly<Record<string, RunState>> = {
+  filling: filling(filledThree),
+  fillingUnnamed: filling({ at: filledThree.at, step: "filledFields" }),
+  fillingNamed: filling({
+    ...filledThree,
+    detail:
+      "Which of the projects in your portfolio best shows your experience with maps and routing?",
+  }),
   took: {
     unread: false,
     application: {
