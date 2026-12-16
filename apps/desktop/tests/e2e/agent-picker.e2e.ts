@@ -397,4 +397,30 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+for (const language of ["en", "ar"] as const)
+  void test(`in ${language}, a Codex account named Codex is announced once`, LIMIT, async () => {
+    if (WORK === undefined) throw new Error("The preview has no Work account");
+    const say = messagesOf(language);
+    const name = say("settings.providers.names.codex");
+    const userData = freshFolder(`agent-same-name-${language}`);
+    const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
+    writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns: [{ calls, waits: true }] }));
+    const app = await startApp(userData, {
+      language,
+      appearance: "light",
+      codexAccounts: [{ id: WORK.id, name }],
+      codexAccount: WORK.id,
+    });
+    try {
+      await send(app.page, say, forms.pageUrl("employer"));
+      const button = pickerOf(app.page);
+      await shown(button.locator("bdi").filter({ hasText: name }));
+      assert.equal(await button.locator("bdi").first().textContent(), name);
+      const label = (await button.ariaSnapshot()).split("\n")[0] ?? "";
+      assert.equal(label.split(name).length - 1, 1, label);
+    } finally {
+      await app.close();
+    }
+  });
+
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 242. Repeat the council on the updated check. Next 223 (71).
+PR 242. All 42 focused Electron tests pass. Check the remaining reviews. Next 223 (71).
 
 ## Next
 
@@ -263,6 +263,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-16 Next 222. The accessible name says Codex once for an account named Codex. The picker test catches a blank mark.
+
 - 2026-12-16 Next 222. Check wrapped components and path data in the provider mark.
 
 - 2026-12-16 Next 222. The picker names Codex for screen readers even with the mark hidden.
@@ -274,9 +276,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-16 Next 222. The token check flags dynamic imports of the mark on other screens and re-exports from the picker.
 
 - 2026-12-16 Next 222. Account names take priority even when the picker is short by a fraction of a pixel.
-
-- 2026-12-16 Next 222. The token check catches arbitrary fills and external SVG references, and accepts view box constants.
-
-- 2026-12-16 Next 222. The agent picker shows the OpenAI mark when it fits beside the account name (Question 70).
-
-- 2026-12-16 Next 222. The token check allows a provider SVG in ProviderMark.tsx alone (Question 70).

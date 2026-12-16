@@ -38,7 +38,7 @@ const markFacts = () => {
     size: [box.width, box.height],
     inkOfButton:
       getComputedStyle(mark).fill === getComputedStyle(button).color &&
-      paths.length > 0 &&
+      paths.some((path) => path.getTotalLength() > 0) &&
       paths.every((path) => getComputedStyle(path).fill === getComputedStyle(button).color),
     nameCut:
       name.scrollWidth > name.clientWidth || range.getBoundingClientRect().width > words.width,
@@ -79,6 +79,10 @@ for (const language of ["en", "ar"] as const)
           await app.page.screenshot({
             path: join(shots, `${language}-${appearance}-smallest.png`),
           });
+          await button.locator("[data-provider-mark] path").evaluateAll((paths) => {
+            for (const path of paths) path.removeAttribute("d");
+          });
+          assert.equal((await app.page.evaluate(markFacts)).inkOfButton, false);
         } finally {
           await app.close();
         }

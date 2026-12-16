@@ -191,6 +191,9 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
   const { t } = useTranslation();
   const markFits = useMarkFits(trigger);
   const words = agentWords(agent, accounts, ready(catalog));
+  const provider = t("settings.providers.names.codex");
+  const needsProvider =
+    words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
   return (
     <Popover.Trigger
       ref={trigger}
@@ -205,9 +208,7 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
       className={`inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-sunken hover:text-ink data-popup-open:bg-sunken ${FOCUS}`}
     >
       <span className="sr-only">{t("composer.agent")}</span>
-      {words.name === null ? null : (
-        <span className="sr-only">{t("settings.providers.names.codex")}</span>
-      )}
+      {needsProvider ? <span className="sr-only">{provider}</span> : null}
       <span className={markFits ? "contents" : "hidden"}>
         <CodexMark />
       </span>
