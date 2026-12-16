@@ -94,14 +94,29 @@ void test("an http address Chromium sends on to its https address itself is not 
     "http://gone.dev:8080/jobs/12",
     "https://gone.dev:8080/jobs/12",
   ];
-  assert.deepEqual(addressesOf([sent(job), sent(plain), sent(secure)], [dead(secure)]), {
+  const direct = new Set([plain, "http://gone.dev/jobs/12"]);
+  assert.deepEqual(addressesOf([sent(job), sent(plain), sent(secure)], [dead(secure)], direct), {
     failed: [secure],
     reached: [job],
   });
   // On port 80 the https address is on 443, the default, which its address leaves out.
   const [bare, upgraded] = ["http://gone.dev/jobs/12", "https://gone.dev/jobs/12"];
-  assert.deepEqual(addressesOf([sent(job), sent(bare), sent(upgraded)], [dead(upgraded)]), {
+  assert.deepEqual(addressesOf([sent(job), sent(bare), sent(upgraded)], [dead(upgraded)], direct), {
     failed: [upgraded],
     reached: [job],
+  });
+});
+
+void test("an http address a proxy takes is asked, though the tab goes on to its https address", () => {
+  // A site a proxy reaches by http alone may answer by sending the tab on to its https address,
+  // which no lookup finds, as Chromium's own move there does (council of off-web-ends).
+  const [job, plain, secure] = [
+    "https://jobs.orchard-lane.example/",
+    "http://proxied.example:8080/jobs/12",
+    "https://proxied.example:8080/jobs/12",
+  ];
+  assert.deepEqual(addressesOf([sent(job), sent(plain), sent(secure)], [dead(secure)], new Set()), {
+    failed: [secure],
+    reached: [job, plain],
   });
 });

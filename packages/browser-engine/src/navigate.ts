@@ -1,6 +1,6 @@
 // Moves the application's tab to a target the agent names (ARCHITECTURE §4.4): the guard decides
 // from the reader's last read, and ApplyCalm loads the address it allows. A link is never clicked.
-import type { WebContents } from "electron";
+import type { Session, WebContents } from "electron";
 import {
   decideNavigate,
   type Filling,
@@ -193,16 +193,38 @@ function upgraded(url: string, next: string | undefined): boolean {
   return secure.href === next;
 }
 
+/** The addresses of `sent` the tab went to, in order. */
+const goingOf = (sent: readonly Sent[]) =>
+  sent.filter((one) => !one.defaultPrevented).map(({ url }) => url);
+
+/** The http addresses of `sent` the tab was sent on from to their https address. */
+function upgradesOf(sent: readonly Sent[]): string[] {
+  const going = goingOf(sent);
+  return going.filter((url, at) => upgraded(url, going[at + 1]));
+}
+
+/** Those of `addresses` that `session` takes to their host itself, through no proxy. */
+async function directOf(session: Session, addresses: readonly string[]) {
+  const ways = await Promise.all(addresses.map((one) => session.resolveProxy(one)));
+  return new Set(addresses.filter((_, at) => ways[at] === "DIRECT"));
+}
+
 /**
  * The addresses a move's loads failed at as their name did not resolve, a dead link (Question 77),
  * and those that answered, by sending the tab on, a page or a file, as one a load failed at
- * otherwise did, from each address the tab was `sent` to and each that a load `failed` at.
+ * otherwise did, from each address the tab was `sent` to and each that a load `failed` at. Of the
+ * http addresses sent on to their https address, those in `direct` asked nothing.
  */
-export function addressesOf(sent: readonly Sent[], failed: readonly Failed[]) {
+export function addressesOf(
+  sent: readonly Sent[],
+  failed: readonly Failed[],
+  direct: ReadonlySet<string> = new Set(),
+) {
   const dead = failed.filter(({ why }) => why === NOT_FOUND).map(({ url }) => url);
-  const going = sent.filter((one) => !one.defaultPrevented).map(({ url }) => url);
-  // Chromium sends an http address of a name it opens only by https on itself, before any lookup.
-  const tried = going.filter((url, at) => !upgraded(url, going[at + 1]));
+  const going = goingOf(sent);
+  // Chromium sends an http address of a name it opens only by https on itself, before any lookup,
+  // and a site a proxy takes may send the tab there by its own answer (council of off-web-ends).
+  const tried = going.filter((url, at) => !(direct.has(url) && upgraded(url, going[at + 1])));
   // Each time the tab is sent to an address is one request there, so one sent to more often than a
   // load failed there as no lookup finds it answered at least once.
   const reached = [
@@ -221,6 +243,8 @@ function sentOn(page: WebContents, address: string) {
   // The move's own load is a request too, though the tab hears of no send to it, once it starts:
   // a page that asks to stay keeps the tab from asking anything.
   const own: Sent = { url: new URL(address).href, isMainFrame: true, defaultPrevented: false };
+  // The tab may close during the move, and its session outlives it.
+  const { session } = page;
   const sent: Sent[] = [];
   const failed: Failed[] = [];
   // An earlier load's events may still come before the move's own load starts.
@@ -248,7 +272,11 @@ function sentOn(page: WebContents, address: string) {
   page.on("did-fail-load", fail);
   return {
     // Asked once the load ended, when every listener has seen each move.
-    addresses: () => ({ over, ...addressesOf(started ? [own, ...sent] : sent, failed) }),
+    addresses: async () => {
+      const noted = started ? [own, ...sent] : sent;
+      const direct = await directOf(session, upgradesOf(noted));
+      return { over, ...addressesOf(noted, failed, direct) };
+    },
     stop: () => {
       page.off("did-start-navigation", start);
       page.off("will-frame-navigate", send);
@@ -320,7 +348,7 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       // its next read judges any page that came after.
       const result: NavigateResult =
         "parsed" in ended ? { opened: { address: page.getURL(), title: page.getTitle() } } : ended;
-      const { over, failed, reached } = sent.addresses();
+      const { over, failed, reached } = await sent.addresses();
       // Where a move sent on too often ended is not judged, and a noted address off the web still
       // refuses it, so how a load there ended does not decide what the agent hears.
       const opened = "opened" in result && !over ? [result.opened.address] : [];
