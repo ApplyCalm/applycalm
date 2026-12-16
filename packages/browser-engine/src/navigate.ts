@@ -241,8 +241,10 @@ export function movedTo(
 ): NavigateResult {
   if (failedAt === false || reached === false) return { refused: "not_public" };
   // A host that answered though no lookup finds it is one ApplyCalm could not check (Question 87),
-  // and one a load failed at is a dead link (Question 77).
-  if (reached !== true) return { refused: "not_public" };
+  // as is one whose lookup failed another way, as offline, and one a load failed at as no lookup
+  // finds it is a dead link (Question 77).
+  if (reached !== true || (failedAt !== true && failedAt.failed !== NOT_FOUND))
+    return { refused: "not_public" };
   if (over) return { failed: "ERR_TOO_MANY_REDIRECTS" };
   return failedAt === true ? result : failedAt;
 }

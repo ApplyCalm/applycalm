@@ -36,6 +36,10 @@ void test("a move ends the turn at a host no lookup finds that answered, and is 
   // A page's script may send the tab to a dead host as the page it left opens.
   assert.deepEqual(movedTo(opened, false, gone, true), gone);
   assert.deepEqual(movedTo(gone, false, gone, true), gone);
+  // A dead link whose host's lookup failed another way, as offline, may be anywhere, as a read
+  // of its page finds (council of off-web-ends).
+  assert.deepEqual(movedTo(gone, false, { failed: "ERR_TIMED_OUT" }, true), off);
+  assert.deepEqual(movedTo(opened, false, { failed: "ERR_INTERNET_DISCONNECTED" }, true), off);
   assert.deepEqual(movedTo(opened, false, true, true), opened);
   // An address off the public web, on the way or opened, refuses the move however the rest went.
   assert.deepEqual(movedTo(opened, false, false, gone), off);

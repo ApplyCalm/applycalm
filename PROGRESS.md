@@ -259,5 +259,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105 and 107 are answered.
 
 ## Log
 
-- 2026-12-16 Next 219: the tools end the turn at a page off the public web, and a host no lookup finds is a dead link unless a page opened there (Questions 77, 87).
+- 2026-12-16 Next 219: the tools end the turn at a page off the public web, and a host no lookup finds is a dead link only where a load failed as its name did not resolve (Questions 77, 87).
 - 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.
