@@ -22,12 +22,31 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
   assert.equal(actRefusal("drawn_list", false), actRefusal("drawn_list", true));
 });
 
-// A link off the confirmed sites leaves the tab where it was, so the fill goes on, and hands over
-// only when the form itself goes on there (Question 73).
-void test("a move to a site not confirmed tells the agent to go on filling", () => {
+// A link off the confirmed sites leaves the tab where it was, so the fill goes on there, and hands
+// over only when the form itself goes on at that page (Question 73). Opening the form again loads
+// it afresh, so the words keep the agent on the page it was on (council of fill-goes-on).
+void test("a link to a site not confirmed keeps the agent filling on the page the tab stays on", () => {
+  for (const kind of ["snapshot-link", "site-home"] as const) {
+    const words = moveRefusal("unconfirmed_host", kind);
+    assert.match(
+      words,
+      /That page is on a site the person has not confirmed, so the tab stays on the page it was on\. Read it again and go on filling as your task says\. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields\./,
+    );
+    assert.match(
+      words,
+      /Only when the form itself goes on at that page, ask every question still to ask\. End your turn when you asked any question this turn\. When you asked none, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn\.$/,
+    );
+  }
+});
+
+// The guard refuses the confirmed form only once the person took its host back, so the agent
+// cannot go on there, and hands over (council of fill-goes-on).
+void test("the confirmed form refused as off the confirmed sites hands over and sends the agent to no form", () => {
+  const words = moveRefusal("unconfirmed_host", "confirmed-form");
+  assert.doesNotMatch(words, /confirmed-form|go on filling/i);
   assert.match(
-    moveRefusal("unconfirmed_host"),
-    /That page is on a site the person has not confirmed, so the tab stays where it was\. Go on filling as your task says, on the form the person confirmed, which ac_browser_navigate opens with target confirmed-form\. Only when the form itself goes on at that page, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn\.$/,
+    words,
+    /The person took back the site of the form they confirmed, so ApplyCalm no longer opens it, and the tab stays on the page it was on\. Ask every question still to ask\. End your turn when you asked any question this turn\. When you asked none, call ac_handoff with site_not_confirmed, telling the person that the form's site is no longer confirmed, and end your turn\.$/,
   );
 });
 
@@ -60,8 +79,9 @@ void test("the words of a read or a move refused off the public web end the turn
     readRefusal("not_public"),
     /Read it once more\. If that read gives no page either, for any reason, then whatever a step of your task or another answer says, open no page/,
   );
-  assert.match(moveRefusal("not_public"), /Whatever a step of your task says, open no other page/);
-  for (const words of [readRefusal("not_public"), moveRefusal("not_public")]) {
+  const move = moveRefusal("not_public", "snapshot-link");
+  assert.match(move, /Whatever a step of your task says, open no other page/);
+  for (const words of [readRefusal("not_public"), move]) {
     assert.match(
       words,
       /and call no other tool: say so to the person in your last words, in one or two plain sentences in the person's language, even when no message asks you anything, and end your turn\.$/,
@@ -70,7 +90,7 @@ void test("the words of a read or a move refused off the public web end the turn
   }
   // A move's lookup that fails fails the move, so its refusal names no failed lookup.
   assert.match(readRefusal("not_public"), /could not be looked up just now/);
-  assert.doesNotMatch(moveRefusal("not_public"), /looked up/);
+  assert.doesNotMatch(move, /looked up/);
   assert.match(
     BrowserToolkit.tools.ac_browser_navigate.description ?? "",
     /on an address on this computer or the person's own network, or whose host could not be looked up/,

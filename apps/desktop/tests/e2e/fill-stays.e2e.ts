@@ -35,7 +35,7 @@ const LEFT =
   "The form goes on at a site you have not confirmed. Open it yourself if it is the employer's.";
 const READY = "First name is filled. Read the form and press Submit yourself.";
 const OFF_SITE_REFUSAL =
-  "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays where it was. Go on filling as your task says, on the form the person confirmed, which ac_browser_navigate opens with target confirmed-form. Only when the form itself goes on at that page, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
+  "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Read it again and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page, ask every question still to ask. End your turn when you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
 
 // The employer's careers page frames the board's form from localhost, a host the person does not
 // confirm, so a field there is the person's (layer 6).
@@ -90,6 +90,7 @@ void test(
         toJob,
         read,
         follow(OFF_SITE),
+        read,
         toForm,
         read,
         type("First name *", "Rana"),
@@ -118,6 +119,9 @@ void test(
       assert.equal(openedAt(onSite), FORM);
       assert.equal(refusedWith(offSite), OFF_SITE_REFUSAL);
       assert.equal(openedAt(back), FORM);
+      // The read between the refusal and the confirmed form shows the careers page still in the tab.
+      const reads = heard(app.userData, "ac_browser_snapshot").map(openedAt);
+      assert.deepEqual(reads.slice(-2), [LINKS, FORM]);
       const [typed] = heard(app.userData, "ac_browser_act");
       Schema.decodeUnknownSync(Done)(typed);
       assert.equal(await tabPage(app, FORM).locator("#first_name").inputValue(), "Rana");
