@@ -165,8 +165,9 @@ async function everyOnWeb(
 }
 
 // Chromium fails a load at its 20th redirect, and a page's script may send the tab on without end,
-// so a move notes the first 100 times the tab is sent on or fails to load, room for several such
-// chains, and past that fails as a load redirected too often does.
+// so a move notes the first 100 times the tab is sent on, room for several such chains, and the
+// first 100 loads that fail, the last send's among them, and past either fails as a load
+// redirected too often does.
 const MOST_SENT = 100;
 
 /** A move of the main frame, which a listener may stop, as the tab stops a scheme it never opens. */
@@ -204,7 +205,7 @@ export function addressesOf(sent: readonly Sent[], failed: readonly Failed[]) {
 /**
  * Where the tab is sent once a load of `page` at `address` starts from now: that address, each
  * page a redirect or the page's own script sends it to, less any a listener stopped, and each
- * address a load of it failed at, the first `MOST_SENT` of them, and whether there were more.
+ * address a load of it failed at, the first `MOST_SENT` of each, and whether there were more.
  */
 function sentOn(page: WebContents, address: string) {
   // The move's own load is a request too, though the tab hears of no send to it.
@@ -215,7 +216,7 @@ function sentOn(page: WebContents, address: string) {
   let started = false;
   let over = false;
   const note = <T>(list: T[], one: T) => {
-    if (sent.length + failed.length < MOST_SENT) list.push(one);
+    if (list.length < MOST_SENT) list.push(one);
     else over = true;
   };
   const start = (details: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }) => {

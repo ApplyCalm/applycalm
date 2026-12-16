@@ -50,6 +50,7 @@ const PAGES = {
   "employer-bounces": {},
   "employer-bounces-inside": {},
   "employer-bounces-late": {},
+  "employer-bounces-gone": {},
   "employer-hops": {},
   "employer-proxied": {},
   "employer-nested": {},

@@ -67,6 +67,9 @@ async function sentOff(reader: PageReader, tab: WebContents, page: string) {
   await loaded(tab);
   // The time it did not note led off the public web, where the tab stays for the person.
   const lateOn = new URL(tab.getURL()).hostname;
+  // Sent on as often as a move notes, the last time to a host no lookup finds, the move is a dead
+  // link, as one sent on fewer times is (council of off-web-ends).
+  bounced.push(await move(new URL("/employer-bounces-gone", page).href));
   // A page reached through as many redirects as one load may follow, whose script sends the tab
   // through as many more, is opened.
   const hops = await move(new URL("/redirects/19/employer-hops", page).href);

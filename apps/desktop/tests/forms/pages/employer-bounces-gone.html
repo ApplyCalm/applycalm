@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A made-up employer's careers page whose own script sends the tab on as it loads, before the
+     page is parsed, as a script that never comes holds it: 99 times to pages of the board's site,
+     then to a host no lookup finds, on this page's own port. The server writes the board's
+     address in place of {{board}}. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers at Orchard Lane, bouncing to a dead link</title>
+    <script>
+      for (let time = 1; time <= 99; time += 1) location.href = `{{board}}/greenhouse?time=${time}`;
+      location.href = `http://gone.example:${location.port}/unanswered`;
+    </script>
+    <script src="/never"></script>
+  </head>
+  <body>
+    <h1>Careers at Orchard Lane</h1>
+  </body>
+</html>
