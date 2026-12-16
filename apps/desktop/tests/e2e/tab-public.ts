@@ -109,10 +109,13 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
     // A host this computer cannot look up that answered is one ApplyCalm could not check, so the
     // move ends as one off the public web does (Question 87): with the page opened, by sending the
     // tab on to the employer's page, with a page whose script then sends the tab to a dead host,
-    // with a page that sends the tab on more times than a move notes, by sending the tab back to
+    // with a page that sends the tab on more times than a move notes, by sending it to the same
+    // address by https, by sending the tab back to
     // itself until Chromium gives up, which a read of the page Chromium shows then ends too, and
     // with a file, last, as its download may still end the load of a move after it.
     const paths = ["", "/to-employer/greenhouse", "/employer-gone", "/employer-bounces", "/loops"];
+    // Or by sending the tab on to its https address, where no lookup finds it.
+    paths.splice(4, 0, "/https-only");
     for (const path of paths) {
       unchecked.push(await move(new URL(`/to-proxied${path}`, page).href));
       await loaded(tab);

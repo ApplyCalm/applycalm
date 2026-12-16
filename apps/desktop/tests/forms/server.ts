@@ -195,6 +195,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // One that leads on to a page there that never ends loading.
   else if (path === "/to-intranet-news")
     response.writeHead(302, { location: `http://intranet.example:${port}/slow` }).end();
+  // A site behind a proxy that sends the tab on to the same address by https, where no lookup finds it.
+  else if (path === "/https-only")
+    response.writeHead(302, { location: `https://proxied.example:${port}${path}` }).end();
   // A chain of redirects within the site, as many as its number, that ends at the page it names.
   else if (hop !== undefined) response.writeHead(302, { location: hop }).end();
   // A link that leads on to an address of a scheme the tab does not open.
