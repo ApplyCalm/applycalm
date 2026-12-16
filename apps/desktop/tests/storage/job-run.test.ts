@@ -1,0 +1,166 @@
+// Whether a run's turns may use the person's own setup: only when its route goes to the employer's
+// site, on a card the person confirmed and still holds, matched as the guard matches a page
+// (Question 104).
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import {
+  answerSite,
+  askSite,
+  listConfirmedSites,
+  proposeRoute,
+  revokeConfirmedSite,
+  startRun,
+} from "@applycalm/core/runs";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect, ManagedRuntime, References } from "effect";
+import { onEmployerSite } from "../../src/main/job-run.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+
+type Route = Parameters<typeof proposeRoute>[1];
+
+const JOB = { company: "Orchard Lane", role: "Product Designer", description: "Design." };
+const BOARD: Route = { kind: "board_only", evidence: "Only a board lists it." };
+const EMAIL: Route = { kind: "email", evidence: "The posting says to email the CV." };
+const siteAt = (url: string): Route => ({ kind: "employer_site", url, evidence: "Its careers." });
+
+async function inWorkspace<A>(body: (workspace: Workspace, folder: string) => Promise<A>) {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-run-"));
+  const runtime = ManagedRuntime.make(storageLayer(folder));
+  try {
+    return await body((effect) => runtime.runPromise(effect), folder);
+  } finally {
+    await runtime.dispose();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** A recorded application from the posting at `posting`, and a run of it that proposed `route`. */
+const routed = (folder: string, posting: string, route: Route) =>
+  Effect.gen(function* () {
+    const application = yield* addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: posting,
+      status: "in_progress",
+    });
+    yield* recordJob(folder, application, JOB);
+    const run = yield* startRun(application, "codex");
+    yield* proposeRoute(run, route);
+    return { application, run };
+  });
+
+/** `routed` to the employer's page at `form`, whose host the person confirmed on its card. */
+const confirmed = (folder: string, posting: string, form: string) =>
+  Effect.gen(function* () {
+    const made = yield* routed(folder, posting, siteAt(form));
+    const host = new URL(form).hostname;
+    yield* askSite(made.run, host);
+    yield* answerSite(made.application, { domain: host, confirmed: true });
+    return made;
+  });
+
+/** Whether `application` is on a confirmed site once a new run of it proposed `route`. */
+const movedTo = (application: number, route: Route) =>
+  Effect.gen(function* () {
+    yield* proposeRoute(yield* startRun(application, "codex"), route);
+    return yield* onEmployerSite(application);
+  });
+
+void test("a run is on the employer's site only when its route goes there and the person confirmed the card's host and still holds it", () =>
+  inWorkspace(async (workspace, folder) => {
+    const onSite = await workspace(
+      Effect.gen(function* () {
+        const on = function* (posting: string, route: Route) {
+          return yield* onEmployerSite((yield* routed(folder, posting, route)).application);
+        };
+        const held = yield* confirmed(
+          folder,
+          "https://orchard-lane.example/jobs/4",
+          "https://boards.orchard-lane.example/apply",
+        );
+        const heldOn = yield* onEmployerSite(held.application);
+        const rows = yield* listConfirmedSites;
+        const row = rows.find((each) => each.applicationId === held.application);
+        if (row !== undefined) yield* revokeConfirmedSite(row.id);
+        const unrouted = yield* addApplication({
+          company: null,
+          roleTitle: null,
+          location: null,
+          sourceUrl: "https://cedar.example/jobs/5",
+          status: "in_progress",
+        });
+        return {
+          board: yield* on("https://cedar.example/jobs/1", BOARD),
+          email: yield* on("https://cedar.example/jobs/2", EMAIL),
+          unconfirmed: yield* on(
+            "https://cedar.example/jobs/3",
+            siteAt("https://apply.cedar.example/form"),
+          ),
+          held: heldOn,
+          revoked: yield* onEmployerSite(held.application),
+          unrouted: yield* onEmployerSite(unrouted),
+        };
+      }),
+    );
+    assert.deepEqual(onSite, {
+      board: false,
+      email: false,
+      unconfirmed: false,
+      held: true,
+      revoked: false,
+      unrouted: false,
+    });
+  }));
+
+void test("a route moved to another port or scheme of a confirmed host is off the confirmed site, and one to another page of it is on it", () =>
+  inWorkspace(async (workspace, folder) => {
+    const form = "https://careers.orchard.example/form";
+    const onSite = await workspace(
+      Effect.gen(function* () {
+        const { application } = yield* confirmed(folder, "https://orchard.example/jobs/1", form);
+        return {
+          otherPort: yield* movedTo(
+            application,
+            siteAt("https://careers.orchard.example:8443/form"),
+          ),
+          plainHttp: yield* movedTo(application, siteAt("http://careers.orchard.example/form")),
+          otherPage: yield* movedTo(application, siteAt("https://careers.orchard.example/apply")),
+        };
+      }),
+    );
+    assert.deepEqual(onSite, { otherPort: false, plainHttp: false, otherPage: true });
+  }));
+
+void test("a route moved off an unconfirmed employer site while it is read is read before the move or after it, off the confirmed site both times", () =>
+  inWorkspace(async (workspace, folder) => {
+    const reads = await workspace(
+      Effect.gen(function* () {
+        const posting = "https://cedar.example/jobs/9";
+        const { application } = yield* routed(
+          folder,
+          posting,
+          siteAt("https://apply.cedar.example/form"),
+        );
+        const seen: boolean[] = [];
+        for (let round = 0; round < 10; round += 1) {
+          const run = yield* startRun(application, "codex");
+          yield* proposeRoute(run, siteAt("https://apply.cedar.example/form"));
+          const both = Effect.all([onEmployerSite(application), proposeRoute(run, BOARD)], {
+            concurrency: "unbounded",
+          });
+          const [read] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
+          seen.push(read);
+        }
+        return seen;
+      }),
+    );
+    assert.deepEqual(
+      reads,
+      Array.from({ length: 10 }, () => false),
+    );
+  }));

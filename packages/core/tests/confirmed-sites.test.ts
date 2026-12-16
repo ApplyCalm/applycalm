@@ -11,13 +11,13 @@ import {
   askSite,
   confirmedHosts,
   confirmedSite,
+  employerRoute,
   listConfirmedSites,
   proposeRoute,
   revokeConfirmedSite,
   RouteProposal,
   startRun,
 } from "../src/runs.ts";
-import { onConfirmedSite } from "../src/fit.ts";
 import { backupDatabase, DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { inFolder, run } from "./folder.ts";
@@ -50,7 +50,7 @@ const confirmApplicationSite = (sourceUrl: string, domain: string, applyUrl: str
     return appId;
   });
 
-void test("only a run on the employer's site, its host confirmed and still held, is on a confirmed site (Question 104)", () =>
+void test("a route's employer page is read only on the employer's site, with the cards on hosts still held (Question 104)", () =>
   inFolder(async (folder) => {
     const job = { company: "Orchard Lane", role: "Product Designer", description: "Design." };
     const onSite = await run(
@@ -60,7 +60,7 @@ void test("only a run on the employer's site, its host confirmed and still held,
           const appId = yield* addApplication({ ...NEW, sourceUrl });
           yield* recordJob(folder, appId, job);
           yield* proposeRoute(yield* startRun(appId, "codex"), route);
-          return yield* onConfirmedSite(appId);
+          return yield* employerRoute(appId);
         };
         const board = { kind: "board_only" as const, evidence: "Only a board lists it." };
         const email = { kind: "email" as const, evidence: "The posting says to email the CV." };
@@ -76,10 +76,10 @@ void test("only a run on the employer's site, its host confirmed and still held,
           "https://boards.orchard-lane.example/apply",
         );
         yield* recordJob(folder, confirmed, job);
-        const held = yield* onConfirmedSite(confirmed);
+        const held = yield* employerRoute(confirmed);
         const row = (yield* listConfirmedSites).find((each) => each.applicationId === confirmed);
         if (row !== undefined) yield* revokeConfirmedSite(row.id);
-        const revoked = yield* onConfirmedSite(confirmed);
+        const revoked = yield* employerRoute(confirmed);
         const unrouted = yield* addApplication({
           ...NEW,
           sourceUrl: "https://cedar.example/jobs/5",
@@ -90,17 +90,19 @@ void test("only a run on the employer's site, its host confirmed and still held,
           unconfirmed,
           held,
           revoked,
-          unrouted: yield* onConfirmedSite(unrouted),
+          unrouted: yield* employerRoute(unrouted),
         };
       }),
     );
+    const boards = "https://boards.orchard-lane.example/apply";
+    const none = { address: undefined, sites: [] };
     assert.deepEqual(onSite, {
-      board: false,
-      email: false,
-      unconfirmed: false,
-      held: true,
-      revoked: false,
-      unrouted: false,
+      board: none,
+      email: none,
+      unconfirmed: { address: "https://apply.cedar.example/form", sites: [] },
+      held: { address: boards, sites: [boards] },
+      revoked: { address: boards, sites: [] },
+      unrouted: none,
     });
   }));
 
