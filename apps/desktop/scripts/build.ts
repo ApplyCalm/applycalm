@@ -1,5 +1,6 @@
 // Builds the desktop app for macOS or as a private Windows x64 zip.
 //   bun apps/desktop/scripts/build.ts          a build for a person, in apps/desktop/dist/pack
+//   bun run desktop:build --win-x64            an unsigned zip in apps/desktop/dist/pack-win-x64
 //   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon
 //                                              and a bundle ID of its own, in apps/desktop/dist/pack-test,
 //                                              and the dev build's main process in apps/desktop/dist/dev-test
@@ -89,7 +90,7 @@ if (!windows) {
 const electronDir = join(desktop, "node_modules", "electron");
 const electron = manifestOf(join(electronDir, "package.json"));
 const electronVersion = stringField(electron, "version");
-const electronDist = windows
+const distribution = windows
   ? await windowsElectron(
       process.env["electron_config_cache"],
       electronVersion,
@@ -98,7 +99,7 @@ const electronDist = windows
         `electron-v${electronVersion}-win32-x64.zip`,
       ),
     )
-  : join(electronDir, "dist");
+  : { electronDist: join(electronDir, "dist") };
 const builderVersion = stringField(
   manifestOf(desktopRequire.resolve("electron-builder/package.json")),
   "version",
@@ -145,7 +146,7 @@ const packConfig = {
   directories: { output },
   files: ["**/*"],
   electronVersion,
-  electronDist,
+  ...distribution,
   ...(windows
     ? {
         win: {

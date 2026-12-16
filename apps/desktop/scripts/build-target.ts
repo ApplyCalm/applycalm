@@ -1,7 +1,8 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Arch, Platform } from "electron-builder";
+import { isMissing } from "../src/main/file-errors.ts";
 
 export function buildTarget(args: readonly string[]) {
   const forTests = args.includes("--test");
@@ -17,9 +18,11 @@ export function buildTarget(args: readonly string[]) {
   };
 }
 
+class WrongChecksum extends Error {}
+
 export function verifyZip(bytes: Uint8Array, checksum: string): void {
   if (createHash("sha256").update(bytes).digest("hex") !== checksum) {
-    throw new Error("Windows download failed Electron's SHA-256 checksum.");
+    throw new WrongChecksum("Windows download failed Electron's SHA-256 checksum.");
   }
 }
 
@@ -27,17 +30,23 @@ export function verifyZip(bytes: Uint8Array, checksum: string): void {
 export async function windowsElectron(cache: string, version: string, checksum: string) {
   const name = `electron-v${version}-win32-x64.zip`;
   const path = join(cache, name);
-  if (existsSync(path)) {
-    verifyZip(readFileSync(path), checksum);
-    return path;
+  try {
+    verifyZip(await readFile(path), checksum);
+    return { electronDist: path };
+  } catch (error) {
+    if (!isMissing(error) && !(error instanceof WrongChecksum)) throw error;
   }
-  const response = await fetch(
-    `https://github.com/electron/electron/releases/download/v${version}/${name}`,
-  );
-  if (!response.ok) throw new Error(`Could not download ${name} (HTTP ${response.status}).`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  verifyZip(bytes, checksum);
-  mkdirSync(cache, { recursive: true });
-  writeFileSync(path, bytes, { flag: "wx" });
-  return path;
+
+  // Give electron-builder the pinned checksum before it downloads or reuses a cached archive.
+  const folder = join(cache, "win32-x64");
+  await mkdir(folder, { recursive: true });
+  const sums = join(folder, `SHASUMS256.txt-${version}`);
+  const temp = `${sums}.${randomUUID()}`;
+  try {
+    await writeFile(temp, `${checksum} *${name}\n`, { flag: "wx" });
+    await rename(temp, sums);
+  } finally {
+    await rm(temp, { force: true });
+  }
+  return { electronDownload: { cache: folder } };
 }
