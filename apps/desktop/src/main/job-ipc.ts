@@ -49,7 +49,7 @@ import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
-import { messagesTo } from "./job-next.ts";
+import { messagesTo } from "./job-told.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import type { JobRuns } from "./job-run.ts";
@@ -282,7 +282,8 @@ async function answer(services: JobServices, { application, ...given }: SiteAnsw
     if (!services.runs.working(id)) void services.runs.goOn(id, link);
   } else if (asked !== undefined) {
     // Read once at work, so a message kept while the turn waited to start is in it.
-    const turn = async () => lookAgainTurn(link, asked, await messagesTo(services, id));
+    const told = { workspace: services.workspace, appLanguage: () => services.settings().language };
+    const turn = async () => lookAgainTurn(link, asked, await messagesTo(told, id));
     void services.runs.turnThenFit({ application: id, link, turn });
   }
 }

@@ -10,6 +10,8 @@ import {
   packTurn,
   searchTurn,
   tailorTurn,
+  type ToldMessages,
+  type ToldAfterSite,
 } from "../../src/tools/job-task.ts";
 
 // Made-up data only (AGENTS.md, rule 8). The link carries words that try to pass for instructions.
@@ -20,8 +22,8 @@ const Refused = Schema.Struct({ refused: Schema.String });
 
 /** The JSON object at the end of a task. */
 const dataOf = (task: string) => task.slice(task.lastIndexOf("{"));
-/** A turn's messages when the person wrote none. */
-const NONE = { messages: [], newMessages: [] };
+/** A turn's messages when the person wrote none, in an app set to English. */
+const NONE: ToldMessages = { messages: [], newMessages: [], appLanguage: "en" };
 /** The same for a turn after the site is confirmed, which also reads the person's pictures. */
 const NOTHING = { ...NONE, pictures: [] };
 const readLink = Schema.decodeUnknownSync(Schema.fromJsonString(Link));
@@ -314,8 +316,12 @@ const MESSAGES = [
 const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const lastLine = (task: string) => task.slice(task.lastIndexOf("\n") + 1);
 const FILL = { job: JOB, form: FORM, cv: "resume.pdf", answers: ANSWERS };
-// The second message came since the last turn, so it is new.
-const TOLD = { messages: MESSAGES, newMessages: MESSAGES.slice(1) };
+// The second message came since the last turn, so it is new. The app is set to Arabic.
+const TOLD: ToldMessages = {
+  messages: MESSAGES,
+  newMessages: MESSAGES.slice(1),
+  appLanguage: "ar",
+};
 const turns = [
   jobTurn(LINK, TOLD),
   lookAgainTurn(LINK, REFUSED, TOLD),
@@ -371,7 +377,12 @@ const PICTURES = [
     bytes: new Uint8Array([0xff, 0xd8, 0xff]),
   },
 ];
-const SEEN = { messages: ["See the picture."], newMessages: [], pictures: PICTURES };
+const SEEN: ToldAfterSite = {
+  messages: ["See the picture."],
+  newMessages: [],
+  appLanguage: "en",
+  pictures: PICTURES,
+};
 const readPictures = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({ pictures: Schema.optionalKey(Schema.Array(Schema.String)) }),

@@ -83,10 +83,12 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(lines.length, 1);
         assert.ok(lines[0]?.includes(WORDS[language]));
         assert.deepEqual((await steps(page))[0], [`foundJob ${shownLink}`]);
+        // The job's first turn is told the app's language, which the agent writes to the person in.
         const told = toldData(userData);
+        const first = { link: LINK, messages: [WORDS[language]], newMessages: [] };
         assert.deepEqual(told, [
           JSON.stringify({ words: WORDS[language] }),
-          JSON.stringify({ link: LINK, messages: [WORDS[language]], newMessages: [] }),
+          JSON.stringify({ ...first, appLanguage: language }),
         ]);
         // The search's line opens on its one step. A line the page drew while its run was live is
         // open already, and a click would fold it.
@@ -131,7 +133,7 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(toldData(userData), [
           search,
           search,
-          JSON.stringify({ link: LINK, messages, newMessages: [LATER] }),
+          JSON.stringify({ link: LINK, messages, newMessages: [LATER], appLanguage: language }),
         ]);
         assert.deepEqual(await personLines(page).then((lines) => lines.length), 2);
       } finally {

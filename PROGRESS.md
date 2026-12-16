@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+Next 220. Repository checks, 86 language and storage tests and 66 desktop tests passed. Council review comes next. Then Next 221. Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -231,7 +231,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 217. Done.
 218. Done.
 219. Done.
-220. Write the agent's messages in the app's language when the person wrote nothing (Question 78).
+220. Done.
 221. Count a filled rule 1 px tall as ink in the design review, in a commit of its own (a judge path), then run the divider for a change of agent to the timeline's edges, as T3 Code (Question 69).
 222. Show the provider's logo on the agent picker's button, as T3 Code; a vendor's mark there is the one exception to rule 25 (Question 70).
 223. Offer Codex sign-in with an API key in Settings, as T3 Code's "Sign-in method", the second credential ApplyCalm keeps, and say so in `docs/DEVELOPERS.md` (Question 71).
@@ -257,18 +257,16 @@ See [answers](./docs/log/owner-answers.md) unless a line names another place.
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered.
+Questions 1, 2, 4 to 67, 69 to 78, 83 to 88, 90 to 105, 107, 115, 116 and 119 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-16 Next 220. Job turns use the app language for notes, the message language for replies and the chosen CV and form languages for edits and answers (78, 88, 115, 116).
 
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.
 - 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.
 - 2026-12-16 Next 219. Turn cleanup reports a failed tool shutdown.
-- 2026-12-16 Next 219. Reads refuse known failures sooner. Both notes say when to retry.
-- 2026-12-16 Next 219. A failure past the send limit no longer cancels an earlier answer.
-- 2026-12-16 Next 219. The tools stop at private or unverified sites. A DNS failure at load time can mean a dead link (77, 87).
-- 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.

@@ -43,10 +43,11 @@ const Told = Schema.Struct({
   link: Schema.String,
   refused: Schema.optionalKey(Schema.String),
   messages: Schema.Array(Schema.String),
+  appLanguage: Schema.String,
 });
 const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
 
-/** The link, the refused address and the messages of each task the fake harness was given. */
+/** The link, the refused address, the messages and the app's language of each task the harness was given. */
 const told = (userData: string) => toldData(userData).map((data) => readData(data));
 const readNew = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ newMessages: Schema.Array(Schema.String) })),
@@ -130,8 +131,9 @@ for (const language of ["en", "ar"] as const) {
         await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
         await siteCard(page, say, FORM);
         assert.deepEqual(told(userData), [
-          { link: LINK, messages: [] },
-          { link: LINK, refused: FORM, messages: [MESSAGE[language]] },
+          { link: LINK, messages: [], appLanguage: language },
+          // The turn that looks again reads the app's language as the others do (council of app-language).
+          { link: LINK, refused: FORM, messages: [MESSAGE[language]], appLanguage: language },
         ]);
       } finally {
         await app.close();
@@ -159,8 +161,8 @@ for (const language of ["en", "ar"] as const) {
         await shown(stop, { timeout: STEP_MS });
         assert.equal((await runsShown(page)).length, 2);
         assert.deepEqual(told(userData), [
-          { link: LINK, messages: [] },
-          { link: LINK, messages: [MESSAGE[language]] },
+          { link: LINK, messages: [], appLanguage: language },
+          { link: LINK, messages: [MESSAGE[language]], appLanguage: language },
         ]);
         await stop.click();
         await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });

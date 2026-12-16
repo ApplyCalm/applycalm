@@ -128,6 +128,7 @@ function noting(folder: string, workspace: Workspace) {
     folder,
     changed: () => undefined,
     playbooks: [],
+    appLanguage: () => "en",
     runTurn: (scope) => {
       if (!("search" in scope)) ran.push(scope);
       return Promise.resolve(false);

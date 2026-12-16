@@ -68,13 +68,14 @@ void test("multiple messages queued across consecutive job turns each trigger a 
           folder,
           changed: () => undefined,
           playbooks: [],
+          appLanguage: () => "en",
           runTurn: executeTurn,
           runIfIdle: executeTurn,
         },
         {
           application: id,
           link,
-          turn: jobTurn(link, { messages: [], newMessages: [] }),
+          turn: jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" }),
         },
       );
       assert.equal(tasks.length, 3);

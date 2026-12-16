@@ -4,8 +4,7 @@
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
-import { toldAfterSite } from "@applycalm/core/attachments";
-import { messagesOf, toldMessages } from "@applycalm/core/messages";
+import { messagesOf } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, runsOf } from "@applycalm/core/runs";
 import { Clock, Effect } from "effect";
@@ -17,6 +16,8 @@ import { emailTurnScope, packTurnScope } from "./job-pack.ts";
 import type { AnyScope, TurnScope, TurnTools } from "./job-run.ts";
 import { searchScope } from "./job-search.ts";
 import { tailoringTurn } from "./job-tailor.ts";
+import { messagesTo, toldAfterSiteTo } from "./job-told.ts";
+import type { Language } from "../shared/settings.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface NextTurns {
@@ -27,6 +28,8 @@ export interface NextTurns {
   readonly changed: (application: number) => void;
   /** The playbooks the app ships, which a fill turn's agent reads. */
   readonly playbooks: readonly Playbook[];
+  /** The app's language, as Settings holds it when a turn starts: the agent writes to the person in it. */
+  readonly appLanguage: () => Language;
   /** Runs one turn to its end, and answers whether it ended with its work done. */
   readonly runTurn: (scope: AnyScope) => Promise<boolean>;
   /**
@@ -36,16 +39,13 @@ export interface NextTurns {
   readonly runIfIdle: (scope: AnyScope) => Promise<boolean>;
 }
 
-/** What the person wrote to the agent about `application`, and what is new to the next turn. */
-export const messagesTo = (next: Pick<NextTurns, "workspace">, application: number) =>
-  next.workspace(toldMessages(application));
-
 /**
  * The job turn on `link`, which reads the person's messages once its run is at work, so one kept
  * while it waited to start is in it (council on #215).
  */
 export const jobTurnOf =
-  (next: Pick<NextTurns, "workspace">, application: number, link: string) => async () =>
+  (next: Pick<NextTurns, "workspace" | "appLanguage">, application: number, link: string) =>
+  async () =>
     jobTurn(link, await messagesTo(next, application));
 
 /** Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. */
@@ -151,8 +151,7 @@ async function fitAfter(
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
   // The fit turn comes after the site is confirmed, so it reads the person's pictures too, at work.
-  const turn = async () =>
-    fitTurn(job, await next.workspace(toldAfterSite(next.folder, application)));
+  const turn = async () => fitTurn(job, await toldAfterSiteTo(next, application));
   const tools = (made: TurnTools) =>
     startFitTools(
       { folder: next.folder, run: made.run },

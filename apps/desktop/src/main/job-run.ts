@@ -35,6 +35,7 @@ import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { turnEnds } from "./turn-ends.ts";
 import { agentUsed, type ProviderAsk, type RunAgent, setupOf } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
+import type { Language } from "../shared/settings.ts";
 
 export interface JobRunOptions {
   readonly workspace: Workspace;
@@ -58,6 +59,8 @@ export interface JobRunOptions {
   readonly playbooks: readonly Playbook[];
   /** Whether the person explicitly opted into "Run this AI with my own setup" (§3.3). */
   readonly ownSetup?: () => boolean;
+  /** The app's language, as Settings holds it when a turn starts: the agent writes to the person in it. */
+  readonly appLanguage: () => Language;
 }
 
 /** What a turn with tools of its own makes them from. */
@@ -451,6 +454,7 @@ function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     folder: options.folder,
     changed: options.changed,
     playbooks: options.playbooks,
+    appLanguage: options.appLanguage,
     runTurn: (scope) => queued(scope, () => true),
     runIfIdle: (scope) => queued(scope, () => working.size === 0),
   };

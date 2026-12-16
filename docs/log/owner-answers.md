@@ -602,6 +602,10 @@ With Question 77 the tools end the turn on a page off the public web. A page tha
 
 Answer, on 2026-12-15: End the turn, and say so. The tools end it as for any page off the public web, and the feed's note says the page is on this computer or the person's own network, or on a site ApplyCalm could not check. A lookup that failed for a moment costs one press of Try again.
 
+With Question 78 the agent writes to a person who wrote nothing in the app's language. The tools ask for some words in the person's language: the agent's notes, the CV's reasons, the fit, the route's evidence and the handoff words. Are those always in the app's language, or in the language of what the person typed? (Question 88)
+
+Answer, on 2026-12-15: Always in the app's language, as ARCHITECTURE §12.1 says. A reply to a message keeps that message's language, and §12.1 says so too. The words for the employer, in the CV, the form and the email, keep the application's language. Next 220.
+
 If a host lookup is still pending at the ten-second read deadline, should ApplyCalm end the turn too? (Question 119)
 
 The owner answered on 2026-12-16. "Stop and explain why. The person can press Try again."
@@ -657,6 +661,14 @@ Answer, on 2026-12-16: Stop and say why. The turn stops with words that say the 
 The council on PR 236 found two gaps in those words. An application with its own pick in the Agent menu ignores the model picked in Settings, and a Codex that lists none of its own models leaves nothing to pick in either place, as Settings then hides its model row and the menu lists no model. What should the stop words say? (Question 107)
 
 Answer, on 2026-12-16: Both places, and the empty case. "Pick a model from Codex's list in the Agent menu by the message box, or in Settings for applications with no pick of their own, then press Try again. When neither lists a model, this Codex offers none that locked mode can run, so the agent cannot work here."
+
+The council of `app-language` asked about Question 88's "always". In an Arabic app filling an English form, a question card about a form's field keeps the form's words and drafts its answer in the form's language, though the person reads it. What should the card show? (Question 115)
+
+Answer, on 2026-12-16: The form's words. The card shows the form's question as written, and the draft is in the form's language, so the answer goes into the form as it is and a saved answer matches. The agent's notes, reasons and replies stay in the app's language.
+
+When the person picks a CV in one language for a posting in another, which language do the agent's changes to that CV use? ARCHITECTURE §12.1 names the posting's language as the application's, and the tailoring step names the CV's. (Question 116)
+
+Answer, on 2026-12-16: The CV's language. The changes match the rest of the CV, so it reads in one language, as the person chose that CV.
 
 Claude's choices under Question 68:
 

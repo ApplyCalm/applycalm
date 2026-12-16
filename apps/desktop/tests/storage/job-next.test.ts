@@ -33,6 +33,7 @@ void test("an application whose job is on LinkedIn runs its job turn as any othe
         folder,
         changed: () => undefined,
         playbooks: [],
+        appLanguage: () => "en",
         // The turn ends badly here, so nothing follows it.
         runTurn: async (scope) => {
           ran.push("link" in scope ? scope.link : "a search");
@@ -55,7 +56,7 @@ const LATER = "It is the remote one.";
 const SEARCH = `a search for ${JSON.stringify({ words: WORDS })}`;
 
 /**
- * An application started from WORDS, and turns that note what ran: a search whose searches list
+ * An application started from WORDS in an app set to Arabic, and turns that note what ran: a search whose searches list
  * `listed` and that answers POSTING, and a job turn that ends badly, so nothing follows it.
  */
 async function named(folder: string, listed: readonly string[]) {
@@ -76,6 +77,7 @@ async function named(folder: string, listed: readonly string[]) {
     folder,
     changed: () => undefined,
     playbooks: [],
+    appLanguage: () => "ar",
     runTurn: async (scope) => {
       if (!("search" in scope)) {
         ran.push("a turn that stops the one at work");
@@ -107,7 +109,12 @@ void test("a search that found the page goes on to the job's first turn, which r
   try {
     const { application, next, ran } = await named(folder, [POSTING]);
     await searchThenJob(next, application);
-    const data = JSON.stringify({ link: POSTING, messages: [WORDS], newMessages: [] });
+    const data = JSON.stringify({
+      link: POSTING,
+      messages: [WORDS],
+      newMessages: [],
+      appLanguage: "ar",
+    });
     assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
@@ -136,7 +143,12 @@ void test("a message sent before the page was found is new to the job's first tu
     // No turn has read it: the search reads the starting words alone.
     await next.workspace(keepMessage(application, LATER));
     await searchThenJob(next, application);
-    const data = JSON.stringify({ link: POSTING, messages: [WORDS, LATER], newMessages: [LATER] });
+    const data = JSON.stringify({
+      link: POSTING,
+      messages: [WORDS, LATER],
+      newMessages: [LATER],
+      appLanguage: "ar",
+    });
     assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
@@ -149,7 +161,12 @@ void test("a press while the application's search is at work, or once its page i
     const { application, next, ran } = await named(folder, [POSTING]);
     // Two presses of Try again: both read the application before either search kept a page.
     await Promise.all([searchThenJob(next, application), goOn(next, application, null)]);
-    const data = JSON.stringify({ link: POSTING, messages: [WORDS], newMessages: [] });
+    const data = JSON.stringify({
+      link: POSTING,
+      messages: [WORDS],
+      newMessages: [],
+      appLanguage: "ar",
+    });
     assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
     // A press that read the application before the page was kept, and came after.
     await searchThenJob(next, application);

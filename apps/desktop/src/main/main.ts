@@ -240,6 +240,7 @@ async function runSetup(
     settings: currentSettings,
     playbooks,
     ownSetup: () => currentSettings().ownSetup === true,
+    appLanguage: () => currentSettings().language,
   };
 }
 

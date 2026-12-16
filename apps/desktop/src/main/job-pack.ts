@@ -1,7 +1,6 @@
 // Journey C turns after Approve CV: prepared pack on job-board-only routes (C1) and email draft on
 // email routes (C2). Neither turn opens or touches the browser tab.
 import { recordedJob } from "@applycalm/core/fit";
-import { toldAfterSite } from "@applycalm/core/attachments";
 import { latestEmailDraft, mailtoUrl } from "@applycalm/core/pack";
 import type { RunEvent } from "@applycalm/core/run-events";
 import { runsOf } from "@applycalm/core/runs";
@@ -10,6 +9,7 @@ import { emailTurn, packTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startEmailTools, startPackTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
+import { toldAfterSiteTo } from "./job-told.ts";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -68,7 +68,7 @@ export async function packTurnScope(
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
   const savedNow = async () =>
     (await next.workspace(listSavedAnswers)).map(({ question, answer }) => ({ question, answer }));
-  const told = () => next.workspace(toldAfterSite(next.folder, application));
+  const told = () => toldAfterSiteTo(next, application);
   // An answer the person removed or changed while the reader read is not told.
   const turn = async (signal: AbortSignal) =>
     packTurn({ ...data, ...(await told()), savedAnswers: await savedNow() }, signal, savedNow);
@@ -84,7 +84,7 @@ export async function emailTurnScope(
   const data = await next.workspace(approvedData(next.folder, application, keptDraft));
   const tools = ({ run }: TurnTools) =>
     startEmailTools({ folder: next.folder, run }, () => next.changed(application));
-  const told = () => next.workspace(toldAfterSite(next.folder, application));
+  const told = () => toldAfterSiteTo(next, application);
   return { application, link, turn: async () => emailTurn({ ...data, ...(await told()) }), tools };
 }
 

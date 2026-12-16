@@ -101,6 +101,7 @@ void test("a fill turn whose form's host the person took back refuses its moves 
       folder,
       changed: () => undefined,
       playbooks: [],
+      appLanguage: () => "en",
       runTurn: () => Promise.resolve(false),
       runIfIdle: () => Promise.resolve(false),
     };

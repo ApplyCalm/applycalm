@@ -159,6 +159,7 @@ async function withPack(
     folder,
     changed: () => undefined,
     playbooks: [],
+    appLanguage: () => "en",
     runTurn: () => Promise.resolve(false),
     runIfIdle: () => Promise.resolve(false),
   };

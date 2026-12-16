@@ -677,13 +677,13 @@ ApplyCalm supports several interface languages from the first version, starting 
 
 ### 12.1 Three separate languages
 
-| Language                  | What it controls                                   | Set by                                                 |
-| :------------------------ | :------------------------------------------------- | :----------------------------------------------------- |
-| **Interface language**    | Every label, button, message and menu in ApplyCalm | The user. Defaults to the system language              |
-| **Application language**  | The CV and answers sent to an employer             | The language of the job posting, confirmed by the user |
-| **Conversation language** | How the agent talks to the user                    | Follows the interface language                         |
+| Language                  | What it controls                                   | Set by                                                                                           |
+| :------------------------ | :------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| **Interface language**    | Every label, button, message and menu in ApplyCalm | The user. Defaults to the system language                                                        |
+| **Application language**  | The CV and answers sent to an employer             | The language of the job posting, confirmed by the user                                           |
+| **Conversation language** | How the agent talks to the user                    | Follows the interface language. A reply to a message is in that message's language (Question 88) |
 
-A user can run ApplyCalm in Arabic and apply in English, or the reverse.
+A user can run ApplyCalm in Arabic and apply in English, or the reverse. Changes to a CV the person chose keep that CV's language, so it reads in one language (Question 116).
 
 ### 12.2 Interface text
 
@@ -708,7 +708,8 @@ A user can run ApplyCalm in Arabic and apply in English, or the reverse.
 - **CV templates:** one template, which takes the CV's direction. Chromium writes Arabic into the PDF correctly by the PDF spec, and macOS PDFKit reads every word back once its Arabic presentation forms are normalised (NFKC). pdftotext (Poppler) and pdf.js read about a third of the words back wrong: they reverse a ligature such as لا and move a shadda. Every change to the PDF that helps one reader breaks another ([spikes/arabic-pdf](../spikes/arabic-pdf/README.md)). The owner chose on 2026-12-02 to print Arabic CVs unchanged and to save a DOCX beside each, written by ApplyCalm's own code, since a DOCX holds the letters themselves.
 - **Profile entries** are stored in the language the user wrote them in. A CV tailored into another language is a translation, shown in the same diff for review.
 - **Saved answers** carry a language. Reusing an answer in another language means the agent proposes a translation and the user approves it.
-- **Agent brief and playbooks** are written in English, with an explicit instruction naming the conversation language and the application language. Playbooks stay in English so contributors anywhere can read them.
+- **Agent brief and playbooks** use English so contributors anywhere can read them. Each job turn takes `appLanguage` from Settings at the start and keeps it in summaries. The agent uses that language for notes, reasons, evidence and handoffs, even if the person wrote nothing (Questions 78 and 88).
+- **Text for the employer** follows the posting's language unless the turn specifies another language. The agent saves the posting in its original words for CV selection and tailoring. On a form, the agent quotes each question exactly and drafts the answer in the form's language so the person can use it as written (Question 115).
 - **Button names in playbooks** are listed per language, because the same application system shows different labels in different languages.
 - **The action guard does not depend on language.** It refuses by default, so a form in a language ApplyCalm has never seen is still safe.
 

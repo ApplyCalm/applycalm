@@ -23,11 +23,12 @@ void test("a link on LinkedIn or Indeed starts an application and its first turn
   try {
     const workspace = openWorkspace(folder);
     const turns: string[] = [];
-    const next = {
+    const next: NextTurns = {
       workspace,
       folder,
       changed: () => undefined,
       playbooks: [],
+      appLanguage: () => "en",
       // The turn ends badly here, so nothing follows it.
       runTurn: async (scope: Parameters<NextTurns["runTurn"]>[0]) => {
         turns.push("link" in scope ? scope.link : "a search");
@@ -63,6 +64,7 @@ void test("words start an application with no link, the words its first message,
       folder,
       changed: () => undefined,
       playbooks: [],
+      appLanguage: () => "en",
       // The search ends badly here, so no turn follows it.
       runTurn: async (scope) => {
         tasks.push("search" in scope ? scope.turn.task : "a job turn");
@@ -99,6 +101,7 @@ void test("from the message box a link starts its run as before, and a file's ad
       folder,
       changed: () => undefined,
       playbooks: [],
+      appLanguage: () => "en",
       runTurn: async (scope) => {
         turns.push("link" in scope ? scope.link : "a search");
         return false;

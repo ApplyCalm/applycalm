@@ -122,6 +122,7 @@ void test("packTurn reads its saved questions in a thread of its own, so the app
     kept: null,
     messages: [],
     newMessages: [],
+    appLanguage: "en",
     pictures: [],
   });
   assert.equal(await firstOf(reading), "turn");
