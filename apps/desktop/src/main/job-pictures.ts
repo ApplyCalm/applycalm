@@ -7,7 +7,8 @@ import {
   shownPicture,
   takesPictures,
 } from "@applycalm/core/attachments";
-import { documentKind, DOCUMENT_TEXT_MAX } from "@applycalm/core/picture-kind";
+import { documentKind, DOCUMENT_TEXT_MAX, PICTURE_BYTES_MAX } from "@applycalm/core/picture-kind";
+import { docxSize } from "@applycalm/resume-engine/extract";
 import { formPictureBytes } from "@applycalm/core/form-pictures";
 import { Effect } from "effect";
 import type {
@@ -40,6 +41,10 @@ export async function keptPictures(
     if (!checked && !(await workspace(takesPictures(Number(application)))))
       return { kept: false, reason: "early" };
     checked = true;
+    if (kind === "docx") {
+      const size = await docxSize(bytes, PICTURE_BYTES_MAX);
+      if (size !== "fits") return { kept: false, reason: size, picture: name };
+    }
     const read = await readDocument(kind, bytes);
     if (read.text === undefined)
       return {

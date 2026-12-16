@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { cvDocx } from "@applycalm/resume-engine/docx";
-import { count } from "../../src/renderer/format.ts";
+import { count, megabytes } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
@@ -36,19 +36,56 @@ const file = (name: string, fixture: string) => ({
   ],
 });
 
-const report = cvDocx({
-  language: "en",
-  direction: "ltr",
-  name: "Rana Example",
-  title: "Portfolio",
-  contact: [],
-  summary: "Example project. ".repeat(450),
-  skillsHeading: "Skills",
-  skills: [],
-  sections: [],
-});
+const documentWith = (summary: string) =>
+  cvDocx({
+    language: "en",
+    direction: "ltr",
+    name: "Rana Example",
+    title: "Portfolio",
+    contact: [],
+    summary,
+    skillsHeading: "Skills",
+    skills: [],
+    sections: [],
+  });
+const report = documentWith("Example project. ".repeat(450));
+const large = documentWith("Project notes. ".repeat(700_000));
 
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a DOCX over the unpacked size limit stays in the draft`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`document-size-${language}`, language, turns);
+      try {
+        const { page } = app;
+        const say = messagesOf(language);
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        const name = "Portfolio.docx";
+        assert.ok(large.length < 10 * 1024 * 1024);
+        await pick(page, [{ name, bytes: [...large], type: "application/octet-stream" }]);
+        await shown(page.getByText(name, { exact: true }), { timeout: STEP_MS });
+        const words = language === "en" ? "Read these notes." : "اقرأ هذه الملاحظات.";
+        await send(page, say, words);
+        await refusal(
+          page,
+          say("composer.refused.expanded", { name, size: megabytes(10, language) }),
+        );
+        assert.equal(await page.locator("#composer").inputValue(), words);
+        await shown(page.getByRole("button", { name: say("composer.removePicture", { name }) }));
+        await page.screenshot({ path: join(shots, `${language}-expanded.png`) });
+        await setPageSize(page, { width: 960, height: 640 });
+        await shown(page.locator("[data-part=attach-refused]"));
+        const sendButton = page.getByRole("button", { name: say("composer.send") });
+        const box = await sendButton.boundingBox();
+        assert.ok(box && box.y >= 0 && box.y + box.height <= 640);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `in ${language}, documents over the combined text limit stay in the draft`,
     LIMIT,

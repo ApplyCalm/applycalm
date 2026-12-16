@@ -46,6 +46,7 @@ export const PictureRefusalSchema = Schema.Struct({
     "early",
     "noText",
     "unreadable",
+    "expanded",
     "longText",
     "textTotal",
   ]),

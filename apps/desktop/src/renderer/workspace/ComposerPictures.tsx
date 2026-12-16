@@ -111,6 +111,7 @@ function refusedWords(t: TFunction, language: Language, refused: Refused): strin
     early: t("composer.refused.early"),
     noText: t("composer.refused.noText", { name }),
     unreadable: t("composer.refused.unreadable", { name }),
+    expanded: t("composer.refused.expanded", { name, size }),
     longText: t("composer.refused.longText", { name, max: count(DOCUMENT_TEXT_MAX, language) }),
     textTotal: t("composer.refused.textTotal", { max: count(DOCUMENT_TEXT_MAX, language) }),
     notReady: t("composer.refused.notReady"),

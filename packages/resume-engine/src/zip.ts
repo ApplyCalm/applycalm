@@ -1,7 +1,8 @@
 // The ZIP container a DOCX is (APPNOTE 6.3.10, sections 4.3.7, 4.3.12 and 4.3.16), written with
 // Node's own zlib, as the owner chose on 2026-12-02 over adding a package. No ZIP64: a CV is small.
 
-import { crc32, deflateRawSync } from "node:zlib";
+import { promisify } from "node:util";
+import { crc32, deflateRawSync, inflateRaw } from "node:zlib";
 
 export interface ZipFile {
   readonly name: string;
@@ -9,10 +10,75 @@ export interface ZipFile {
 }
 
 const DEFLATE = 8;
+const inflate = promisify(inflateRaw);
 // Bit 11: the names are UTF-8.
 const UTF8_NAMES = 0x0800;
 // 1980-01-01 00:00 in MS-DOS form, so the same CV always makes the same bytes.
 const DOS_DATE = (0 << 9) | (1 << 5) | 1;
+
+type Size = "fits" | "expanded" | "unreadable";
+
+// Word can put sizes after the data. Read them from the directory, as Mammoth does,
+// then bound the actual output too before letting Mammoth open the file.
+async function checkPart(
+  view: Buffer,
+  at: number,
+  directory: number,
+  remaining: number,
+): Promise<Size> {
+  const method = view.readUInt16LE(at + 10);
+  const packed = view.readUInt32LE(at + 20);
+  const size = view.readUInt32LE(at + 24);
+  const local = view.readUInt32LE(at + 42);
+  if (local + 30 > directory || view.readUInt32LE(local) !== 0x04034b50) return "unreadable";
+  const start = local + 30 + view.readUInt16LE(local + 26) + view.readUInt16LE(local + 28);
+  if (start + packed > directory || (method !== 0 && method !== DEFLATE)) return "unreadable";
+  if (size > remaining) return "expanded";
+  if (method === 0) return packed === size ? "fits" : "unreadable";
+  try {
+    const part = await inflate(view.subarray(start, start + packed), {
+      maxOutputLength: Math.max(1, size),
+    });
+    return part.length === size ? "fits" : "unreadable";
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error.code === "Z_DATA_ERROR" ||
+        error.code === "Z_BUF_ERROR" ||
+        error.code === "ERR_BUFFER_TOO_LARGE")
+    )
+      return "unreadable";
+    throw error;
+  }
+}
+
+/** The limit covers the whole DOCX, including styles and embedded pictures. */
+export async function docxSize(bytes: Uint8Array, limit: number): Promise<Size> {
+  const view = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = view.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (end < 0 || end + 22 > view.length || end + 22 + view.readUInt16LE(end + 20) !== view.length)
+    return "unreadable";
+  const directory = view.readUInt32LE(end + 16);
+  const count = view.readUInt16LE(end + 10);
+  if (
+    directory + view.readUInt32LE(end + 12) !== end ||
+    view.readUInt32LE(end + 4) !== 0 ||
+    count === 0xffff ||
+    view.readUInt16LE(end + 8) !== count
+  )
+    return "unreadable";
+  let at = directory;
+  let remaining = limit;
+  for (let index = 0; index < count; index += 1) {
+    if (at + 46 > end || view.readUInt32LE(at) !== 0x02014b50) return "unreadable";
+    const result = await checkPart(view, at, directory, remaining);
+    if (result !== "fits") return result;
+    remaining -= view.readUInt32LE(at + 24);
+    at += 46 + view.readUInt16LE(at + 28) + view.readUInt16LE(at + 30) + view.readUInt16LE(at + 32);
+  }
+  return at === end && count > 0 ? "fits" : "unreadable";
+}
 
 interface Packed {
   readonly name: Buffer;

@@ -6,9 +6,9 @@ Phase 1 began on 2026-12-01. See Next 1 and the [roadmap](./docs/ROADMAP.md).
 
 See `docs/log/` for `main`.
 
-[Owner answers](./docs/log/owner-answers.md) include decisions under Question 68. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
+[Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
-PR 249. Verify the text limit. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
+PR 249. Review the DOCX limit. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
 
 ## Next
 
@@ -264,6 +264,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 147. Limit unpacked DOCX attachments to 10 MiB.
 - 2026-12-17 Next 147. Limit document text to 20,000 characters per application.
 - 2026-12-17 Next 147. Cap combined text and read PDFs with a missing end marker.
 - 2026-12-17 Next 147. Read PDF and DOCX attachments locally and send their text to eligible turns (Question 68).
