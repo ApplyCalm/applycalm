@@ -13,8 +13,8 @@ import { KESTREL_APPROVED } from "./kestrel-run.ts";
 import { OWN_CODEX, WORK_CODEX } from "./providers.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
 
-/** A made-up model id wider than the agent pane's words at its narrowest, with no space in it. */
-export const LONG_MODEL_ID = "demo-assistant-custom-long-context-preview-2026";
+// Hyphens would let Chromium wrap the id even without the feed's long-word styling.
+export const LONG_MODEL_ID = "demoassistantcustomlongcontextpreviewextendededition";
 const LONG_CODEX: AgentWords = { ...WORK_CODEX, model: LONG_MODEL_ID };
 
 const FORM_TAB: Tab = {

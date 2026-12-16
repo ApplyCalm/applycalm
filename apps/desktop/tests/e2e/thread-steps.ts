@@ -213,6 +213,7 @@ export function titleFacts(): {
 /** Where a row of the feed starts its time and its words, by the page's direction. */
 interface RowStarts {
   readonly time: number;
+  readonly slot: number;
   readonly words: number;
   /** Its parts drawn under 2 px tall with a fill, as a rule is. */
   readonly rules: number;
@@ -223,17 +224,18 @@ interface RowStarts {
  * step, each by where it starts its time and its words.
  */
 export function lineFacts(): {
-  lines: (RowStarts & { label: number })[];
+  lines: (RowStarts & { label: number; switchAt: number | null })[];
   step: RowStarts;
 } {
   const rtl = getComputedStyle(document.documentElement).direction === "rtl";
   const start = (element: Element | undefined) => {
     const box = element?.getBoundingClientRect();
-    if (box === undefined) throw new Error("A row has no time or no words");
+    if (box === undefined) throw new Error("A feed column is missing");
     return Math.round(rtl ? box.right : box.left);
   };
   const starts = (row: Element): RowStarts => ({
     time: start(row.children[0]),
+    slot: start(row.children[1]),
     words: start(row.children[2]),
     rules: [...row.querySelectorAll("*")].filter((part) => {
       const box = part.getBoundingClientRect();
@@ -243,10 +245,16 @@ export function lineFacts(): {
   });
   const step = document.querySelector("[data-part=step] > div");
   if (step === null) throw new Error("The feed has no step");
-  const lines = [...document.querySelectorAll("[data-part=agent-changed]")].map((line) => ({
-    ...starts(line),
-    label: Math.round(line.querySelector("p > span")?.getBoundingClientRect().width ?? 0),
-  }));
+  const lines = [...document.querySelectorAll("[data-part=agent-changed]")].map((line) => {
+    const icon = line.children[1]?.querySelector("svg.lucide-arrow-right-left");
+    return {
+      ...starts(line),
+      switchAt: icon?.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+        ? start(icon)
+        : null,
+      label: Math.round(line.querySelector("p > span")?.getBoundingClientRect().width ?? 0),
+    };
+  });
   return { lines, step: starts(step) };
 }
 

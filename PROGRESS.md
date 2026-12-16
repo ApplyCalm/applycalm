@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-Next 221. The checks, 66 renderer tests and 46 desktop tests passed. Council review comes next. Then Next 222. PR 240 covers Next 220. Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+PR 241. Council review done. All 46 desktop tests passed. PR 242 covers Next 222. Next 223 (71).
 
 ## Next
 
@@ -264,6 +264,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 89, 90 to 105, 107 and 119 are answ
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-16 Next 221. Test the switch icon and a model ID with no break points in both languages.
 
 - 2026-12-16 Next 221. Agent changes align with steps and use the run's start time. Long model IDs wrap in both languages (89).
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.

@@ -345,6 +345,24 @@ for (const language of ["en", "ar"] as const)
     },
   );
 
+async function checkAgentColumns(page: Page) {
+  const { lines: drawn, step } = await page.evaluate(lineFacts);
+  const [first, second] = drawn;
+  assert.ok(first !== undefined && second !== undefined);
+  assert.equal(first.switchAt, step.slot);
+  assert.equal(second.switchAt, null);
+  for (const facts of [first, second]) {
+    assert.equal(facts.slot, step.slot);
+    // Its time and its words start where a step's do, and no rule runs beside it.
+    const off = { time: facts.time - step.time, words: facts.words - step.words };
+    assert.ok(Math.abs(off.time) <= 1 && Math.abs(off.words) <= 1, JSON.stringify(off));
+    assert.equal(facts.rules, 0);
+  }
+  // What the line is, "Agent changed", is drawn on the first and only read out on the second.
+  assert.ok(first.label > 16, JSON.stringify(first));
+  assert.ok(second.label <= 1, JSON.stringify(second));
+}
+
 // T3 Code draws a handoff as a row of the timeline's work since 2026-12-13, with no rule
 // (TimelineSystemDivider.tsx, WorkLog.tsx), and a switch inside one harness as what changed and
 // no more (V2LifecycleRow.tsx, `HandoffRow` and `ModelSwitchRow`; Questions 69 and 89).
@@ -385,18 +403,7 @@ for (const language of ["en", "ar"] as const)
         const run = account.locator("xpath=preceding::*[@data-part='run'][1]");
         await run.getByRole("button").first().click();
         await shown(run.locator("[data-part=step]").first());
-        const { lines: drawn, step } = await page.evaluate(lineFacts);
-        const [first, second] = drawn;
-        assert.ok(first !== undefined && second !== undefined);
-        for (const facts of [first, second]) {
-          // Its time and its words start where a step's do, and no rule runs beside it.
-          const off = { time: facts.time - step.time, words: facts.words - step.words };
-          assert.ok(Math.abs(off.time) <= 1 && Math.abs(off.words) <= 1, JSON.stringify(off));
-          assert.equal(facts.rules, 0);
-        }
-        // What the line is, "Agent changed", is drawn on the first and only read out on the second.
-        assert.ok(first.label > 16, JSON.stringify(first));
-        assert.ok(second.label <= 1, JSON.stringify(second));
+        await checkAgentColumns(page);
         // The picture shows the open run's steps over both lines, to read their columns.
         await run.locator("[data-part=step]").first().evaluate(toFeedTop);
         await page.screenshot({ path: join(shots, `${language}-agent-lines.png`) });
