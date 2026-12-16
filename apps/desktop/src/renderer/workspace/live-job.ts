@@ -223,7 +223,9 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
         ? [item.number]
         : [],
     );
-    if (closing !== undefined || asked.length > 0 || feeding.unanswered.size > 0) {
+    const { view, last } = feeding;
+    const retry = !view.working && last?.kind === "ended" && last.reason === "notPublic";
+    if (!retry || closing !== undefined || asked.length > 0 || feeding.unanswered.size > 0) {
       const waiting =
         closing === undefined && asked.some((number) => feeding.unanswered.has(number));
       const reason = waiting ? "notPublicQuestion" : "notPublicSaved";

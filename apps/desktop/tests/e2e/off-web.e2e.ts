@@ -2,9 +2,10 @@
 // §4.4): the tools end the agent's turn at the refused move, and the feed says why (Question 77).
 // The scripted agent goes on as one that misread the refusal would, and none of it lands.
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { SMALLEST, USUAL } from "../../src/main/window-place.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -129,5 +130,62 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test(
+  "an answer sent during a refusal leaves one retry until the next turn starts",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("off-web-stop");
+    const stopAsked = join(folder, "stopping");
+    const stopsWhen = join(folder, "stopped");
+    const endsWhen = join(folder, "finish");
+    const form = forms.pageUrl("greenhouse");
+    const toForm = {
+      name: "ac_browser_navigate",
+      arguments: { target: { kind: "confirmed-form" } },
+    };
+    const fill = { calls: [toForm, ...ASK_TURN.calls, JOB_LINK], stopAsked, stopsWhen };
+    const turns = turnsIn("en", form, [fill, { calls: [toForm], endsWhen }]);
+    turns[1] = { calls: firstTurnCalls(form).slice(2) };
+    const app = await appWith("off-web-answer-during-stop", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const fit = await toFitCard(page, say, { link: LINK, form });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click();
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+      const feed = page.locator("[data-part=feed]");
+      await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
+      const deadline = Date.now() + STEP_MS;
+      while (!existsSync(stopAsked)) {
+        if (Date.now() > deadline) throw new Error("The browser did not stop the asking turn");
+        await setImmediate();
+      }
+      await page.evaluate((answer) => window.applycalm.answerQuestion(answer), {
+        application: shownId(page),
+        number: 1,
+        text: ANSWER,
+        save: false,
+      });
+      assert.equal((await endings(page)).at(-1), "working");
+      writeFileSync(stopsWhen, "");
+      await untilEnded(page, "ended: notPublic");
+      await shown(feed.getByText(ANSWER, { exact: true }));
+      const retry = feed.getByRole("button", { name: say("run.tryAgain") });
+      await shown(retry);
+      await retry.click();
+      await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }));
+      assert.equal(await retry.count(), 0);
+      await page.screenshot({ path: join(shots, "en-retrying.png") });
+      writeFileSync(endsWhen, "");
+      await untilEnded(page, "ended");
+      assert.deepEqual((await endings(page)).slice(-2), ["ended: notPublic", "ended"]);
+      assert.equal(await retry.count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

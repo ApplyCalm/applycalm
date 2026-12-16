@@ -4,6 +4,19 @@ import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import type { FeedEvent } from "../../../src/shared/job.ts";
 import { at, NOW, run, view, WORDS } from "./fill-view.ts";
 
+void test("an earlier refusal offers no retry during or after a successful retry", () => {
+  const refusal: FeedEvent = { kind: "ended", reason: "notPublic", at: at(5) };
+  for (const state of ["working", "ended"] as const) {
+    const source = view([run([refusal]), run([], state, 2)], { working: state === "working" });
+    const shown = applicationOf(source, WORDS, NOW);
+    assert.deepEqual(shown.feed.at(-2), {
+      kind: "ended",
+      at: new Date(at(5)),
+      reason: "notPublicSaved",
+    });
+  }
+});
+
 void test("a later question never sends the person back to a retry or an answered card", () => {
   const refusal: FeedEvent = { kind: "ended", reason: "notPublic", at: at(5) };
   const question: FeedEvent = {
