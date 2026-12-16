@@ -182,6 +182,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A link that leads on to a host no lookup finds, as a dead link does.
   else if (path === "/to-gone")
     response.writeHead(302, { location: `http://gone.example:${port}/jobs/12` }).end();
+  // And one on a name Chromium opens only by https, as it does every .dev name, before any lookup.
+  else if (path === "/to-gone-dev")
+    response.writeHead(302, { location: `http://gone.dev:${port}/jobs/12` }).end();
   // One that leads on to a host no lookup finds, whose page a proxy the tests set opens: the form,
   // or the path after it. And one that leads on to the employer's own site, by its address.
   else if (path === "/to-proxied" || path.startsWith("/to-proxied/")) {

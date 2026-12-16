@@ -85,3 +85,23 @@ void test("an address the tab was sent to more often than a load failed there as
     reached: [job],
   });
 });
+
+void test("an http address Chromium sends on to its https address itself is not asked", () => {
+  // A name Chromium opens only by https, as every .dev name, is sent on before any lookup, so a
+  // dead link there is one request (council of off-web-ends).
+  const [job, plain, secure] = [
+    "https://jobs.orchard-lane.example/",
+    "http://gone.dev:8080/jobs/12",
+    "https://gone.dev:8080/jobs/12",
+  ];
+  assert.deepEqual(addressesOf([sent(job), sent(plain), sent(secure)], [dead(secure)]), {
+    failed: [secure],
+    reached: [job],
+  });
+  // On port 80 the https address is on 443, the default, which its address leaves out.
+  const [bare, upgraded] = ["http://gone.dev/jobs/12", "https://gone.dev/jobs/12"];
+  assert.deepEqual(addressesOf([sent(job), sent(bare), sent(upgraded)], [dead(upgraded)]), {
+    failed: [upgraded],
+    reached: [job],
+  });
+});
