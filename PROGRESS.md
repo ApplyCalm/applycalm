@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 244, Next 223. All 105 Electron tests passed. Next, a second council review and CI.
+PR 244, Next 223. All 109 Electron cases, 30 sign-in tests and the full check passed. The hook timed out in the Codex probe. Run the hook with fewer lint workers.
 
 ## Next
 
@@ -264,6 +264,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 223. Keep the confirmed sign-in through model errors and reopening Settings. Refresh billing warnings and retire the link before verification.
+
 - 2026-12-16 Next 223. Show the picker above Add account, close key entry on refresh, verify both methods and recheck accounts that share a folder.
 
 - 2026-12-16 Next 223. Cancel works during folder checks. Settings keeps API billing visible across shared homes and model errors, and refuses long pastes without clipping.
@@ -273,7 +275,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-16 Next 223. Codex accepts an OpenAI API key in Settings and checks the selected account before reporting success (71).
 
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
-- 2026-12-16 Next 219. Hide retries once a turn starts.
-- 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.
-- 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.
-- 2026-12-16 Next 219. Turn cleanup reports a failed tool shutdown.

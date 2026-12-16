@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { setImmediate } from "node:timers/promises";
 import { Schema } from "effect";
 
 const key = "made-up-key-0001";
@@ -61,12 +62,20 @@ function answer(method: string, params: unknown) {
   }
 }
 
+async function beforeSave(folder: string): Promise<void> {
+  const wait = join(folder, "before-save");
+  if (!existsSync(wait)) return;
+  writeFileSync(join(folder, "saving"), "");
+  while (existsSync(wait)) await setImmediate();
+}
+
 if (process.argv[2] === "--version") console.log("codex-cli 0.174.0");
 else if (process.argv[2] === "debug") console.log(JSON.stringify({ models: [] }));
 else {
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = request(line);
     if (id === undefined) continue;
+    if (method === "account/login/start" && home !== undefined) await beforeSave(home);
     const result = answer(method, params);
     // The account is on disk, but the app can still cancel before receiving the reply.
     if (

@@ -157,11 +157,13 @@ export async function checkedSignIn(steps: {
   readonly env: () => Promise<Env | undefined>;
   readonly changed: () => CodexOverview;
   readonly signIn: (env: Env) => Promise<"signedIn" | "cancelled" | "failed">;
+  readonly clearPage?: () => void;
   readonly overview: () => Promise<CodexOverview>;
 }): Promise<CodexSignInResult> {
   const env = await steps.env();
   if (env === undefined) return { kind: "homeChanged", overview: steps.changed() };
   const outcome = await steps.signIn(env);
+  steps.clearPage?.();
   if (outcome !== "signedIn") return { kind: outcome };
   const overview = await steps.overview();
   if (overview.state === "homeChanged") return { kind: "homeChanged", overview };
@@ -182,8 +184,8 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
   }
   await mkdir(input.runsDir, { recursive: true });
   const cwd = await mkdtemp(join(input.runsDir, "probe-"));
-  // A later model lookup can fail or time out after Codex confirmed API billing.
-  let keyActive = false;
+  // A later model lookup can fail or time out after Codex confirmed the account.
+  let confirmed: string | null = null;
   try {
     const program = Effect.scoped(
       Effect.gen(function* () {
@@ -195,7 +197,7 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
         });
         const client = yield* makeCodexClient(transport, lockedAnswer);
         const info = yield* inspectCodex(client, cwd, (kind) => {
-          keyActive = kind === "apiKey";
+          if (kind === "apiKey" || kind === "chatgpt") confirmed = kind;
         });
         const bundled = yield* bundledCatalog(binaryPath, cwd, input.env);
         return { ...info, runnable: runnableModels(info.models, bundled) };
@@ -204,7 +206,7 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
     const outcome = await Effect.runPromise(Effect.result(program));
     if (Result.isFailure(outcome) || Option.isNone(outcome.success)) {
       const error = emptyOverview(input, "error", binaryPath, versionRead.version);
-      return keyActive ? { ...error, signedIn: true, accountKind: "apiKey" } : error;
+      return confirmed === null ? error : { ...error, signedIn: true, accountKind: confirmed };
     }
     const info = outcome.success.value;
     return {

@@ -41,6 +41,7 @@ function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: 
   if (codex.state === "homeChanged") return t("settings.providers.state.codexHomeChanged");
   if (codex.state === "error") {
     if (codex.accountKind === "apiKey") return t("settings.providers.state.codexKeyModelsFailed");
+    if (codex.accountKind === "chatgpt") return t("settings.providers.state.codexChatModelsFailed");
     // As T3 Code's "Reinstall needed", for a Codex whose npm package lost its platform package.
     return codex.missingFiles
       ? t("settings.providers.state.codexMissingFiles")
@@ -238,16 +239,26 @@ function ModelRows({
   );
 }
 
+// A later check of the same folder can settle an unknown billing method or change it.
+function currentNotice({ notice, codex }: CodexDetailProps): ProviderNotice | undefined {
+  if (notice !== "keyUnconfirmed") return notice;
+  if (codex === "loading" || codex === "failed") return "signInFailed";
+  if (codex.accountKind === "apiKey") return notice;
+  if (codex.state === "homeChanged") return "signInHomeChanged";
+  return codex.accountKind === "chatgpt" ? undefined : "signInFailed";
+}
+
 /** Whether Codex is ready, and the sign-in or the install that would make it so. */
 export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const { t } = useTranslation();
   const words = useCodexWords(props.provider, props.codex, props.savedPath);
   const keySignIn = useKeySignIn(props.busy !== "signingIn" && offersSignIn(props.codex));
+  const message = currentNotice(props);
   const notice =
-    props.notice === undefined ? null : (
-      <NoticeLine notice={props.notice} name={t("settings.providers.names.codex")} />
+    message === undefined ? null : (
+      <NoticeLine notice={message} name={t("settings.providers.names.codex")} />
     );
-  const billingWarning = props.notice === "keyUnconfirmed";
+  const billingWarning = message === "keyUnconfirmed";
   const description = (
     <div className="flex flex-col gap-1">
       <p>{words}</p>

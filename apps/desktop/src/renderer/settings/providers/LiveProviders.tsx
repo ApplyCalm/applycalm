@@ -118,42 +118,44 @@ const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
 /** Shows a Codex check on its row: the person's own Codex, or an account's. */
 type ShowCodex = (account: string | null, view: CodexView) => void;
 
-/** A sign-in's call to main, in the browser or with a key, and what its row says while it runs. */
-interface SignInCall {
-  readonly ask: () => Promise<CodexSignInResult>;
-  readonly method: "chatgpt" | "apiKey";
+interface SignInAnswer {
+  readonly view?: CodexView;
+  readonly notice: ProviderNotice;
 }
+
+// Settings can close while Codex saves the account. Keep only the pending reply across openings.
+interface PendingSignIn {
+  readonly account: string | null;
+  readonly answer: Promise<SignInAnswer>;
+}
+let pending: PendingSignIn | undefined;
 
 // Codex can save the key before it replies. A fresh check tells us the billing method,
 // but cannot tell one key from another.
 function interruptedKeyNotice(view: CodexView, outcome: "failed" | "cancelled"): ProviderNotice {
-  if (view === "failed" || view === "loading") return "signInFailed";
+  if (view === "failed" || view === "loading") return "keyUnconfirmed";
   if (view.state === "homeChanged") return "signInHomeChanged";
-  if (view.accountKind === "apiKey") return "keyUnconfirmed";
+  if (view.accountKind === "chatgpt") return SIGN_IN_NOTICES[outcome];
+  if (view.accountKind === "apiKey" || view.state === "error") return "keyUnconfirmed";
   if (view.state !== "ready" && view.state !== "signedOut") return "signInFailed";
   return SIGN_IN_NOTICES[outcome];
 }
 
 async function signIn(
   account: string | null,
-  call: SignInCall,
-  show: ShowCodex,
-  notify: Notify,
-): Promise<void> {
-  const key = account ?? "codex";
-  notify(key, call.method === "apiKey" ? "signingInKeyHint" : "signingInHint");
-  const result = await call.ask().catch((): CodexSignInResult => ({ kind: "failed" }));
+  method: "chatgpt" | "apiKey",
+  asked: Promise<CodexSignInResult>,
+): Promise<SignInAnswer> {
+  const result = await asked.catch((): CodexSignInResult => ({ kind: "failed" }));
+  const notice = SIGN_IN_NOTICES[result.kind];
   if (result.kind === "signedIn" || result.kind === "homeChanged") {
-    show(account, result.overview);
-  } else if (call.method === "apiKey") {
-    const view = await readCodex(account);
-    show(account, view);
-    notify(key, interruptedKeyNotice(view, result.kind));
-    return;
-  } else if (result.kind === "failed") {
-    show(account, await readCodex(account));
+    return { view: result.overview, notice };
   }
-  notify(key, SIGN_IN_NOTICES[result.kind]);
+  if (method === "apiKey") {
+    const view = await readCodex(account);
+    return { view, notice: interruptedKeyNotice(view, result.kind) };
+  }
+  return result.kind === "failed" ? { view: await readCodex(account), notice } : { notice };
 }
 
 // A sign-in that ended has no page left. Its own end says how it ended.
@@ -195,7 +197,8 @@ function useSignInLink(
 
 /** Both sign-in methods share the same Cancel action across accounts. */
 function useSignIn(show: ShowCodex, notify: Notify) {
-  const [signingIn, setSigningIn] = useState<string | undefined>(undefined);
+  const [active, setActive] = useState(() => pending);
+  const signingIn = active === undefined ? undefined : (active.account ?? "codex");
   const [signInPage, setSignInPage] = useState<string | undefined>(undefined);
   // A sign-in main cancelled for a newer one ends after that one starts, and leaves it shown.
   const [turns] = useState(signInTurns);
@@ -209,32 +212,42 @@ function useSignIn(show: ShowCodex, notify: Notify) {
       }),
     [turns, notify],
   );
-  const begin = useCallback(
-    (account: string | null, call: SignInCall) => {
-      const key = account ?? "codex";
-      const turn = turns.begin(key);
-      setSigningIn(key);
+  useEffect(() => {
+    if (active === undefined || signingIn === undefined) return undefined;
+    const turn = turns.begin(signingIn);
+    const finish = async () => {
+      const { view, notice } = await active.answer;
+      if (!turn.end()) return;
+      if (view !== undefined) show(active.account, view);
+      notify(signingIn, notice);
+      setActive(undefined);
       setSignInPage(undefined);
-      void signIn(account, call, show, notify).finally(() => {
-        if (!turn.end()) return;
-        setSigningIn(undefined);
-        setSignInPage(undefined);
+    };
+    void finish();
+    return () => {
+      turn.end();
+    };
+  }, [active, signingIn, turns, show, notify]);
+  const begin = useCallback(
+    (account: string | null, method: "chatgpt" | "apiKey", asked: Promise<CodexSignInResult>) => {
+      const next = { account, answer: signIn(account, method, asked) };
+      pending = next;
+      void next.answer.finally(() => {
+        if (pending === next) pending = undefined;
       });
+      setActive(next);
+      setSignInPage(undefined);
+      notify(account ?? "codex", method === "apiKey" ? "signingInKeyHint" : "signingInHint");
     },
-    [turns, show, notify],
+    [notify],
   );
   const onSignIn = useCallback(
-    (account: string | null) =>
-      begin(account, { ask: () => window.applycalm.signInCodex(account), method: "chatgpt" }),
+    (account: string | null) => begin(account, "chatgpt", window.applycalm.signInCodex(account)),
     [begin],
   );
-  // The key goes to main with the call, and the page keeps none of it.
   const onSignInKey = useCallback(
     (account: string | null, apiKey: string) =>
-      begin(account, {
-        ask: () => window.applycalm.signInCodexKey(account, apiKey),
-        method: "apiKey",
-      }),
+      begin(account, "apiKey", window.applycalm.signInCodexKey(account, apiKey)),
     [begin],
   );
   const links = useSignInLink(turns, notify, setSignInPage);

@@ -100,6 +100,7 @@ function serveCodexSignIn(
         method: apiKey === undefined ? "chatgpt" : "apiKey",
         env: () => envOf(services, account),
         changed: () => homeChangedOverview(codexConfig(services)),
+        clearPage: () => offer(undefined),
         signIn: (env) => {
           const openBrowser = (link: string) =>
             openSignInPage(link, {

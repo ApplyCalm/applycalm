@@ -51,6 +51,7 @@
         "codexReadyChatGpt": "مسجّل الدخول بحساب ChatGPT.",
         "codexReadyApiKey": "مسجّل الدخول بمفتاح API.",
         "codexKeyModelsFailed": "مفتاح API قيد الاستخدام. تعذّر تحميل النماذج.",
+        "codexChatModelsFailed": "مسجّل الدخول بحساب ChatGPT. تعذّر تحميل النماذج.",
         "codexReady": "مسجّل الدخول.",
         "codexSignedOut": "غير مسجّل الدخول. سجّل الدخول لتقديم الطلبات باستخدام Codex.",
         "codexError": "وُجد، لكنه لم يستجب لفحص الاتصال.",

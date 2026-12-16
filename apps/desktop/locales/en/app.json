@@ -51,6 +51,7 @@
         "codexReadyChatGpt": "Signed in with a ChatGPT account.",
         "codexReadyApiKey": "Signed in with an API key.",
         "codexKeyModelsFailed": "API key in use. Couldn’t load models.",
+        "codexChatModelsFailed": "Signed in with ChatGPT. Couldn’t load models.",
         "codexReady": "Signed in.",
         "codexSignedOut": "Not signed in. Sign in to run applications with Codex.",
         "codexError": "Found, but it did not answer the connection check.",

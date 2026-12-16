@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
-import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  openScreen,
+  setPageSize,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -173,7 +183,138 @@ void test(
         await status.getByText(say("settings.providers.state.codexReadyApiKey")).count(),
         1,
       );
+      await page.locator(`a[href$="settings/codex/${id}"]`).click();
+      await shown(status.getByText(say("settings.providers.state.codexReadyApiKey")));
+      assert.equal(await status.getByText(say("settings.providers.keyUnconfirmed")).count(), 1);
     } finally {
+      await app.close();
+    }
+  },
+);
+
+const work = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+async function workPage(name: string, language: "en" | "ar") {
+  const home = realpathSync(freshFolder(`${name}-home`));
+  chmodSync(home, 0o700);
+  const app = await startApp(freshFolder(name), {
+    language,
+    appearance: "light",
+    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexAccounts: [{ id: work, name: "Work", home }],
+  });
+  const status = app.page.locator("[data-part=provider-detail] [data-part=status]");
+  return { home, app, status, say: messagesOf(language) };
+}
+
+async function beginKey(page: Page, status: Locator, say: Say) {
+  await status.locator("[data-part=codex-sign-in-method]").click();
+  await page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
+  await status.getByRole("button", { name: say("settings.providers.changeAccount") }).click();
+  const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
+  await field.fill("made-up-key-0001");
+  await field.press("Enter");
+  await shown(status.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a confirmed ChatGPT account survives a model lookup failure`,
+    LIMIT,
+    async () => {
+      const { home, app, status, say } = await workPage(`chat-models-${language}`, language);
+      try {
+        writeFileSync(join(home, "test-login"), "chatgpt");
+        writeFileSync(join(home, "no-models"), "");
+        await app.page.goto(`applycalm://app/index.html#settings/codex/${work}`);
+        await shown(status.getByText(say("settings.providers.checking")), { state: "hidden" });
+        const overview = await app.page.evaluate(
+          (id) => window.applycalm.getCodexOverview(id),
+          work,
+        );
+        assert.equal(overview.state, "error");
+        assert.equal(overview.accountKind, "chatgpt");
+        assert.equal(overview.signedIn, true);
+        await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
+        await shown(status.getByText(say("settings.providers.state.codexChatModelsFailed")));
+        await status.screenshot({ path: join(shots, `${language}-chat-models.png`) });
+        await status.locator("[data-part=codex-sign-in-method]").click();
+        await app.page
+          .getByRole("option", { name: say("settings.providers.methodApiKey") })
+          .click();
+        await status.getByRole("button", { name: say("settings.providers.changeAccount") }).click();
+        const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
+        await field.fill("made-up-refused-key");
+        await field.press("Enter");
+        await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
+        assert.equal(await status.getByText(say("settings.providers.signInFailed")).count(), 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("a later ChatGPT sign-in removes the old API billing warning", LIMIT, async () => {
+  const { home, app, status, say } = await workPage("key-warning", "en");
+  try {
+    const { page } = app;
+    const marker = join(home, "test-login");
+    writeFileSync(marker, "chatgpt");
+    writeFileSync(join(home, "hold-reply"), "");
+    await page.goto(`applycalm://app/index.html#settings/codex/${work}`);
+    await beginKey(page, status, say);
+    const deadline = Date.now() + STEP_MS;
+    while (
+      (await page.evaluate((id) => window.applycalm.getCodexOverview(id), work)).accountKind !==
+      "apiKey"
+    ) {
+      if (Date.now() > deadline) throw new Error("The stand-in did not save the key");
+    }
+    await status.getByRole("button", { name: say("settings.providers.cancelSignIn") }).click();
+    const warning = status.getByText(say("settings.providers.keyUnconfirmed"));
+    await shown(warning);
+    writeFileSync(marker, "chatgpt");
+    await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+    await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+    assert.equal(await warning.count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "Settings reopened before a key is saved shows the new billing method",
+  LIMIT,
+  async () => {
+    const { home, app, status, say } = await workPage("reopen-key", "en");
+    const wait = join(home, "before-save");
+    try {
+      const { page } = app;
+      writeFileSync(join(home, "test-login"), "chatgpt");
+      writeFileSync(wait, "");
+      await page.goto(`applycalm://app/index.html#settings/codex/${work}`);
+      await beginKey(page, status, say);
+      const deadline = Date.now() + STEP_MS;
+      while (!existsSync(join(home, "saving"))) {
+        if (Date.now() > deadline) throw new Error("The stand-in did not receive Connect");
+        await setImmediate();
+      }
+      await page.getByRole("button", { name: say("settings.close") }).click();
+      await shown(status, { state: "detached" });
+      await page.evaluate((id) => {
+        location.hash = `settings/codex/${id}`;
+      }, work);
+      await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+      unlinkSync(wait);
+      await shown(status.getByText(say("settings.providers.state.codexReadyApiKey")), {
+        timeout: 5000,
+      });
+      assert.equal(
+        await status.getByText(say("settings.providers.state.codexReadyChatGpt")).count(),
+        0,
+      );
+    } finally {
+      if (existsSync(wait)) unlinkSync(wait);
       await app.close();
     }
   },
