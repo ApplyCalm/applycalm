@@ -73,10 +73,14 @@ export const stoppedFor = (had: StoppedBy | undefined, by: StoppedBy): StoppedBy
  * them, and otherwise the app's, for another turn.
  */
 export function turnEnd(exit: Exit.Exit<string, unknown>, by?: StoppedBy): TurnEnd {
-  // The tools ended the turn at a page off the public web, so neither the harness finishing first
-  // nor a call that end cut off failing is why it ended (Question 77). A defect still rises.
-  if (by === "notPublic" && (Exit.isSuccess(exit) || !Cause.hasDies(exit.cause)))
-    return { state: "ended", note: { kind: "ended", reason: "notPublic" } };
+  // The tools ended the turn at a page off the public web, or its posting closed, so neither the
+  // harness finishing first nor a call that end cut off failing is why it ended (Question 77). A
+  // defect still rises.
+  if (
+    (by === "notPublic" || by === "postingClosed") &&
+    (Exit.isSuccess(exit) || !Cause.hasDies(exit.cause))
+  )
+    return { state: "ended", note: { kind: "ended", reason: by } };
   if (Exit.isSuccess(exit)) {
     return exit.value === "completed"
       ? { state: "ended" }

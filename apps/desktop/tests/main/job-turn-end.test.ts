@@ -142,3 +142,20 @@ void test("a turn its tools ended off the public web keeps that reason when it i
   // off-web-ends).
   assert.equal(stoppedFor("notPublic", "postingClosed"), "postingClosed");
 });
+
+// The posting may close while the tools' stop off the public web waits for Codex to exit, so the
+// harness may finish or fail as a call that stop cut off fails (council of off-web-ends).
+void test("a turn stopped as its posting closed ends the run with that note, whatever its harness did after", async () => {
+  const closed = { state: "ended", note: { kind: "ended", reason: "postingClosed" } };
+  const exits = [
+    await ended(Effect.succeed("completed")),
+    await ended(Effect.fail(new CodexTurnFailed({ message: "The tool call was cut off" }))),
+    await ended(Effect.fail(new Error("socket hang up"))),
+  ];
+  assert.deepEqual(
+    exits.map((exit) => turnEnd(exit, "postingClosed")),
+    [closed, closed, closed],
+  );
+  const own = new Error("the app's own mistake");
+  assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own)), "postingClosed"), own);
+});
