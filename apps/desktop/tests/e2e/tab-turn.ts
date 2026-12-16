@@ -3,10 +3,13 @@
 // the person's Take control is still looked up, one lands after the agent handed the tab over, and
 // one lands while the tab is the agent's (Question 77). It writes how each turn was stopped, or
 // "none", and whether the tools ended it, to the file the test names.
+import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
-import { Effect, type Fiber } from "effect";
+import { serveTools } from "@applycalm/harness-bridge/tools/server";
+import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { BrowserWindow } from "electron";
 import { offTheWeb, tookControl } from "../../src/main/job-tools.ts";
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
@@ -15,7 +18,20 @@ import { openWorkspace } from "../../src/main/workspace.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
 
-/** Runs both turns in a tab that never shows, and writes how each was stopped to `result`. */
+/** The server fails as it closes. Only the caller awaiting the stop should see the error. */
+async function failingServer() {
+  const tools = await serveTools(
+    Layer.effectDiscard(Effect.addFinalizer(() => Effect.die(new Error("Failed to close tools")))),
+  );
+  const reply = await fetch(tools.url, {
+    method: "POST",
+    headers: { authorization: tools.authorization },
+  });
+  await reply.arrayBuffer();
+  return tools;
+}
+
+/** Runs the turns in a hidden tab so they never take focus. */
 export async function turnOfTab({ result }: { result: string }): Promise<void> {
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
@@ -51,9 +67,21 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   const keptTab = { run: 3, owner: agentDrives(page, () => undefined) };
   runs.working.set(3, kept);
   runs.driven.set(3, keptTab);
-  ended.push(offTheWeb(runs, 3, ongoing));
+  const over = new AbortController();
+  runs.ends.keep(kept, { over, tools: await failingServer() });
+  const unhandled: unknown[] = [];
+  process.once("unhandledRejection", (reason) => unhandled.push(reason));
+  ended.push(offTheWeb(runs, 3, over.signal));
+  assert.ok(over.signal.aborted);
   const stopped = [taken, handed, kept].map((turn) => runs.stoppedBy.get(turn) ?? "none");
-  await Promise.all([runs.ends.stop(handed), runs.ends.stop(kept)]);
+  await runs.ends.stop(handed);
+  const exit = await Effect.runPromise(Fiber.await(kept));
+  assert.ok(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
+  await assert.rejects(runs.ends.close(kept), /Failed to close tools/);
+  await assert.rejects(runs.ends.stop(kept), /Failed to close tools/);
+  // Let Node report any unhandled rejection to tab-host before the host exits.
+  await setImmediate();
+  assert.deepEqual(unhandled, []);
   handedTab.owner.stop();
   keptTab.owner.stop();
   window.destroy();

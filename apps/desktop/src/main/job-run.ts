@@ -125,11 +125,10 @@ export const onEmployerSite = (application: number) =>
     ({ address, sites }) => address !== undefined && onConfirmedSite(address, sites),
   );
 
-/** A turn that started: its run, its folder, its tool server if it has one, and its fiber. */
+/** The turn keeps its folder and its fiber until cleanup. */
 interface Begun {
   readonly run: number;
   readonly cwd: string;
-  readonly tools: ToolServer | undefined;
   readonly fiber: Fiber.Fiber<string, unknown>;
   /** Ends the turn for its tools, before its end is kept. */
   readonly turnOver: AbortController;
@@ -257,7 +256,7 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
     working.set(scope.application, fiber);
     // The page learns the turn is at work, so it shows Stop.
     changed(scope.application);
-    return { run, cwd, tools, fiber, turnOver, owner, helpers, agent };
+    return { run, cwd, fiber, turnOver, owner, helpers, agent };
   } catch (error) {
     turnOver.abort();
     stopDriving(runs, scope.application, made.owner);
@@ -276,7 +275,7 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
  * of the app's own ends the run, then rises.
  */
 async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolean> {
-  const { run, cwd, tools, fiber, helpers } = begun;
+  const { run, cwd, fiber, helpers } = begun;
   const { workspace, changed } = runs.options;
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
@@ -303,11 +302,14 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     stopDriving(runs, scope.application, begun.owner);
     // A newer turn of the application may have started since, and it stays at work.
     if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
-    await tools?.stop();
-    await helpers?.stop();
-    await workspace(stopChildRuns(run)).catch(() => undefined);
-    await rm(cwd, { recursive: true, force: true });
-    changed(scope.application);
+    try {
+      await runs.ends.close(fiber);
+    } finally {
+      await helpers?.stop();
+      await workspace(stopChildRuns(run)).catch(() => undefined);
+      await rm(cwd, { recursive: true, force: true });
+      changed(scope.application);
+    }
   }
 }
 

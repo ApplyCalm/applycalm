@@ -16,22 +16,46 @@ export interface TurnTools {
 export interface TurnEnds {
   /** Keeps the tools of the turn `fiber` runs, which a stop ends. */
   readonly keep: (fiber: TurnFiber, turn: TurnTools) => void;
+  /** A tool cannot wait for its own server to close. The turn awaits the result in close. */
+  readonly requestStop: (fiber: TurnFiber) => void;
   /** Stops the turn `fiber` runs, and answers once the fiber has ended. */
   readonly stop: (fiber: TurnFiber) => Promise<void>;
+  /** Closes the tools when the turn ends, or awaits the stop already under way. */
+  readonly close: (fiber: TurnFiber) => Promise<void>;
 }
 
 export function turnEnds(): TurnEnds {
   const turns = new WeakMap<TurnFiber, TurnTools>();
+  const stopping = new WeakMap<TurnFiber, Promise<void | { error: unknown }>>();
+  const interrupt = async (fiber: TurnFiber) => {
+    // Codex can take 3 s to exit. Close the tools now so no call lands while it exits.
+    // Interrupt first so a harness calling the tools ends stopped when its connection closes.
+    const turn = turns.get(fiber);
+    turn?.over.abort();
+    await Promise.all([Effect.runPromise(Fiber.interrupt(fiber)), turn?.tools?.stop()]);
+  };
+  const requestStop = (fiber: TurnFiber) => {
+    if (stopping.has(fiber)) return;
+    stopping.set(
+      fiber,
+      interrupt(fiber).catch((error: unknown) => ({ error })),
+    );
+  };
+  const close = async (fiber: TurnFiber) => {
+    const pending = stopping.get(fiber);
+    if (pending === undefined) return turns.get(fiber)?.tools?.stop();
+    const failure = await pending;
+    if (failure !== undefined) throw failure.error;
+  };
   return {
     keep: (fiber, turn) => {
       turns.set(fiber, turn);
     },
-    stop: async (fiber) => {
-      // The fiber ends once Codex has exited, up to 3 s later, and no tool call may land meanwhile.
-      // The interrupt goes first, so a harness that calls the tools itself ends stopped, not failed.
-      const turn = turns.get(fiber);
-      turn?.over.abort();
-      await Promise.all([Effect.runPromise(Fiber.interrupt(fiber)), turn?.tools?.stop()]);
+    requestStop,
+    close,
+    stop: (fiber) => {
+      requestStop(fiber);
+      return close(fiber);
     },
   };
 }
