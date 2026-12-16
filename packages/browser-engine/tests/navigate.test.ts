@@ -58,7 +58,7 @@ const sent = (url: string, defaultPrevented = false) => ({
 });
 /** A send by a redirect, as Chromium's own move to an https address is. */
 const redirected = (url: string) => ({ ...sent(url), redirect: true });
-const dead = (url: string) => ({ url, why: "ERR_NAME_NOT_RESOLVED" });
+const dead = (url: string) => ({ url, why: "ERR_NAME_NOT_RESOLVED", afterLimit: false });
 
 // A host may answer one load and fail the next as its name does not resolve, as one whose lookup
 // changed during the move does, and it answered all the same (council of off-web-ends).
@@ -83,9 +83,24 @@ void test("an address the tab was sent to more often than a load failed there as
     reached: [job],
   });
   // A load that failed another way may have reached the host, as one a proxy answered.
-  assert.deepEqual(addressesOf([sent(job)], [{ url: job, why: "ERR_TIMED_OUT" }]), {
-    failed: [],
-    reached: [job],
+  assert.deepEqual(
+    addressesOf([sent(job)], [{ url: job, why: "ERR_TIMED_OUT", afterLimit: false }]),
+    {
+      failed: [],
+      reached: [job],
+    },
+  );
+});
+
+void test("a failed lookup past the send limit cannot cancel an earlier answer at the same address", () => {
+  const job = "https://jobs.orchard-lane.example/";
+  const later = "https://later.orchard-lane.example/";
+  const late = [job, later].map((url) => ({ ...dead(url), afterLimit: true }));
+  const earlier = [sent(job)];
+  assert.deepEqual(addressesOf(earlier, late), { failed: [job, later], reached: [job] });
+  assert.deepEqual(addressesOf(earlier, [dead(job), ...late]), {
+    failed: [job, later],
+    reached: [],
   });
 });
 
