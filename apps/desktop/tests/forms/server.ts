@@ -199,6 +199,8 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A form's site that moves it on, which Chromium sends again, body and all, to the new address.
   else if (path === "/moves") response.writeHead(307, { location: "/moved-unanswered" }).end();
   else if (path === "/moves-on") response.writeHead(307, { location: "/applications" }).end();
+  // A page that sends the load back to itself until Chromium gives up.
+  else if (path === "/loops") response.writeHead(302, { location: "/loops" }).end();
   // A form's site that moves it on within itself, then to another site where nothing listens.
   else if (path === "/moves-within") response.writeHead(307, { location: "/moves-nowhere" }).end();
   // A form's site that moves it on to localhost, another site, which takes it.
