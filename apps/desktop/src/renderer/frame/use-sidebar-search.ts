@@ -1,61 +1,76 @@
-// The sidebar's search over every application, as T3 Code's sidebar search (Question 117). It
-// lives above the pages, so the words stay while a result opens another page.
-import { useEffect, useState } from "react";
+// The query stays above the pages so opening a result keeps the search (Question 117).
+import { useEffect, useRef, useState } from "react";
 import type { ListedApplication } from "../../shared/applications.ts";
-import { useApplicationSearch } from "../applications/search.ts";
+import { runSearch } from "../applications/search.ts";
 import { latestReads } from "../latest.ts";
 
-/** What the frame's sidebar searches with, and what it found. */
+type Rows = readonly ListedApplication[];
+const MINUTE = 60_000;
+
 export interface FrameSearch {
   readonly query: string;
   readonly onQuery: (query: string) => void;
-  /**
-   * Every application the words match, the one changed last first, and when they were read, which
-   * each row's last change counts from. Undefined while the search runs.
-   */
-  readonly found: { readonly rows: readonly ListedApplication[]; readonly now: Date } | undefined;
+  /** The newest change first. Undefined while the search runs or after a failure. */
+  readonly found: { readonly rows: Rows; readonly now: Date } | undefined;
   readonly failed: boolean;
 }
 
-type Listed =
-  | { readonly rows: readonly ListedApplication[]; readonly now: Date }
-  | { readonly failed: true };
+type Result =
+  | { readonly query: string; readonly all: Rows; readonly rows: Rows; readonly now: Date }
+  | { readonly query: string; readonly failed: true };
 
-async function readListed(): Promise<Listed> {
+// Publish the list and the matching ids together, so a job change never pairs two different reads.
+async function find(query: string, cached: Rows | undefined): Promise<Result> {
   try {
-    return { rows: await window.applycalm.listApplications(), now: new Date() };
+    const [all, match] = await Promise.all([
+      cached ?? window.applycalm.listApplications(),
+      runSearch(query),
+    ]);
+    if ("failed" in match) return match;
+    return { query, all, rows: all.filter((row) => match.ids.has(row.id)), now: new Date() };
   } catch (error) {
     console.error(error);
-    return { failed: true };
+    return { query, failed: true };
   }
-}
-
-/** Every application while the search holds words, read again whenever one changes. */
-function useListed(searching: boolean): Listed | undefined {
-  const [listed, setListed] = useState<Listed | undefined>(undefined);
-  useEffect(() => {
-    if (!searching) return undefined;
-    const reads = latestReads(setListed);
-    const read = () => void reads.read(readListed);
-    read();
-    const stop = window.applycalm.onJobChanged(read);
-    return () => {
-      reads.stop();
-      stop();
-      setListed(undefined);
-    };
-  }, [searching]);
-  return listed;
 }
 
 export function useSidebarSearch(): FrameSearch {
   const [query, setQuery] = useState("");
-  const { matchedIds, searchFailed } = useApplicationSearch(query);
-  const listed = useListed(query.trim() !== "");
-  const failed = searchFailed || (listed !== undefined && "failed" in listed);
-  const found =
-    listed === undefined || "failed" in listed || matchedIds === undefined
-      ? undefined
-      : { rows: listed.rows.filter((row) => matchedIds.has(row.id)), now: listed.now };
-  return { query, onQuery: setQuery, found, failed };
+  const [result, setResult] = useState<Result>();
+  const cached = useRef<Rows | undefined>(undefined);
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (trimmed === "") {
+      cached.current = undefined;
+      return undefined;
+    }
+    const reads = latestReads<Result>((next) => {
+      cached.current = "all" in next ? next.all : undefined;
+      setResult(next);
+    });
+    const run = () => void reads.read(() => find(trimmed, cached.current));
+    run();
+    const stop = window.applycalm.onJobChanged(() => {
+      cached.current = undefined;
+      run();
+    });
+    return () => {
+      reads.stop();
+      stop();
+      setResult(undefined);
+    };
+  }, [trimmed]);
+  const current = result?.query === trimmed ? result : undefined;
+  const found = current !== undefined && "rows" in current ? current : undefined;
+  const ticking = found !== undefined && found.rows.length > 0;
+  useEffect(() => {
+    if (!ticking) return undefined;
+    const timer = setInterval(() => {
+      setResult((last) =>
+        last !== undefined && "rows" in last ? { ...last, now: new Date() } : last,
+      );
+    }, MINUTE);
+    return () => clearInterval(timer);
+  }, [ticking]);
+  return { query, onQuery: setQuery, found, failed: current !== undefined && "failed" in current };
 }

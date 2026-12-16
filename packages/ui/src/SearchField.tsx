@@ -15,6 +15,7 @@ interface SearchFieldProps {
   /** Called with the text after each change. */
   readonly onChange: (value: string) => void;
   readonly size?: keyof typeof SIZES;
+  readonly maxLength?: number;
   /** The name of a button at the field's end that empties it once it holds text, as T3 Code's. */
   readonly clearName?: string | undefined;
 }
@@ -26,16 +27,25 @@ interface SearchFieldProps {
 export function SearchField(props: SearchFieldProps) {
   const { label, placeholder, value, onChange, size = "usual", clearName } = props;
   const input = useRef<HTMLInputElement>(null);
-  function key(event: KeyboardEvent<HTMLInputElement>): void {
+  function clear(): void {
+    onChange("");
+    input.current?.focus();
+  }
+  function key(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
     // An Escape that ends an Arabic or other input method's word leaves the search as it is.
-    if (event.key !== "Escape" || event.nativeEvent.isComposing || value === "") return;
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      event.stopPropagation();
+      return;
+    }
+    if (value === "") return;
     // The Escape empties the search alone, so a sidebar shown over the panes stays.
     event.preventDefault();
     event.stopPropagation();
-    onChange("");
+    clear();
   }
   return (
-    <div className="relative flex max-w-sm items-center">
+    <div className={`relative flex items-center ${size === "small" ? "w-full" : "max-w-sm"}`}>
       <Icon icon={Search} className="pointer-events-none absolute start-3 text-ink-muted" />
       {/* Its text may run against the page's direction, so both ends keep the icon's room. */}
       <input
@@ -45,6 +55,7 @@ export function SearchField(props: SearchFieldProps) {
         dir="auto"
         aria-label={label}
         placeholder={placeholder}
+        maxLength={props.maxLength}
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         onKeyDown={key}
@@ -56,10 +67,8 @@ export function SearchField(props: SearchFieldProps) {
           name={clearName}
           size="small"
           className="absolute end-2"
-          onClick={() => {
-            onChange("");
-            input.current?.focus();
-          }}
+          onClick={clear}
+          onKeyDown={key}
         />
       )}
     </div>

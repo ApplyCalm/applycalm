@@ -21,6 +21,7 @@ export interface SidebarSearch {
   /** The name of the button that empties the field. */
   readonly clear: string;
   readonly query: string;
+  readonly maxLength: number;
   readonly onQuery: (query: string) => void;
   readonly results: {
     /** The list's name, read aloud. */
@@ -46,6 +47,7 @@ export function SidebarSearchField({ search }: { readonly search: SidebarSearch 
         label={search.label}
         placeholder={search.placeholder}
         value={search.query}
+        maxLength={search.maxLength}
         onChange={search.onQuery}
         size="small"
         clearName={search.clear}

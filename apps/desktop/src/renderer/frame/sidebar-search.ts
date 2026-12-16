@@ -1,6 +1,7 @@
 // The sidebar's search in the person's words, from the frame's data (Question 117).
 import type { SidebarSearch } from "@applycalm/ui";
 import { useTranslation } from "react-i18next";
+import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
 import { hrefOf, listedOf, settled } from "../applications/live-record.ts";
 import { sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -30,6 +31,7 @@ export function useSidebarSearchWords(): SidebarSearch | undefined {
     placeholder: t("frame.search"),
     clear: t("frame.clearSearch"),
     query: search.query,
+    maxLength: SEARCH_QUERY_MAX,
     onQuery: search.onQuery,
     results: {
       name: t("frame.searchResults"),

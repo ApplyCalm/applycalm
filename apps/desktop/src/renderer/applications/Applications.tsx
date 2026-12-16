@@ -1,6 +1,7 @@
 import { Building2, Clock, LayoutList, type LucideIcon, Mail, Pin, Plus } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -392,6 +393,7 @@ function ApplicationsBody(props: ApplicationsProps) {
               label={t("applications.searchLabel")}
               placeholder={t("applications.searchPlaceholder")}
               value={controls.query}
+              maxLength={SEARCH_QUERY_MAX}
               onChange={controls.onQuery}
             />
           )}

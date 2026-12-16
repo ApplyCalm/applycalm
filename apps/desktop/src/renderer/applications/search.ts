@@ -8,7 +8,7 @@ type SearchState =
   | { readonly query: string; readonly ids: ReadonlySet<string> }
   | { readonly query: string; readonly failed: true };
 
-async function runSearch(trimmed: string): Promise<SearchState> {
+export async function runSearch(trimmed: string): Promise<SearchState> {
   try {
     const ids = await window.applycalm.searchApplications(trimmed.slice(0, SEARCH_QUERY_MAX));
     return { query: trimmed, ids: new Set(ids) };
@@ -34,6 +34,7 @@ export function useApplicationSearch(query: string): {
     return () => {
       reads.stop();
       stop();
+      setResult(undefined);
     };
   }, [trimmed]);
   if (trimmed === "" || result === undefined || result.query !== trimmed) {

@@ -261,6 +261,45 @@ void test("a search that fails says so in the sidebar", LIMIT, async () => {
       { words: say("applications.searchFailed") },
       { timeout: STEP_MS },
     );
+    await field.press("Escape");
+    await shown(workingOn(docked(page)).locator("li").first());
+    renameSync(join(folder, "workspace-moved"), join(folder, "workspace"));
+    // Pasting the same words must not briefly bring back the old failure.
+    const alerts = await docked(page).evaluateHandle((sidebar) => {
+      const seen: string[] = [];
+      const observer = new MutationObserver(() => {
+        if (sidebar.querySelector("[role=alert]")) seen.push("alert");
+      });
+      observer.observe(sidebar, { childList: true, subtree: true });
+      return { seen, observer };
+    });
+    await field.fill("orchard");
+    await shown(resultsOf(docked(page), say).locator("li").nth(3));
+    assert.deepEqual(
+      await alerts.evaluate(({ seen, observer }) => {
+        observer.disconnect();
+        return seen;
+      }),
+      [],
+    );
+    await alerts.dispose();
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a visible result ages while the search stays open", LIMIT, async () => {
+  const folder = freshFolder("sidebar-search-age");
+  await seed(folder);
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const say = messagesOf("en");
+  try {
+    const sidebar = docked(app.page);
+    await fieldOf(sidebar, say).fill("garden");
+    const result = resultsOf(sidebar, say).getByRole("link", { name: /Garden Planner/ });
+    await shown(result.getByText("0m", { exact: true }));
+    await shown(result.getByText("1m", { exact: true }), { timeout: 85_000 });
+    assert.equal(await fieldOf(sidebar, say).inputValue(), "garden");
   } finally {
     await app.close();
   }

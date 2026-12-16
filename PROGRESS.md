@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-Question 117. All 68 Electron tests in ten suites passed. I reviewed eight pictures. Next, the council and CI for sidebar search.
+PR 245, Question 117. All 77 Electron tests passed. Next, CI. The 96 rows in Next 138 come before Next 130 (Question 64).
 
 ## Next
 
@@ -262,6 +262,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107, 117 and 119 are ans
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-17 Question 117. Sidebar search recovers on the next edit, keeps results together, updates times and handles Escape while typing.
 
 - 2026-12-16 Question 117. Search all applications in the sidebar. Settled and closed results appear in grey. The Applications page keeps its own filter.
 
