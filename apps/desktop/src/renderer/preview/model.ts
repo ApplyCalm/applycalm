@@ -237,8 +237,8 @@ export type FeedItem =
  * needs. "codexError": Codex ended the turn with an error and said why. "noCv": the
  * person has no CV, so no turn could propose one. "tookControl": the person took the browser from
  * the agent while it filled the form. "otherApplication": the person set the agent to work on
- * another application, as one is worked on at a time. "notPublic": the tab came to a page off the
- * public web, or one ApplyCalm could not place, so the tools ended the turn. "noPage": the search for a job named in
+ * another application, as one is worked on at a time. "notPublic": the tools ended the turn at a page
+ * off the public web, or on a site ApplyCalm could not check. "noPage": the search for a job named in
  * words ended with no page a result listed. "noResults": its searches listed no page at all.
  */
 export type RunEnd =
