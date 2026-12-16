@@ -646,6 +646,10 @@ A locked turn takes its model from the catalog that ships inside Codex. A person
 
 Answer, on 2026-12-16: Stop and say why. The turn stops with words that say the locked turn needs a model from Codex's own list, and point to Settings to pick one. Nothing is sent to a model the person did not choose.
 
+The council on PR 236 found two gaps in those words. An application with its own pick in the Agent menu ignores the model picked in Settings, and a Codex that lists none of its own models leaves nothing to pick in either place, as Settings then hides its model row and the menu lists no model. What should the stop words say? (Question 107)
+
+Answer, on 2026-12-16: Both places, and the empty case. "Pick a model from Codex's list in the Agent menu by the message box, or in Settings for applications with no pick of their own, then press Try again. When neither lists a model, this Codex offers none that locked mode can run, so the agent cannot work here."
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.

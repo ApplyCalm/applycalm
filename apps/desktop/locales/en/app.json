@@ -185,7 +185,7 @@
     "advanced": {
       "title": "Advanced",
       "offNote": "ApplyCalm runs Codex in locked mode by default so job pages cannot reach your files, shell, or other tools.",
-      "onNote": "Codex runs with your own setup (tools, skills, MCP servers, and prompt). Every thread started this way shows an Own setup badge.",
+      "onNote": "Once you confirm an employer's site, the turns after it run Codex with your own setup (tools, skills, MCP servers, and prompt), and their thread shows an Own setup badge. A search, a run's first turn, and an application on a job board or by email stay locked.",
       "turnOn": "Run this AI with my own setup",
       "turnOff": "Return to locked mode",
       "warning": "If you turn this on, a hidden instruction on a job page could reach your files, shell, or other tools outside ApplyCalm's browser, and your CV or profile data could reach your configured tools, MCP servers, or notify scripts.",
@@ -801,7 +801,7 @@
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Try again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
       "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and pick it for this application, then press Try again.",
-      "modelNotListed": "The agent works in locked mode here, which needs a model from Codex's own list, and this application's Codex is set to a model that is not on it. Pick a model in the Agent menu by the message box, then press Try again. A model picked in Settings counts only for an application with no pick of its own in that menu.",
+      "modelNotListed": "The agent works in locked mode here, which needs a model from Codex's own list, and this application's Codex is set to a model that is not on it. Pick a model from Codex's list in the Agent menu by the message box, or in Settings for applications with no pick of their own, then press Try again. When neither lists a model, this Codex offers none that locked mode can run, so the agent cannot work here.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "codexError": "Codex stopped with an error. What the agent saved is kept. Press Try again to go on.",
       "codexSaid": "Codex said",
