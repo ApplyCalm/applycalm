@@ -223,6 +223,26 @@ void test("a provider mark cannot animate its fill", () => {
   }
 });
 
+void test("a wrapped component in the provider file still needs a mark name", () => {
+  for (const wrap of ["memo", "React.memo", "forwardRef"]) {
+    const draw = `${wrap}(() => <svg fill="currentColor" />)`;
+    assert.deepEqual(messagesOf(markFile(`export const CloseIcon = ${draw};`)), [
+      "Line 1 draws an icon by hand: CloseIcon",
+    ]);
+    assert.deepEqual(messagesOf(markFile(`export const CodexMark = ${draw};`)), []);
+  }
+});
+
+void test("the provider path must be fixed in the mark file", () => {
+  for (const data of ["d={path}", "d={props.path}", "{...props}"]) {
+    const text = `export function CodexMark(props) {
+      return <svg fill="currentColor"><path ${data} /></svg>;
+    }`;
+    assert.ok(messagesOf(markFile(text)).length > 0, data);
+  }
+  assert.deepEqual(messagesOf(markFile('<svg fill="currentColor"><path d="M0 0h24" /></svg>')), []);
+});
+
 void test("the project's own icon part, imported by its path, passes", () => {
   const code = 'import { Icon } from "./Icon.tsx";\nimport { Icon as Glyph } from "../Icon.tsx";';
   assert.deepEqual(messagesOf(screen(code)), []);

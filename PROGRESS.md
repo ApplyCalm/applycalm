@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 242. The button names Codex in both languages. Check wrapped icons and path data. Next 223 (71).
+PR 242. Repeat the council on the updated check. Next 223 (71).
 
 ## Next
 
@@ -262,6 +262,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-16 Next 222. Check wrapped components and path data in the provider mark.
 
 - 2026-12-16 Next 222. The picker names Codex for screen readers even with the mark hidden.
 

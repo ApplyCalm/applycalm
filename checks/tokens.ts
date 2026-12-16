@@ -17,9 +17,11 @@ const computedPaint =
 const unnamedExport = /\bexport\b(?!\s+(?:function|const)\s+[A-Z]\w*\b)/g;
 const elsewhere =
   /<(?:image|use|foreignObject|feImage|a|pattern|mask|style|animate|set)\b|\burl\s*\(/gi;
+// A caller must not be able to replace the drawing with a path or a spread of props.
+const dynamicPath = /<path\b[^<>]*(?:\sd\s*=\s*\{|\{\s*\.\.\.)/g;
 // A constant like VIEW_BOX can hold the dimensions of a mark.
 const component =
-  /\b(?:function\s+|const\s+)([A-Z]\w*)\b(?=\s*(?:\(|(?::[^=;]+)?=\s*(?:function\b|\([^)]*\)\s*(?::[^=;]+)?=>|\w+\s*=>)))/g;
+  /\b(?:function\s+|const\s+)([A-Z]\w*)\b(?=\s*(?:\(|(?::[^=;]+)?=\s*(?:function\b|(?:React\.)?(?:memo|forwardRef)\b|\([^)]*\)\s*(?::[^=;]+)?=>|\w+\s*=>)))/g;
 const paintClass =
   /\b(?:fill|stroke|text)-(?!current\b|none\b)(?:[\w-]+|\[[^\]\s]+\]|\([^)\s]+\))/g;
 
@@ -147,6 +149,7 @@ function markFaults(code: string): Found[] {
     // A literal colour inside brackets already has a finding at its own offset.
     ...found(code, paintClass, "colour", 0).filter((item) => item.text.search(colour) < 0),
     ...found(code, elsewhere, "drawn", 0),
+    ...found(code, dynamicPath, "drawn", 0),
     ...others,
   ];
 }
