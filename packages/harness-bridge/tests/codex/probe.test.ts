@@ -84,6 +84,20 @@ void test("an unreadable model page gives the turn a retryable Codex failure", a
   assert.ok(Result.isFailure(result) && result.failure instanceof CodexGone, String(result));
 });
 
+void test("a model list that keeps giving new cursors stops after 100 pages", async () => {
+  const session = readSession("probe-default-model").slice(0, 8);
+  for (let page = 0; page < 100; page += 1) {
+    const id = page + 3;
+    const params = page === 0 ? {} : { cursor: String(page) };
+    const result = { data: [], nextCursor: String(page + 1) };
+    session.push({ from: "applycalm", message: { id, method: "model/list", params } });
+    session.push({ from: "codex", message: { id, result } });
+  }
+  const failure = await onSession(session, (client) => Effect.flip(probeCodex(client, HOME)));
+  assert.ok(failure instanceof CodexGone);
+  assert.match(failure.message, /model\/list exceeded 100 pages/);
+});
+
 void test("the Agent menu offers a picture model on a later page once, without hidden models", async () => {
   const first = [{ model: "words", isDefault: true, inputModalities: ["text"] }];
   const data = [
@@ -366,17 +380,7 @@ const withConfig = (config: Record<string, unknown>) =>
   });
 
 const inspectWith = (config: Record<string, unknown>) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const replay = yield* replaySession(withConfig(config));
-        const client = yield* makeCodexClient(replay.transport);
-        const inspection = yield* inspectCodex(client, HOME);
-        yield* replay.finished;
-        return inspection;
-      }),
-    ),
-  );
+  onSession(withConfig(config), (client) => inspectCodex(client, HOME));
 
 void test("inspectCodex reads the effort and speed the person's Codex config names", async () => {
   const named = await inspectWith({ model_reasoning_effort: "high", service_tier: "fast" });

@@ -86,6 +86,8 @@ export interface CodexInspection {
 }
 
 type ListedModel = (typeof ModelList.Type)["data"][number];
+// A server can keep sending fresh cursors without ever reaching the requested model.
+const MAX_MODEL_PAGES = 100;
 
 // The picker needs every page. A turn can stop as soon as it finds its model.
 const readModels = (client: CodexClient, named?: string | null) =>
@@ -94,7 +96,7 @@ const readModels = (client: CodexClient, named?: string | null) =>
     const models: ListedModel[] = [];
     const seen = new Set<string>();
     let params: { includeHidden?: boolean; cursor?: string } = options;
-    for (;;) {
+    while (seen.size < MAX_MODEL_PAGES) {
       const listed = yield* client
         .request("model/list", params, ModelList)
         .pipe(
@@ -116,6 +118,7 @@ const readModels = (client: CodexClient, named?: string | null) =>
       seen.add(cursor);
       params = { ...options, cursor };
     }
+    return yield* new CodexGone({ message: `model/list exceeded ${MAX_MODEL_PAGES} pages` });
   });
 
 // Own setup uses the account's list. A locked turn checks the bundled catalog it runs with.
