@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
-import { agentEdge, drag, middle, out, wide } from "./frame-steps.ts";
+import { agent, agentEdge, drag, middle, out, wide, widthOf } from "./frame-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -28,13 +28,20 @@ const markFacts = () => {
   if (button == null || mark == null || name == null) throw new Error("The picker has no mark");
   const box = mark.getBoundingClientRect();
   const words = name.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(name);
+  const paths = [...mark.querySelectorAll("path")];
   const rtl = getComputedStyle(button).direction === "rtl";
   return {
     before: rtl ? box.left >= words.right : box.right <= words.left,
     readOut: mark.getAttribute("aria-hidden") !== "true",
     size: [box.width, box.height],
-    inkOfButton: getComputedStyle(mark).fill === getComputedStyle(button).color,
-    nameCut: name.scrollWidth > name.clientWidth,
+    inkOfButton:
+      getComputedStyle(mark).fill === getComputedStyle(button).color &&
+      paths.length > 0 &&
+      paths.every((path) => getComputedStyle(path).fill === getComputedStyle(button).color),
+    nameCut:
+      name.scrollWidth > name.clientWidth || range.getBoundingClientRect().width > words.width,
   };
 };
 
@@ -84,6 +91,21 @@ const roomFacts = () => {
   };
 };
 
+// The pane can leave less than a pixel too little space even when rounded widths agree.
+async function checkFractionalFit(page: Page) {
+  const button = page.locator("[data-part=agent-picker]");
+  await button.evaluate((picker) => {
+    const room = picker.parentElement;
+    if (room === null) throw new Error("Missing space for the picker");
+    room.style.maxWidth = `${picker.getBoundingClientRect().width - 0.125}px`;
+  });
+  await shown(button.locator("[data-provider-mark]"), { state: "hidden" });
+  assert.deepEqual(await page.evaluate(roomFacts), { markShown: false, nameCut: false, spills: 0 });
+  await button.evaluate((picker) => picker.parentElement?.style.removeProperty("max-width"));
+  await shown(button.locator("[data-provider-mark]"));
+  assert.deepEqual(await page.evaluate(markFacts), WANTED);
+}
+
 async function chooseEffort(page: Page, level: string) {
   const button = page.locator("[data-part=agent-picker]");
   const popup = page.locator("[data-part=agent-popup]");
@@ -109,13 +131,18 @@ for (const language of ["en", "ar"] as const)
       const say = messagesOf(language);
       try {
         await openScreen(app.page, "workspace/kestrel/agent");
-        await setPageSize(app.page, { width: 960, height: 640 });
+        await setPageSize(app.page, { width: 1280, height: 800 });
         const button = app.page.locator("[data-part=agent-picker]");
         await shown(button);
         assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
         const high = say("settings.providers.effort.xhigh");
         await chooseEffort(app.page, high);
+        assert.equal(await widthOf(agent(app.page)), 400);
+        assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
         await drag(app.page, await middle(agentEdge(app.page)), out(language, -200));
+        await wide(app.page, "agent", 360);
+        await shown(button.locator("[data-provider-mark]"), { state: "hidden" });
+        await setPageSize(app.page, { width: 960, height: 640 });
         await wide(app.page, "agent", 360);
         assert.deepEqual(await app.page.evaluate(roomFacts), {
           markShown: false,
@@ -127,6 +154,7 @@ for (const language of ["en", "ar"] as const)
         await chooseEffort(app.page, say("settings.providers.effort.low"));
         await shown(button.locator("[data-provider-mark]"));
         assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
+        await checkFractionalFit(app.page);
         await chooseEffort(app.page, high);
         await shown(button.locator("[data-provider-mark]"), { state: "hidden" });
         await drag(app.page, await middle(agentEdge(app.page)), out(language, 200));

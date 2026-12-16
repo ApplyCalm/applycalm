@@ -1,10 +1,14 @@
 // Like T3 Code's ProviderModelPicker, hide the mark before shortening the account name.
 import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
 
-const cut = (part: Element | null) =>
-  part === null ? 0 : Math.max(0, part.scrollWidth - part.clientWidth);
+// scrollWidth and clientWidth round away a fraction of a pixel that can cost the last letter.
+function clipped(name: Element): boolean {
+  const text = document.createRange();
+  text.selectNodeContents(name);
+  return text.getBoundingClientRect().width > name.getBoundingClientRect().width;
+}
 
-// Add back the space taken by clipped text and the hidden mark so the two layouts agree.
+// When the mark is hidden, include its width and gap before deciding it can come back.
 function markFits(button: HTMLElement, room: HTMLElement, markWidth: { current: number }) {
   const mark = button.querySelector("[data-provider-mark]");
   const name = button.querySelector("bdi");
@@ -14,12 +18,10 @@ function markFits(button: HTMLElement, room: HTMLElement, markWidth: { current: 
     const gap = Number.parseFloat(getComputedStyle(button).columnGap) || 0;
     markWidth.current = mark.getBoundingClientRect().width + gap;
   }
-  const natural =
-    button.getBoundingClientRect().width +
-    cut(name) +
-    cut(name.parentElement) +
-    (shown ? 0 : markWidth.current);
-  return natural <= room.getBoundingClientRect().width;
+  const words = name.parentElement;
+  if (clipped(name) || (words !== null && words.scrollWidth > words.clientWidth)) return false;
+  const needed = button.getBoundingClientRect().width + (shown ? 0 : markWidth.current);
+  return needed <= room.getBoundingClientRect().width;
 }
 
 export function useMarkFits(trigger: RefObject<HTMLElement | null>): boolean {
