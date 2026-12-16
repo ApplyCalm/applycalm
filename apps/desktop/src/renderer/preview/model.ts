@@ -255,6 +255,8 @@ export type RunEnd =
   | "tookControl"
   | "otherApplication"
   | "notPublic"
+  | "notPublicQuestion"
+  | "notPublicSaved"
   | "noPage"
   | "noResults";
 

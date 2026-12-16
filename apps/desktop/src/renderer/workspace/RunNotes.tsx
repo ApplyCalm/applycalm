@@ -30,6 +30,8 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     tookControl: t("run.ended.tookControl"),
     otherApplication: t("run.ended.otherApplication"),
     notPublic: t("run.ended.notPublic"),
+    notPublicQuestion: t("run.ended.notPublicQuestion"),
+    notPublicSaved: t("run.ended.notPublicSaved"),
     noPage: t("run.ended.noPage"),
     noResults: t("run.ended.noResults"),
   };
@@ -53,8 +55,8 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
           <ContentText className="wrap-anywhere whitespace-pre-wrap">{item.said}</ContentText>
         </div>
       )}
-      {/* The person who took control goes on with Hand back, beside the driving mark. */}
-      {item.reason === "tookControl" ? null : (
+      {/* Hand back and the question card each resume work themselves. A closed posting stays closed. */}
+      {["tookControl", "notPublicQuestion", "notPublicSaved"].includes(item.reason) ? null : (
         <Button icon={RotateCcw} onClick={actions?.tryAgain}>
           {t("run.tryAgain")}
         </Button>

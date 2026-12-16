@@ -3,7 +3,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { lookupRefusal, readRefusal, refusalAt } from "../src/snapshot.ts";
+import { checkedPage, lookupRefusal, readRefusal, readWithin, refusalAt } from "../src/snapshot.ts";
+
+const changed = () => true;
+const same = () => false;
+
+void test("a changed frame cannot erase a refusal on the same site", async () => {
+  const time = { over: false, checking: false };
+  const refusal = lookupRefusal([], Promise.resolve("ERR_NAME_NOT_RESOLVED"), same);
+  assert.equal(await checkedPage(refusal, time, changed, same), "not_public");
+  assert.equal(await checkedPage(refusal, time, changed, changed), "retry");
+  assert.equal(await checkedPage(Promise.resolve(undefined), time, changed, same), "retry");
+  assert.equal(await checkedPage(Promise.resolve("host_not_found"), time, changed, same), "retry");
+});
+
+void test("a read that expires during DNS refuses the unchecked page even if DNS answers during cleanup", async () => {
+  const pending = Promise.withResolvers<string>();
+  const lookup = lookupRefusal([], pending.promise, same);
+  const result = await readWithin(
+    1,
+    async (time) => {
+      await checkedPage(lookup, time, same, same);
+      return undefined;
+    },
+    async () => {
+      pending.resolve("ERR_NAME_NOT_RESOLVED");
+      await lookup;
+    },
+  );
+  assert.deepEqual(result, { refused: "not_public" });
+});
 
 void test("a tab with no page from a site has nothing to read", () => {
   for (const address of ["", "about:blank", "data:text/html,<p>hi"])

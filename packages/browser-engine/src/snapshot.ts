@@ -26,8 +26,8 @@ export type SnapshotResult =
    * `page_changed`: a frame moved or went while the page was read, so nothing of it is given.
    * `read_timed_out`: the page gave no read within the reader's limit, as one still loading does.
    * `persons_tab`: the tab is the person's, so the agent reads it no more (ARCHITECTURE §4.3).
-   * `not_public`: the page or a frame of it is on this computer or the person's own network,
-   * off the public web (§4.4), so nothing of it is given.
+   * `not_public`: the page or a frame is off the public web, or the reader could not check
+   * its host before the deadline (§4.4).
    * `host_not_found`: Chromium still shows its error page because the host name did not resolve
    * when the tab tried to load it, even if a later lookup succeeds (Question 77).
    */
@@ -259,13 +259,14 @@ const framesOf = (tab: Page) =>
  * and how that load failed.
  */
 interface Watching {
+  readonly time: ReadTime;
   readonly resolve: Resolve;
   readonly commits: () => number;
   readonly address: () => string;
   readonly failure: () => string | undefined;
 }
 
-const watchingOf = (page: WebContents, frames: FrameWatch): Watching => ({
+const watchingOf = (page: WebContents, frames: FrameWatch) => ({
   resolve: resolverOf(page.session),
   commits: frames.commits,
   address: () => page.getURL(),
@@ -301,15 +302,17 @@ async function readOnce(
   const at = watching.address();
   // A frame may leave and come back while the page is read, which its address alone hides. A load
   // that fails again shows Chromium's page as before, and only the tab's address tells it moved.
-  const changed = () =>
-    framesOf(tab) !== frames ||
-    watching.commits() !== commits ||
-    went() ||
-    siteOf(watching.address()) !== siteOf(at);
+  const movedSite = () => siteOf(watching.address()) !== siteOf(at);
+  const framesChanged = () => framesOf(tab) !== frames || watching.commits() !== commits || went();
+  const changed = () => movedSite() || framesChanged();
   // No frame moves, goes or commits a document by the read's end, so it held only those judged.
-  const off = await offWebRefusal(tab, frames.split("\n"), at, watching);
-  // A frame that moved meanwhile may be the one whose lookup failed, so the page is read again.
-  if (changed()) return undefined;
+  const off = await checkedPage(
+    offWebRefusal(tab, frames.split("\n"), at, watching),
+    watching.time,
+    framesChanged,
+    movedSite,
+  );
+  if (off === "retry") return undefined;
   if (off !== undefined) return { result: { refused: off }, links: new Map() };
   const shown = await tab.ariaSnapshot({ mode: "ai" });
   if (changed()) return undefined;
@@ -354,23 +357,45 @@ async function readStill(tab: Page, found: Found, watching: Watching, left: numb
 export const READ_LIMIT_MS = 10_000;
 
 /** Tells a step that its time is up. */
-interface Late {
+interface ReadTime {
   over: boolean;
+  checking: boolean;
 }
 
-/** Runs `step` for `limit` milliseconds at most, and gives nothing once the time is up. */
-async function within<A>(
+export async function checkedPage(
+  lookup: Promise<"not_public" | "host_not_found" | undefined>,
+  time: ReadTime,
+  changed: () => boolean,
+  movedSite: () => boolean,
+) {
+  time.checking = true;
+  const off = await lookup;
+  // A late answer belongs to a read that has already closed its connection.
+  if (time.over) return "not_public";
+  time.checking = false;
+  if (movedSite()) return "retry";
+  // A frame change can invalidate a successful read, but cannot clear a refusal on this site.
+  if (off !== "not_public" && changed()) return "retry";
+  return off;
+}
+
+export async function readWithin(
   limit: number,
-  step: (late: Late) => Promise<A | undefined>,
-): Promise<A | undefined> {
-  const late: Late = { over: false };
+  step: (late: ReadTime) => Promise<SnapshotResult | undefined>,
+  cleanup: () => Promise<void>,
+): Promise<SnapshotResult> {
+  const late: ReadTime = { over: false, checking: false };
   const { promise: expired, resolve: expire } = Promise.withResolvers<undefined>();
   const timer = setTimeout(() => {
     late.over = true;
     expire(undefined);
   }, limit);
   try {
-    return await Promise.race([step(late), expired]);
+    const result = await Promise.race([step(late), expired]);
+    if (result !== undefined) return result;
+    const refused = late.checking ? "not_public" : "read_timed_out";
+    await cleanup();
+    return { refused };
   } finally {
     clearTimeout(timer);
   }
@@ -454,25 +479,25 @@ export function pageReaderFor(
   const closed = () => closing.signal.aborted;
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
-  const read = async (late: Late): Promise<SnapshotResult | undefined> => {
+  const read = async (late: ReadTime): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await frames.wait(limit, closing.signal);
     if (late.over || closed()) return undefined;
     const before = refusalAt(page.getURL());
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
+    if (late.over || closed()) return undefined;
     const reading = state.documents;
-    const found = await readStill(tab, state.found, watching, READS);
+    const found = await readStill(tab, state.found, { ...watching, time: late }, READS);
     if (late.over) return undefined;
     return applyRead(state, named, state.documents === reading, found);
   };
   const readInTime = async (): Promise<SnapshotResult> => {
     if (closed()) throw new Error("The page reader is closed");
-    const result = await within(limit, read);
-    if (result !== undefined) return result;
-    resetSnapshot(state);
-    await playwright.end();
-    return { refused: "read_timed_out" };
+    return readWithin(limit, read, async () => {
+      resetSnapshot(state);
+      await playwright.end();
+    });
   };
   return {
     snapshot: () => inTurn(readInTime),

@@ -313,8 +313,10 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
   }
 }
 
+type Stopping = Pick<Runs, "working" | "stoppedBy" | "ends">;
+
 /** Ends the turn of `application` at work, kept as stopped `by` the person or the posting watch. */
-async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise<void> {
+async function stopTurn(runs: Stopping, application: number, by: StoppedBy): Promise<void> {
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
   runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), by));
@@ -322,9 +324,15 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
 }
 
 /** Ends the turn of `application`, whose posting closed, as `JobRuns.settle` says. */
-async function settleClosed(runs: Runs, starting: OneAtATime, application: number): Promise<void> {
-  await starting.idle();
-  await stopTurn(runs, application, "postingClosed");
+export async function settleClosed(
+  runs: Stopping,
+  starting: OneAtATime,
+  application: number,
+): Promise<void> {
+  // Another start may itself be waiting for the current turn to save its stop reason.
+  const current = runs.working.get(application);
+  await Promise.all([stopTurn(runs, application, "postingClosed"), starting.idle()]);
+  if (runs.working.get(application) !== current) await stopTurn(runs, application, "postingClosed");
   dropForms(tabOwners.tabsOfOwner(application));
   tabOwners.forgetOwner(application);
 }

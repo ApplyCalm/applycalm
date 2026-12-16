@@ -26,11 +26,14 @@ export const answeredCard = (items: readonly FeedItem[], event: Answer): FeedIte
       : item,
   );
 
-/** Whether a question of the application waits on the person's answer. */
-export function questionWaits(view: JobView): boolean {
+export function unansweredQuestions(view: JobView): ReadonlySet<number> {
   const events = view.runs.flatMap((run) => run.events);
   const answered = new Set(
     events.flatMap((event) => (event.kind === "answer" ? [event.number] : [])),
   );
-  return events.some((event) => event.kind === "question" && !answered.has(event.number));
+  return new Set(
+    events.flatMap((event) =>
+      event.kind === "question" && !answered.has(event.number) ? [event.number] : [],
+    ),
+  );
 }
