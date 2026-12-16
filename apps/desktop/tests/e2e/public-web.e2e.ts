@@ -39,6 +39,7 @@ void test(
         sentTo: forms.pageUrl("greenhouse").replace("127.0.0.1", "intranet.example"),
         left: [off, ["intranet.example", true], "/greenhouse"],
         framed: ["/employer-inside", off, off, off],
+        unchecked: [off],
         quiet: "Careers at Orchard Lane, quiet",
         quietSays: [],
       },

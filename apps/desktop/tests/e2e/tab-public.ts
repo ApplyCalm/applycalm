@@ -91,6 +91,7 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   await loaded(tab);
   await tab.loadURL(new URL("/employer-inside", page).href);
   const framed = [new URL(tab.getURL()).pathname, await reader.snapshot()];
+  const unchecked: unknown[] = [];
   // The frame's document came, though this computer cannot look up the host it came from.
   await tab.session.setProxy({ proxyRules: `http=${new URL(page).host}` });
   try {
@@ -98,6 +99,9 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
     framed.push(await reader.snapshot());
     await tab.loadURL(`http://proxied.example:${new URL(page).port}/greenhouse`);
     framed.push(await reader.snapshot());
+    // A page that opens on a host this computer cannot look up is one ApplyCalm could not check,
+    // so the move ends as one off the public web does (Question 87).
+    unchecked.push(await move(new URL("/to-proxied", page).href));
   } finally {
     await tab.session.setProxy({ mode: "direct" });
   }
@@ -111,6 +115,7 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
     sentTo,
     left,
     framed,
+    unchecked,
     quiet: "read" in quiet ? quiet.read.title : quiet,
     // Electron shows a failed frame as a blank page, so the read names no host that failed.
     quietSays: ["ERR_", "adverts.example", "survey.invalid"].filter(

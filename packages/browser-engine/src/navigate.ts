@@ -20,7 +20,8 @@ export type NavigateResult =
    * `page_asks_to_stay`: the page asked to stay from `beforeunload`, and the tab stays on it.
    * `persons_tab`: the tab is the person's, so nothing opened (ARCHITECTURE §4.3).
    * `not_public`: the address, or the page it led to, is on this computer or the person's own
-   * network, off the public web (§4.4). The agent gets no word of such a page.
+   * network, off the public web, or the page opened on a host whose lookup failed, which ApplyCalm
+   * cannot check (§4.4). The agent gets no word of such a page.
    */
   | {
       readonly refused:
@@ -264,8 +265,10 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       const judged = await everyOnWeb([...new Set([...noted, ...opened])], resolve, limit);
       if (judged === false) return { refused: "not_public" };
       if (over) return { failed: "ERR_TOO_MANY_REDIRECTS" };
-      // A lookup that failed fails the move, as one before the load does, however the load ended.
-      return judged === true ? result : judged;
+      if (judged === true) return result;
+      // A page opened on a host whose lookup failed is one ApplyCalm could not check, which the
+      // person sees alone (Question 87). A load that opened none fails as its lookup did (Question 77).
+      return "opened" in result ? { refused: "not_public" } : judged;
     });
 }
 
