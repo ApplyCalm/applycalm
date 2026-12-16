@@ -25,8 +25,17 @@ function useCut(open: boolean, text: string | undefined) {
   // The first named field can arrive after the step, when there was no detail to observe.
   useLayoutEffect(() => {
     const words = detail.current;
-    if (words === null || open || text === undefined) return undefined;
-    const measure = () => setCut(words.scrollWidth > words.clientWidth);
+    const line = words?.parentElement;
+    if (!words || !line || open || text === undefined) return undefined;
+    const measure = () => {
+      // The chevron must not be the reason the text still needs it after a resize.
+      const chevron = words.nextElementSibling;
+      const extra = chevron
+        ? chevron.getBoundingClientRect().width +
+          Number.parseFloat(getComputedStyle(line).columnGap)
+        : 0;
+      setCut(words.scrollWidth > words.clientWidth + extra);
+    };
     measure();
     const sizes = new ResizeObserver(measure);
     sizes.observe(words);
@@ -83,7 +92,7 @@ function Step({ row, live, open, onToggle }: StepProps) {
           <bdi
             ref={detail}
             onClick={open ? keepOpen : undefined}
-            className={`min-w-0 text-ink-muted ${open ? "col-start-3 row-start-2 cursor-text break-words whitespace-pre-wrap select-text" : "truncate"}`}
+            className={`min-w-0 text-ink-muted ${open ? "col-start-3 row-start-2 cursor-text break-words whitespace-pre-wrap select-text [text-align:-webkit-match-parent]" : "truncate"}`}
           >
             {row.detail}
           </bdi>

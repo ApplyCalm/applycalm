@@ -13,7 +13,9 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
+import { agent, agentEdge, drag, middle, wide, widthOf } from "./frame-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { farFromStart } from "./page-facts.ts";
 import { atEnd, detailFacts } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
@@ -64,11 +66,50 @@ for (const language of ["en", "ar"] as const) {
         const start = (box: { x: number; width: number }) =>
           language === "en" ? box.x : box.x + box.width;
         assert.ok(Math.abs(start(label) - start(detail)) < 1);
+        assert.deepEqual(await page.evaluate(farFromStart), []);
       } finally {
         await app.close();
       }
     },
   );
 }
+
+void test("widening the pane gives a field name the chevron's room back", LIMIT, async () => {
+  const app = await startApp(freshFolder("step-room"), { language: "en", appearance: "light" });
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 960, height: 640 });
+    await openScreen(page, "workspace/kestrel/fillingUnnamed");
+    const words = messagesOf("en")("feed.filledFields");
+    const row = page.locator("[data-part=step]").filter({ hasText: words });
+    await shown(row);
+    await page.evaluate(() => {
+      location.hash = "#preview/workspace/kestrel/filling";
+    });
+    const button = row.getByRole("button");
+    await shown(button, { timeout: 3000 });
+    const extra = await row.locator("bdi").evaluate((field) => {
+      const chevron = field.nextElementSibling;
+      if (!chevron) throw new Error("Expected a clipped step with a chevron");
+      return (
+        field.scrollWidth -
+        field.clientWidth -
+        Math.round(chevron.getBoundingClientRect().width / 2)
+      );
+    });
+    assert.ok(extra > 0);
+    const width = await widthOf(agent(page));
+    await drag(page, await middle(agentEdge(page)), extra);
+    await wide(page, "agent", width + extra);
+    await shown(button, { state: "detached", timeout: 3000 });
+    assert.deepEqual(await page.evaluate(detailFacts, words), { lines: 1, cut: false });
+    await drag(page, await middle(agentEdge(page)), -extra);
+    await wide(page, "agent", width);
+    await shown(button);
+    assert.deepEqual(await page.evaluate(detailFacts, words), { lines: 1, cut: true });
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);
