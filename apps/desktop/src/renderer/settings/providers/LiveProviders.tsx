@@ -150,6 +150,8 @@ async function signIn(
     show(account, view);
     notify(key, interruptedKeyNotice(view, result.kind));
     return;
+  } else if (result.kind === "failed") {
+    show(account, await readCodex(account));
   }
   notify(key, SIGN_IN_NOTICES[result.kind]);
 }
@@ -279,9 +281,14 @@ function useSignInOverview(
       const home = list.find((item) => item.id === account)?.home;
       if (home === undefined) return;
       checkCodex();
-      for (const item of list) {
-        if (item.id !== account && item.home === home) showAccount(item.id, view);
+      const shared = list.filter((item) => item.id !== account && item.home === home);
+      if (shared.length === 0) return;
+      // Codex may have saved the key before the check failed. Read each account afresh.
+      if (view === "failed" || view === "loading" || (view.state === "error" && !view.signedIn)) {
+        checkAll();
+        return;
       }
+      for (const item of shared) showAccount(item.id, view);
     },
     [setCodex, checkCodex, showAccount, checkAll, list],
   );

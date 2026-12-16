@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Locator, Page } from "playwright-core";
+import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
+import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const shots = fileURLToPath(new URL("../../dist/e2e/key-dialog", import.meta.url));
+mkdirSync(shots, { recursive: true });
+
+async function setup(page: Page, say: Say) {
+  await openScreen(page, "settings/codex/accounts");
+  const add = page.getByRole("button", { name: say("settings.providers.addAccount"), exact: true });
+  await shown(add);
+  await add.click();
+  const dialog = page.getByRole("dialog", { name: say("settings.providers.addAccountTitle") });
+  await dialog.getByLabel(say("settings.providers.accountNameLabel")).fill(ACCOUNTS[1]?.name ?? "");
+  await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
+  const step = page.getByRole("dialog", { name: ACCOUNTS[1]?.name ?? "" });
+  await shown(step.getByRole("button", { name: say("settings.providers.signIn"), exact: true }));
+  return step;
+}
+
+async function chooseKey(page: Page, step: Locator, say: Say, label: string) {
+  const method = step.locator("[data-part=codex-sign-in-method]");
+  await method.click();
+  const option = page.getByRole("option", { name: say("settings.providers.methodApiKey") });
+  await shown(option);
+  await page.screenshot({ path: join(shots, `${label}-menu.png`) });
+  // Pointer hit tests ignore the inert dialog even when it paints over the menu.
+  const above = await option.evaluate((item) => {
+    const menu = item.closest("[data-part=picker]")?.parentElement;
+    const dialog = document.querySelector("[role=dialog]:not([data-page-window])");
+    if (!menu || !dialog) throw new Error("Expected a picker over Add account");
+    return Number(getComputedStyle(menu).zIndex) > Number(getComputedStyle(dialog).zIndex);
+  });
+  assert.ok(above, "The dialog paints over the sign-in methods");
+  assert.ok(
+    await option.evaluate((item) => {
+      const box = item.getBoundingClientRect();
+      return item.contains(
+        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+      );
+    }),
+    "The dialog covers the API key option",
+  );
+  await page.keyboard.press("Escape");
+  await shown(option, { state: "hidden" });
+  await shown(method);
+  assert.ok(await method.evaluate((button) => document.activeElement === button));
+  await method.click();
+  await option.click();
+  await step.getByRole("button", { name: say("settings.providers.signIn"), exact: true }).click();
+  const field = step.getByLabel(say("settings.providers.apiKeyLabel"));
+  await shown(field);
+  assert.equal(await field.getAttribute("type"), "password");
+  await page.screenshot({ path: join(shots, `${label}-field.png`) });
+  await step.getByRole("button", { name: say("settings.providers.cancelSignIn") }).click();
+  await shown(field, { state: "hidden" });
+  await step.getByRole("button", { name: say("settings.providers.finishLater") }).click();
+  await shown(step, { state: "hidden" });
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, Add account lets the person pick a key above the dialog`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const app = await startApp(freshFolder(`key-dialog-${language}`), {
+        language,
+        appearance: "light",
+      });
+      try {
+        for (const size of [
+          { width: 1280, height: 800 },
+          { width: 960, height: 640 },
+        ]) {
+          await setPageSize(app.page, size);
+          const step = await setup(app.page, say);
+          await chooseKey(app.page, step, say, `${language}-${size.width}`);
+        }
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `in ${language}, Check again closes key entry even after an external sign-in`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`key-refresh-${language}`);
+      const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+      const home = join(folder, "codex-accounts", id, "home");
+      mkdirSync(home, { recursive: true, mode: 0o700 });
+      const say = messagesOf(language);
+      const app = await startApp(folder, {
+        language,
+        appearance: "dark",
+        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexAccounts: [{ id, name: "Work" }],
+      });
+      try {
+        const { page } = app;
+        await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+        const status = page.locator("[data-part=provider-detail] [data-part=status]");
+        const method = status.locator("[data-part=codex-sign-in-method]");
+        await shown(method);
+        await method.click();
+        await page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
+        await status
+          .getByRole("button", { name: say("settings.providers.signIn"), exact: true })
+          .click();
+        const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
+        await shown(field);
+        await field.fill("made-up-key-0001");
+        writeFileSync(join(home, "test-login"), "chatgpt");
+        await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+        await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+        assert.equal(await field.count(), 0);
+        await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
+        await status.screenshot({ path: join(shots, `${language}-refresh.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test(
+  "a failed check after Connect leaves the other account free to confirm API billing",
+  LIMIT,
+  async () => {
+    const home = realpathSync(freshFolder("key-check-home"));
+    chmodSync(home, 0o700);
+    const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+    const other = "codex-33333333-1111-4111-8111-111111111111";
+    writeFileSync(join(home, "lose-reply"), "");
+    const app = await startApp(freshFolder("key-check"), {
+      language: "en",
+      appearance: "light",
+      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexAccounts: [
+        { id, name: "Work", home },
+        { id: other, name: "Side", home },
+      ],
+    });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+      const status = page.locator("[data-part=provider-detail] [data-part=status]");
+      const side = page.locator(`a[href$="settings/codex/${other}"]`);
+      await shown(side.getByText(say("settings.providers.status.signedOut")));
+      await status.locator("[data-part=codex-sign-in-method]").click();
+      await page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
+      await status
+        .getByRole("button", { name: say("settings.providers.signIn"), exact: true })
+        .click();
+      const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
+      await field.fill("made-up-key-0001");
+      await field.press("Enter");
+      await shown(status.getByText(say("settings.providers.signInFailed")));
+      await side.click();
+      await shown(page.getByRole("heading", { name: "Side", exact: true }));
+      await shown(status.getByText(say("settings.providers.checking")), { state: "hidden" });
+      assert.equal(
+        await status.getByText(say("settings.providers.state.codexReadyApiKey")).count(),
+        1,
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);

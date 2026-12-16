@@ -142,7 +142,8 @@ function Popup({ props, search }: PopupProps) {
   return (
     // On the body, not inside the window that opened it, so the window is inert behind it too.
     <Combobox.Portal container={document.body}>
-      <Combobox.Positioner side={props.side} align={props.align} className="z-30">
+      {/* A dialog can open a picker. Its inert backdrop still paints over lower layers. */}
+      <Combobox.Positioner side={props.side} align={props.align} className="z-60">
         <Combobox.Popup
           ref={attach}
           data-part="picker"

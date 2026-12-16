@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // The test Codex marks a successful login in the selected home so a fresh process can read it.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Schema } from "effect";
@@ -34,8 +34,16 @@ function answer(method: string, params: unknown) {
       if (marker === undefined || !takesKey(params)) return undefined;
       if (JSON.stringify([process.argv, process.env]).includes(key)) return undefined;
       writeFileSync(marker, "apiKey");
+      if (home !== undefined && existsSync(join(home, "lose-reply"))) {
+        writeFileSync(join(home, "fail-next-read"), "");
+        return undefined;
+      }
       return { type: "apiKey" };
     case "account/read":
+      if (home !== undefined && existsSync(join(home, "fail-next-read"))) {
+        unlinkSync(join(home, "fail-next-read"));
+        return undefined;
+      }
       return {
         account:
           marker !== undefined && existsSync(marker)

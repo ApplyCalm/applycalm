@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 244, Next 223. All 82 Settings tests passed after the four fixes. Finish the council review and check CI.
+PR 244, Next 223. All 105 Electron tests passed. Next, a second council review and CI.
 
 ## Next
 
@@ -141,7 +141,7 @@ PR 244, Next 223. All 82 Settings tests passed after the four fixes. Finish the 
 127. Keep a long line out of the printed CV's way. Its schema (`shared/cv-sheet.ts`) refuses a line over 2,000 characters and a job that prints over 1,000 lines, and the CVs page then reads no CV at all. The entry's form took such a line before Next 88, and the job's form since 159. Bound a line in both forms and in their IPC schema, or let the list show the CVs it can read (council of Next 88).
 128. Ask the owner how a skills field keeps a skill with a comma once another skill is edited. Left as shown the skills stay whole. When one is edited, added or removed, the field is split on commas again, in the entry's form and the job's (council of Next 88).
 129. Draw the CV import's review as My profile draws an entry. Its lines run together in one paragraph, a skill with a comma shows as two chips, and an edit of the name or the text alone saves it as two (`FoundRow.tsx`, `cv-import/live.ts`; council of Next 88, older than it).
-130. Fix what the security scan of 2026-12-08 found, before Next 121 and in the order the owner chose (Questions 59). The list is kept in private, outside this repository. Each fix to the guard, a tool definition, the lockdown, an Electron security setting or a check is a task of its own that the owner reads.
+130. After all 96 Phase 1 rows in Next 138, fix the findings of 2026-12-08 before Next 121 (Questions 59 and 64). The list is kept in private, outside this repository. Each fix to the guard, a tool definition, the lockdown, an Electron security setting or a check is a task of its own that the owner reads.
 131. Break a word that is longer than its row on My profile, such as a long address, which today runs past the row's edge (council of Next 88, older than it).
 132. Done.
 133. Done.
@@ -263,6 +263,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-16 Next 223. Show the picker above Add account, close key entry on refresh, verify both methods and recheck accounts that share a folder.
 
 - 2026-12-16 Next 223. Cancel works during folder checks. Settings keeps API billing visible across shared homes and model errors, and refuses long pastes without clipping.
 

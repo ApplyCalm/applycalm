@@ -166,8 +166,7 @@ export async function checkedSignIn(steps: {
   const overview = await steps.overview();
   if (overview.state === "homeChanged") return { kind: "homeChanged", overview };
   // A successful login request can still leave the old account in this home.
-  if (steps.method === "apiKey" && (!overview.signedIn || overview.accountKind !== "apiKey"))
-    return { kind: "failed" };
+  if (!overview.signedIn || overview.accountKind !== steps.method) return { kind: "failed" };
   return { kind: "signedIn", overview };
 }
 

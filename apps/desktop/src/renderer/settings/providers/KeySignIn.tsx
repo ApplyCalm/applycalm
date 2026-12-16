@@ -17,9 +17,11 @@ export interface KeySignInState {
   readonly setKeyOpen: (open: boolean) => void;
 }
 
-export function useKeySignIn(): KeySignInState {
+export function useKeySignIn(available: boolean): KeySignInState {
   const [method, setMethod] = useState<SignInMethod>("chatgpt");
   const [keyOpen, setKeyOpen] = useState(false);
+  // Check again can find a different account. Leave the field closed when the check ends.
+  if (keyOpen && !available) setKeyOpen(false);
   return { method, setMethod, keyOpen, setKeyOpen };
 }
 

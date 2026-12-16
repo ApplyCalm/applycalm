@@ -242,8 +242,7 @@ function ModelRows({
 export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const { t } = useTranslation();
   const words = useCodexWords(props.provider, props.codex, props.savedPath);
-  const keySignIn = useKeySignIn();
-  const keyOpen = keySignIn.keyOpen && props.busy !== "signingIn" && offersSignIn(props.codex);
+  const keySignIn = useKeySignIn(props.busy !== "signingIn" && offersSignIn(props.codex));
   const notice =
     props.notice === undefined ? null : (
       <NoticeLine notice={props.notice} name={t("settings.providers.names.codex")} />
@@ -259,11 +258,11 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
     <SettingsRow
       title={t("settings.providers.statusRow")}
       description={description}
-      control={statusControl(t, props, { ...keySignIn, keyOpen })}
+      control={statusControl(t, props, keySignIn)}
       part="status"
     >
       {billingWarning ? notice : null}
-      {keyOpen ? (
+      {keySignIn.keyOpen ? (
         <KeyForm
           disabled={props.busy !== "none"}
           onConnect={(apiKey) => {

@@ -177,10 +177,10 @@ void test("a sign-in whose named home changed while it ran ends showing the chan
   assert.deepEqual(cancelled, { kind: "cancelled" });
 });
 
-void test("a key sign-in succeeds only when the account in that home now uses an API key", async () => {
-  const check = (overview: typeof CHANGED) =>
+void test("sign-in succeeds only when the account in that home uses the chosen method", async () => {
+  const check = (overview: typeof CHANGED, method: "apiKey" | "chatgpt" = "apiKey") =>
     checkedSignIn({
-      method: "apiKey",
+      method,
       env: () => Promise.resolve({}),
       changed: () => CHANGED,
       signIn: () => Promise.resolve("signedIn"),
@@ -198,6 +198,11 @@ void test("a key sign-in succeeds only when the account in that home now uses an
   assert.deepEqual(await check({ ...ready, accountKind: null }), { kind: "failed" });
   assert.deepEqual(await check(CHANGED), { kind: "homeChanged", overview: CHANGED });
   assert.deepEqual(await check(ready), { kind: "signedIn", overview: ready });
+  const chat = { ...ready, accountKind: "chatgpt" };
+  assert.deepEqual(await check(chat, "chatgpt"), { kind: "signedIn", overview: chat });
+  assert.deepEqual(await check(ready, "chatgpt"), { kind: "failed" });
+  assert.deepEqual(await check({ ...CHANGED, state: "signedOut" }, "chatgpt"), { kind: "failed" });
+  assert.deepEqual(await check({ ...CHANGED, state: "error" }, "chatgpt"), { kind: "failed" });
 });
 
 void test("probeCodexOverview says files are missing when Codex says its platform package is", async () => {
