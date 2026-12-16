@@ -120,7 +120,16 @@ type ShowCodex = (account: string | null, view: CodexView) => void;
 /** A sign-in's call to main, in the browser or with a key, and what its row says while it runs. */
 interface SignInCall {
   readonly ask: () => Promise<CodexSignInResult>;
-  readonly hint: ProviderNotice;
+  readonly method: "chatgpt" | "apiKey";
+}
+
+// Codex can save the key before it replies. A fresh check tells us the billing method,
+// but cannot tell one key from another.
+function interruptedKeyNotice(view: CodexView, outcome: "failed" | "cancelled"): ProviderNotice {
+  if (view === "failed" || view === "loading") return "signInFailed";
+  if (view.state === "homeChanged") return "signInHomeChanged";
+  if (view.state !== "ready" && view.state !== "signedOut") return "signInFailed";
+  return view.accountKind === "apiKey" ? "keyUnconfirmed" : SIGN_IN_NOTICES[outcome];
 }
 
 async function signIn(
@@ -130,14 +139,17 @@ async function signIn(
   notify: Notify,
 ): Promise<void> {
   const key = account ?? "codex";
-  notify(key, call.hint);
-  try {
-    const result = await call.ask();
-    if (result.kind === "signedIn" || result.kind === "homeChanged") show(account, result.overview);
-    notify(key, SIGN_IN_NOTICES[result.kind]);
-  } catch {
-    notify(key, "signInFailed");
+  notify(key, call.method === "apiKey" ? "signingInKeyHint" : "signingInHint");
+  const result = await call.ask().catch((): CodexSignInResult => ({ kind: "failed" }));
+  if (result.kind === "signedIn" || result.kind === "homeChanged") {
+    show(account, result.overview);
+  } else if (call.method === "apiKey") {
+    const view = await readCodex(account);
+    show(account, view);
+    notify(key, interruptedKeyNotice(view, result.kind));
+    return;
   }
+  notify(key, SIGN_IN_NOTICES[result.kind]);
 }
 
 // A sign-in that ended has no page left. Its own end says how it ended.
@@ -209,7 +221,7 @@ function useSignIn(show: ShowCodex, notify: Notify) {
   );
   const onSignIn = useCallback(
     (account: string | null) =>
-      begin(account, { ask: () => window.applycalm.signInCodex(account), hint: "signingInHint" }),
+      begin(account, { ask: () => window.applycalm.signInCodex(account), method: "chatgpt" }),
     [begin],
   );
   // The key goes to main with the call, and the page keeps none of it.
@@ -217,7 +229,7 @@ function useSignIn(show: ShowCodex, notify: Notify) {
     (account: string | null, apiKey: string) =>
       begin(account, {
         ask: () => window.applycalm.signInCodexKey(account, apiKey),
-        hint: "signingInKeyHint",
+        method: "apiKey",
       }),
     [begin],
   );

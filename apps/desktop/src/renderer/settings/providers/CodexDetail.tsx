@@ -243,12 +243,15 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const words = useCodexWords(props.provider, props.codex, props.savedPath);
   const keySignIn = useKeySignIn();
   const keyOpen = keySignIn.keyOpen && props.busy !== "signingIn" && offersSignIn(props.codex);
+  const notice =
+    props.notice === undefined ? null : (
+      <NoticeLine notice={props.notice} name={t("settings.providers.names.codex")} />
+    );
+  const billingWarning = props.notice === "keyUnconfirmed";
   const description = (
     <div className="flex flex-col gap-1">
       <p>{words}</p>
-      {props.notice === undefined ? null : (
-        <NoticeLine notice={props.notice} name={t("settings.providers.names.codex")} />
-      )}
+      {billingWarning ? null : notice}
     </div>
   );
   return (
@@ -258,6 +261,7 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
       control={statusControl(t, props, { ...keySignIn, keyOpen })}
       part="status"
     >
+      {billingWarning ? notice : null}
       {keyOpen ? (
         <KeyForm
           disabled={props.busy !== "none"}

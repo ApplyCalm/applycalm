@@ -14,7 +14,10 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { inspect } from "node:util";
 import { Effect, Fiber, Redacted } from "effect";
+import { checkedHandler } from "../../src/main/checked-handler.ts";
+import { API_KEY_MOST, CodexKeySignInSchema } from "../../src/shared/settings-info.ts";
 import {
   bundledCatalog,
   checkedSignIn,
@@ -118,6 +121,19 @@ const CHANGED = homeChangedOverview({
   binaryPath: null,
   configuredPath: null,
   selectedModel: null,
+});
+
+void test("a rejected key stays out of the IPC error and its console output", async () => {
+  const marker = "made-up-refused-key";
+  const handle = checkedHandler(CodexKeySignInSchema, () => "accepted");
+  for (const apiKey of ["  ", marker + "x".repeat(API_KEY_MOST)]) {
+    await assert.rejects(handle(true, { account: null, apiKey }), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message.includes(marker), false);
+      assert.equal(inspect(error).includes(marker), false);
+      return true;
+    });
+  }
 });
 
 void test("a sign-in in a named home that changed starts no Codex and ends showing the change", async () => {

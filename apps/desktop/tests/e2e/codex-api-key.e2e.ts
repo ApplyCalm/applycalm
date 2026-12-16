@@ -3,9 +3,10 @@
 // Arabic, at the usual and the smallest window. It keeps pictures in apps/desktop/dist/e2e/codex-api-key.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts codex-api-key
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import {
@@ -16,6 +17,7 @@ import {
   shown,
   shownWhen,
   startApp,
+  STEP_MS,
   watchFront,
 } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -193,5 +195,61 @@ void test(
     }
   },
 );
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, Cancel after Codex saved the key shows the current billing method`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`key-cancel-${language}`);
+      const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+      const home = join(folder, "codex-accounts", id, "home");
+      mkdirSync(home, { recursive: true, mode: 0o700 });
+      const marker = join(home, "test-login");
+      writeFileSync(marker, "chatgpt");
+      writeFileSync(join(home, "hold-reply"), "");
+      const say = messagesOf(language);
+      const app = await startApp(folder, {
+        language,
+        appearance: "light",
+        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexAccounts: [{ id, name: "Work" }],
+      });
+      try {
+        const { page } = app;
+        await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+        const status = statusOf(page);
+        await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+        await pickKey(page, say);
+        const change = buttonOf(page, say, "settings.providers.changeAccount");
+        await change.click();
+        await shown(keyFieldOf(page, say));
+        await connects(page, say);
+        const deadline = Date.now() + STEP_MS;
+        while (readFileSync(marker, "utf8") !== "apiKey") {
+          if (Date.now() > deadline) throw new Error("Codex never saved the key");
+          await setImmediate();
+        }
+        await buttonOf(page, say, "settings.providers.cancelSignIn").click();
+        await shown(change);
+        assert.equal(
+          await status.getByText(say("settings.providers.state.codexReadyApiKey")).count(),
+          1,
+        );
+        assert.equal(await status.getByText(say("settings.providers.signInCancelled")).count(), 0);
+        assert.equal(await status.getByText(say("settings.providers.signedInDone")).count(), 0);
+        const alert = status.getByRole("alert");
+        await shown(alert.getByText(say("settings.providers.keyUnconfirmed")));
+        const width = await alert.evaluate((line) => line.getBoundingClientRect().width);
+        assert.ok(
+          width > (await status.evaluate((row) => row.getBoundingClientRect().width)) * 0.8,
+        );
+        await status.screenshot({ path: join(shots, `${language}-cancel.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -91,6 +91,7 @@
       "connect": "اتصال",
       "signingInHint": "أكمل تسجيل الدخول عبر OpenAI في المتصفح.",
       "signingInKeyHint": "يسجّل Codex الدخول بمفتاح API.",
+      "keyUnconfirmed": "تعذّر تحديد المفتاح الذي حفظه Codex. تحسب OpenAI التكلفة حسب أسعار واجهة API.",
       "signedInDone": "تم تسجيل الدخول إلى Codex.",
       "signInCancelled": "أُلغي تسجيل الدخول.",
       "signInFailed": "تعذّر إكمال تسجيل الدخول. حاول مرة أخرى.",

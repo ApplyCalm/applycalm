@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // The test Codex marks a successful login in the selected home so a fresh process can read it.
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Schema } from "effect";
@@ -37,7 +37,10 @@ function answer(method: string, params: unknown) {
       return { type: "apiKey" };
     case "account/read":
       return {
-        account: marker !== undefined && existsSync(marker) ? { type: "apiKey" } : null,
+        account:
+          marker !== undefined && existsSync(marker)
+            ? { type: readFileSync(marker, "utf8") }
+            : null,
         requiresOpenaiAuth: true,
       };
     case "config/read":
@@ -56,6 +59,13 @@ else {
     const { id, method, params } = request(line);
     if (id === undefined) continue;
     const result = answer(method, params);
+    // The account is on disk, but the app can still cancel before receiving the reply.
+    if (
+      method === "account/login/start" &&
+      home !== undefined &&
+      existsSync(join(home, "hold-reply"))
+    )
+      continue;
     const error = { code: -32600, message: JSON.stringify(params) };
     console.log(JSON.stringify(result === undefined ? { id, error } : { id, result }));
   }
