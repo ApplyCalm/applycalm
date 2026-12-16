@@ -8,7 +8,7 @@ const TOKEN_SHEET = "packages/ui/src/styles.css";
 // Question 70 allows the provider's own mark on the agent picker.
 const PROVIDER_MARKS = "apps/desktop/src/renderer/workspace/ProviderMark.tsx";
 const AGENT_PICKER = "apps/desktop/src/renderer/workspace/AgentPicker.tsx";
-const markImport = /(?:^|\/)ProviderMark(?:\.tsx)?$/;
+const markImport = /(?:^|\/)ProviderMark(?:\.[jt]sx?)?(?:[?#]|$)/i;
 const paint =
   /\b(?:fill|stroke|stopColor|floodColor|lightingColor|color)\s*[=:]\s*(\{[^}]*\}|"[^"]*"|'[^']*'|[^,;}\s]+)/g;
 const ownColour = /^["'](?:currentColor|none)["']$/;
@@ -28,7 +28,7 @@ const colour = new RegExp(`${hex}|${colourFunction}`, "g");
 const pixel = /-?(?:\d+\.?\d*|\.\d+)px\b/g;
 const svgFile = /[\w.-]+\.svg\b/g;
 const handDrawn = /<svg\b/g;
-const importFrom = /\b(?:from|import)\s*["']([^"']+)["']/g;
+const importFrom = /\b(?:from|import|import\s*\(|require\s*\()\s*["'`]([^"'`]+)["'`]/g;
 const declaration = /([\w-]+)\s*:\s*([^;{}]+)/g;
 const stringLiteral = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
 // A string is read as a style only when it is one, or inside a class's [arbitrary value], so
@@ -96,11 +96,35 @@ function stringFaults(literal: string, base: number): Found[] {
 function iconImport(match: RegExpExecArray, path: string): Found[] {
   const name = match[1] ?? "";
   const offset = match.index + match[0].indexOf(name);
-  if (markImport.test(name) && path !== AGENT_PICKER)
+  if (markImport.test(name) && (path !== AGENT_PICKER || !pickerImport(match)))
     return [{ offset, kind: "drawn", text: name }];
   // A path such as "./Icon.tsx" is the project's own code. Only a package can be another set.
   if (/^[./]/.test(name) || !/icon/i.test(name) || name === "lucide-react") return [];
   return [{ offset, kind: "set", text: name }];
+}
+
+// Check local names too. The picker could otherwise export a mark under an alias.
+function pickerImport(match: RegExpExecArray): boolean {
+  const before = match.input.slice(0, match.index);
+  const names = /\bimport\s*\{([^}]*)\}\s*$/.exec(before)?.[1];
+  if (names === undefined) return false;
+  const local = new Set(
+    names
+      .split(",")
+      .map((part) =>
+        part
+          .trim()
+          .split(/\s+as\s+/)
+          .at(-1),
+      )
+      .filter(Boolean),
+  );
+  for (const entry of match.input.matchAll(/\bexport\s+(?:default\s+(\w+)|\{([^}]*)\})/g)) {
+    if (entry[1] && local.has(entry[1])) return false;
+    const listed = entry[2]?.split(",") ?? [];
+    if (listed.some((part) => local.has(part.trim().split(/\s+as\s+/)[0]))) return false;
+  }
+  return true;
 }
 
 function markFaults(code: string): Found[] {

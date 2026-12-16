@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 242. The picker passes both languages at fractional widths. Repeat the council review after the check change. Next 223 (71).
+PR 242. All 34 token and message tests pass. Repeat the council after the import check change. Next 223 (71).
 
 ## Next
 
@@ -262,6 +262,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-16 Next 222. The token check flags dynamic imports of the mark on other screens and re-exports from the picker.
 
 - 2026-12-16 Next 222. Account names take priority even when the picker is short by a fraction of a pixel.
 

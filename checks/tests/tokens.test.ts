@@ -170,6 +170,26 @@ void test("only named marks can be exported and only the agent picker can import
   assert.deepEqual(messagesOf(screen(use)), ["Line 1 draws an icon by hand: ./ProviderMark.tsx"]);
 });
 
+void test("other screens cannot load the provider mark by a JS path or a dynamic import", () => {
+  for (const code of [
+    'import { CodexMark } from "./workspace/ProviderMark.js";',
+    'const marks = await import("./ProviderMark.tsx");',
+    "const marks = await import(`./ProviderMark`);",
+  ])
+    assert.ok(messagesOf(screen(code)).length > 0, code);
+});
+
+void test("the picker cannot re-export its provider marks", () => {
+  const path = "apps/desktop/src/renderer/workspace/AgentPicker.tsx";
+  for (const text of [
+    'export { CodexMark } from "./ProviderMark.tsx";',
+    'export * from "./ProviderMark.tsx";',
+    'import { CodexMark } from "./ProviderMark.tsx";\nexport { CodexMark as Glyph };',
+    'import { CodexMark as Glyph } from "./ProviderMark.tsx";\nexport { Glyph };',
+  ])
+    assert.ok(messagesOf({ path, text }).length > 0, text);
+});
+
 void test("the project's own icon part, imported by its path, passes", () => {
   const code = 'import { Icon } from "./Icon.tsx";\nimport { Icon as Glyph } from "../Icon.tsx";';
   assert.deepEqual(messagesOf(screen(code)), []);
