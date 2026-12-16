@@ -173,4 +173,41 @@ void test(
   },
 );
 
+void test(
+  "a picture that finishes loading during a preview leaves the opener in reach",
+  LIMIT,
+  async () => {
+    const app = await appWith("preview-loading", "en", turns);
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 960, height: 640 });
+      await draft(page, 4);
+      const fourth = preview(page, 4);
+      const fifth = png(nameOf(5), await drawnPng(page, "Another question"));
+      // Start the read and open the preview in one task, before FileReader can return.
+      await fourth.evaluate((button, file) => {
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(file.bytes)], file.name, { type: file.type }));
+        document
+          .querySelector("#composer")
+          ?.dispatchEvent(
+            new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }),
+          );
+        if (!(button instanceof HTMLButtonElement)) throw new Error("Missing picture button");
+        button.focus();
+        button.click();
+      }, fifth);
+      const dialog = page.getByRole("dialog");
+      await shown(dialog);
+      await holds(page, say, 5);
+      await dialog.getByRole("button", { name: say("composer.closePreview") }).click();
+      await shown(dialog, { state: "detached" });
+      assert.equal(await fourth.count(), 1);
+      assert.ok(await fourth.evaluate((button) => button === document.activeElement));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

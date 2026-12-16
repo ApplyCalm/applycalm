@@ -18,6 +18,7 @@ import { firstTurnCalls, send, shownId, siteCard, toldData, untilKind } from "./
 import { messagesOf, type Say } from "./messages.ts";
 import {
   atOnce,
+  checkRemove,
   drawnPng,
   drop,
   feedPictures,
@@ -184,6 +185,7 @@ for (const language of ["en", "ar"] as const) {
           say("composer.placeholderPictures"),
         );
         await page.screenshot({ path: join(shots, `${language}-strip.png`) });
+        await checkRemove(page, say, "form.png");
       } finally {
         await app.close();
       }

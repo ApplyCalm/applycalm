@@ -107,12 +107,12 @@ function Thumbnail({
       <IconButton
         icon={X}
         name={t("composer.removePicture", { name })}
-        size="small"
         shape="round"
         onClick={(event) => {
           if (event.detail <= 1) onRemove(key);
         }}
-        className="absolute end-1 top-1 border border-line bg-raised"
+        // The round control needs a full square to press over the preview underneath it.
+        className="absolute end-1 top-1 size-6! border border-line bg-raised before:absolute before:-inset-px"
       />
     </>
   );
