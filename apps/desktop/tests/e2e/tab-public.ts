@@ -159,6 +159,12 @@ export async function publicOfTab({
   opened.place({ x: 0, y: 0, ...SIZE });
   const reader = pageReaderFor(opened.page);
   const tried = await offPublicWeb(reader, opened.page, page);
+  // A reader made while the tab shows Chromium's page for a dead link, as when the person switches
+  // to another application and the reader before is closed, reads it as that one did.
+  await moverOf(reader, opened.page)(new URL("/to-gone", page).href);
   await reader.close();
-  writeFileSync(result, `${JSON.stringify(tried)}\n`);
+  const switched = pageReaderFor(opened.page);
+  const afterSwitch = await switched.snapshot();
+  await switched.close();
+  writeFileSync(result, `${JSON.stringify({ ...tried, afterSwitch })}\n`);
 }
