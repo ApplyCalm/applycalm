@@ -262,7 +262,7 @@ export function addressesOf(
  * page a redirect or the page's own script sends it to, less any a listener stopped, and each
  * address a load of it failed at, the first `MOST_SENT` of each, and whether there were more.
  */
-function sentOn(page: WebContents, address: string, limit: number) {
+function sentOn(page: WebContents, address: string) {
   // The move's own load is a request too, though the tab hears of no send to it, once it starts:
   // a page that asks to stay keeps the tab from asking anything.
   const own: Sent = {
@@ -271,8 +271,6 @@ function sentOn(page: WebContents, address: string, limit: number) {
     defaultPrevented: false,
     redirect: false,
   };
-  // The tab may close during the move, and its session outlives it.
-  const { session } = page;
   const sent: Sent[] = [];
   const failed: Failed[] = [];
   // An earlier load's events may still come before the move's own load starts.
@@ -304,11 +302,7 @@ function sentOn(page: WebContents, address: string, limit: number) {
   page.on("did-fail-load", fail);
   return {
     // Asked once the load ended, when every listener has seen each move.
-    addresses: async () => {
-      const noted = started ? [own, ...sent] : sent;
-      const direct = await directOf((url) => session.resolveProxy(url), upgradesOf(noted), limit);
-      return { over, ...addressesOf(noted, failed, direct) };
-    },
+    addresses: () => ({ over, sent: started ? [own, ...sent] : sent, failed }),
     stop: () => {
       page.off("did-start-navigation", start);
       page.off("will-frame-navigate", sentByPage);
@@ -316,6 +310,43 @@ function sentOn(page: WebContents, address: string, limit: number) {
       page.off("did-fail-load", fail);
     },
   };
+}
+
+/** The HTTP and HTTPS addresses must use the same DNS answer, fresh for this move. */
+function oncePerHost(resolve: Resolve): Resolve {
+  const asked = new Map<string, ReturnType<Resolve>>();
+  return (host) => {
+    const known = asked.get(host);
+    if (known !== undefined) return known;
+    const answer = resolve(host);
+    asked.set(host, answer);
+    return answer;
+  };
+}
+
+export async function afterLoad(
+  result: NavigateResult,
+  { sent, failed, over }: { sent: readonly Sent[]; failed: readonly Failed[]; over: boolean },
+  { proxyOf, resolve }: { proxyOf: (url: string) => Promise<string>; resolve: Resolve },
+  limit: number,
+): Promise<NavigateResult> {
+  // Waiting for the proxy before DNS would allow four 30 s waits, all of Codex's tool timeout.
+  // Start both now. Only the proxy decision can rule out an apparent HTTP request.
+  const lookup = oncePerHost(resolve);
+  const noted = addressesOf(sent, failed);
+  const opened = "opened" in result && !over ? [result.opened.address] : [];
+  const possible = [...new Set([...noted.reached, ...opened])];
+  const [direct, failedAt, answers] = await Promise.all([
+    directOf(proxyOf, upgradesOf(sent), limit),
+    everyOnWeb(noted.failed, lookup, limit),
+    Promise.all(
+      possible.map(async (url) => ({ url, public: await publicOrFailed(url, lookup, limit) })),
+    ),
+  ]);
+  const reached = direct.size === 0 ? noted.reached : addressesOf(sent, failed, direct).reached;
+  const required = new Set([...reached, ...opened]);
+  const answered = answers.every((answer) => !required.has(answer.url) || answer.public === true);
+  return movedTo(result, over, failedAt, answered);
 }
 
 /**
@@ -364,7 +395,9 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
         });
       const first = decide();
       if (first.verdict === "refuse") return { refused: first.reason };
-      const resolve = resolverOf(page.session);
+      // The tab may close during the move, and its session outlives it.
+      const { session } = page;
+      const resolve = resolverOf(session);
       const named = await publicOrFailed(first.address, resolve, limit);
       if (named !== true) return named === false ? { refused: "not_public" } : named;
       // The turn may have ended, the tab gone to the person, or the page and its links gone, while
@@ -372,7 +405,7 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       scope?.mayMove();
       const decision = decide();
       if (decision.verdict === "refuse") return { refused: decision.reason };
-      const sent = sentOn(page, first.address, limit);
+      const sent = sentOn(page, first.address);
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.
       const ended = await agentMoves(() => load(page, first.address, limit)).finally(sent.stop);
       // The address may send the tab on to a page off the public web, which the person sees alone,
@@ -380,15 +413,12 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       // its next read judges any page that came after.
       const result: NavigateResult =
         "parsed" in ended ? { opened: { address: page.getURL(), title: page.getTitle() } } : ended;
-      const { over, failed, reached } = await sent.addresses();
-      // Where a move sent on too often ended is not judged, and a noted address off the web still
-      // refuses it, so how a load there ended does not decide what the agent hears.
-      const opened = "opened" in result && !over ? [result.opened.address] : [];
-      const [failedAt, answered] = await Promise.all([
-        everyOnWeb(failed, resolve, limit),
-        everyOnWeb([...new Set([...reached, ...opened])], resolve, limit),
-      ]);
-      return movedTo(result, over, failedAt, answered);
+      return afterLoad(
+        result,
+        sent.addresses(),
+        { resolve, proxyOf: (url) => session.resolveProxy(url) },
+        limit,
+      );
     });
 }
 

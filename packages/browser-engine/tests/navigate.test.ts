@@ -5,7 +5,14 @@ import { createSocket } from "node:dgram";
 import { Resolver } from "node:dns/promises";
 import { once } from "node:events";
 import { test } from "node:test";
-import { addressesOf, directOf, everyOnWeb, movedTo, publicOrFailed } from "../src/navigate.ts";
+import {
+  addressesOf,
+  afterLoad,
+  directOf,
+  everyOnWeb,
+  movedTo,
+  publicOrFailed,
+} from "../src/navigate.ts";
 
 void test("a lookup that gets no answer fails the move at its limit, as a load that gets none does", async () => {
   // A name server on this computer that hears every question and answers none.
@@ -177,6 +184,26 @@ const failing = async (host: string): Promise<string[]> => {
   const why = host.startsWith("gone.") ? "ERR_NAME_NOT_RESOLVED" : "ERR_NAME_RESOLUTION_FAILED";
   throw new Error(`net::${why}`);
 };
+
+void test("the final DNS lookup starts while the proxy decision is still pending", async () => {
+  const plain = "http://gone.dev/jobs/12";
+  const secure = "https://gone.dev/jobs/12";
+  const trace = { sent: [sent(plain), redirected(secure)], failed: [dead(secure)], over: false };
+  const proxy = Promise.withResolvers<string>();
+  const asked: string[] = [];
+  const resolve = (host: string) => {
+    asked.push(host);
+    proxy.resolve("DIRECT");
+    return failing(host);
+  };
+  const gone = { failed: "ERR_NAME_NOT_RESOLVED" };
+  const result = await afterLoad(gone, trace, { resolve, proxyOf: () => proxy.promise }, 50);
+  assert.deepEqual(result, gone);
+  assert.deepEqual(asked, ["gone.dev"]);
+  const throughProxy = await afterLoad(gone, trace, { resolve, proxyOf: never }, 50);
+  assert.deepEqual(throughProxy, { refused: "not_public" });
+  assert.deepEqual(asked, ["gone.dev", "gone.dev"]);
+});
 
 void test(
   "an address whose proxy no answer names by the move's limit is one a proxy takes",

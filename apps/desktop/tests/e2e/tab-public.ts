@@ -51,6 +51,8 @@ async function sentOff(reader: PageReader, tab: WebContents, page: string) {
   const dead = [await move(new URL("/to-gone", page).href), await reader.snapshot()];
   // A page that opened sends the tab on to such a host as it loads, which is a dead link too.
   dead.push(await move(new URL("/employer-gone", page).href));
+  dead.push(await move(new URL("/employer-gone-fast", page).href));
+  await loaded(tab);
   // Chromium sends the tab on to that name's https address itself, which asks no host anything.
   dead.push(await move(new URL("/to-gone-dev", page).href));
   // The page's own script sends the tab there as it loads, which tells the agent no more.
