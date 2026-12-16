@@ -80,12 +80,19 @@ const ABORTED = -3;
  * is parsed, its load fails or the tab stops loading. Playwright that connects while a document
  * commits waits on a world the page discarded, as T3 Code found. A page whose picture never
  * answers never stops loading, so the wait ends at its document. `onCommit` runs once a new
- * document is in, which a download or an empty answer never brings. Returns the wait and its end.
+ * document is in, which a download or an empty answer never brings. Returns the wait, its end and
+ * how the tab's last load failed while Chromium shows its page for that, as ERR_NAME_NOT_RESOLVED.
  */
 function followDocument(page: WebContents, onNewDocument: () => void, onCommit: () => void) {
   // A page whose main response is in has committed its document, or does so at once.
   let ready = !page.isLoading() || !page.isWaitingForResponse();
   const waiting: (() => void)[] = [];
+  let failure: string | undefined;
+  // Chromium's page for a failed load commits with no did-navigate, so a document that does ends it.
+  const committed = () => {
+    failure = undefined;
+    onCommit();
+  };
   const there = () => {
     ready = true;
     for (const wake of waiting.splice(0)) wake();
@@ -95,28 +102,30 @@ function followDocument(page: WebContents, onNewDocument: () => void, onCommit: 
     ready = false;
     onNewDocument();
   };
-  const failed = (...failure: [unknown, number, string, string, boolean]) => {
-    const [, code, , , isMainFrame] = failure;
-    if (isMainFrame && code !== ABORTED) there();
+  const fails = (...failed: [unknown, number, string, string, boolean]) => {
+    const [, code, why, , isMainFrame] = failed;
+    if (!isMainFrame || code === ABORTED) return;
+    failure = why;
+    there();
   };
   page.on("did-start-navigation", started);
-  page.on("did-navigate", onCommit);
+  page.on("did-navigate", committed);
   page.on("dom-ready", there);
   page.on("did-stop-loading", there);
-  page.on("did-fail-load", failed);
+  page.on("did-fail-load", fails);
   // A load that leaves no new document leaves the one there.
   const unfollow = onLoadWithoutDocument(page, there);
   const wait = () => (ready ? Promise.resolve() : new Promise<void>((wake) => waiting.push(wake)));
   const stop = () => {
     page.off("did-start-navigation", started);
-    page.off("did-navigate", onCommit);
+    page.off("did-navigate", committed);
     page.off("dom-ready", there);
     page.off("did-stop-loading", there);
-    page.off("did-fail-load", failed);
+    page.off("did-fail-load", fails);
     unfollow();
     there();
   };
-  return { wait, stop };
+  return { wait, stop, failure: () => failure };
 }
 
 interface Connection {
@@ -209,9 +218,10 @@ async function offWeb(addresses: readonly string[], resolve: Resolve): Promise<b
 /**
  * Why a read gives nothing, if it gives nothing, from whether a frame is off the public web, what
  * the tab's own address gave, whether it is public or how its lookup failed, and whether the tab
- * shows Chromium's page for a load that failed. That page at a name no lookup finds holds nothing
- * of its host: a dead link. A host whose lookup failed any other way, as offline, may be anywhere,
- * and a page that loaded from a host no lookup finds came by another way, as through a proxy.
+ * shows Chromium's page for a load that failed as its name did not resolve. That page at a name no
+ * lookup finds holds nothing of its host: a dead link. A host whose lookup failed any other way, as
+ * offline, may be anywhere, and a page that loaded, or a load that failed any other way, at a host
+ * no lookup finds came there by another way, as through a proxy.
  */
 export function readRefusal(
   framesOff: boolean,
@@ -231,7 +241,7 @@ async function offWebRefusal(
   tab: Page,
   frames: readonly string[],
   at: string,
-  resolve: Resolve,
+  { resolve, failure }: Watching,
 ): Promise<"not_public" | "host_not_found" | undefined> {
   const [framesOff, atPublic] = await Promise.all([
     offWeb(
@@ -240,7 +250,8 @@ async function offWebRefusal(
     ),
     onPublicWeb(at, resolve).catch(failureOf),
   ]);
-  return readRefusal(framesOff, atPublic, tab.mainFrame().url() === FAILED_PAGE);
+  const unresolved = failure() === "ERR_NAME_NOT_RESOLVED";
+  return readRefusal(framesOff, atPublic, unresolved && tab.mainFrame().url() === FAILED_PAGE);
 }
 
 /** Every frame's address, so a read can tell that none moved while it ran. */
@@ -252,18 +263,25 @@ const framesOf = (tab: Page) =>
 
 /**
  * What a read judges the page's frames by: where their hosts lead, the documents they commit, and
- * the tab's own address, which is where its load failed while Chromium shows its page for that.
+ * the tab's own address, which is where its load failed while Chromium shows its page for that,
+ * and how that load failed.
  */
 interface Watching {
   readonly resolve: Resolve;
   readonly commits: () => number;
   readonly address: () => string;
+  readonly failure: () => string | undefined;
 }
 
-const watchingOf = (page: WebContents, frames: FrameWatch): Watching => ({
+const watchingOf = (
+  page: WebContents,
+  frames: FrameWatch,
+  failure: () => string | undefined,
+): Watching => ({
   resolve: resolverOf(page.session),
   commits: frames.commits,
   address: () => page.getURL(),
+  failure,
 });
 
 /** The site an address is on, which a move within its page keeps, as a page's script may move. */
@@ -301,7 +319,7 @@ async function readOnce(
     went() ||
     siteOf(watching.address()) !== siteOf(at);
   // No frame moves, goes or commits a document by the read's end, so it held only those judged.
-  const off = await offWebRefusal(tab, frames.split("\n"), at, watching.resolve);
+  const off = await offWebRefusal(tab, frames.split("\n"), at, watching);
   // A frame that moved meanwhile may be the one whose lookup failed, so the page is read again.
   if (changed()) return undefined;
   if (off !== undefined) return { result: { refused: off }, links: new Map() };
@@ -446,7 +464,7 @@ export function pageReaderFor(
   const closed = () => closing.signal.aborted;
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
-  const watching = watchingOf(page, frames);
+  const watching = watchingOf(page, frames, document.failure);
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await frames.wait(limit, closing.signal);

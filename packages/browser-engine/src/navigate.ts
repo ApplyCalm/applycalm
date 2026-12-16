@@ -36,6 +36,7 @@ export type NavigateResult =
 
 // Chromium gives -3, ERR_ABORTED, to the document a load replaces as it stops it.
 const ABORTED = -3;
+const NOT_FOUND = "ERR_NAME_NOT_RESOLVED";
 
 /** How long the tab waits for a page's document before it stops the load (Questions 29). */
 export const LOAD_LIMIT_MS = 30_000;
@@ -182,7 +183,7 @@ interface Sent {
  */
 function sentOn(page: WebContents) {
   const sent: Sent[] = [];
-  const failed: string[] = [];
+  const failed: { readonly url: string; readonly why: string }[] = [];
   // An earlier load's events may still come before the move's own load starts.
   let started = false;
   let over = false;
@@ -198,7 +199,9 @@ function sentOn(page: WebContents) {
   };
   // The document the load replaces fails as it is stopped, which is no page the tab was sent to.
   const fail = (...failure: [unknown, number, string, string, boolean]) => {
-    if (started && failure[4] && failure[1] !== ABORTED) note(failed, failure[3]);
+    if (started && failure[4] && failure[1] !== ABORTED) {
+      note(failed, { url: failure[3], why: failure[2] });
+    }
   };
   page.on("did-start-navigation", start);
   page.on("will-frame-navigate", send);
@@ -206,14 +209,17 @@ function sentOn(page: WebContents) {
   page.on("did-fail-load", fail);
   return {
     // Asked once the load ended, when every listener has seen each move. An address a load failed
-    // at is apart from those it reached, which answered, by sending the tab on, a page or a file.
-    addresses: () => ({
-      over,
-      failed: [...new Set(failed)],
-      reached: [
-        ...new Set(sent.filter((one) => !one.defaultPrevented).map(({ url }) => url)),
-      ].filter((one) => !failed.includes(one)),
-    }),
+    // at as its name did not resolve is a dead link (Question 77), apart from those it reached,
+    // which answered, by sending the tab on, a page or a file, as one a load failed at otherwise did.
+    addresses: () => {
+      const dead = failed.filter(({ why }) => why === NOT_FOUND).map(({ url }) => url);
+      const answered = [...sent.filter((one) => !one.defaultPrevented), ...failed];
+      return {
+        over,
+        failed: [...new Set(dead)],
+        reached: [...new Set(answered.map(({ url }) => url))].filter((one) => !dead.includes(one)),
+      };
+    },
     stop: () => {
       page.off("did-start-navigation", start);
       page.off("will-frame-navigate", send);
