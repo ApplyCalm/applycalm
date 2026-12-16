@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-Next 152 awaits review. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
+Next 152. All 87 Electron tests passed across 12 suites. PR 247 awaits review. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
 
 ## Next
 
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 152. Keep double clicks off the form and the Remove button. Keep focus after a resize.
 - 2026-12-17 Next 152. Preview draft pictures and reveal the rest with "+3".
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
@@ -272,4 +273,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-16 Next 219. Reads refuse known failures sooner. Both notes say when to retry.
 - 2026-12-16 Next 219. A failure past the send limit no longer cancels an earlier answer.
 - 2026-12-16 Next 219. The tools stop at private or unverified sites. A DNS failure at load time can mean a dead link (77, 87).
-- 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.

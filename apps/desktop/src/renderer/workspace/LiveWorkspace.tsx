@@ -20,6 +20,7 @@ import { DraftOwnerContext } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
 import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
+import { HOLD_MS, pressed } from "./more-menu.ts";
 import type { DraftPicture } from "./picture-draft.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, Status } from "../preview/model.ts";
@@ -174,12 +175,32 @@ const offeredBy = (view: JobView | undefined): number[] =>
     section.lines.flatMap((line) => (line.change === undefined ? [] : [line.change.index])),
   ) ?? [];
 
+// A second click on Close or the backdrop must not reach the employer's form.
+function usePicturePreview() {
+  const [current, open] = useState<DraftPicture | "held">();
+  useEffect(() => {
+    if (current !== "held") return undefined;
+    const timer = setTimeout(() => open((now) => (now === "held" ? undefined : now)), HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [current]);
+  const close = (event: Event) => {
+    const next = pressed(event) ? "held" : undefined;
+    open((now) => (now === undefined || now === "held" ? now : next));
+  };
+  return {
+    picture: current === "held" ? undefined : current,
+    covered: current !== undefined,
+    open,
+    close,
+  };
+}
+
 /** The Workspace of an application a job link started: its run's feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const { t } = useTranslation();
   const view = useJob(id);
   const covered = useContext(CoveredContext);
-  const [preview, setPreview] = useState<DraftPicture>();
+  const preview = usePicturePreview();
   const now = useNow(view?.working === true);
   const address = useContext(PageAddressContext);
   const actions = useMemo(() => actionsFor(id, address), [id, address]);
@@ -210,7 +231,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 run={runOf(view)}
                 onSend={(text, pictures) => sent(id, text, pictures)}
                 attach={view?.takesPictures === true ? "on" : "early"}
-                onPreview={setPreview}
+                onPreview={preview.open}
                 dropsOf={view === undefined ? undefined : id}
                 onStop={() => window.applycalm.stopJob(id)}
                 tools={
@@ -218,7 +239,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 }
               />
             </AgentPane>
-            <CoveredContext value={covered || preview !== undefined}>
+            <CoveredContext value={covered || preview.covered}>
               <LiveBrowserPane
                 agent={application?.agentDriving === true}
                 reads={application?.agentReads === true}
@@ -227,7 +248,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
               />
             </CoveredContext>
           </AppFrame>
-          <PicturePreview picture={preview} onClose={() => setPreview(undefined)} />
+          <PicturePreview picture={preview.picture} onClose={preview.close} />
         </DraftOwnerContext>
       </CvKeepContext>
     </RunActionsContext>

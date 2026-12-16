@@ -97,7 +97,9 @@ function Thumbnail({
       <button
         type="button"
         aria-label={t("composer.previewPicture", { name })}
-        onClick={() => onPreview(picture)}
+        onClick={(event) => {
+          if (event.detail <= 1) onPreview(picture);
+        }}
         className={`block size-full overflow-hidden rounded-control border border-line bg-surface focus-visible:-outline-offset-2! ${FOCUS}`}
       >
         <img src={address} alt={name} className="size-full object-cover" />
@@ -107,7 +109,9 @@ function Thumbnail({
         name={t("composer.removePicture", { name })}
         size="small"
         shape="round"
-        onClick={() => onRemove(key)}
+        onClick={(event) => {
+          if (event.detail <= 1) onRemove(key);
+        }}
         className="absolute end-1 top-1 border border-line bg-raised"
       />
     </>
@@ -119,8 +123,17 @@ export function PictureStrip({ pictures, onRemove, onPreview }: StripProps) {
   const { t } = useTranslation();
   const { row, capacity } = useRow();
   const [expanded, expand] = useState(false);
+  const [opener, setOpener] = useState<string>();
   const firstHidden = useRef<number | null>(null);
-  const folded = !expanded && capacity > 0 && pictures.length > capacity;
+  // A resize during the preview must leave its button in reach when the dialog returns focus.
+  const overflow = capacity > 0 && pictures.length > capacity;
+  const hidesOpener =
+    overflow && pictures.findIndex((picture) => picture.key === opener) >= capacity - 1;
+  const folded = overflow && !expanded && !hidesOpener;
+  const preview = (picture: DraftPicture) => {
+    setOpener(picture.key);
+    onPreview(picture);
+  };
   const visible = folded ? Math.max(1, capacity - 1) : pictures.length;
   const remaining = count(pictures.length - visible, useLanguage());
   useLayoutEffect(() => {
@@ -133,6 +146,10 @@ export function PictureStrip({ pictures, onRemove, onPreview }: StripProps) {
     <div className="flex items-start gap-2">
       <ul
         ref={row}
+        onFocus={() => {
+          if (hidesOpener) expand(true);
+          setOpener(undefined);
+        }}
         aria-label={t("composer.pictures")}
         className="flex min-w-0 snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
       >
@@ -142,7 +159,7 @@ export function PictureStrip({ pictures, onRemove, onPreview }: StripProps) {
             hidden={index >= visible}
             className="relative size-16 shrink-0 snap-start"
           >
-            <Thumbnail picture={picture} onRemove={onRemove} onPreview={onPreview} />
+            <Thumbnail picture={picture} onRemove={onRemove} onPreview={preview} />
           </li>
         ))}
       </ul>
@@ -181,7 +198,7 @@ export function PicturePreview({
   onClose,
 }: {
   readonly picture: DraftPicture | undefined;
-  readonly onClose: () => void;
+  readonly onClose: (event: Event) => void;
 }) {
   const { t } = useTranslation();
   const fileName = picture ? <CutText text={picture.name} className="block" /> : null;
@@ -191,7 +208,11 @@ export function PicturePreview({
       onClose={onClose}
       title={t("composer.previewTitle")}
       description={fileName}
-      footer={<Button onClick={onClose}>{t("composer.closePreview")}</Button>}
+      footer={
+        <Button onClick={(event) => onClose(event.nativeEvent)}>
+          {t("composer.closePreview")}
+        </Button>
+      }
     >
       {picture ? <LargePicture key={picture.key} picture={picture} /> : null}
     </Dialog>
