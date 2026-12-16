@@ -82,14 +82,16 @@ export async function tookControl(
  * The turn of `application`, which `ended` tells is over, read or opened a page off the public
  * web, so its tools end it (Question 77). A turn over or stopped another way already is left so,
  * and so is one whose tab is the person's, which ends as they took it or the agent handed it over.
+ * Gives whether the turn is over, so the agent of one left to go on hears the tab is the person's.
  * The stop is not awaited, as it ends the tool server whose call asks for it.
  */
-export function offTheWeb(runs: Stops, application: number, ended: AbortSignal): void {
+export function offTheWeb(runs: Stops, application: number, ended: AbortSignal): boolean {
   const fiber = runs.working.get(application);
-  if (fiber === undefined || ended.aborted || runs.stoppedBy.has(fiber)) return;
-  if (runs.driven.get(application)?.owner.isPersons() === true) return;
+  if (fiber === undefined || ended.aborted || runs.stoppedBy.has(fiber)) return true;
+  if (runs.driven.get(application)?.owner.isPersons() === true) return false;
   runs.stoppedBy.set(fiber, "notPublic");
   void runs.ends.stop(fiber);
+  return true;
 }
 
 /** The turn's own tools, or every tool of the run, on the application's tab. */

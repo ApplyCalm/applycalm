@@ -31,12 +31,17 @@ const shown = (address: string) => {
   return `${url.host}${url.pathname}`;
 };
 
+const PERSONS_TAB = { refused: "persons_tab" } as const;
+
 /** What the tab's tools ask of the turn they work for. */
 export interface TurnOfTab {
   /** Throws once the tab the turn drives is the person's. */
   readonly mayDrive: () => void;
-  /** Ends the turn, which read or opened a page off the public web (Question 77). */
-  readonly offWeb: () => void;
+  /**
+   * Ends the turn, which read or opened a page off the public web (Question 77), and gives whether
+   * it is over: one whose tab is the person's goes on.
+   */
+  readonly offWeb: () => boolean;
 }
 
 /** The tab's tools for the turn `scope`, through `reader`, the application's own. */
@@ -52,10 +57,10 @@ export function browserRun(
   const atWork = () => {
     if (ended.aborted) throw new Error("The turn has ended.");
   };
-  // The tools end the turn themselves, so no wording the agent reads can keep it going.
-  const keptOnWeb = (result: SnapshotResult | NavigateResult) => {
-    if ("refused" in result && result.refused === "not_public") turn.offWeb();
-  };
+  // The tools end the turn themselves, so no wording the agent reads can keep it going. A turn
+  // whose tab is the person's goes on, so its agent hears that, not that its turn ended.
+  const keptOnWeb = <Result extends SnapshotResult | NavigateResult>(result: Result) =>
+    "refused" in result && result.refused === "not_public" && !turn.offWeb() ? PERSONS_TAB : result;
   return {
     // The run a job link starts has no handoff, so the tab stays with its agent.
     handsOver: false,
@@ -63,8 +68,7 @@ export function browserRun(
       atWork();
       const read = await reader.snapshot();
       changed(application);
-      keptOnWeb(read);
-      return read;
+      return keptOnWeb(read);
     },
     navigate: async (target) => {
       atWork();
@@ -86,8 +90,7 @@ export function browserRun(
         await workspace(addRunEvent(run, { kind: "step", step: "openedJob", detail }));
       }
       changed(application);
-      keptOnWeb(result);
-      return result;
+      return keptOnWeb(result);
     },
     act: async (action) => {
       // Before the job is recorded the application has no folder, so an upload finds no file.

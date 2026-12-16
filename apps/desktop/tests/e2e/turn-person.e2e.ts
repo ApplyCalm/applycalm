@@ -1,6 +1,8 @@
 // A read or a move of the agent's refused off the public web as the tab goes to the person, in a
 // tab of tab-host.ts that tab-turn.ts drives: the turn the person took ends as they took it, and
-// a turn whose agent handed the tab over is left to end as its handoff does (Question 77).
+// a turn whose agent handed the tab over is left to end as its handoff does, and the agent of
+// either hears that the tab is the person's, not that its turn ended (Question 77, council of
+// off-web-ends).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
@@ -13,7 +15,10 @@ void test(
   "a refusal off the public web ends no turn whose tab the person took or was handed",
   LIMIT,
   async () => {
-    assert.deepEqual(await turnInHost(freshFolder("turn-person")), ["tookControl", "none"]);
+    assert.deepEqual(await turnInHost(freshFolder("turn-person")), {
+      stopped: ["tookControl", "none", "notPublic"],
+      ended: [false, false, true],
+    });
   },
 );
 
