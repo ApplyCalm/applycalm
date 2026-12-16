@@ -138,7 +138,34 @@ void test("the confirmed form opens only while the agent fills, on a host the pe
     ...FILLING,
     filling: { sites: [], form: "https://apply.orchard-lane.example/jobs/123/apply" },
   };
-  assert.equal(opens(decideNavigate({ kind: "confirmed-form" }, revoked)), "unconfirmed_host");
+  assert.equal(opens(decideNavigate({ kind: "confirmed-form" }, revoked)), "form_taken_back");
+});
+
+// The council on fill-goes-on: once the person took the form's site back, nothing can fill it, so
+// every move the fill is refused says so, and not only a move to the form itself.
+void test("once the person took the form's site back, every refused move says the form was taken back", () => {
+  const links = new Map([["e1", "https://jobs.example.com/orchard-lane/openings"]]);
+  const revoked: PageLinks = {
+    ...FILLING,
+    links,
+    filling: {
+      sites: ["https://careers.kestrel-maps.example/apply"],
+      form: "https://apply.orchard-lane.example/jobs/123/apply",
+    },
+  };
+  const go = (target: Target) => opens(decideNavigate(target, revoked));
+  assert.equal(go({ kind: "snapshot-link", ref: "e1" }), "form_taken_back");
+  assert.equal(go({ kind: "site-home", address: "https://attacker.example" }), "form_taken_back");
+  assert.equal(go({ kind: "confirmed-form" }), "form_taken_back");
+  // The job link and a site the person still confirms open as before.
+  assert.equal(go({ kind: "job-link" }), FILLING.jobLink);
+  const kept: Target = { kind: "site-home", address: "https://careers.kestrel-maps.example" };
+  assert.equal(go(kept), "https://careers.kestrel-maps.example/");
+  const confirmed: PageLinks = { ...FILLING, links };
+  assert.equal(
+    opens(decideNavigate({ kind: "snapshot-link", ref: "e1" }, confirmed)),
+    "unconfirmed_host",
+  );
 });
 
 const homeWhileFilling = (address: string) =>

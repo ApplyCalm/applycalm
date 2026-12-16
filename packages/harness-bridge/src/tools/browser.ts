@@ -99,7 +99,9 @@ const NAVIGATE_REFUSALS = {
   unnamed_host:
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
   unconfirmed_host:
-    "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Do not open that page again. Read the page the tab is on and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page, stop filling: ask every question still to ask, then end your turn if you asked any question this turn, or call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn if you asked none. Otherwise end the fill as your task says.",
+    "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Do not open that page again. Read the page the tab is on and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page: first fill what the page the tab shows still lets you; then ask every question still to ask about that page's fields in no frame, once ApplyCalm has put a value of yours in one of them, since a read does not show a frame's site; then end your turn if you asked any question this turn, or call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn if you asked none. Otherwise end the fill as your task and every refusal before this one say.",
+  form_taken_back:
+    "The person took back the site of the form they confirmed, so the fill cannot go on: ApplyCalm did not open that page, and the tab stays on the page it was on. Ask nothing more for that form, as nothing can fill it now. End your turn if you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person that the form's site is no longer confirmed, and end your turn.",
   not_filling:
     "ApplyCalm opens the form the person confirmed only while you fill it. Open the job link, or a link of a read.",
   download:
@@ -111,18 +113,12 @@ const NAVIGATE_REFUSALS = {
     "That address, or the page it led to, is on this computer or on the person's own network, so ApplyCalm neither opens nor reads it for you. Whatever a step of your task says, open no other page and call no other tool: say so to the person in your last words, in one or two plain sentences in the person's language, even when no message asks you anything, and end your turn.",
 } as const;
 
-// The guard refuses the confirmed form only once the person took its host back (§4.4).
-const FORM_TAKEN_BACK =
-  "The person took back the site of the form they confirmed, so ApplyCalm no longer opens it, and the tab stays on the page it was on. Ask nothing more for that form, as nothing can fill it now: call ac_handoff with site_not_confirmed, telling the person that the form's site is no longer confirmed, and end your turn.";
-
 /** The words of a read the guard refused, for the agent to act on. */
 export const readRefusal = (reason: keyof typeof REFUSALS): string => REFUSALS[reason];
 
-/** The words of a move to a target of `kind` the guard refused, for the agent to act on. */
-export const moveRefusal = (reason: keyof typeof NAVIGATE_REFUSALS, kind: Target["kind"]): string =>
-  reason === "unconfirmed_host" && kind === "confirmed-form"
-    ? FORM_TAKEN_BACK
-    : NAVIGATE_REFUSALS[reason];
+/** The words of a move the guard refused, for the agent to act on. */
+export const moveRefusal = (reason: keyof typeof NAVIGATE_REFUSALS): string =>
+  NAVIGATE_REFUSALS[reason];
 
 const ACT_REFUSALS = {
   no_page: "The tab shows no page yet.",
@@ -217,11 +213,10 @@ function acted(result: ActResult, handsOver: boolean) {
   return Effect.fail({ message: `The act did not happen: ${result.failed}` });
 }
 
-/** The page a move to `target` opened, or why none did, in words the agent can act on. */
-function opened(result: NavigateResult, target: Target) {
+/** The page that opened, or why none did, in words the agent can act on. */
+function opened(result: NavigateResult) {
   if ("opened" in result) return Effect.succeed(result.opened);
-  if ("refused" in result)
-    return Effect.fail({ message: moveRefusal(result.refused, target.kind) });
+  if ("refused" in result) return Effect.fail({ message: moveRefusal(result.refused) });
   return Effect.fail({ message: `The page did not open: ${result.failed}.` });
 }
 
@@ -239,7 +234,7 @@ export const browserHandlers = (run: BrowserRun) =>
     ac_browser_navigate: ({ target }) =>
       Effect.flatMap(
         Effect.promise(() => run.navigate(target)),
-        (result) => opened(result, target),
+        opened,
       ),
     ac_browser_act: ({ action }) =>
       Effect.flatMap(

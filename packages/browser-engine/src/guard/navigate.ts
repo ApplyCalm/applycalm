@@ -36,6 +36,8 @@ export type NavigateRefusal =
   | "not_a_home_address"
   | "unnamed_host"
   | "unconfirmed_host"
+  /** While the agent fills, the person took the confirmed form's site back, so nothing can fill it. */
+  | "form_taken_back"
   /** The confirmed form opens only while the agent fills it. */
   | "not_filling";
 
@@ -99,9 +101,10 @@ export function decideNavigate(target: Target, page: PageLinks): NavigateDecisio
   const allow: NavigateDecision = { verdict: "allow", address: url.href };
   // The fill turn holds the profile, so it opens nothing off the sites the person confirmed but the
   // job link. A confirmed site is no name the agent made up, so it needs no page to name it.
-  if (page.filling !== undefined)
-    return target.kind === "job-link" || onConfirmedSite(url.href, page.filling.sites)
-      ? allow
-      : refuse("unconfirmed_host");
+  if (page.filling !== undefined) {
+    const { sites, form } = page.filling;
+    if (target.kind === "job-link" || onConfirmedSite(url.href, sites)) return allow;
+    return refuse(onConfirmedSite(form, sites) ? "unconfirmed_host" : "form_taken_back");
+  }
   return target.kind === "site-home" && !isNamed(host, page) ? refuse("unnamed_host") : allow;
 }
