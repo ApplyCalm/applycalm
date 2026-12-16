@@ -4,6 +4,10 @@ import { findTokenFaults } from "../tokens.ts";
 
 const screen = (text: string) => ({ path: "apps/desktop/src/renderer/Panel.tsx", text });
 const sheet = (text: string) => ({ path: "apps/desktop/src/renderer/styles.css", text });
+const markFile = (text: string) => ({
+  path: "apps/desktop/src/renderer/workspace/ProviderMark.tsx",
+  text,
+});
 const messagesOf = (file: { path: string; text: string }) =>
   findTokenFaults([file]).map((finding) => finding.message);
 
@@ -70,6 +74,48 @@ void test("an icon drawn by hand or taken from another set is a fault", () => {
     "Line 2 takes an icon from another set: @heroicons/react/24/outline",
     "Line 3 draws an icon by hand: <svg",
   ]);
+});
+
+void test("only the provider mark file may draw the picker icon", () => {
+  const mark = '<svg viewBox="0 0 24 24" className="fill-current"><path d="M0 0h24" /></svg>';
+  const marks = markFile(mark);
+  assert.deepEqual(messagesOf(marks), []);
+  assert.deepEqual(messagesOf(screen(mark)), ["Line 1 draws an icon by hand: <svg"]);
+  const coloured = { ...marks, text: '<svg className="fill-[#d97757]" />' };
+  assert.deepEqual(messagesOf(coloured), ["Line 1 writes a colour, not a token: #d97757"]);
+  const otherSet = { ...marks, text: 'import { House } from "react-icons/fa";' };
+  assert.deepEqual(messagesOf(otherSet), ["Line 1 takes an icon from another set: react-icons/fa"]);
+});
+
+void test("provider marks inherit their colour and use local paths", () => {
+  const named = [
+    '<svg><path fill="black" d="M0 0" /></svg>',
+    '<svg style={{ fill: "white" }} />',
+    '<stop stopColor="red" />',
+    "<path stroke={tint} />",
+  ].join("\n");
+  assert.deepEqual(messagesOf(markFile(named)), [
+    'Line 1 writes a colour, not a token: fill="black"',
+    'Line 2 writes a colour, not a token: fill: "white"',
+    'Line 3 writes a colour, not a token: stopColor="red"',
+    "Line 4 writes a colour, not a token: stroke={tint}",
+  ]);
+  const picture = '<svg><image href="https://example.com/x.png" /><use href="#a" /></svg>';
+  assert.deepEqual(messagesOf(markFile(picture)), [
+    "Line 1 draws an icon by hand: <image",
+    "Line 1 draws an icon by hand: <use",
+  ]);
+  assert.deepEqual(messagesOf(markFile('<svg className="size-4 fill-red-500" />')), [
+    "Line 1 writes a colour, not a token: fill-red-500",
+  ]);
+  const close = "export function CloseIcon() {\n  return <svg />;\n}";
+  assert.deepEqual(messagesOf(markFile(close)), ["Line 1 draws an icon by hand: CloseIcon"]);
+  const own = [
+    "export function CodexMark() {",
+    '  return <svg fill="currentColor"><path fill="none" fillRule="evenodd" /></svg>;',
+    "}",
+  ].join("\n");
+  assert.deepEqual(messagesOf(markFile(own)), []);
 });
 
 void test("the project's own icon part, imported by its path, passes", () => {

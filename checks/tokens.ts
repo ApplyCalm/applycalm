@@ -5,6 +5,14 @@ import type { TextFile } from "./messages.ts";
 const tokenCode = /^(?:apps\/[^/]+\/src\/renderer|packages\/[^/]+\/src)\/.*\.(?:tsx?|css)$/;
 // The one sheet where the tokens' own values are written.
 const TOKEN_SHEET = "packages/ui/src/styles.css";
+// Question 70 allows the provider's own mark on the agent picker.
+const PROVIDER_MARKS = "apps/desktop/src/renderer/workspace/ProviderMark.tsx";
+const paint =
+  /\b(?:fill|stroke|stopColor|floodColor|lightingColor|color)\s*[=:]\s*(\{[^}]*\}|"[^"]*"|'[^']*')/g;
+const ownColour = new Set(["currentColor", "none"]);
+const elsewhere = /<(?:image|use|foreignObject)\b/g;
+const component = /\b(?:function\s+|const\s+)([A-Z]\w*)/g;
+const paintClass = /\b(?:fill|stroke|text)-(?!current\b|none\b)[\w-]+/g;
 
 const hex = String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])`;
 const colourFunction = String.raw`\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(`;
@@ -84,7 +92,26 @@ function otherSet(match: RegExpExecArray): Found[] {
   return [{ offset: match.index + match[0].indexOf(name), kind: "set", text: name }];
 }
 
-function codeFaults(code: string): Found[] {
+function markFaults(code: string): Found[] {
+  const painted = [...code.matchAll(paint)]
+    .filter((match) => !ownColour.has((match[1] ?? "").replaceAll(/^[{"'\s]+|[}"'\s]+$/g, "")))
+    .map((match) => ({ offset: match.index, kind: "colour" as const, text: match[0] }));
+  const others = [...code.matchAll(component)]
+    .filter((match) => !(match[1] ?? "").endsWith("Mark"))
+    .map((match) => ({
+      offset: match.index + match[0].length - (match[1] ?? "").length,
+      kind: "drawn" as const,
+      text: match[1] ?? "",
+    }));
+  return [
+    ...painted,
+    ...found(code, paintClass, "colour", 0),
+    ...found(code, elsewhere, "drawn", 0),
+    ...others,
+  ];
+}
+
+function codeFaults(code: string, drawsMarks: boolean): Found[] {
   const inStrings = [...code.matchAll(stringLiteral)].flatMap((literal) =>
     stringFaults(literal[0].slice(1, -1), literal.index + 1),
   );
@@ -92,7 +119,8 @@ function codeFaults(code: string): Found[] {
     valueFaults(style[0], style.index),
   );
   const sets = [...code.matchAll(importFrom)].flatMap(otherSet);
-  return [...inStrings, ...inStyles, ...found(code, handDrawn, "drawn", 0), ...sets];
+  const drawn = drawsMarks ? markFaults(code) : found(code, handDrawn, "drawn", 0);
+  return [...inStrings, ...inStyles, ...drawn, ...sets];
 }
 
 export const isTokenCode = (path: string): boolean => tokenCode.test(path) && path !== TOKEN_SHEET;
@@ -103,7 +131,9 @@ export function findTokenFaults(files: readonly TextFile[]): Finding[] {
     .filter((file) => isTokenCode(file.path))
     .flatMap((file) => {
       const code = withoutComments(file.text);
-      const faults = file.path.endsWith(".css") ? sheetFaults(code) : codeFaults(code);
+      const faults = file.path.endsWith(".css")
+        ? sheetFaults(code)
+        : codeFaults(code, file.path === PROVIDER_MARKS);
       // A string inside a style object is read twice, once as a string and once as a style.
       const once = [
         ...new Map(faults.map((fault) => [`${fault.offset} ${fault.kind}`, fault])).values(),
