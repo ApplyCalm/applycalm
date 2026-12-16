@@ -107,12 +107,17 @@ export const probeCodex = (client: CodexClient, cwd: string, preferredModel?: st
   });
 
 /** Reads sign-in status, Codex config model, and available models for Settings. */
-export const inspectCodex = (client: CodexClient, cwd: string) =>
+export const inspectCodex = (
+  client: CodexClient,
+  cwd: string,
+  onAccount?: (kind: string | null) => void,
+) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     const signedIn = !(answer.account === null && answer.requiresOpenaiAuth);
     const accountKind = answer.account?.type ?? null;
+    onAccount?.(accountKind);
     if (!signedIn) {
       const result: CodexInspection = {
         signedIn: false,

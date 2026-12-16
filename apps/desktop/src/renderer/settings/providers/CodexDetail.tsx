@@ -40,6 +40,7 @@ function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: 
   if (codex.state === "signedOut") return t("settings.providers.state.codexSignedOut");
   if (codex.state === "homeChanged") return t("settings.providers.state.codexHomeChanged");
   if (codex.state === "error") {
+    if (codex.accountKind === "apiKey") return t("settings.providers.state.codexKeyModelsFailed");
     // As T3 Code's "Reinstall needed", for a Codex whose npm package lost its platform package.
     return codex.missingFiles
       ? t("settings.providers.state.codexMissingFiles")
@@ -168,7 +169,7 @@ function statusControl(
   // A Codex that needs no OpenAI sign-in is ready with no account, and T3 Code offers no change.
   if (!offersSignIn(codex)) return undefined;
   // Starting a second sign-in would cancel the first one.
-  const signedIn = codex.state === "ready";
+  const signedIn = codex.signedIn;
   return (
     <SignInButtons
       state={keySignIn}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
+import type { CodexAccount } from "../../../shared/settings.ts";
 import type { CodexSignInLinkResult, CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
@@ -128,8 +129,9 @@ interface SignInCall {
 function interruptedKeyNotice(view: CodexView, outcome: "failed" | "cancelled"): ProviderNotice {
   if (view === "failed" || view === "loading") return "signInFailed";
   if (view.state === "homeChanged") return "signInHomeChanged";
+  if (view.accountKind === "apiKey") return "keyUnconfirmed";
   if (view.state !== "ready" && view.state !== "signedOut") return "signInFailed";
-  return view.accountKind === "apiKey" ? "keyUnconfirmed" : SIGN_IN_NOTICES[outcome];
+  return SIGN_IN_NOTICES[outcome];
 }
 
 async function signIn(
@@ -258,6 +260,33 @@ const NO_ACCOUNTS: readonly [] = [];
 /** An empty value takes a saved setting away, so Codex's own default applies. */
 const CODEX_DEFAULTS = { codexPath: "", codexModel: "", codexEffort: "", codexServiceTier: "" };
 
+function useSignInOverview(
+  list: readonly CodexAccount[],
+  checks: Checks,
+  accountViews: ReturnType<typeof useAccountViews>,
+) {
+  const { setCodex, checkCodex } = checks;
+  const { show: showAccount, checkAll } = accountViews;
+  return useCallback<ShowCodex>(
+    (account, view) => {
+      // A named home can also be the person's default, whose path the page never sees.
+      if (account === null) {
+        setCodex(view);
+        if (list.some((item) => item.home !== undefined)) checkAll();
+        return;
+      }
+      showAccount(account, view);
+      const home = list.find((item) => item.id === account)?.home;
+      if (home === undefined) return;
+      checkCodex();
+      for (const item of list) {
+        if (item.id !== account && item.home === home) showAccount(item.id, view);
+      }
+    },
+    [setCodex, checkCodex, showAccount, checkAll, list],
+  );
+}
+
 function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersProps) {
   const { settings } = state;
   const savedPath = settings.codexPath ?? "";
@@ -269,12 +298,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   const notify = useCallback<Notify>((key, notice) => {
     setNotices((current) => ({ ...current, [key]: notice }));
   }, []);
-  const { setCodex } = checks;
-  const showAccount = accountViews.show;
-  const show = useCallback<ShowCodex>(
-    (account, view) => (account === null ? setCodex(view) : showAccount(account, view)),
-    [setCodex, showAccount],
-  );
+  const show = useSignInOverview(list, checks, accountViews);
   const installs = useInstall(checks, notify);
   const signIns = useSignIn(show, notify);
   const accountActions = useAccountActions(state, signIns.actions.onSignIn);

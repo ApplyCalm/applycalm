@@ -95,12 +95,12 @@ function serveCodexSignIn(
   window.once("closed", signIns.cancel);
   handle(window, CHANNELS.cancelCodexSignIn, Schema.Undefined, signIns.cancel);
   const start = (account: CodexAccountRef, apiKey?: Redacted.Redacted) =>
-    checkedSignIn({
-      method: apiKey === undefined ? "chatgpt" : "apiKey",
-      env: () => envOf(services, account),
-      changed: () => homeChangedOverview(codexConfig(services)),
-      signIn: (env) =>
-        signIns.run(account, (signal, offer) => {
+    signIns.run(account, (signal, offer) =>
+      checkedSignIn({
+        method: apiKey === undefined ? "chatgpt" : "apiKey",
+        env: () => envOf(services, account),
+        changed: () => homeChangedOverview(codexConfig(services)),
+        signIn: (env) => {
           const openBrowser = (link: string) =>
             openSignInPage(link, {
               signal,
@@ -119,9 +119,10 @@ function serveCodexSignIn(
               apiKey === undefined ? { kind: "chatgpt", openBrowser } : { kind: "apiKey", apiKey },
             signal,
           });
-        }),
-      overview: () => overview(account),
-    });
+        },
+        overview: () => overview(account),
+      }),
+    );
 
   handle(window, CHANNELS.signInCodex, CodexAccountRefSchema, (account) => start(account));
   handle(window, CHANNELS.signInCodexKey, CodexKeySignInSchema, ({ account, apiKey }) =>

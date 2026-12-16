@@ -46,6 +46,7 @@ function answer(method: string, params: unknown) {
     case "config/read":
       return { config: {} };
     case "model/list":
+      if (home !== undefined && existsSync(join(home, "no-models"))) return undefined;
       return { data: [] };
     default:
       return undefined;

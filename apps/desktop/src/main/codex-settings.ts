@@ -166,10 +166,7 @@ export async function checkedSignIn(steps: {
   const overview = await steps.overview();
   if (overview.state === "homeChanged") return { kind: "homeChanged", overview };
   // A successful login request can still leave the old account in this home.
-  if (
-    steps.method === "apiKey" &&
-    (overview.state !== "ready" || !overview.signedIn || overview.accountKind !== "apiKey")
-  )
+  if (steps.method === "apiKey" && (!overview.signedIn || overview.accountKind !== "apiKey"))
     return { kind: "failed" };
   return { kind: "signedIn", overview };
 }
@@ -186,6 +183,8 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
   }
   await mkdir(input.runsDir, { recursive: true });
   const cwd = await mkdtemp(join(input.runsDir, "probe-"));
+  // A later model lookup can fail or time out after Codex confirmed API billing.
+  let keyActive = false;
   try {
     const program = Effect.scoped(
       Effect.gen(function* () {
@@ -196,14 +195,17 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
           env: input.env,
         });
         const client = yield* makeCodexClient(transport, lockedAnswer);
-        const info = yield* inspectCodex(client, cwd);
+        const info = yield* inspectCodex(client, cwd, (kind) => {
+          keyActive = kind === "apiKey";
+        });
         const bundled = yield* bundledCatalog(binaryPath, cwd, input.env);
         return { ...info, runnable: runnableModels(info.models, bundled) };
       }),
     ).pipe(Effect.timeoutOption(PROBE_TIMEOUT_MS));
     const outcome = await Effect.runPromise(Effect.result(program));
     if (Result.isFailure(outcome) || Option.isNone(outcome.success)) {
-      return emptyOverview(input, "error", binaryPath, versionRead.version);
+      const error = emptyOverview(input, "error", binaryPath, versionRead.version);
+      return keyActive ? { ...error, signedIn: true, accountKind: "apiKey" } : error;
     }
     const info = outcome.success.value;
     return {

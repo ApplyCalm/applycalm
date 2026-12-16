@@ -1,5 +1,5 @@
 import { LogIn } from "lucide-react";
-import { useState } from "react";
+import { type ClipboardEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, TextField } from "@applycalm/ui";
 import { API_KEY_MOST } from "../../../shared/settings-info.ts";
@@ -26,7 +26,7 @@ export function useKeySignIn(): KeySignInState {
 /** Whether the row offers a sign-in: Codex is signed out, or has an account to change. */
 export function offersSignIn(codex: CodexView): boolean {
   if (codex === "loading" || codex === "failed") return false;
-  return codex.state === "signedOut" || (codex.state === "ready" && codex.accountKind !== null);
+  return codex.state === "signedOut" || (codex.signedIn && codex.accountKind !== null);
 }
 
 // A held button looks held, as the page's others do.
@@ -77,6 +77,24 @@ export function SignInButtons({ state, signedIn, disabled, onSignIn }: SignInBut
   );
 }
 
+// The browser applies maxLength before main can trim a pasted key.
+function pasteKey(event: ClipboardEvent<HTMLFormElement>, change: (key: string | null) => void) {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || field.disabled) return;
+  const { value, selectionStart, selectionEnd } = field;
+  if (selectionStart === null || selectionEnd === null) return;
+  const pasted =
+    value.slice(0, selectionStart) +
+    event.clipboardData.getData("text/plain") +
+    value.slice(selectionEnd);
+  if (pasted.length <= API_KEY_MOST) return;
+  event.preventDefault();
+  const trimmed = pasted.trim();
+  const accepted = trimmed.length <= API_KEY_MOST ? trimmed : null;
+  field.value = accepted ?? "";
+  change(accepted);
+}
+
 /**
  * The OpenAI API key's field and its Connect, as T3 Code's key form. The key lives in this form
  * alone, so it is gone once the form closes, which Connect does.
@@ -89,11 +107,12 @@ export function KeyForm({
   readonly onConnect: (apiKey: string) => void;
 }) {
   const { t } = useTranslation();
-  const [apiKey, setApiKey] = useState("");
-  const blank = apiKey.trim() === "";
+  const [apiKey, setApiKey] = useState<string | null>("");
+  const blank = apiKey === null || apiKey.trim() === "";
   return (
     <form
       className="flex flex-col gap-3"
+      onPaste={(event) => pasteKey(event, setApiKey)}
       onSubmit={(event) => {
         event.preventDefault();
         if (!disabled && !blank) onConnect(apiKey);
@@ -102,6 +121,7 @@ export function KeyForm({
       <TextField
         label={t("settings.providers.apiKeyLabel")}
         description={t("settings.providers.apiKeyHelp")}
+        error={apiKey === null ? t("settings.providers.keyTooLong") : undefined}
         defaultValue=""
         secret
         maxLength={API_KEY_MOST}

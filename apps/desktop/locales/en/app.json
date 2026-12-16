@@ -50,6 +50,7 @@
       "state": {
         "codexReadyChatGpt": "Signed in with a ChatGPT account.",
         "codexReadyApiKey": "Signed in with an API key.",
+        "codexKeyModelsFailed": "API key in use. Couldn’t load models.",
         "codexReady": "Signed in.",
         "codexSignedOut": "Not signed in. Sign in to run applications with Codex.",
         "codexError": "Found, but it did not answer the connection check.",
@@ -87,7 +88,8 @@
       "methodChatGpt": "ChatGPT account",
       "methodApiKey": "API key",
       "apiKeyLabel": "OpenAI API key",
-      "apiKeyHelp": "Codex saves the key on this computer and replaces any sign-in for this account. OpenAI bills usage at API rates.",
+      "apiKeyHelp": "Codex saves the key on this computer. It replaces the sign-in for every account and app using this Codex folder. OpenAI bills usage at API rates.",
+      "keyTooLong": "The key is too long. Paste a key with up to 16,384 characters.",
       "connect": "Connect",
       "signingInHint": "Finish signing in with OpenAI in your browser.",
       "signingInKeyHint": "Signing in to Codex with your API key.",

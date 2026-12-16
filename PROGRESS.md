@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 244, Next 223. Late Cancel now shows the current billing method. All 76 Settings tests and repository checks passed. Finish the council review.
+PR 244, Next 223. All 82 Settings tests passed after the four fixes. Finish the council review and check CI.
 
 ## Next
 
@@ -250,6 +250,7 @@ PR 244, Next 223. Late Cancel now shows the current billing method. All 76 Setti
 The stack holds 235 to 246.
 
 247. Done.
+248. Review whether Add account should allow two names for the same Codex folder. They share credentials today (PR 244).
 
 ## Questions
 
@@ -262,6 +263,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-16 Next 223. Cancel works during folder checks. Settings keeps API billing visible across shared homes and model errors, and refuses long pastes without clipping.
 
 - 2026-12-16 Next 223. After a late Cancel, Settings reads the active sign-in and warns when an API key is in use.
 

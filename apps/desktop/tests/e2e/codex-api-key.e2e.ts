@@ -3,7 +3,15 @@
 // Arabic, at the usual and the smallest window. It keeps pictures in apps/desktop/dist/e2e/codex-api-key.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts codex-api-key
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -245,6 +253,142 @@ for (const language of ["en", "ar"] as const) {
           width > (await status.evaluate((row) => row.getBoundingClientRect().width)) * 0.8,
         );
         await status.screenshot({ path: join(shots, `${language}-cancel.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+const SIDE = "codex-33333333-1111-4111-8111-111111111111";
+
+async function namedAccount(name: string, language: "en" | "ar" = "en", shared = false) {
+  const home = realpathSync(freshFolder(`${name}-home`));
+  chmodSync(home, 0o700);
+  const accounts = [{ id: WORK, name: "Work", home }];
+  if (shared) accounts.push({ id: SIDE, name: "Side", home });
+  const app = await startApp(freshFolder(name), {
+    language,
+    appearance: "light",
+    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexAccounts: accounts,
+  });
+  return { app, home, say: messagesOf(language) };
+}
+
+void test("Cancel during the named folder check keeps the key out of Codex", LIMIT, async () => {
+  const { app, home } = await namedAccount("early-cancel");
+  try {
+    const result = await app.page.evaluate(
+      async ({ account, key }) => {
+        const login = window.applycalm.signInCodexKey(account, key);
+        await window.applycalm.cancelCodexSignIn();
+        return login;
+      },
+      { account: WORK, key: MADE_UP_KEY },
+    );
+    assert.equal(existsSync(join(home, "test-login")), false);
+    assert.deepEqual(result, { kind: "cancelled" });
+  } finally {
+    await app.close();
+  }
+});
+
+async function openWorkKey(page: Page, say: Say) {
+  await page.goto(`applycalm://app/index.html#settings/codex/${WORK}`);
+  const start = buttonOf(page, say, "settings.providers.signIn");
+  await shown(start);
+  await pickKey(page, say);
+  await start.click();
+  const field = keyFieldOf(page, say);
+  await shown(field);
+  return field;
+}
+
+void test(
+  "two named accounts sharing a Codex folder show the same billing method",
+  LIMIT,
+  async () => {
+    const { app, say } = await namedAccount("shared-key", "en", true);
+    try {
+      const { page } = app;
+      const field = await openWorkKey(page, say);
+      const side = page.locator(`a[href$="settings/codex/${SIDE}"]`);
+      await shown(side.getByText(say("settings.providers.status.signedOut")));
+      await field.fill(MADE_UP_KEY);
+      await field.press("Enter");
+      await shown(statusOf(page).getByText(say("settings.providers.signedInDone")));
+      await side.click();
+      await shown(page.getByRole("heading", { name: "Side", exact: true }));
+      assert.equal(
+        await statusOf(page).getByText(say("settings.providers.state.codexReadyApiKey")).count(),
+        1,
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a model list failure after sign-in keeps the confirmed API billing method`,
+    LIMIT,
+    async () => {
+      const { app, home, say } = await namedAccount(`no-models-${language}`, language);
+      try {
+        writeFileSync(join(home, "no-models"), "");
+        const field = await openWorkKey(app.page, say);
+        await field.fill(MADE_UP_KEY);
+        await field.press("Enter");
+        await shown(buttonOf(app.page, say, "settings.providers.cancelSignIn"), {
+          state: "hidden",
+        });
+        const status = statusOf(app.page);
+        assert.equal(await status.getByText(say("settings.providers.signedInDone")).count(), 1);
+        await shown(status.getByText(say("settings.providers.state.codexKeyModelsFailed")));
+        await shown(buttonOf(app.page, say, "settings.providers.changeAccount"));
+        await status.screenshot({ path: join(shots, `${language}-no-models.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `in ${language}, pasting a key at the limit trims spaces before the field can clip it`,
+    LIMIT,
+    async () => {
+      const { app, say } = await namedAccount(`long-paste-${language}`, language);
+      try {
+        const field = await openWorkKey(app.page, say);
+        const key = "k".repeat(16_383) + "z";
+        await field.focus();
+        const paste = async (value: string) => {
+          const native = await field.evaluate((input, text) => {
+            const data = new DataTransfer();
+            data.setData("text/plain", text);
+            return input.dispatchEvent(
+              new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }),
+            );
+          }, value);
+          if (native) await app.page.keyboard.insertText(value);
+        };
+        await paste(" " + key);
+        assert.ok((await field.inputValue()) === key);
+        assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);
+        await field.selectText();
+        await paste(key + "x");
+        assert.equal(
+          await buttonOf(app.page, say, "settings.providers.connect").isDisabled(),
+          true,
+        );
+        await shown(statusOf(app.page).getByText(say("settings.providers.keyTooLong")));
+        assert.equal(await field.inputValue(), "");
+        await statusOf(app.page).screenshot({ path: join(shots, `${language}-too-long.png`) });
+        await field.fill(MADE_UP_KEY);
+        assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);
       } finally {
         await app.close();
       }
