@@ -807,7 +807,7 @@
       "codexSaid": "Codex said",
       "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on.",
       "otherApplication": "You set the agent to work on another application, so it stopped here. What it saved is kept. Press Try again to go on.",
-      "notPublic": "The tab came to a page on this computer or your own network, or to one whose site ApplyCalm could not check, so ApplyCalm stopped the agent: it uses only the public web. What it saved is kept. Once the tab shows a page of the job, such as its form, press Try again to go on. If the job's own link opens that page, start a new application with the job's public link instead.",
+      "notPublic": "ApplyCalm stopped the agent at a page on this computer or your own network, or on a site ApplyCalm could not check: the agent uses only the public web. What it saved is kept. Once the tab shows a page of the job, such as its form, press Try again to go on. If the job's own link opens that page, start a new application with the job's public link instead.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",
       "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling.",
       "noPage": "The search found no posting for this job. Press Try again to search once more, or start a new application with the job's link.",
