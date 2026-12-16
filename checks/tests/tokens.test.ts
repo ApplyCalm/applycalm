@@ -118,6 +118,58 @@ void test("provider marks inherit their colour and use local paths", () => {
   assert.deepEqual(messagesOf(markFile(own)), []);
 });
 
+void test("a constant in the mark file can hold geometry without being a component", () => {
+  assert.deepEqual(messagesOf(markFile('const VIEW_BOX = "100 100 411 411";')), []);
+  assert.deepEqual(messagesOf(markFile("const CloseIcon = () => <svg />;")), [
+    "Line 1 draws an icon by hand: CloseIcon",
+  ]);
+});
+
+void test("a path cannot set its own colour with an arbitrary class", () => {
+  const path = '<svg><path className="fill-[black] stroke-[var(--ink)]" /></svg>';
+  assert.deepEqual(messagesOf(markFile(path)), [
+    "Line 1 writes a colour, not a token: fill-[black]",
+    "Line 1 writes a colour, not a token: stroke-[var(--ink)]",
+  ]);
+});
+
+void test("a provider mark cannot pull in a picture through SVG or CSS", () => {
+  for (const tag of ["feImage", "a", "mask", "pattern"]) {
+    const picture = `<svg><${tag} href="https://example.com/other.svg" /></svg>`;
+    assert.deepEqual(messagesOf(markFile(picture)), [`Line 1 draws an icon by hand: <${tag}`]);
+  }
+  const image = '<svg style={{ backgroundImage: "url(https://example.com/image.png)" }} />';
+  assert.deepEqual(messagesOf(markFile(image)), ["Line 1 draws an icon by hand: url("]);
+});
+
+void test("marks cannot override the text colour through CSS or computed paint", () => {
+  for (const code of [
+    '<path className="[fill:red]" />',
+    "<svg style={{ fill: tint, stroke: `white` }} />",
+    "<svg style={{ fill }} />",
+    'const currentColor = "red"; <svg fill={currentColor} />',
+    '<svg><style>{"path { fill: red; }"}</style></svg>',
+    "<svg className={tone} />",
+  ])
+    assert.ok(messagesOf(markFile(code)).length > 0, code);
+});
+
+void test("only named marks can be exported and only the agent picker can import them", () => {
+  for (const code of [
+    "export default function () { return <svg />; }",
+    "export default () => <svg />;",
+    "export let CloseIcon = () => <svg />;",
+    "export { CodexMark as CloseIcon };",
+  ])
+    assert.ok(messagesOf(markFile(code)).length > 0, code);
+  const use = 'import { CodexMark } from "./ProviderMark.tsx";';
+  assert.deepEqual(
+    messagesOf({ path: "apps/desktop/src/renderer/workspace/AgentPicker.tsx", text: use }),
+    [],
+  );
+  assert.deepEqual(messagesOf(screen(use)), ["Line 1 draws an icon by hand: ./ProviderMark.tsx"]);
+});
+
 void test("the project's own icon part, imported by its path, passes", () => {
   const code = 'import { Icon } from "./Icon.tsx";\nimport { Icon as Glyph } from "../Icon.tsx";';
   assert.deepEqual(messagesOf(screen(code)), []);

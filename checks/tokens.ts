@@ -7,12 +7,20 @@ const tokenCode = /^(?:apps\/[^/]+\/src\/renderer|packages\/[^/]+\/src)\/.*\.(?:
 const TOKEN_SHEET = "packages/ui/src/styles.css";
 // Question 70 allows the provider's own mark on the agent picker.
 const PROVIDER_MARKS = "apps/desktop/src/renderer/workspace/ProviderMark.tsx";
+const AGENT_PICKER = "apps/desktop/src/renderer/workspace/AgentPicker.tsx";
+const markImport = /(?:^|\/)ProviderMark(?:\.tsx)?$/;
 const paint =
-  /\b(?:fill|stroke|stopColor|floodColor|lightingColor|color)\s*[=:]\s*(\{[^}]*\}|"[^"]*"|'[^']*')/g;
-const ownColour = new Set(["currentColor", "none"]);
-const elsewhere = /<(?:image|use|foreignObject)\b/g;
-const component = /\b(?:function\s+|const\s+)([A-Z]\w*)/g;
-const paintClass = /\b(?:fill|stroke|text)-(?!current\b|none\b)[\w-]+/g;
+  /\b(?:fill|stroke|stopColor|floodColor|lightingColor|color)\s*[=:]\s*(\{[^}]*\}|"[^"]*"|'[^']*'|[^,;}\s]+)/g;
+const ownColour = /^["'](?:currentColor|none)["']$/;
+const computedPaint =
+  /(?:className\s*=\s*\{|\[\s*(?:fill|stroke|color)\s*:|\b(?:fill|stroke|color)(?=\s*[,}]))/g;
+const unnamedExport = /\bexport\b(?!\s+(?:function|const)\s+[A-Z]\w*\b)/g;
+const elsewhere = /<(?:image|use|foreignObject|feImage|a|pattern|mask|style)\b|\burl\s*\(/gi;
+// A constant like VIEW_BOX can hold the dimensions of a mark.
+const component =
+  /\b(?:function\s+|const\s+)([A-Z]\w*)\b(?=\s*(?:\(|=\s*(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)))/g;
+const paintClass =
+  /\b(?:fill|stroke|text)-(?!current\b|none\b)(?:[\w-]+|\[[^\]\s]+\]|\([^)\s]+\))/g;
 
 const hex = String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])`;
 const colourFunction = String.raw`\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(`;
@@ -85,16 +93,19 @@ function stringFaults(literal: string, base: number): Found[] {
   );
 }
 
-function otherSet(match: RegExpExecArray): Found[] {
+function iconImport(match: RegExpExecArray, path: string): Found[] {
   const name = match[1] ?? "";
+  const offset = match.index + match[0].indexOf(name);
+  if (markImport.test(name) && path !== AGENT_PICKER)
+    return [{ offset, kind: "drawn", text: name }];
   // A path such as "./Icon.tsx" is the project's own code. Only a package can be another set.
   if (/^[./]/.test(name) || !/icon/i.test(name) || name === "lucide-react") return [];
-  return [{ offset: match.index + match[0].indexOf(name), kind: "set", text: name }];
+  return [{ offset, kind: "set", text: name }];
 }
 
 function markFaults(code: string): Found[] {
   const painted = [...code.matchAll(paint)]
-    .filter((match) => !ownColour.has((match[1] ?? "").replaceAll(/^[{"'\s]+|[}"'\s]+$/g, "")))
+    .filter((match) => !ownColour.test(match[1] ?? ""))
     .map((match) => ({ offset: match.index, kind: "colour" as const, text: match[0] }));
   const others = [...code.matchAll(component)]
     .filter((match) => !(match[1] ?? "").endsWith("Mark"))
@@ -105,21 +116,24 @@ function markFaults(code: string): Found[] {
     }));
   return [
     ...painted,
-    ...found(code, paintClass, "colour", 0),
+    ...found(code, computedPaint, "colour", 0),
+    ...found(code, unnamedExport, "drawn", 0),
+    // A literal colour inside brackets already has a finding at its own offset.
+    ...found(code, paintClass, "colour", 0).filter((item) => item.text.search(colour) < 0),
     ...found(code, elsewhere, "drawn", 0),
     ...others,
   ];
 }
 
-function codeFaults(code: string, drawsMarks: boolean): Found[] {
+function codeFaults(code: string, path: string): Found[] {
   const inStrings = [...code.matchAll(stringLiteral)].flatMap((literal) =>
     stringFaults(literal[0].slice(1, -1), literal.index + 1),
   );
   const inStyles = [...code.matchAll(styleObject)].flatMap((style) =>
     valueFaults(style[0], style.index),
   );
-  const sets = [...code.matchAll(importFrom)].flatMap(otherSet);
-  const drawn = drawsMarks ? markFaults(code) : found(code, handDrawn, "drawn", 0);
+  const sets = [...code.matchAll(importFrom)].flatMap((match) => iconImport(match, path));
+  const drawn = path === PROVIDER_MARKS ? markFaults(code) : found(code, handDrawn, "drawn", 0);
   return [...inStrings, ...inStyles, ...drawn, ...sets];
 }
 
@@ -131,9 +145,7 @@ export function findTokenFaults(files: readonly TextFile[]): Finding[] {
     .filter((file) => isTokenCode(file.path))
     .flatMap((file) => {
       const code = withoutComments(file.text);
-      const faults = file.path.endsWith(".css")
-        ? sheetFaults(code)
-        : codeFaults(code, file.path === PROVIDER_MARKS);
+      const faults = file.path.endsWith(".css") ? sheetFaults(code) : codeFaults(code, file.path);
       // A string inside a style object is read twice, once as a string and once as a style.
       const once = [
         ...new Map(faults.map((fault) => [`${fault.offset} ${fault.kind}`, fault])).values(),
