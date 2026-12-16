@@ -166,7 +166,9 @@ export async function fillingTurn(
     application,
     link,
     turn: async () => fillTurn({ ...data, ...(await told()) }),
-    fillSite: () => next.workspace(fillSite(application)),
+    // The sites are read afresh for each move, the form is the one the turn was given: a form whose
+    // host the person takes back is refused as taken back, not swapped for an older card's (§4.4).
+    fillSite: async () => ({ ...(await next.workspace(fillSite(application))), form: data.form }),
     tools: async ({ run, browser, drive, page }) => {
       const owner = drive();
       const scope = { folder: next.folder, application, run };
