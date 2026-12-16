@@ -58,10 +58,14 @@ export type StoppedBy =
 /**
  * Who a turn is kept as stopped by when `by` stops it, and `had`, if set, stopped it before. A
  * start on another application only makes it give way, so it keeps the reason it had (council on
- * #215). A turn its tools ended off the public web was over before any later stop.
+ * #215). A turn its tools ended off the public web was over before any later stop, unless its
+ * posting closed meanwhile, as Try again starts no turn for a closed posting.
  */
 export const stoppedFor = (had: StoppedBy | undefined, by: StoppedBy): StoppedBy =>
-  had === "notPublic" || (by === "otherApplication" && had !== undefined) ? had : by;
+  (had === "notPublic" && by !== "postingClosed") ||
+  (by === "otherApplication" && had !== undefined)
+    ? had
+    : by;
 
 /**
  * The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed.

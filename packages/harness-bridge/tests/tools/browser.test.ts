@@ -76,8 +76,9 @@ void test("an act given to the person names ac_handoff only to a turn that has i
 });
 
 // The tools end the turn on a page off the public web, and the app tells the person why, so the
-// words ask nothing of the agent that it could read wrongly (Question 77). A move's lookup that
-// fails fails the move, so its refusal names no failed lookup.
+// words ask nothing of the agent that it could read wrongly (Question 77). A move's own lookup
+// that fails fails the move, and a page it opened on a host no lookup finds ends the turn as one
+// ApplyCalm could not check (Question 87).
 void test("the words of a read or a move refused off the public web say the turn has ended, and ask nothing of the agent", () => {
   assert.equal(
     readRefusal("not_public"),
@@ -85,11 +86,11 @@ void test("the words of a read or a move refused off the public web say the turn
   );
   assert.equal(
     moveRefusal("not_public"),
-    "That address, or the page it led to, is on this computer or on the person's own network, so ApplyCalm neither opens nor reads it for you, and it has ended your turn.",
+    "That address, or the page it led to, is on this computer or on the person's own network, or ApplyCalm could not check where that page's host is, so ApplyCalm neither opens nor reads it for you, and it has ended your turn.",
   );
   assert.match(
     BrowserToolkit.tools.ac_browser_navigate.description ?? "",
-    /on an address whose host could not be looked up, on an address on this computer or the person's own network, which ends your turn, and when the page in the tab asks to stay\.$/,
+    /on an address whose host could not be looked up, on an address on this computer or the person's own network or one that opens a page whose host could not be looked up, which ends your turn, and when the page in the tab asks to stay\.$/,
   );
   assert.match(
     BrowserToolkit.tools.ac_browser_snapshot.description ?? "",

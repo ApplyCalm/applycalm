@@ -5,7 +5,7 @@ import { createSocket } from "node:dgram";
 import { Resolver } from "node:dns/promises";
 import { once } from "node:events";
 import { test } from "node:test";
-import { publicOrFailed } from "../src/navigate.ts";
+import { movedTo, publicOrFailed } from "../src/navigate.ts";
 
 void test("a lookup that gets no answer fails the move at its limit, as a load that gets none does", async () => {
   // A name server on this computer that hears every question and answers none.
@@ -24,4 +24,21 @@ void test("a lookup that gets no answer fails the move at its limit, as a load t
     resolver.cancel();
     silent.close();
   }
+});
+
+// Question 87 ends the turn at a page ApplyCalm could not check, and Question 77 keeps a host no
+// lookup finds a dead link: only the opened page's own host ends the turn, not a dead one on the way.
+void test("a move ends the turn at a page that opened on a host no lookup finds, and is a dead link for one on the way", () => {
+  const opened = { opened: { address: "https://jobs.orchard-lane.example/", title: "Jobs" } };
+  const gone = { failed: "ERR_NAME_NOT_RESOLVED" };
+  const off = { refused: "not_public" };
+  assert.deepEqual(movedTo(opened, false, true, gone), off);
+  // A page's script may send the tab to a dead host as the page it left opens.
+  assert.deepEqual(movedTo(opened, false, gone, true), gone);
+  assert.deepEqual(movedTo(gone, false, gone, true), gone);
+  assert.deepEqual(movedTo(opened, false, true, true), opened);
+  // An address off the public web, on the way or opened, refuses the move however the rest went.
+  assert.deepEqual(movedTo(opened, false, false, gone), off);
+  assert.deepEqual(movedTo(opened, true, gone, false), off);
+  assert.deepEqual(movedTo(opened, true, true, true), { failed: "ERR_TOO_MANY_REDIRECTS" });
 });
