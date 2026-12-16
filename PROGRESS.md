@@ -16,7 +16,7 @@ Now, one PR each: Next 216 (`ask-naming`; Questions 75, 83 to 86, 93 to 102; thi
 2. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
 3. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
-5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, and `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later.
+5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later, and `--ignore=GHSA-rfgr-cjwv-66j6` once it allows `semver` 7.8.6 or later (Question 103).
 6. Done.
 7. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
 8. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in T3 Code), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
@@ -253,10 +253,10 @@ Each waits for the owner. An answer is in [owner-answers](./docs/log/owner-answe
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 102 are answered.
+Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 103 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
 
 ## Log
 
-- 2026-12-16 Next 216: `ac_ask_user` refuses words that name a person's field, held, far apart or glued, past 100,000 reads (an Arabic one counts three), or odd characters.
+- 2026-12-16 The audit ignores the build-time semver advisory GHSA-rfgr-cjwv-66j6 until electron-builder allows semver 7.8.6 (Question 103).
