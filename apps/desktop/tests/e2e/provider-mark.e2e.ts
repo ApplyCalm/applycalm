@@ -47,6 +47,15 @@ const markFacts = () => {
 
 const WANTED = { before: true, readOut: false, size: [16, 16], inkOfButton: true, nameCut: false };
 
+async function checkName(page: Page, language: "en" | "ar", account: string) {
+  const say = messagesOf(language);
+  const snapshot = await page.locator("[data-part=agent-picker]").ariaSnapshot();
+  const label = snapshot.split("\n")[0] ?? "";
+  assert.ok(label.includes(say("composer.agent")), label);
+  assert.ok(label.includes(account), label);
+  assert.equal(label.split(say("settings.providers.names.codex")).length - 1, 1, label);
+}
+
 for (const language of ["en", "ar"] as const)
   for (const appearance of ["light", "dark"] as const)
     void test(
@@ -61,6 +70,7 @@ for (const language of ["en", "ar"] as const)
           await openScreen(app.page, "workspace/kestrel/agent");
           const button = app.page.locator("[data-part=agent-picker]");
           await shown(button);
+          await checkName(app.page, language, "Work");
           assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
           await app.page.screenshot({ path: join(shots, `${language}-${appearance}-usual.png`) });
           await setPageSize(app.page, { width: 960, height: 640 });
@@ -142,6 +152,7 @@ for (const language of ["en", "ar"] as const)
         await drag(app.page, await middle(agentEdge(app.page)), out(language, -200));
         await wide(app.page, "agent", 360);
         await shown(button.locator("[data-provider-mark]"), { state: "hidden" });
+        await checkName(app.page, language, "Work");
         await setPageSize(app.page, { width: 960, height: 640 });
         await wide(app.page, "agent", 360);
         assert.deepEqual(await app.page.evaluate(roomFacts), {
@@ -160,6 +171,14 @@ for (const language of ["en", "ar"] as const)
         await drag(app.page, await middle(agentEdge(app.page)), out(language, 200));
         await shown(button.locator("[data-provider-mark]"));
         assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
+        await button.click();
+        const own = say("composer.ownCodex");
+        const option = app.page.getByRole("option", { name: own });
+        await shown(option);
+        await option.click();
+        await app.page.keyboard.press("Escape");
+        await shown(button.getByText(own));
+        await checkName(app.page, language, own);
       } finally {
         await app.close();
       }

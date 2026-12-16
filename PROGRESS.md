@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 242. Repeat the council. Next 223 (71).
+PR 242. The button names Codex in both languages. Check wrapped icons and path data. Next 223 (71).
 
 ## Next
 
@@ -263,6 +263,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-16 Next 222. The picker names Codex for screen readers even with the mark hidden.
+
 - 2026-12-16 Next 222. Check typed marks, fills and assignments.
 
 - 2026-12-16 Next 222. The picker keeps the Codex mark with a custom destination (Question 70).
@@ -276,7 +278,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-16 Next 222. The agent picker shows the OpenAI mark when it fits beside the account name (Question 70).
 
 - 2026-12-16 Next 222. The token check allows a provider SVG in ProviderMark.tsx alone (Question 70).
-
-- 2026-12-16 Next 219. Hide the browser retry while a site card waits.
-- 2026-12-16 Next 219. Hide retries once a turn starts.
-- 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.
