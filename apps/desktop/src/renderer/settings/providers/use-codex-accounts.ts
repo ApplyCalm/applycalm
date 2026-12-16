@@ -15,17 +15,18 @@ export async function readCodex(account: string | null): Promise<CodexView> {
 
 /**
  * Each account's check, read when the page opens and when an account is added. The main process
- * checks one Codex at a time. A check started before the latest Check again keeps nothing.
+ * checks one Codex at a time. A sign-in can update a shared folder while a check is running.
  */
 export function useAccountViews(ids: readonly string[]) {
   const [views, setViews] = useState<Readonly<Record<string, CodexView>>>({});
-  const round = useRef(0);
+  const pending = useRef(new Set<string>());
   const readAll = useCallback((each: readonly string[]) => {
-    round.current += 1;
-    const mine = round.current;
+    const mine = new Set(each);
+    pending.current = mine;
     const readOne = async (id: string) => {
       const view = await readCodex(id);
-      if (mine === round.current) setViews((current) => ({ ...current, [id]: view }));
+      if (pending.current !== mine || !mine.delete(id)) return;
+      setViews((current) => ({ ...current, [id]: view }));
     };
     for (const id of each) void readOne(id);
   }, []);
@@ -35,7 +36,7 @@ export function useAccountViews(ids: readonly string[]) {
     const each = listed === "" ? [] : listed.split("\n");
     readAll(each);
     return () => {
-      round.current += 1;
+      pending.current.clear();
     };
   }, [listed, readAll]);
   const checkAll = useCallback(() => {
@@ -44,6 +45,7 @@ export function useAccountViews(ids: readonly string[]) {
     readAll(each);
   }, [listed, readAll]);
   const show = useCallback((id: string, view: CodexView) => {
+    pending.current.delete(id);
     setViews((current) => ({ ...current, [id]: view }));
   }, []);
   return { views, checkAll, show };

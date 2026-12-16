@@ -94,7 +94,8 @@ function pasteKey(event: ClipboardEvent<HTMLFormElement>, change: (key: string |
   const trimmed = pasted.trim();
   const accepted = trimmed.length <= API_KEY_MOST ? trimmed : null;
   field.value = accepted ?? "";
-  change(accepted);
+  // A password field strips line breaks. Connect must send the value the field kept.
+  change(accepted === null ? null : field.value);
 }
 
 /**

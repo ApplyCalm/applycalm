@@ -12,7 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -31,14 +31,7 @@ import {
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
-const shots = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "dist",
-  "e2e",
-  "codex-api-key",
-);
+const shots = fileURLToPath(new URL("../../dist/e2e/codex-api-key", import.meta.url));
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
@@ -389,6 +382,13 @@ for (const language of ["en", "ar"] as const) {
         await statusOf(app.page).screenshot({ path: join(shots, `${language}-too-long.png`) });
         await field.fill(MADE_UP_KEY);
         assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);
+        await field.clear();
+        await paste("made-up-\nkey-0001" + " ".repeat(16_384));
+        assert.equal(await field.inputValue(), MADE_UP_KEY);
+        await buttonOf(app.page, say, "settings.providers.connect").click();
+        await shown(statusOf(app.page).getByText(say("settings.providers.signedInDone")), {
+          timeout: 5000,
+        });
       } finally {
         await app.close();
       }

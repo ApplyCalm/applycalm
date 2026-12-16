@@ -62,11 +62,17 @@ function answer(method: string, params: unknown) {
   }
 }
 
-async function beforeSave(folder: string): Promise<void> {
-  const wait = join(folder, "before-save");
+async function hold(folder: string, cue: string, signal: string): Promise<void> {
+  const wait = join(folder, cue);
   if (!existsSync(wait)) return;
-  writeFileSync(join(folder, "saving"), "");
+  writeFileSync(join(folder, signal), "");
   while (existsSync(wait)) await setImmediate();
+}
+
+async function beforeRead(folder: string): Promise<void> {
+  const first = join(folder, "allow-first");
+  if (existsSync(first)) unlinkSync(first);
+  else await hold(folder, "before-read", "reading");
 }
 
 if (process.argv[2] === "--version") console.log("codex-cli 0.174.0");
@@ -75,7 +81,9 @@ else {
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = request(line);
     if (id === undefined) continue;
-    if (method === "account/login/start" && home !== undefined) await beforeSave(home);
+    if (method === "account/login/start" && home !== undefined)
+      await hold(home, "before-save", "saving");
+    if (method === "account/read" && home !== undefined) await beforeRead(home);
     const result = answer(method, params);
     // The account is on disk, but the app can still cancel before receiving the reply.
     if (

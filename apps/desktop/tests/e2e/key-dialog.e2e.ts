@@ -146,26 +146,12 @@ void test(
   "a failed check after Connect leaves the other account free to confirm API billing",
   LIMIT,
   async () => {
-    const home = realpathSync(freshFolder("key-check-home"));
-    chmodSync(home, 0o700);
-    const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
-    const other = "codex-33333333-1111-4111-8111-111111111111";
-    writeFileSync(join(home, "lose-reply"), "");
-    const app = await startApp(freshFolder("key-check"), {
-      language: "en",
-      appearance: "light",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
-      codexAccounts: [
-        { id, name: "Work", home },
-        { id: other, name: "Side", home },
-      ],
-    });
-    const say = messagesOf("en");
+    const { app, home, status, say } = await sharedHome("key-check", false);
     try {
+      writeFileSync(join(home, "lose-reply"), "");
       const { page } = app;
-      await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
-      const status = page.locator("[data-part=provider-detail] [data-part=status]");
-      const side = page.locator(`a[href$="settings/codex/${other}"]`);
+      await page.goto(`applycalm://app/index.html#settings/codex/${work}`);
+      const side = page.locator(`a[href$="settings/codex/${sideId}"]`);
       await shown(side.getByText(say("settings.providers.status.signedOut")));
       await status.locator("[data-part=codex-sign-in-method]").click();
       await page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
@@ -183,7 +169,7 @@ void test(
         await status.getByText(say("settings.providers.state.codexReadyApiKey")).count(),
         1,
       );
-      await page.locator(`a[href$="settings/codex/${id}"]`).click();
+      await page.locator(`a[href$="settings/codex/${work}"]`).click();
       await shown(status.getByText(say("settings.providers.state.codexReadyApiKey")));
       assert.equal(await status.getByText(say("settings.providers.keyUnconfirmed")).count(), 1);
     } finally {
@@ -319,5 +305,86 @@ void test(
     }
   },
 );
+
+const sideId = "codex-33333333-1111-4111-8111-111111111111";
+async function sharedHome(name: string, own: boolean) {
+  const home = realpathSync(freshFolder(`${name}-home`));
+  chmodSync(home, 0o700);
+  const accounts = [{ id: work, name: "Work", home }];
+  if (!own) accounts.push({ id: sideId, name: "Side", home });
+  const app = await startApp(
+    freshFolder(name),
+    {
+      language: "en",
+      appearance: "light",
+      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexAccounts: accounts,
+    },
+    own ? { CODEX_HOME: home } : {},
+  );
+  const status = app.page.locator("[data-part=provider-detail] [data-part=status]");
+  return { app, home, status, say: messagesOf("en") };
+}
+
+for (const row of ["default", "named"]) {
+  void test(
+    `the ${row} row recovers billing when Work shares the default home`,
+    LIMIT,
+    async () => {
+      const { app, home, status, say } = await sharedHome(`lost-${row}`, true);
+      try {
+        writeFileSync(join(home, "test-login"), "chatgpt");
+        writeFileSync(join(home, "lose-reply"), "");
+        const path = row === "default" ? "codex" : `codex/${work}`;
+        await app.page.goto(`applycalm://app/index.html#settings/${path}`);
+        await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+        await beginKey(app.page, status, say);
+        await shown(status.getByText(say("settings.providers.signInFailed")));
+        await shown(status.getByText(say("settings.providers.state.codexReadyApiKey")), {
+          timeout: 5000,
+        });
+        assert.equal(await status.getByText(say("settings.providers.keyUnconfirmed")).count(), 1);
+        await status.screenshot({ path: join(shots, `lost-${row}.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("an older check cannot undo a shared folder warning", LIMIT, async () => {
+  const { app, home, status, say } = await sharedHome("old-check", false);
+  const wait = join(home, "before-read");
+  try {
+    const { page } = app;
+    writeFileSync(join(home, "allow-first"), "");
+    writeFileSync(wait, "");
+    await page.goto(`applycalm://app/index.html#settings/codex/${work}`);
+    const signIn = status.getByRole("button", {
+      name: say("settings.providers.signIn"),
+      exact: true,
+    });
+    await shown(signIn);
+    const deadline = Date.now() + STEP_MS;
+    while (!existsSync(join(home, "reading"))) {
+      if (Date.now() > deadline) throw new Error("Side never started its check");
+      await setImmediate();
+    }
+    chmodSync(home, 0o720);
+    await signIn.click();
+    const changed = status.getByText(say("settings.providers.state.codexHomeChanged"));
+    await shown(changed);
+    unlinkSync(wait);
+    await page.evaluate(() => window.applycalm.getCodexOverview(null));
+    await page.locator(`a[href$="settings/codex/${sideId}"]`).click();
+    await shown(page.getByRole("heading", { name: "Side", exact: true }));
+    assert.equal(await changed.count(), 1);
+    await status.screenshot({ path: join(shots, "changed.png") });
+  } finally {
+    chmodSync(home, 0o700);
+    if (existsSync(wait)) unlinkSync(wait);
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);
