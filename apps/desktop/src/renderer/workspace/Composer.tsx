@@ -159,7 +159,7 @@ export function Composer(props: ComposerProps) {
               onFiles={(files) => void draft.add(files)}
             />
           ) : null}
-          <div className="ms-auto flex min-w-0 justify-end">{tools}</div>
+          <div className="flex min-w-0 flex-1 justify-end">{tools}</div>
           <ComposerButtons {...shows} {...{ working, busy, run, max, onStop }} />
         </div>
       </form>
