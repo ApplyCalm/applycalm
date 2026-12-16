@@ -4,11 +4,11 @@
 
 Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner. See the [roadmap](./docs/ROADMAP.md) and `spikes/`. The specs and `approved-dependencies.txt` record the owner's choices. The measured pass checks `docs/design/approved/`. Claude Code uses `.agents/skills/pstack-unslop/SKILL.md`.
 
-What `main` holds is in `docs/log/`.
+See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219 (77, 87). Finish round 10 and push the fixes. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+PR 238, Next 219 (77, 87). Push the fixes and run round 11. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -249,20 +249,22 @@ PR 238, Next 219 (77, 87). Finish round 10 and push the fixes. Next 220 (78). Be
 
 The stack holds 235 to 246.
 
-247. Keep a move's four waits below Codex's 120 s tool limit in total (PR 238).
+247. Done.
+248. Tell a site's HTTPS redirect from Chromium's own (PR 238, §4.4).
 
 ## Questions
 
-Each waits for the owner. An answer is in [owner-answers](./docs/log/owner-answers.md) unless its line names another place.
+See [answers](./docs/log/owner-answers.md) unless a line names another place.
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
 Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105 and 107 are answered.
 
-68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
+68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
 
+- 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.
 - 2026-12-16 Next 219. Turn cleanup reports a failed tool shutdown.
 - 2026-12-16 Next 219. Reads refuse known failures sooner. Both notes say when to retry.
 - 2026-12-16 Next 219. A failure past the send limit no longer cancels an earlier answer.

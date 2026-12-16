@@ -46,6 +46,7 @@ const PAGES = {
   "employer-quiet": {},
   "employer-leaves": {},
   "employer-gone": {},
+  "employer-gone-fast": {},
   "employer-sends-on": {},
   "employer-bounces": {},
   "employer-bounces-inside": {},
