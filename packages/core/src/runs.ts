@@ -397,6 +397,24 @@ export interface ConfirmedSite {
   readonly sites: readonly string[];
 }
 
+/** The site cards confirmed in `runs`, on `hosts`, the hosts the person still holds. */
+function confirmedOf(runs: readonly StoredRun[], hosts: readonly string[]): ConfirmedSite {
+  const held = new Set(hosts);
+  let shown: { readonly domain: string; readonly address: string } | undefined;
+  const confirmed = new Map<string, string>();
+  // A site ask waits alone, so the answer after an ask is that ask's. A no unconfirms its host.
+  for (const event of runs.flatMap((each) => each.events)) {
+    if (event.kind === "site") shown = event;
+    else if (event.kind === "siteAnswer" && shown !== undefined) {
+      confirmed.delete(shown.domain);
+      if (event.confirmed) confirmed.set(shown.domain, shown.address);
+    }
+  }
+  const sites = [...confirmed].filter(([domain]) => held.has(domain)).map(([, address]) => address);
+  // With every host revoked the last card stays, so the guard refuses it and the agent hands off.
+  return { form: sites.at(-1) ?? [...confirmed.values()].at(-1), sites };
+}
+
 /**
  * The site cards the person confirmed for `application`, on hosts they have not turned down since
  * and still hold in Settings. The guard matches a page to a card's scheme, host and port.
@@ -409,23 +427,34 @@ export const confirmedSite = (application: number) =>
     const [runs, hosts] = yield* sql
       .withTransaction(Effect.all([runsOf(application), confirmedHosts(application)]))
       .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
-    const held = new Set(hosts);
-    let shown: { readonly domain: string; readonly address: string } | undefined;
-    const confirmed = new Map<string, string>();
-    // A site ask waits alone, so the answer after an ask is that ask's. A no unconfirms its host.
-    for (const event of runs.flatMap((each) => each.events)) {
-      if (event.kind === "site") shown = event;
-      else if (event.kind === "siteAnswer" && shown !== undefined) {
-        confirmed.delete(shown.domain);
-        if (event.confirmed) confirmed.set(shown.domain, shown.address);
-      }
-    }
-    const sites = [...confirmed]
-      .filter(([domain]) => held.has(domain))
-      .map(([, address]) => address);
-    // With every host revoked the last card stays, so the guard refuses it and the agent hands off.
-    const site: ConfirmedSite = { form: sites.at(-1) ?? [...confirmed.values()].at(-1), sites };
-    return site;
+    return confirmedOf(runs, hosts);
+  });
+
+/** The route of `application` and the address it goes to. */
+const routeRow = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row] = yield* sql<{ route: string | null; address: string | null }>`
+      SELECT route, apply_url AS address FROM applications WHERE id = ${application}
+    `;
+    return row;
+  });
+
+/**
+ * The employer's page `application`'s route goes to, when it goes by the employer's site, and the
+ * sites of `confirmedSite`, in one transaction, so a route proposed between the reads cannot pair
+ * with cards read before it (Question 104).
+ */
+export const employerRoute = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row, runs, hosts] = yield* sql
+      .withTransaction(
+        Effect.all([routeRow(application), runsOf(application), confirmedHosts(application)]),
+      )
+      .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
+    const address = row?.route === "employer_site" ? (row.address ?? undefined) : undefined;
+    return { address, sites: confirmedOf(runs, hosts).sites };
   });
 
 /** One employer domain the person confirmed, joined with its application's company and role. */

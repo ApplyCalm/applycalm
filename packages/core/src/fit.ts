@@ -363,17 +363,6 @@ export const readyForCv = (application: number) =>
     );
   });
 
-/**
- * Whether `application` goes by the employer's site and the person confirmed its host. A run's turns
- * run with the person's own setup only then: with no site to confirm, nothing the agent read from
- * the web was confirmed, so they stay locked (Question 104).
- */
-export const onConfirmedSite = (application: number) =>
-  Effect.gen(function* () {
-    if ((yield* routeOf(application)) !== "employer_site") return false;
-    return yield* readyForCv(application);
-  });
-
 /** Whether `application` has no link yet and the words the person started it with, its first message. */
 const startedFromWords = (application: number) =>
   Effect.gen(function* () {

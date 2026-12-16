@@ -4,15 +4,16 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
+import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { dropForms } from "@applycalm/browser-engine/held";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
-import { chooseCv, onConfirmedSite, skipFit } from "@applycalm/core/fit";
+import { chooseCv, skipFit } from "@applycalm/core/fit";
 import { stopChildRuns } from "@applycalm/core/helpers";
 import { closedBeforeApplying } from "@applycalm/core/postings";
-import { addRunEvent, answerSite, endRun, startRun } from "@applycalm/core/runs";
+import { addRunEvent, answerSite, employerRoute, endRun, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -113,6 +114,16 @@ export type AnyScope = TurnScope | SearchScope;
  */
 export const runsLocked = (scope: AnyScope, onSite: boolean): boolean =>
   "search" in scope || scope.tools === undefined || !onSite;
+
+/**
+ * Whether the route of `application` goes to the employer's site, on a card the person confirmed
+ * and still holds, matched as the guard matches a page: by scheme, host and port (Question 104).
+ */
+export const onEmployerSite = (application: number) =>
+  Effect.map(
+    employerRoute(application),
+    ({ address, sites }) => address !== undefined && onConfirmedSite(address, sites),
+  );
 
 /** A turn that started: its run, its folder, its tool server if it has one, and its fiber. */
 interface Begun {
@@ -231,7 +242,7 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
     // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.
     // A locked turn runs so for everyone, so it never carries the mark (owner, 2026-12-08, and
     // Questions 72 and 104).
-    const onSite = await workspace(onConfirmedSite(scope.application));
+    const onSite = await workspace(onEmployerSite(scope.application));
     const useOwnSetup = !runsLocked(scope, onSite) && options.ownSetup?.() === true;
     if (useOwnSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
     const cwd = await mkdtemp(join(options.runs, "job-"));
