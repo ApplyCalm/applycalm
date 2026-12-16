@@ -14,9 +14,8 @@ export const PICTURE_NAME_MAX = 255;
 // that small, and are ApplyCalm's own.
 export const PICTURES_BYTES_MAX = 20 * 1024 * 1024;
 export const PICTURES_MAX = 20;
-// Later turns read the whole document again. Refuse long files instead of cutting off their text.
+// Later turns read every document again. One file can use the application's entire allowance.
 export const DOCUMENT_TEXT_MAX = 20_000;
-export const DOCUMENTS_TEXT_MAX = 40_000;
 
 const starts = (bytes: Uint8Array, head: readonly number[], at = 0) =>
   head.every((byte, index) => bytes[at + index] === byte);

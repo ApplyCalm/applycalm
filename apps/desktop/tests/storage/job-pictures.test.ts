@@ -15,7 +15,6 @@ import {
   shownMessages,
   toldAfterSite,
 } from "@applycalm/core/attachments";
-import { DOCUMENT_TEXT_MAX } from "@applycalm/core/picture-kind";
 import { Effect } from "effect";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, dueTurn, proposeCv } from "@applycalm/core/fit";
@@ -295,7 +294,7 @@ void test("a long document is refused whole and one at the limit keeps its full 
   inFolder(async (folder, workspace) => {
     const { application } = await ready(folder, workspace, ON_SITE);
     const name = "portfolio.docx";
-    const text = "a".repeat(DOCUMENT_TEXT_MAX);
+    const text = "م".repeat(20_000);
     const send = (content: string) =>
       keepPictures(folder, application, ASKS, [{ name, size: 500, text: content }]);
     assert.deepEqual(
@@ -306,12 +305,11 @@ void test("a long document is refused whole and one at the limit keeps its full 
     const told = await workspace(toldAfterSite(folder, application));
     assert.deepEqual(told.documents, [{ name, text }]);
     assert.deepEqual(told.messages, [ASKS]);
-    await workspace(send("م".repeat(DOCUMENT_TEXT_MAX)));
     assert.deepEqual(
       await workspace(Effect.flip(send("x"))),
       new PictureRefused({ reason: "textTotal" }),
     );
-    assert.equal((await workspace(shownMessages(application))).length, 2);
+    assert.equal((await workspace(shownMessages(application))).length, 1);
   }));
 
 void test("a blank PDF or damaged DOCX leaves the whole message unsent", () =>

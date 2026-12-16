@@ -10,7 +10,6 @@ import { readyForCv } from "./fit.ts";
 import { keepMessage, toldMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
-  DOCUMENTS_TEXT_MAX,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
   PictureKind,
@@ -109,7 +108,7 @@ const room = (
     const size = more.reduce((sum, file) => sum + file.size, held.bytes);
     if (size > PICTURES_BYTES_MAX) yield* new PictureRefused({ reason: "total" });
     const characters = more.reduce((sum, file) => sum + file.characters, held.characters);
-    if (characters > DOCUMENTS_TEXT_MAX) yield* new PictureRefused({ reason: "textTotal" });
+    if (characters > DOCUMENT_TEXT_MAX) yield* new PictureRefused({ reason: "textTotal" });
   });
 
 const fileOf = (dir: string, id: number, kind: typeof StoredKind.Type) =>

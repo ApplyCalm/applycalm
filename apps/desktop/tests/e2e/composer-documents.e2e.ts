@@ -42,7 +42,7 @@ const report = cvDocx({
   name: "Rana Example",
   title: "Portfolio",
   contact: [],
-  summary: "Example project. ".repeat(900),
+  summary: "Example project. ".repeat(450),
   skillsHeading: "Skills",
   skills: [],
   sections: [],
@@ -68,11 +68,19 @@ for (const language of ["en", "ar"] as const) {
         await shown(page.getByText("C.docx", { exact: true }), { timeout: STEP_MS });
         const words = language === "en" ? "Compare these reports." : "قارن بين التقارير.";
         await send(page, say, words);
-        await refusal(page, say("composer.refused.textTotal", { max: count(40_000, language) }));
+        await refusal(page, say("composer.refused.textTotal", { max: count(20_000, language) }));
         assert.equal(await page.locator("#composer").inputValue(), words);
         for (const { name } of files)
           await shown(page.getByRole("button", { name: say("composer.removePicture", { name }) }));
         await page.screenshot({ path: join(shots, `${language}-total.png`) });
+        await page
+          .getByRole("button", { name: say("composer.removePicture", { name: "C.docx" }) })
+          .click();
+        await page.getByRole("button", { name: say("composer.send") }).click();
+        const feed = page.locator("[data-part=feed]");
+        await shown(feed.getByText("A.docx", { exact: true }), { timeout: STEP_MS });
+        await shown(feed.getByText("B.docx", { exact: true }));
+        assert.equal(await feed.getByText("C.docx", { exact: true }).count(), 0);
       } finally {
         await app.close();
       }
