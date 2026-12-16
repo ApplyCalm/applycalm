@@ -148,7 +148,7 @@ Writing the wire layer by hand in Effect, as T3 Code did in its `effect-acp` pac
 | :------------------------ | :----------------------------------------------------------------------------------- | :-------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Claude Code**           | `claude-agent-acp`, which runs the Claude Code program through Anthropic's Agent SDK | Binary, or an npm package               | Phase 2, and only if Anthropic's answer allows it (see 3.5)                                                                                                                                                                          |
 | **Codex**                 | `codex app-server`, part of the Codex program                                        | OpenAI's native program, no ACP program | The first agent. Lockdown probed on 0.172.0 with a scripted model, and one round trip with a real model. Probed again on 0.173.0 with the scripted model on 2026-12-02, and on 0.177.0 on 2026-12-11. Terms read on 2026-12-01 (3.5) |
-| **Google Antigravity**    | `agy_acp_server`                                                                     | Binary, closed source                   | Later. Nothing about it has been checked                                                                                                                                                                                             |
+| **Google Antigravity**    | [`agy acp`](https://antigravity.google/docs/cli/acp/)                                | Binary, closed source                   | Planned for the Phase 3 free-start choice. The lockdown and vendor terms still need verification.                                                                                                                                    |
 | **Other registry agents** | Their registry entry                                                                 | Varies                                  | Later, one profile at a time                                                                                                                                                                                                         |
 
 Notes:
@@ -311,7 +311,7 @@ What this means for ApplyCalm's Codex profile. The owner chose the first two on 
 
 Before Phase 2 builds Sign in with ChatGPT, these are open: whether ApplyCalm qualifies, where the token is kept, which Codex home it is given to, and the button's branding ([roadmap](./ROADMAP.md), open decisions).
 
-**Antigravity:** not yet checked.
+**Google Antigravity.** Google’s [individual plan](https://antigravity.google/pricing/) includes Gemini at no charge, with a [weekly allowance](https://antigravity.google/docs/plans/). Google documents personal Google Account sign-in for its [ACP server](https://antigravity.google/docs/cli/acp/). Before offering this alongside OpenCode in Phase 3, verify that the allowance covers job applications through ApplyCalm, complete the vendor terms checklist above and test the lockdown in §3.3.
 
 ### 3.6 ApplyCalm's MCP tool server
 

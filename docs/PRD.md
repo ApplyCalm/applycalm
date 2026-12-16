@@ -72,6 +72,7 @@ Sending more applications does not get more interviews. The published data we fo
 2. **Connect your AI.** ApplyCalm checks which harnesses are installed and signed in, then shows plain cards:
    - **Use what you have.** Shown when a signed-in harness is detected. One click.
    - **I have ChatGPT** / **I have Claude.** ApplyCalm installs the harness, unmodified, then opens the vendor's own sign-in. For ChatGPT that is OpenAI's Sign in with ChatGPT.
+   - **Start free** (Phase 3). Ask the person to choose between **OpenCode** with a free model and **Google Antigravity** with Gemini. Explain which account each option needs and what usage limits apply before the person chooses.
    - An "Other agents" link for any other supported harness.
 
    A card appears only for a harness whose vendor terms have been checked and allow it (see [ARCHITECTURE §3.5](./ARCHITECTURE.md)).

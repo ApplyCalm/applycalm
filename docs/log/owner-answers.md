@@ -564,7 +564,9 @@ Answer, on 2026-12-15: Yes. Settings offers an API key, kept on the computer as 
 
 How does a person with no AI account start? OpenCode's free models were the only free route. (Question 4)
 
-Answer, on 2026-12-15: OpenCode's free models, in Phase 3. The spike of 2026-11-30 found that they refused a session with every built-in tool switched off, so Phase 3 starts by trying that again. The roadmap's open decision says so.
+Answer, on 2026-12-15: OpenCode's free models, in Phase 3. The spike of 2026-11-30 found that they refused a session with every built-in tool switched off, so Phase 3 starts by trying that again.
+
+Update on 2026-12-16 from the owner. In Phase 3, ask people who want to start free to choose between OpenCode’s free models and Gemini through Google Antigravity. Document the choice now and implement it later.
 
 A read gives no ref to a choice the pointer cannot reach, and the agent cannot act on it, but the read still shows whether it is ticked or chosen. Its group's name reaches the guard as the read cleaned it, so a group named "Bank" with U+FEFF inside reads "Ba nk", and a tick under it shows the person's answer. Should the read hide every such tick? (Question 90)
 
