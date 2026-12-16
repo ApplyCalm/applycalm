@@ -49,6 +49,8 @@ async function sentOff(reader: PageReader, tab: WebContents, page: string) {
   // Sent on to a host no lookup finds, a dead link: the move fails, and a read of the page Chromium
   // shows for it says so, with nothing of that page (Question 77).
   const dead = [await move(new URL("/to-gone", page).href), await reader.snapshot()];
+  // A page that opened sends the tab on to such a host as it loads, which is a dead link too.
+  dead.push(await move(new URL("/employer-gone", page).href));
   // The page's own script sends the tab there as it loads, which tells the agent no more.
   moved.push(await move(new URL("/employer-leaves", page).href));
   // Or sends it to an address there that answers with no page, so no load fails and the tab keeps
@@ -99,9 +101,16 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
     framed.push(await reader.snapshot());
     await tab.loadURL(`http://proxied.example:${new URL(page).port}/greenhouse`);
     framed.push(await reader.snapshot());
-    // A page that opens on a host this computer cannot look up is one ApplyCalm could not check,
-    // so the move ends as one off the public web does (Question 87).
-    unchecked.push(await move(new URL("/to-proxied", page).href));
+    // A host this computer cannot look up that answered is one ApplyCalm could not check, so the
+    // move ends as one off the public web does (Question 87): with the page opened, by sending the
+    // tab on to the employer's page, with a page whose script then sends the tab to a dead host,
+    // with a page that sends the tab on more times than a move notes, and with a file, last, as
+    // its download may still end the load of a move after it.
+    const paths = ["", "/to-employer/greenhouse", "/employer-gone", "/employer-bounces"];
+    for (const path of [...paths, "/large.bin"]) {
+      unchecked.push(await move(new URL(`/to-proxied${path}`, page).href));
+      await loaded(tab);
+    }
   } finally {
     await tab.session.setProxy({ mode: "direct" });
   }

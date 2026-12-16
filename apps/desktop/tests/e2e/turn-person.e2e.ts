@@ -1,0 +1,20 @@
+// A read or a move of the agent's refused off the public web as the tab goes to the person, in a
+// tab of tab-host.ts that tab-turn.ts drives: the turn the person took ends as they took it, and
+// a turn whose agent handed the tab over is left to end as its handoff does (Question 77).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { freshFolder, LIMIT, watchFront } from "./app.ts";
+import { turnInHost } from "./tab-host-run.ts";
+
+// The bundle ID of Electron's own app, which runs tab-host.ts.
+const neverInFront = watchFront("com.github.Electron");
+
+void test(
+  "a refusal off the public web ends no turn whose tab the person took or was handed",
+  LIMIT,
+  async () => {
+    assert.deepEqual(await turnInHost(freshFolder("turn-person")), ["tookControl", "none"]);
+  },
+);
+
+void test("the host never came to the front while the tests ran", neverInFront);

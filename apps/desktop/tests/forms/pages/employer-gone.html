@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- A made-up employer's careers page whose own script sends the tab on as it loads, before the
+     page is parsed, as a script that never comes holds it: to a host no lookup finds, on this
+     page's own port, whose load fails through a proxy too, as the server answers there with bytes
+     that are not HTTP. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers at Orchard Lane, gone</title>
+    <script>
+      location.href = `http://gone.example:${location.port}/unanswered`;
+    </script>
+    <script src="/never"></script>
+  </head>
+  <body>
+    <h1>Careers at Orchard Lane</h1>
+  </body>
+</html>

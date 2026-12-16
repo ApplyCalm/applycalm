@@ -54,11 +54,18 @@ export interface Made {
   helpers?: ManagedHelperRunner;
 }
 
+/** What a stop of a turn, by the person or by its tools, works with. */
+type Stops = Pick<Runs, "working" | "stoppedBy" | "ends" | "driven">;
+
 /**
  * The person took the tab the turn of `application` drives, by a click or key in it, by the
  * browser bar or by Take control, so the turn ends. A turn that handed the tab over ends by itself.
  */
-export async function tookControl(runs: Runs, application: number, driven: Driven): Promise<void> {
+export async function tookControl(
+  runs: Stops & { readonly options: Pick<JobRunOptions, "workspace"> },
+  application: number,
+  driven: Driven,
+): Promise<void> {
   // Before the turn has ended, the tab is already the person's: a form they send opens.
   driven.owner.toPerson();
   if (runs.driven.get(application) !== driven) return;
@@ -73,12 +80,14 @@ export async function tookControl(runs: Runs, application: number, driven: Drive
 
 /**
  * The turn of `application`, which `ended` tells is over, read or opened a page off the public
- * web, so its tools end it (Question 77). A turn over or stopped another way already is left so.
+ * web, so its tools end it (Question 77). A turn over or stopped another way already is left so,
+ * and so is one whose tab is the person's, which ends as they took it or the agent handed it over.
  * The stop is not awaited, as it ends the tool server whose call asks for it.
  */
-function offTheWeb(runs: Runs, application: number, ended: AbortSignal): void {
+export function offTheWeb(runs: Stops, application: number, ended: AbortSignal): void {
   const fiber = runs.working.get(application);
   if (fiber === undefined || ended.aborted || runs.stoppedBy.has(fiber)) return;
+  if (runs.driven.get(application)?.owner.isPersons() === true) return;
   runs.stoppedBy.set(fiber, "notPublic");
   void runs.ends.stop(fiber);
 }

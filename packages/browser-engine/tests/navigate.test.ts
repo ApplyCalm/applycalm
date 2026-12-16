@@ -26,9 +26,9 @@ void test("a lookup that gets no answer fails the move at its limit, as a load t
   }
 });
 
-// Question 87 ends the turn at a page ApplyCalm could not check, and Question 77 keeps a host no
-// lookup finds a dead link: only the opened page's own host ends the turn, not a dead one on the way.
-void test("a move ends the turn at a page that opened on a host no lookup finds, and is a dead link for one on the way", () => {
+// Question 87 ends the turn at a host ApplyCalm could not check that answered the load, and
+// Question 77 keeps a host no lookup finds a dead link where a load failed at it.
+void test("a move ends the turn at a host no lookup finds that answered, and is a dead link where a load failed", () => {
   const opened = { opened: { address: "https://jobs.orchard-lane.example/", title: "Jobs" } };
   const gone = { failed: "ERR_NAME_NOT_RESOLVED" };
   const off = { refused: "not_public" };
@@ -41,4 +41,7 @@ void test("a move ends the turn at a page that opened on a host no lookup finds,
   assert.deepEqual(movedTo(opened, false, false, gone), off);
   assert.deepEqual(movedTo(opened, true, gone, false), off);
   assert.deepEqual(movedTo(opened, true, true, true), { failed: "ERR_TOO_MANY_REDIRECTS" });
+  // A host that answered and no lookup finds ends the turn however often the tab was sent on.
+  assert.deepEqual(movedTo(opened, true, true, gone), off);
+  assert.deepEqual(movedTo(opened, true, gone, true), { failed: "ERR_TOO_MANY_REDIRECTS" });
 });
