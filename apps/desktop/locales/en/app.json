@@ -543,6 +543,11 @@
     "attach": "Attach pictures",
     "pictures": "Attached pictures",
     "removePicture": "Remove {{name}}",
+    "previewPicture": "Preview {{name}}",
+    "previewTitle": "Picture preview",
+    "closePreview": "Close",
+    "morePictures": "Show remaining pictures ({{remaining}})",
+    "extraPictures": "+{{remaining}}",
     "refused": {
       "kind": "“{{name}}” is not a PNG, JPEG, GIF or WebP picture",
       "kindOf": "One file is not a PNG, JPEG, GIF or WebP picture",

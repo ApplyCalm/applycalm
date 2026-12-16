@@ -5,6 +5,7 @@ import { ComposerButtons } from "./ComposerButtons.tsx";
 import { AttachButton, PictureStrip, RefusedNote } from "./ComposerPictures.tsx";
 import { COMPOSER_FIELD, enterDoes, offReasonOf, sendStateOf, writtenIn } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
+import type { DraftPicture } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
@@ -32,6 +33,7 @@ interface ComposerProps {
   readonly run?: string | undefined;
   /** The box takes pictures: "early" while the application takes none yet, and the box says so. */
   readonly attach?: "on" | "early";
+  readonly onPreview?: (picture: DraftPicture) => void;
   /** The application whose row in the sidebar hands the box the files dropped on it. */
   readonly dropsOf?: string | undefined;
   /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
@@ -126,7 +128,9 @@ export function Composer(props: ComposerProps) {
     <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
           that holds more than its field and buttons as a panel, whose field needs its own edge. */}
-      <PictureStrip pictures={draft.pictures} onRemove={remove} />
+      {props.onPreview && draft.pictures.length > 0 ? (
+        <PictureStrip pictures={draft.pictures} onRemove={remove} onPreview={props.onPreview} />
+      ) : null}
       {takes ? <RefusedNote refused={draft.refused} /> : null}
       <UnsentNote unsent={unsent} />
       <form

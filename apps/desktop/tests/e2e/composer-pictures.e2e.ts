@@ -93,6 +93,53 @@ const kept = async (page: Page) => {
 
 for (const language of ["en", "ar"] as const) {
   void test(
+    `in ${language}, preview the chosen draft picture without sending it`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`preview-picture-${language}`, language, TURNS);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await toFit(page, say);
+        const name = "form.png";
+        const first = await drawnPng(page, "First question");
+        const second = await drawnPng(page, "Second question");
+        await pick(page, [png(name, first), png(name, second)]);
+        await holds(page, say, 2);
+        await field(page, say).fill(WORDS[language]);
+        const preview = page.getByRole("button", {
+          name: say("composer.previewPicture", { name }),
+        });
+        assert.equal(await preview.count(), 2);
+        const opener = preview.last();
+        const src = await opener.locator("img").getAttribute("src");
+        assert.notEqual(src, await preview.first().locator("img").getAttribute("src"));
+        await opener.press("Enter");
+        const dialog = page.getByRole("dialog", { name: say("composer.previewTitle") });
+        const full = dialog.getByRole("img", { name });
+        await shown(full);
+        assert.equal(await full.getAttribute("src"), src);
+        assert.ok(await full.evaluate((image) => image.clientWidth > 400));
+        assert.equal(await page.locator("[data-part=page]").count(), 0);
+        await page.screenshot({ path: join(shots, `${language}-preview.png`) });
+        await page.keyboard.press("Escape");
+        await shown(dialog, { state: "detached" });
+        assert.ok(await opener.evaluate((button) => button === document.activeElement));
+        await preview.first().click();
+        await shown(full);
+        assert.notEqual(await full.getAttribute("src"), src);
+        await dialog.getByRole("button", { name: say("composer.closePreview") }).click();
+        await shown(dialog, { state: "detached" });
+        assert.deepEqual(await held(page, say), [name, name]);
+        assert.equal(await field(page, say).inputValue(), WORDS[language]);
+        assert.deepEqual(await kept(page), []);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
     `in ${language}, the box takes no picture before the site is confirmed, then takes them by its chooser, a paste and a drop`,
     LIMIT,
     async () => {
@@ -271,6 +318,21 @@ for (const language of ["en", "ar"] as const) {
         });
         assert.equal(inReach, true, "the box leaves no room in the feed for Tailor and fill");
         // The design review reads the page at this size, which a screenshot would undo.
+        await shown(tailor);
+        const remaining = count(17, language);
+        const more = page.getByRole("button", {
+          name: say("composer.morePictures", { remaining }),
+        });
+        assert.equal(await more.count(), 1);
+        assert.equal(await more.textContent(), say("composer.extraPictures", { remaining }));
+        assert.equal((await held(page, say)).length, 3);
+        await more.press("Enter");
+        await shown(more, { state: "detached" });
+        assert.equal((await held(page, say)).length, 20);
+        const fourth = page.getByRole("button", {
+          name: say("composer.previewPicture", { name: "form-4.png" }),
+        });
+        assert.ok(await fourth.evaluate((button) => document.activeElement === button));
         await shown(tailor);
       } finally {
         await app.close();

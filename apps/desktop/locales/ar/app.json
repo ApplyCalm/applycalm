@@ -543,6 +543,11 @@
     "attach": "إرفاق صور",
     "pictures": "الصور المرفقة",
     "removePicture": "إزالة {{name}}",
+    "previewPicture": "معاينة {{name}}",
+    "previewTitle": "معاينة الصورة",
+    "closePreview": "إغلاق",
+    "morePictures": "عرض بقية الصور ({{remaining}})",
+    "extraPictures": "+{{remaining}}",
     "refused": {
       "kind": "«{{name}}» ليس صورة بصيغة PNG أو JPEG أو GIF أو WebP",
       "kindOf": "أحد الملفات ليس صورة بصيغة PNG أو JPEG أو GIF أو WebP",

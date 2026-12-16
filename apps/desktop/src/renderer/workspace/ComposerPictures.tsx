@@ -6,9 +6,9 @@ import {
 } from "@applycalm/core/picture-kind";
 import type { TFunction } from "i18next";
 import { Paperclip, X } from "lucide-react";
-import { useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconButton } from "@applycalm/ui";
+import { Button, CutText, Dialog, FOCUS, IconButton } from "@applycalm/ui";
 import type { Language } from "../../shared/settings.ts";
 import { count, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -59,36 +59,142 @@ export function AttachButton({ early, onEarly, onFiles }: AttachProps) {
 interface StripProps {
   readonly pictures: readonly DraftPicture[];
   readonly onRemove: (key: string) => void;
+  readonly onPreview: (picture: DraftPicture) => void;
 }
 
-/** The pictures attached to the message, in the tiles of T3 Code's `ComposerAttachmentStrip`. */
-export function PictureStrip({ pictures, onRemove }: StripProps) {
+function useRow() {
+  const row = useRef<HTMLUListElement>(null);
+  const [capacity, setCapacity] = useState(0);
+  useLayoutEffect(() => {
+    const list = row.current;
+    const room = list?.parentElement;
+    if (!list || !room) return undefined;
+    const measure = () => {
+      const tile = list.firstElementChild;
+      if (!tile) return;
+      const gap = Number.parseFloat(getComputedStyle(list).columnGap);
+      setCapacity(Math.floor((room.clientWidth + gap) / (tile.clientWidth + gap)));
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(room);
+    return () => sizes.disconnect();
+  }, []);
+  return { row, capacity };
+}
+
+function Thumbnail({
+  picture,
+  onRemove,
+  onPreview,
+}: Pick<StripProps, "onRemove" | "onPreview"> & {
+  readonly picture: DraftPicture;
+}) {
   const { t } = useTranslation();
-  if (pictures.length === 0) return null;
+  const { key, name, address } = picture;
   return (
-    // One row that scrolls sideways, as T3 Code's strip does for its snap-shots: a full message
-    // never takes the feed, where a card holds the step's one action.
-    <ul
-      aria-label={t("composer.pictures")}
-      className="flex snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
-    >
-      {pictures.map(({ key, name, address }) => (
-        <li
-          key={key}
-          className="relative size-16 shrink-0 snap-start overflow-hidden rounded-control border border-line bg-surface"
+    <>
+      <button
+        type="button"
+        aria-label={t("composer.previewPicture", { name })}
+        onClick={() => onPreview(picture)}
+        className={`block size-full overflow-hidden rounded-control border border-line bg-surface focus-visible:-outline-offset-2! ${FOCUS}`}
+      >
+        <img src={address} alt={name} className="size-full object-cover" />
+      </button>
+      <IconButton
+        icon={X}
+        name={t("composer.removePicture", { name })}
+        size="small"
+        shape="round"
+        onClick={() => onRemove(key)}
+        className="absolute end-1 top-1 border border-line bg-raised"
+      />
+    </>
+  );
+}
+
+/** Even with every picture in reach, one row leaves room for the feed's next action. */
+export function PictureStrip({ pictures, onRemove, onPreview }: StripProps) {
+  const { t } = useTranslation();
+  const { row, capacity } = useRow();
+  const [expanded, expand] = useState(false);
+  const firstHidden = useRef<number | null>(null);
+  const folded = !expanded && capacity > 0 && pictures.length > capacity;
+  const visible = folded ? Math.max(1, capacity - 1) : pictures.length;
+  const remaining = count(pictures.length - visible, useLanguage());
+  useLayoutEffect(() => {
+    const index = firstHidden.current;
+    if (!expanded || index === null) return;
+    firstHidden.current = null;
+    row.current?.children[index]?.querySelector("button")?.focus();
+  }, [expanded, row]);
+  return (
+    <div className="flex items-start gap-2">
+      <ul
+        ref={row}
+        aria-label={t("composer.pictures")}
+        className="flex min-w-0 snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
+      >
+        {pictures.map((picture, index) => (
+          <li
+            key={picture.key}
+            hidden={index >= visible}
+            className="relative size-16 shrink-0 snap-start"
+          >
+            <Thumbnail picture={picture} onRemove={onRemove} onPreview={onPreview} />
+          </li>
+        ))}
+      </ul>
+      {folded ? (
+        <Button
+          aria-label={t("composer.morePictures", { remaining })}
+          className="size-16! justify-center"
+          onClick={() => {
+            firstHidden.current = visible;
+            expand(true);
+          }}
         >
-          <img src={address} alt={name} className="size-full object-cover" />
-          <IconButton
-            icon={X}
-            name={t("composer.removePicture", { name })}
-            size="small"
-            shape="round"
-            onClick={() => onRemove(key)}
-            className="absolute end-1 top-1 border border-line bg-raised"
-          />
-        </li>
-      ))}
-    </ul>
+          <bdi dir="ltr">{t("composer.extraPictures", { remaining })}</bdi>
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function LargePicture({ picture }: { readonly picture: DraftPicture }) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  if (failed) return <p role="alert">{t("feed.pictureUnread")}</p>;
+  return (
+    <img
+      src={picture.address}
+      alt={picture.name}
+      className="min-h-0 w-full object-contain"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+export function PicturePreview({
+  picture,
+  onClose,
+}: {
+  readonly picture: DraftPicture | undefined;
+  readonly onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const fileName = picture ? <CutText text={picture.name} className="block" /> : null;
+  return (
+    <Dialog
+      open={picture !== undefined}
+      onClose={onClose}
+      title={t("composer.previewTitle")}
+      description={fileName}
+      footer={<Button onClick={onClose}>{t("composer.closePreview")}</Button>}
+    >
+      {picture ? <LargePicture key={picture.key} picture={picture} /> : null}
+    </Dialog>
   );
 }
 

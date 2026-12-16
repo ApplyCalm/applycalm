@@ -4,6 +4,7 @@ import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { CoveredContext } from "../frame/covered.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
@@ -13,6 +14,7 @@ import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
+import { PicturePreview } from "./ComposerPictures.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
@@ -176,6 +178,8 @@ const offeredBy = (view: JobView | undefined): number[] =>
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const { t } = useTranslation();
   const view = useJob(id);
+  const covered = useContext(CoveredContext);
+  const [preview, setPreview] = useState<DraftPicture>();
   const now = useNow(view?.working === true);
   const address = useContext(PageAddressContext);
   const actions = useMemo(() => actionsFor(id, address), [id, address]);
@@ -206,6 +210,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 run={runOf(view)}
                 onSend={(text, pictures) => sent(id, text, pictures)}
                 attach={view?.takesPictures === true ? "on" : "early"}
+                onPreview={setPreview}
                 dropsOf={view === undefined ? undefined : id}
                 onStop={() => window.applycalm.stopJob(id)}
                 tools={
@@ -213,13 +218,16 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 }
               />
             </AgentPane>
-            <LiveBrowserPane
-              agent={application?.agentDriving === true}
-              reads={application?.agentReads === true}
-              busy={view?.working === true}
-              control={controlOf(application, id)}
-            />
+            <CoveredContext value={covered || preview !== undefined}>
+              <LiveBrowserPane
+                agent={application?.agentDriving === true}
+                reads={application?.agentReads === true}
+                busy={view?.working === true}
+                control={controlOf(application, id)}
+              />
+            </CoveredContext>
           </AppFrame>
+          <PicturePreview picture={preview} onClose={() => setPreview(undefined)} />
         </DraftOwnerContext>
       </CvKeepContext>
     </RunActionsContext>

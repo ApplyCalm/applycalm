@@ -7,7 +7,7 @@ interface DialogProps {
   /** Escape or a press outside it asks to close it. The owner of `open` decides. */
   readonly onClose: () => void;
   readonly title: string;
-  readonly description: string;
+  readonly description: ReactNode;
   readonly children: ReactNode;
   /** Its buttons, at the end of its foot. */
   readonly footer: ReactNode;

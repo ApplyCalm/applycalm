@@ -21,6 +21,8 @@ export const drawnPng = (page: Page, words: string): Promise<number[]> =>
     context.fillRect(0, 0, 640, 400);
     context.fillStyle = "black";
     context.font = "24px sans-serif";
+    // These English form labels start at x=32 even when the app around them is in Arabic.
+    context.direction = "ltr";
     context.fillText(text, 32, 56);
     context.strokeStyle = "gray";
     for (const row of [0, 1, 2]) context.strokeRect(32, 96 + row * 88, 576, 56);
