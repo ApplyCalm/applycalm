@@ -99,7 +99,7 @@ const NAVIGATE_REFUSALS = {
   unnamed_host:
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
   unconfirmed_host:
-    "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Read it again and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page, ask every question still to ask. End your turn when you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.",
+    "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Do not open that page again. Read the page the tab is on and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page, stop filling: ask every question still to ask, then end your turn if you asked any question this turn, or call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn if you asked none. Otherwise end the fill as your task says.",
   not_filling:
     "ApplyCalm opens the form the person confirmed only while you fill it. Open the job link, or a link of a read.",
   download:
@@ -113,7 +113,7 @@ const NAVIGATE_REFUSALS = {
 
 // The guard refuses the confirmed form only once the person took its host back (§4.4).
 const FORM_TAKEN_BACK =
-  "The person took back the site of the form they confirmed, so ApplyCalm no longer opens it, and the tab stays on the page it was on. Ask every question still to ask. End your turn when you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person that the form's site is no longer confirmed, and end your turn.";
+  "The person took back the site of the form they confirmed, so ApplyCalm no longer opens it, and the tab stays on the page it was on. Ask nothing more for that form, as nothing can fill it now: call ac_handoff with site_not_confirmed, telling the person that the form's site is no longer confirmed, and end your turn.";
 
 /** The words of a read the guard refused, for the agent to act on. */
 export const readRefusal = (reason: keyof typeof REFUSALS): string => REFUSALS[reason];

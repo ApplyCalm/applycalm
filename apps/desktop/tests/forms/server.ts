@@ -55,6 +55,7 @@ const PAGES = {
   "board-frames": {},
   slow: {},
   links: {},
+  "footer-link": { action: "/applications" },
   based: {},
   "late-form": {},
   "never-form": {},

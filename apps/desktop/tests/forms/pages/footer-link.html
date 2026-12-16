@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A made-up application form whose footer links to the board's openings on another host,
+     written in place of {{board}}, so a test shows that a refused link leaves what the form
+     holds in place. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply to Orchard Lane</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="first_name">First name *</label>
+      <input id="first_name" name="first_name" type="text" required />
+      <label for="last_name">Last name *</label>
+      <input id="last_name" name="last_name" type="text" required />
+    </form>
+    <footer><a href="{{board}}/openings">Every opening, on the board</a></footer>
+  </body>
+</html>
