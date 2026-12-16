@@ -188,10 +188,11 @@ const unfound = (cause: unknown) => {
   return false;
 };
 
-/** Nothing for a lookup that failed, which leaves open where its host is. Any other error rises. */
-const notLookedUp = (cause: unknown) => {
-  if (lookupFailure(cause) === undefined) throw cause;
-  return undefined;
+/** Chromium's name for how a lookup failed, as ERR_NAME_NOT_RESOLVED. Any other error rises. */
+const failureOf = (cause: unknown) => {
+  const failed = lookupFailure(cause);
+  if (failed === undefined) throw cause;
+  return failed;
 };
 
 /**
@@ -206,10 +207,25 @@ async function offWeb(addresses: readonly string[], resolve: Resolve): Promise<b
 }
 
 /**
+ * Why a read gives nothing, if it gives nothing, from whether a frame is off the public web, what
+ * the tab's own address gave, whether it is public or how its lookup failed, and whether the tab
+ * shows Chromium's page for a load that failed. That page at a name no lookup finds holds nothing
+ * of its host: a dead link. A host whose lookup failed any other way, as offline, may be anywhere,
+ * and a page that loaded from a host no lookup finds came by another way, as through a proxy.
+ */
+export function readRefusal(
+  framesOff: boolean,
+  at: boolean | string,
+  failedPage: boolean,
+): "not_public" | "host_not_found" | undefined {
+  if (framesOff || at === false) return "not_public";
+  if (at === true) return undefined;
+  return at === "ERR_NAME_NOT_RESOLVED" && failedPage ? "host_not_found" : "not_public";
+}
+
+/**
  * Why a read gives nothing of `tab`, whose frames are at `frames` and whose own address is `at`,
- * if it gives nothing. A load that failed at a host no lookup finds shows Chromium's page for it,
- * which holds nothing of that host: a dead link. Any other page whose host no lookup finds came by
- * another way, as through a proxy, and is not judged public.
+ * if it gives nothing. The main frame's address, which is the tab's, is looked up once.
  */
 async function offWebRefusal(
   tab: Page,
@@ -218,12 +234,13 @@ async function offWebRefusal(
   resolve: Resolve,
 ): Promise<"not_public" | "host_not_found" | undefined> {
   const [framesOff, atPublic] = await Promise.all([
-    offWeb(frames, resolve),
-    onPublicWeb(at, resolve).catch(notLookedUp),
+    offWeb(
+      frames.filter((address) => address !== at),
+      resolve,
+    ),
+    onPublicWeb(at, resolve).catch(failureOf),
   ]);
-  if (framesOff || atPublic === false) return "not_public";
-  if (atPublic === true) return undefined;
-  return tab.mainFrame().url() === FAILED_PAGE ? "host_not_found" : "not_public";
+  return readRefusal(framesOff, atPublic, tab.mainFrame().url() === FAILED_PAGE);
 }
 
 /** Every frame's address, so a read can tell that none moved while it ran. */

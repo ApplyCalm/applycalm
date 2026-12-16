@@ -132,3 +132,10 @@ void test("a start on another application keeps who stopped a turn first, and a 
   assert.equal(stoppedFor("otherApplication", "byPerson"), "byPerson");
   assert.equal(stoppedFor(undefined, "tookControl"), "tookControl");
 });
+
+void test("a turn its tools ended off the public web keeps that reason when it is stopped again before it is over", () => {
+  // Its stop waits for Codex to exit, so the person's Stop, their Take control or the posting
+  // watch can come before the turn is over, and a call the stop cut off may fail.
+  for (const by of ["byPerson", "tookControl", "postingClosed", "otherApplication"] as const)
+    assert.equal(stoppedFor("notPublic", by), "notPublic");
+});
