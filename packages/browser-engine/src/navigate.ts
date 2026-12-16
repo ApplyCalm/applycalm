@@ -185,6 +185,14 @@ export interface Failed {
 
 const times = (list: readonly string[], url: string) => list.filter((one) => one === url).length;
 
+/** Whether the tab, sent to `url`, was sent on to `next` as its https address. */
+function upgraded(url: string, next: string | undefined): boolean {
+  if (next === undefined || !url.startsWith("http:")) return false;
+  const secure = new URL(url);
+  secure.protocol = "https:";
+  return secure.href === next;
+}
+
 /**
  * The addresses a move's loads failed at as their name did not resolve, a dead link (Question 77),
  * and those that answered, by sending the tab on, a page or a file, as one a load failed at
@@ -192,7 +200,9 @@ const times = (list: readonly string[], url: string) => list.filter((one) => one
  */
 export function addressesOf(sent: readonly Sent[], failed: readonly Failed[]) {
   const dead = failed.filter(({ why }) => why === NOT_FOUND).map(({ url }) => url);
-  const tried = sent.filter((one) => !one.defaultPrevented).map(({ url }) => url);
+  const going = sent.filter((one) => !one.defaultPrevented).map(({ url }) => url);
+  // Chromium sends an http address of a name it opens only by https on itself, before any lookup.
+  const tried = going.filter((url, at) => !upgraded(url, going[at + 1]));
   // Each time the tab is sent to an address is one request there, so one sent to more often than a
   // load failed there as no lookup finds it answered at least once.
   const reached = [

@@ -33,6 +33,7 @@ void test(
           { failed: "ERR_NAME_NOT_RESOLVED" },
           { refused: "host_not_found" },
           { failed: "ERR_NAME_NOT_RESOLVED" },
+          { failed: "ERR_NAME_NOT_RESOLVED" },
         ],
         keptOn: "/employer-sends-on",
         bounced: [
