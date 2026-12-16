@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+Next 221. The checks, 66 renderer tests and 46 desktop tests passed. Council review comes next. Then Next 222. PR 240 covers Next 220. Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -176,7 +176,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
 164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
-165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
+165. Done with 221.
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
 168. End a Windows install's every program on Cancel: `child.kill()` ends PowerShell alone.
@@ -232,7 +232,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 218. Done.
 219. Done.
 220. Write the agent's messages in the app's language when the person wrote nothing (Question 78).
-221. Count a filled rule 1 px tall as ink in the design review, in a commit of its own (a judge path), then run the divider for a change of agent to the timeline's edges, as T3 Code (Question 69).
+221. Done.
 222. Show the provider's logo on the agent picker's button, as T3 Code; a vendor's mark there is the one exception to rule 25 (Question 70).
 223. Offer Codex sign-in with an API key in Settings, as T3 Code's "Sign-in method", the second credential ApplyCalm keeps, and say so in `docs/DEVELOPERS.md` (Question 71).
 224. Done.
@@ -247,7 +247,9 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 233. Read the shapes ARCHITECTURE §4.4 gives as limits of Next 233, as "ВІС" and "1.No." (rule 28).
 234. Read a name past 900 characters, an input with no ref named a button and groups around a frame; cap the placeholder read; show a list's choice in a chosen row with no ref (PR 230; rule 28).
 
-The stack holds 235 to 246.
+235. Align the run header's time with the steps below it (saved on `row-time`).
+
+The stack holds 236 to 246.
 
 247. Done.
 
@@ -257,12 +259,13 @@ See [answers](./docs/log/owner-answers.md) unless a line names another place.
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered.
+Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 89, 90 to 105, 107 and 119 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
 
+- 2026-12-16 Next 221. Agent changes align with steps and use the run's start time. Long model IDs wrap in both languages (89).
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.

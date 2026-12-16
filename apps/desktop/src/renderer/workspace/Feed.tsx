@@ -99,11 +99,7 @@ function Item({ item, fold, join }: EntryProps) {
 /** One entry of the feed. Find looks through each but a run, whose steps T3 Code leaves out too. */
 function Entry({ item, fold, join }: EntryProps) {
   return (
-    // A change of agent stands in the feed's middle, 16 px in from each side.
-    <li
-      data-find-text={item.kind === "run" ? undefined : ""}
-      className={item.kind === "tookOver" ? "w-[calc(100%_-_--spacing(8))] self-center" : undefined}
-    >
+    <li data-find-text={item.kind === "run" ? undefined : ""}>
       <Item item={item} fold={fold} join={join} />
     </li>
   );

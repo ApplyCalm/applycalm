@@ -554,6 +554,10 @@ May the design review count a filled rule 1 px tall as ink (`design-facts.ts`, a
 
 Answer, on 2026-12-15: Yes. The review learns the 1 px rule in a commit of its own, then the divider runs to the timeline's edges. Next 221.
 
+Should an agent change keep the old divider or follow T3 Code's activity row from commit `80eaf356`? (Question 89)
+
+The owner chose the activity row on 2026-12-15. Align its icon and text with the run's steps. Leave out the divider lines. This replaces Question 69 and leaves the design review unchanged. Next 221.
+
 May the agent picker's button show the provider's logo, as T3 Code's does? A vendor's mark is outside the one icon set (rule 25). (Question 70)
 
 Answer, on 2026-12-15: Show it. The provider's own mark names its provider on the picker, the one exception to rule 25. Next 222.

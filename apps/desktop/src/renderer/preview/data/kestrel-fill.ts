@@ -7,11 +7,15 @@
 // the same form not sent, as Hand back dropped it and the agent's next turn began. Then the same
 // form with no answer from the site after Send it let it go. On 2026-12-07, the turn after Hand
 // back, run by the agent the person picked in the message box (T3_FEATURES row 68).
-import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
+import type { AgentWords, Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
 import type { RunState } from "./kestrel-run.ts";
 import { KESTREL_APPROVED } from "./kestrel-run.ts";
 import { OWN_CODEX, WORK_CODEX } from "./providers.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
+
+/** A made-up model id wider than the agent pane's words at its narrowest, with no space in it. */
+export const LONG_MODEL_ID = "demo-assistant-custom-long-context-preview-2026";
+const LONG_CODEX: AgentWords = { ...WORK_CODEX, model: LONG_MODEL_ID };
 
 const FORM_TAB: Tab = {
   name: "Frontend Engineer, Maps - Kestrel Maps",
@@ -226,6 +230,28 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
           from: WORK_CODEX,
           to: { ...WORK_CODEX, effort: "low", serviceTier: "default" },
           changed: ["effort", "speed"],
+        },
+        { kind: "run", at: at(11, 23), seconds: 4, steps: [], live: true },
+      ],
+    },
+  },
+  longModel: {
+    unread: false,
+    application: {
+      ...onForm,
+      page: formPage(4),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
+        { kind: "ended", at: at(11, 20), reason: "tookControl" },
+        { kind: "tookOver", at: at(11, 21), from: OWN_CODEX, to: LONG_CODEX },
+        { kind: "run", at: at(11, 21), seconds: 9, steps: [{ ...filledFour, at: at(11, 21) }] },
+        {
+          kind: "tookOver",
+          at: at(11, 23),
+          from: LONG_CODEX,
+          to: { ...WORK_CODEX, effort: "low", serviceTier: "default" },
+          changed: ["model", "effort", "speed"],
         },
         { kind: "run", at: at(11, 23), seconds: 4, steps: [], live: true },
       ],

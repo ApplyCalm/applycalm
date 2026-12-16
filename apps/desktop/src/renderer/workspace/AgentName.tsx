@@ -7,22 +7,44 @@ import { useEffortWords, useSpeedWords } from "../settings/providers/TraitPicker
 import { isFast } from "./agent-pick.ts";
 import { sideOf, wordOf } from "./live-agent.ts";
 
+/** A dot on the first line of the part after it, which may break onto a second, as Frame's. */
+function FirstLineDot() {
+  return (
+    <span className="flex h-[1lh] shrink-0 items-center">
+      <Dot />
+    </span>
+  );
+}
+
+interface PartProps {
+  readonly word: string | undefined;
+  readonly id: string;
+  /** An id has no space to wrap at, so in the feed it breaks anywhere, as T3 Code's wrapped row. */
+  readonly breaks?: boolean;
+}
+
 /** A part as ApplyCalm's word for it, or else Codex's own id, which reads left to right. */
-function Part({ word, id }: { readonly word: string | undefined; readonly id: string }) {
-  return <span>{word ?? <bdi dir="ltr">{id}</bdi>}</span>;
+function Part({ word, id, breaks = false }: PartProps) {
+  return (
+    <span className={breaks ? "min-w-0 wrap-anywhere" : undefined}>
+      {word ?? <bdi dir="ltr">{id}</bdi>}
+    </span>
+  );
 }
 
 interface NameProps {
   readonly agent: AgentWords;
   /** Fast shows as a bolt, as on the button of T3 Code's model picker, and not as a word. */
   readonly bolt?: boolean;
+  /** The parts after the name go on to a next line before the name is cut, as in the feed. */
+  readonly wrap?: boolean;
 }
 
 /**
  * An agent by its Codex account, then each part it runs that is not Codex's own: the model, the
- * reasoning effort and a speed other than Standard. The account's name gives way first.
+ * reasoning effort and a speed other than Standard. On a button the account's name gives way first.
  */
-export function AgentName({ agent, bolt = false }: NameProps) {
+export function AgentName({ agent, bolt = false, wrap = false }: NameProps) {
   const { t } = useTranslation();
   const efforts = useEffortWords();
   const speeds = useSpeedWords();
@@ -38,12 +60,18 @@ export function AgentName({ agent, bolt = false }: NameProps) {
   ];
   return (
     // A name cut short is told whole, as T3 Code's handoff line tells it.
-    <span title={name} className="inline-flex min-w-0 items-center gap-2">
+    <span
+      title={name}
+      className={`inline-flex min-w-0 items-center gap-2 ${wrap ? "flex-wrap gap-y-1" : ""}`}
+    >
       <bdi className="min-w-0 truncate">{name}</bdi>
       {parts.map(([key, word, id]) => (
-        <span key={key} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <Dot />
-          <Part word={word} id={id} />
+        <span
+          key={key}
+          className={`inline-flex gap-2 ${wrap ? "min-w-0 items-start" : "shrink-0 items-center whitespace-nowrap"}`}
+        >
+          {wrap ? <FirstLineDot /> : <Dot />}
+          <Part word={word} id={id} breaks={wrap} />
         </span>
       ))}
       {drawn ? (
@@ -70,17 +98,17 @@ export function AgentSide({ agent, changed }: SideProps) {
     speed: useSpeedWords(),
   };
   return (
-    <span className="inline-flex min-w-0 flex-wrap items-center justify-center gap-2">
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       {sideOf(agent, changed).map((part, index) => (
         <span
           key={part === "default" ? part : part.part}
-          className="inline-flex items-center gap-2 whitespace-nowrap"
+          className="inline-flex min-w-0 items-start gap-2"
         >
-          {index === 0 ? null : <Dot />}
+          {index === 0 ? null : <FirstLineDot />}
           {part === "default" ? (
             <span>{t("settings.providers.modelDefault")}</span>
           ) : (
-            <Part word={wordOf(words[part.part], part.id)} id={part.id} />
+            <Part word={wordOf(words[part.part], part.id)} id={part.id} breaks />
           )}
         </span>
       ))}
