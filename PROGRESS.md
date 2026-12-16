@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+Next 149. Await review. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
 
 ## Next
 
@@ -160,7 +160,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 146. The same as 163.
 147. Read an attached PDF or Word file as its text (Questions 68).
 148. Ask the owner whether the agent may put an attached file into a form's upload field (rule 28).
-149. Say before a turn that the model picked takes no picture: Codex's catalog lists each model's input kinds.
+149. Done.
 150. Ask the owner whether a picture loses what its camera wrote in it, such as the place, before the provider gets it.
 151. Ask the owner what taking a site's yes back in Settings does to an application past its fit. Today no turn stops and none asks for the site again, so the fill ends at `site_not_confirmed` and no picture is kept or sent (council on `t3-attach-deliver`).
 152. Open a picture large on a press and fold a long row into "+3", as T3 Code does.
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 149. Tell the person when a model cannot read pictures before starting the turn.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.

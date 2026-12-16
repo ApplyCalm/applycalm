@@ -248,6 +248,7 @@ export const FeedEventSchema = Schema.Union([
       "serverName",
       "homeChanged",
       "modelNotListed",
+      "picturesUnsupported",
       "stopped",
       "codexError",
       "byPerson",

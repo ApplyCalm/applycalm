@@ -248,6 +248,7 @@ export type RunEnd =
   | "serverName"
   | "homeChanged"
   | "modelNotListed"
+  | "picturesUnsupported"
   | "stopped"
   | "codexError"
   | "byPerson"

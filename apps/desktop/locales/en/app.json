@@ -802,6 +802,7 @@
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
       "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and pick it for this application, then press Try again.",
       "modelNotListed": "The agent works in locked mode here, which needs a model from Codex's own list, and this application's Codex is set to a model that is not on it. Pick a model from Codex's list in the Agent menu by the message box, or in Settings for applications with no pick of their own, then press Try again. When neither lists a model, this Codex offers none that locked mode can run, so the agent cannot work here.",
+      "picturesUnsupported": "This model can't read the pictures in this application. Choose a model that accepts pictures in the Agent menu by the message box, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "codexError": "Codex stopped with an error. What the agent saved is kept. Press Try again to go on.",
       "codexSaid": "Codex said",

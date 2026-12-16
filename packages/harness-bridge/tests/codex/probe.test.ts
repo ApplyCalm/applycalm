@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Cause, Effect, Exit, Fiber } from "effect";
+import { Cause, Effect, Exit, Fiber, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { makeCodexClient } from "../../src/codex/client.ts";
+import { PicturesUnsupported } from "../../src/codex/traits.ts";
 import {
   codexInstalled,
   CodexNotFound,
@@ -23,6 +24,65 @@ import { onSession, readSession, replaySession } from "./replay.ts";
 const HOME = "/stand-in/home";
 const here = dirname(fileURLToPath(import.meta.url));
 const stub = join(here, "..", "fixtures", "codex", "record-args.ts");
+
+// Own setup runs the model from the account's list, which can differ from the bundled one.
+async function ownPictures(pick: "default" | "config" | "chosen", inputs: unknown) {
+  const chosen = pick === "chosen";
+  const session = readSession(pick === "config" ? "probe-config-model" : "probe-default-model");
+  const id = chosen ? 2 : 3;
+  const params = pick === "default" ? {} : { includeHidden: true };
+  const data = [
+    {
+      model: "gpt-6.2-sol",
+      isDefault: true,
+      inputModalities: pick === "default" ? inputs : ["text", "image"],
+    },
+    {
+      model: "gpt-6.2-astra",
+      isDefault: false,
+      inputModalities: pick === "default" ? ["text", "image"] : inputs,
+    },
+  ];
+  return Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession([
+          ...session.slice(0, chosen ? 6 : 8),
+          { from: "applycalm", message: { id, method: "model/list", params } },
+          { from: "codex", message: { id, result: { data: [], nextCursor: "next" } } },
+          {
+            from: "applycalm",
+            message: { id: id + 1, method: "model/list", params: { ...params, cursor: "next" } },
+          },
+          { from: "codex", message: { id: id + 1, result: { data } } },
+        ]);
+        const client = yield* makeCodexClient(replay.transport);
+        const result = yield* Effect.result(
+          probeCodex(client, HOME, chosen ? "gpt-6.2-astra" : undefined, true),
+        );
+        yield* replay.finished;
+        return result;
+      }),
+    ),
+  );
+}
+
+void test("own setup checks pictures against the chosen, configured or default model", async () => {
+  for (const pick of ["default", "config", "chosen"] as const) {
+    const result = await ownPictures(pick, ["text"]);
+    assert.ok(
+      Result.isFailure(result) && result.failure instanceof PicturesUnsupported,
+      String(result),
+    );
+  }
+});
+
+void test("a model that takes pictures or omits its input kinds still runs", async () => {
+  for (const inputs of [["text", "image"], undefined, "unknown", []]) {
+    const result = await ownPictures("chosen", inputs);
+    assert.ok(Result.isSuccess(result) && result.success === "gpt-6.2-astra");
+  }
+});
 
 void test("a Codex with no sign-in is refused before any model is chosen", async () => {
   const failure = await onSession("probe-signed-out", (client) =>

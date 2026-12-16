@@ -57,6 +57,7 @@ export const RunEndReason = Schema.Literals([
   "serverName",
   "homeChanged",
   "modelNotListed",
+  "picturesUnsupported",
   "stopped",
   "codexError",
   "byPerson",

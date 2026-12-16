@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Data, Effect, PubSub, Schema } from "effect";
 import { CLIENT_INFO, type CodexClient, type CodexEvent, initialize } from "./client.ts";
+import { checkPictures } from "./traits.ts";
 
 /** No Codex program ran from the PATH or path the run gives it. */
 export class CodexNotFound extends Data.TaggedError("CodexNotFound")<{
@@ -54,11 +55,13 @@ const ModelConfig = Schema.Struct({
 });
 const textOrNull = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 const ModelList = Schema.Struct({
+  nextCursor: Schema.optionalKey(Schema.NullOr(Schema.String)),
   data: Schema.Array(
     Schema.Struct({
       model: Schema.String,
       displayName: Schema.optionalKey(Schema.String),
       hidden: Schema.optionalKey(Schema.Boolean),
+      inputModalities: Schema.optionalKey(Schema.Unknown),
       isDefault: Schema.Boolean,
     }),
   ),
@@ -82,28 +85,49 @@ export interface CodexInspection {
   readonly models: readonly CodexModelOption[];
 }
 
-/** The model the person's config names in `cwd`, or the one Codex's own list marks its default. */
-const modelOf = (client: CodexClient, cwd: string) =>
+// Own setup uses the account's list. A locked turn checks the bundled catalog it runs with.
+const modelOf = (client: CodexClient, named: string | null, ownPictures: boolean) =>
   Effect.gen(function* () {
-    const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
-    const named = read.config.model ?? null;
+    if (named !== null && !ownPictures) return named;
+    // The person's config may name a model hidden from the picker.
+    const options = named === null ? {} : { includeHidden: true };
+    const seen = new Set<string>();
+    let params: { includeHidden?: boolean; cursor?: string } = options;
+    for (;;) {
+      const listed = yield* client.request("model/list", params, ModelList);
+      const entry = listed.data.find((model) =>
+        named === null ? model.isDefault : model.model === named,
+      );
+      if (entry !== undefined) {
+        if (ownPictures) yield* checkPictures(entry.inputModalities);
+        return entry.model;
+      }
+      const cursor = listed.nextCursor;
+      if (cursor == null || cursor === "" || seen.has(cursor)) break;
+      seen.add(cursor);
+      params = { ...options, cursor };
+    }
+    // Own setup also runs custom models absent from the list.
     if (named !== null) return named;
-    const listed = yield* client.request("model/list", {}, ModelList);
-    const fallback = listed.data.find((model) => model.isDefault);
-    if (fallback === undefined) return yield* Effect.fail(new NoModel());
-    return fallback.model;
+    return yield* new NoModel();
   });
 
 /** Makes the handshake, checks the person is signed in, and answers the model a run uses. */
-export const probeCodex = (client: CodexClient, cwd: string, preferredModel?: string) =>
+export const probeCodex = (
+  client: CodexClient,
+  cwd: string,
+  preferredModel?: string,
+  ownPictures = false,
+) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     if (answer.account === null && answer.requiresOpenaiAuth)
       return yield* Effect.fail(new CodexSignedOut());
     const chosen = preferredModel?.trim() ?? "";
-    if (chosen !== "") return chosen;
-    return yield* modelOf(client, cwd);
+    if (chosen !== "") return yield* modelOf(client, chosen, ownPictures);
+    const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
+    return yield* modelOf(client, read.config.model ?? null, ownPictures);
   });
 
 /** Reads sign-in status, Codex config model, and available models for Settings. */
