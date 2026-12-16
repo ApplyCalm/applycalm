@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, one PR each: Next 218 (`fill-goes-on`; Question 73; the council's second round answered), then 219 (77). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, one PR each: Next 218 (`fill-goes-on`; Question 73; Gemini's second round answered), then 219 (77). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -259,4 +259,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 86, 90 to 105 and 107 are answered.
 
 ## Log
 
-- 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73).
+- 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.
