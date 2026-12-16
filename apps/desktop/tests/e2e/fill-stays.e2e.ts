@@ -34,8 +34,12 @@ BOARD.hostname = "localhost";
 const LEFT =
   "The form goes on at a site you have not confirmed. Open it yourself if it is the employer's.";
 const READY = "First name is filled. Read the form and press Submit yourself.";
+// A form whose footer links to the board's openings on localhost, a host the person does not
+// confirm.
+const FOOTER_FORM = forms.pageUrl("footer-link");
+const BOTH_READY = "Both names are filled. Read the form and press Submit yourself.";
 const OFF_SITE_REFUSAL =
-  "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Read it again and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page, ask every question still to ask. End your turn when you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
+  "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Do not open that page again. Read the page the tab is on and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page, stop filling: ask every question still to ask, then end your turn if you asked any question this turn, or call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn if you asked none. Otherwise end the fill as your task says.";
 
 // The employer's careers page frames the board's form from localhost, a host the person does not
 // confirm, so a field there is the person's (layer 6).
@@ -125,6 +129,59 @@ void test(
       const [typed] = heard(app.userData, "ac_browser_act");
       Schema.decodeUnknownSync(Done)(typed);
       assert.equal(await tabPage(app, FORM).locator("#first_name").inputValue(), "Rana");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a link the form leads to on a site the person has not confirmed is refused, and the form keeps what the fill put in it",
+  LIMIT,
+  async () => {
+    const turn = {
+      calls: [
+        toForm,
+        read,
+        type("First name *", "Rana"),
+        follow("Every opening, on the board"),
+        read,
+        type("Last name *", "Haddad"),
+        handoff("ready_to_submit", BOTH_READY),
+      ],
+    };
+    const app = await appWith("fill-stays-footer", "en", turnsIn("en", FOOTER_FORM, [turn]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const fit = await toFitCard(page, say, { link: FOOTER_FORM, form: FOOTER_FORM });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+      await page
+        .locator("[data-part=feed]")
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .click();
+      await untilKind(page, "handoff");
+      await shown(page.getByText(BOTH_READY));
+      // The first turn's move and the fill turn's two: the form, and its footer's link, which
+      // ApplyCalm refused before the tab left the form, so the read after it is of the form.
+      const [, onForm, offSite, ...more] = heard(app.userData, "ac_browser_navigate");
+      assert.deepEqual(more, []);
+      assert.equal(openedAt(onForm), FOOTER_FORM);
+      assert.equal(refusedWith(offSite), OFF_SITE_REFUSAL);
+      assert.equal(heard(app.userData, "ac_browser_snapshot").map(openedAt).at(-1), FOOTER_FORM);
+      const [first, last, ...extra] = heard(app.userData, "ac_browser_act");
+      assert.deepEqual(extra, []);
+      for (const typed of [first, last]) Schema.decodeUnknownSync(Done)(typed);
+      const form = tabPage(app, FOOTER_FORM);
+      assert.deepEqual(
+        [
+          await form.locator("#first_name").inputValue(),
+          await form.locator("#last_name").inputValue(),
+        ],
+        ["Rana", "Haddad"],
+      );
     } finally {
       await app.close();
     }
