@@ -179,6 +179,8 @@ export interface Sent {
   readonly url: string;
   readonly isMainFrame: boolean;
   readonly defaultPrevented: boolean;
+  /** Whether a redirect of the request sent the tab there, as Chromium's own move to https does. */
+  readonly redirect: boolean;
 }
 
 /** An address a load of the main frame failed at, and Chromium's name for why. */
@@ -189,23 +191,21 @@ export interface Failed {
 
 const times = (list: readonly string[], url: string) => list.filter((one) => one === url).length;
 
-/** Whether the tab, sent to `url`, was sent on to `next` as its https address. */
-function upgraded(url: string, next: string | undefined): boolean {
-  if (next === undefined || !url.startsWith("http:")) return false;
-  const secure = new URL(url);
+/**
+ * Whether the tab, sent to `one`, was redirected straight on to its https address, as Chromium
+ * does itself. A page's own script, or a send between the two, makes it no such move.
+ */
+function upgraded(one: Sent, next: Sent | undefined): boolean {
+  if (next === undefined || !next.redirect || next.defaultPrevented) return false;
+  if (one.defaultPrevented || !one.url.startsWith("http:")) return false;
+  const secure = new URL(one.url);
   secure.protocol = "https:";
-  return secure.href === next;
+  return secure.href === next.url;
 }
 
-/** The addresses of `sent` the tab went to, in order. */
-const goingOf = (sent: readonly Sent[]) =>
-  sent.filter((one) => !one.defaultPrevented).map(({ url }) => url);
-
-/** The http addresses of `sent` the tab was sent on from to their https address. */
-function upgradesOf(sent: readonly Sent[]): string[] {
-  const going = goingOf(sent);
-  return going.filter((url, at) => upgraded(url, going[at + 1]));
-}
+/** The http addresses of `sent` the tab was redirected on from to their https address. */
+const upgradesOf = (sent: readonly Sent[]) =>
+  sent.filter((one, at) => upgraded(one, sent[at + 1])).map(({ url }) => url);
 
 /**
  * Those of `addresses` that `proxyOf` takes to their host itself, through no proxy. A proxy script
@@ -238,10 +238,13 @@ export function addressesOf(
   direct: ReadonlySet<string> = new Set(),
 ) {
   const dead = failed.filter(({ why }) => why === NOT_FOUND).map(({ url }) => url);
-  const going = goingOf(sent);
   // Chromium sends an http address of a name it opens only by https on itself, before any lookup,
   // and a site a proxy takes may send the tab there by its own answer (council of off-web-ends).
-  const tried = going.filter((url, at) => !(direct.has(url) && upgraded(url, going[at + 1])));
+  const tried = sent
+    .filter(
+      (one, at) => !one.defaultPrevented && !(direct.has(one.url) && upgraded(one, sent[at + 1])),
+    )
+    .map(({ url }) => url);
   // Each time the tab is sent to an address is one request there, so one sent to more often than a
   // load failed there as no lookup finds it answered at least once.
   const reached = [
@@ -259,7 +262,12 @@ export function addressesOf(
 function sentOn(page: WebContents, address: string, limit: number) {
   // The move's own load is a request too, though the tab hears of no send to it, once it starts:
   // a page that asks to stay keeps the tab from asking anything.
-  const own: Sent = { url: new URL(address).href, isMainFrame: true, defaultPrevented: false };
+  const own: Sent = {
+    url: new URL(address).href,
+    isMainFrame: true,
+    defaultPrevented: false,
+    redirect: false,
+  };
   // The tab may close during the move, and its session outlives it.
   const { session } = page;
   const sent: Sent[] = [];
@@ -274,9 +282,13 @@ function sentOn(page: WebContents, address: string, limit: number) {
   const start = (details: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }) => {
     if (details.isMainFrame && !details.isSameDocument) started = true;
   };
-  const send = (details: Sent) => {
-    if (started && details.isMainFrame) note(sent, details);
+  const send = (redirect: boolean) => (details: Omit<Sent, "redirect">) => {
+    if (!started || !details.isMainFrame) return;
+    const { url, isMainFrame, defaultPrevented } = details;
+    note(sent, { url, isMainFrame, defaultPrevented, redirect });
   };
+  const sentByPage = send(false);
+  const sentByRedirect = send(true);
   // The document the load replaces fails as it is stopped, which is no page the tab was sent to.
   const fail = (...failure: [unknown, number, string, string, boolean]) => {
     if (started && failure[4] && failure[1] !== ABORTED) {
@@ -284,8 +296,8 @@ function sentOn(page: WebContents, address: string, limit: number) {
     }
   };
   page.on("did-start-navigation", start);
-  page.on("will-frame-navigate", send);
-  page.on("will-redirect", send);
+  page.on("will-frame-navigate", sentByPage);
+  page.on("will-redirect", sentByRedirect);
   page.on("did-fail-load", fail);
   return {
     // Asked once the load ended, when every listener has seen each move.
@@ -296,8 +308,8 @@ function sentOn(page: WebContents, address: string, limit: number) {
     },
     stop: () => {
       page.off("did-start-navigation", start);
-      page.off("will-frame-navigate", send);
-      page.off("will-redirect", send);
+      page.off("will-frame-navigate", sentByPage);
+      page.off("will-redirect", sentByRedirect);
       page.off("did-fail-load", fail);
     },
   };

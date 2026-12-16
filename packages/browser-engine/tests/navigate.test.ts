@@ -54,7 +54,10 @@ const sent = (url: string, defaultPrevented = false) => ({
   url,
   isMainFrame: true,
   defaultPrevented,
+  redirect: false,
 });
+/** A send by a redirect, as Chromium's own move to an https address is. */
+const redirected = (url: string) => ({ ...sent(url), redirect: true });
 const dead = (url: string) => ({ url, why: "ERR_NAME_NOT_RESOLVED" });
 
 // A host may answer one load and fail the next as its name does not resolve, as one whose lookup
@@ -95,16 +98,22 @@ void test("an http address Chromium sends on to its https address itself is not 
     "https://gone.dev:8080/jobs/12",
   ];
   const direct = new Set([plain, "http://gone.dev/jobs/12"]);
-  assert.deepEqual(addressesOf([sent(job), sent(plain), sent(secure)], [dead(secure)], direct), {
-    failed: [secure],
-    reached: [job],
-  });
+  assert.deepEqual(
+    addressesOf([sent(job), sent(plain), redirected(secure)], [dead(secure)], direct),
+    {
+      failed: [secure],
+      reached: [job],
+    },
+  );
   // On port 80 the https address is on 443, the default, which its address leaves out.
   const [bare, upgraded] = ["http://gone.dev/jobs/12", "https://gone.dev/jobs/12"];
-  assert.deepEqual(addressesOf([sent(job), sent(bare), sent(upgraded)], [dead(upgraded)], direct), {
-    failed: [upgraded],
-    reached: [job],
-  });
+  assert.deepEqual(
+    addressesOf([sent(job), sent(bare), redirected(upgraded)], [dead(upgraded)], direct),
+    {
+      failed: [upgraded],
+      reached: [job],
+    },
+  );
 });
 
 void test("an http address a proxy takes is asked, though the tab goes on to its https address", () => {
@@ -115,10 +124,34 @@ void test("an http address a proxy takes is asked, though the tab goes on to its
     "http://proxied.example:8080/jobs/12",
     "https://proxied.example:8080/jobs/12",
   ];
-  assert.deepEqual(addressesOf([sent(job), sent(plain), sent(secure)], [dead(secure)], new Set()), {
+  assert.deepEqual(
+    addressesOf([sent(job), sent(plain), redirected(secure)], [dead(secure)], new Set()),
+    {
+      failed: [secure],
+      reached: [job, plain],
+    },
+  );
+});
+
+void test("an http page whose own script sends the tab on to its https address answered", () => {
+  // Chromium's own move to https is a redirect of the request, so a page that loaded and sent the
+  // tab on by its script, or a send a listener stopped between the two, is no such move (council
+  // of off-web-ends).
+  const [job, plain, secure] = [
+    "https://jobs.orchard-lane.example/",
+    "http://flaky.example/apply",
+    "https://flaky.example/apply",
+  ];
+  const direct = new Set([plain]);
+  assert.deepEqual(addressesOf([sent(job), sent(plain), sent(secure)], [dead(secure)], direct), {
     failed: [secure],
     reached: [job, plain],
   });
+  const mail = sent("mailto:jobs@flaky.example", true);
+  assert.deepEqual(
+    addressesOf([sent(job), sent(plain), mail, redirected(secure)], [dead(secure)], direct),
+    { failed: [secure], reached: [job, plain] },
+  );
 });
 
 /** A proxy script that never answers. */
