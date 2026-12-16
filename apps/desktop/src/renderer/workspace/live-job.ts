@@ -10,7 +10,7 @@ import type { Application, CvSection, FeedItem, Local, StepRow } from "../previe
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
 import { tookOverLine } from "./live-agent.ts";
 import { heldLine } from "./live-held.ts";
-import { answeredCard, questionCard, questionWaits } from "./live-questions.ts";
+import { answeredCard, questionCard, unansweredQuestions } from "./live-questions.ts";
 
 /** What the feed takes from the page: the name of a job not read yet, and the page's language. */
 export interface FeedWords {
@@ -134,6 +134,7 @@ function approvedCv(items: readonly FeedItem[], at: Date, kept: readonly number[
 
 /** What the feed is built from: the view, the page's language and the latest event. */
 interface Feeding {
+  readonly unanswered: ReadonlySet<number>;
   readonly view: JobView;
   readonly language: Language;
   readonly last: FeedEvent | undefined;
@@ -213,6 +214,22 @@ function settled(items: readonly FeedItem[], answer: FitAnswer): FeedItem[] {
 
 /** What an event does to the feed so far: settles a card, or adds its note. */
 function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
+  if (event.kind === "ended" && event.reason === "notPublic") {
+    const closing = closingOf(feeding.view);
+    if (closing !== undefined && closing <= event.at) return items;
+    // The answer starts the next turn. Keep the reason in the history after the person answers.
+    const asked = items.flatMap((item) =>
+      item.kind === "question" && item.sentAt === undefined && item.number !== undefined
+        ? [item.number]
+        : [],
+    );
+    if (closing !== undefined || asked.length > 0 || feeding.unanswered.size > 0) {
+      const waiting =
+        closing === undefined && asked.some((number) => feeding.unanswered.has(number));
+      const reason = waiting ? "notPublicQuestion" : "notPublicSaved";
+      return [...items, { kind: "ended", at: date(event.at), reason } satisfies FeedItem];
+    }
+  }
   if (event.kind === "siteAnswer") return answered(items, event.confirmed);
   if (event.kind === "cvChoice") return settled(items, { cv: String(event.cv), chosen: true });
   if (event.kind === "skip")
@@ -293,9 +310,14 @@ function startOf(view: JobView): Placed {
  * person wrote at its time, before the first run line or event that came after it (Questions 19).
  * A posting closed before the person applied adds the closing at its time, after every run.
  */
-function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
+function feedOf(
+  view: JobView,
+  language: Language,
+  now: Date,
+  unanswered: ReadonlySet<number>,
+): FeedItem[] {
   const said = view.runs.at(-1)?.events.filter((event) => !TABS_OWN.has(event.kind));
-  const feeding = { view, language, last: said?.at(-1) };
+  const feeding = { view, language, last: said?.at(-1), unanswered };
   const closing = closingOf(view);
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
@@ -362,6 +384,7 @@ const ranWithOwnSetup = (view: JobView): boolean =>
  */
 export function applicationOf(view: JobView, words: FeedWords, now: Date): Application {
   const { application } = view;
+  const unanswered = unansweredQuestions(view);
   return withReadyWaiting({
     id: application.id,
     role: application.role ?? words.newApplication,
@@ -371,7 +394,7 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date): Appli
     ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
     ...drivingOf(view),
     ...(readyByPack(view) ? { waiting: "ready" as const } : {}),
-    ...(questionWaits(view) ? { waiting: "question" as const } : {}),
+    ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
     ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),
@@ -381,6 +404,6 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date): Appli
       ? {}
       : { postingClosed: date(application.postingClosedAt) }),
     tabs: [],
-    feed: feedOf(view, words.language, now),
+    feed: feedOf(view, words.language, now, unanswered),
   });
 }

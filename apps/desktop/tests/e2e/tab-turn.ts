@@ -11,12 +11,38 @@ import { agentDrives } from "@applycalm/browser-engine/owner";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { BrowserWindow } from "electron";
-import { offTheWeb, tookControl } from "../../src/main/job-tools.ts";
+import { settleClosed } from "../../src/main/job-run.ts";
+import { type Driven, offTheWeb, tookControl } from "../../src/main/job-tools.ts";
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
+
+/** Another application starts while the refused turn is still stopping. */
+async function closedWhileStopping() {
+  const starting = oneAtATime();
+  const fiber = Effect.runFork(Effect.never);
+  const runs = {
+    working: new Map<number, Turn>([[4, fiber]]),
+    stoppedBy: new WeakMap<Turn, StoppedBy>(),
+    ends: turnEnds(),
+    driven: new Map<number, Driven>(),
+  };
+  const over = new AbortController();
+  runs.ends.keep(fiber, { over });
+  offTheWeb(runs, 4, over.signal);
+  const release = Promise.withResolvers<void>();
+  const next = starting.inTurn(() => release.promise);
+  const closing = settleClosed(runs, starting, 4);
+  await runs.ends.stop(fiber);
+  const reason = runs.stoppedBy.get(fiber);
+  runs.working.delete(4);
+  release.resolve();
+  await Promise.all([next, closing]);
+  assert.equal(reason, "postingClosed");
+}
 
 /** The server fails as it closes. Only the caller awaiting the stop should see the error. */
 async function failingServer() {
@@ -33,6 +59,7 @@ async function failingServer() {
 
 /** Runs the turns in a hidden tab so they never take focus. */
 export async function turnOfTab({ result }: { result: string }): Promise<void> {
+  await closedWhileStopping();
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
   const runs = {

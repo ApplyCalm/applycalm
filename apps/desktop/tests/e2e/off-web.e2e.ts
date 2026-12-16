@@ -4,8 +4,9 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { SMALLEST, USUAL } from "../../src/main/window-place.ts";
+import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -16,8 +17,11 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { endings, JOB, send, shownId } from "./job-steps.ts";
+import { SUMMARY, turnsIn, untilEnded } from "./fill-steps.ts";
+import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
+import { endings, firstTurnCalls, JOB, send, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { ANSWER, ASK_TURN, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/off-web");
@@ -72,6 +76,53 @@ for (const [language, appearance] of [
         await retry.click();
         await shown(page.getByText(note).nth(1), { timeout: STEP_MS });
         assert.deepEqual(await endings(page), ["ended: notPublic", "ended: notPublic"]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+const forms = await startFormServer();
+after(() => forms.close());
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a question still needs an answer after the browser stops the agent`,
+    LIMIT,
+    async () => {
+      const form = forms.pageUrl("greenhouse");
+      const toForm = {
+        name: "ac_browser_navigate",
+        arguments: { target: { kind: "confirmed-form" } },
+      };
+      const fill = { calls: [toForm, ...ASK_TURN.calls, JOB_LINK] };
+      const turns = turnsIn(language, form, [fill, { calls: [toForm] }]);
+      // The agent finds the public form before it tries to open the job link.
+      turns[1] = { calls: firstTurnCalls(form).slice(2) };
+      const app = await appWith(`off-web-question-${language}`, language, turns);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await importCvs(page);
+        const fit = await toFitCard(page, say, { link: LINK, form });
+        await fit.getByRole("button", { name: say("fit.tailor") }).click();
+        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+        const feed = page.locator("[data-part=feed]");
+        await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
+        await untilEnded(page, "ended: notPublic");
+        const card = feed.locator("article").filter({ hasText: WHY });
+        await shown(card, { timeout: STEP_MS });
+        assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
+        await shown(feed.getByText(say("run.ended.notPublicQuestion")));
+        await page.screenshot({ path: join(shots, `${language}-question.png`) });
+        await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
+        await card.getByRole("button", { name: say("question.send") }).click();
+        await untilEnded(page, "ended");
+        assert.equal((await endings(page)).length, 5);
+        await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
+        assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
+        await page.screenshot({ path: join(shots, `${language}-answered.png`) });
       } finally {
         await app.close();
       }

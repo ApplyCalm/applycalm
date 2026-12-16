@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219 (77, 87). Push the fixes and run round 11. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+PR 238, Next 219 (77, 87). Check round 11 fixes. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -247,10 +247,9 @@ PR 238, Next 219 (77, 87). Push the fixes and run round 11. Next 220 (78). Befor
 233. Read the shapes ARCHITECTURE §4.4 gives as limits of Next 233, as "ВІС" and "1.No." (rule 28).
 234. Read a name past 900 characters, an input with no ref named a button and groups around a frame; cap the placeholder read; show a list's choice in a chosen row with no ref (PR 230; rule 28).
 
-The stack holds 235 to 246.
+The stack holds 235 to 246, including HTTPS redirects (243).
 
 247. Done.
-248. Tell a site's HTTPS redirect from Chromium's own (PR 238, §4.4).
 
 ## Questions
 
@@ -264,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105 and 107 are answered.
 
 ## Log
 
+- 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.
 - 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.
 - 2026-12-16 Next 219. Turn cleanup reports a failed tool shutdown.
 - 2026-12-16 Next 219. Reads refuse known failures sooner. Both notes say when to retry.
