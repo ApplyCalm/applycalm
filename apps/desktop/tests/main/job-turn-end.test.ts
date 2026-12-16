@@ -143,6 +143,13 @@ void test("a turn its tools ended off the public web keeps that reason when it i
   assert.equal(stoppedFor("notPublic", "postingClosed"), "postingClosed");
 });
 
+void test("a turn whose posting closed keeps that reason when it is stopped again before it is over", () => {
+  // Try again starts no turn for a closed posting, so a later Stop or Take control must not offer
+  // one, and a call its stop cut off failing is no error of Codex's (council of off-web-ends).
+  for (const by of ["byPerson", "tookControl", "otherApplication", "notPublic"] as const)
+    assert.equal(stoppedFor("postingClosed", by), "postingClosed");
+});
+
 // The posting may close while the tools' stop off the public web waits for Codex to exit, so the
 // harness may finish or fail as a call that stop cut off fails (council of off-web-ends).
 void test("a turn stopped as its posting closed ends the run with that note, whatever its harness did after", async () => {

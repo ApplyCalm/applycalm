@@ -35,7 +35,12 @@ void test(
           { failed: "ERR_NAME_NOT_RESOLVED" },
         ],
         keptOn: "/employer-sends-on",
-        bounced: [{ failed: "ERR_TOO_MANY_REDIRECTS" }, off, { failed: "ERR_TOO_MANY_REDIRECTS" }],
+        bounced: [
+          { failed: "ERR_TOO_MANY_REDIRECTS" },
+          off,
+          { failed: "ERR_TOO_MANY_REDIRECTS" },
+          { failed: "ERR_NAME_NOT_RESOLVED" },
+        ],
         lateOn: "intranet.example",
         hopped: "/greenhouse",
         stopped: "failed",
