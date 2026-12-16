@@ -9,7 +9,7 @@ import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
-import { chooseCv, skipFit } from "@applycalm/core/fit";
+import { chooseCv, onConfirmedSite, skipFit } from "@applycalm/core/fit";
 import { stopChildRuns } from "@applycalm/core/helpers";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent, answerSite, endRun, startRun } from "@applycalm/core/runs";
@@ -101,15 +101,18 @@ export interface TurnScope {
    * job link, the form the person confirmed and pages on the sites they confirmed (ARCHITECTURE §4.4).
    */
   readonly fillSite?: () => Promise<Filling>;
-  /**
-   * Runs locked down whatever the person's own setup says: a first or look-again turn, which opens
-   * pages the person has not confirmed (Question 72).
-   */
-  readonly locked?: true;
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
 export type AnyScope = TurnScope | SearchScope;
+
+/**
+ * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
+ * search, a first or look-again turn, which has no tools of its own and opens pages the person has
+ * not confirmed (Question 72), and every turn of a run off a confirmed employer site (Question 104).
+ */
+export const runsLocked = (scope: AnyScope, onSite: boolean): boolean =>
+  "search" in scope || scope.tools === undefined || !onSite;
 
 /** A turn that started: its run, its folder, its tool server if it has one, and its fiber. */
 interface Begun {
@@ -226,10 +229,10 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
   try {
     await workspace(addRunEvent(run, agentUsed(agent)));
     // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.
-    // A search turn and a first turn are locked for everyone, so neither carries the mark (owner,
-    // 2026-12-08, and Question 72).
-    const locked = "search" in scope || scope.locked === true;
-    const useOwnSetup = !locked && options.ownSetup?.() === true;
+    // A locked turn runs so for everyone, so it never carries the mark (owner, 2026-12-08, and
+    // Questions 72 and 104).
+    const onSite = await workspace(onConfirmedSite(scope.application));
+    const useOwnSetup = !runsLocked(scope, onSite) && options.ownSetup?.() === true;
     if (useOwnSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;

@@ -233,7 +233,8 @@ export type FeedItem =
 
 /**
  * Why a run ended early: Codex would not run or stopped, or the person pressed Stop.
- * "codexError": Codex ended the turn with an error and said why. "noCv": the
+ * "modelNotListed": the person's Codex is set to a model outside its own list, which a locked turn
+ * needs. "codexError": Codex ended the turn with an error and said why. "noCv": the
  * person has no CV, so no turn could propose one. "tookControl": the person took the browser from
  * the agent while it filled the form. "otherApplication": the person set the agent to work on
  * another application, as one is worked on at a time. "noPage": the search for a job named in
@@ -245,6 +246,7 @@ export type RunEnd =
   | "signedOut"
   | "serverName"
   | "homeChanged"
+  | "modelNotListed"
   | "stopped"
   | "codexError"
   | "byPerson"

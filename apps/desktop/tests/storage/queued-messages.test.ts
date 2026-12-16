@@ -12,7 +12,7 @@ import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { turnThenFit } from "../../src/main/job-next.ts";
-import type { AnyScope } from "../../src/main/job-run.ts";
+import { type AnyScope, runsLocked } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 
 /** The task of a turn, whose words a follow-up job turn reads once its run is at work. */
@@ -54,7 +54,7 @@ void test("multiple messages queued across consecutive job turns each trigger a 
         await tick();
         const runId = await workspace(startRun(id, "codex"));
         tasks.push(await taskOf(scope));
-        locked.push("search" in scope || scope.locked === true);
+        locked.push(runsLocked(scope, true));
         await tick();
         if (tasks.length === 1) await workspace(keepMessage(id, "First queued note"));
         if (tasks.length === 2) await workspace(keepMessage(id, "Second queued note"));

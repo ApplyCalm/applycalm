@@ -1,7 +1,7 @@
 // How the turn of a job's run ended, as the run keeps it (ARCHITECTURE §5): done, stopped by the
 // person, taken over by them or stopped as the posting closed, refused by Codex with CV import's
 // reason, failed with what Codex said, or waiting for the person's word on a provider.
-import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
+import { ModelNotInCatalog, ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
@@ -31,6 +31,9 @@ function failedWith(error: unknown): TurnEnd {
       provider,
     };
   }
+  // A locked turn takes its model from Codex's own list, so the person picks one there (Question 105).
+  if (error instanceof ModelNotInCatalog)
+    return { state: "failed", note: { kind: "ended", reason: "modelNotListed" } };
   // The person reads why in Codex's own words, as T3 Code shows a provider's failure.
   if (error instanceof CodexTurnFailed)
     return { state: "failed", note: { kind: "ended", reason: "codexError", said: error.message } };

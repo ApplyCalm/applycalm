@@ -22,6 +22,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     signedOut: t("run.ended.signedOut"),
     serverName: t("run.ended.serverName"),
     homeChanged: t("run.ended.homeChanged"),
+    modelNotListed: t("run.ended.modelNotListed"),
     stopped: t("run.ended.stopped"),
     codexError: t("run.ended.codexError"),
     byPerson: t("run.ended.byPerson"),
