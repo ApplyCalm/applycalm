@@ -142,7 +142,8 @@ void test("the confirmed form opens only while the agent fills, on a host the pe
 });
 
 // The council on fill-goes-on: once the person took the form's site back, nothing can fill it, so
-// every move the fill is refused says so, and not only a move to the form itself.
+// every move the fill is refused says so, and not only a move to the form itself. A fill turn keeps
+// the form it started on while it reads the sites afresh, so another host may still be held.
 void test("once the person took the form's site back, every refused move says the form was taken back", () => {
   const links = new Map([["e1", "https://jobs.example.com/orchard-lane/openings"]]);
   const revoked: PageLinks = {
