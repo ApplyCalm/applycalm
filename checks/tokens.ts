@@ -15,10 +15,11 @@ const ownColour = /^["'](?:currentColor|none)["']$/;
 const computedPaint =
   /(?:className\s*=\s*\{|\[\s*(?:fill|stroke|color)\s*:|\b(?:fill|stroke|color)(?=\s*[,}]))/g;
 const unnamedExport = /\bexport\b(?!\s+(?:function|const)\s+[A-Z]\w*\b)/g;
-const elsewhere = /<(?:image|use|foreignObject|feImage|a|pattern|mask|style)\b|\burl\s*\(/gi;
+const elsewhere =
+  /<(?:image|use|foreignObject|feImage|a|pattern|mask|style|animate|set)\b|\burl\s*\(/gi;
 // A constant like VIEW_BOX can hold the dimensions of a mark.
 const component =
-  /\b(?:function\s+|const\s+)([A-Z]\w*)\b(?=\s*(?:\(|=\s*(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)))/g;
+  /\b(?:function\s+|const\s+)([A-Z]\w*)\b(?=\s*(?:\(|(?::[^=;]+)?=\s*(?:function\b|\([^)]*\)\s*(?::[^=;]+)?=>|\w+\s*=>)))/g;
 const paintClass =
   /\b(?:fill|stroke|text)-(?!current\b|none\b)(?:[\w-]+|\[[^\]\s]+\]|\([^)\s]+\))/g;
 
@@ -40,7 +41,7 @@ const wholeLengths = new RegExp(String.raw`^\s*${length}(?:\s+${length})*\s*$`);
 const arbitraryValue = /\[[^\]\s]*\]/g;
 const styleObject = /\bstyle\s*=\s*\{\{[^}]*\}\}/g;
 
-type Kind = "colour" | "pixel" | "drawn" | "set";
+type Kind = "colour" | "pixel" | "drawn" | "set" | "fill";
 
 interface Found {
   readonly offset: number;
@@ -53,6 +54,7 @@ const WORDS: Record<Kind, string> = {
   pixel: "writes a pixel value, not a token",
   drawn: "draws an icon by hand",
   set: "takes an icon from another set",
+  fill: "leaves the provider mark without the text colour",
 };
 
 const ICON_FIX = "Use an icon from lucide-react through the `Icon` part of @applycalm/ui.";
@@ -61,6 +63,7 @@ const FIXES: Record<Kind, string> = {
   pixel: `Use one of Tailwind's steps, such as \`w-4\`, or a token from ${TOKEN_SHEET}.`,
   drawn: ICON_FIX,
   set: ICON_FIX,
+  fill: "Set fill-current on the provider SVG so it follows the picker in both themes.",
 };
 
 const found = (text: string, pattern: RegExp, kind: Kind, base: number): Found[] =>
@@ -103,28 +106,27 @@ function iconImport(match: RegExpExecArray, path: string): Found[] {
   return [{ offset, kind: "set", text: name }];
 }
 
-// Check local names too. The picker could otherwise export a mark under an alias.
+// A mark belongs in a JSX tag here. Assigning the import to another name would let it escape the picker.
 function pickerImport(match: RegExpExecArray): boolean {
   const before = match.input.slice(0, match.index);
-  const names = /\bimport\s*\{([^}]*)\}\s*$/.exec(before)?.[1];
-  if (names === undefined) return false;
-  const local = new Set(
-    names
-      .split(",")
-      .map((part) =>
-        part
-          .trim()
-          .split(/\s+as\s+/)
-          .at(-1),
-      )
-      .filter(Boolean),
-  );
-  for (const entry of match.input.matchAll(/\bexport\s+(?:default\s+(\w+)|\{([^}]*)\})/g)) {
-    if (entry[1] && local.has(entry[1])) return false;
-    const listed = entry[2]?.split(",") ?? [];
-    if (listed.some((part) => local.has(part.trim().split(/\s+as\s+/)[0]))) return false;
+  const binding = /\bimport\s*\{([^}]*)\}\s*$/.exec(before);
+  if (!binding?.[1]) return false;
+  const names = binding[1].split(",").map((part) => part.trim().split(/\s+/).at(-1));
+  const local = new Set(names);
+  const rest = before.slice(0, binding.index) + match.input.slice(match.index + match[0].length);
+  for (const word of rest.replaceAll(stringLiteral, " ").matchAll(/(<\/?)?([\w$]+)/g)) {
+    if (local.has(word[2]) && !word[1]) return false;
   }
   return true;
+}
+
+function missingFill(code: string): Found[] {
+  return [...code.matchAll(/<svg\b[^>]*>/g)].flatMap((tag) => {
+    if (/\sfill\s*=\s*["']currentColor["']/.test(tag[0])) return [];
+    const classes = /\sclassName\s*=\s*["']([^"']*)["']/.exec(tag[0]);
+    if (classes?.[1]?.split(/\s+/).includes("fill-current")) return [];
+    return [{ offset: tag.index, kind: "fill" as const, text: "<svg" }];
+  });
 }
 
 function markFaults(code: string): Found[] {
@@ -158,7 +160,9 @@ function codeFaults(code: string, path: string): Found[] {
   );
   const sets = [...code.matchAll(importFrom)].flatMap((match) => iconImport(match, path));
   const drawn = path === PROVIDER_MARKS ? markFaults(code) : found(code, handDrawn, "drawn", 0);
-  return [...inStrings, ...inStyles, ...drawn, ...sets];
+  const faults = [...inStrings, ...inStyles, ...drawn, ...sets];
+  // Report an explicit colour or a forbidden icon before suggesting a missing fill.
+  return path === PROVIDER_MARKS && faults.length === 0 ? missingFill(code) : faults;
 }
 
 export const isTokenCode = (path: string): boolean => tokenCode.test(path) && path !== TOKEN_SHEET;

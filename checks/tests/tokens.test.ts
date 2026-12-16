@@ -190,6 +190,39 @@ void test("the picker cannot re-export its provider marks", () => {
     assert.ok(messagesOf({ path, text }).length > 0, text);
 });
 
+void test("a picker import can draw the mark but cannot assign it to another export", () => {
+  const path = "apps/desktop/src/renderer/workspace/AgentPicker.tsx";
+  for (const name of ["CodexMark", "Badge"]) {
+    const spec = name === "Badge" ? "CodexMark as Badge" : name;
+    const use = `import { ${spec} } from "./ProviderMark.tsx";\n`;
+    const text = use + `export const Glyph = ${name};`;
+    assert.ok(messagesOf({ path, text }).length > 0, text);
+    const picker = use + `export function AgentPicker() { return <${name} />; }`;
+    assert.deepEqual(messagesOf({ path, text: picker }), []);
+  }
+});
+
+void test("a return type does not exempt an icon from the mark naming rule", () => {
+  const text = 'export const CloseIcon = (): ReactElement => <svg fill="currentColor" />;';
+  assert.deepEqual(messagesOf(markFile(text)), ["Line 1 draws an icon by hand: CloseIcon"]);
+});
+
+void test("each provider SVG must take the text colour even when no other fill is set", () => {
+  const own = '<svg className="size-4 fill-current"><path d="M0 0" /></svg>';
+  const plain = '<svg className="size-4"><path d="M0 0" /></svg>';
+  assert.deepEqual(messagesOf(markFile(own)), []);
+  assert.deepEqual(messagesOf(markFile(own + "\n" + plain)), [
+    "Line 2 leaves the provider mark without the text colour: <svg",
+  ]);
+});
+
+void test("a provider mark cannot animate its fill", () => {
+  for (const tag of ["animate", "set"]) {
+    const text = `<svg fill="currentColor"><${tag} attributeName="fill" to="red" /></svg>`;
+    assert.ok(messagesOf(markFile(text)).length > 0, tag);
+  }
+});
+
 void test("the project's own icon part, imported by its path, passes", () => {
   const code = 'import { Icon } from "./Icon.tsx";\nimport { Icon as Glyph } from "../Icon.tsx";';
   assert.deepEqual(messagesOf(screen(code)), []);
