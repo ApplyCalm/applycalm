@@ -658,6 +658,10 @@ The council on PR 236 found two gaps in those words. An application with its own
 
 Answer, on 2026-12-16: Both places, and the empty case. "Pick a model from Codex's list in the Agent menu by the message box, or in Settings for applications with no pick of their own, then press Try again. When neither lists a model, this Codex offers none that locked mode can run, so the agent cannot work here."
 
+On 2026-12-16 the owner wrote: "I don't see the Search in the sidebar!!! where I can search settled jobs or closed etc!" The search was on the Applications page only, and the sidebar listed Working on with no search. T3 Code puts a search field at the top of its sidebar, over every thread, with settled ones greyed. Build it now, or later? (Question 117)
+
+Answer, on 2026-12-16: Build it now, PR next. A search field at the top of the sidebar, as T3 Code's, over every application, settled and closed ones included, which show greyed.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.

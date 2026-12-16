@@ -10,6 +10,7 @@ import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import { useErrors } from "./frame/use-errors.ts";
 import { usePerson } from "./frame/use-person.ts";
+import { useSidebarSearch } from "./frame/use-sidebar-search.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
@@ -92,15 +93,16 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
 }
 
 /**
- * The frame's data from the person's own files, their name and the applications at work, and the
- * errors nothing caught in the main process.
+ * The frame's data from the person's own files, their name, the applications at work and the
+ * sidebar's search, and the errors nothing caught in the main process.
  */
 function LiveFrame({ children }: { readonly children: ReactNode }) {
   const person = usePerson();
   const workingOn = useWorkingOn();
   const errors = useErrors();
+  const search = useSidebarSearch();
   return (
-    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, errors }}>
+    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, errors }}>
       {children}
     </FrameDataContext>
   );

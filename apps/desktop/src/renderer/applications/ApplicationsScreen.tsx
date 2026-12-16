@@ -2,13 +2,14 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
-import { SEARCH_QUERY_MAX, type ThreadState } from "../../shared/threads.ts";
+import type { ThreadState } from "../../shared/threads.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications, type ApplicationsControls } from "./Applications.tsx";
 import type { SavedCv } from "./Record.tsx";
 import { atWork, hrefOf, keptOf, listedOf } from "./live-record.ts";
+import { useApplicationSearch } from "./search.ts";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -61,44 +62,6 @@ function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded
     };
   }, [chosen, moves]);
   return loaded;
-}
-
-type SearchState =
-  | { readonly query: string; readonly ids: ReadonlySet<string> }
-  | { readonly query: string; readonly failed: true };
-
-async function runSearch(trimmed: string): Promise<SearchState> {
-  try {
-    const ids = await window.applycalm.searchApplications(trimmed.slice(0, SEARCH_QUERY_MAX));
-    return { query: trimmed, ids: new Set(ids) };
-  } catch (error) {
-    console.error(error);
-    return { query: trimmed, failed: true };
-  }
-}
-
-function useApplicationSearch(query: string): {
-  readonly matchedIds: ReadonlySet<string> | undefined;
-  readonly searchFailed: boolean;
-} {
-  const [result, setResult] = useState<SearchState | undefined>(undefined);
-  const trimmed = query.trim();
-  useEffect(() => {
-    if (trimmed === "") return undefined;
-    const reads = latestReads(setResult);
-    const run = () => reads.read(() => runSearch(trimmed));
-    void run();
-    const stop = window.applycalm.onJobChanged(() => void run());
-    return () => {
-      reads.stop();
-      stop();
-    };
-  }, [trimmed]);
-  if (trimmed === "" || result === undefined || result.query !== trimmed) {
-    return { matchedIds: undefined, searchFailed: false };
-  }
-  if ("failed" in result) return { matchedIds: undefined, searchFailed: true };
-  return { matchedIds: result.ids, searchFailed: false };
 }
 
 function useThreadControls(

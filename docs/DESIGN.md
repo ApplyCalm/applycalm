@@ -341,6 +341,7 @@ Every large dark area has its red, green and blue within 5 of each other. The ac
 Every page sits in the same frame:
 
 - **Product name:** at the top of the sidebar, the Folded Folio mark and "ApplyCalm", and at the row's end the button that hides the sidebar, with the `PanelLeftClose` icon.
+- **Sidebar search** sits below the product name in a 32 px field. It searches all applications, even when the Applications page has a filter (Question 117). A query replaces Working on with one list, most recently changed first. Each 44 px row shows the role and time above the company. It opens the same page as the corresponding application and keeps the query. The open result has a ring. Applied, interview, offer and archived roles use regular `ink-muted` text until hover. The same applies to postings that closed before submission. An empty result and a failed search have separate messages. Clear returns focus to the field. Escape clears the query before it closes an overlay sidebar.
 - **Navigation:** the six destinations, each with its icon and label. The current one has the `accent-soft` fill and `accent-ink` text, and no other item does.
 - **Working on:** under the navigation, the applications in progress, as rows.
 - **The person's menu:** at the bottom of the sidebar, the person's initial and first name. It opens a menu that holds the language (English, العربية) and the appearance (Light, Dark, Follow the system), each showing the current choice.

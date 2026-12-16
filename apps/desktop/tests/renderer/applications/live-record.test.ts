@@ -2,7 +2,12 @@
 // The record of an application), and where each row opens (PROGRESS, Questions 16).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hrefOf, keptOf, listedOf } from "../../../src/renderer/applications/live-record.ts";
+import {
+  hrefOf,
+  keptOf,
+  listedOf,
+  settled,
+} from "../../../src/renderer/applications/live-record.ts";
 import type { ListedApplication } from "../../../src/shared/applications.ts";
 import type { KeptRecord } from "../../../src/shared/record.ts";
 
@@ -67,6 +72,25 @@ void test("a record of a job not read yet goes by the words for a new applicatio
 
 const opened = (status: ListedApplication["status"]) =>
   hrefOf(listedOf({ ...ROW, status }, "New application"));
+
+void test("search dims sent and archived applications and closed postings in every status", () => {
+  const statuses = [
+    "inbox",
+    "inProgress",
+    "needsYou",
+    "ready",
+    "applied",
+    "interview",
+    "offer",
+    "archived",
+  ] as const;
+  const dimmed = (postingClosedAt: string | null) =>
+    statuses.filter((status) =>
+      settled(listedOf({ ...ROW, status, postingClosedAt }, "New application")),
+    );
+  assert.deepEqual(dimmed(null), ["applied", "interview", "offer", "archived"]);
+  assert.deepEqual(dimmed(ROW.changedAt), statuses);
+});
 
 void test("a row the agent works on opens the Workspace, and any other its record", () => {
   assert.deepEqual((["inProgress", "needsYou", "ready"] as const).map(opened), [

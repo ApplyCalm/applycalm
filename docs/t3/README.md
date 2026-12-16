@@ -132,6 +132,8 @@ The CV's PDF (Next 138) is built on `t3-cv-pdf`, for rows 302, 303 and 304 of `b
 
 Files dropped on an application's row in the sidebar (Next 138) are built on `t3-sidebar-drop`, for row 141 of `sidebar-navigation.md`, with a difference. While files are held over a row, the row shows a ring in the accent colour. The drop opens that application, and once its view is read, its message box takes the files as it takes a drop on itself. T3 Code passes over a folder dropped on a row without a word, and ApplyCalm's box names it as refused, as it names a file that is no picture. An application whose site is not yet confirmed says so in its box.
 
+Sidebar search (Question 117) is on `search-all-applications`. It uses the Applications page's search and lists active, settled and closed jobs together. The query stays when a person opens a match. Clear and Escape restore Working on. The remaining differences appear in [sidebar navigation §2](./sidebar-navigation.md#2-thread-search-in-the-sidebar).
+
 The turn rail (Next 133) is built on `t3-rail`. All 10 of its rows in `timeline.md` §16 are built, and four of them differ: what a mark stands for, the strips in view at rest, the preview's words and how the step buttons show.
 
 ## The browser in dark mode

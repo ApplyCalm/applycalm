@@ -3,7 +3,13 @@ import { type DOMAttributes, type DragEvent, type ReactNode, useId } from "react
 import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
-import { ITEM, type Navigation, NavigationList } from "./NavigationList.tsx";
+import { ITEM, type Navigation, NavigationList, NO_LINE_BY_OPEN_ROW } from "./NavigationList.tsx";
+import {
+  SidebarSearchField,
+  SearchResults,
+  type SidebarSearch,
+  searching,
+} from "./SidebarSearch.tsx";
 
 /** One application in progress, as the sidebar lists it under Working on. */
 interface WorkingRow {
@@ -38,7 +44,7 @@ interface SidebarProps {
     /** Said in place of the rows when nothing is in progress. */
     readonly empty: string;
     readonly rows: readonly WorkingRow[];
-    /** The application open in the Workspace. */
+    /** The application open in the Workspace or beside the Applications list. */
     readonly openId: string | undefined;
     readonly drop?: RowDrop | undefined;
   };
@@ -49,15 +55,13 @@ interface SidebarProps {
     readonly hint: string;
     readonly onOpen: () => void;
   };
+  /** The search over every application, at the top. A preview page draws none. */
+  readonly search?: SidebarSearch | undefined;
   /** The person's menu, at the foot of the sidebar. */
   readonly person: ReactNode;
   /** Called when the person picks an item, so the sidebar shown over the panes can hide. */
   readonly onPick?: (() => void) | undefined;
 }
-
-// A row's hairline is its bottom border: clear it on the open row and on the row above it.
-const NO_LINE_BY_OPEN_ROW =
-  "[&:has(>[aria-current=page])]:border-transparent [&:has(+li>[aria-current=page])]:border-transparent";
 
 function Row({ row }: { readonly row: WorkingRow }) {
   return (
@@ -136,9 +140,12 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   );
 }
 
-/** The frame's sidebar: the product's name, the destinations, Working on, the person's menu. */
+/**
+ * The frame's sidebar: the product's name, the search, the destinations, Working on or what the
+ * search found, and the person's menu.
+ */
 export function Sidebar(props: SidebarProps) {
-  const { product, navigation, workingOn, newApplication, person, onPick } = props;
+  const { product, navigation, workingOn, newApplication, search, person, onPick } = props;
   return (
     <div
       data-part="sidebar"
@@ -149,8 +156,13 @@ export function Sidebar(props: SidebarProps) {
         <span className="min-w-0 flex-1 text-heading font-medium">{product}</span>
         <HideSidebarButton />
       </div>
+      {search === undefined ? null : <SidebarSearchField search={search} />}
       <NavigationList navigation={navigation} onPick={onPick} />
-      <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+      {searching(search) ? (
+        <SearchResults search={search} openId={workingOn.openId} onPick={onPick} />
+      ) : (
+        <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+      )}
       <div className="border-t border-line p-2">{person}</div>
     </div>
   );

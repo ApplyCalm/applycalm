@@ -3,12 +3,21 @@
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
+import { closedBeforeApplying } from "./closed-posting.ts";
 
 /** The statuses of an application the agent works on, which open the Workspace. */
 const AT_WORK: readonly Status[] = ["inProgress", "needsYou", "ready"];
 
 /** Whether an application in `status` is one the agent works on. */
 export const atWork = (status: Status): boolean => AT_WORK.includes(status);
+
+/** The statuses of an application done with, as T3 Code's Settled shelf (sidebar-navigation §4). */
+const SETTLED: readonly Status[] = ["applied", "interview", "offer", "archived"];
+
+/** Whether an application is done with, or its posting closed before it was sent, as a settled
+ * thread is in T3 Code, which its search greys (Question 117). */
+export const settled = (application: Listed): boolean =>
+  SETTLED.includes(application.status) || closedBeforeApplying(application);
 
 /** A row as the list draws it. A job not read yet goes by `untitled` until it is. */
 export function listedOf(row: ListedApplication, untitled: string): Listed {

@@ -266,7 +266,12 @@ export function Applications(props: ApplicationsProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
-    <AppFrame screen={props.route} current="applications" state={props.state}>
+    <AppFrame
+      screen={props.route}
+      current="applications"
+      state={props.state}
+      openId={props.kept?.id}
+    >
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.applications")}>
           <Button
