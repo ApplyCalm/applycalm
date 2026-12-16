@@ -117,11 +117,22 @@ const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
 /** Shows a Codex check on its row: the person's own Codex, or an account's. */
 type ShowCodex = (account: string | null, view: CodexView) => void;
 
-async function signIn(account: string | null, show: ShowCodex, notify: Notify): Promise<void> {
+/** A sign-in's call to main, in the browser or with a key, and what its row says while it runs. */
+interface SignInCall {
+  readonly ask: () => Promise<CodexSignInResult>;
+  readonly hint: ProviderNotice;
+}
+
+async function signIn(
+  account: string | null,
+  call: SignInCall,
+  show: ShowCodex,
+  notify: Notify,
+): Promise<void> {
   const key = account ?? "codex";
-  notify(key, "signingInHint");
+  notify(key, call.hint);
   try {
-    const result = await window.applycalm.signInCodex(account);
+    const result = await call.ask();
     if (result.kind === "signedIn" || result.kind === "homeChanged") show(account, result.overview);
     notify(key, SIGN_IN_NOTICES[result.kind]);
   } catch {
@@ -137,7 +148,36 @@ const LINK_NOTICES: Record<Exclude<CodexSignInLinkResult, "ended">, ProviderNoti
   notCopied: "signInLinkNotCopied",
 };
 
-/** Codex's own sign-in, in the person's browser, in the home of the Codex it signs in to. */
+/** Opening the running sign-in's page again, or copying its link. */
+function useSignInLink(
+  turns: ReturnType<typeof signInTurns>,
+  notify: Notify,
+  setSignInPage: (page: string | undefined) => void,
+) {
+  // Only the person's latest press answers, on the sign-in it was made in.
+  const answer = useCallback(
+    async (asked: Promise<CodexSignInLinkResult>, failed: "notOpened" | "notCopied") => {
+      const heard = turns.press();
+      const result = await asked.catch(() => failed);
+      const key = heard();
+      if (key === undefined) return;
+      if (result === "ended") setSignInPage(undefined);
+      else notify(key, LINK_NOTICES[result]);
+    },
+    [turns, notify, setSignInPage],
+  );
+  const onOpenSignIn = useCallback(
+    () => void answer(window.applycalm.openCodexSignIn(), "notOpened"),
+    [answer],
+  );
+  const onCopySignInLink = useCallback(
+    () => void answer(window.applycalm.copyCodexSignInLink(), "notCopied"),
+    [answer],
+  );
+  return { onOpenSignIn, onCopySignInLink };
+}
+
+/** Both sign-in methods share the same Cancel action across accounts. */
 function useSignIn(show: ShowCodex, notify: Notify) {
   const [signingIn, setSigningIn] = useState<string | undefined>(undefined);
   const [signInPage, setSignInPage] = useState<string | undefined>(undefined);
@@ -153,13 +193,13 @@ function useSignIn(show: ShowCodex, notify: Notify) {
       }),
     [turns, notify],
   );
-  const onSignIn = useCallback(
-    (account: string | null) => {
+  const begin = useCallback(
+    (account: string | null, call: SignInCall) => {
       const key = account ?? "codex";
       const turn = turns.begin(key);
       setSigningIn(key);
       setSignInPage(undefined);
-      void signIn(account, show, notify).finally(() => {
+      void signIn(account, call, show, notify).finally(() => {
         if (!turn.end()) return;
         setSigningIn(undefined);
         setSignInPage(undefined);
@@ -167,32 +207,27 @@ function useSignIn(show: ShowCodex, notify: Notify) {
     },
     [turns, show, notify],
   );
-  // Only the person's latest press answers, on the sign-in it was made in.
-  const answer = useCallback(
-    async (asked: Promise<CodexSignInLinkResult>, failed: "notOpened" | "notCopied") => {
-      const heard = turns.press();
-      const result = await asked.catch(() => failed);
-      const key = heard();
-      if (key === undefined) return;
-      if (result === "ended") setSignInPage(undefined);
-      else notify(key, LINK_NOTICES[result]);
-    },
-    [turns, notify],
+  const onSignIn = useCallback(
+    (account: string | null) =>
+      begin(account, { ask: () => window.applycalm.signInCodex(account), hint: "signingInHint" }),
+    [begin],
   );
-  const onOpenSignIn = useCallback(
-    () => void answer(window.applycalm.openCodexSignIn(), "notOpened"),
-    [answer],
+  // The key goes to main with the call, and the page keeps none of it.
+  const onSignInKey = useCallback(
+    (account: string | null, apiKey: string) =>
+      begin(account, {
+        ask: () => window.applycalm.signInCodexKey(account, apiKey),
+        hint: "signingInKeyHint",
+      }),
+    [begin],
   );
-  const onCopySignInLink = useCallback(
-    () => void answer(window.applycalm.copyCodexSignInLink(), "notCopied"),
-    [answer],
-  );
+  const links = useSignInLink(turns, notify, setSignInPage);
   // A cancelled sign-in's page is of no more use, though Codex may take a while to stop.
   const onCancelSignIn = useCallback(() => {
     setSignInPage(undefined);
     void window.applycalm.cancelCodexSignIn();
   }, []);
-  return { signingIn, signInPage, onSignIn, onCancelSignIn, onOpenSignIn, onCopySignInLink };
+  return { signingIn, signInPage, actions: { onSignIn, onSignInKey, onCancelSignIn, ...links } };
 }
 
 async function browse(state: SettingsState): Promise<void> {
@@ -230,7 +265,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   );
   const installs = useInstall(checks, notify);
   const signIns = useSignIn(show, notify);
-  const accountActions = useAccountActions(state, signIns.onSignIn);
+  const accountActions = useAccountActions(state, signIns.actions.onSignIn);
   return (
     <ProvidersSection
       read={checks.read}
@@ -256,10 +291,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
         onInstall: installs.onInstall,
         onCancelInstall: installs.onCancelInstall,
         onGuide: installs.onGuide,
-        onSignIn: signIns.onSignIn,
-        onCancelSignIn: signIns.onCancelSignIn,
-        onOpenSignIn: signIns.onOpenSignIn,
-        onCopySignInLink: signIns.onCopySignInLink,
+        ...signIns.actions,
         onPickModel: (model) => state.choose({ codexModel: model }),
         onPickEffort: (codexEffort) => state.choose({ codexEffort }),
         onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),

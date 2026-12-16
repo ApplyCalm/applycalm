@@ -1,4 +1,4 @@
-// Codex's own check for Settings, which reads its sign-in and models, and its browser sign-in. The
+// Codex's own check for Settings, which reads its sign-in and models, and its sign-in methods. The
 // caller finds the tool (provider-find.ts), so Settings and the runs use the same Codex.
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -16,9 +16,10 @@ import {
   type CodexModelOption,
   inspectCodex,
   parseCodexVersion,
+  startCodexApiKeyLogin,
   startCodexChatGptLogin,
 } from "@applycalm/harness-bridge/codex/probe";
-import { Cause, Effect, Exit, Fiber, Option, Result, Schema } from "effect";
+import { Cause, Effect, Exit, Fiber, Option, type Redacted, Result, Schema } from "effect";
 import type {
   CodexOverview,
   CodexSignInResult,
@@ -151,6 +152,7 @@ type Env = Readonly<Record<string, string>>;
  * not signed in, when the home changed while it ran (ARCHITECTURE §3.4).
  */
 export async function checkedSignIn(steps: {
+  readonly method: CodexLogin["kind"];
   /** Codex's environment in the account's home, or undefined when that home no longer holds. */
   readonly env: () => Promise<Env | undefined>;
   readonly changed: () => CodexOverview;
@@ -162,7 +164,14 @@ export async function checkedSignIn(steps: {
   const outcome = await steps.signIn(env);
   if (outcome !== "signedIn") return { kind: outcome };
   const overview = await steps.overview();
-  return { kind: overview.state === "homeChanged" ? "homeChanged" : "signedIn", overview };
+  if (overview.state === "homeChanged") return { kind: "homeChanged", overview };
+  // A successful login request can still leave the old account in this home.
+  if (
+    steps.method === "apiKey" &&
+    (overview.state !== "ready" || !overview.signedIn || overview.accountKind !== "apiKey")
+  )
+    return { kind: "failed" };
+  return { kind: "signedIn", overview };
 }
 
 /** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */
@@ -218,15 +227,20 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
   }
 }
 
+/** How Codex signs in: with ChatGPT in the person's browser, or with an OpenAI API key. */
+export type CodexLogin =
+  | { readonly kind: "chatgpt"; readonly openBrowser: (url: string) => Promise<void> }
+  | { readonly kind: "apiKey"; readonly apiKey: Redacted.Redacted };
+
 export interface SignInCodexInput {
   readonly binaryPath: string | null;
   readonly env: Readonly<Record<string, string>>;
   readonly runsDir: string;
-  readonly openBrowser: (url: string) => Promise<void>;
+  readonly login: CodexLogin;
   readonly signal: AbortSignal;
 }
 
-/** Runs Codex's native ChatGPT browser sign-in flow and cleans up on cancel or timeout. */
+/** Runs Codex's own sign-in, in the browser or with a key, and cleans up on cancel or timeout. */
 export async function runCodexSignIn(
   input: SignInCodexInput,
 ): Promise<"signedIn" | "cancelled" | "failed"> {
@@ -250,7 +264,10 @@ export async function runCodexSignIn(
         env: input.env,
       });
       const client = yield* makeCodexClient(transport, lockedAnswer);
-      const outcome = yield* startCodexChatGptLogin(client, input.openBrowser);
+      const { login } = input;
+      const outcome = yield* login.kind === "chatgpt"
+        ? startCodexChatGptLogin(client, login.openBrowser)
+        : startCodexApiKeyLogin(client, login.apiKey);
       // Codex has saved the account once it answers, so a Cancel while Codex stops comes too late.
       signedIn = outcome.ok;
       return outcome;

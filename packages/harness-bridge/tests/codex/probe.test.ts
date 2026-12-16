@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Cause, Effect, Exit, Fiber } from "effect";
+import { Cause, Effect, Exit, Fiber, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import { makeCodexClient } from "../../src/codex/client.ts";
 import {
@@ -14,6 +14,7 @@ import {
   inspectCodex,
   parseCodexVersion,
   probeCodex,
+  startCodexApiKeyLogin,
   startCodexChatGptLogin,
 } from "../../src/codex/probe.ts";
 import { isGone, until } from "./processes.ts";
@@ -204,6 +205,45 @@ void test("startCodexChatGptLogin rejects non-https authUrl without opening the 
     ),
   );
   assert.equal(rejected.ok, false);
+});
+
+// Made up, and in no shape an OpenAI key has, so no secret scanner takes it for one.
+const MADE_UP_KEY = "made-up-key-0001";
+
+/** The key sign-in on a Codex that answers `account/login/start` with `reply`. */
+const signInWithKey = (reply: Record<string, unknown>) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession([
+          ...INIT_EXCHANGE,
+          {
+            from: "applycalm",
+            message: {
+              id: 1,
+              method: "account/login/start",
+              params: { type: "apiKey", apiKey: MADE_UP_KEY },
+            },
+          },
+          { from: "codex", message: { id: 1, ...reply } },
+        ]);
+        const client = yield* makeCodexClient(replay.transport);
+        const outcome = yield* startCodexApiKeyLogin(client, Redacted.make(MADE_UP_KEY));
+        yield* replay.finished;
+        return outcome;
+      }),
+    ),
+  );
+
+void test("startCodexApiKeyLogin gives Codex the key in account/login/start, and signs in", async () => {
+  assert.deepEqual(await signInWithKey({ result: { type: "apiKey" } }), { ok: true });
+});
+
+void test("a key Codex refuses ends with none of Codex's words, which may quote the key", async () => {
+  const refused = await signInWithKey({
+    error: { code: -32600, message: `invalid api key ${MADE_UP_KEY}` },
+  });
+  assert.deepEqual(refused, { ok: false, error: "refused" });
 });
 
 void test("parseCodexVersion reads any Codex CLI version string", () => {

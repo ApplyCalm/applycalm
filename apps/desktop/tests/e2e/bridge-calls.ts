@@ -88,6 +88,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   showErrorLog: true,
   showTab: true,
   signInCodex: true,
+  signInCodexKey: true,
   skipJob: true,
   startCvImport: true,
   startJob: true,

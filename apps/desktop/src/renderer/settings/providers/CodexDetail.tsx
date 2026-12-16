@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { Copy, ExternalLink, LogIn } from "lucide-react";
+import { Copy, ExternalLink } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
@@ -9,6 +9,13 @@ import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
 import { ModelPicker, PathField } from "./CodexControls.tsx";
+import {
+  KeyForm,
+  type KeySignInState,
+  offersSignIn,
+  SignInButtons,
+  useKeySignIn,
+} from "./KeySignIn.tsx";
 import { traitRows } from "./codex-traits.ts";
 import {
   DetailHeader,
@@ -51,6 +58,8 @@ function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: 
 
 export interface CodexActions {
   readonly onSignIn: () => void;
+  /** Signs Codex in with the OpenAI API key the person typed. */
+  readonly onSignInKey: (apiKey: string) => void;
   readonly onCancelSignIn: () => void;
   /** Opens the running sign-in's page in the person's browser again. */
   readonly onOpenSignIn: () => void;
@@ -102,10 +111,11 @@ export interface CodexDetailProps {
   readonly headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
-// A held button looks held, as the page's others do.
-const OFF = "disabled:bg-sunken disabled:text-ink-muted";
-
-function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
+function statusControl(
+  t: TFunction,
+  props: CodexDetailProps,
+  keySignIn: KeySignInState,
+): ReactNode {
   const { provider, codex, busy, actions } = props;
   if (busy === "signingIn") {
     // As T3 Code's: for a page that did not open, or that the person closed.
@@ -156,21 +166,16 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
   }
   // As T3 Code's: the same sign-in, and Codex keeps the account until a new one has signed in.
   // A Codex that needs no OpenAI sign-in is ready with no account, and T3 Code offers no change.
-  if (codex.state === "ready") {
-    if (codex.accountKind === null) return undefined;
-    // Another sign-in or an install holds it, as every control here. A press would cancel the
-    // other sign-in, since ApplyCalm runs one at a time.
-    return (
-      <Button size="small" className={OFF} disabled={busy !== "none"} onClick={actions.onSignIn}>
-        {t("settings.providers.changeAccount")}
-      </Button>
-    );
-  }
-  if (codex.state !== "signedOut") return undefined;
+  if (!offersSignIn(codex)) return undefined;
+  // Starting a second sign-in would cancel the first one.
+  const signedIn = codex.state === "ready";
   return (
-    <Button kind="main" size="small" icon={LogIn} pointing onClick={actions.onSignIn}>
-      {t("settings.providers.signIn")}
-    </Button>
+    <SignInButtons
+      state={keySignIn}
+      signedIn={signedIn}
+      disabled={busy !== "none"}
+      onSignIn={actions.onSignIn}
+    />
   );
 }
 
@@ -236,6 +241,8 @@ function ModelRows({
 export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const { t } = useTranslation();
   const words = useCodexWords(props.provider, props.codex, props.savedPath);
+  const keySignIn = useKeySignIn();
+  const keyOpen = keySignIn.keyOpen && props.busy !== "signingIn" && offersSignIn(props.codex);
   const description = (
     <div className="flex flex-col gap-1">
       <p>{words}</p>
@@ -248,9 +255,19 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
     <SettingsRow
       title={t("settings.providers.statusRow")}
       description={description}
-      control={statusControl(t, props)}
+      control={statusControl(t, props, { ...keySignIn, keyOpen })}
       part="status"
-    />
+    >
+      {keyOpen ? (
+        <KeyForm
+          disabled={props.busy !== "none"}
+          onConnect={(apiKey) => {
+            keySignIn.setKeyOpen(false);
+            props.actions.onSignInKey(apiKey);
+          }}
+        />
+      ) : null}
+    </SettingsRow>
   );
 }
 
@@ -315,7 +332,8 @@ export function CodexDetail(props: CodexDetailProps) {
         headingRef={account === undefined ? heading : props.headingRef}
       />
       <div className="flex flex-col divide-y divide-line">
-        <StatusRow props={props} />
+        {/* Each page has its own sign-in method and key field, which go when it does. */}
+        <StatusRow key={account?.id ?? "codex"} props={props} />
         {account === undefined ? null : (
           <NameRow
             key={`${account.id} ${account.name}`}

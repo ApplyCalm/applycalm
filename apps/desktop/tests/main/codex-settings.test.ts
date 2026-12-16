@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { Effect, Fiber } from "effect";
+import { Effect, Fiber, Redacted } from "effect";
 import {
   bundledCatalog,
   checkedSignIn,
@@ -123,6 +123,7 @@ const CHANGED = homeChangedOverview({
 void test("a sign-in in a named home that changed starts no Codex and ends showing the change", async () => {
   let started = 0;
   const result = await checkedSignIn({
+    method: "chatgpt",
     env: () => Promise.resolve(undefined),
     changed: () => CHANGED,
     signIn: () => {
@@ -139,6 +140,7 @@ void test("a sign-in whose named home changed while it ran ends showing the chan
   const shell = { PATH: "/usr/bin" };
   const used: unknown[] = [];
   const result = await checkedSignIn({
+    method: "chatgpt",
     env: () => Promise.resolve(shell),
     changed: () => CHANGED,
     signIn: (env) => {
@@ -150,12 +152,36 @@ void test("a sign-in whose named home changed while it ran ends showing the chan
   assert.deepEqual(result, { kind: "homeChanged", overview: CHANGED });
   assert.deepEqual(used, [shell]);
   const cancelled = await checkedSignIn({
+    method: "chatgpt",
     env: () => Promise.resolve(shell),
     changed: () => CHANGED,
     signIn: () => Promise.resolve("cancelled"),
     overview: () => Promise.resolve(CHANGED),
   });
   assert.deepEqual(cancelled, { kind: "cancelled" });
+});
+
+void test("a key sign-in succeeds only when the account in that home now uses an API key", async () => {
+  const check = (overview: typeof CHANGED) =>
+    checkedSignIn({
+      method: "apiKey",
+      env: () => Promise.resolve({}),
+      changed: () => CHANGED,
+      signIn: () => Promise.resolve("signedIn"),
+      overview: () => Promise.resolve(overview),
+    });
+  const ready: typeof CHANGED = {
+    ...CHANGED,
+    state: "ready",
+    signedIn: true,
+    accountKind: "apiKey",
+  };
+  assert.deepEqual(await check({ ...CHANGED, state: "signedOut" }), { kind: "failed" });
+  assert.deepEqual(await check({ ...CHANGED, state: "error" }), { kind: "failed" });
+  assert.deepEqual(await check({ ...ready, accountKind: "chatgpt" }), { kind: "failed" });
+  assert.deepEqual(await check({ ...ready, accountKind: null }), { kind: "failed" });
+  assert.deepEqual(await check(CHANGED), { kind: "homeChanged", overview: CHANGED });
+  assert.deepEqual(await check(ready), { kind: "signedIn", overview: ready });
 });
 
 void test("probeCodexOverview says files are missing when Codex says its platform package is", async () => {
@@ -199,7 +225,7 @@ void test("runCodexSignIn starts no Codex when Cancel comes while it prepares it
     binaryPath: codex,
     env: { PATH: process.env["PATH"] ?? "", STARTED: started },
     runsDir,
-    openBrowser: () => Promise.resolve(),
+    login: { kind: "chatgpt", openBrowser: () => Promise.resolve() },
     signal: controller.signal,
   });
   controller.abort();
@@ -244,7 +270,7 @@ void test(
       binaryPath: codex,
       env: { PATH: process.env["PATH"] ?? "", STOPPING: stopping },
       runsDir: join(folder, "runs"),
-      openBrowser: () => Promise.resolve(),
+      login: { kind: "chatgpt", openBrowser: () => Promise.resolve() },
       signal: controller.signal,
     });
     // ApplyCalm stops Codex only once the sign-in has answered, so the account is saved by now.
@@ -253,6 +279,37 @@ void test(
     assert.equal(await outcome, "signedIn");
   },
 );
+
+/** The stand-in accepts the test key only over standard input and records only the account type. */
+async function signInWithKey(folder: string, apiKey: string) {
+  mkdirSync(folder);
+  const runsDir = join(folder, "runs");
+  const outcome = await runCodexSignIn({
+    binaryPath: join(here, "..", "key-codex.ts"),
+    env: { PATH: process.env["PATH"] ?? "", CODEX_HOME: folder },
+    runsDir,
+    login: { kind: "apiKey", apiKey: Redacted.make(apiKey) },
+    signal: new AbortController().signal,
+  });
+  return { outcome, runsDir };
+}
+
+void test(
+  "the key goes only to Codex on standard input and leaves the runs folder empty",
+  PROBE_TEST,
+  async () => {
+    const folder = join(root, "key");
+    const { outcome, runsDir } = await signInWithKey(folder, "made-up-key-0001");
+    assert.equal(outcome, "signedIn");
+    assert.equal(readFileSync(join(folder, "test-login"), "utf8"), "apiKey");
+    assert.deepEqual(readdirSync(runsDir), []);
+  },
+);
+
+void test("a key Codex refuses fails the sign-in", PROBE_TEST, async () => {
+  const { outcome } = await signInWithKey(join(root, "refused-key"), "made-up-key-0002");
+  assert.equal(outcome, "failed");
+});
 
 /** Resolves once `done` answers true, checking again each time the event loop is free. */
 async function until(done: () => boolean): Promise<void> {

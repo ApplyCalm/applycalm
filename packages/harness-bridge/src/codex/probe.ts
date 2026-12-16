@@ -3,7 +3,7 @@
 // The probe accepts any Codex version (owner, 2026-12-06) and starts no thread.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { Data, Effect, PubSub, Schema } from "effect";
+import { Data, Effect, PubSub, Redacted, Schema } from "effect";
 import { CLIENT_INFO, type CodexClient, type CodexEvent, initialize } from "./client.ts";
 
 /** No Codex program ran from the PATH or path the run gives it. */
@@ -214,3 +214,19 @@ export const startCodexChatGptLogin = (
       return yield* Effect.repeat(checkEvent, { until: (result) => result !== undefined });
     }),
   );
+
+const ApiKeyLoginResponse = Schema.Struct({ type: Schema.Literal("apiKey") });
+
+/**
+ * Signs Codex in with an OpenAI API key, which Codex keeps in its home as it keeps a ChatGPT
+ * sign-in. The key is in the request, so no word of a refusal is kept, as T3 Code keeps none.
+ */
+export const startCodexApiKeyLogin = (client: CodexClient, apiKey: Redacted.Redacted) =>
+  Effect.gen(function* () {
+    yield* initialize(client, CLIENT_INFO);
+    const params = { type: "apiKey", apiKey: Redacted.value(apiKey) };
+    return yield* client.request("account/login/start", params, ApiKeyLoginResponse).pipe(
+      Effect.as<CodexLoginOutcome>({ ok: true }),
+      Effect.catch(() => Effect.succeed<CodexLoginOutcome>({ ok: false, error: "refused" })),
+    );
+  });

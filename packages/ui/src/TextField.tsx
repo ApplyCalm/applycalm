@@ -20,6 +20,10 @@ interface TextFieldProps {
   readonly onChange?: (value: string) => void;
   /** Off while something runs that a new value would start over. */
   readonly disabled?: boolean;
+  /** A secret, such as a key: hidden as it is typed, and never filled in or spell-checked. */
+  readonly secret?: boolean;
+  /** The most characters the field takes. */
+  readonly maxLength?: number;
 }
 
 const BOX = `w-full rounded-control border border-line-strong bg-surface px-3 text-body data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`;
@@ -36,6 +40,8 @@ export function TextField({
   detail,
   onChange,
   disabled = false,
+  secret = false,
+  maxLength,
 }: TextFieldProps) {
   const change = (value: string) => onChange?.(value);
   return (
@@ -59,9 +65,12 @@ export function TextField({
         />
       ) : (
         <Field.Control
-          dir="auto"
+          // A key is Latin letters and digits, which read from the left in either language.
+          dir={secret ? "ltr" : "auto"}
           defaultValue={defaultValue}
           onValueChange={change}
+          maxLength={maxLength}
+          {...(secret ? { type: "password", autoComplete: "off", spellCheck: false } : {})}
           className={`${BOX} h-9`}
         />
       )}

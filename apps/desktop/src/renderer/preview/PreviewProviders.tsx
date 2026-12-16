@@ -109,6 +109,7 @@ const ACTIONS: ProvidersActions = {
   onCancelInstall: nothing,
   onGuide: nothing,
   onSignIn: nothing,
+  onSignInKey: nothing,
   onCancelSignIn: nothing,
   onOpenSignIn: nothing,
   onCopySignInLink: nothing,
@@ -153,6 +154,7 @@ export function PreviewProviders({
   const actions: ProvidersActions = {
     ...ACTIONS,
     onSignIn: (signing) => setPressed(signing ?? "codex"),
+    onSignInKey: (signing) => setPressed(signing ?? "codex"),
     onCancelSignIn: () => setPressed(undefined),
   };
   return (

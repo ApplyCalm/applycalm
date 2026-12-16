@@ -145,6 +145,8 @@ const bridge: ApplyCalmBridge = {
   openDataControls: () => done(CHANNELS.openDataControls),
   signInCodex: async (account) =>
     parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex, account)),
+  signInCodexKey: async (account, apiKey) =>
+    parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodexKey, { account, apiKey })),
   cancelCodexSignIn: () => done(CHANNELS.cancelCodexSignIn),
   onCodexSignInPage: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseCodexSignInPage(raw));

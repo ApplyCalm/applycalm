@@ -1,0 +1,197 @@
+// Settings signs Codex in with an OpenAI API key, as T3 Code's "Sign-in method" and its key form
+// (ProviderAuthenticationSection.tsx, CodexCliAuth.ts; Question 71). On made-up data in English and
+// Arabic, at the usual and the smallest window. It keeps pictures in apps/desktop/dist/e2e/codex-api-key.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts codex-api-key
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
+import {
+  freshFolder,
+  LIMIT,
+  openScreen,
+  setPageSize,
+  shown,
+  shownWhen,
+  startApp,
+  watchFront,
+} from "./app.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const shots = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "dist",
+  "e2e",
+  "codex-api-key",
+);
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
+// Made up, and in no shape an OpenAI key has, so no secret scanner takes it for one.
+const MADE_UP_KEY = "made-up-key-0001";
+
+const statusOf = (page: Page) => page.locator("[data-part=provider-detail] [data-part=status]");
+const buttonOf = (page: Page, say: Say, key: string) =>
+  // Exact, as Arabic's Sign in is part of its Cancel sign-in.
+  statusOf(page).getByRole("button", { name: say(key), exact: true });
+const keyFieldOf = (page: Page, say: Say) =>
+  statusOf(page).getByLabel(say("settings.providers.apiKeyLabel"));
+
+/** What the key's field is: hidden as it is typed, never filled in by the browser, and its most. */
+const fieldFacts = () => {
+  const field = document.querySelector("[data-part=status] form input");
+  if (!(field instanceof HTMLInputElement)) throw new Error("The status row has no field");
+  return {
+    type: field.type,
+    autocomplete: field.autocomplete,
+    spellcheck: field.spellcheck,
+    most: field.maxLength,
+    dir: field.dir,
+  };
+};
+
+const WANTED = {
+  type: "password",
+  autocomplete: "off",
+  spellcheck: false,
+  most: 16_384,
+  dir: "ltr",
+};
+
+/** The sign-in method picker offers ChatGPT first, as T3 Code's Codex does, then the API key. */
+async function pickKey(page: Page, say: Say): Promise<void> {
+  const method = statusOf(page).locator("[data-part=codex-sign-in-method]");
+  assert.equal(await method.count(), 1);
+  await shown(method.getByText(say("settings.providers.methodChatGpt")));
+  await method.click();
+  await page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
+  await shown(method.getByText(say("settings.providers.methodApiKey")));
+}
+
+/** Sign in with "API key" opens the key's field under the row, which Cancel closes and empties. */
+async function opensAndCancels(page: Page, say: Say, start: string): Promise<void> {
+  await pickKey(page, say);
+  await buttonOf(page, say, start).click();
+  const field = keyFieldOf(page, say);
+  await shown(field);
+  assert.deepEqual(await page.evaluate(fieldFacts), WANTED);
+  const connect = buttonOf(page, say, "settings.providers.connect");
+  assert.equal(await connect.isDisabled(), true);
+  await field.fill(" ");
+  assert.equal(await connect.isDisabled(), true);
+  await field.fill(MADE_UP_KEY);
+  assert.equal(await connect.isDisabled(), false);
+  // While the field shows, its row offers only its Cancel.
+  assert.equal(await buttonOf(page, say, start).count(), 0);
+  await buttonOf(page, say, "settings.providers.cancelSignIn").click();
+  await shownWhen(page, () => document.querySelector("[data-part=status] form") === null);
+  await buttonOf(page, say, start).click();
+  await shown(field);
+  assert.equal(await field.inputValue(), "");
+}
+
+/** Connect sends the key and takes the field away, and the sign-in runs with its Cancel alone. */
+async function connects(page: Page, say: Say): Promise<void> {
+  await keyFieldOf(page, say).fill(MADE_UP_KEY);
+  await buttonOf(page, say, "settings.providers.connect").click();
+  await shown(buttonOf(page, say, "settings.providers.cancelSignIn"));
+  await shownWhen(page, () => document.querySelector("[data-part=status] form") === null);
+  assert.equal(await buttonOf(page, say, "settings.providers.openSignIn").count(), 0);
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(`in ${language}, a signed-out Codex signs in with an API key`, LIMIT, async () => {
+    const say = messagesOf(language);
+    const app = await startApp(freshFolder(`codex-api-key-${language}`), {
+      language,
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      await openScreen(page, "settings/codex/signed-out");
+      await shown(statusOf(page));
+      await statusOf(page).screenshot({ path: join(shots, `${language}-method.png`) });
+      await opensAndCancels(page, say, "settings.providers.signIn");
+      await page.screenshot({ path: join(shots, `${language}-key-usual.png`) });
+      await setPageSize(page, { width: 960, height: 640 });
+      await keyFieldOf(page, say).scrollIntoViewIfNeeded();
+      await shown(keyFieldOf(page, say));
+      await page.screenshot({ path: join(shots, `${language}-key-smallest.png`) });
+      await connects(page, say);
+    } finally {
+      await app.close();
+    }
+  });
+
+  void test(`in ${language}, a signed-in Codex changes account to an API key`, LIMIT, async () => {
+    const say = messagesOf(language);
+    const app = await startApp(freshFolder(`codex-api-key-change-${language}`), {
+      language,
+      appearance: "dark",
+    });
+    try {
+      const { page } = app;
+      await openScreen(page, "settings");
+      await shown(statusOf(page));
+      await statusOf(page).screenshot({ path: join(shots, `${language}-change-method-dark.png`) });
+      await opensAndCancels(page, say, "settings.providers.changeAccount");
+      await page.screenshot({ path: join(shots, `${language}-change-dark.png`) });
+      await connects(page, say);
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+void test(
+  "only the selected account receives the key and Settings keeps no copy",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("key-account");
+    const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+    const home = join(folder, "codex-accounts", id, "home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    const say = messagesOf("en");
+    const app = await startApp(folder, {
+      language: "en",
+      appearance: "light",
+      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexAccounts: [{ id, name: "Work" }],
+    });
+    try {
+      const { page } = app;
+      await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+      const start = buttonOf(page, say, "settings.providers.signIn");
+      await shown(start);
+      await pickKey(page, say);
+      const field = keyFieldOf(page, say);
+      await start.click();
+      await shown(field);
+      await field.fill(`${MADE_UP_KEY}-refused`);
+      await field.press("Enter");
+      await shown(statusOf(page).getByText(say("settings.providers.signInFailed")));
+      assert.equal((await page.locator("body").innerText()).includes(MADE_UP_KEY), false);
+      await start.click();
+      await shown(field);
+      assert.equal(await field.inputValue(), "");
+      await field.fill(` ${MADE_UP_KEY} `);
+      await field.press("Enter");
+      await shown(statusOf(page).getByText(say("settings.providers.signedInDone")));
+      await shown(buttonOf(page, say, "settings.providers.changeAccount"));
+      assert.equal(readFileSync(join(home, "test-login"), "utf8"), "apiKey");
+      assert.equal(
+        readFileSync(join(folder, "settings.json"), "utf8").includes(MADE_UP_KEY),
+        false,
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);

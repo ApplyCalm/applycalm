@@ -52,6 +52,20 @@ export const CodexSignInResultSchema = Schema.Union([
 export type CodexSignInResult = typeof CodexSignInResultSchema.Type;
 export const parseCodexSignInResult = Schema.decodeUnknownSync(CodexSignInResultSchema);
 
+/** The longest OpenAI API key the field takes, as T3 Code's. */
+export const API_KEY_MOST = 16_384;
+
+/**
+ * A sign-in to `account`'s Codex with an OpenAI API key, trimmed as T3 Code's. The key stays
+ * redacted in main, so no refusal, log or print of the call shows it.
+ */
+export const CodexKeySignInSchema = Schema.Struct({
+  account: CodexAccountRefSchema,
+  apiKey: Schema.RedactedFromValue(
+    Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(API_KEY_MOST)),
+  ),
+});
+
 /** Codex gave `account`'s sign-in its page, which did or did not open. The link stays in main. */
 export const CodexSignInPageSchema = Schema.Struct({
   account: CodexAccountRefSchema,

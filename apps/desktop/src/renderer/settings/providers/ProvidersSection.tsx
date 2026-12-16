@@ -41,6 +41,7 @@ export interface ProvidersActions extends Omit<
   | "onCancelInstall"
   | "onGuide"
   | "onSignIn"
+  | "onSignInKey"
   | "onRename"
   | "onUse"
   | "onRemove"
@@ -51,6 +52,7 @@ export interface ProvidersActions extends Omit<
   readonly onCancelInstall: (id: ProviderId) => void;
   readonly onGuide: (id: ProviderId) => void;
   readonly onSignIn: (account: string | null) => void;
+  readonly onSignInKey: (account: string | null, apiKey: string) => void;
   readonly onRename: (account: string, name: string) => void;
   readonly onUse: (account: string | null) => void;
   readonly onRemove: (account: string) => void;
@@ -194,6 +196,7 @@ function codexPageProps(
       onCancelInstall: () => actions.onCancelInstall("codex"),
       onGuide: () => actions.onGuide("codex"),
       onSignIn: () => actions.onSignIn(ref),
+      onSignInKey: (apiKey) => actions.onSignInKey(ref, apiKey),
       onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
       onUse: () => actions.onUse(ref),
       onRemove: () => (ref === null ? undefined : actions.onRemove(ref)),
