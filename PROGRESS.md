@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 240, Next 220. The owner clarified Question 115. Finish the council review. Next 221 follows. Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+PR 240, Next 220. The fill brief passed 54 tool and 17 desktop tests. Finish the council review. Next 221 follows. Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 88, 90 to 105, 107, 115, 116 and 119 ar
 
 ## Log
 
+- 2026-12-16 Next 220. The fill brief gives question refusals priority over exact wording (84, 115).
 - 2026-12-16 Next 220. The owner confirmed that direct replies follow the message language (88, 115).
 - 2026-12-16 Next 220. Job turns use the app language for notes, the message language for replies and the chosen CV and form languages for edits and answers (78, 88, 115, 116).
 

@@ -14,6 +14,7 @@ import {
   tailorTurn,
   type ToldAfterSite,
 } from "../../src/tools/job-task.ts";
+import { call, withRun } from "./fill-run.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = "https://kestrelmaps.example/careers/frontend";
@@ -83,6 +84,41 @@ void test("a question about a form's field keeps the form's words and its draft 
     assert.doesNotMatch(prompt, /the one exception/);
   }
 });
+
+void test("the fill brief gives ac_ask_user priority when it refuses the form's exact words", () =>
+  withRun("question-language", async ({ server, asked }) => {
+    const refused = await call(server, "ac_ask_user", { question: "Have you worked at a bank?" });
+    assert.equal(refused?.isError, true);
+    assert.match(refused?.content[0]?.text ?? "", /again in other words/);
+    const draft = await call(server, "ac_ask_user", {
+      question: "Where did you work?",
+      draft: "Cedar Bank",
+    });
+    assert.equal(draft?.isError, true);
+    assert.match(draft?.content[0]?.text ?? "", /or with no draft/);
+    assert.equal(asked(), 0);
+
+    const { prompt } = fillTurn({
+      job: JOB,
+      form: FORM,
+      cv: "resume.pdf",
+      answers: [],
+      messages: [],
+      newMessages: [],
+      pictures: [],
+      appLanguage: "ar",
+    });
+    assert.match(prompt, /The rules of ac_ask_user take priority over quoting the form exactly\./);
+    assert.match(
+      prompt,
+      /If it asks you to rephrase a question, keep its meaning and the form's language\./,
+    );
+    assert.match(
+      prompt,
+      /If it refuses only the draft, keep the question and revise or omit the draft\./,
+    );
+    assert.match(prompt, /Never rephrase a request for a field only the person fills\./);
+  }));
 
 void test("the words for the employer keep the language each turn's steps give them", async () => {
   const [, , , tailor, fill] = await turnsIn("ar");
