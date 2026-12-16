@@ -259,5 +259,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 86, 90 to 105 and 107 are answered.
 
 ## Log
 
-- 2026-12-15 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on (Question 73).
+- 2026-12-15 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73).
 - 2026-12-16 Next 217: a run's first turn, and every turn of a run off a confirmed site, runs locked whatever **Run this AI with my own setup** says, and a model outside Codex's list stops it with words that name the Agent menu, Settings, and a Codex that lists none (Questions 72, 104, 105 and 107).
