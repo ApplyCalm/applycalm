@@ -259,4 +259,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 105 are answered.
 
 ## Log
 
-- 2026-12-16 Next 217: a run's first turn, and every turn of a run with no site to confirm, runs locked whatever **Run this AI with my own setup** says, and a model outside Codex's list stops it with words that point to the Agent menu and Settings (Questions 72, 104 and 105).
+- 2026-12-16 Next 217: a run's first turn, and every turn of a run with no site to confirm, runs locked whatever **Run this AI with my own setup** says, and a model outside Codex's list stops it with words that point to the Agent menu first (Questions 72, 104 and 105).
