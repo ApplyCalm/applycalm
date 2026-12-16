@@ -134,6 +134,7 @@ function approvedCv(items: readonly FeedItem[], at: Date, kept: readonly number[
 
 /** What the feed is built from: the view, the page's language and the latest event. */
 interface Feeding {
+  readonly retryRefusal: boolean;
   readonly unanswered: ReadonlySet<number>;
   readonly view: JobView;
   readonly language: Language;
@@ -223,9 +224,7 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
         ? [item.number]
         : [],
     );
-    const { view, last } = feeding;
-    const retry = !view.working && last?.kind === "ended" && last.reason === "notPublic";
-    if (!retry || closing !== undefined || asked.length > 0 || feeding.unanswered.size > 0) {
+    if (!feeding.retryRefusal || asked.length > 0) {
       const waiting =
         closing === undefined && asked.some((number) => feeding.unanswered.has(number));
       const reason = waiting ? "notPublicQuestion" : "notPublicSaved";
@@ -319,8 +318,16 @@ function feedOf(
   unanswered: ReadonlySet<number>,
 ): FeedItem[] {
   const said = view.runs.at(-1)?.events.filter((event) => !TABS_OWN.has(event.kind));
-  const feeding = { view, language, last: said?.at(-1), unanswered };
+  const last = said?.at(-1);
   const closing = closingOf(view);
+  const retryRefusal =
+    !view.working &&
+    last?.kind === "ended" &&
+    last.reason === "notPublic" &&
+    closing === undefined &&
+    unanswered.size === 0 &&
+    siteOf(view).waiting === undefined;
+  const feeding = { view, language, last, unanswered, retryRefusal };
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
   const placed = view.runs.reduce<Placed>((kept, run, index) => {

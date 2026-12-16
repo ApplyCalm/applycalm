@@ -263,11 +263,12 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.
 - 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.
 - 2026-12-16 Next 219. Turn cleanup reports a failed tool shutdown.
 - 2026-12-16 Next 219. Reads refuse known failures sooner. Both notes say when to retry.
 - 2026-12-16 Next 219. A failure past the send limit no longer cancels an earlier answer.
-- 2026-12-16 Next 219: the tools end the turn at a page off the public web, and a host no lookup finds is a dead link only where a load failed as its name did not resolve (Questions 77, 87).
+- 2026-12-16 Next 219. The tools stop at private or unverified sites. A DNS failure at load time can mean a dead link (77, 87).
 - 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.
