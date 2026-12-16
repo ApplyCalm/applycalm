@@ -634,6 +634,10 @@ PR 233 refuses a question or draft that holds an odd character (Question 93). Th
 
 Answer, on 2026-12-16: Drop them. A saved answer whose question holds an odd character is not handed to the agent, as such a question may read one way to the person and another to the guard. The agent asks again in plain characters, and the person answers once more.
 
+A new advisory, GHSA-rfgr-cjwv-66j6 (moderate: semver can take very long to parse a crafted version range), fails the required audit on main and on every pull request. The affected semver 7.7.4 comes only from build tools: electron's downloader and electron-builder, which pins semver to ~7.7.3 even in its latest release, 26.18.0. The ranges those tools parse come from package files, and nothing of it ships in the app. How should the audit treat it? (Question 103)
+
+Answer, on 2026-12-16: Ignore it until fixed, as for the minimatch and glob advisories, and remove the flag once electron-builder allows semver 7.8.6.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.
