@@ -19,7 +19,7 @@ after(() => {
 async function runHost(
   folder: string,
   address: string,
-  run: "read" | "held" | "scheme" | "look" | "look-all" | "public",
+  run: "read" | "held" | "scheme" | "look" | "look-all" | "public" | "turn",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -57,6 +57,9 @@ export const holdInHost = (folder: string, address: string) => runHost(folder, a
 
 /** Runs tab-host.ts's tries off the public web on the form server's `address`, and gives what each got. */
 export const publicInHost = (folder: string, address: string) => runHost(folder, address, "public");
+
+/** Runs tab-host.ts's turns that a refusal off the web meets as the tab goes to the person. */
+export const turnInHost = (folder: string) => runHost(folder, "http://127.0.0.1:9/", "turn");
 
 /** Runs tab-host.ts's colour scheme run on `address`, and gives what the page was told. */
 export const schemeInHost = (folder: string, address: string) => runHost(folder, address, "scheme");

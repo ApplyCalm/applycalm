@@ -45,6 +45,7 @@ const PAGES = {
   "employer-inside": {},
   "employer-quiet": {},
   "employer-leaves": {},
+  "employer-gone": {},
   "employer-sends-on": {},
   "employer-bounces": {},
   "employer-bounces-inside": {},
@@ -180,9 +181,13 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A link that leads on to a host no lookup finds, as a dead link does.
   else if (path === "/to-gone")
     response.writeHead(302, { location: `http://gone.example:${port}/jobs/12` }).end();
-  // One that leads on to a host no lookup finds, whose page a proxy the tests set opens.
-  else if (path === "/to-proxied")
-    response.writeHead(302, { location: `http://proxied.example:${port}/greenhouse` }).end();
+  // One that leads on to a host no lookup finds, whose page a proxy the tests set opens: the form,
+  // or the path after it. And one that leads on to the employer's own site, by its address.
+  else if (path === "/to-proxied" || path.startsWith("/to-proxied/")) {
+    const rest = path.replace("/to-proxied", "") || "/greenhouse";
+    response.writeHead(302, { location: `http://proxied.example:${port}${rest}` }).end();
+  } else if (path.startsWith("/to-employer/"))
+    response.writeHead(302, { location: `http://127.0.0.1:${port}${path.slice(12)}` }).end();
   // One that leads on to a page there that never ends loading.
   else if (path === "/to-intranet-news")
     response.writeHead(302, { location: `http://intranet.example:${port}/slow` }).end();

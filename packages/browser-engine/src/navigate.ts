@@ -20,7 +20,7 @@ export type NavigateResult =
    * `page_asks_to_stay`: the page asked to stay from `beforeunload`, and the tab stays on it.
    * `persons_tab`: the tab is the person's, so nothing opened (ARCHITECTURE §4.3).
    * `not_public`: the address, or the page it led to, is on this computer or the person's own
-   * network, off the public web, or the page opened on a host whose lookup failed, which ApplyCalm
+   * network, off the public web, or a host whose lookup failed answered on the way, which ApplyCalm
    * cannot check (§4.4). The agent gets no word of such a page.
    */
   | {
@@ -205,10 +205,14 @@ function sentOn(page: WebContents) {
   page.on("will-redirect", send);
   page.on("did-fail-load", fail);
   return {
-    // Asked once the load ended, when every listener has seen each move.
+    // Asked once the load ended, when every listener has seen each move. An address a load failed
+    // at is apart from those it reached, which answered, by sending the tab on, a page or a file.
     addresses: () => ({
       over,
-      noted: [...sent.filter((one) => !one.defaultPrevented).map(({ url }) => url), ...failed],
+      failed: [...new Set(failed)],
+      reached: [
+        ...new Set(sent.filter((one) => !one.defaultPrevented).map(({ url }) => url)),
+      ].filter((one) => !failed.includes(one)),
     }),
     stop: () => {
       page.off("did-start-navigation", start);
@@ -220,21 +224,21 @@ function sentOn(page: WebContents) {
 }
 
 /**
- * What the agent hears of a move whose load ended as `result`, from the addresses the tab was sent
- * on to, `onTheWay`, past `MOST_SENT` of them when `over`, and the page it opened, `landed`.
+ * What the agent hears of a move whose load ended as `result`, sent on past `MOST_SENT` times when
+ * `over`, from the addresses a load of it failed at, `failedAt`, and those it reached, `reached`.
  */
 export function movedTo(
   result: NavigateResult,
   over: boolean,
-  onTheWay: Judged,
-  landed: Judged,
+  failedAt: Judged,
+  reached: Judged,
 ): NavigateResult {
-  if (onTheWay === false || landed === false) return { refused: "not_public" };
+  if (failedAt === false || reached === false) return { refused: "not_public" };
+  // A host that answered though no lookup finds it is one ApplyCalm could not check (Question 87),
+  // and one a load failed at is a dead link (Question 77).
+  if (reached !== true) return { refused: "not_public" };
   if (over) return { failed: "ERR_TOO_MANY_REDIRECTS" };
-  // A page opened on a host no lookup finds is one ApplyCalm could not check (Question 87), and a
-  // dead host on the way, as a page's script may send the tab to, is a dead link (Question 77).
-  if (landed !== true) return { refused: "not_public" };
-  return onTheWay === true ? result : onTheWay;
+  return failedAt === true ? result : failedAt;
 }
 
 /** What one move of a turn keeps to, past the guard's own rules. */
@@ -279,19 +283,15 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       // its next read judges any page that came after.
       const result: NavigateResult =
         "parsed" in ended ? { opened: { address: page.getURL(), title: page.getTitle() } } : ended;
-      const { over, noted } = sent.addresses();
+      const { over, failed, reached } = sent.addresses();
       // Where a move sent on too often ended is not judged, and a noted address off the web still
       // refuses it, so how a load there ended does not decide what the agent hears.
-      const opened: readonly string[] = "opened" in result && !over ? [result.opened.address] : [];
-      const [onTheWay, landed] = await Promise.all([
-        everyOnWeb(
-          [...new Set(noted)].filter((one) => !opened.includes(one)),
-          resolve,
-          limit,
-        ),
-        everyOnWeb(opened, resolve, limit),
+      const opened = "opened" in result && !over ? [result.opened.address] : [];
+      const [failedAt, answered] = await Promise.all([
+        everyOnWeb(failed, resolve, limit),
+        everyOnWeb([...new Set([...reached, ...opened])], resolve, limit),
       ]);
-      return movedTo(result, over, onTheWay, landed);
+      return movedTo(result, over, failedAt, answered);
     });
 }
 

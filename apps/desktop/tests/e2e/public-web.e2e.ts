@@ -29,7 +29,11 @@ void test(
       {
         moved: [off, off, off, off, off],
         failedRead: off,
-        dead: [{ failed: "ERR_NAME_NOT_RESOLVED" }, { refused: "host_not_found" }],
+        dead: [
+          { failed: "ERR_NAME_NOT_RESOLVED" },
+          { refused: "host_not_found" },
+          { failed: "ERR_NAME_NOT_RESOLVED" },
+        ],
         keptOn: "/employer-sends-on",
         bounced: [{ failed: "ERR_TOO_MANY_REDIRECTS" }, off, { failed: "ERR_TOO_MANY_REDIRECTS" }],
         lateOn: "intranet.example",
@@ -39,7 +43,7 @@ void test(
         sentTo: forms.pageUrl("greenhouse").replace("127.0.0.1", "intranet.example"),
         left: [off, ["intranet.example", true], "/greenhouse"],
         framed: ["/employer-inside", off, off, off],
-        unchecked: [off],
+        unchecked: [off, off, off, off, off],
         quiet: "Careers at Orchard Lane, quiet",
         quietSays: [],
       },
