@@ -1,6 +1,6 @@
 // Moves the application's tab to a target the agent names (ARCHITECTURE §4.4): the guard decides
 // from the reader's last read, and ApplyCalm loads the address it allows. A link is never clicked.
-import type { Session, WebContents } from "electron";
+import type { WebContents } from "electron";
 import {
   decideNavigate,
   type Filling,
@@ -154,14 +154,18 @@ export async function publicOrFailed(
 type Judged = boolean | { readonly failed: string };
 
 /** Whether every one of `addresses` is on the public web, or the failure a lookup gave. */
-async function everyOnWeb(
+export async function everyOnWeb(
   addresses: readonly string[],
   resolve: Resolve,
   limit: number,
 ): Promise<Judged> {
   const judged = await Promise.all(addresses.map((one) => publicOrFailed(one, resolve, limit)));
   if (judged.includes(false)) return false;
-  return judged.find((one) => one !== true) ?? true;
+  // A lookup that failed otherwise than finding no such name may be anywhere, so it decides.
+  const failures = judged.filter(
+    (one): one is { readonly failed: string } => one !== true && one !== false,
+  );
+  return failures.find(({ failed }) => failed !== NOT_FOUND) ?? failures[0] ?? true;
 }
 
 // Chromium fails a load at its 20th redirect, and a page's script may send the tab on without end,
@@ -203,10 +207,23 @@ function upgradesOf(sent: readonly Sent[]): string[] {
   return going.filter((url, at) => upgraded(url, going[at + 1]));
 }
 
-/** Those of `addresses` that `session` takes to their host itself, through no proxy. */
-async function directOf(session: Session, addresses: readonly string[]) {
-  const ways = await Promise.all(addresses.map((one) => session.resolveProxy(one)));
-  return new Set(addresses.filter((_, at) => ways[at] === "DIRECT"));
+/**
+ * Those of `addresses` that `proxyOf` takes to their host itself, through no proxy. A proxy script
+ * may never answer, so one still unanswered at `limit` milliseconds is a proxy's, and was asked.
+ */
+export async function directOf(
+  proxyOf: (url: string) => Promise<string>,
+  addresses: readonly string[],
+  limit: number,
+) {
+  const { promise: late, resolve: expire } = Promise.withResolvers<string>();
+  const timer = setTimeout(() => expire("UNANSWERED"), limit);
+  try {
+    const ways = await Promise.all(addresses.map((one) => Promise.race([proxyOf(one), late])));
+    return new Set(addresses.filter((_, at) => ways[at] === "DIRECT"));
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -239,7 +256,7 @@ export function addressesOf(
  * page a redirect or the page's own script sends it to, less any a listener stopped, and each
  * address a load of it failed at, the first `MOST_SENT` of each, and whether there were more.
  */
-function sentOn(page: WebContents, address: string) {
+function sentOn(page: WebContents, address: string, limit: number) {
   // The move's own load is a request too, though the tab hears of no send to it, once it starts:
   // a page that asks to stay keeps the tab from asking anything.
   const own: Sent = { url: new URL(address).href, isMainFrame: true, defaultPrevented: false };
@@ -274,7 +291,7 @@ function sentOn(page: WebContents, address: string) {
     // Asked once the load ended, when every listener has seen each move.
     addresses: async () => {
       const noted = started ? [own, ...sent] : sent;
-      const direct = await directOf(session, upgradesOf(noted));
+      const direct = await directOf((url) => session.resolveProxy(url), upgradesOf(noted), limit);
       return { over, ...addressesOf(noted, failed, direct) };
     },
     stop: () => {
@@ -340,7 +357,7 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       scope?.mayMove();
       const decision = decide();
       if (decision.verdict === "refuse") return { refused: decision.reason };
-      const sent = sentOn(page, first.address);
+      const sent = sentOn(page, first.address, limit);
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.
       const ended = await agentMoves(() => load(page, first.address, limit)).finally(sent.stop);
       // The address may send the tab on to a page off the public web, which the person sees alone,

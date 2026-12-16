@@ -5,7 +5,7 @@ import { createSocket } from "node:dgram";
 import { Resolver } from "node:dns/promises";
 import { once } from "node:events";
 import { test } from "node:test";
-import { addressesOf, movedTo, publicOrFailed } from "../src/navigate.ts";
+import { addressesOf, directOf, everyOnWeb, movedTo, publicOrFailed } from "../src/navigate.ts";
 
 void test("a lookup that gets no answer fails the move at its limit, as a load that gets none does", async () => {
   // A name server on this computer that hears every question and answers none.
@@ -119,4 +119,48 @@ void test("an http address a proxy takes is asked, though the tab goes on to its
     failed: [secure],
     reached: [job, plain],
   });
+});
+
+/** A proxy script that never answers. */
+const never = () => new Promise<string>(() => undefined);
+
+/** A lookup that finds no gone.* name, and fails every other another way, as offline. */
+const failing = async (host: string): Promise<string[]> => {
+  const why = host.startsWith("gone.") ? "ERR_NAME_NOT_RESOLVED" : "ERR_NAME_RESOLUTION_FAILED";
+  throw new Error(`net::${why}`);
+};
+
+void test(
+  "an address whose proxy no answer names by the move's limit is one a proxy takes",
+  { timeout: 5_000 },
+  async () => {
+    // A proxy script may never answer, and the move ends at its limit as a lookup does, with the
+    // address asked, so a dead link there ends the turn (council of off-web-ends).
+    const [plain, other] = ["http://proxied.example/jobs/12", "http://gone.dev/jobs/12"];
+    assert.deepEqual(await directOf(never, [plain], 50), new Set());
+    const ways = (url: string) => (url === other ? Promise.resolve("DIRECT") : never());
+    assert.deepEqual(await directOf(ways, [plain, other], 50), new Set([other]));
+    assert.deepEqual(await directOf(async () => "PROXY 127.0.0.1:3128", [plain], 50), new Set());
+  },
+);
+
+void test("a lookup that failed another way ends the turn, in whichever order the dead addresses come", async () => {
+  // A host no lookup finds is a dead link, and one whose lookup failed otherwise may be anywhere,
+  // so the second decides however the move noted them (council of off-web-ends).
+  const [gone, unsure] = [
+    "https://gone.orchard-lane.example/",
+    "https://unsure.orchard-lane.example/",
+  ];
+  const opened = { opened: { address: "https://jobs.orchard-lane.example/", title: "Jobs" } };
+  for (const order of [
+    [gone, unsure],
+    [unsure, gone],
+  ]) {
+    const failedAt = await everyOnWeb(order, failing, 1_000);
+    assert.deepEqual(
+      movedTo(opened, false, failedAt, true),
+      { refused: "not_public" },
+      String(order),
+    );
+  }
 });
