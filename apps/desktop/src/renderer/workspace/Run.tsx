@@ -2,13 +2,21 @@
 // (TimelineWorkEntryRow.tsx): only when its line cuts what it says, by a press, Enter or Space.
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronRight, LoaderCircle } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, StepRow } from "../preview/model.ts";
 import { FOCUS, Icon } from "@applycalm/ui";
 import { When } from "./When.tsx";
+import { FeedPosition } from "./feed-follow.ts";
 import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
 import { stepWords } from "./words.ts";
 
@@ -16,12 +24,12 @@ import { stepWords } from "./words.ts";
 function useCut(open: boolean, text: string | undefined) {
   const detail = useRef<HTMLElement>(null);
   const [cut, setCut] = useState(false);
+  const feed = useContext(FeedPosition);
   // The focused step can grow past the bottom of the feed when the person opens it.
   useLayoutEffect(() => {
     const button = detail.current?.parentElement;
-    if (open && button && button === document.activeElement)
-      button.scrollIntoView({ block: "nearest" });
-  }, [open]);
+    if (open && button && button === document.activeElement) feed?.current?.revealStep(button);
+  }, [open, feed]);
   // The first named field can arrive after the step, when there was no detail to observe.
   useLayoutEffect(() => {
     const words = detail.current;

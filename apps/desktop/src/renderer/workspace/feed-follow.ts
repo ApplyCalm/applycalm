@@ -1,6 +1,6 @@
 // How the feed keeps its place: on its newest entry until the person reads back, still while
 // find holds it, and at the entry a mark of the rail goes to.
-import { createContext } from "react";
+import { createContext, type RefObject } from "react";
 import { roomAbove } from "./rail-view.ts";
 
 // Within this distance of the end the feed follows its newest entry, as T3 Code's timeline does.
@@ -21,11 +21,12 @@ export interface Followed {
    * for that change, also on its way elsewhere, and follows on only if its end is within reach.
    */
   readonly keep: () => void;
+  readonly revealStep: (button: HTMLElement) => void;
   readonly stop: () => void;
 }
 
-/** `keep` of the feed an entry is in, for a button of the entry that changes its size. */
-export const KeepPlace = createContext<() => void>(() => undefined);
+/** The feed owns the scroll when a button changes its entry's size. */
+export const FeedPosition = createContext<RefObject<Followed | undefined> | null>(null);
 
 /** Where the feed stands with `entry` under its top, clear of the find bar when that is open. */
 function placeOf(feed: HTMLElement, entry: Element): number {
@@ -83,7 +84,12 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     placed = undefined;
     read();
   };
-  return { now, anchor, follow, toEnd, read, keep };
+  const revealStep = (button: HTMLElement) => {
+    // A partial scroll before the resize would look like the person had scrolled back.
+    if (now.following && !now.held) toEnd();
+    else button.scrollIntoView({ block: "nearest" });
+  };
+  return { now, anchor, follow, toEnd, read, keep, revealStep };
 }
 
 /**
@@ -185,6 +191,22 @@ function sizesOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
   };
 }
 
+function listenToScroll(
+  feed: HTMLElement,
+  scrolled: () => void,
+  arrive: () => void,
+  stopMove: () => void,
+) {
+  feed.addEventListener("scroll", scrolled);
+  feed.addEventListener("scrollend", arrive);
+  feed.addEventListener("wheel", stopMove, { passive: true });
+  return () => {
+    feed.removeEventListener("scroll", scrolled);
+    feed.removeEventListener("scrollend", arrive);
+    feed.removeEventListener("wheel", stopMove);
+  };
+}
+
 /**
  * Keeps the feed on its newest entry as it grows, until the person scrolls back from it, and
  * tells `onFollow` each time that changes.
@@ -218,10 +240,9 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
     read();
   };
   const sizes = sizesOf(feed, place);
-  feed.addEventListener("scroll", scrolled);
-  feed.addEventListener("scrollend", arrive);
-  feed.addEventListener("wheel", stopMove, { passive: true });
+  const stopListening = listenToScroll(feed, scrolled, arrive, stopMove);
   return {
+    revealStep: place.revealStep,
     toEnd: () => {
       follow(true);
       now.going = moves() === "smooth" && Math.abs(endOf(feed) - feed.scrollTop) >= 1;
@@ -251,9 +272,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
     },
     stop: () => {
       sizes.stop();
-      feed.removeEventListener("scroll", scrolled);
-      feed.removeEventListener("scrollend", arrive);
-      feed.removeEventListener("wheel", stopMove);
+      stopListening();
     },
   };
 }

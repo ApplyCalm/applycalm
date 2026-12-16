@@ -16,7 +16,7 @@ import {
 import { agent, agentEdge, drag, middle, wide, widthOf } from "./frame-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { farFromStart } from "./page-facts.ts";
-import { atEnd, detailFacts } from "./thread-steps.ts";
+import { atEnd, detailFacts, growNewest, readBack } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
 const shots = fileURLToPath(new URL("../../dist/e2e/live-step", import.meta.url));
@@ -107,6 +107,46 @@ void test("widening the pane gives a field name the chevron's room back", LIMIT,
     await wide(page, "agent", width);
     await shown(button);
     assert.deepEqual(await page.evaluate(detailFacts, words), { lines: 1, cut: true });
+  } finally {
+    await app.close();
+  }
+});
+
+void test("opening a step above newer activity keeps the feed following", LIMIT, async () => {
+  const app = await startApp(freshFolder("step-follow"), { language: "en", appearance: "light" });
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 960, height: 640 });
+    await openScreen(page, "workspace/kestrel/fillingNamed");
+    const words = messagesOf("en")("feed.filledFields");
+    const row = page.locator("[data-part=step]").filter({ hasText: words });
+    const button = row.getByRole("button");
+    await shown(button);
+    // Leave three lines below the step so it expands into the feed's bottom scroll padding.
+    await page
+      .locator("[data-part=feed] > ol > li")
+      .last()
+      .evaluate((entry) => {
+        entry.style.paddingBottom = "72px";
+      });
+    await shownWhen(page, atEnd);
+    await button.press("Enter");
+    await shown(row.locator("[aria-expanded=true]"));
+    await shownWhen(page, atEnd, {}, { timeout: 3000 });
+    await page.screenshot({ path: join(shots, "following.png") });
+    await page.evaluate(growNewest);
+    assert.ok(await page.evaluate(atEnd));
+    await button.press("Enter");
+    await shown(row.locator("[aria-expanded=false]"));
+    await shownWhen(page, atEnd);
+    await page.evaluate(readBack, 120);
+    const toEnd = page.getByRole("button", { name: messagesOf("en")("feed.toEnd") });
+    await shown(toEnd);
+    await button.press("Space");
+    await shown(row.locator("[aria-expanded=true]"));
+    await shown(toEnd);
+    assert.equal(await page.evaluate(atEnd), false);
+    await page.screenshot({ path: join(shots, "reading-back.png") });
   } finally {
     await app.close();
   }

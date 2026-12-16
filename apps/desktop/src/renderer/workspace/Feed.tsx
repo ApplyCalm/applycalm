@@ -22,7 +22,7 @@ import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
-import { followNewest, KeepPlace, type Followed } from "./feed-follow.ts";
+import { FeedPosition, followNewest, type Followed } from "./feed-follow.ts";
 import { foldsOf, joinsOf, keysOf, type Fold, type Join } from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
 
@@ -200,9 +200,9 @@ export function Feed({ application }: { readonly application: Application }) {
         // The padding keeps a control the keyboard reaches clear of Scroll to end.
         className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none] ${finding ? "scroll-pt-16" : ""}`}
       >
-        <KeepPlace value={() => followed.current?.keep()}>
+        <FeedPosition value={followed}>
           <Entries feed={application.feed} finding={finding} />
-        </KeepPlace>
+        </FeedPosition>
       </section>
       <Rail feed={scroller} marks={marks} onGo={goTo} />
       {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}

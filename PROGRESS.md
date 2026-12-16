@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 246, Next 159. All 118 Electron cases passed. Finish review and CI. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
+PR 246 awaits CI. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
 
 ## Next
 
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 159. Opening a step keeps the feed following new activity.
 - 2026-12-17 Next 159. Field names align with Arabic labels. The expand button goes away when the name fits.
 - 2026-12-17 Next 159. You can expand a long field name that arrives after its step. It wraps below the label and stays in view.
 

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { ContentText, FOCUS } from "@applycalm/ui";
 import { FeedPictures } from "./FeedPictures.tsx";
-import { KeepPlace } from "./feed-follow.ts";
+import { FeedPosition } from "./feed-follow.ts";
 import type { Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
 
@@ -56,9 +56,9 @@ function Words({ text }: { readonly text: string }) {
     if (pressed.current && !whole) button.current?.scrollIntoView({ block: "nearest" });
     pressed.current = false;
   }, [whole]);
-  const keepPlace = useContext(KeepPlace);
+  const feed = useContext(FeedPosition);
   const press = () => {
-    keepPlace();
+    feed?.current?.keep();
     pressed.current = true;
     setWhole((now) => !now);
   };
