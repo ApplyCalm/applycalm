@@ -664,7 +664,9 @@ Answer, on 2026-12-16: Both places, and the empty case. "Pick a model from Codex
 
 The council of `app-language` asked about Question 88's "always". In an Arabic app filling an English form, a question card about a form's field keeps the form's words and drafts its answer in the form's language, though the person reads it. What should the card show? (Question 115)
 
-Answer, on 2026-12-16: The form's words. The card shows the form's question as written, and the draft is in the form's language, so the answer goes into the form as it is and a saved answer matches. The agent's notes, reasons and replies stay in the app's language.
+Answer, on 2026-12-16: The form's words. The card shows the form's question as written, and the draft is in the form's language, so the answer goes into the form as it is and a saved answer matches. The agent's notes and reasons stay in the app's language.
+
+The owner clarified on 2026-12-16 that direct replies follow the message language, as in Question 88. If the app is in Arabic and the person writes in English, the agent replies in English. Notes and reasons stay in Arabic.
 
 When the person picks a CV in one language for a posting in another, which language do the agent's changes to that CV use? ARCHITECTURE §12.1 names the posting's language as the application's, and the tailoring step names the CV's. (Question 116)
 
