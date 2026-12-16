@@ -315,7 +315,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
 async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise<void> {
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
-  runs.stoppedBy.set(fiber, by);
+  runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), by));
   await runs.ends.stop(fiber);
 }
 

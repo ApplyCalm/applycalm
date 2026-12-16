@@ -14,7 +14,7 @@ import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
-import type { StoppedBy } from "./job-turn-end.ts";
+import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf } from "./run-agent.ts";
 import type { TurnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
@@ -67,7 +67,7 @@ export async function tookControl(runs: Runs, application: number, driven: Drive
   if (fiber === undefined) return;
   if (await runs.options.workspace(handedOver(driven.run))) return;
   if (runs.working.get(application) !== fiber) return;
-  runs.stoppedBy.set(fiber, "tookControl");
+  runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "tookControl"));
   await runs.ends.stop(fiber);
 }
 
