@@ -5,10 +5,17 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import { type BoxDraft, boxes, reads, whileRead } from "./box-draft.ts";
 import { useKept } from "./kept.ts";
-import { type DraftPicture, joinEach, pictureOf, restored, told } from "./picture-draft.ts";
+import {
+  type DraftPicture,
+  type DraftRefusal,
+  joinEach,
+  pictureOf,
+  restored,
+  told,
+} from "./picture-draft.ts";
 
 /** Why nothing was attached: a picture refused, or one the clipboard does not hold yet. */
-export type Refused = PictureRefusal | { readonly reason: "notReady" };
+export type Refused = DraftRefusal | { readonly reason: "notReady" };
 
 export interface PictureDraft {
   readonly pictures: readonly DraftPicture[];

@@ -4,15 +4,15 @@
 // them with the words, and the feed and the next turn have them. It keeps pictures of the box and
 // the feed in apps/desktop/dist/e2e/composer-pictures.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
-import { count } from "../../src/renderer/format.ts";
+import { count, isolated } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -91,7 +91,70 @@ const kept = async (page: Page) => {
   return view.messages.map(({ text, pictures }) => [text, pictures.map(({ name }) => name)]);
 };
 
+// Playwright copies the files into memory over CDP. Chromium needs the paths so a move
+// between the start of the drag and the drop causes a real read failure.
+async function dropWithMovedFile(page: Page, folder: string, moved: string) {
+  const bytes = new Uint8Array(await drawnPng(page, "Which map?"));
+  const paths = ["first.png", moved, "last.png"].map((name) => join(folder, name));
+  for (const path of paths) writeFileSync(path, bytes);
+  const chooser = await page.evaluateHandle(() => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.id = "drag-source";
+    input.multiple = true;
+    input.hidden = true;
+    document.body.append(input);
+    return input;
+  });
+  const session = await page.context().newCDPSession(page);
+  try {
+    const { root } = await session.send("DOM.getDocument");
+    const { nodeId } = await session.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: "#drag-source",
+    });
+    await session.send("DOM.setFileInputFiles", { nodeId, files: paths });
+  } finally {
+    await session.detach();
+  }
+  const drag = await chooser.evaluateHandle((input) => {
+    const data = new DataTransfer();
+    for (const file of input.files ?? []) data.items.add(file);
+    input.remove();
+    return data;
+  });
+  renameSync(join(folder, moved), join(folder, "elsewhere.png"));
+  await page.locator("#composer").dispatchEvent("drop", { dataTransfer: drag });
+}
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a moved file is named and the pictures around it still send`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`composer-moved-${language}`, language, TURNS);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await toFit(page, say);
+        await field(page, say).fill(WORDS[language]);
+        const moved = language === "en" ? "صورة.png" : `portfolio-${"a".repeat(60)}.png`;
+        await dropWithMovedFile(page, freshFolder(`moved-files-${language}`), moved);
+        await holds(page, say, 2);
+        await refusal(page, say("composer.refused.readFailed", { name: isolated(moved) }));
+        const names = ["first.png", "last.png"];
+        assert.deepEqual(await held(page, say), names);
+        assert.equal(await field(page, say).inputValue(), WORDS[language]);
+        await page.screenshot({ path: join(shots, `${language}-moved.png`) });
+        await sendButton(page, say).click();
+        await shown(page.locator("[data-part=feed]").getByText(WORDS[language], { exact: true }));
+        assert.deepEqual(await kept(page), [[WORDS[language], names]]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `in ${language}, the box takes no picture before the site is confirmed, then takes them by its chooser, a paste and a drop`,
     LIMIT,

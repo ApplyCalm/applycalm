@@ -10,6 +10,10 @@ import {
 } from "@applycalm/core/picture-kind";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 
+export type DraftRefusal =
+  | PictureRefusal
+  | { readonly reason: "readFailed"; readonly picture: string };
+
 /** A picture as it goes to the main process. */
 export interface ReadPicture {
   readonly name: string;
@@ -76,8 +80,19 @@ async function joined<F extends Unread, P extends ReadPicture>(
   file: F,
   draft: Joining<P>,
   read: (file: F) => Promise<P | PictureRefusal>,
-): Promise<PictureRefusal | undefined> {
-  const picture = await read(file);
+): Promise<DraftRefusal | undefined> {
+  let picture: P | PictureRefusal;
+  try {
+    picture = await read(file);
+  } catch (error) {
+    // A dropped file can move or lose read access before its turn in the batch.
+    if (
+      error instanceof DOMException &&
+      ["NotFoundError", "NotReadableError", "SecurityError"].includes(error.name)
+    )
+      return { reason: "readFailed", picture: file.name };
+    throw error;
+  }
   if ("reason" in picture) return picture;
   // Another picture may have joined while this one was read.
   const sized = { name: picture.name, size: picture.bytes.length };
@@ -95,8 +110,8 @@ export async function joinEach<F extends Unread, P extends ReadPicture>(
   files: readonly F[],
   draft: Joining<P>,
   read: (file: F) => Promise<P | PictureRefusal>,
-): Promise<PictureRefusal | undefined> {
-  let refused: PictureRefusal | undefined;
+): Promise<DraftRefusal | undefined> {
+  let refused: DraftRefusal | undefined;
   for (const file of files) {
     const unread = fitting(draft.held(), [file]).refused;
     // One read at a time: each file is fitted to the pictures read before it.

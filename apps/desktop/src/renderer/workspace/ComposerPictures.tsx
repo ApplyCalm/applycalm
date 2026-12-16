@@ -10,7 +10,7 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@applycalm/ui";
 import type { Language } from "../../shared/settings.ts";
-import { count, megabytes } from "../format.ts";
+import { count, isolated, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { DraftPicture } from "./picture-draft.ts";
 import type { Refused } from "./use-picture-draft.ts";
@@ -94,9 +94,11 @@ export function PictureStrip({ pictures, onRemove }: StripProps) {
 
 /** Why a picture was not attached. Each reason's words by its whole key (rule 23). */
 function refusedWords(t: TFunction, language: Language, refused: Refused): string {
+  if (refused.reason === "readFailed")
+    return t("composer.refused.readFailed", { name: isolated(refused.picture) });
   const name = "picture" in refused ? refused.picture : undefined;
   const size = megabytes(PICTURE_BYTES_MAX / 1024 / 1024, language);
-  const words: Record<Refused["reason"], string> = {
+  const words: Record<typeof refused.reason, string> = {
     kind: name === undefined ? t("composer.refused.kindOf") : t("composer.refused.kind", { name }),
     size:
       name === undefined
@@ -121,7 +123,7 @@ export function RefusedNote({ refused }: { readonly refused: Refused | undefined
     <p
       role="alert"
       data-part="attach-refused"
-      className={refused === undefined ? "sr-only" : "text-small text-danger"}
+      className={refused === undefined ? "sr-only" : "text-small wrap-anywhere text-danger"}
     >
       {refused === undefined ? null : refusedWords(t, language, refused)}
     </p>

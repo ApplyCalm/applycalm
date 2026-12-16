@@ -140,6 +140,25 @@ void test("a picture joins what the draft holds once it is read, not what it hel
   assert.equal(joined.length, PICTURES_MAX);
 });
 
+void test("a missing or unreadable file leaves room for later files in the same drop", async () => {
+  for (const reason of ["NotFoundError", "NotReadableError", "SecurityError"]) {
+    const { joined, draft, read } = draftOf();
+    const missing = (one: { name: string; size: number }) =>
+      one.name === "moved.png"
+        ? Promise.reject(new DOMException("Cannot open", reason))
+        : read(one);
+    const files = [file("a.png"), file("moved.png"), file("b.png")];
+    assert.deepEqual(await joinEach(files, draft, missing), {
+      reason: "readFailed",
+      picture: "moved.png",
+    });
+    assert.deepEqual(
+      joined.map(({ name }) => name),
+      ["a.png", "b.png"],
+    );
+  }
+});
+
 void test("a file whose read fails keeps the pictures read before it in the draft, and the failure rises", async () => {
   const { joined, draft, read } = draftOf();
   const failing = (one: { name: string; size: number }) =>

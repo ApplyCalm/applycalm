@@ -552,7 +552,8 @@
       "count": "An application holds up to {{max}} pictures",
       "total": "An application's pictures hold up to {{size}} together",
       "early": "You can attach pictures once you confirm the employer's site",
-      "notReady": "The pasted picture has not finished copying. Paste again in a moment"
+      "notReady": "The pasted picture has not finished copying. Paste again in a moment",
+      "readFailed": "Couldn’t read “{{name}}”. Check that you can open it, then attach it again."
     },
     "notSent": "Your message was not sent. Send it again",
     "send": "Send",
