@@ -17,9 +17,18 @@ import {
   RouteProposal,
   startRun,
 } from "../src/runs.ts";
+import { onConfirmedSite } from "../src/fit.ts";
 import { backupDatabase, DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { inFolder, run } from "./folder.ts";
+
+const NEW = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://orchard-lane.example/jobs/0",
+  status: "in_progress" as const,
+};
 
 const confirmApplicationSite = (sourceUrl: string, domain: string, applyUrl: string) =>
   Effect.gen(function* () {
@@ -40,6 +49,60 @@ const confirmApplicationSite = (sourceUrl: string, domain: string, applyUrl: str
     yield* answerSite(appId, { domain, confirmed: true });
     return appId;
   });
+
+void test("only a run on the employer's site, its host confirmed and still held, is on a confirmed site (Question 104)", () =>
+  inFolder(async (folder) => {
+    const job = { company: "Orchard Lane", role: "Product Designer", description: "Design." };
+    const onSite = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const routed = function* (sourceUrl: string, route: Parameters<typeof proposeRoute>[1]) {
+          const appId = yield* addApplication({ ...NEW, sourceUrl });
+          yield* recordJob(folder, appId, job);
+          yield* proposeRoute(yield* startRun(appId, "codex"), route);
+          return yield* onConfirmedSite(appId);
+        };
+        const board = { kind: "board_only" as const, evidence: "Only a board lists it." };
+        const email = { kind: "email" as const, evidence: "The posting says to email the CV." };
+        const site = {
+          kind: "employer_site" as const,
+          url: "https://apply.cedar.example/form",
+          evidence: "Its careers page.",
+        };
+        const unconfirmed = yield* routed("https://cedar.example/jobs/3", site);
+        const confirmed = yield* confirmApplicationSite(
+          "https://orchard-lane.example/jobs/4",
+          "boards.orchard-lane.example",
+          "https://boards.orchard-lane.example/apply",
+        );
+        yield* recordJob(folder, confirmed, job);
+        const held = yield* onConfirmedSite(confirmed);
+        const row = (yield* listConfirmedSites).find((each) => each.applicationId === confirmed);
+        if (row !== undefined) yield* revokeConfirmedSite(row.id);
+        const revoked = yield* onConfirmedSite(confirmed);
+        const unrouted = yield* addApplication({
+          ...NEW,
+          sourceUrl: "https://cedar.example/jobs/5",
+        });
+        return {
+          board: yield* routed("https://cedar.example/jobs/1", board),
+          email: yield* routed("https://cedar.example/jobs/2", email),
+          unconfirmed,
+          held,
+          revoked,
+          unrouted: yield* onConfirmedSite(unrouted),
+        };
+      }),
+    );
+    assert.deepEqual(onSite, {
+      board: false,
+      email: false,
+      unconfirmed: false,
+      held: true,
+      revoked: false,
+      unrouted: false,
+    });
+  }));
 
 void test("listConfirmedSites lists in-work confirmed domains and protects applied records", () =>
   inFolder(async (folder) => {

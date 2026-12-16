@@ -175,7 +175,7 @@ async function drainQueuedJobTurns(
   while ((await next.workspace(dueTurn(application))) === "job") {
     if ((await messagesTo(next, application)).newMessages.length === 0) return;
     const turn = jobTurnOf(next, application, parsed.href);
-    if (!(await next.runIfIdle({ application, link: parsed.href, turn, locked: true }))) return;
+    if (!(await next.runIfIdle({ application, link: parsed.href, turn }))) return;
   }
   await fitAfter(next, application, parsed.href, next.runIfIdle);
 }
@@ -189,7 +189,7 @@ export async function turnThenFit(
   scope: TurnScope,
   run: NextTurns["runTurn"] = next.runTurn,
 ): Promise<void> {
-  if (!(await run({ ...scope, locked: true }))) return;
+  if (!(await run(scope))) return;
   if ((await next.workspace(dueTurn(scope.application))) === "job") {
     await drainQueuedJobTurns(next, scope.application, scope.link);
     return;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CodexGone } from "@applycalm/harness-bridge/codex/client";
-import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
+import { ModelNotInCatalog, ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { Effect, Fiber } from "effect";
@@ -47,6 +47,14 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
     { state: "failed", note: { kind: "ended", reason: "stopped" } },
     { state: "failed", note: { kind: "ended", reason: "homeChanged" } },
   ]);
+});
+
+void test("a locked turn whose model is not in Codex's own list fails the run, saying so (Question 105)", async () => {
+  const missing = new ModelNotInCatalog({ model: "made-up-local-model" });
+  assert.deepEqual(turnEnd(await ended(Effect.fail(missing))), {
+    state: "failed",
+    note: { kind: "ended", reason: "modelNotListed" },
+  });
 });
 
 void test("another provider fails the run with its address, and the provider to confirm", async () => {

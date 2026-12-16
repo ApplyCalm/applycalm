@@ -253,10 +253,10 @@ Each waits for the owner. An answer is in [owner-answers](./docs/log/owner-answe
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 103 are answered.
+Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 105 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
 
 ## Log
 
-- 2026-12-15 Next 217: a run's first turn runs locked whatever **Run this AI with my own setup** says (Question 72).
+- 2026-12-16 Next 217: a run's first turn, and every turn of a run with no site to confirm, runs locked whatever **Run this AI with my own setup** says, and a model outside Codex's list stops it with words (Questions 72, 104 and 105).

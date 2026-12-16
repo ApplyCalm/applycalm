@@ -801,6 +801,7 @@
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Try again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
       "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and pick it for this application, then press Try again.",
+      "modelNotListed": "The agent works in locked mode here, which needs a model from Codex's own list, and your Codex is set to a model that is not on it. Pick a model in Settings, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "codexError": "Codex stopped with an error. What the agent saved is kept. Press Try again to go on.",
       "codexSaid": "Codex said",

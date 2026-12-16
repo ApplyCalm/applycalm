@@ -638,6 +638,14 @@ A new advisory, GHSA-rfgr-cjwv-66j6 (moderate: semver can take very long to pars
 
 Answer, on 2026-12-16: Ignore it until fixed, as for the minimatch and glob advisories, and remove the flag once electron-builder allows semver 7.8.6.
 
+PR 234 locks a run's first turn (Question 72). Some applications have no employer site to confirm: the job is only on a board, or the employer asks for email. In those runs the turns after the first, the CV fit, tailoring, the pack or the email, read the job text the first turn saved from pages nobody confirmed. With **Run this AI with my own setup** on, those turns keep the harness's own tools, so a hidden instruction in that text could reach them, with the profile. What should happen to those later turns? (Question 104)
+
+Answer, on 2026-12-16: Lock them too. A run with no site to confirm never runs with own setup: every turn stays locked, as nothing it read was confirmed. With own setup on, the person gets their own tools only after confirming an employer site.
+
+A locked turn takes its model from the catalog that ships inside Codex. A person with own setup on whose Codex names a model outside that catalog, such as a local model, could start applications before PR 234. Now the locked first turn fails, the thread says only that it stopped, and Try again fails the same way. Settings lists only catalog models. What should the first turn do? (Question 105)
+
+Answer, on 2026-12-16: Stop and say why. The turn stops with words that say the locked turn needs a model from Codex's own list, and point to Settings to pick one. Nothing is sent to a model the person did not choose.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.

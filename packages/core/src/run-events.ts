@@ -42,7 +42,8 @@ export type RunEventInput = typeof RunEventInput.Type;
 
 /**
  * Why a run ended before its work was done: Codex would not run, as in an account's home that
- * changed since it was added (ARCHITECTURE §3.4), stopped, or ended the turn with an error whose
+ * changed since it was added (ARCHITECTURE §3.4), or set to a model a locked turn cannot run on, as
+ * it is not in Codex's own list (Question 105), stopped, or ended the turn with an error whose
  * words the run keeps as `said` (gap review of 2026-12-13, finding 22), the person's Stop, the
  * person's Take control of the tab while the agent filled (ARCHITECTURE §4.3), or the job's
  * posting closed before the person applied (§6.3). A search turn ends so when it named no page
@@ -54,6 +55,7 @@ export const RunEndReason = Schema.Literals([
   "signedOut",
   "serverName",
   "homeChanged",
+  "modelNotListed",
   "stopped",
   "codexError",
   "byPerson",
