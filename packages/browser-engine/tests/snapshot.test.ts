@@ -2,7 +2,8 @@
 // in apps/desktop/tests/e2e/snapshot.e2e.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readRefusal, refusalAt } from "../src/snapshot.ts";
+import { setImmediate as nextTurn } from "node:timers/promises";
+import { lookupRefusal, readRefusal, refusalAt } from "../src/snapshot.ts";
 
 void test("a tab with no page from a site has nothing to read", () => {
   for (const address of ["", "about:blank", "data:text/html,<p>hi"])
@@ -20,7 +21,7 @@ void test("a page of any site is read, LinkedIn's and Indeed's as an employer's"
     assert.equal(refusalAt(address), undefined, address);
 });
 
-void test("only a host no lookup finds, at the tab's failed load, is a dead link, and any other failed lookup ends the read as off the public web", () => {
+void test("a failed name lookup at load time leaves a dead link unless a later check refuses the site or a frame", () => {
   // A page on the public web, with every frame on it, is read.
   assert.equal(readRefusal(false, true, false), undefined);
   // A page or a frame of it off the public web gives nothing.
@@ -28,9 +29,41 @@ void test("only a host no lookup finds, at the tab's failed load, is a dead link
   assert.equal(readRefusal(false, false, false), "not_public");
   // A load that failed at a name no lookup finds shows Chromium's page for it: a dead link.
   assert.equal(readRefusal(false, "ERR_NAME_NOT_RESOLVED", true), "host_not_found");
+  // A later lookup can succeed while Chromium still shows the failed load.
+  assert.equal(readRefusal(false, true, true), "host_not_found");
+  assert.equal(readRefusal(true, true, true), "not_public");
+  assert.equal(readRefusal(false, false, true), "not_public");
   // A page that loaded from a host no lookup finds came by another way, as through a proxy.
   assert.equal(readRefusal(false, "ERR_NAME_NOT_RESOLVED", false), "not_public");
   // Offline, or with no answer from the name server, ApplyCalm could not check where the host is.
   for (const failed of ["ERR_INTERNET_DISCONNECTED", "ERR_NAME_RESOLUTION_FAILED", "ERR_TIMED_OUT"])
     assert.equal(readRefusal(false, failed, true), "not_public", failed);
+});
+
+void test("a known refusal ends the read while another lookup is pending", async () => {
+  const pending = Promise.withResolvers<boolean>();
+  const off = Promise.resolve(false);
+  const failed = Promise.resolve("ERR_NAME_NOT_RESOLVED");
+  const still = pending.promise;
+  const reads = [
+    lookupRefusal([still, off], Promise.resolve(true), () => false),
+    lookupRefusal([off], still, () => false),
+    lookupRefusal([still], failed, () => false),
+    lookupRefusal([still], off, () => true),
+  ];
+  try {
+    for (const read of reads) assert.equal(await Promise.race([read, nextTurn()]), "not_public");
+  } finally {
+    pending.resolve(true);
+    await Promise.all(reads);
+  }
+});
+
+void test("a dead link waits for every frame before the agent may continue", async () => {
+  const frame = Promise.withResolvers<boolean>();
+  const failed = Promise.resolve("ERR_NAME_NOT_RESOLVED");
+  const read = lookupRefusal([frame.promise], failed, () => true);
+  assert.equal(await Promise.race([read, nextTurn("pending")]), "pending");
+  frame.resolve(false);
+  assert.equal(await read, "not_public");
 });

@@ -28,8 +28,8 @@ export type SnapshotResult =
    * `persons_tab`: the tab is the person's, so the agent reads it no more (ARCHITECTURE §4.3).
    * `not_public`: the page or a frame of it is on this computer or the person's own network,
    * off the public web (§4.4), so nothing of it is given.
-   * `host_not_found`: the tab shows Chromium's page for a load that failed at a host no lookup
-   * finds, a dead link, which is not off the public web (Question 77).
+   * `host_not_found`: Chromium still shows its error page because the host name did not resolve
+   * when the tab tried to load it, even if a later lookup succeeds (Question 77).
    */
   | {
       readonly refused:
@@ -196,32 +196,15 @@ const failureOf = (cause: unknown) => {
   return failed;
 };
 
-/**
- * Whether a frame at one of `addresses` is off the public web. Playwright reads every frame,
- * though a page cannot read a frame from another site.
- */
-async function offWeb(addresses: readonly string[], resolve: Resolve): Promise<boolean> {
-  const judged = [...new Set(addresses)].map((address) =>
-    onPublicWeb(address, resolve).catch(unfound),
-  );
-  return (await Promise.all(judged)).includes(false);
-}
-
-/**
- * Why a read gives nothing, if it gives nothing, from whether a frame is off the public web, what
- * the tab's own address gave, whether it is public or how its lookup failed, and whether the tab
- * shows Chromium's page for a load that failed as its name did not resolve. That page at a name no
- * lookup finds holds nothing of its host: a dead link. A host whose lookup failed any other way, as
- * offline, may be anywhere, and a page that loaded, or a load that failed any other way, at a host
- * no lookup finds came there by another way, as through a proxy.
- */
+// A later lookup cannot replace Chromium's error page. A loaded page whose host no lookup
+// finds may have come through a proxy, so only a load that failed to resolve is a dead link.
 export function readRefusal(
   framesOff: boolean,
   at: boolean | string,
   failedPage: boolean,
 ): "not_public" | "host_not_found" | undefined {
   if (framesOff || at === false) return "not_public";
-  if (at === true) return undefined;
+  if (at === true) return failedPage ? "host_not_found" : undefined;
   return at === "ERR_NAME_NOT_RESOLVED" && failedPage ? "host_not_found" : "not_public";
 }
 
@@ -235,15 +218,32 @@ async function offWebRefusal(
   at: string,
   { resolve, failure }: Watching,
 ): Promise<"not_public" | "host_not_found" | undefined> {
-  const [framesOff, atPublic] = await Promise.all([
-    offWeb(
-      frames.filter((address) => address !== at),
-      resolve,
-    ),
+  const others = new Set(frames);
+  others.delete(at);
+  return lookupRefusal(
+    [...others].map((address) => onPublicWeb(address, resolve).catch(unfound)),
     onPublicWeb(at, resolve).catch(failureOf),
-  ]);
-  const unresolved = failure() === "ERR_NAME_NOT_RESOLVED";
-  return readRefusal(framesOff, atPublic, unresolved && tab.mainFrame().url() === FAILED_PAGE);
+    () => failure() === "ERR_NAME_NOT_RESOLVED" && tab.mainFrame().url() === FAILED_PAGE,
+  );
+}
+
+export async function lookupRefusal(
+  frames: readonly Promise<boolean>[],
+  at: Promise<boolean | string>,
+  failedPage: () => boolean,
+): Promise<"not_public" | "host_not_found" | undefined> {
+  // A slow lookup must not turn a known refusal into a timeout. Only a refusal that ends
+  // the turn can decide before every lookup answers.
+  const { promise: blocked, resolve: block } = Promise.withResolvers<"not_public">();
+  const check = (framesOff: boolean, result: boolean | string, failed: boolean) => {
+    const reason = readRefusal(framesOff, result, failed);
+    if (reason === "not_public") block(reason);
+    return reason;
+  };
+  const main = at.then((result) => check(false, result, failedPage()));
+  const others = frames.map(async (frame) => check(!(await frame), true, false));
+  const all = Promise.all([main, ...others]);
+  return Promise.race([blocked, all.then(([reason]) => reason)]);
 }
 
 /** Every frame's address, so a read can tell that none moved while it ran. */

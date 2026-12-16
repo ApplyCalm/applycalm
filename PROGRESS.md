@@ -2,13 +2,13 @@
 
 ## Now
 
-Phase 1 has started (owner, 2026-12-01). Three Phase 0 items wait for the owner (Next 1); the others are answered in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices are in the specs, `approved-dependencies.txt` and DESIGN.md; the measured pass fails on a picture unlike those in `docs/design/approved/`. Claude Code here lacks `pstack:unslop` and follows `.agents/skills/pstack-unslop/SKILL.md`.
+Phase 1 began on 2026-12-01. Three Phase 0 items wait for the owner (Next 1). See the [roadmap](./docs/ROADMAP.md) and `spikes/` for the rest. The specs, `approved-dependencies.txt` and DESIGN.md record the owner's choices. The measured pass checks `docs/design/approved/`. Claude Code here lacks `pstack:unslop` and follows `.agents/skills/pstack-unslop/SKILL.md`.
 
 What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Next 219 on `off-web-ends`, PR 238 (77, 87). Run round 10, then the owner reviews. Next 220 follows (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+PR 238, Next 219 (77, 87). Finish round 10 before pushing GPT's fixes. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105 and 107 are answered.
 
 ## Log
 
+- 2026-12-16 Next 219. Reads refuse known failures sooner. Both notes say when to retry.
 - 2026-12-16 Next 219. A failure past the send limit no longer cancels an earlier answer.
 - 2026-12-16 Next 219: the tools end the turn at a page off the public web, and a host no lookup finds is a dead link only where a load failed as its name did not resolve (Questions 77, 87).
 - 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.
