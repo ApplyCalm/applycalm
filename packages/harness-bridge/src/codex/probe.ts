@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Data, Effect, PubSub, Schema } from "effect";
-import { CLIENT_INFO, type CodexClient, type CodexEvent, initialize } from "./client.ts";
+import { CLIENT_INFO, type CodexClient, type CodexEvent, CodexGone, initialize } from "./client.ts";
 import { checkPictures } from "./traits.ts";
 
 /** No Codex program ran from the PATH or path the run gives it. */
@@ -85,27 +85,47 @@ export interface CodexInspection {
   readonly models: readonly CodexModelOption[];
 }
 
+type ListedModel = (typeof ModelList.Type)["data"][number];
+
+// The picker needs every page. A turn can stop as soon as it finds its model.
+const readModels = (client: CodexClient, named?: string | null) =>
+  Effect.gen(function* () {
+    const options = named == null ? {} : { includeHidden: true };
+    const models: ListedModel[] = [];
+    const seen = new Set<string>();
+    let params: { includeHidden?: boolean; cursor?: string } = options;
+    for (;;) {
+      const listed = yield* client
+        .request("model/list", params, ModelList)
+        .pipe(
+          Effect.catchTag(
+            "SchemaError",
+            () => new CodexGone({ message: "Unreadable model/list reply" }),
+          ),
+        );
+      if (named === undefined) {
+        for (const model of listed.data) models.push(model);
+      } else {
+        const entry = listed.data.find((model) =>
+          named === null ? model.isDefault : model.model === named,
+        );
+        if (entry !== undefined) return [entry];
+      }
+      const cursor = listed.nextCursor;
+      if (cursor == null || cursor === "" || seen.has(cursor)) return models;
+      seen.add(cursor);
+      params = { ...options, cursor };
+    }
+  });
+
 // Own setup uses the account's list. A locked turn checks the bundled catalog it runs with.
 const modelOf = (client: CodexClient, named: string | null, ownPictures: boolean) =>
   Effect.gen(function* () {
     if (named !== null && !ownPictures) return named;
-    // The person's config may name a model hidden from the picker.
-    const options = named === null ? {} : { includeHidden: true };
-    const seen = new Set<string>();
-    let params: { includeHidden?: boolean; cursor?: string } = options;
-    for (;;) {
-      const listed = yield* client.request("model/list", params, ModelList);
-      const entry = listed.data.find((model) =>
-        named === null ? model.isDefault : model.model === named,
-      );
-      if (entry !== undefined) {
-        if (ownPictures) yield* checkPictures(entry.inputModalities);
-        return entry.model;
-      }
-      const cursor = listed.nextCursor;
-      if (cursor == null || cursor === "" || seen.has(cursor)) break;
-      seen.add(cursor);
-      params = { ...options, cursor };
+    const [entry] = yield* readModels(client, named);
+    if (entry !== undefined) {
+      if (ownPictures) yield* checkPictures(entry.inputModalities);
+      return entry.model;
     }
     // Own setup also runs custom models absent from the list.
     if (named !== null) return named;
@@ -149,8 +169,8 @@ export const inspectCodex = (client: CodexClient, cwd: string) =>
       return result;
     }
     const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
-    const listed = yield* client.request("model/list", {}, ModelList);
-    const models: CodexModelOption[] = listed.data
+    const listed = yield* readModels(client);
+    const models: CodexModelOption[] = listed
       .filter((entry) => entry.hidden !== true)
       .map((entry) => ({
         id: entry.model,

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Cause, Effect, Exit, Fiber, Result } from "effect";
 import { TestClock } from "effect/testing";
-import { makeCodexClient } from "../../src/codex/client.ts";
+import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { PicturesUnsupported } from "../../src/codex/traits.ts";
 import {
   codexInstalled,
@@ -26,7 +26,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const stub = join(here, "..", "fixtures", "codex", "record-args.ts");
 
 // Own setup runs the model from the account's list, which can differ from the bundled one.
-async function ownPictures(pick: "default" | "config" | "chosen", inputs: unknown) {
+async function ownPictures(
+  pick: "default" | "config" | "chosen",
+  inputs: unknown,
+  nextCursor: unknown = null,
+) {
   const chosen = pick === "chosen";
   const session = readSession(pick === "config" ? "probe-config-model" : "probe-default-model");
   const id = chosen ? 2 : 3;
@@ -43,27 +47,18 @@ async function ownPictures(pick: "default" | "config" | "chosen", inputs: unknow
       inputModalities: pick === "default" ? ["text", "image"] : inputs,
     },
   ];
-  return Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const replay = yield* replaySession([
-          ...session.slice(0, chosen ? 6 : 8),
-          { from: "applycalm", message: { id, method: "model/list", params } },
-          { from: "codex", message: { id, result: { data: [], nextCursor: "next" } } },
-          {
-            from: "applycalm",
-            message: { id: id + 1, method: "model/list", params: { ...params, cursor: "next" } },
-          },
-          { from: "codex", message: { id: id + 1, result: { data } } },
-        ]);
-        const client = yield* makeCodexClient(replay.transport);
-        const result = yield* Effect.result(
-          probeCodex(client, HOME, chosen ? "gpt-6.2-astra" : undefined, true),
-        );
-        yield* replay.finished;
-        return result;
-      }),
-    ),
+  return onSession(
+    [
+      ...session.slice(0, chosen ? 6 : 8),
+      { from: "applycalm", message: { id, method: "model/list", params } },
+      { from: "codex", message: { id, result: { data: [], nextCursor: "next" } } },
+      {
+        from: "applycalm",
+        message: { id: id + 1, method: "model/list", params: { ...params, cursor: "next" } },
+      },
+      { from: "codex", message: { id: id + 1, result: { data, nextCursor } } },
+    ],
+    (client) => Effect.result(probeCodex(client, HOME, chosen ? "gpt-6.2-astra" : undefined, true)),
   );
 }
 
@@ -82,6 +77,35 @@ void test("a model that takes pictures or omits its input kinds still runs", asy
     const result = await ownPictures("chosen", inputs);
     assert.ok(Result.isSuccess(result) && result.success === "gpt-6.2-astra");
   }
+});
+
+void test("an unreadable model page gives the turn a retryable Codex failure", async () => {
+  const result = await ownPictures("chosen", ["text"], 7);
+  assert.ok(Result.isFailure(result) && result.failure instanceof CodexGone, String(result));
+});
+
+void test("the Agent menu offers a picture model on a later page once, without hidden models", async () => {
+  const first = [{ model: "words", isDefault: true, inputModalities: ["text"] }];
+  const data = [
+    { model: "photos", isDefault: false, inputModalities: ["text", "image"] },
+    { model: "hidden", isDefault: false, hidden: true },
+  ];
+  const { models } = await onSession(
+    [
+      ...readSession("probe-default-model").slice(0, 9),
+      { from: "codex", message: { id: 3, result: { data: first, nextCursor: "two" } } },
+      {
+        from: "applycalm",
+        message: { id: 4, method: "model/list", params: { cursor: "two" } },
+      },
+      { from: "codex", message: { id: 4, result: { data, nextCursor: "two" } } },
+    ],
+    (client) => inspectCodex(client, HOME),
+  );
+  assert.deepEqual(
+    models.map((model) => model.id),
+    ["words", "photos"],
+  );
 });
 
 void test("a Codex with no sign-in is refused before any model is chosen", async () => {
@@ -106,30 +130,7 @@ void test("probeCodex honors an explicit preferred model when signed in, and sti
     Effect.scoped(
       Effect.gen(function* () {
         const replay = yield* replaySession([
-          {
-            from: "applycalm",
-            message: {
-              id: 0,
-              method: "initialize",
-              params: {
-                clientInfo: { name: "applycalm", title: null, version: "0.0.1" },
-                capabilities: { experimentalApi: true },
-              },
-            },
-          },
-          {
-            from: "codex",
-            message: {
-              id: 0,
-              result: {
-                userAgent: "codex/0.174.0",
-                codexHome: "/stand-in/home/.codex",
-                platformFamily: "unix",
-                platformOs: "macos",
-              },
-            },
-          },
-          { from: "applycalm", message: { method: "initialized" } },
+          ...INIT_EXCHANGE,
           { from: "applycalm", message: { id: 1, method: "account/read", params: {} } },
           {
             from: "codex",
