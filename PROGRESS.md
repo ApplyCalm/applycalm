@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, one PR each: Next 219 (`off-web-ends`; Questions 77, 87; rounds 4 to 8 answered, as owner-answers lists; round 8 to post, then merge), then 220 (78). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Next 219 on `off-web-ends`, PR 238 (77, 87). Run round 10, then the owner reviews. Next 220 follows (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -247,6 +247,10 @@ Now, one PR each: Next 219 (`off-web-ends`; Questions 77, 87; rounds 4 to 8 answ
 233. Read the shapes ARCHITECTURE §4.4 gives as limits of Next 233, as "ВІС" and "1.No." (rule 28).
 234. Read a name past 900 characters, an input with no ref named a button and groups around a frame; cap the placeholder read; show a list's choice in a chosen row with no ref (PR 230; rule 28).
 
+The stack holds 235 to 246.
+
+247. Keep a move's four waits below Codex's 120 s tool limit in total (PR 238).
+
 ## Questions
 
 Each waits for the owner. An answer is in [owner-answers](./docs/log/owner-answers.md) unless its line names another place.
@@ -259,5 +263,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105 and 107 are answered.
 
 ## Log
 
+- 2026-12-16 Next 219. A failure past the send limit no longer cancels an earlier answer.
 - 2026-12-16 Next 219: the tools end the turn at a page off the public web, and a host no lookup finds is a dead link only where a load failed as its name did not resolve (Questions 77, 87).
 - 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.

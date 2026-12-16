@@ -187,6 +187,7 @@ export interface Sent {
 export interface Failed {
   readonly url: string;
   readonly why: string;
+  readonly afterLimit: boolean;
 }
 
 const times = (list: readonly string[], url: string) => list.filter((one) => one === url).length;
@@ -237,7 +238,9 @@ export function addressesOf(
   failed: readonly Failed[],
   direct: ReadonlySet<string> = new Set(),
 ) {
-  const dead = failed.filter(({ why }) => why === NOT_FOUND).map(({ url }) => url);
+  const dead = failed.filter(({ why }) => why === NOT_FOUND);
+  // Once a send went unrecorded, its failure can no longer be matched to a recorded request.
+  const unanswered = dead.filter((one) => !one.afterLimit).map(({ url }) => url);
   // Chromium sends an http address of a name it opens only by https on itself, before any lookup,
   // and a site a proxy takes may send the tab there by its own answer (council of off-web-ends).
   const tried = sent
@@ -248,10 +251,10 @@ export function addressesOf(
   // Each time the tab is sent to an address is one request there, so one sent to more often than a
   // load failed there as no lookup finds it answered at least once.
   const reached = [
-    ...tried.filter((url) => times(tried, url) > times(dead, url)),
+    ...tried.filter((url) => times(tried, url) > times(unanswered, url)),
     ...failed.filter(({ why }) => why !== NOT_FOUND).map(({ url }) => url),
   ];
-  return { failed: [...new Set(dead)], reached: [...new Set(reached)] };
+  return { failed: [...new Set(dead.map(({ url }) => url))], reached: [...new Set(reached)] };
 }
 
 /**
@@ -292,7 +295,7 @@ function sentOn(page: WebContents, address: string, limit: number) {
   // The document the load replaces fails as it is stopped, which is no page the tab was sent to.
   const fail = (...failure: [unknown, number, string, string, boolean]) => {
     if (started && failure[4] && failure[1] !== ABORTED) {
-      note(failed, { url: failure[3], why: failure[2] });
+      note(failed, { url: failure[3], why: failure[2], afterLimit: over });
     }
   };
   page.on("did-start-navigation", start);
