@@ -72,8 +72,13 @@ void test("own setup checks pictures against the chosen, configured or default m
   }
 });
 
+void test("an explicit empty input list blocks pictures in own setup", async () => {
+  const result = await ownPictures("chosen", []);
+  assert.ok(Result.isFailure(result) && result.failure instanceof PicturesUnsupported);
+});
+
 void test("a model that takes pictures or omits its input kinds still runs", async () => {
-  for (const inputs of [["text", "image"], undefined, "unknown", []]) {
+  for (const inputs of [["text", "image"], undefined, "unknown"]) {
     const result = await ownPictures("chosen", inputs);
     assert.ok(Result.isSuccess(result) && result.success === "gpt-6.2-astra");
   }

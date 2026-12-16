@@ -306,13 +306,15 @@ async function startWithCatalog(catalog: string, start: typeof startLockedCodex)
   }
 }
 
-void test("a picture stops a locked run before the app server starts on a text-only model", async () => {
-  const catalog = JSON.stringify({ models: [{ slug: THREAD.model, input_modalities: ["text"] }] });
-  const { ended, served } = await startWithCatalog(catalog, (run) =>
-    startLockedCodex({ ...run, pictures: [{ kind: "png", bytes: new Uint8Array([1]) }] }),
-  );
-  assert.equal(served, false);
-  assert.ok(Result.isFailure(ended) && ended.failure instanceof PicturesUnsupported);
+void test("a picture stops a locked run before the server starts for text-only or empty inputs", async () => {
+  for (const inputs of [["text"], []]) {
+    const catalog = JSON.stringify({ models: [{ slug: THREAD.model, input_modalities: inputs }] });
+    const { ended, served } = await startWithCatalog(catalog, (run) =>
+      startLockedCodex({ ...run, pictures: [{ kind: "png", bytes: new Uint8Array([1]) }] }),
+    );
+    assert.equal(served, false);
+    assert.ok(Result.isFailure(ended) && ended.failure instanceof PicturesUnsupported);
+  }
 });
 
 void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, and no app server starts", async () => {

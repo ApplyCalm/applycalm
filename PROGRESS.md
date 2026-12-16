@@ -2,13 +2,13 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. Next 1 covers the owner's three Phase 0 items. See the [roadmap](./docs/ROADMAP.md) and `spikes/`. The specs and `approved-dependencies.txt` record the owner's choices. The measured pass checks `docs/design/approved/`. Claude Code uses `.agents/skills/pstack-unslop/SKILL.md`.
+Phase 1 began on 2026-12-01. See Next 1 for Phase 0, the [roadmap](./docs/ROADMAP.md), `spikes/` and `docs/design/approved/`.
 
 See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists code and pictures awaiting review.
 
-Next 149. #248 awaits checks. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
+PR 248. Verify picture support. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
 
 ## Next
 
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 #248. Block pictures for an empty input list and allow an omitted list.
 - 2026-12-17 #248. Cap model lists at 100 pages.
 - 2026-12-17 #248. Read later pages and offer retry on error.
 - 2026-12-17 Next 149. Warn if a model cannot read pictures.

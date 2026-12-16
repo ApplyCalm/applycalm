@@ -5,8 +5,8 @@ import { Data, Effect, Option, Schema } from "effect";
 
 export class PicturesUnsupported extends Data.TaggedError("PicturesUnsupported")<{}> {}
 
-// Older versions omit the list. Only a model that lists its inputs can rule pictures out.
-const listsInputs = Schema.is(Schema.NonEmptyArray(Schema.String));
+// Older versions omit the list. An explicit empty list rules out every input, including images.
+const listsInputs = Schema.is(Schema.Array(Schema.String));
 export const checkPictures = (inputs: unknown) =>
   listsInputs(inputs) && !inputs.includes("image")
     ? Effect.fail(new PicturesUnsupported())
