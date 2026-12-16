@@ -558,6 +558,8 @@ May the agent picker's button show the provider's logo, as T3 Code's does? A ven
 
 Answer, on 2026-12-15: Show it. The provider's own mark names its provider on the picker, the one exception to rule 25. Next 222.
 
+On 2026-12-16 the owner confirmed that the mark identifies Codex. Keep it when Codex sends runs to another provider or address. ApplyCalm names that destination separately and asks for confirmation before the first run there.
+
 May a person sign Codex in with an API key from Settings, as T3 Code's "Sign-in method"? ApplyCalm would keep a second credential. (Question 71)
 
 Answer, on 2026-12-15: Yes. Settings offers an API key, kept on the computer as the ChatGPT token is, and `docs/DEVELOPERS.md` will say ApplyCalm keeps two. Next 223.
