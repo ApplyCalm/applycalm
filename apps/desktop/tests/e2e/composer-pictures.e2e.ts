@@ -12,7 +12,7 @@ import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { count, isolated } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -127,7 +127,55 @@ async function dropWithMovedFile(page: Page, folder: string, moved: string) {
   await page.locator("#composer").dispatchEvent("drop", { dataTransfer: drag });
 }
 
+async function tailorInReach(page: Page, say: Say) {
+  const tailor = page.locator("[data-part=feed]").getByRole("button", { name: say("fit.tailor") });
+  await tailor.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
+  const inReach = await tailor.evaluate((button) => {
+    const room = button.closest("[data-part=feed]")?.getBoundingClientRect();
+    const own = button.getBoundingClientRect();
+    return room !== undefined && own.top >= room.top && own.bottom <= room.bottom;
+  });
+  assert.equal(inReach, true, "the box leaves no room in the feed for Tailor and fill");
+  await shown(tailor);
+}
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a long file warning leaves the fit action within reach at the smallest size`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`composer-name-${language}`, language, TURNS);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await toFit(page, say);
+        await field(page, say).fill(Array.from({ length: 20 }, () => WORDS[language]).join("\n"));
+        const moved = `${"W".repeat(250)}.png`;
+        await dropWithMovedFile(page, freshFolder(`long-name-${language}`), moved);
+        await holds(page, say, 2);
+        await refusal(page, say("composer.refused.readFailed", { name: isolated(moved) }));
+        await page.screenshot({ path: join(shots, `${language}-long.png`) });
+        await setPageSize(page, { width: 960, height: 640 });
+        await tailorInReach(page, say);
+        await field(page, say).press("Shift+Tab");
+        const warning = page.locator("[data-part=attach-refused]");
+        assert.ok(await warning.evaluate((note) => document.activeElement === note));
+        await page.keyboard.press("End");
+        await shownWhen(page, () => {
+          const note = document.querySelector("[data-part=attach-refused]");
+          return (
+            note &&
+            note.scrollTop > 0 &&
+            note.scrollTop + note.clientHeight >= note.scrollHeight - 1
+          );
+        });
+        await tailorInReach(page, say);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `in ${language}, a moved file is named and the pictures around it still send`,
     LIMIT,
@@ -324,17 +372,7 @@ for (const language of ["en", "ar"] as const) {
         await holds(page, say, 20);
         await field(page, say).fill(Array.from({ length: 20 }, () => WORDS[language]).join("\n"));
         // The card holds the step's one action (DESIGN.md), so the box never takes the whole feed.
-        const feed = page.locator("[data-part=feed]");
-        const tailor = feed.getByRole("button", { name: say("fit.tailor") });
-        await tailor.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
-        const inReach = await tailor.evaluate((button) => {
-          const room = button.closest("[data-part=feed]")?.getBoundingClientRect();
-          const own = button.getBoundingClientRect();
-          return room !== undefined && own.top >= room.top && own.bottom <= room.bottom;
-        });
-        assert.equal(inReach, true, "the box leaves no room in the feed for Tailor and fill");
-        // The design review reads the page at this size, which a screenshot would undo.
-        await shown(tailor);
+        await tailorInReach(page, say);
       } finally {
         await app.close();
       }

@@ -58,7 +58,7 @@ const BOX_AT_REST = "border-line-strong bg-raised";
 const BOX_UNDER_FILES = "border-accent bg-sunken";
 // Two lines when empty, then a line for each line written, up to the height T3 Code's field takes.
 const FIELD =
-  "field-sizing-content max-h-52 min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
+  "field-sizing-content min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
 
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
 function usePictures(
@@ -122,6 +122,8 @@ export function Composer(props: ComposerProps) {
   const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(props, key);
   const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
+  // With pictures above the field, leave room for two lines of warning and their gap.
+  const height = takes && draft.refused && draft.pictures.length > 0 ? "max-h-40" : "max-h-52";
   return (
     <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
@@ -149,7 +151,7 @@ export function Composer(props: ComposerProps) {
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
           onKeyDown={sendOnEnter}
           onPaste={onPaste}
-          className={FIELD}
+          className={`${FIELD} ${height}`}
         />
         <div className="flex items-center gap-2 px-2 pb-2">
           {takes ? (

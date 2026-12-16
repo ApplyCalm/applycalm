@@ -8,7 +8,7 @@ import type { TFunction } from "i18next";
 import { Paperclip, X } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { IconButton } from "@applycalm/ui";
+import { FOCUS, IconButton } from "@applycalm/ui";
 import type { Language } from "../../shared/settings.ts";
 import { count, isolated, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -123,7 +123,11 @@ export function RefusedNote({ refused }: { readonly refused: Refused | undefined
     <p
       role="alert"
       data-part="attach-refused"
-      className={refused === undefined ? "sr-only" : "text-small wrap-anywhere text-danger"}
+      className={
+        refused === undefined
+          ? "sr-only"
+          : `max-h-10 overflow-y-auto overscroll-contain text-small leading-5 wrap-anywhere text-danger ${FOCUS}`
+      }
     >
       {refused === undefined ? null : refusedWords(t, language, refused)}
     </p>
