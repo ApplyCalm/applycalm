@@ -20,7 +20,7 @@ import {
 } from "./app.ts";
 import { SUMMARY, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
-import { endings, firstTurnCalls, JOB, send, shownId } from "./job-steps.ts";
+import { endings, firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { ANSWER, ASK_TURN, WHY } from "./question-steps.ts";
 
@@ -88,6 +88,33 @@ const forms = await startFormServer();
 after(() => forms.close());
 
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a browser refusal leaves the site choice to the person without a retry`,
+    LIMIT,
+    async () => {
+      const form = forms.pageUrl("greenhouse");
+      const calls = [...firstTurnCalls(form).slice(2), JOB_LINK];
+      const app = await appWith(`off-web-site-${language}`, language, [{ calls }]);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        await untilEnded(page, "ended: notPublic");
+        const card = await siteCard(page, say, form);
+        const feed = page.locator("[data-part=feed]");
+        assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
+        await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
+        await page.screenshot({ path: join(shots, `${language}-site.png`) });
+        await card.getByRole("button", { name: say("site.confirm") }).click();
+        await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
+        await shown(feed.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
+        await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `in ${language}, a question still needs an answer after the browser stops the agent`,
     LIMIT,
