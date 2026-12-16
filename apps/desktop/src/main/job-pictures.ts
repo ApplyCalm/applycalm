@@ -1,7 +1,13 @@
-// The pictures of a message, between the page and the store: a message the page sent with
-// pictures is kept or refused whole, and the page is given a picture of its own application to
+// The attachments of a message, between the page and the store: a message the page sent with
+// files is kept or refused whole, and the page is given a picture of its own application to
 // draw in the feed. Neither names a file's path (PROGRESS, Questions 68).
-import { keepPictures, shownPicture } from "@applycalm/core/attachments";
+import {
+  keepPictures,
+  type SentAttachment,
+  shownPicture,
+  takesPictures,
+} from "@applycalm/core/attachments";
+import { documentKind, DOCUMENT_TEXT_MAX } from "@applycalm/core/picture-kind";
 import { formPictureBytes } from "@applycalm/core/form-pictures";
 import { Effect } from "effect";
 import type {
@@ -11,19 +17,43 @@ import type {
   PicturesAnswer,
 } from "../shared/job-pictures.ts";
 import type { Workspace } from "./workspace.ts";
+import { readDocument } from "./cv-files.ts";
 
 /**
- * Keeps the message with its pictures in the workspace at `folder`. What refuses the pictures is
+ * Keeps the message with all its files. What refuses an attachment is
  * the person's to read, so it comes back as its reason. Any other failure rises.
  */
-export function keptPictures(
+export async function keptPictures(
   workspace: Workspace,
   folder: string,
   { application, text, pictures }: PicturedMessage,
 ): Promise<PicturesAnswer> {
+  const files: SentAttachment[] = [];
+  // Extract before opening a write transaction. The store checks the site again at commit.
+  let checked = false;
+  for (const { name, bytes } of pictures) {
+    const kind = documentKind(bytes);
+    if (kind === null) {
+      files.push({ name, bytes });
+      continue;
+    }
+    if (!checked && !(await workspace(takesPictures(Number(application)))))
+      return { kept: false, reason: "early" };
+    checked = true;
+    const read = await readDocument(kind, bytes);
+    if (read.text === undefined)
+      return {
+        kept: false,
+        reason: read.state === "pictures" ? "noText" : "unreadable",
+        picture: name,
+      };
+    if (read.text.length > DOCUMENT_TEXT_MAX)
+      return { kept: false, reason: "longText", picture: name };
+    files.push({ name, size: bytes.length, text: read.text });
+  }
   const kept: PicturesAnswer = { kept: true };
   return workspace(
-    keepPictures(folder, Number(application), text, pictures).pipe(
+    keepPictures(folder, Number(application), text, files).pipe(
       Effect.as(kept),
       Effect.catchTag("PictureRefused", ({ reason, picture }) =>
         Effect.succeed<PicturesAnswer>({

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { boxes } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import { AttachButton, PictureStrip, RefusedNote } from "./ComposerPictures.tsx";
+import { DocumentList } from "./DocumentList.tsx";
 import { COMPOSER_FIELD, enterDoes, offReasonOf, sendStateOf, writtenIn } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
@@ -13,7 +14,7 @@ import { usePictureIntake } from "./use-picture-intake.ts";
  * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
  * with its lines, over a foot that ends with the agent picker and a round send button. While the
  * agent works and the box is empty, the button reads Stop. A line under the box says that what is
- * written goes to the AI provider (owner, 2026-12-07). With `attach`, the box takes pictures by
+ * written goes to the AI provider (owner, 2026-12-07). With `attach`, the box takes files by
  * its paperclip, a paste and a drop, and shows them over the field until they go with the message.
  * What it holds and has not sent stays its application's when the person opens another (kept.ts).
  */
@@ -23,14 +24,14 @@ interface ComposerProps {
   readonly placeholder?: string;
   /** Send is off, while no agent is there to read the message. */
   readonly off?: boolean;
-  /** Sends the text written, which `canSend` allows, with the pictures attached to it. */
+  /** Sends the text written, which `canSend` allows, with the files attached to it. */
   readonly onSend?: Send;
   readonly canSend?: (text: string) => boolean;
   /** The most characters a message holds, which an off send button then names. */
   readonly max?: number;
   /** The run on screen, which a pressed Stop belongs to. */
   readonly run?: string | undefined;
-  /** The box takes pictures: "early" while the application takes none yet, and the box says so. */
+  /** The box takes files: "early" while the application takes none yet, and the box says so. */
   readonly attach?: "on" | "early";
   /** The application whose row in the sidebar hands the box the files dropped on it. */
   readonly dropsOf?: string | undefined;
@@ -71,6 +72,10 @@ function usePictures(
   const intake = usePictureIntake(draft, takes ? dropsOf : undefined);
   return {
     draft,
+    pictures: draft.pictures.filter((file) => "address" in file),
+    documents: draft.pictures
+      .filter((file) => !("address" in file))
+      .map(({ key, name, bytes }) => ({ id: key, name, size: bytes.length })),
     takes,
     remove: (key: string) => {
       draft.remove(key);
@@ -79,7 +84,7 @@ function usePictures(
     over: takes && intake.over,
     drop: takes ? intake.drop : {},
     onPaste: takes ? intake.onPaste : undefined,
-    // A message with pictures needs words, and the empty field says so.
+    // A message with files needs words, and the empty field says so.
     asks: draft.pictures.length > 0 ? t("composer.placeholderPictures") : undefined,
   };
 }
@@ -119,14 +124,18 @@ export function Composer(props: ComposerProps) {
   const { t } = useTranslation();
   const key = useDraftKey();
   const [{ text, unsent }, change] = useKept(boxes, key);
-  const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(props, key);
+  const { draft, pictures, documents, takes, remove, over, drop, onPaste, asks } = usePictures(
+    props,
+    key,
+  );
   const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   return (
     <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
           that holds more than its field and buttons as a panel, whose field needs its own edge. */}
-      <PictureStrip pictures={draft.pictures} onRemove={remove} />
+      <PictureStrip pictures={pictures} onRemove={remove} />
+      <DocumentList files={documents} onRemove={remove} />
       {takes ? <RefusedNote refused={draft.refused} /> : null}
       <UnsentNote unsent={unsent} />
       <form

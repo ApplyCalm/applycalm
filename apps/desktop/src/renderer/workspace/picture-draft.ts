@@ -24,6 +24,16 @@ export interface DraftPicture extends ReadPicture {
   readonly address: string;
 }
 
+interface DraftDocument {
+  readonly key: string;
+  readonly name: string;
+  readonly kind: "pdf" | "docx";
+  readonly bytes: Uint8Array;
+}
+
+export type DraftAttachment = DraftPicture | DraftDocument;
+type ReadFile = Pick<ReadPicture, "name" | "bytes">;
+
 /** What is known of a file before it is read. */
 interface Unread {
   readonly name: string;
@@ -72,7 +82,7 @@ interface Joining<P> {
   readonly join: (picture: P) => void;
 }
 
-async function joined<F extends Unread, P extends ReadPicture>(
+async function joined<F extends Unread, P extends ReadFile>(
   file: F,
   draft: Joining<P>,
   read: (file: F) => Promise<P | PictureRefusal>,
@@ -91,7 +101,7 @@ async function joined<F extends Unread, P extends ReadPicture>(
  * by then, so a file that is none takes no picture's place. It gives why the first one left out
  * was. A file too large is refused by its size, before any of it is read.
  */
-export async function joinEach<F extends Unread, P extends ReadPicture>(
+export async function joinEach<F extends Unread, P extends ReadFile>(
   files: readonly F[],
   draft: Joining<P>,
   read: (file: F) => Promise<P | PictureRefusal>,
@@ -110,7 +120,7 @@ export async function joinEach<F extends Unread, P extends ReadPicture>(
  * The draft once the pictures of a message that was not kept come back: they stand first, and
  * those attached since stay while they fit beside them.
  */
-export function restored<P extends ReadPicture>(
+export function restored<P extends ReadFile>(
   back: readonly P[],
   since: readonly P[],
 ): { readonly pictures: P[]; readonly refused?: PictureRefusal } {

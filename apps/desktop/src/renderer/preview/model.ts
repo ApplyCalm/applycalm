@@ -101,6 +101,11 @@ export type FeedItem =
       readonly at: Date;
       readonly text: string;
       readonly pictures?: readonly { readonly id: number; readonly name: string }[];
+      readonly documents?: readonly {
+        readonly id: number;
+        readonly name: string;
+        readonly size: number;
+      }[];
     }
   | {
       readonly kind: "site";

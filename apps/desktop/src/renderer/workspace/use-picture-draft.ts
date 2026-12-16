@@ -1,17 +1,18 @@
 // The pictures of the message being written in the box: what the person attached by the
 // paperclip, a paste or a drop, and has not sent yet. They stay in the page until Send, in the
 // draft of the box's application (box-draft.ts).
+import { documentKind } from "@applycalm/core/picture-kind";
 import { useCallback, useEffect, useMemo } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import { type BoxDraft, boxes, reads, whileRead } from "./box-draft.ts";
 import { useKept } from "./kept.ts";
-import { type DraftPicture, joinEach, pictureOf, restored, told } from "./picture-draft.ts";
+import { type DraftAttachment, joinEach, pictureOf, restored, told } from "./picture-draft.ts";
 
 /** Why nothing was attached: a picture refused, or one the clipboard does not hold yet. */
 export type Refused = PictureRefusal | { readonly reason: "notReady" };
 
 export interface PictureDraft {
-  readonly pictures: readonly DraftPicture[];
+  readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
   /** True while a file attached is still read: a message sent now would go without it. */
@@ -22,9 +23,9 @@ export interface PictureDraft {
   readonly add: (files: readonly File[], folders?: readonly File[]) => Promise<void>;
   readonly remove: (key: string) => void;
   /** Empties the draft as its message goes, and gives what it held. */
-  readonly take: () => readonly DraftPicture[];
+  readonly take: () => readonly DraftAttachment[];
   /** Puts back the pictures of a message that was not kept, before any attached since. */
-  readonly putBack: (pictures: readonly DraftPicture[], why?: Refused) => void;
+  readonly putBack: (pictures: readonly DraftAttachment[], why?: Refused) => void;
   readonly refuse: (why: Refused) => void;
 }
 
@@ -40,8 +41,10 @@ const addressOf = (bytes: Uint8Array<ArrayBuffer>, kind: string) =>
     reader.readAsDataURL(new Blob([bytes], { type: `image/${kind}` }));
   });
 
-async function read(file: File): Promise<DraftPicture | PictureRefusal> {
+async function read(file: File): Promise<DraftAttachment | PictureRefusal> {
   const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = documentKind(bytes);
+  if (kind !== null) return { name: file.name, key: crypto.randomUUID(), kind, bytes };
   const picture = pictureOf(file.name, bytes);
   if ("reason" in picture) return picture;
   // The file is read once: the strip draws the bytes that go to the main process.
@@ -78,7 +81,7 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
   // to what is held when it joins, in the draft it was attached to.
   const held = useCallback(() => boxes.get(key).pictures, [key]);
   const keep = useCallback(
-    (pictures: readonly DraftPicture[]) => change((now) => ({ ...now, pictures })),
+    (pictures: readonly DraftAttachment[]) => change((now) => ({ ...now, pictures })),
     [change],
   );
   const setRefused = useCallback(
@@ -96,7 +99,7 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
       if (early) return;
       const draft = {
         held,
-        join: (picture: DraftPicture) => keep([...held(), picture]),
+        join: (picture: DraftAttachment) => keep([...held(), picture]),
       };
       const why = await during(() => joinEach(files, draft, read));
       if (noFolder === undefined && why !== undefined) setRefused(why);

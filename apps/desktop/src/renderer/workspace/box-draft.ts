@@ -2,12 +2,12 @@
 // files under way, kept per application in the page (kept.ts). A send that fails after the person
 // left comes back to its own box, and a picture read after they left joins it.
 import { keptStore } from "./kept.ts";
-import type { DraftPicture } from "./picture-draft.ts";
+import type { DraftAttachment } from "./picture-draft.ts";
 import type { Refused } from "./use-picture-draft.ts";
 
 export interface BoxDraft {
   readonly text: string;
-  readonly pictures: readonly DraftPicture[];
+  readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
   /** The last message was not kept, until the next send. */

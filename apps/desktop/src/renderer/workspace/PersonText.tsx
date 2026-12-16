@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { ContentText, FOCUS } from "@applycalm/ui";
 import { FeedPictures } from "./FeedPictures.tsx";
+import { DocumentList } from "./DocumentList.tsx";
 import { KeepPlace } from "./feed-follow.ts";
 import type { Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
@@ -107,6 +108,7 @@ export function PersonText({ item, join }: PersonTextProps) {
     <div className="flex justify-end ps-12">
       <div className="flex min-w-0 flex-col items-end gap-2">
         <FeedPictures pictures={item.pictures ?? []} />
+        <DocumentList files={item.documents ?? []} />
         <div data-from="person" className={`rounded-card bg-sunken px-3 py-2 ${before} ${after}`}>
           <span className="sr-only">{t("feed.yourMessage")}</span>
           <Words text={item.text} />

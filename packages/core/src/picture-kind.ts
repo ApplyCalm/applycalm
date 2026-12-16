@@ -14,12 +14,33 @@ export const PICTURE_NAME_MAX = 255;
 // that small, and are ApplyCalm's own.
 export const PICTURES_BYTES_MAX = 20 * 1024 * 1024;
 export const PICTURES_MAX = 20;
+// Later turns read the whole document again. Refuse long files instead of cutting off their text.
+export const DOCUMENT_TEXT_MAX = 20_000;
 
 const starts = (bytes: Uint8Array, head: readonly number[], at = 0) =>
   head.every((byte, index) => bytes[at + index] === byte);
 const GIF = [0x47, 0x49, 0x46, 0x38];
 const RIFF = [0x52, 0x49, 0x46, 0x46];
 const WEBP = [0x57, 0x45, 0x42, 0x50];
+
+const has = (bytes: Uint8Array, marker: readonly number[]) => {
+  const first = marker[0];
+  if (first === undefined) return false;
+  for (let at = bytes.indexOf(first); at >= 0; at = bytes.indexOf(first, at + 1)) {
+    if (starts(bytes, marker, at)) return true;
+  }
+  return false;
+};
+
+const WORD_BODY = [...new TextEncoder().encode("word/document.xml")];
+const PDF_END = [...new TextEncoder().encode("%%EOF")];
+
+// A header alone is no document. The main process must still open it and read its text.
+export function documentKind(bytes: Uint8Array): "pdf" | "docx" | null {
+  if (starts(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]) && has(bytes, PDF_END)) return "pdf";
+  if (starts(bytes, [0x50, 0x4b, 0x03, 0x04]) && has(bytes, WORD_BODY)) return "docx";
+  return null;
+}
 
 /** The kind of picture `bytes` start as, or null for anything else. Only its first bytes are read. */
 export function pictureKind(bytes: Uint8Array): PictureKind | null {

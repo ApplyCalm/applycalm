@@ -18,7 +18,7 @@ import { DraftOwnerContext } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
 import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
-import type { DraftPicture } from "./picture-draft.ts";
+import type { DraftAttachment } from "./picture-draft.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, Status } from "../preview/model.ts";
 import { type RunActions, RunActionsContext } from "./run-actions.ts";
@@ -96,7 +96,7 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
 async function sent(
   application: string,
   text: string,
-  pictures: readonly DraftPicture[],
+  pictures: readonly DraftAttachment[],
 ): Promise<PictureRefusal | undefined> {
   if (pictures.length === 0) {
     await window.applycalm.sendJobMessage({ application, text });

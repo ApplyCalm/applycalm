@@ -1,7 +1,5 @@
-// The pictures the person attaches to a message in an application's message box, as T3 Code's
-// composer takes them (docs/T3_FEATURES.md §3). A picture goes to the AI provider, so one is kept,
-// and a turn is told of one, only once the job, its route and its site are ready: no turn before
-// the person confirmed the site reads one (PROGRESS, Questions 68).
+// The AI provider receives attachments. Keep and share them only once the job, route and site
+// are ready (Question 68). For documents only the extracted text leaves the desktop reader.
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -11,6 +9,7 @@ import { statusOf } from "./applications.ts";
 import { readyForCv } from "./fit.ts";
 import { keepMessage, toldMessages } from "./messages.ts";
 import {
+  DOCUMENT_TEXT_MAX,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
   PictureKind,
@@ -31,30 +30,57 @@ export interface ToldPicture extends SentPicture {
   readonly kind: PictureKind;
 }
 
+export interface ToldDocument {
+  readonly name: string;
+  readonly text: string;
+}
+
+export type SentAttachment = SentPicture | (ToldDocument & { readonly size: number });
+const StoredKind = Schema.Union([PictureKind, Schema.Literal("txt")]);
+
 /**
- * Why a message's pictures were not kept: one is no picture by its bytes, too large or named too
- * long, the application would hold too many or too much, or it is too early for one.
+ * The caller needs to distinguish a file the person can replace from a full application
+ * or a site that still needs confirmation.
  */
 export class PictureRefused extends Data.TaggedError("PictureRefused")<{
-  readonly reason: "kind" | "size" | "name" | "count" | "total" | "early";
-  /** The name of the picture that is the reason. An error's own `name` says what kind it is. */
+  readonly reason:
+    | "kind"
+    | "size"
+    | "name"
+    | "count"
+    | "total"
+    | "early"
+    | "noText"
+    | "unreadable"
+    | "longText";
+  /** The name of the file that is the reason. An error's own `name` says what kind it is. */
   readonly picture?: string;
 }> {}
 
-const checked = ({ name, bytes }: SentPicture) =>
+const checked = (file: SentAttachment) =>
   Effect.gen(function* () {
+    const { name } = file;
+    const size = "text" in file ? file.size : file.bytes.length;
     if (name.length > PICTURE_NAME_MAX) return yield* new PictureRefused({ reason: "name" });
-    if (bytes.length > PICTURE_BYTES_MAX)
+    if (size > PICTURE_BYTES_MAX)
       return yield* new PictureRefused({ reason: "size", picture: name });
+    if ("text" in file) {
+      if (file.text.trim() === "")
+        return yield* new PictureRefused({ reason: "noText", picture: name });
+      if (file.text.length > DOCUMENT_TEXT_MAX)
+        return yield* new PictureRefused({ reason: "longText", picture: name });
+      return { name, size, kind: "txt" as const, bytes: new TextEncoder().encode(file.text) };
+    }
+    const { bytes } = file;
     const kind = pictureKind(bytes);
     if (kind === null) return yield* new PictureRefused({ reason: "kind", picture: name });
-    return { name, bytes, kind };
+    return { name, size, bytes, kind };
   });
 
 const Held = Schema.Struct({ count: Schema.Int, bytes: Schema.Int });
 
-/** Fails when `application` would hold too many pictures, or too much, with `more`. */
-const room = (application: number, more: readonly SentPicture[]) =>
+/** Fails when `application` would hold too many files, or too much, with `more`. */
+const room = (application: number, more: readonly { readonly size: number }[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOne({
@@ -68,24 +94,25 @@ const room = (application: number, more: readonly SentPicture[]) =>
     });
     const held = yield* find(application);
     if (held.count + more.length > PICTURES_MAX) yield* new PictureRefused({ reason: "count" });
-    const size = more.reduce((sum, { bytes }) => sum + bytes.length, held.bytes);
+    const size = more.reduce((sum, file) => sum + file.size, held.bytes);
     if (size > PICTURES_BYTES_MAX) yield* new PictureRefused({ reason: "total" });
   });
 
-const fileOf = (dir: string, id: number, kind: PictureKind) => join(dir, `${id}.${kind}`);
+const fileOf = (dir: string, id: number, kind: typeof StoredKind.Type) =>
+  join(dir, `${id}.${kind}`);
 
 /**
- * The folder of the pictures of `application` in `workspace`. It is outside the application's own
+ * The folder of the attachments of `application` in `workspace`. It is outside the application's own
  * folder, any file of which the upload tool may put in a form of a confirmed site (ARCHITECTURE
- * §4): whether a picture may go there is the owner's to say.
+ * §4): whether an attachment may go there is the owner's to say.
  */
 export const folderOf = (workspace: string, application: number) =>
   join(workspace, "attachments", String(application));
 
-/** Whether a message of `application` may hold a picture, and a turn of it be told one. */
+/** Whether a message of `application` may hold a file, and a turn of it be told one. */
 export const takesPictures = readyForCv;
 
-/** The folder of the pictures of `application`, or null before it is ready for one. */
+/** The folder of the attachments of `application`, or null before it is ready for one. */
 const picturesFolder = (workspace: string, application: number) =>
   Effect.gen(function* () {
     if (!(yield* takesPictures(application))) return null;
@@ -93,15 +120,15 @@ const picturesFolder = (workspace: string, application: number) =>
   });
 
 /**
- * Keeps the message the person sent about `application` with its `pictures`, all or none, and
- * gives the message's id. Each picture's bytes go to a file only the person reads, named by the
- * picture's id, never by the name the person's file had. With no picture it is any message.
+ * Keeps the message the person sent about `application` with its attachments, all or none, and
+ * gives the message's id. Pictures and extracted text go to a file only the person reads, named by the
+ * attachment's id so the name the person supplied never becomes a path.
  */
 export const keepPictures = (
   workspace: string,
   application: number,
   text: string,
-  pictures: readonly SentPicture[],
+  pictures: readonly SentAttachment[],
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -121,8 +148,8 @@ export const keepPictures = (
       // The files are written without a turn of the event loop, as another connection of the app's
       // process that writes meanwhile would hold the process for 5 s, then fail.
       yield* Effect.sync(() => mkdirSync(dir, { recursive: true }));
-      for (const { name, kind, bytes } of sent) {
-        const row = { message_id: message, name, kind, bytes: bytes.length };
+      for (const { name, kind, bytes, size } of sent) {
+        const row = { message_id: message, name, kind, bytes: size };
         const [added] = yield* sql<{ id: number }>`
           INSERT INTO attachments ${sql.insert(row)} RETURNING id
         `;
@@ -143,7 +170,7 @@ export const keepPictures = (
       .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
   });
 
-const Row = Schema.Struct({ id: Schema.Int, name: Schema.String, kind: PictureKind });
+const Row = Schema.Struct({ id: Schema.Int, name: Schema.String, kind: StoredKind });
 
 /** The bytes of `file`, or null when it is gone. Any other failure to read it rises. */
 export async function fileBytes(file: string): Promise<Uint8Array | null> {
@@ -156,15 +183,17 @@ export async function fileBytes(file: string): Promise<Uint8Array | null> {
 }
 
 /**
- * The pictures the next turn of `application` reads: every one the person sent, the first first,
+ * The attachments the next turn of `application` reads: every one the person sent, the first first,
  * or none while the job, its route or its site is not ready, as after the person took their yes
- * to the site back. A picture whose file the person took out of the folder is left out.
+ * to the site back. An attachment whose file the person took out of the folder is left out.
  */
-export const toldPictures = (workspace: string, application: number) =>
+const toldAttachments = (workspace: string, application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const dir = yield* picturesFolder(workspace, application);
-    if (dir === null) return [];
+    const pictures: ToldPicture[] = [];
+    const documents: ToldDocument[] = [];
+    if (dir === null) return { pictures, documents };
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
       Result: Row,
@@ -174,21 +203,25 @@ export const toldPictures = (workspace: string, application: number) =>
       `,
     });
     const rows = yield* findAll(application);
-    const read = yield* Effect.forEach(rows, ({ id, name, kind }) =>
-      Effect.promise(async (): Promise<ToldPicture | null> => {
-        const bytes = await fileBytes(fileOf(dir, id, kind));
-        return bytes === null ? null : { name, kind, bytes };
-      }),
-    );
-    return read.filter((picture) => picture !== null);
+    for (const { id, name, kind } of rows) {
+      const bytes = yield* Effect.promise(() => fileBytes(fileOf(dir, id, kind)));
+      if (bytes === null) continue;
+      if (kind === "txt")
+        documents.push({ name, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) });
+      else pictures.push({ name, kind, bytes });
+    }
+    return { pictures, documents };
   });
 
+export const toldPictures = (workspace: string, application: number) =>
+  Effect.map(toldAttachments(workspace, application), ({ pictures }) => pictures);
+
 const Sent = Schema.Struct({ id: Schema.Int, text: Schema.String, sentAt: Schema.String });
-const Named = Schema.Struct({ message: Schema.Int, id: Schema.Int, name: Schema.String });
+const Named = Schema.Struct({ message: Schema.Int, ...Row.fields, size: Schema.Int });
 
 /**
  * The messages the person sent about `application` as its feed shows them, the first first, each
- * with the pictures attached to it. No picture's bytes are read.
+ * with file names and sizes. The feed needs no document text.
  */
 export const shownMessages = (application: number) =>
   Effect.gen(function* () {
@@ -205,19 +238,22 @@ export const shownMessages = (application: number) =>
       Request: Schema.Int,
       Result: Named,
       execute: (key) => sql`
-        SELECT a.message_id AS message, a.id, a.name
+        SELECT a.message_id AS message, a.id, a.name, a.kind, a.bytes AS size
         FROM attachments a JOIN messages m ON m.id = a.message_id
         WHERE m.application_id = ${key} ORDER BY a.id
       `,
     });
-    const pictures = yield* named(application);
-    return (yield* sent(application)).map(({ id: message, text, sentAt }) => ({
-      text,
-      sentAt,
-      pictures: pictures
-        .filter((picture) => picture.message === message)
-        .map(({ id, name }) => ({ id, name })),
-    }));
+    const files = yield* named(application);
+    return (yield* sent(application)).map(({ id: message, text, sentAt }) => {
+      const attached = files.filter((file) => file.message === message);
+      const pictures = attached
+        .filter(({ kind }) => kind !== "txt")
+        .map(({ id, name }) => ({ id, name }));
+      const documents = attached
+        .filter(({ kind }) => kind === "txt")
+        .map(({ id, name, size }) => ({ id, name, size }));
+      return { text, sentAt, pictures, ...(documents.length ? { documents } : {}) };
+    });
   });
 
 /**
@@ -232,7 +268,7 @@ export const shownPicture = (workspace: string, application: number, id: number)
       Result: Schema.Struct({ kind: PictureKind }),
       execute: (key) => sql`
         SELECT a.kind FROM attachments a JOIN messages m ON m.id = a.message_id
-        WHERE a.id = ${key} AND m.application_id = ${application}
+        WHERE a.id = ${key} AND m.application_id = ${application} AND a.kind <> 'txt'
       `,
     });
     const found = yield* find(id);
@@ -246,10 +282,11 @@ export const shownPicture = (workspace: string, application: number, id: number)
 
 /**
  * What a turn of `application` after the site is confirmed reads of the person's: their messages,
- * and the pictures they attached. A turn before it reads `toldMessages` alone.
+ * and their attachments. A turn before it reads `toldMessages` alone.
  */
 export const toldAfterSite = (workspace: string, application: number) =>
   Effect.gen(function* () {
     const told = yield* toldMessages(application);
-    return { ...told, pictures: yield* toldPictures(workspace, application) };
+    const { pictures, documents } = yield* toldAttachments(workspace, application);
+    return { ...told, pictures, ...(documents.length ? { documents } : {}) };
   });

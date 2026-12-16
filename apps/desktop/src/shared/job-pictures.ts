@@ -1,6 +1,6 @@
-// The pictures the person attaches to a message in an application's message box: what the page
+// The files the person attaches to a message in an application's message box: what the page
 // sends, and what it is given back. The main process checks each input with these schemas (rule
-// 26), and reads each picture's kind from its bytes, never from what the page says of it.
+// 26), and reads each file's kind from its bytes, never from what the page says of it.
 import {
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
@@ -20,7 +20,7 @@ const SentPictureSchema = Schema.Struct({
 const together = (pictures: readonly { readonly bytes: Uint8Array }[]) =>
   pictures.reduce((sum, { bytes }) => sum + bytes.byteLength, 0);
 
-/** A message with its pictures. No more reaches the main process than an application may hold. */
+/** A message with its files. No more reaches the main process than an application may hold. */
 export const PicturedMessageSchema = Schema.Struct({
   application: ApplicationIdSchema,
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MESSAGE_MAX)),
@@ -37,13 +37,23 @@ export type PicturedMessage = typeof PicturedMessageSchema.Type;
  * application would hold too many or too much, or its site is not confirmed yet.
  */
 export const PictureRefusalSchema = Schema.Struct({
-  reason: Schema.Literals(["kind", "size", "name", "count", "total", "early"]),
-  /** The name of the picture that is the reason, when one is. */
+  reason: Schema.Literals([
+    "kind",
+    "size",
+    "name",
+    "count",
+    "total",
+    "early",
+    "noText",
+    "unreadable",
+    "longText",
+  ]),
+  /** The name of the file that is the reason, when one is. */
   picture: Schema.optionalKey(Schema.String),
 });
 export type PictureRefusal = typeof PictureRefusalSchema.Type;
 
-/** Whether the message was kept with its pictures. One that was not is kept in no part. */
+/** Whether the message was kept with its attachments. One that was not is kept in no part. */
 export const PicturesAnswerSchema = Schema.Union([
   Schema.Struct({ kept: Schema.Literal(true) }),
   Schema.Struct({ kept: Schema.Literal(false), ...PictureRefusalSchema.fields }),

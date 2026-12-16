@@ -65,7 +65,7 @@ interface Outcome {
   readonly text: string | undefined;
 }
 
-async function readOne(kind: CvKind, bytes: Uint8Array): Promise<Outcome> {
+export async function readDocument(kind: CvKind, bytes: Uint8Array): Promise<Outcome> {
   try {
     const text = await textOf({ kind, bytes });
     return text.trim() === "" ? { state: "pictures", text: undefined } : { state: "read", text };
@@ -93,7 +93,7 @@ export function openCvImport(): CvImport {
     if (held(name)) return keep({ name, size, state: "added" });
     if (kind === undefined) return keep({ name, size, state: "notCv" });
     if (readCount() >= CV_FILES_MAX) return keep({ name, kind, size, state: "tooMany" });
-    const { state, text } = await readOne(kind, bytes);
+    const { state, text } = await readDocument(kind, bytes);
     keep({ name, kind, size, state }, text);
   }
 

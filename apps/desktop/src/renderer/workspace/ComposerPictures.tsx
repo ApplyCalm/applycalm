@@ -1,4 +1,5 @@
 import {
+  DOCUMENT_TEXT_MAX,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
   PICTURES_BYTES_MAX,
@@ -16,16 +17,16 @@ import type { DraftPicture } from "./picture-draft.ts";
 import type { Refused } from "./use-picture-draft.ts";
 
 // The kinds the store keeps. A file of another kind picked anyway is refused by its bytes.
-const KINDS = "image/gif,image/jpeg,image/png,image/webp";
+const KINDS = "image/gif,image/jpeg,image/png,image/webp,.pdf,.docx";
 
 interface AttachProps {
-  /** While the application takes no picture yet, a press says so and opens no chooser. */
+  /** While the application takes no files yet, a press says so and opens no chooser. */
   readonly early: boolean;
   readonly onEarly: () => void;
   readonly onFiles: (files: readonly File[]) => void;
 }
 
-/** T3 Code's paperclip, at the start of the box's foot. It opens the chooser for pictures. */
+/** T3 Code's paperclip, at the start of the box's foot. It opens the file chooser. */
 export function AttachButton({ early, onEarly, onFiles }: AttachProps) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
@@ -92,7 +93,7 @@ export function PictureStrip({ pictures, onRemove }: StripProps) {
   );
 }
 
-/** Why a picture was not attached. Each reason's words by its whole key (rule 23). */
+/** Why a file was not attached. Each reason's words by its whole key (rule 23). */
 function refusedWords(t: TFunction, language: Language, refused: Refused): string {
   const name = "picture" in refused ? refused.picture : undefined;
   const size = megabytes(PICTURE_BYTES_MAX / 1024 / 1024, language);
@@ -108,6 +109,9 @@ function refusedWords(t: TFunction, language: Language, refused: Refused): strin
       size: megabytes(PICTURES_BYTES_MAX / 1024 / 1024, language),
     }),
     early: t("composer.refused.early"),
+    noText: t("composer.refused.noText", { name }),
+    unreadable: t("composer.refused.unreadable", { name }),
+    longText: t("composer.refused.longText", { name, max: count(DOCUMENT_TEXT_MAX, language) }),
     notReady: t("composer.refused.notReady"),
   };
   return words[refused.reason];

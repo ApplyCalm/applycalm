@@ -2,13 +2,13 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner. See the [roadmap](./docs/ROADMAP.md) and `spikes/`. The specs and `approved-dependencies.txt` record the owner's choices. The measured pass checks `docs/design/approved/`. Claude Code uses `.agents/skills/pstack-unslop/SKILL.md`.
+Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner. See the [roadmap](./docs/ROADMAP.md) and `spikes/`. The measured pass checks `docs/design/approved/`.
 
 See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+Next 147. Review document attachments. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
 
 ## Next
 
@@ -158,7 +158,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 144. The first tab's page can close itself, and the browser stays empty until a restart. An address typed as the tab on show closes opens in the first tab, not taken by the person (`tab.ts`; council on `tab-default-look`).
 145. The sidebar shown over the panes is no dialog, so find opens behind it (council on `t3-find`).
 146. The same as 163.
-147. Read an attached PDF or Word file as its text (Questions 68).
+147. Done.
 148. Ask the owner whether the agent may put an attached file into a form's upload field (rule 28).
 149. Say before a turn that the model picked takes no picture: Codex's catalog lists each model's input kinds.
 150. Ask the owner whether a picture loses what its camera wrote in it, such as the place, before the provider gets it.
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 147. Read PDF and DOCX attachments locally and send their text to eligible turns (Question 68).
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.

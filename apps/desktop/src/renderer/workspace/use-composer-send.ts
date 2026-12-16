@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { BoxDraft } from "./box-draft.ts";
-import { type DraftPicture, restoredText } from "./picture-draft.ts";
+import { type DraftAttachment, restoredText } from "./picture-draft.ts";
 import type { PictureDraft, Refused } from "./use-picture-draft.ts";
 
 /**
@@ -10,7 +10,7 @@ import type { PictureDraft, Refused } from "./use-picture-draft.ts";
  */
 export type Send = (
   text: string,
-  pictures: readonly DraftPicture[],
+  pictures: readonly DraftAttachment[],
 ) => Promise<PictureRefusal | undefined> | undefined;
 
 interface Box {

@@ -264,11 +264,12 @@ function withMessages(view: JobView, placed: Placed, before?: string): Placed {
   const shown = later === -1 ? view.messages.length : later;
   const sent = view.messages
     .slice(placed.shown, shown)
-    .map(({ text, sentAt, pictures }): FeedItem => ({
+    .map(({ text, sentAt, pictures, documents }): FeedItem => ({
       kind: "person",
       at: date(sentAt),
       text,
       ...(pictures.length === 0 ? {} : { pictures }),
+      ...(documents === undefined ? {} : { documents }),
     }));
   return { items: [...placed.items, ...sent], shown };
 }
