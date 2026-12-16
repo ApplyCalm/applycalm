@@ -208,7 +208,8 @@ export function addressesOf(sent: readonly Sent[], failed: readonly Failed[]) {
  * address a load of it failed at, the first `MOST_SENT` of each, and whether there were more.
  */
 function sentOn(page: WebContents, address: string) {
-  // The move's own load is a request too, though the tab hears of no send to it.
+  // The move's own load is a request too, though the tab hears of no send to it, once it starts:
+  // a page that asks to stay keeps the tab from asking anything.
   const own: Sent = { url: new URL(address).href, isMainFrame: true, defaultPrevented: false };
   const sent: Sent[] = [];
   const failed: Failed[] = [];
@@ -237,7 +238,7 @@ function sentOn(page: WebContents, address: string) {
   page.on("did-fail-load", fail);
   return {
     // Asked once the load ended, when every listener has seen each move.
-    addresses: () => ({ over, ...addressesOf([own, ...sent], failed) }),
+    addresses: () => ({ over, ...addressesOf(started ? [own, ...sent] : sent, failed) }),
     stop: () => {
       page.off("did-start-navigation", start);
       page.off("will-frame-navigate", send);
