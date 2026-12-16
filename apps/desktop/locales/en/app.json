@@ -550,6 +550,7 @@
       "noText": "“{{name}}” has no readable text. Remove it and choose a document with selectable text.",
       "unreadable": "Can’t open “{{name}}”. Remove it and choose an unlocked PDF or DOCX file.",
       "longText": "“{{name}}” is too long. Choose a document with up to {{max}} characters.",
+      "textTotal": "Documents for this application can contain up to {{max}} characters in total. Remove a document from this message and try again.",
       "size": "“{{name}}” is over {{size}}",
       "sizeOf": "One file is over {{size}}",
       "name": "A file name is longer than {{max}} characters",

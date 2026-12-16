@@ -10,6 +10,7 @@ import { readyForCv } from "./fit.ts";
 import { keepMessage, toldMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
+  DOCUMENTS_TEXT_MAX,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
   PictureKind,
@@ -49,6 +50,7 @@ export class PictureRefused extends Data.TaggedError("PictureRefused")<{
     | "name"
     | "count"
     | "total"
+    | "textTotal"
     | "early"
     | "noText"
     | "unreadable"
@@ -69,25 +71,35 @@ const checked = (file: SentAttachment) =>
         return yield* new PictureRefused({ reason: "noText", picture: name });
       if (file.text.length > DOCUMENT_TEXT_MAX)
         return yield* new PictureRefused({ reason: "longText", picture: name });
-      return { name, size, kind: "txt" as const, bytes: new TextEncoder().encode(file.text) };
+      return {
+        name,
+        size,
+        characters: file.text.length,
+        kind: "txt" as const,
+        bytes: new TextEncoder().encode(file.text),
+      };
     }
     const { bytes } = file;
     const kind = pictureKind(bytes);
     if (kind === null) return yield* new PictureRefused({ reason: "kind", picture: name });
-    return { name, size, bytes, kind };
+    return { name, size, bytes, kind, characters: 0 };
   });
 
-const Held = Schema.Struct({ count: Schema.Int, bytes: Schema.Int });
+const Held = Schema.Struct({ count: Schema.Int, bytes: Schema.Int, characters: Schema.Int });
 
 /** Fails when `application` would hold too many files, or too much, with `more`. */
-const room = (application: number, more: readonly { readonly size: number }[]) =>
+const room = (
+  application: number,
+  more: readonly { readonly size: number; readonly characters: number }[],
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOne({
       Request: Schema.Int,
       Result: Held,
       execute: (key) => sql`
-        SELECT COUNT(*) AS count, COALESCE(SUM(a.bytes), 0) AS bytes
+        SELECT COUNT(*) AS count, COALESCE(SUM(a.bytes), 0) AS bytes,
+               COALESCE(SUM(a.characters), 0) AS characters
         FROM attachments a JOIN messages m ON m.id = a.message_id
         WHERE m.application_id = ${key}
       `,
@@ -96,6 +108,8 @@ const room = (application: number, more: readonly { readonly size: number }[]) =
     if (held.count + more.length > PICTURES_MAX) yield* new PictureRefused({ reason: "count" });
     const size = more.reduce((sum, file) => sum + file.size, held.bytes);
     if (size > PICTURES_BYTES_MAX) yield* new PictureRefused({ reason: "total" });
+    const characters = more.reduce((sum, file) => sum + file.characters, held.characters);
+    if (characters > DOCUMENTS_TEXT_MAX) yield* new PictureRefused({ reason: "textTotal" });
   });
 
 const fileOf = (dir: string, id: number, kind: typeof StoredKind.Type) =>
@@ -148,8 +162,8 @@ export const keepPictures = (
       // The files are written without a turn of the event loop, as another connection of the app's
       // process that writes meanwhile would hold the process for 5 s, then fail.
       yield* Effect.sync(() => mkdirSync(dir, { recursive: true }));
-      for (const { name, kind, bytes, size } of sent) {
-        const row = { message_id: message, name, kind, bytes: size };
+      for (const { name, kind, bytes, size, characters } of sent) {
+        const row = { message_id: message, name, kind, bytes: size, characters };
         const [added] = yield* sql<{ id: number }>`
           INSERT INTO attachments ${sql.insert(row)} RETURNING id
         `;

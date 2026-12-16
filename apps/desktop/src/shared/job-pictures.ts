@@ -47,6 +47,7 @@ export const PictureRefusalSchema = Schema.Struct({
     "noText",
     "unreadable",
     "longText",
+    "textTotal",
   ]),
   /** The name of the file that is the reason, when one is. */
   picture: Schema.optionalKey(Schema.String),

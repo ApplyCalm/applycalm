@@ -16,6 +16,7 @@ export const PICTURES_BYTES_MAX = 20 * 1024 * 1024;
 export const PICTURES_MAX = 20;
 // Later turns read the whole document again. Refuse long files instead of cutting off their text.
 export const DOCUMENT_TEXT_MAX = 20_000;
+export const DOCUMENTS_TEXT_MAX = 40_000;
 
 const starts = (bytes: Uint8Array, head: readonly number[], at = 0) =>
   head.every((byte, index) => bytes[at + index] === byte);
@@ -33,11 +34,12 @@ const has = (bytes: Uint8Array, marker: readonly number[]) => {
 };
 
 const WORD_BODY = [...new TextEncoder().encode("word/document.xml")];
-const PDF_END = [...new TextEncoder().encode("%%EOF")];
+const PDF_OBJECT = [...new TextEncoder().encode("obj")];
 
-// A header alone is no document. The main process must still open it and read its text.
+// PDF.js can recover objects even when the file has lost its final marker. A bare header
+// has no objects to recover.
 export function documentKind(bytes: Uint8Array): "pdf" | "docx" | null {
-  if (starts(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]) && has(bytes, PDF_END)) return "pdf";
+  if (starts(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]) && has(bytes, PDF_OBJECT)) return "pdf";
   if (starts(bytes, [0x50, 0x4b, 0x03, 0x04]) && has(bytes, WORD_BODY)) return "docx";
   return null;
 }

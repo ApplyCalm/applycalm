@@ -306,6 +306,12 @@ void test("a long document is refused whole and one at the limit keeps its full 
     const told = await workspace(toldAfterSite(folder, application));
     assert.deepEqual(told.documents, [{ name, text }]);
     assert.deepEqual(told.messages, [ASKS]);
+    await workspace(send("م".repeat(DOCUMENT_TEXT_MAX)));
+    assert.deepEqual(
+      await workspace(Effect.flip(send("x"))),
+      new PictureRefused({ reason: "textTotal" }),
+    );
+    assert.equal((await workspace(shownMessages(application))).length, 2);
   }));
 
 void test("a blank PDF or damaged DOCX leaves the whole message unsent", () =>

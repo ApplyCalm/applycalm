@@ -1,5 +1,6 @@
 import {
   DOCUMENT_TEXT_MAX,
+  DOCUMENTS_TEXT_MAX,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
   PICTURES_BYTES_MAX,
@@ -112,6 +113,7 @@ function refusedWords(t: TFunction, language: Language, refused: Refused): strin
     noText: t("composer.refused.noText", { name }),
     unreadable: t("composer.refused.unreadable", { name }),
     longText: t("composer.refused.longText", { name, max: count(DOCUMENT_TEXT_MAX, language) }),
+    textTotal: t("composer.refused.textTotal", { max: count(DOCUMENTS_TEXT_MAX, language) }),
     notReady: t("composer.refused.notReady"),
   };
   return words[refused.reason];
