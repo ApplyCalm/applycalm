@@ -180,6 +180,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A link that leads on to a host no lookup finds, as a dead link does.
   else if (path === "/to-gone")
     response.writeHead(302, { location: `http://gone.example:${port}/jobs/12` }).end();
+  // One that leads on to a host no lookup finds, whose page a proxy the tests set opens.
+  else if (path === "/to-proxied")
+    response.writeHead(302, { location: `http://proxied.example:${port}/greenhouse` }).end();
   // One that leads on to a page there that never ends loading.
   else if (path === "/to-intranet-news")
     response.writeHead(302, { location: `http://intranet.example:${port}/slow` }).end();
