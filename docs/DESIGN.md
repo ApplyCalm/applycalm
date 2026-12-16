@@ -342,7 +342,7 @@ Every page sits in the same frame:
 
 - **Product name:** at the top of the sidebar, the Folded Folio mark and "ApplyCalm", and at the row's end the button that hides the sidebar, with the `PanelLeftClose` icon.
 - **Navigation:** the six destinations, each with its icon and label. The current one has the `accent-soft` fill and `accent-ink` text, and no other item does.
-- **Working on:** under the navigation, the applications in progress, as rows.
+- **Working on:** under the navigation, the applications in progress, as rows. The list hides its scrollbar. At each edge with rows out of view, the last 12 px fade, or less when fewer pixels are hidden. The fades disappear while a row has keyboard focus.
 - **The person's menu:** at the bottom of the sidebar, the person's initial and first name. It opens a menu that holds the language (English, العربية) and the appearance (Light, Dark, Follow the system), each showing the current choice.
 - **Page header:** the sidebar button while the sidebar is hidden, the page's title, and at the end the page's one main action, such as "Add job" on Applications. A form's Save sits under its last field instead, at the start edge, as the owner chose on 2026-12-01.
 

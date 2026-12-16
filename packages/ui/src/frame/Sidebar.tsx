@@ -1,5 +1,12 @@
 import { SquarePen } from "lucide-react";
-import { type DOMAttributes, type DragEvent, type ReactNode, useId } from "react";
+import {
+  type DOMAttributes,
+  type DragEvent,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
@@ -89,8 +96,27 @@ function rowDrop(drop: RowDrop | undefined, id: string, onPick: (() => void) | u
 
 type WorkingOnProps = Pick<SidebarProps, "workingOn" | "newApplication" | "onPick">;
 
+function measureEdges(list: HTMLUListElement) {
+  const room = list.scrollHeight - list.clientHeight;
+  const above = Math.max(0, Math.min(list.scrollTop, room));
+  list.toggleAttribute("data-scrollable", room > 0);
+  list.style.setProperty("--above", `${above}px`);
+  list.style.setProperty("--below", `${room - above}px`);
+}
+
 function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   const labelId = useId();
+  const list = useRef<HTMLUListElement>(null);
+  // The rows have a fixed height. Adding one can change the scroll range without resizing the list.
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (element === null) return undefined;
+    measureEdges(element);
+    if (workingOn.rows.length === 0) return undefined;
+    const observer = new ResizeObserver(() => measureEdges(element));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [workingOn.rows.length]);
   return (
     <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
       {/* The button stands beside the heading, so the list's name is the heading's words alone. */}
@@ -115,7 +141,11 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
         <p className="px-2 py-1 text-small text-ink-muted">{workingOn.empty}</p>
       ) : null}
       {/* No scrollbar, as T3 Code's sidebar has none, so the rows keep the heading's width. */}
-      <ul className="flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none]">
+      <ul
+        ref={list}
+        onScroll={(event) => measureEdges(event.currentTarget)}
+        className="working-list flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none]"
+      >
         {workingOn.rows.map((row) => (
           // The open row's ring is its edge, so no hairline runs above or under it.
           <li key={row.id} className={`py-0.5 ${NO_LINE_BY_OPEN_ROW}`}>
