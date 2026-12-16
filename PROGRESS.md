@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219 (77, 87). Check round 11 fixes. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -247,7 +247,7 @@ PR 238, Next 219 (77, 87). Check round 11 fixes. Next 220 (78). Before Next 121,
 233. Read the shapes ARCHITECTURE §4.4 gives as limits of Next 233, as "ВІС" and "1.No." (rule 28).
 234. Read a name past 900 characters, an input with no ref named a button and groups around a frame; cap the placeholder read; show a list's choice in a chosen row with no ref (PR 230; rule 28).
 
-The stack holds 235 to 246, including HTTPS redirects (243).
+The stack holds 235 to 246.
 
 247. Done.
 
@@ -257,12 +257,13 @@ See [answers](./docs/log/owner-answers.md) unless a line names another place.
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105 and 107 are answered.
+Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
 
+- 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.
 - 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.
 - 2026-12-16 Next 219. Turn cleanup reports a failed tool shutdown.

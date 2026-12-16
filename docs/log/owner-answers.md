@@ -602,6 +602,10 @@ With Question 77 the tools end the turn on a page off the public web. A page tha
 
 Answer, on 2026-12-15: End the turn, and say so. The tools end it as for any page off the public web, and the feed's note says the page is on this computer or the person's own network, or on a site ApplyCalm could not check. A lookup that failed for a moment costs one press of Try again.
 
+If a host lookup is still pending at the ten-second read deadline, should ApplyCalm end the turn too? (Question 119)
+
+The owner answered on 2026-12-16. "Stop and explain why. The person can press Try again."
+
 PR 233's second blind round found two shapes older than the PR that the guard misses on form fields too: a word that mixes Latin letters with Cyrillic or Greek lookalikes, as "Раssport number", and Arabic's number word with "and", "with" or "your" on it, as ورقم or رقمها, which is not read with a document's name while English "Number" is. How should PR 233 end? (Question 94)
 
 Answer, on 2026-12-15: Fix both in PR 233, and run another blind round before it merges.
