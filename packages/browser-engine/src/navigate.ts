@@ -170,20 +170,47 @@ async function everyOnWeb(
 const MOST_SENT = 100;
 
 /** A move of the main frame, which a listener may stop, as the tab stops a scheme it never opens. */
-interface Sent {
+export interface Sent {
   readonly url: string;
   readonly isMainFrame: boolean;
   readonly defaultPrevented: boolean;
 }
 
+/** An address a load of the main frame failed at, and Chromium's name for why. */
+export interface Failed {
+  readonly url: string;
+  readonly why: string;
+}
+
+const times = (list: readonly string[], url: string) => list.filter((one) => one === url).length;
+
 /**
- * Where the tab is sent once a load of `page` starts from now: each page a redirect or the page's
- * own script sends it to, less any a listener stopped, and each address a load of it failed at,
- * the first `MOST_SENT` of them, and whether there were more.
+ * The addresses a move's loads failed at as their name did not resolve, a dead link (Question 77),
+ * and those that answered, by sending the tab on, a page or a file, as one a load failed at
+ * otherwise did, from each address the tab was `sent` to and each that a load `failed` at.
  */
-function sentOn(page: WebContents) {
+export function addressesOf(sent: readonly Sent[], failed: readonly Failed[]) {
+  const dead = failed.filter(({ why }) => why === NOT_FOUND).map(({ url }) => url);
+  const tried = sent.filter((one) => !one.defaultPrevented).map(({ url }) => url);
+  // Each time the tab is sent to an address is one request there, so one sent to more often than a
+  // load failed there as no lookup finds it answered at least once.
+  const reached = [
+    ...tried.filter((url) => times(tried, url) > times(dead, url)),
+    ...failed.filter(({ why }) => why !== NOT_FOUND).map(({ url }) => url),
+  ];
+  return { failed: [...new Set(dead)], reached: [...new Set(reached)] };
+}
+
+/**
+ * Where the tab is sent once a load of `page` at `address` starts from now: that address, each
+ * page a redirect or the page's own script sends it to, less any a listener stopped, and each
+ * address a load of it failed at, the first `MOST_SENT` of them, and whether there were more.
+ */
+function sentOn(page: WebContents, address: string) {
+  // The move's own load is a request too, though the tab hears of no send to it.
+  const own: Sent = { url: new URL(address).href, isMainFrame: true, defaultPrevented: false };
   const sent: Sent[] = [];
-  const failed: { readonly url: string; readonly why: string }[] = [];
+  const failed: Failed[] = [];
   // An earlier load's events may still come before the move's own load starts.
   let started = false;
   let over = false;
@@ -208,18 +235,8 @@ function sentOn(page: WebContents) {
   page.on("will-redirect", send);
   page.on("did-fail-load", fail);
   return {
-    // Asked once the load ended, when every listener has seen each move. An address a load failed
-    // at as its name did not resolve is a dead link (Question 77), apart from those it reached,
-    // which answered, by sending the tab on, a page or a file, as one a load failed at otherwise did.
-    addresses: () => {
-      const dead = failed.filter(({ why }) => why === NOT_FOUND).map(({ url }) => url);
-      const answered = [...sent.filter((one) => !one.defaultPrevented), ...failed];
-      return {
-        over,
-        failed: [...new Set(dead)],
-        reached: [...new Set(answered.map(({ url }) => url))].filter((one) => !dead.includes(one)),
-      };
-    },
+    // Asked once the load ended, when every listener has seen each move.
+    addresses: () => ({ over, ...addressesOf([own, ...sent], failed) }),
     stop: () => {
       page.off("did-start-navigation", start);
       page.off("will-frame-navigate", send);
@@ -283,7 +300,7 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       scope?.mayMove();
       const decision = decide();
       if (decision.verdict === "refuse") return { refused: decision.reason };
-      const sent = sentOn(page);
+      const sent = sentOn(page, first.address);
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.
       const ended = await agentMoves(() => load(page, first.address, limit)).finally(sent.stop);
       // The address may send the tab on to a page off the public web, which the person sees alone,

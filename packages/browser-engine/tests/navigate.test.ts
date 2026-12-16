@@ -5,7 +5,7 @@ import { createSocket } from "node:dgram";
 import { Resolver } from "node:dns/promises";
 import { once } from "node:events";
 import { test } from "node:test";
-import { movedTo, publicOrFailed } from "../src/navigate.ts";
+import { addressesOf, movedTo, publicOrFailed } from "../src/navigate.ts";
 
 void test("a lookup that gets no answer fails the move at its limit, as a load that gets none does", async () => {
   // A name server on this computer that hears every question and answers none.
@@ -48,4 +48,40 @@ void test("a move ends the turn at a host no lookup finds that answered, and is 
   // A host that answered and no lookup finds ends the turn however often the tab was sent on.
   assert.deepEqual(movedTo(opened, true, true, gone), off);
   assert.deepEqual(movedTo(opened, true, gone, true), { failed: "ERR_TOO_MANY_REDIRECTS" });
+});
+
+const sent = (url: string, defaultPrevented = false) => ({
+  url,
+  isMainFrame: true,
+  defaultPrevented,
+});
+const dead = (url: string) => ({ url, why: "ERR_NAME_NOT_RESOLVED" });
+
+// A host may answer one load and fail the next as its name does not resolve, as one whose lookup
+// changed during the move does, and it answered all the same (council of off-web-ends).
+void test("an address the tab was sent to more often than a load failed there as no lookup finds it answered", () => {
+  const [job, back, gone] = [
+    "https://jobs.orchard-lane.example/",
+    "https://hr.orchard-lane.example/",
+    "https://old.orchard-lane.example/",
+  ];
+  assert.deepEqual(addressesOf([sent(job), sent(back), sent(job)], [dead(job)]), {
+    failed: [job],
+    reached: [job, back],
+  });
+  // Sent once and failed there as no lookup finds it, an address is a dead link and no more.
+  assert.deepEqual(addressesOf([sent(job), sent(gone)], [dead(gone)]), {
+    failed: [gone],
+    reached: [job],
+  });
+  // A move a listener stopped asked nothing of the host.
+  assert.deepEqual(addressesOf([sent(job), sent(gone, true), sent(gone)], [dead(gone)]), {
+    failed: [gone],
+    reached: [job],
+  });
+  // A load that failed another way may have reached the host, as one a proxy answered.
+  assert.deepEqual(addressesOf([sent(job)], [{ url: job, why: "ERR_TIMED_OUT" }]), {
+    failed: [],
+    reached: [job],
+  });
 });
