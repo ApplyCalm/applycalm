@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  boxes,
   reads,
   whileRead,
   waiting,
@@ -96,6 +97,18 @@ void test("a read begun in an application's box is under way for the box drawn a
   held.resolve();
   await reading;
   assert.equal(reads.get("7"), 0);
+});
+
+void test("a preparing photo keeps an otherwise empty draft across a switch", () => {
+  const preparing = { name: "item.heic", key: "photo", stop: new AbortController() };
+  const empty = boxes.get("photo-only");
+  boxes.change("photo-only", (box) => ({ ...box, preparing }));
+  try {
+    assert.equal(boxes.get("photo-only").preparing, preparing);
+    assert.equal(boxes.get("other-draft").preparing, undefined);
+  } finally {
+    boxes.change("photo-only", () => empty);
+  }
 });
 
 void test("a read that fails ends all the same", async () => {

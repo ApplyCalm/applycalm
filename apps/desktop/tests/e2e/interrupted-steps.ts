@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { copyFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
-import { drawnPng } from "./picture-steps.ts";
+import { drawnPng, holds, pick, type Sent } from "./picture-steps.ts";
+import { messagesOf } from "./messages.ts";
+import { freshFolder, shown } from "./app.ts";
+import { holdWorker } from "./photo-tile.ts";
 
 export const pdf = join(
   import.meta.dirname,
@@ -45,4 +48,65 @@ export async function interrupt(page: Page, folder: string) {
   });
   assert.deepEqual(reads, ["rejected", "rejected", "fulfilled"]);
   await input.dispatchEvent("change", { bubbles: true });
+}
+
+export async function checkReplacement(
+  page: Page,
+  action: "remove" | "replace" | "cancel active",
+  blocks: Sent,
+) {
+  const say = messagesOf("en");
+  const release = Promise.withResolvers<void>();
+  try {
+    await interrupt(page, freshFolder(`queue-files-${action}`));
+    await shown(page.getByText(kept, { exact: true }));
+    const remove = (name: string) =>
+      page.getByRole("button", { name: say("composer.removePicture", { name }) });
+    await remove(photo).click();
+    await page.locator("#composer").fill("Compare the documents.");
+    const started = await holdWorker(page, release.promise);
+    if (action === "cancel active") {
+      await page.locator("[data-part=reattach-input]").setInputFiles({
+        name: blocks.name,
+        mimeType: blocks.type,
+        buffer: Buffer.from(blocks.bytes),
+      });
+      await started();
+      await shown(page.locator("[data-part=preparing-photo]"));
+      await remove(missing).click();
+      await shown(page.getByRole("button", { name: say("composer.send"), disabled: false }));
+      assert.equal(await page.locator("[data-part=preparing-photo]").count(), 0);
+      assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
+      await shown(page.getByText(kept, { exact: true }));
+      return;
+    }
+    await pick(page, [blocks]);
+    await started();
+    const choose = (name: string) =>
+      page.locator("[data-part=reattach-input]").setInputFiles({
+        name,
+        mimeType: "application/pdf",
+        buffer: readFileSync(pdf),
+      });
+    await choose("First.pdf");
+    const waiting = page.locator("[data-part=cancel-waiting]");
+    await shown(waiting);
+    if (action === "remove") {
+      await remove(missing).click();
+      assert.equal(await waiting.count(), 0);
+    } else {
+      await choose("Second.pdf");
+    }
+    release.resolve();
+    await holds(page, say, 1);
+    await shown(page.getByRole("button", { name: say("composer.send"), disabled: false }));
+    assert.equal(await page.getByText("First.pdf", { exact: true }).count(), 0);
+    assert.equal(
+      await page.getByText("Second.pdf", { exact: true }).count(),
+      action === "replace" ? 1 : 0,
+    );
+    await shown(page.getByText(kept, { exact: true }));
+  } finally {
+    release.resolve();
+  }
 }

@@ -160,7 +160,7 @@ function removeFrom(now: BoxDraft, key: string): BoxDraft {
   now.interrupted.find((item) => item.key === key)?.stop?.abort();
   if (now.preparing?.key === key) {
     now.preparing.stop.abort();
-    return { ...now, preparing: undefined };
+    return { ...now, preparing: undefined, refused: undefined };
   }
   return {
     ...now,
