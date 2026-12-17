@@ -93,14 +93,21 @@ for (const language of ["en", "ar"] as const) {
         await send(page, say, "Sample Shop support");
         await shown(page.getByText(say("run.ended.openCodeSearch")));
         assert.deepEqual(await endings(page), ["failed: openCodeSearch"]);
-        await shown(
-          page.locator('a[href="#settings/opencode"]').filter({ hasText: openCode.model }),
-        );
+        const picker = page.locator("[data-part=agent-picker]");
+        assert.equal(await picker.count(), 1);
+        await shown(picker.filter({ hasText: openCode.model }));
         await page.screenshot({ path: join(shots, language + "-job.png") });
-        await page
-          .locator('a[href="#settings/opencode"]')
-          .filter({ hasText: openCode.model })
-          .click();
+        await picker.click();
+        const popup = page.locator("[data-part=agent-popup]");
+        const own = popup.getByRole("option", { name: say("composer.ownCodex") });
+        await shown(own);
+        await page.screenshot({ path: join(shots, language + "-picker.png") });
+        await own.click();
+        await shown(picker.filter({ hasText: say("composer.ownCodex") }));
+        await popup.getByRole("option").filter({ hasText: openCode.model }).click();
+        await shown(picker.filter({ hasText: openCode.model }));
+        await page.keyboard.press("Escape");
+        await page.goto("applycalm://app/index.html#settings/opencode");
         await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
         assert.equal(
           await page.getByText(say("settings.providers.runsNotYet", { name: "OpenCode" })).count(),
@@ -110,7 +117,7 @@ for (const language of ["en", "ar"] as const) {
         await page.locator("[data-part=account-use] button").click();
         await shown(page.getByText(say("settings.providers.runsYes")));
         await page.keyboard.press("Escape");
-        await shown(page.locator("[data-part=agent-picker]"), { timeout: 3000 });
+        await shown(picker.filter({ hasText: openCode.model }), { timeout: 3000 });
       } finally {
         await app.close();
       }
@@ -141,8 +148,11 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   await source.click();
   await option(say("settings.providers.openCode.direct")).click();
   await shown(page.getByText(say("settings.providers.openCode.signIn")));
-  writeFileSync(join(bin, "connected"), "");
   await page.getByRole("button", { name: say("settings.providers.openCode.retry") }).click();
+  await shown(page.getByText(say("settings.providers.openCode.signIn")));
+  writeFileSync(join(bin, "connected"), "");
+  // Simulate returning from the terminal without taking the owner's keyboard focus.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await shown(model.filter({ hasText: say("settings.providers.openCode.chooseModel") }));
   const use = page.locator("[data-part=opencode-use] button");
   assert.ok(await use.isDisabled());
@@ -151,6 +161,13 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   assert.equal(await page.getByRole("option").count(), 1);
   await option("OpenAI / Sample").click();
   await shown(page.getByText(say("settings.providers.openCode.search")));
+  const risk = shot.startsWith("ar") ? "قاعدة بيانات" : "local database";
+  assert.ok((await page.locator("[data-part=provider-detail]").innerText()).includes(risk));
+  const disclosure = page.getByText(risk, { exact: false });
+  const width = await disclosure.evaluate((el) => el.getBoundingClientRect().width);
+  assert.ok(width > 400, "The storage warning needs a full row");
+  await use.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await shown(use);
   await page.screenshot({ path: join(shots, shot + "-direct.png") });
   await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
   await shown(model);

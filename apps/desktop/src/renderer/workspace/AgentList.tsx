@@ -18,7 +18,7 @@ import { modelRows, modelsStatus, onAccount, ready } from "./agent-pick.ts";
 /** The value of the person's own Codex, and of Codex's own model. No account id is empty. */
 const OWN = "";
 
-type Kind = "account" | "model";
+type Kind = "account" | "model" | "openCode";
 
 interface Item extends PickChoice {
   readonly kind: Kind;
@@ -59,7 +59,7 @@ const itemsOf = (kind: Kind, choices: readonly PickChoice[]): Item[] =>
   choices.map((choice) => ({ ...choice, kind, key: `${kind}:${choice.value}` }));
 
 /** The accounts, then the models of the picked one, each group with its heading. */
-function useGroups(agent: Agent, accounts: readonly CodexAccount[], catalog: CodexView) {
+function useGroups({ agent, accounts, catalog, directModel }: AgentListProps) {
   const { t } = useTranslation();
   const models = useModelChoices(ready(catalog), agent.model);
   const groups: ItemGroup[] = [
@@ -70,9 +70,20 @@ function useGroups(agent: Agent, accounts: readonly CodexAccount[], catalog: Cod
         ...accounts.map((account) => ({ value: account.id, label: account.name, typed: true })),
       ]),
     },
-    { label: t("composer.model"), items: itemsOf("model", models) },
   ];
-  const picked = [`account:${agent.account ?? OWN}`, `model:${agent.model ?? OWN}`];
+  if (!agent.openCode) groups.push({ label: t("composer.model"), items: itemsOf("model", models) });
+  const available = new Set([directModel, agent.openCode ? agent.model : null]);
+  const choices = [...available].flatMap((id) =>
+    id ? [{ value: id, label: id, fromCodex: true }] : [],
+  );
+  if (choices.length)
+    groups.push({
+      label: t("settings.providers.names.opencode"),
+      items: itemsOf("openCode", choices),
+    });
+  const picked = agent.openCode
+    ? [`openCode:${agent.model}`]
+    : [`account:${agent.account ?? OWN}`, `model:${agent.model ?? OWN}`];
   const chosen = groups.flatMap((group) => group.items).filter((item) => picked.includes(item.key));
   return { groups, chosen };
 }
@@ -107,6 +118,7 @@ function ModelsStatus({ catalog }: { readonly catalog: CodexView }) {
 }
 
 interface AgentListProps {
+  readonly directModel?: string | undefined;
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
   readonly catalog: CodexView;
@@ -127,13 +139,19 @@ function usePick(props: AgentListProps) {
   return (item: Item | undefined) => {
     if (item === undefined) return;
     const value = item.value === OWN ? null : item.value;
+    if (item.kind === "openCode") {
+      if (!props.agent.openCode || props.agent.model !== value)
+        props.onPick({ openCode: true, model: value });
+      return;
+    }
     if (item.kind === "model") {
       if (value !== props.agent.model) props.onPick({ model: value });
       props.onModelPicked(value);
       return;
     }
     // Base UI empties the box after a pick, so another account's models all show, as in T3 Code.
-    if (value !== props.agent.account) props.onPick(onAccount(props.agent, value));
+    if (props.agent.openCode) props.onPick({ account: value, model: null });
+    else if (value !== props.agent.account) props.onPick(onAccount(props.agent, value));
   };
 }
 
@@ -173,7 +191,7 @@ function Groups({ chosen }: { readonly chosen: readonly Item[] }) {
 export function AgentList(props: AgentListProps) {
   const { t } = useTranslation();
   const { contains } = Combobox.useFilter();
-  const { groups, chosen } = useGroups(props.agent, props.accounts, props.catalog);
+  const { groups, chosen } = useGroups(props);
   const pick = usePick(props);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // The list's own Escape would only clear it, so the picker closes, as T3 Code's does. An
@@ -213,7 +231,7 @@ export function AgentList(props: AgentListProps) {
           {pickerWords(t).none}
         </Combobox.Empty>
         <Groups chosen={chosen} />
-        <ModelsStatus catalog={props.catalog} />
+        {props.agent.openCode ? null : <ModelsStatus catalog={props.catalog} />}
       </div>
     </Combobox.Root>
   );

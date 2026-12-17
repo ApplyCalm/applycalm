@@ -10,6 +10,7 @@ export { AcpFailure };
 export function openCodeHarness(
   setup: Installation | undefined,
   choice: { readonly source: ModelSource; readonly model: string },
+  deletionFailed?: () => void,
 ): Harness<AcpFailure> {
   const run = (turn: HarnessTurn | SearchTurn) =>
     Effect.gen(function* () {
@@ -29,7 +30,7 @@ export function openCodeHarness(
         try: () => openCodeCommand(launch, turn, model),
         catch: () => new AcpFailure({ step: "config" }),
       });
-      const end = yield* runAcp(command, turn, model);
+      const end = yield* runAcp(command, turn, model, deletionFailed);
       if (end !== "completed") return yield* Effect.fail(new AcpFailure({ step: "prompt" }));
       return end;
     });

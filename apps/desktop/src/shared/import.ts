@@ -64,6 +64,7 @@ export const parseCvFileRows = Schema.decodeUnknownSync(Schema.Array(CvFileRowSc
 
 /** Why Codex would not run an import, in words the page has for each. */
 export const RefusedReasonSchema = Schema.Literals([
+  "openCodeCleanup",
   "openCodeFailed",
   "codexMissing",
   "signedOut",

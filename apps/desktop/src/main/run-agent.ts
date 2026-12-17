@@ -45,14 +45,20 @@ export function runAgent(
   settings: Settings,
   picked: AgentChoice | undefined,
 ): RunAgent {
-  if (picked === undefined && settings.openCode) {
+  const openCode =
+    picked === undefined
+      ? settings.openCode
+      : picked.openCodeModel === undefined
+        ? undefined
+        : { source: "direct" as const, model: picked.openCodeModel };
+  if (openCode) {
     return {
-      openCode: settings.openCode,
+      openCode,
       account: null,
       name: null,
       home: undefined,
       providerFile: accountUse(data, settings, null).providerFile,
-      model: settings.openCode.model,
+      model: openCode.model,
       effort: null,
       serviceTier: null,
     } satisfies RunAgent;
@@ -111,4 +117,8 @@ export async function confirmAsk(ask: ProviderAsk | undefined, settings: Setting
   if (ask === undefined) return;
   const listed = (settings.codexAccounts ?? []).some(({ id }) => id === ask.account);
   if (ask.account === null || listed) await providerStore(ask.file).write(ask.provider);
+}
+
+export function acceptsConfirmation(agent: RunAgent, file: string | undefined) {
+  return file === undefined || (!agent.openCode && agent.providerFile === file);
 }

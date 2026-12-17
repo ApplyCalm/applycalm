@@ -92,6 +92,7 @@ export type Agent = typeof AgentSchema.Type;
 /** The part of an application's agent the person picked in its message box. */
 export const AgentPickSchema = Schema.Struct({
   application: ApplicationIdSchema,
+  openCode: Schema.optionalKey(Schema.Literal(true)),
   account: Schema.optionalKey(AgentSchema.fields.account),
   model: Schema.optionalKey(AgentSchema.fields.model),
   effort: Schema.optionalKey(AgentSchema.fields.effort),
@@ -256,6 +257,7 @@ export const FeedEventSchema = Schema.Union([
     reason: Schema.Literals([
       "tinyfishKey",
       "openCodeSearch",
+      "openCodeCleanup",
       "openCodeFailed",
       "codexMissing",
       "codexVersion",

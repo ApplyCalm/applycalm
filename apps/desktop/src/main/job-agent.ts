@@ -1,0 +1,38 @@
+import { type AgentChoice, changeAgent } from "@applycalm/core/agent-choices";
+import type { AgentPick } from "../shared/job.ts";
+import type { JobServices } from "./job-ipc.ts";
+
+const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
+
+/**
+ * Keeps the part of an application's agent the person picked, on top of the agent its page shows,
+ * so a pick made before the page showed the one before it keeps both. The page names an account
+ * Settings lists, or none.
+ */
+export async function pickAgent(services: JobServices, { application, ...change }: AgentPick) {
+  if (change.openCode) {
+    const choice = services.settings().openCode;
+    if (choice?.source !== "direct" || choice.model !== change.model)
+      throw new Error("Choose the direct model in Settings first.");
+    const pick = { ...OWN_CODEX, openCodeModel: choice.model };
+    await services.workspace(changeAgent(Number(application), pick, () => OWN_CODEX));
+    services.changed(Number(application));
+    return;
+  }
+  const { account } = change;
+  // An account Settings no longer lists resolves to the person's own Codex.
+  if (account !== undefined && account !== null)
+    if (services.agentOf({ ...OWN_CODEX, account }).account !== account)
+      throw new Error(`Codex account ${account} is not in the settings.`);
+  const shown = (stored: AgentChoice | undefined): AgentChoice => {
+    const agent = services.agentOf(stored);
+    if (agent.openCode) {
+      if (account === undefined) throw new Error("Choose a Codex account first.");
+      return OWN_CODEX;
+    }
+    const { account: selected, model, effort, serviceTier } = agent;
+    return { account: selected, model, effort, serviceTier };
+  };
+  await services.workspace(changeAgent(Number(application), change, shown));
+  services.changed(Number(application));
+}

@@ -108,6 +108,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 13, name: "cv_entries" },
       { migration_id: 14, name: "attachments" },
       { migration_id: 15, name: "document_characters" },
+      { migration_id: 16, name: "opencode_model" },
     ]);
   }));
 

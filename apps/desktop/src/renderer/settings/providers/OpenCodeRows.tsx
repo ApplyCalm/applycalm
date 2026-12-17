@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ModelSource, OpenCodeChoice, OpenCodeModels } from "../../../shared/settings.ts";
@@ -31,13 +31,17 @@ function useModels(source: ModelSource) {
       active = false;
     };
   }, [request]);
-  return {
-    catalog,
-    retry: () => {
-      setCatalog("checking");
-      setRequest({ source });
-    },
-  };
+  const retry = useCallback(() => {
+    setCatalog("checking");
+    setRequest({ source });
+  }, [source]);
+  useEffect(() => {
+    // OpenCode saves the API key in its own terminal, outside ApplyCalm.
+    if (source !== "direct") return undefined;
+    window.addEventListener("focus", retry);
+    return () => window.removeEventListener("focus", retry);
+  }, [source, retry]);
+  return { catalog, retry };
 }
 
 function UseModel({
@@ -60,14 +64,24 @@ function UseModel({
     </Button>
   );
   return (
-    <SettingsRow
-      part="opencode-use"
-      title={t("settings.providers.runsRow")}
-      description={
-        active ? t("settings.providers.openCode.active") : t("settings.providers.openCode.use")
-      }
-      control={control}
-    />
+    <>
+      <SettingsRow
+        title={t("settings.providers.openCode.searchTitle")}
+        description={t("settings.providers.openCode.search")}
+      />
+      <SettingsRow
+        title={t("settings.providers.openCode.storageTitle")}
+        description={t("settings.providers.openCode.storage")}
+      />
+      <SettingsRow
+        part="opencode-use"
+        title={t("settings.providers.runsRow")}
+        description={
+          active ? t("settings.providers.openCode.active") : t("settings.providers.openCode.use")
+        }
+        control={control}
+      />
+    </>
   );
 }
 
@@ -118,15 +132,7 @@ function Models(props: ModelProps) {
   return (
     <>
       <SettingsRow title={title} description={modelId} control={picker} />
-      {source === "direct" ? (
-        <>
-          <SettingsRow
-            title={t("settings.providers.openCode.searchTitle")}
-            description={t("settings.providers.openCode.search")}
-          />
-          <UseModel {...props} model={model} />
-        </>
-      ) : null}
+      {source === "direct" ? <UseModel {...props} model={model} /> : null}
     </>
   );
 }

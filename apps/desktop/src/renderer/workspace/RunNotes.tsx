@@ -19,6 +19,8 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const words: Record<RunEnd, string> = {
     tinyfishKey: t("run.ended.tinyfishKey"),
     openCodeSearch: t("run.ended.openCodeSearch"),
+    providerChanged: t("run.ended.providerChanged"),
+    openCodeCleanup: t("errors.openCodeCleanup"),
     openCodeFailed: t("run.ended.openCodeFailed"),
     codexMissing: t("run.ended.codexMissing"),
     codexVersion: t("run.ended.codexVersion"),

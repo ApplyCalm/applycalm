@@ -1,9 +1,9 @@
 // Run by hand on Electron's Node with an installed OpenCode. No provider account is needed.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { Effect } from "effect";
+import { Cause, Effect, Exit, Fiber } from "effect";
 import { importTurn } from "../src/tools/import-task.ts";
 import { startImportTools } from "../src/tools/server.ts";
 import { openCodeCommand } from "../src/opencode/lockdown.ts";
@@ -36,6 +36,31 @@ async function checkFiles(root: string, authorization: string) {
       "OpenCode saved the tool credential",
     );
   }
+}
+
+async function stopActive(
+  model: Awaited<ReturnType<typeof scriptedModel>>,
+  command: Parameters<typeof runAcp>[0],
+  turn: Parameters<typeof runAcp>[1],
+  selected: string,
+) {
+  const held = model.holdNext();
+  let warning = false;
+  const fiber = Effect.runFork(
+    runAcp(command, turn, selected, () => {
+      warning = true;
+    }),
+  );
+  try {
+    await Effect.runPromise(Effect.promise(() => held.started).pipe(Effect.timeout("20 seconds")));
+  } finally {
+    await Effect.runPromise(Fiber.interrupt(fiber).pipe(Effect.timeout("9 seconds")));
+  }
+  const exit = await Effect.runPromise(Fiber.await(fiber));
+  assert.ok(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
+  assert.equal(warning, false);
+  assert.equal(held.closed(), true);
+  console.log("Stop closed the in-flight local request and OpenCode confirmed session deletion.");
 }
 
 async function probe(root: string) {
@@ -81,6 +106,7 @@ async function probe(root: string) {
     );
     assert.equal(ended, "completed");
     model.verify(tools.authorization);
+    await stopActive(model, command, turn, selected);
     assert.deepEqual(received, [proposal]);
     assert.deepEqual(await readdir(cwd), []);
     await checkFiles(root, tools.authorization);
@@ -92,8 +118,13 @@ async function probe(root: string) {
 }
 
 async function searchProbe(root: string) {
-  const model = await scriptedModel();
+  const configDir = join(root, "search-config");
+  const plugin = join(configDir, "plugins", "applycalm-offline");
+  await mkdir(plugin, { recursive: true });
+  await copyFile(new URL("./scripted-search.ts", import.meta.url), join(plugin, "index.ts"));
+  const model = await scriptedModel(undefined, join(plugin, "offline"));
   const cwd = join(root, "search");
+  const addresses: string[] = [];
   await mkdir(cwd);
   try {
     const turn = {
@@ -101,9 +132,10 @@ async function searchProbe(root: string) {
       task: "/init Sample Shop support",
       prompt: "Find a posting",
       compactPrompt: "Find",
-      found: () => Promise.reject(new Error("Invented search result")),
+      found: async (urls: readonly string[]) => {
+        addresses.push(...urls);
+      },
     };
-    const configDir = join(root, "search-config");
     const command = await openCodeCommand(
       {
         program: "opencode",
@@ -123,7 +155,10 @@ async function searchProbe(root: string) {
     );
     assert.equal(ended, "completed");
     model.verifySearch();
-    console.log("Only websearch was available. The slash command stayed in the task.");
+    assert.deepEqual(addresses, ["https://sample.example/jobs/7"]);
+    console.log(
+      "Native websearch returned only the offline posting, ignoring a link in the snippet.",
+    );
   } finally {
     await model.stop();
   }

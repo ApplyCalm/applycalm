@@ -14,7 +14,14 @@ import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 import { NothingFound, ProviderQuestion, RunRefused, StepFailed } from "./RunNotice.tsx";
 import { TrainingNote } from "../workspace/TrainingNote.tsx";
-import { BEFORE_RUN, FIELD, type ImportActions, type ImportView, startingFields } from "./view.ts";
+import {
+  BEFORE_RUN,
+  forProvider,
+  FIELD,
+  type ImportActions,
+  type ImportView,
+  startingFields,
+} from "./view.ts";
 
 interface ImportPageProps {
   readonly route: string;
@@ -74,9 +81,7 @@ function StepBody({ view, actions, editing, fields, openCodeModel }: StepProps) 
   // The note stands above the files, so a long list cannot push it out of sight.
   return (
     <div className="flex flex-col gap-6">
-      {view.step === "ready" || (view.step === "provider" && openCodeModel) ? null : (
-        <RunNotice view={view} actions={actions} />
-      )}
+      {view.step === "ready" ? null : <RunNotice view={view} actions={actions} />}
       {openCodeModel ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
@@ -131,7 +136,8 @@ function MainAction({ view, actions, editing, fields }: StepProps) {
 
 /** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
 export function ImportPage(props: ImportPageProps) {
-  const { route, view, actions, opened, state } = props;
+  const { route, actions, opened, state } = props;
+  const view = forProvider(props.view, state.settings.openCode?.model);
   const { t } = useTranslation();
   const { base } = useFrameData();
   const fields = useReviewFields(view.step === "review" ? view.review : undefined);

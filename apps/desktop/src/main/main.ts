@@ -224,6 +224,7 @@ async function runSetup(
       homeHolds: (home) => homeHolds(data, currentSettings(), home),
       // The runs use the Codex Settings finds, so Settings never says ready for another one.
       openCode: () => openCodeInstallation(roots),
+      deletionFailed: caught.deletionFailed,
       codex: () => {
         const current = currentSettings();
         const found = findTool(PROVIDERS.codex, roots, current.codexPath ?? null);

@@ -163,3 +163,28 @@ void test("OpenCode runs locked with its selected model unless this application 
   assert.equal(agent.account, null);
   assert.deepEqual(runAgent(data, current, OWN), runAgent(data, SETTINGS, OWN));
 });
+
+void test("a direct OpenCode pick survives a change of the default to Codex", () => {
+  const picked = { ...OWN, openCodeModel: "mistral/sample" };
+  assert.deepEqual(setupOf(runAgent(data, SETTINGS, picked)), {
+    openCode: { source: "direct", model: "mistral/sample" },
+  });
+});
+
+void test("a queued confirmation must match before a turn can replace another application", async () => {
+  const { acceptsConfirmation } = await import("../../src/main/run-agent.ts");
+  const agent = runAgent(data, SETTINGS, undefined);
+  assert.equal(acceptsConfirmation(agent, ownFile), false);
+  assert.equal(acceptsConfirmation(agent, workFile), true);
+  assert.equal(
+    acceptsConfirmation(
+      runAgent(
+        data,
+        { ...SETTINGS, openCode: { source: "direct", model: "openai/sample" } },
+        undefined,
+      ),
+      ownFile,
+    ),
+    false,
+  );
+});

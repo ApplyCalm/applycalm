@@ -191,6 +191,7 @@ export interface HarnessCallbacks {
   /** Aborts as the app quits, which ends a stop the fake holds. */
   readonly quitting?: AbortSignal | undefined;
   readonly openCode?: () => Installation | undefined;
+  readonly deletionFailed?: () => void;
   /** Reads Settings' Codex choice for each run. */
   readonly codex?: (() => CodexChoice) | undefined;
   /** Whether Codex may start in an account's home now, asked before each turn (§3.4). */
@@ -276,7 +277,9 @@ export function importHarness(
   };
   return (confirmed, ownSetup = false, picked) => {
     if (picked?.openCode)
-      return turns ? nextFake(turns) : openCodeHarness(callbacks.openCode?.(), picked.openCode);
+      return turns
+        ? nextFake(turns)
+        : openCodeHarness(callbacks.openCode?.(), picked.openCode, callbacks.deletionFailed);
     const settings = callbacks.codex?.();
     // An application's pick names its own home, undefined for the person's own, and its traits.
     const choice =

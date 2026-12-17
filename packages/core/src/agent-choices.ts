@@ -8,11 +8,15 @@ import { statusOf } from "./applications.ts";
  * A pick, kept whole. A null account is the person's own Codex; a null model, effort or speed is
  * Codex's own for that account.
  */
-export const AgentChoice = Schema.Struct({
+const codexFields = {
   account: Schema.NullOr(Schema.String),
   model: Schema.NullOr(Schema.String),
   effort: Schema.NullOr(Schema.String),
   serviceTier: Schema.NullOr(Schema.String),
+};
+export const AgentChoice = Schema.Struct({
+  ...codexFields,
+  openCodeModel: Schema.optionalKey(Schema.String),
 });
 export type AgentChoice = typeof AgentChoice.Type;
 
@@ -22,13 +26,16 @@ export const agentChoiceOf = (application: number) =>
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
       Request: Schema.Int,
-      Result: AgentChoice,
+      Result: Schema.Struct({ ...codexFields, openCodeModel: Schema.NullOr(Schema.String) }),
       execute: (key) => sql`
-        SELECT account_id AS account, model, effort, service_tier AS serviceTier
+        SELECT account_id AS account, model, effort, service_tier AS serviceTier, opencode_model AS openCodeModel
         FROM agent_choices WHERE application_id = ${key}
       `,
     });
-    return Option.getOrUndefined(yield* find(application));
+    const row = Option.getOrUndefined(yield* find(application));
+    if (!row) return undefined;
+    const { openCodeModel, ...rest } = row;
+    return openCodeModel === null ? rest : { ...rest, openCodeModel };
   });
 
 /** Keeps `choice` for application `application`, in place of any pick before it. */
@@ -38,13 +45,14 @@ export const chooseAgent = (application: number, choice: AgentChoice) =>
     const sql = yield* SqlClient.SqlClient;
     const { account, model, effort, serviceTier } = choice;
     yield* sql`
-      INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier)
-      VALUES (${application}, ${account}, ${model}, ${effort}, ${serviceTier})
+      INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model)
+      VALUES (${application}, ${account}, ${model}, ${effort}, ${serviceTier}, ${choice.openCodeModel ?? null})
       ON CONFLICT(application_id) DO UPDATE SET
         account_id = excluded.account_id,
         model = excluded.model,
         effort = excluded.effort,
-        service_tier = excluded.service_tier
+        service_tier = excluded.service_tier,
+        opencode_model = excluded.opencode_model
     `;
   });
 

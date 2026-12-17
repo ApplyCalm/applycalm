@@ -13,3 +13,31 @@ void test("an OpenCode application does not ask to send data to the previous Cod
   };
   assert.ok(!applicationOf(switched, WORDS, NOW).feed.some((item) => item.kind === "provider"));
 });
+
+void test("a pending search offers retry when the account or harness changes", () => {
+  const job = view([
+    run(
+      [
+        {
+          kind: "agentUsed",
+          account: null,
+          accountName: null,
+          model: null,
+          effort: null,
+          serviceTier: null,
+          at: at(0),
+        },
+        { kind: "provider", provider: "https://llm.example/v1", at: at(1) },
+      ],
+      "failed",
+    ),
+  ]);
+  for (const agent of [
+    { ...job.agent, account: "work" },
+    { ...job.agent, openCode: true as const },
+  ]) {
+    const { feed } = applicationOf({ ...job, agent }, WORDS, NOW);
+    assert.equal(feed.at(-1)?.kind, "ended");
+    assert.ok(!feed.some((item) => item.kind === "provider"));
+  }
+});

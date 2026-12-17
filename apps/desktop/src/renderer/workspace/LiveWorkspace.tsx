@@ -13,7 +13,6 @@ import type { SettingsState } from "../use-settings.ts";
 import { readCodex } from "../settings/providers/use-codex-accounts.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
-import { AgentName } from "./AgentName.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
 import { PicturePreview } from "./ComposerPictures.tsx";
@@ -32,13 +31,13 @@ import { type RunActions, RunActionsContext } from "./run-actions.ts";
  * Application `id` and its runs, read again each time the main process says its feed changed. As it
  * opens, the main process asks whether its posting is still open (ARCHITECTURE §6.3).
  */
-function useJob(id: string, openCodeModel: string | undefined): JobView | undefined {
-  const [current, setCurrent] = useState<{ view: JobView; model: string | undefined }>();
+function useJob(id: string, settings: SettingsState["settings"]) {
+  const [current, setCurrent] = useState<{ view: JobView; settings: SettingsState["settings"] }>();
   useEffect(() => {
     void window.applycalm.checkPosting(id);
   }, [id]);
   useEffect(() => {
-    const reads = latestReads<JobView>((view) => setCurrent({ view, model: openCodeModel }));
+    const reads = latestReads<JobView>((view) => setCurrent({ view, settings }));
     const read = () => reads.read(() => window.applycalm.getJob(id));
     void read();
     const stop = window.applycalm.onJobChanged((changed) => {
@@ -48,8 +47,10 @@ function useJob(id: string, openCodeModel: string | undefined): JobView | undefi
       reads.stop();
       stop();
     };
-  }, [id, openCodeModel]);
-  return current?.model === openCodeModel ? current?.view : undefined;
+  }, [id, settings]);
+  const view = current?.view.application.id === id ? current.view : undefined;
+  // Keep the feed mounted so a pending CV choice survives the settings refresh.
+  return { view, refreshing: current?.settings !== settings };
 }
 
 // While a turn works, its line counts the seconds, as the approved run shows them.
@@ -162,19 +163,12 @@ function LiveAgentPicker({
   readonly view: JobView;
   readonly state: SettingsState;
 }) {
-  const { t } = useTranslation();
-  if (view.agent.openCode)
-    return (
-      <a
-        href="#settings/opencode"
-        className="inline-flex min-w-0 max-w-full items-center gap-2 text-small text-ink-muted hover:text-ink"
-      >
-        <AgentName picker agent={{ ...view.agent, name: t("settings.providers.names.opencode") }} />
-      </a>
-    );
   return (
     <AgentPicker
       agent={view.agent}
+      directModel={
+        state.settings.openCode?.source === "direct" ? state.settings.openCode.model : undefined
+      }
       accounts={state.settings.codexAccounts ?? NO_ACCOUNTS}
       readCatalog={readCodex}
       onPick={(change) => {
@@ -228,7 +222,7 @@ function useLiveApplication(view: JobView | undefined) {
 
 /** The Workspace of an application a job link started: its run's feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const view = useJob(id, state.settings.openCode?.model);
+  const { view, refreshing } = useJob(id, state.settings);
   const application = useLiveApplication(view);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
@@ -253,7 +247,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 )}
                 <Composer
                   working={view?.working === true}
-                  off={view === undefined}
+                  off={view === undefined || refreshing}
                   canSend={sendable}
                   max={MESSAGE_MAX}
                   run={runOf(view)}
@@ -264,7 +258,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   dropsOf={view === undefined ? undefined : id}
                   onStop={() => window.applycalm.stopJob(id)}
                   tools={
-                    view === undefined ? null : (
+                    view === undefined || refreshing ? null : (
                       <LiveAgentPicker id={id} view={view} state={state} />
                     )
                   }
