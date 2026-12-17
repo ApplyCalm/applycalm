@@ -242,11 +242,14 @@ const toldAttachments = (workspace: string, application: number) =>
     const rows = yield* findAll(application);
     for (const { id, name, kind } of rows) {
       if (!knownKind(kind)) continue;
-      const bytes = yield* Effect.promise(() => fileBytes(fileOf(dir, id, kind)));
-      if (bytes === null) continue;
-      if (kind === "txt")
-        documents.push({ name, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) });
-      else pictures.push({ name, kind, bytes });
+      const path = fileOf(dir, id, kind);
+      if (kind === "txt") {
+        const text = yield* Effect.promise(() => documentText(workspace, path));
+        if (text !== null) documents.push({ name, text });
+      } else {
+        const bytes = yield* Effect.promise(() => fileBytes(path));
+        if (bytes !== null) pictures.push({ name, kind, bytes });
+      }
     }
     return { pictures, documents };
   });
@@ -318,7 +321,7 @@ async function readText(file: FileHandle) {
   return text;
 }
 
-async function previewText(workspace: string, path: string) {
+async function documentText(workspace: string, path: string) {
   try {
     const expected = join(await realpath(workspace), relative(workspace, path));
     const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
@@ -358,7 +361,7 @@ export const shownDocument = (workspace: string, application: number, id: number
     const found = yield* find(id);
     if (Option.isNone(found)) return null;
     const file = fileOf(folderOf(workspace, application), found.value.id, "txt");
-    return yield* Effect.promise(() => previewText(workspace, file));
+    return yield* Effect.promise(() => documentText(workspace, file));
   });
 
 /**

@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 259 landed. The combined branch passed bun run check and 119 of 120 Electron suites across batches. On 2026-12-17 the owner agreed to merge once functional tests, CI and reviews pass. Keep the screenshot failure visible and the references unchanged. Review the 456 changed and 384 new pictures in apps/desktop/dist/e2e/shots/review.html. Verify all 32 remaining PRs on main before closing them. Future merges stay manual.
+PR 272. The first review fixes passed bun run check and 130 tests in 12 Electron suites. Finish the council and CI, then check main before closing the 32 original PRs. The owner kept the screenshot review open for this merge. Future merges stay manual.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -252,6 +252,8 @@ The stack holds 235 to 246.
 251. Show the catalog speed name on the picker button when it differs from the ID (PR 257).
 252. Keep a long step in place as its detail opens (PR 253).
 253. Bring a message just sent into view after reading back (PR 253, `timeline.md` row 34).
+254. Provide recovery when a saved attachment becomes unreadable or corrupt. A turn must not silently omit the file (PR 272).
+255. Check folder link handling on Windows. On macOS, Electron omitted file and directory links through both the picker and drop (PR 272).
 
 ## Questions
 
@@ -265,4 +267,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Keep the first open folder selection, protect the tab after a click and check stored text before a turn. Stop cancels a pending restart and form actions wait for earlier attachments.
 - 2026-12-17 Combine the open work after PR 259. Keep future merges manual and verify one feature on main before the next.

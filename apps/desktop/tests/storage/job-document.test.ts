@@ -4,7 +4,7 @@ import { readFile, rename, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
-import { folderOf, keepPictures } from "@applycalm/core/attachments";
+import { folderOf, keepPictures, toldAfterSite } from "@applycalm/core/attachments";
 import { endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { jobDocument } from "../../src/main/job-document.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
@@ -93,6 +93,7 @@ for (const kind of ["file", "folder"] as const) {
         jobDocument(workspace, folder, ask, () => assert.fail("Unexpected copy")),
         /link/u,
       );
+      await assert.rejects(workspace(toldAfterSite(folder, id)), /link/u);
     } finally {
       await unlink(source);
     }
@@ -107,5 +108,6 @@ void test("Preview refuses empty and oversized text", async () => {
       jobDocument(workspace, folder, ask, () => assert.fail("Unexpected copy")),
       /length/u,
     );
+    await assert.rejects(workspace(toldAfterSite(folder, id)), /length/u);
   }
 });

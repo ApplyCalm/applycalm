@@ -53,6 +53,10 @@ export async function chooseFolder(page: Page, say: Say, folder: string, label: 
   await menu.getByRole("menuitem", { name: say("composer.folder") }).click();
   const input = (await choosing).element();
   assert.ok(await input.evaluate((el) => el instanceof HTMLInputElement && el.webkitdirectory));
+  await finishFolderChoice(page, folder);
+}
+
+export async function finishFolderChoice(page: Page, folder: string) {
   const session = await page.context().newCDPSession(page);
   try {
     const { root } = await session.send("DOM.getDocument");

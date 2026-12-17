@@ -1,6 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { folderChoices, listFolder } from "../../../src/renderer/workspace/folder-files.ts";
+import {
+  folderChoices,
+  folderSelection,
+  listFolder,
+} from "../../../src/renderer/workspace/folder-files.ts";
+
+void test("a second source can open only after the current folder closes", () => {
+  const first = { picked: [new File([], "A.pdf")] };
+  const next = { picked: [new File([], "B.pdf")] };
+  const open = folderSelection(undefined, first);
+  assert.equal(open, first);
+  assert.equal(folderSelection(open, next), first);
+  const closed = folderSelection(open, undefined);
+  assert.equal(closed, undefined);
+  assert.equal(folderSelection(closed, next), next);
+});
 
 void test("the folder lists supported names in order and keeps duplicate basenames distinct", () => {
   const first = new File([], "draft.pdf");

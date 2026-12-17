@@ -85,6 +85,19 @@ function replacementFor(draft: string, key: string): Replacement | undefined {
   return { key, stop };
 }
 
+function recordInterruption(draft: string, name: string, replacing?: Replacement) {
+  if (replacing?.stop.signal.aborted) return;
+  boxes.change(draft, (now) => ({
+    ...now,
+    interrupted:
+      replacing === undefined
+        ? [...now.interrupted, { key: crypto.randomUUID(), name }]
+        : now.interrupted.map((item) =>
+            item.key === replacing.key ? { key: item.key, name } : item,
+          ),
+  }));
+}
+
 async function read(
   file: File,
   draftKey: string,
@@ -104,16 +117,7 @@ async function read(
     data = await readBlob(file, stop.signal, "bytes");
   } catch (error) {
     if (!(error instanceof DOMException)) throw error;
-    if (!stop.signal.aborted)
-      boxes.change(draftKey, (now) => ({
-        ...now,
-        interrupted:
-          replacing === undefined
-            ? [...now.interrupted, { key, name: file.name }]
-            : now.interrupted.map((item) =>
-                item.key === replacing.key ? { key: item.key, name: file.name } : item,
-              ),
-      }));
+    if (!stop.signal.aborted) recordInterruption(draftKey, file.name, replacing);
     return undefined;
   }
   if (stop.signal.aborted) return undefined;
@@ -138,6 +142,7 @@ async function read(
 
 function readInto(key: string, files: readonly File[], replacing?: Replacement) {
   const draft = {
+    interrupted: (name: string) => recordInterruption(key, name, replacing),
     held: () => {
       const { pictures, interrupted } = boxes.get(key);
       // A replacement uses the place already reserved for its missing file.

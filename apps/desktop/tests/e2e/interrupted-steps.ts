@@ -42,7 +42,7 @@ export async function interruptReplacement(page: Page, folder: string, name: str
   await input.dispatchEvent("change", { bubbles: true });
 }
 
-async function chooseOnDisk(page: Page, selector: string, files: string[]) {
+export async function chooseOnDisk(page: Page, selector: string, files: string[]) {
   const input = page.locator(selector);
   // Hold the change until the files have gone, so the first read always sees the same failure.
   await input.evaluate((element) => {
