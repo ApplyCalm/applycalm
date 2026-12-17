@@ -13,7 +13,11 @@ export interface Preparing {
 
 export interface BoxDraft {
   readonly preparing?: Preparing | undefined;
-  readonly interrupted: readonly { readonly key: string; readonly name: string }[];
+  readonly interrupted: readonly {
+    readonly key: string;
+    readonly name: string;
+    readonly stop?: AbortController;
+  }[];
   readonly text: string;
   readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
@@ -61,7 +65,8 @@ function admitNext() {
   }
 }
 
-function reserve(key: string) {
+function reserve(key: string, signal?: AbortSignal) {
+  if (signal?.aborted) return Promise.resolve(false);
   if (active.size < MAX_ACTIVE && !active.has(key)) {
     active.add(key);
     return Promise.resolve(true);
@@ -70,11 +75,14 @@ function reserve(key: string) {
   const entry = {
     key,
     finish: (start: boolean) => {
+      signal?.removeEventListener("abort", cancel);
       queue.delete(entry);
       waiting.change(key, (count) => count - 1);
       resolve(start);
     },
   };
+  const cancel = () => entry.finish(false);
+  signal?.addEventListener("abort", cancel);
   queue.add(entry);
   waiting.change(key, (count) => count + 1);
   return promise;
@@ -88,11 +96,15 @@ export function cancelWaiting(key: string) {
  * Counts a read of files attached to the box `key` for as long as `step` runs, so the box drawn
  * again after a switch knows of a read begun before it, and its Send waits for the picture.
  */
-export async function whileRead<T>(key: string, step: () => Promise<T>): Promise<T | undefined> {
+export async function whileRead<T>(
+  key: string,
+  step: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T | undefined> {
   reads.change(key, (count) => count + 1);
-  const admitted = await reserve(key);
+  const admitted = await reserve(key, signal);
   try {
-    if (!admitted) return undefined;
+    if (!admitted || signal?.aborted) return undefined;
     return await step();
   } finally {
     if (admitted) {

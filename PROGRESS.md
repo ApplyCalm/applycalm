@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 138. All 44 cases and checks pass. Ask the council.
+PR 267. Checks and 62 cases pass. Push the queue fixes.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -260,10 +260,11 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 267. Cancel a replacement when removed or superseded.
 - 2026-12-17 Next 138. Replace or remove missing files before sending.
 - 2026-12-17 Next 138. Match the attachment limits in both lists.
-- 2026-12-17 PR 262. Keep Find and Tailor and fill visible. Warn that quitting clears the whole draft, including pending files.
-- 2026-12-17 PR 261. Show photos in progress. Cancel during reads and decoder loads. Keep focus visible.
+- 2026-12-17 PR 262. Warn that quitting clears drafts. Keep Find and fit visible.
+- 2026-12-17 PR 261. Show and cancel photo preparation. Keep focus visible.
 - 2026-12-17 Next 155, PR 258. Check bytes and dimensions. Convert locally. Keep frames and colours. Recover workers. Explain limits and failures. Cancel queued files.
 - 2026-12-17 Next 147. Read documents off-thread in order. Recover missing PDF ends. Cap expanded DOCX at 10 MiB and text at 20,000 characters per job. Keep fit visible. Later moves or jobs override CV choices.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries during turns and for closed jobs, site cards or questions.

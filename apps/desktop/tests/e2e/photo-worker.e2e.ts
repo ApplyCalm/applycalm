@@ -18,6 +18,7 @@ import { FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls, shownId } from "./job-steps.ts";
 import { openNew, openRow } from "./draft-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { interrupt, kept, missing, pdf, photo } from "./interrupted-steps.ts";
 import { drawnPng, held, holds, pick, png, refusal } from "./picture-steps.ts";
 
 const neverInFront = watchFront();
@@ -343,6 +344,56 @@ for (const language of ["en", "ar"] as const) {
       }
     },
   );
+}
+
+for (const action of ["remove", "replace"] as const) {
+  void test(`${action} a queued replacement while a photo is still preparing`, LIMIT, async () => {
+    const app = await open(`photo-queue-${action}`, "en");
+    const say = messagesOf("en");
+    const release = Promise.withResolvers<void>();
+    try {
+      const { page } = app;
+      await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      await interrupt(page, freshFolder(`queue-files-${action}`));
+      await shown(page.getByText(kept, { exact: true }));
+      const remove = (name: string) =>
+        page.getByRole("button", { name: say("composer.removePicture", { name }) });
+      await remove(photo).click();
+      await page.locator("#composer").fill("Compare the documents.");
+      const started = await holdWorker(page, release.promise);
+      await pick(page, [blocks]);
+      await started();
+      const choose = (name: string) =>
+        page.locator("[data-part=reattach-input]").setInputFiles({
+          name,
+          mimeType: "application/pdf",
+          buffer: readFileSync(pdf),
+        });
+      await choose("First.pdf");
+      const waiting = page.locator("[data-part=cancel-waiting]");
+      await shown(waiting);
+      if (action === "remove") {
+        await remove(missing).click();
+        assert.equal(await waiting.count(), 0);
+      } else {
+        await choose("Second.pdf");
+      }
+      release.resolve();
+      await holds(page, say, 1);
+      await shown(page.getByRole("button", { name: say("composer.send"), disabled: false }));
+      assert.equal(await page.getByText("First.pdf", { exact: true }).count(), 0);
+      assert.equal(
+        await page.getByText("Second.pdf", { exact: true }).count(),
+        action === "replace" ? 1 : 0,
+      );
+      await shown(page.getByText(kept, { exact: true }));
+    } finally {
+      release.resolve();
+      await app.close();
+    }
+  });
 }
 
 void test("the app never came to the front while the tests ran", neverInFront);

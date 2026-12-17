@@ -10,6 +10,29 @@ import {
   cancelWaiting,
 } from "../../../src/renderer/workspace/box-draft.ts";
 
+void test("removing one replacement frees only its place while two drafts are reading", async () => {
+  const hold = Promise.withResolvers<void>();
+  const first = whileRead("1", () => hold.promise);
+  const second = whileRead("2", () => hold.promise);
+  const stop = new AbortController();
+  const removed = whileRead("3", () => assert.fail("read a removed file"), stop.signal);
+  const later = whileRead("3", async () => "kept");
+  try {
+    assert.equal(waiting.get("3"), 2);
+    stop.abort();
+    assert.equal(waiting.get("3"), 1);
+    await removed;
+    assert.equal(reads.get("3"), 1);
+    assert.equal(reads.get("1"), 1);
+    assert.equal(reads.get("2"), 1);
+  } finally {
+    hold.resolve();
+    await Promise.all([first, second, removed, later]);
+  }
+  assert.equal(await later, "kept");
+  assert.equal(reads.get("3"), 0);
+});
+
 void test("cancelling a third draft releases its Send without reading or cancelling the others", async () => {
   const hold = Promise.withResolvers<void>();
   const first = whileRead("1", () => hold.promise);

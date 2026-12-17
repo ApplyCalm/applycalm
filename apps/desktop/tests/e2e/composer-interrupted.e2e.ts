@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -15,7 +15,8 @@ import {
 } from "./fit-steps.ts";
 import { firstTurnCalls, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { drawnPng, refusal } from "./picture-steps.ts";
+import { refusal } from "./picture-steps.ts";
+import { interrupt, kept, missing, pdf, photo } from "./interrupted-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -27,45 +28,6 @@ mkdirSync(shots, { recursive: true });
 const link = forms.pageUrl("employer");
 const form = forms.pageUrl("greenhouse");
 const turns = [IMPORT_TURN, { calls: firstTurnCalls(form) }, FIT_TURN];
-const pdf = join(import.meta.dirname, "../../../../packages/resume-engine/tests/fixtures/cv.pdf");
-const missing = "Portfolio.pdf";
-const photo = "صورة.png";
-const kept = "Sample.pdf";
-
-async function interrupt(page: Page, folder: string) {
-  const first = join(folder, missing);
-  const second = join(folder, photo);
-  const last = join(folder, kept);
-  copyFileSync(pdf, first);
-  writeFileSync(second, Uint8Array.from(await drawnPng(page, "Sample")));
-  copyFileSync(pdf, last);
-  const input = page.locator("[data-part=attach-input]");
-  // Hold the change until the files have gone, so the first read always sees the same failure.
-  await input.evaluate((element) => {
-    element.addEventListener("change", (event) => event.stopPropagation(), { once: true });
-  });
-  // Playwright copies files into memory for remote connections. Keep the actual files here.
-  const session = await page.context().newCDPSession(page);
-  try {
-    const { root } = await session.send("DOM.getDocument");
-    const { nodeId } = await session.send("DOM.querySelector", {
-      nodeId: root.nodeId,
-      selector: "[data-part=attach-input]",
-    });
-    await session.send("DOM.setFileInputFiles", { nodeId, files: [first, second, last] });
-  } finally {
-    await session.detach();
-  }
-  unlinkSync(first);
-  unlinkSync(second);
-  const reads = await input.evaluate(async (element) => {
-    if (!(element instanceof HTMLInputElement) || !element.files) throw new Error("Missing files");
-    const results = await Promise.allSettled([...element.files].map((file) => file.arrayBuffer()));
-    return results.map((result) => result.status);
-  });
-  assert.deepEqual(reads, ["rejected", "rejected", "fulfilled"]);
-  await input.dispatchEvent("change", { bubbles: true });
-}
 
 async function replace(page: Page, say: Say) {
   const retry = page.getByRole("button", {

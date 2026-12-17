@@ -68,19 +68,38 @@ async function looksLikePicture(file: File) {
   return pictureKind(head) !== null || heifHeader(head);
 }
 
+interface Replacement {
+  readonly key: string;
+  readonly stop: AbortController;
+}
+
+function replacementFor(draft: string, key: string): Replacement | undefined {
+  const previous = boxes.get(draft).interrupted.find((item) => item.key === key);
+  if (!previous) return undefined;
+  previous.stop?.abort();
+  const stop = new AbortController();
+  boxes.change(draft, (now) => ({
+    ...now,
+    interrupted: now.interrupted.map((item) => (item.key === key ? { ...item, stop } : item)),
+  }));
+  return { key, stop };
+}
+
 async function read(
   file: File,
   draftKey: string,
-  replacing?: string,
+  replacing?: Replacement,
 ): Promise<DraftAttachment | DraftRefusal | undefined> {
   const key = crypto.randomUUID();
-  const stop = new AbortController();
+  const stop = replacing?.stop ?? new AbortController();
+  if (stop.signal.aborted) return undefined;
   const show = () =>
     boxes.change(draftKey, (now) => ({ ...now, preparing: { name: file.name, key, stop } }));
   let shown: boolean;
   let data: ArrayBuffer | string | null;
   try {
     shown = await looksLikePicture(file);
+    if (stop.signal.aborted) return undefined;
     if (shown) show();
     data = await readBlob(file, stop.signal, "bytes");
   } catch (error) {
@@ -92,7 +111,7 @@ async function read(
           replacing === undefined
             ? [...now.interrupted, { key, name: file.name }]
             : now.interrupted.map((item) =>
-                item.key === replacing ? { key, name: file.name } : item,
+                item.key === replacing.key ? { key, name: file.name } : item,
               ),
       }));
     return undefined;
@@ -117,16 +136,16 @@ async function read(
   return { ...picture, key, address };
 }
 
-function readInto(key: string, files: readonly File[], replacing?: string) {
+function readInto(key: string, files: readonly File[], replacing?: Replacement) {
   const draft = {
     held: () => boxes.get(key).pictures,
     join: (picture: DraftAttachment) =>
       boxes.change(key, (now) => {
-        if (replacing && !now.interrupted.some((item) => item.key === replacing)) return now;
+        if (replacing?.stop.signal.aborted) return now;
         return {
           ...now,
           preparing: undefined,
-          interrupted: now.interrupted.filter((item) => item.key !== replacing),
+          interrupted: now.interrupted.filter((item) => item.key !== replacing?.key),
           pictures: [...now.pictures, picture],
         };
       }),
@@ -138,6 +157,7 @@ function readInto(key: string, files: readonly File[], replacing?: string) {
 }
 
 function removeFrom(now: BoxDraft, key: string): BoxDraft {
+  now.interrupted.find((item) => item.key === key)?.stop?.abort();
   if (now.preparing?.key === key) {
     now.preparing.stop.abort();
     return { ...now, preparing: undefined };
@@ -153,7 +173,10 @@ function removeFrom(now: BoxDraft, key: string): BoxDraft {
 /** The reads of the draft `key` under way, whichever box began them (box-draft.ts). */
 function useReading(key: string) {
   const [count] = useKept(reads, key);
-  const during = useCallback(<T>(step: () => Promise<T>) => whileRead(key, step), [key]);
+  const during = useCallback(
+    <T>(step: () => Promise<T>, signal?: AbortSignal) => whileRead(key, step, signal),
+    [key],
+  );
   const blocked = useCallback(
     () => reads.get(key) > 0 || boxes.get(key).interrupted.length > 0,
     [key],
@@ -179,13 +202,12 @@ function useNotYetGoes(stale: boolean, change: (by: (now: BoxDraft) => BoxDraft)
 export function usePictureDraft(early: boolean, key: string): PictureDraft {
   const [box, change] = useKept(boxes, key);
   const { reading, blocked, during } = useReading(key);
-  const held = useCallback(() => boxes.get(key).pictures, [key]);
   const setRefused = useCallback(
     (refused: Refused | undefined) => change((now) => ({ ...now, refused })),
     [change],
   );
   const add = useCallback(
-    async (files: readonly File[], folders: readonly File[] = [], replacing?: string) => {
+    async (files: readonly File[], folders: readonly File[] = [], replacing?: Replacement) => {
       const [folder] = folders;
       const noFolder: Refused | undefined =
         folder === undefined ? undefined : { reason: "kind", picture: folder.name };
@@ -193,27 +215,31 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
       // their end, and files that all join leave the line as another try left it by then.
       setRefused(told(early, noFolder));
       if (early) return;
-      const why = await during(() => readInto(key, files, replacing));
+      const why = await during(() => readInto(key, files, replacing), replacing?.stop.signal);
+      if (replacing?.stop.signal.aborted) return;
       if (noFolder === undefined && why !== undefined) setRefused(why);
     },
     [early, during, key, setRefused],
   );
   useNotYetGoes(!early && box.refused?.reason === "early", change);
-  const { pictures, preparing, refused, interrupted } = box;
   return useMemo(
     () => ({
-      pictures,
-      preparing,
-      interrupted,
-      replace: (id, file) => add([file], [], id),
+      pictures: box.pictures,
+      preparing: box.preparing,
+      interrupted: box.interrupted,
+      replace: async (id, file) => {
+        if (early) return;
+        const replacement = replacementFor(key, id);
+        if (replacement) await add([file], [], replacement);
+      },
       // The line that says "not yet" goes once the application takes pictures.
-      refused: refused?.reason === "early" && !early ? undefined : refused,
+      refused: box.refused?.reason === "early" && !early ? undefined : box.refused,
       reading,
       blocked,
       add,
       remove: (removed) => change((now) => removeFrom(now, removed)),
       take: () => {
-        const taken = held();
+        const taken = boxes.get(key).pictures;
         change((now) => ({ ...now, pictures: [], refused: undefined }));
         return taken;
       },
@@ -224,18 +250,6 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
         }),
       refuse: (why) => setRefused(told(early, why)),
     }),
-    [
-      pictures,
-      preparing,
-      interrupted,
-      refused,
-      early,
-      reading,
-      blocked,
-      add,
-      change,
-      held,
-      setRefused,
-    ],
+    [box, key, early, reading, blocked, add, change, setRefused],
   );
 }
