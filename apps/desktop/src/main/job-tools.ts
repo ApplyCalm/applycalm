@@ -46,6 +46,22 @@ export interface Runs {
   readonly quitting: { now: boolean; readonly turns: Set<Promise<boolean>> };
 }
 
+/** Stops watching the tab for a turn that drove it, once the turn has ended. */
+export function stopDriving(runs: Runs, application: number, driven: Driven | undefined): void {
+  driven?.owner.stop();
+  if (driven !== undefined && runs.driven.get(application) === driven)
+    runs.driven.delete(application);
+}
+
+export async function stopPrevious(runs: Runs, next: number): Promise<void> {
+  const { working } = runs;
+  // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
+  const others = [...working].filter(([application]) => application !== next);
+  for (const [, fiber] of others)
+    runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
+  await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
+}
+
 /** What a turn that starts has made so far, which a start that fails takes down. */
 export interface Made {
   cwd?: string;

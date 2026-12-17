@@ -199,7 +199,7 @@ export const acpModels = (command: AcpCommand) =>
       }),
   );
 
-function replies(turn: HarnessTurn | SearchTurn) {
+export function replies(turn: HarnessTurn | SearchTurn) {
   let message: string | null | undefined;
   let words = "";
   const found = searchResults();
@@ -217,13 +217,16 @@ function replies(turn: HarnessTurn | SearchTurn) {
         failure ??= { error };
       });
   };
+  const nextMessage = () => {
+    if ("found" in turn) words = "";
+    else flush();
+  };
   return {
     receive(update: acp.SessionUpdate) {
       if ("found" in turn) addresses.push(...found(update));
-      if (update.sessionUpdate === "tool_call" && "found" in turn) words = "";
-      else if (update.sessionUpdate === "tool_call") flush();
+      if (update.sessionUpdate === "tool_call") nextMessage();
       if (update.sessionUpdate !== "agent_message_chunk" || update.content.type !== "text") return;
-      if (update.messageId !== message) flush();
+      if (update.messageId !== message) nextMessage();
       message = update.messageId;
       words += update.content.text;
     },

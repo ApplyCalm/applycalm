@@ -180,3 +180,11 @@ void test("findTool takes a tool's .exe before its .cmd on Windows, which runs o
   const exe = plantTool(join(bin, "madeup.exe"), "madeup 1.0.0");
   assert.deepEqual(findTool(SPEC, roots, null), { path: exe, foundIn: "path" });
 });
+
+void test("Windows reads a custom OpenCode data folder regardless of variable casing", async () => {
+  const { dataHomeOf } = await import("../../src/main/provider-find.ts");
+  const env = { Xdg_Data_Home: "C:\\sample" };
+  assert.equal(dataHomeOf(env, "win32"), "C:\\sample");
+  assert.equal(dataHomeOf(env, "darwin"), undefined);
+  assert.equal(dataHomeOf({ XDG_DATA_HOME: "/sample" }, "linux"), "/sample");
+});

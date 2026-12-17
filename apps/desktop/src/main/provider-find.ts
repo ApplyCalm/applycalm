@@ -54,12 +54,18 @@ function isAbsoluteOn(platform: NodeJS.Platform, path: string): boolean {
   return (platform === "win32" ? win32 : posix).isAbsolute(path);
 }
 
-/** The PATH of an environment copied from the process's, which Windows names in any case. */
-export function pathOf(env: Readonly<Record<string, string>>, platform: NodeJS.Platform): string {
-  if (platform !== "win32") return env["PATH"] ?? "";
-  const name = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
-  return name === undefined ? "" : (env[name] ?? "");
+// A plain copy of the Windows environment loses its case-insensitive lookups.
+function variable(env: Readonly<Record<string, string>>, platform: NodeJS.Platform, key: string) {
+  if (platform !== "win32") return env[key];
+  const name = Object.keys(env).find((candidate) => candidate.toUpperCase() === key);
+  return name === undefined ? undefined : env[name];
 }
+
+export const pathOf = (env: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
+  variable(env, platform, "PATH") ?? "";
+
+export const dataHomeOf = (env: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
+  variable(env, platform, "XDG_DATA_HOME");
 
 /** How one provider's tool is named and where its vendor puts it. */
 export interface ToolSpec {

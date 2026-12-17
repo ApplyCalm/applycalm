@@ -26,8 +26,16 @@ export function openCodeHarness(
       if ("found" in turn && !keyless)
         return yield* Effect.fail(new AcpFailure({ step: "tinyfish" }));
       if (!keys.includes(provider)) return yield* Effect.fail(new AcpFailure({ step: "sign-in" }));
+      // OpenCode reuses the agent's system prompt when it asks for a conversation summary.
+      const prompt = turn.compactPrompt
+        ? [
+            turn.prompt,
+            "Only when summarizing the conversation for context compaction:",
+            turn.compactPrompt,
+          ].join("\n")
+        : turn.prompt;
       const command = yield* Effect.tryPromise({
-        try: () => openCodeCommand(launch, turn, model),
+        try: () => openCodeCommand(launch, { ...turn, prompt }, model),
         catch: () => new AcpFailure({ step: "config" }),
       });
       const end = yield* runAcp(command, turn, model, deletionFailed);

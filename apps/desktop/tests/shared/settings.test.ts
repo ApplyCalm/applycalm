@@ -72,3 +72,14 @@ void test("an account id ApplyCalm would not make, or a blank name, is refused",
   assert.throws(() => parseSettings({ ...base, codexAccounts: [{ id: ACCOUNT, name: "  " }] }));
   assert.throws(() => parseSettings({ ...base, codexAccount: "codex" }));
 });
+
+void test("saved OpenCode choices must be eligible direct models", () => {
+  const base = { language: "en", appearance: "system" };
+  const saved = { ...base, openCode: { source: "direct", model: "mistral/sample" } };
+  assert.deepEqual(parseSettings(saved), saved);
+  for (const openCode of [
+    { source: "free", model: "opencode/hy4-flash-free" },
+    { source: "direct", model: "other/sample" },
+  ])
+    assert.throws(() => parseSettings({ ...base, openCode }));
+});

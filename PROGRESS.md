@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 73 on opencode-provider. PR 278 passed seven required checks at a8986e8d. The second review fixes passed bun run check and 66 desktop tests. Installed OpenCode 2.6.1 passed offline CV, Stop and native search probes. Check the new push and outstanding reviews before manual merge. Main has 169 of 189 Phase 1 features. Free runs and Claude Code await clearance.
+Next 73 on opencode-provider, PR 278. Review search retries, job handover and downgrade instructions. The CV consent question is still open. Main has 169 of 189 Phase 1 features.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -260,6 +260,8 @@ The stack holds 235 to 246.
 
 ## Questions
 
+Should changing Codex accounts cancel pending CV consent? I recommend yes, as for jobs. The storage test keeps it for the old account.
+
 See [answers](./docs/log/owner-answers.md) unless a line names another place.
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
@@ -270,6 +272,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Check the recipient before and after stopping a job. Show who receives a search retry. Keep summary instructions and check saved models.
 - 2026-12-17 Refresh OpenCode models on return from sign-in, keep each application’s pick and the chosen CV, restore retries and warn about session storage and deletion failures.
 
 - 2026-12-17 Keep provider confirmations and helpers with the chosen account, preserve replies and model picks, and stop stalled ACP sessions. The owner approved Zod 4.6.7 for the ACP SDK only.

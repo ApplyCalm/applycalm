@@ -113,7 +113,8 @@ const bridge: ApplyCalmBridge = {
   getJob: async (application) =>
     parseJobView(await ipcRenderer.invoke(CHANNELS.getJob, application)),
   stopJob: (application) => done(CHANNELS.stopJob, application),
-  tryJobAgain: (application) => done(CHANNELS.tryJobAgain, application),
+  tryJobAgain: (application, searchModel = null) =>
+    done(CHANNELS.tryJobAgain, { application, searchModel }),
   confirmJobProvider: (application) => done(CHANNELS.confirmJobProvider, application),
   pickJobAgent: (pick) => done(CHANNELS.pickJobAgent, pick),
   answerSite: (answer) => done(CHANNELS.answerSite, answer),

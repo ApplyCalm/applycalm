@@ -251,7 +251,7 @@ export interface ApplyCalmBridge {
   /** The person's Stop: the turn at work ends. */
   readonly stopJob: (application: string) => Promise<void>;
   /** Runs the turn the application is due: its first turn again, or the one after it. */
-  readonly tryJobAgain: (application: string) => Promise<void>;
+  readonly tryJobAgain: (application: string, searchModel?: string | null) => Promise<void>;
   /** Keeps the provider the last turn asked about, as the person confirmed it, and runs again. */
   readonly confirmJobProvider: (application: string) => Promise<void>;
   /** Keeps the agent the person picked for an application, which its next turn runs with. */

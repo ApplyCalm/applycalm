@@ -10,6 +10,14 @@ OpenCode keeps its own API keys. Connect OpenAI, Anthropic or Mistral with `open
 
 Codex supports two kinds of credentials. You can sign in with ChatGPT or enter an OpenAI API key in Settings under Providers → Codex. Codex keeps the ChatGPT token or API key on your computer in the selected account’s Codex home. Connecting a key can replace the sign-in for that home, including one used by the Codex CLI. ApplyCalm passes the key to Codex over standard input and saves no copy in Settings. OpenAI bills key usage at API rates. ApplyCalm never resells usage.
 
+## Going back to a build without OpenCode
+
+Before trying a build with OpenCode, quit ApplyCalm and back up the entire ApplyCalm data folder to a private location. It contains the workspace, application files and account data. Keep the backup together so the database and files match.
+
+An older build cannot read a run that ended with an OpenCode-specific error. It also cannot honor an application's saved OpenCode choice. To keep working on those applications, reopen the folder with a build that supports OpenCode. Switching the default to Codex does not rewrite past runs.
+
+If you must run the older build, quit ApplyCalm, move the entire newer data folder aside and restore a copy of the pre-upgrade backup in its place. Work saved since that backup stays in the newer folder. To resume it, quit the old build, set its folder aside and put the newer folder back before launching the compatible build. Never combine the databases or edit individual events. OpenCode keeps its own database separately.
+
 ## AI access
 
 | You have                                     | What ApplyCalm does                                                                    |

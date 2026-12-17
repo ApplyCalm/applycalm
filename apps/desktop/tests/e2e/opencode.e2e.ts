@@ -93,20 +93,7 @@ for (const language of ["en", "ar"] as const) {
         await send(page, say, "Sample Shop support");
         await shown(page.getByText(say("run.ended.openCodeSearch")));
         assert.deepEqual(await endings(page), ["failed: openCodeSearch"]);
-        const picker = page.locator("[data-part=agent-picker]");
-        assert.equal(await picker.count(), 1);
-        await shown(picker.filter({ hasText: openCode.model }));
-        await page.screenshot({ path: join(shots, language + "-job.png") });
-        await picker.click();
-        const popup = page.locator("[data-part=agent-popup]");
-        const own = popup.getByRole("option", { name: say("composer.ownCodex") });
-        await shown(own);
-        await page.screenshot({ path: join(shots, language + "-picker.png") });
-        await own.click();
-        await shown(picker.filter({ hasText: say("composer.ownCodex") }));
-        await popup.getByRole("option").filter({ hasText: openCode.model }).click();
-        await shown(picker.filter({ hasText: openCode.model }));
-        await page.keyboard.press("Escape");
+        const picker = await retrySearch(page, say, language, openCode.model);
         await page.goto("applycalm://app/index.html#settings/opencode");
         await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
         assert.equal(
@@ -124,6 +111,30 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+async function retrySearch(page: Page, say: Say, language: string, model: string) {
+  const picker = page.locator("[data-part=agent-picker]");
+  assert.equal(await picker.count(), 1);
+  await shown(picker.filter({ hasText: model }));
+  const notice = page.getByText(say("run.searchRetry", { model }));
+  await shown(notice);
+  await page.screenshot({ path: join(shots, language + "-job.png") });
+  await picker.click();
+  const popup = page.locator("[data-part=agent-popup]");
+  const own = popup.getByRole("option", { name: say("composer.ownCodex") });
+  await shown(own);
+  await page.screenshot({ path: join(shots, language + "-picker.png") });
+  await own.click();
+  await shown(picker.filter({ hasText: say("composer.ownCodex") }));
+  assert.equal(await notice.count(), 0);
+  await popup.getByRole("option").filter({ hasText: model }).click();
+  await shown(picker.filter({ hasText: model }));
+  await page.keyboard.press("Escape");
+  await shown(notice);
+  await page.getByRole("button", { name: say("run.tryAgain") }).click();
+  await shown(page.getByText(say("run.ended.openCodeSearch")).nth(1));
+  return picker;
+}
+
 void test("the app stayed in the background", neverInFront);
 
 async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
