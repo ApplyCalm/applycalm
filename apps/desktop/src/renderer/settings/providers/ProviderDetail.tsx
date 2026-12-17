@@ -207,8 +207,9 @@ interface ProviderDetailProps extends OpenCodeProps, PiProps {
 }
 
 function statusWords(t: TFunction, { provider, phase, piModel, openCode }: ProviderDetailProps) {
-  const model =
-    provider.id === "pi" ? piModel : provider.id === "opencode" ? openCode?.model : undefined;
+  if (provider.id === "pi" && piModel && provider.state === "found")
+    return t("settings.providers.pi.saved", { model: piModel });
+  const model = provider.id === "opencode" ? openCode?.model : undefined;
   if (model && provider.state === "found")
     return t("settings.providers.openCode.current", { model });
   return phase === "checking"

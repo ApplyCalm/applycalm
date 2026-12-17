@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import {
+  fakeHarnessFile,
   freshFolder,
   LIMIT,
   providerRootOf,
@@ -153,4 +154,93 @@ for (const language of ["en", "ar"] as const) {
     }
   });
 }
+for (const language of ["en", "ar"] as const) {
+  void test(`Pi identifies an unavailable saved model in ${language}`, LIMIT, async () => {
+    const folder = freshFolder("pi-unavailable-" + language);
+    plantPi(join(providerRootOf(folder), "bin"));
+    const piModel = "anthropic/prior";
+    const settings = { language, appearance: "light", piModel } as const;
+    const app = await startApp(folder, settings, { OPENAI_API_KEY: "synthetic" });
+    const { page } = app;
+    const say = messagesOf(language);
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await page.goto("applycalm://app/index.html#settings/pi");
+      const detail = page.locator("[data-part=provider-detail]");
+      const picker = detail.locator("[data-part=pi-model]");
+      await shown(picker);
+      await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
+      await page.screenshot({ path: join(shots, language + "-unavailable.png") });
+      const current = say("settings.providers.openCode.current", { model: piModel });
+      assert.equal(await detail.getByText(current).count(), 0);
+      await shown(detail.getByText(say("settings.providers.pi.unavailable", { model: piModel })));
+      assert.ok(await detail.locator("[data-part=pi-use] button").isDisabled());
+      await picker.click();
+      await page.getByRole("option").filter({ hasText: "Scripted" }).click();
+      await detail.locator("[data-part=pi-use] button").click();
+      await shown(detail.getByText(say("settings.providers.pi.active")));
+    } finally {
+      await app.close();
+    }
+  });
+
+  void test(`Pi shows one way forward after two searches in ${language}`, LIMIT, async () => {
+    const folder = freshFolder("pi-search-" + language);
+    writeFileSync(
+      fakeHarnessFile(folder),
+      JSON.stringify({ turns: [{ calls: [], says: "NONE" }] }),
+    );
+    const app = await startApp(folder, { language, appearance: "light" });
+    const say = messagesOf(language);
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await send(page, say, "Sample Shop support");
+      const retry = page.getByRole("button", { name: say("run.tryAgain") });
+      await shown(retry);
+      await retry.click();
+      await shown(retry.nth(1));
+      await page.evaluate(() => window.applycalm.changeSettings({ piModel: "openai/sample" }));
+      await page.reload();
+      await shown(page.locator("[data-part=agent-picker]").filter({ hasText: "openai/sample" }));
+      const notice = page.getByText(say("settings.providers.pi.link"));
+      await shown(notice.first());
+      await page.screenshot({ path: join(shots, language + "-search.png") });
+      assert.equal(await notice.count(), 1);
+      assert.equal(await retry.count(), 0);
+      assert.equal(
+        await page
+          .locator("[data-part=feed]")
+          .getByText(say("run.tryAgain"), { exact: false })
+          .count(),
+        0,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  void test(`a stopped Pi turn in ${language} keeps its agent name`, LIMIT, async () => {
+    const folder = freshFolder("pi-stopped-" + language);
+    writeFileSync(
+      fakeHarnessFile(folder),
+      JSON.stringify({ turns: [{ calls: [], ended: "interrupted" }] }),
+    );
+    const app = await startApp(folder, { language, appearance: "light", piModel: "openai/sample" });
+    const say = messagesOf(language);
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await send(page, say, "https://sample.example/jobs/7");
+      await shown(page.getByRole("button", { name: say("run.tryAgain") }));
+      await page.screenshot({ path: join(shots, language + "-stopped.png") });
+      const feed = page.locator("[data-part=feed]");
+      assert.equal(await feed.getByText(say("run.ended.stopped")).count(), 0);
+      await shown(feed.getByText(say("run.ended.piStopped")));
+    } finally {
+      await app.close();
+    }
+  });
+}
+
 void test("the app stayed in the background", neverInFront);

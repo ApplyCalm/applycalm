@@ -230,10 +230,11 @@ function useRunActionsFor(id: string, view: JobView | undefined) {
   const address = useContext(PageAddressContext);
   const searchModel =
     view?.application.sourceUrl === null && view.agent.openCode ? view.agent.model : null;
-  const piNeedsLink = view?.application.sourceUrl === null && view.agent.pi === true;
+  const pi = view?.agent.pi === true;
+  const piNeedsLink = view?.application.sourceUrl === null && pi;
   return useMemo(
-    () => ({ ...actionsFor(id, address, searchModel), piNeedsLink }),
-    [id, address, searchModel, piNeedsLink],
+    () => ({ ...actionsFor(id, address, searchModel), pi, piNeedsLink }),
+    [id, address, searchModel, pi, piNeedsLink],
   );
 }
 

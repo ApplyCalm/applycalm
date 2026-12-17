@@ -375,9 +375,11 @@ void test("provider checks and installs receive none of the Pi keys", async () =
 
 void test("checking the Pi version passes no credentials or personal Pi settings", async () => {
   const roots = rootsIn("pi-version");
+  const isolated = 'test -n "$HOME" && test "$HOME" = "$USERPROFILE" && test "$HOME" -ef .';
   plant(
     join(roots.pathDirs[0] ?? "", "madeup"),
-    'test -z "$OPENAI_API_KEY$MISTRAL_API_KEY$ANTHROPIC_API_KEY$PI_CODING_AGENT_DIR" && echo "1.10.0"',
+    isolated +
+      ' && test -z "$OPENAI_API_KEY$MISTRAL_API_KEY$ANTHROPIC_API_KEY$PI_CODING_AGENT_DIR" && echo "1.10.0"',
   );
   const env = {
     ...ENV,

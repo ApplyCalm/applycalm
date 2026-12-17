@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Result } from "effect";
-import { piHarness, selectedKey, piKeys } from "../../src/pi/harness.ts";
+import { piHarness, selectedKey, takePiKeys } from "../../src/pi/harness.ts";
 
 const env = {
   OPENAI_API_KEY: "sample",
@@ -10,11 +10,21 @@ const env = {
   OTHER: "unused",
 };
 await test("Pi gets only configured provider keys from the launch environment", () => {
-  assert.deepEqual(piKeys(env), { OPENAI_API_KEY: "sample", ANTHROPIC_API_KEY: "other" });
+  assert.deepEqual(takePiKeys({ ...env }), {
+    OPENAI_API_KEY: "sample",
+    ANTHROPIC_API_KEY: "other",
+  });
+});
+
+await test("workers started after Pi setup inherit none of the reserved keys", () => {
+  const launch = { ...env, Path: "sample-bin", OpenAI_Api_Key: "mixed" };
+  const keys = takePiKeys(launch, "win32");
+  assert.deepEqual(launch, { OTHER: "unused", Path: "sample-bin" });
+  assert.equal(keys["ANTHROPIC_API_KEY"], "other");
 });
 
 await test("Windows Pi keys keep working when the launch environment uses mixed case", () => {
-  const keys = piKeys({ OpenAI_Api_Key: "sample", anthropic_api_key: "other" }, "win32");
+  const keys = takePiKeys({ OpenAI_Api_Key: "sample", anthropic_api_key: "other" }, "win32");
   assert.deepEqual(selectedKey("openai", keys), { OPENAI_API_KEY: "sample" });
   assert.deepEqual(selectedKey("anthropic", keys), { ANTHROPIC_API_KEY: "other" });
 });

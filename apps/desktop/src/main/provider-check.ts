@@ -1,6 +1,9 @@
 // Checks each provider's tool, and installs a missing one through its vendor's own script.
 import { type ChildProcess, spawn } from "node:child_process";
-import { withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type PiSetup, withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
 import type { ProviderId, ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { ProviderEntry } from "./provider-catalog.ts";
@@ -19,6 +22,17 @@ const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 export function installScriptFor(entry: ProviderEntry, platform: NodeJS.Platform): string | null {
   if (entry.install === null) return null;
   return platform === "win32" ? entry.install.windows : entry.install.posix;
+}
+
+// Pi 1.10.0 reads global settings before it handles --version.
+async function piVersion(pi: PiSetup) {
+  const home = await mkdtemp(join(tmpdir(), "applycalm-pi-"));
+  try {
+    const env = { PATH: pi.path, PI_OFFLINE: "1", HOME: home, USERPROFILE: home };
+    return await readToolVersion(pi.program, env, pi.cli, home);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 }
 
 /** Finds provider `entry`'s tool and reads its version. Codex takes the path the person set. */
@@ -47,9 +61,7 @@ export async function checkProvider(
       foundIn: found.foundIn,
     };
   }
-  const read = pi
-    ? await readToolVersion(pi.program, { PATH: pi.path, PI_OFFLINE: "1" }, pi.cli)
-    : await readToolVersion(found.path, withoutPiKeys(env));
+  const read = pi ? await piVersion(pi) : await readToolVersion(found.path, withoutPiKeys(env));
   if (read.kind === "missing") {
     return { ...known, state: "missing", version: "", binaryPath: null, foundIn: null };
   }
