@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 252. The council reviewed the Activity fix. Finish checks and CI. The owner accepted the old picture failures and sidebar timeout for this fix only, after visual review. Verify on main after merge, then fix the sidebar (Next 211).
+PR 276. Check the inline screenshots and CI. The owner accepted three picture failures, the Arabic sidebar timeout and 11 shutdown timeouts for this PR only, after visual review and fresh CI. Verify on main after merge, fix the sidebar (211), then start providers (73).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -80,7 +80,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
 71. Done.
 72. If the owner wants checks across Codex versions (council on 149): verify the `sandbox` and `approvalPolicy` that `thread/start` returns, or make `lockedCatalog` an allow-list.
-73. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in its own pull request (rule 28), from T3 Code's driver. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2).
+73. The owner moved providers ahead of other Phase 1 polish on 2026-12-17. After 211, start Claude Code if cleared under ARCHITECTURE §3.5, otherwise OpenCode. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in its own pull request (rule 28), from T3 Code's driver. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2).
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
 76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) twice passed 20 s under `bun run check` on 2026-12-06, though it takes 300 ms alone.
@@ -124,7 +124,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 114. Read a tailoring's CV and its entries in one transaction. `tailoringOf` reads them in separate queries, so an entry kept out between the two could send its lines to the agent once (council of `cv-kept-out`).
 115. Done.
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
-117. Find why whole e2e runs end tests with "The app was still running 10 s after SIGTERM", in the files that end first, where every file that failed passes alone: 0 to 45 tests a run on 2026-12-08 and 09 at loads of 57 to 90, and a sample showed one such app's main thread idle.
+117. Find why whole e2e runs end tests with "The app was still running 10 s after SIGTERM", in the files that end first, where every file that failed passes alone: 0 to 45 tests a run on 2026-12-08 and 09 at loads of 57 to 90, and a sample showed one such app's main thread idle. PR 276 saw this on the first test in 11 files. All four quit tests passed.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Hold a provider's address in the confirmation ApplyCalm asks for, on every locked thread. Today the check reads `model_provider` and `openai_base_url` alone: a `[model_providers.<name>]` whose `base_url` changes keeps its name and so its confirmation, and `chatgpt_base_url` and a changed `[model_providers.openai]` are not read at all. Read Codex's source for each first. A lockdown change, and its own task (rule 28; council of `search-turn`).
 120. Read Codex's source for the settings of a person's `config.toml` that the lockdown neither sets nor plants a canary for, and set or plant each one that can carry the person's text or reach another service: `personality`, `project_doc_fallback_filenames` in the Codex home, `features.remote_control`, `experimental_thread_store_endpoint`, `responses_api_metadata`, `features.network_proxy` and `otel.headers_helper`. Have the record scripts read each request's headers, not only its body (rule 28; council of `search-turn`).
@@ -270,6 +270,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Require screenshots in pull request descriptions. Show the Activity fixes before and after in English and Arabic. Move providers up after the sidebar fix.
 - 2026-12-17 Verify PR 275 on main. Keep the label of an earlier step visible above a tall draft and leave room for the next question heading after a saved answer.
 - 2026-12-17 Check 90 Phase 1 rows on main. Keep Scroll to end clear of focused search results. Test smooth scrolling and reopening live work.
 - 2026-12-17 Keep long questions inside their cards after answering. Check both languages.
@@ -281,5 +282,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-17 Keep sidebar save failures visible after switching jobs. Test a refused Snooze in English and Arabic and confirm the archived record opens behind Settings before Close.
 - 2026-12-17 Keep focus on the row after Pin or Snooze, support Shift+Tab to the menu button and close an unanswered Archive question when the page changes.
 - 2026-12-17 Add a keyboard and pointer menu to compact job rows in Working on and search. Pin, snooze, open the record or confirm Archive. Keep Find in activity for active jobs.
-- 2026-12-17 Check ACP SDK 2.13.2 after Dependabot rebased PR 218. English and Arabic prompts passed a local NDJSON round trip. The combined dependency check and audit passed with the four existing audit exceptions.
-- 2026-12-17 Check Vite 8.4.1, i18next 27.2.11, IBM Plex Sans 5.3.1 and ACP SDK 2.12.1 alongside the corrected Effect upgrade. All 39 font assets matched.

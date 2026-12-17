@@ -97,6 +97,13 @@ These rules apply from the first line of app code. `docs/CHECKS.md` lists the ch
 
 31. **Run the council on every pull request that changes code.** Three reviewers from three vendors, Claude, GPT Astra 6.3 through Codex at `xhigh` effort and Gemini Neon through Antigravity at `xhigh` thought level, each run the bug brief and the security brief of [ENGINEERING §4](./docs/ENGINEERING.md) on its diff, alone and read-only. Brief each one blind: the diff, the two briefs and the owner's words the change builds, and nothing of yours, so it finds what is there instead of confirming what you told it ([ENGINEERING §4.2](./docs/ENGINEERING.md)). Confirm each finding with a failing test and fix it, or dismiss it in writing on the pull request. Run it again after a push that changes the guard, a tool definition, the lockdown or a check. When CodeRabbit says its review limit is reached, do not wait for it: the council's review stands in its place. The owner chose this on 2026-12-03, and the models, CodeRabbit's limit and blind briefs on 2026-12-15. By eye.
 
+32. **Show the change in the pull request description.** Follow the [pull request template](./.github/pull_request_template.md). Lead with what changed for the person using the app. Put screenshots right below that summary, before test results. By eye.
+
+    - Show each new feature in use. For a fix or an update to an existing screen, put **Before** from the base build beside **After** from the proposed build. Match the data, window size, theme, language and point in the workflow. For a change over time, show the steps in order.
+    - Capture the actual app with made-up data only (rule 8). Include English and Arabic for interface changes. Give each example a caption that says what to look for and each image descriptive alt text. Keep the main example visible and fold extra views under a descriptive heading.
+    - Embed the images so they load inside the GitHub description. Check the posted description and refresh the pictures after any push that changes what they show. Keep review pictures separate from approved test references.
+    - If nothing visible changed, say why in one sentence. If a comparison is unavailable, show the state you can capture and explain what is missing.
+
 ### When you hand off
 
 Say what you ran and what you saw. Say what you did not run. Say which pull requests the council reviewed and what it found. Name every change the owner should read: a change to the guard, to a tool definition, to the lockdown, to an Electron security setting, to where personal data is stored, to a check, or a new dependency. When there is none, say so.
