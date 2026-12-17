@@ -142,6 +142,10 @@ for (const language of ["en", "ar"] as const)
         const [stopped] = await folds(page);
         assert.equal(stopped?.open, true);
         assert.ok(stopped?.words.startsWith(without(say, "feed.stoppedAfter")));
+        const phrase = without(say, "feed.stoppedAfter").split(" ").slice(0, 2).join(" ");
+        const mentions = page.locator("[data-part=feed]").getByText(phrase);
+        assert.equal(await mentions.count(), 1, "Only the run heading should say who stopped it");
+        await shown(page.getByRole("button", { name: say("run.tryAgain") }));
         await page.screenshot({ path: join(shots, `${language}-stopped.png`) });
         await page.evaluate((id) => window.applycalm.tryJobAgain(id), shownId(page));
         await shown(stop, { timeout: STEP_MS });
@@ -156,6 +160,7 @@ for (const language of ["en", "ar"] as const)
         assert.equal(now?.open, true);
         await stop.click();
         await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+        assert.equal(await mentions.count(), 2, "Each stopped run should say it once");
       } finally {
         await app.close();
       }
