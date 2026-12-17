@@ -6,6 +6,12 @@
 
 Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
 
+## When the conversation gets long or noisy
+
+At the next natural break, suggest continuing in a fresh thread. Speak up when long logs, repeated review updates or several changes of direction make the current task hard to find, or when the conversation is approaching its context limit. Briefly say why a fresh thread would help. Keep working unless the owner asks to move. If they prefer to stay, wait until the thread has grown substantially before suggesting it again.
+
+When the owner asks to move, update `PROGRESS.md` and start the new thread in the same checkout. Pass along the goal, decisions, branch and pull request, verified results, pending commands and next action. Confirm the new thread has started, link it for the owner and continue the work there only.
+
 ## Before you ask the owner
 
 **Every question must say what you recommend and why it fits ApplyCalm right now.** Check the relevant code, the owner's decisions and the current phase before you ask. Name the specific fact that supports your choice and the main trade-off for the owner.
