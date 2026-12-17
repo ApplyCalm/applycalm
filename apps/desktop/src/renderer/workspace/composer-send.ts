@@ -26,7 +26,7 @@ export function sendStateOf({ off, sends, canSend }: SendWith, text: string): Se
 }
 
 /** Why the send button is off, for its hover text. */
-export type OffReason = "loading" | "sending" | "reading" | "long" | "words";
+export type OffReason = "loading" | "sending" | "reading" | "interrupted" | "long" | "words";
 
 export interface OffWith {
   /** The application has not loaded yet. */
@@ -35,6 +35,7 @@ export interface OffWith {
   readonly busy: boolean;
   /** A picture is still being read. */
   readonly reading: boolean;
+  readonly interrupted?: boolean;
   readonly pictured: boolean;
   /** The most characters a message holds, when the box has a limit. */
   readonly max: number | undefined;
@@ -45,6 +46,7 @@ export function offReasonOf(box: OffWith, text: string): OffReason | undefined {
   if (box.off) return "loading";
   if (box.busy) return "sending";
   if (box.reading) return "reading";
+  if (box.interrupted) return "interrupted";
   const { length } = text.trim();
   if (box.max !== undefined && length > box.max) return "long";
   return box.pictured && length === 0 ? "words" : undefined;

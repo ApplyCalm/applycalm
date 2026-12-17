@@ -9,7 +9,7 @@ import type { TFunction } from "i18next";
 import { CircleAlert, ImageIcon, Paperclip, X } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { Button, CutText, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { cancelWaiting, type Preparing } from "./box-draft.ts";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import type { Language } from "../../shared/settings.ts";
@@ -58,6 +58,47 @@ export function AttachButton({ early, onEarly, onFiles }: AttachProps) {
         onClick={() => (early ? onEarly() : input.current?.click())}
       />
     </>
+  );
+}
+
+interface InterruptedProps {
+  readonly name: string;
+  readonly replace: (file: File) => Promise<void>;
+  readonly remove: () => void;
+}
+
+export function InterruptedFile({ name, replace, remove }: InterruptedProps) {
+  const { t } = useTranslation();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <li className="flex min-w-0 shrink-0 items-center gap-2 text-small">
+      <Icon icon={CircleAlert} className="text-danger" />
+      <CutText className="min-w-0 flex-1" text={name} title={name} />
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={KINDS}
+        data-part="reattach-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) {
+            document.getElementById(COMPOSER_FIELD)?.focus();
+            void replace(file);
+          }
+        }}
+      />
+      <Button
+        size="small"
+        kind="plain"
+        aria-label={t("composer.reattachNamed", { name })}
+        onClick={() => input.current?.click()}
+      >
+        {t("composer.reattach")}
+      </Button>
+      <IconButton icon={X} name={t("composer.removePicture", { name })} onClick={remove} />
+    </li>
   );
 }
 

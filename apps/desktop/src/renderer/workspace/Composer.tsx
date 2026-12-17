@@ -6,6 +6,7 @@ import {
   AttachButton,
   CancelWaiting,
   DraftFilesNote,
+  InterruptedFile,
   PictureStrip,
   RefusedNote,
 } from "./ComposerPictures.tsx";
@@ -90,7 +91,7 @@ function usePictures(
   return {
     draft,
     waiting: takes && queued > 0,
-    warning: takes && (queued > 0 || draft.refused !== undefined),
+    warning: takes && (queued > 0 || draft.refused !== undefined || draft.interrupted.length > 0),
     pictures: preparing ? [...ready, preparing] : ready,
     documents: draft.pictures
       .filter((file) => !("address" in file))
@@ -129,13 +130,45 @@ interface Held {
 function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
   const { off = false, onSend, canSend, max } = props;
   const sends = onSend !== undefined;
-  const pictured = draft.pictures.length > 0;
+  const interrupted = draft.interrupted.length > 0;
+  const pictured = draft.pictures.length > 0 || interrupted;
   const { reading } = draft;
   return {
-    ...sendStateOf({ off: off || busy || reading, sends, canSend }, text),
-    why: offReasonOf({ off, busy, reading, pictured, max }, text),
+    ...sendStateOf({ off: off || busy || reading || interrupted, sends, canSend }, text),
+    why: offReasonOf({ off, busy, reading, interrupted, pictured, max }, text),
     written: writtenIn({ sends, pictured }, text),
   };
+}
+
+function DraftFiles({
+  files,
+  warning,
+}: {
+  readonly files: ReturnType<typeof usePictures>;
+  readonly warning: boolean;
+}) {
+  const { t } = useTranslation();
+  const { draft, pictures, documents, remove } = files;
+  return (
+    <>
+      <PictureStrip pictures={pictures} onRemove={remove} />
+      <DocumentList files={documents} onRemove={remove} compact={warning && pictures.length > 0}>
+        {draft.interrupted.map(({ key: id, name }) => (
+          <InterruptedFile
+            key={id}
+            name={name}
+            replace={(file) => draft.replace(id, file)}
+            remove={() => remove(id)}
+          />
+        ))}
+      </DocumentList>
+      {draft.interrupted.length > 0 ? (
+        <p role="alert" className="text-small text-danger">
+          {t("composer.off.interrupted")}
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 export function Composer(props: ComposerProps) {
@@ -144,16 +177,16 @@ export function Composer(props: ComposerProps) {
   const key = useDraftKey();
   const [{ text, unsent }, change] = useKept(boxes, key);
   const files = usePictures(props, key);
-  const { draft, pictures, documents, takes, remove, over } = files;
-  const attached = files.waiting || pictures.length > 0 || documents.length > 0;
+  const { draft, pictures, documents, takes, over } = files;
+  const rows = documents.length + draft.interrupted.length;
+  const attached = files.waiting || pictures.length > 0 || rows > 0;
   const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   const warning = unsent || files.warning;
-  const height = fieldHeight(documents.length, pictures.length, warning);
+  const height = fieldHeight(rows, pictures.length, warning);
   return (
     <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">
-      <PictureStrip pictures={pictures} onRemove={remove} />
-      <DocumentList files={documents} onRemove={remove} compact={warning && pictures.length > 0} />
+      <DraftFiles files={files} warning={warning} />
       <DraftFilesNote attached={attached} />
       {files.waiting ? <CancelWaiting draftKey={key} /> : null}
       {takes ? <RefusedNote refused={draft.refused} /> : null}

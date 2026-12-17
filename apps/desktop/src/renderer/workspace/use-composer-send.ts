@@ -50,8 +50,8 @@ export function useComposerSend({ send, draft, change }: Box) {
     }
   };
   const submit = (text: string): void => {
-    // A message sent while a file is read would go without that picture.
-    if (send === undefined || going.current || draft.isReading()) return;
+    // The file can disappear before the button has redrawn.
+    if (send === undefined || going.current || draft.blocked()) return;
     const pictures = draft.take();
     change((now) => ({ ...now, text: "", unsent: false }));
     const answer = send(text, pictures);

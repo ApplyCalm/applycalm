@@ -13,6 +13,7 @@ export interface Preparing {
 
 export interface BoxDraft {
   readonly preparing?: Preparing | undefined;
+  readonly interrupted: readonly { readonly key: string; readonly name: string }[];
   readonly text: string;
   readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
@@ -21,13 +22,20 @@ export interface BoxDraft {
   readonly unsent: boolean;
 }
 
-const EMPTY: BoxDraft = { text: "", pictures: [], refused: undefined, unsent: false };
+const EMPTY: BoxDraft = {
+  text: "",
+  pictures: [],
+  interrupted: [],
+  refused: undefined,
+  unsent: false,
+};
 
 export const boxes = keptStore(
   EMPTY,
   (box) =>
     box.text === "" &&
     box.pictures.length === 0 &&
+    box.interrupted.length === 0 &&
     !box.preparing &&
     box.refused === undefined &&
     !box.unsent,

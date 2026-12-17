@@ -547,6 +547,8 @@
     "documents": "Attached documents",
     "pictures": "Attached pictures",
     "removePicture": "Remove {{name}}",
+    "reattach": "Attach again",
+    "reattachNamed": "Attach again: {{name}}",
     "refused": {
       "header": "Couldn’t read the file to resize it. {{limit}}",
       "kind": "Can’t read “{{name}}”. Choose a PDF, DOCX, PNG, JPEG, HEIC, HEIF, GIF or WebP file.",
@@ -575,6 +577,7 @@
     "off": {
       "loading": "The application is still loading",
       "reading": "A file is still being read",
+      "interrupted": "Attach the missing files again or remove them to send",
       "long": "A message holds up to {{max}} characters"
     },
     "agent": "Agent",

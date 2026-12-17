@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 138. Attachment limits verified. Check interrupted files.
+Next 138. All 44 cases and checks pass. Ask the council.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -260,6 +260,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 138. Replace or remove missing files before sending.
 - 2026-12-17 Next 138. Match the attachment limits in both lists.
 - 2026-12-17 PR 262. Keep Find and Tailor and fill visible. Warn that quitting clears the whole draft, including pending files.
 - 2026-12-17 PR 261. Show photos in progress. Cancel during reads and decoder loads. Keep focus visible.
