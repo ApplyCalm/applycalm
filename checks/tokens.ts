@@ -5,6 +5,25 @@ import type { TextFile } from "./messages.ts";
 const tokenCode = /^(?:apps\/[^/]+\/src\/renderer|packages\/[^/]+\/src)\/.*\.(?:tsx?|css)$/;
 // The one sheet where the tokens' own values are written.
 const TOKEN_SHEET = "packages/ui/src/styles.css";
+// Question 70 allows the provider's own mark on the agent picker.
+const PROVIDER_MARKS = "apps/desktop/src/renderer/workspace/ProviderMark.tsx";
+const AGENT_PICKER = "apps/desktop/src/renderer/workspace/AgentPicker.tsx";
+const markImport = /(?:^|\/)ProviderMark(?:\.[jt]sx?)?(?:[?#]|$)/i;
+const paint =
+  /\b(?:fill|stroke|stopColor|floodColor|lightingColor|color)\s*[=:]\s*(\{[^}]*\}|"[^"]*"|'[^']*'|[^,;}\s]+)/g;
+const ownColour = /^["'](?:currentColor|none)["']$/;
+const computedPaint =
+  /(?:className\s*=\s*\{|\[\s*(?:fill|stroke|color)\s*:|\b(?:fill|stroke|color)(?=\s*[,}]))/g;
+const unnamedExport = /\bexport\b(?!\s+(?:function|const)\s+[A-Z]\w*\b)/g;
+const elsewhere =
+  /<(?:image|use|foreignObject|feImage|a|pattern|mask|style|animate|set)\b|\burl\s*\(/gi;
+// A caller must not be able to replace the drawing with a path or a spread of props.
+const dynamicPath = /<path\b[^<>]*(?:\sd\s*=\s*\{|\{\s*\.\.\.)/g;
+// A constant like VIEW_BOX can hold the dimensions of a mark.
+const component =
+  /\b(?:function\s+|const\s+)([A-Z]\w*)\b(?=\s*(?:\(|(?::[^=;]+)?=\s*(?:function\b|(?:React\.)?(?:memo|forwardRef)\b|\([^)]*\)\s*(?::[^=;]+)?=>|\w+\s*=>)))/g;
+const paintClass =
+  /\b(?:fill|stroke|text)-(?!current\b|none\b)(?:[\w-]+|\[[^\]\s]+\]|\([^)\s]+\))/g;
 
 const hex = String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])`;
 const colourFunction = String.raw`\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(`;
@@ -12,7 +31,7 @@ const colour = new RegExp(`${hex}|${colourFunction}`, "g");
 const pixel = /-?(?:\d+\.?\d*|\.\d+)px\b/g;
 const svgFile = /[\w.-]+\.svg\b/g;
 const handDrawn = /<svg\b/g;
-const importFrom = /\b(?:from|import)\s*["']([^"']+)["']/g;
+const importFrom = /\b(?:from|import|import\s*\(|require\s*\()\s*["'`]([^"'`]+)["'`]/g;
 const declaration = /([\w-]+)\s*:\s*([^;{}]+)/g;
 const stringLiteral = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
 // A string is read as a style only when it is one, or inside a class's [arbitrary value], so
@@ -24,7 +43,7 @@ const wholeLengths = new RegExp(String.raw`^\s*${length}(?:\s+${length})*\s*$`);
 const arbitraryValue = /\[[^\]\s]*\]/g;
 const styleObject = /\bstyle\s*=\s*\{\{[^}]*\}\}/g;
 
-type Kind = "colour" | "pixel" | "drawn" | "set";
+type Kind = "colour" | "pixel" | "drawn" | "set" | "fill";
 
 interface Found {
   readonly offset: number;
@@ -37,6 +56,7 @@ const WORDS: Record<Kind, string> = {
   pixel: "writes a pixel value, not a token",
   drawn: "draws an icon by hand",
   set: "takes an icon from another set",
+  fill: "leaves the provider mark without the text colour",
 };
 
 const ICON_FIX = "Use an icon from lucide-react through the `Icon` part of @applycalm/ui.";
@@ -45,6 +65,7 @@ const FIXES: Record<Kind, string> = {
   pixel: `Use one of Tailwind's steps, such as \`w-4\`, or a token from ${TOKEN_SHEET}.`,
   drawn: ICON_FIX,
   set: ICON_FIX,
+  fill: "Set fill-current on the provider SVG so it follows the picker in both themes.",
 };
 
 const found = (text: string, pattern: RegExp, kind: Kind, base: number): Found[] =>
@@ -77,22 +98,74 @@ function stringFaults(literal: string, base: number): Found[] {
   );
 }
 
-function otherSet(match: RegExpExecArray): Found[] {
+function iconImport(match: RegExpExecArray, path: string): Found[] {
   const name = match[1] ?? "";
+  const offset = match.index + match[0].indexOf(name);
+  if (markImport.test(name) && (path !== AGENT_PICKER || !pickerImport(match)))
+    return [{ offset, kind: "drawn", text: name }];
   // A path such as "./Icon.tsx" is the project's own code. Only a package can be another set.
   if (/^[./]/.test(name) || !/icon/i.test(name) || name === "lucide-react") return [];
-  return [{ offset: match.index + match[0].indexOf(name), kind: "set", text: name }];
+  return [{ offset, kind: "set", text: name }];
 }
 
-function codeFaults(code: string): Found[] {
+// A mark belongs in a JSX tag here. Assigning the import to another name would let it escape the picker.
+function pickerImport(match: RegExpExecArray): boolean {
+  const before = match.input.slice(0, match.index);
+  const binding = /\bimport\s*\{([^}]*)\}\s*$/.exec(before);
+  if (!binding?.[1]) return false;
+  const names = binding[1].split(",").map((part) => part.trim().split(/\s+/).at(-1));
+  const local = new Set(names);
+  const rest = before.slice(0, binding.index) + match.input.slice(match.index + match[0].length);
+  for (const word of rest.replaceAll(stringLiteral, " ").matchAll(/(<\/?)?([\w$]+)/g)) {
+    if (local.has(word[2]) && !word[1]) return false;
+  }
+  return true;
+}
+
+function missingFill(code: string): Found[] {
+  return [...code.matchAll(/<svg\b[^>]*>/g)].flatMap((tag) => {
+    if (/\sfill\s*=\s*["']currentColor["']/.test(tag[0])) return [];
+    const classes = /\sclassName\s*=\s*["']([^"']*)["']/.exec(tag[0]);
+    if (classes?.[1]?.split(/\s+/).includes("fill-current")) return [];
+    return [{ offset: tag.index, kind: "fill" as const, text: "<svg" }];
+  });
+}
+
+function markFaults(code: string): Found[] {
+  const painted = [...code.matchAll(paint)]
+    .filter((match) => !ownColour.test(match[1] ?? ""))
+    .map((match) => ({ offset: match.index, kind: "colour" as const, text: match[0] }));
+  const others = [...code.matchAll(component)]
+    .filter((match) => !(match[1] ?? "").endsWith("Mark"))
+    .map((match) => ({
+      offset: match.index + match[0].length - (match[1] ?? "").length,
+      kind: "drawn" as const,
+      text: match[1] ?? "",
+    }));
+  return [
+    ...painted,
+    ...found(code, computedPaint, "colour", 0),
+    ...found(code, unnamedExport, "drawn", 0),
+    // A literal colour inside brackets already has a finding at its own offset.
+    ...found(code, paintClass, "colour", 0).filter((item) => item.text.search(colour) < 0),
+    ...found(code, elsewhere, "drawn", 0),
+    ...found(code, dynamicPath, "drawn", 0),
+    ...others,
+  ];
+}
+
+function codeFaults(code: string, path: string): Found[] {
   const inStrings = [...code.matchAll(stringLiteral)].flatMap((literal) =>
     stringFaults(literal[0].slice(1, -1), literal.index + 1),
   );
   const inStyles = [...code.matchAll(styleObject)].flatMap((style) =>
     valueFaults(style[0], style.index),
   );
-  const sets = [...code.matchAll(importFrom)].flatMap(otherSet);
-  return [...inStrings, ...inStyles, ...found(code, handDrawn, "drawn", 0), ...sets];
+  const sets = [...code.matchAll(importFrom)].flatMap((match) => iconImport(match, path));
+  const drawn = path === PROVIDER_MARKS ? markFaults(code) : found(code, handDrawn, "drawn", 0);
+  const faults = [...inStrings, ...inStyles, ...drawn, ...sets];
+  // Report an explicit colour or a forbidden icon before suggesting a missing fill.
+  return path === PROVIDER_MARKS && faults.length === 0 ? missingFill(code) : faults;
 }
 
 export const isTokenCode = (path: string): boolean => tokenCode.test(path) && path !== TOKEN_SHEET;
@@ -103,7 +176,7 @@ export function findTokenFaults(files: readonly TextFile[]): Finding[] {
     .filter((file) => isTokenCode(file.path))
     .flatMap((file) => {
       const code = withoutComments(file.text);
-      const faults = file.path.endsWith(".css") ? sheetFaults(code) : codeFaults(code);
+      const faults = file.path.endsWith(".css") ? sheetFaults(code) : codeFaults(code, file.path);
       // A string inside a style object is read twice, once as a string and once as a style.
       const once = [
         ...new Map(faults.map((fault) => [`${fault.offset} ${fault.kind}`, fault])).values(),

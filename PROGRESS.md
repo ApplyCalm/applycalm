@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 259. 117 Electron cases passed, including both checks of the company name. Finish the repository checks. PR 260 fixes saved-answer timing separately.
+Combine the backlog after PR 259. Check the provider mark rule first, then run the app.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -259,6 +259,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Bring in PR 242's token check before its account picker mark.
 - 2026-12-17 PR 259. Keep keyboard focus and recent job order. Match Arabic without vowels.
 - 2026-12-17 PR 259. Hold the browser for a double click. Fix Find, focus, Arabic keys and menu labels.
 - 2026-12-17 Next 138. Open Find from a Working on row or with Cmd+K or Ctrl+K in the workspace.
