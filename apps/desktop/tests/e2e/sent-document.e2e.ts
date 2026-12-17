@@ -5,6 +5,7 @@ import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { closed, counted, fieldOf, findFacts, openFind } from "./find-steps.ts";
 import {
   appWith,
   attachmentShot,
@@ -49,6 +50,52 @@ function checkText(stored: string, preview: string | null) {
 }
 
 for (const language of ["en", "ar"] as const) {
+  for (const action of ["find", "scroll"] as const) {
+    void test(`in ${language}, ${action} in activity with a sent document`, LIMIT, async () => {
+      const app = await appWith(`document-${action}-${language}`, language, turns);
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        await setPageSize(page, { width: 960, height: 640 });
+        const pdf = file("Portfolio.pdf", "cv.pdf");
+        await pick(page, [pdf]);
+        await shown(page.getByText(pdf.name, { exact: true }));
+        await send(page, say, "Review these pages.");
+        const feed = page.locator("[data-part=feed]");
+        const toggle = feed.getByRole("button", {
+          name: say("feed.previewDocument", { name: pdf.name }),
+        });
+        await shown(toggle, { timeout: STEP_MS });
+        if (action === "find") {
+          await openFind(page, say);
+          await fieldOf(page, say).fill(pdf.name);
+          await counted(page, 1);
+          assert.ok((await findFacts(page)).inView);
+          await page.keyboard.press("Escape");
+          await closed(page);
+        } else {
+          await toggle.evaluate((button) => {
+            const list = button.closest("[data-part=feed]");
+            if (
+              !(button instanceof HTMLButtonElement) ||
+              !list ||
+              list.scrollHeight <= list.clientHeight
+            )
+              throw new Error("Expected a scrollable feed and a preview button");
+            button.scrollIntoView({ block: "center" });
+            button.click();
+            list.scrollTop = 0;
+          });
+          await shown(feed.locator("[data-part=document-text]"));
+          assert.equal(await feed.evaluate((list) => list.scrollTop), 0);
+        }
+      } finally {
+        await app.close();
+      }
+    });
+  }
   for (const appearance of ["light", "dark"] as const) {
     void test(
       `in ${language} and ${appearance}, preview the text kept for each sent document`,
@@ -89,8 +136,7 @@ for (const language of ["en", "ar"] as const) {
             if (i === 1) {
               // Refuse the copy before it can touch the person's system clipboard.
               unlinkSync(stored);
-              await copy.click();
-              await shown(cards.getByText(say("feed.copyDocumentFailed")));
+              await checkCopyPlace(feed, copy, cards.getByText(say("feed.copyDocumentFailed")));
               await attachmentShot(page, join(shots, `${label}-failed.png`));
             }
             const hide = cards.getByRole("button", {
@@ -115,6 +161,29 @@ for (const language of ["en", "ar"] as const) {
       },
     );
   }
+}
+
+async function checkCopyPlace(feed: Locator, copy: Locator, warning: Locator) {
+  await feed.evaluate((list) => {
+    list.scrollTop = list.scrollHeight;
+  });
+  await shown(copy);
+  const before = await feed.evaluate((list) => list.scrollTop);
+  await copy.click();
+  await shown(warning);
+  assert.equal(await feed.evaluate((list) => list.scrollTop), before, "Copy moved the feed");
+  await copy.press("Enter");
+  await shown(warning);
+  assert.ok(await copy.evaluate((button) => document.activeElement === button));
+  assert.ok(
+    await warning.evaluate((note) => {
+      const list = note.closest("[data-part=feed]");
+      const end = list?.parentElement?.querySelector(":scope > div:not([data-part=rail]) > button");
+      const box = note.getBoundingClientRect();
+      return end === undefined || end === null || end.getBoundingClientRect().top >= box.bottom;
+    }),
+    "Scroll to end must clear the warning",
+  );
 }
 
 void test("the app never came to the front while the tests ran", neverInFront);

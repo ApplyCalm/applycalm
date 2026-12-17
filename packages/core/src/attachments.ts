@@ -1,8 +1,8 @@
 // The AI provider receives attachments. Keep and share them only once the job, route and site
 // are ready (Question 68). For documents only the extracted text leaves the desktop reader.
-import { mkdirSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { constants, mkdirSync } from "node:fs";
+import { type FileHandle, lstat, open, readFile, realpath } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 import { Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { statusOf } from "./applications.ts";
@@ -290,6 +290,49 @@ export const shownMessages = (application: number) =>
     });
   });
 
+async function readText(file: FileHandle) {
+  // A UTF-16 unit needs at most three UTF-8 bytes. Allow a BOM and one byte to detect overflow.
+  const bytes = new Uint8Array(DOCUMENT_TEXT_MAX * 3 + 4);
+  let used = 0;
+  while (used < bytes.length) {
+    const { bytesRead } = await file.read(bytes, used, bytes.length - used, null);
+    if (bytesRead === 0) break;
+    used += bytesRead;
+  }
+  if (used === bytes.length) throw new Error("Invalid document length");
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used));
+  if (!text.trim() || text.length > DOCUMENT_TEXT_MAX) throw new Error("Invalid document length");
+  return text;
+}
+
+async function previewText(workspace: string, path: string) {
+  try {
+    const expected = join(await realpath(workspace), relative(workspace, path));
+    if ((await realpath(dirname(path))) !== dirname(expected))
+      throw new Error("Document folder is a link");
+    const seen = await lstat(expected);
+    if (!seen.isFile() || seen.nlink !== 1) throw new Error("Document is a link or special file");
+    const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+    const file = await open(expected, flags);
+    try {
+      const current = await file.stat();
+      if (
+        !current.isFile() ||
+        current.dev !== seen.dev ||
+        current.ino !== seen.ino ||
+        current.nlink !== 1
+      )
+        throw new Error("Document changed while opening");
+      return await readText(file);
+    } finally {
+      await file.close();
+    }
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+
 /** The extracted text of one sent file. A picture or another application's file has no preview here. */
 export const shownDocument = (workspace: string, application: number, id: number) =>
   Effect.gen(function* () {
@@ -305,8 +348,7 @@ export const shownDocument = (workspace: string, application: number, id: number
     const found = yield* find(id);
     if (Option.isNone(found)) return null;
     const file = fileOf(folderOf(workspace, application), found.value.id, "txt");
-    const bytes = yield* Effect.promise(() => fileBytes(file));
-    return bytes === null ? null : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return yield* Effect.promise(() => previewText(workspace, file));
   });
 
 /**
