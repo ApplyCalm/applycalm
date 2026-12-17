@@ -201,7 +201,7 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
       className={`inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-sunken hover:text-ink data-popup-open:bg-sunken ${FOCUS}`}
     >
       <span className="sr-only">{t("composer.agent")}</span>
-      <AgentName bolt agent={agentWords(agent, accounts, ready(catalog))} />
+      <AgentName picker agent={agentWords(agent, accounts, ready(catalog))} />
       <Icon icon={ChevronUp} className="shrink-0" />
     </Popover.Trigger>
   );

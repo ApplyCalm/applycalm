@@ -9,26 +9,34 @@ import { sideOf, wordOf } from "./live-agent.ts";
 
 /** A part as ApplyCalm's word for it, or else Codex's own id, which reads left to right. */
 function Part({ word, id }: { readonly word: string | undefined; readonly id: string }) {
-  return <span>{word ?? <bdi dir="ltr">{id}</bdi>}</span>;
+  return word === undefined ? (
+    <bdi className="truncate" dir="ltr" title={id}>
+      {id}
+    </bdi>
+  ) : (
+    <span className="truncate" title={word}>
+      {word}
+    </span>
+  );
 }
 
 interface NameProps {
   readonly agent: AgentWords;
   /** Fast shows as a bolt, as on the button of T3 Code's model picker, and not as a word. */
-  readonly bolt?: boolean;
+  readonly picker?: boolean;
 }
 
 /**
  * An agent by its Codex account, then each part it runs that is not Codex's own: the model, the
  * reasoning effort and a speed other than Standard. The account's name gives way first.
  */
-export function AgentName({ agent, bolt = false }: NameProps) {
+export function AgentName({ agent, picker = false }: NameProps) {
   const { t } = useTranslation();
   const efforts = useEffortWords();
   const speeds = useSpeedWords();
   const { model, effort, serviceTier } = agent;
   const name = agent.name ?? t("composer.ownCodex");
-  const drawn = bolt && isFast(serviceTier);
+  const drawn = picker && isFast(serviceTier);
   const parts: readonly (readonly [string, string | undefined, string])[] = [
     ...(model === null ? [] : [["model", undefined, model] as const]),
     ...(effort === null ? [] : [["effort", wordOf(efforts, effort), effort] as const]),
@@ -39,9 +47,14 @@ export function AgentName({ agent, bolt = false }: NameProps) {
   return (
     // A name cut short is told whole, as T3 Code's handoff line tells it.
     <span title={name} className="inline-flex min-w-0 items-center gap-2">
-      <bdi className="min-w-0 truncate">{name}</bdi>
+      <bdi className={picker ? "min-w-1/6 max-w-fit flex-1 truncate" : "min-w-0 truncate"}>
+        {name}
+      </bdi>
       {parts.map(([key, word, id]) => (
-        <span key={key} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
+        <span
+          key={key}
+          className={`inline-flex items-center gap-2 whitespace-nowrap ${picker ? "min-w-0" : "shrink-0"}`}
+        >
           <Dot />
           <Part word={word} id={id} />
         </span>

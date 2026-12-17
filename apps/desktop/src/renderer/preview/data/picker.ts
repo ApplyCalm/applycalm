@@ -28,7 +28,14 @@ const PICKER_CODEX: CodexOverview = {
   ...CODEX,
   models: [
     ...CODEX.models,
-    { id: WIDE_ID, displayName: WIDE_MODEL, isDefault: false, ...TRAITS },
+    {
+      id: WIDE_ID,
+      displayName: WIDE_MODEL,
+      isDefault: false,
+      ...TRAITS,
+      efforts: [...TRAITS.efforts, "constructor"],
+      speeds: [...TRAITS.speeds, { id: "toString", name: "Quiet" }],
+    },
     {
       id: "gpt-6.2-mini",
       displayName: BARE_MODEL,

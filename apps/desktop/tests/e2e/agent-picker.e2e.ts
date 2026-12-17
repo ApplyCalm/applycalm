@@ -235,6 +235,15 @@ async function pickWide(page: Page, say: Say, name: string): Promise<void> {
   await page.screenshot({ path: join(shots, `${name}-menu-wide.png`) });
   await wide.click();
   await shown(wide.locator("svg.lucide-check"));
+  // The model's own labels still show when an id is also a property of every object.
+  const effort = menuOf(page).getByRole("radio", { name: "constructor", exact: true });
+  const speed = speedOf(page, say).getByRole("radio", { name: "Quiet", exact: true });
+  assert.deepEqual([await effort.count(), await speed.count()], [1, 1]);
+  await effort.click();
+  await shown(effort.locator("svg.lucide-check"));
+  await speed.click();
+  await shown(speedOf(page, say).getByRole("radio", { name: "Quiet", exact: true, checked: true }));
+  await page.screenshot({ path: join(shots, `${name}-traits.png`) });
   assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);
 }

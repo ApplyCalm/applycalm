@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { wordOf } from "../../workspace/live-agent.ts";
 import { type Choice, ChoicePicker } from "./CodexControls.tsx";
 import type { EffortRow, SpeedRow } from "./codex-traits.ts";
 
@@ -41,7 +42,7 @@ export function useEffortChoices(row: EffortRow): readonly Choice[] {
   const words = useEffortWords();
   return row.efforts.map((effort): Choice => ({
     value: effort,
-    ...named(words[effort], effort),
+    ...named(wordOf(words, effort), effort),
     ...(effort === row.modelDefault ? { note: t("settings.providers.effortDefault") } : {}),
   }));
 }
@@ -51,7 +52,7 @@ export function useSpeedChoices(row: SpeedRow): readonly Choice[] {
   const words = useSpeedWords();
   return row.speeds.map((speed): Choice => ({
     value: speed.id,
-    ...named(words[speed.id], speed.name),
+    ...named(wordOf(words, speed.id), speed.name),
   }));
 }
 
