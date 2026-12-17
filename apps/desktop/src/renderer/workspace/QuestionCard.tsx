@@ -189,7 +189,7 @@ export function QuestionCard({ item }: QuestionProps) {
       ) : (
         <>
           <h2 className={HEADING}>{t("question.title")}</h2>
-          <ContentText className="mt-2 text-body">{item.question}</ContentText>
+          <ContentText className="mt-2 text-body wrap-anywhere">{item.question}</ContentText>
           <Answered item={item} />
         </>
       )}

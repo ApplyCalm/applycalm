@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 274. Review fixes passed 111 Electron tests. Finish CI and review. Screenshot comparisons still need review.
+PR 274. All three reviewers finished. Check CI. Screenshot comparisons still need review.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -269,6 +269,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Keep long questions inside their cards after answering. Check both languages.
 - 2026-12-17 Keep digits and punctuation on the page’s side. Name each fold button by its question and keep visible Find matches folded.
 - 2026-12-17 Check each empty caret, prompt and label against the page direction. Measure both edges of the picker’s space and its placement in each language.
 - 2026-12-17 Start empty fields, prompts and folder labels on the right in Arabic. Keep Send on the left and the agent picker beside the paperclip.

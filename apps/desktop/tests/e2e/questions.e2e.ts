@@ -19,6 +19,7 @@ import {
   ANSWER,
   ANSWERED_TURN,
   ASK_TURN,
+  ASK_WIDE,
   DRAFT,
   fieldInView,
   firstLineOf,
@@ -26,6 +27,7 @@ import {
   HELD_TURN,
   longQuestion,
   TWO_QUESTIONS,
+  WIDE_QUESTION,
   WHY,
 } from "./question-steps.ts";
 
@@ -90,45 +92,49 @@ void test(
   },
 );
 
-void test("Find reveals the end of a word wider than the folded question", LIMIT, async () => {
-  const question = "OrchardLane" + "CommunityGarden".repeat(8) + "Planting?";
-  const ask = {
-    calls: [...ASK_TURN.calls.slice(0, -2), { name: "ac_ask_user", arguments: { question } }],
-  };
-  const app = await appWith("questions-long", "en", turnsIn("en", FORM, [ask]));
-  const say = messagesOf("en");
-  try {
-    const { page } = app;
-    await toFill(page, say, FORM);
-    const card = page.locator("article").filter({ hasText: question });
-    await shown(card, { timeout: STEP_MS });
-    await untilEnded(page, "ended");
-    const toggle = card.getByRole("heading").getByRole("button");
-    await toggle.click();
-    await openFind(page, say);
-    await fieldOf(page, say).fill("OrchardLane");
-    await counted(page, 1);
-    await drawn(page);
-    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-    await fieldOf(page, say).fill("Planting");
-    await counted(page, 1);
-    await drawn(page);
-    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-    assert.ok(
-      await card.getByText(question).evaluate((words) => words.scrollWidth <= words.clientWidth),
-    );
-    await page.keyboard.press("Escape");
-    const firstLine = await card.getByText(question).evaluate(firstLineOf);
-    await toggle.click();
-    await openFind(page, say);
-    await fieldOf(page, say).fill(firstLine);
-    await counted(page, 1);
-    await drawn(page);
-    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-  } finally {
-    await app.close();
-  }
-});
+for (const language of ["en", "ar"] as const) {
+  void test(`in ${language}, a wide word fits before and after answering`, LIMIT, async () => {
+    const turns = turnsIn(language, FORM, [ASK_WIDE, AFTER_HELD_TURN]);
+    const app = await appWith(`questions-long-${language}`, language, turns);
+    const say = messagesOf(language);
+    try {
+      const { page } = app;
+      await toFill(page, say, FORM);
+      const card = page.locator("article").filter({ hasText: WIDE_QUESTION });
+      await shown(card, { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      const toggle = card.getByRole("heading").getByRole("button");
+      const find = async (phrase: string) => {
+        await fieldOf(page, say).fill(phrase);
+        await counted(page, 1);
+        await drawn(page);
+        return toggle.getAttribute("aria-expanded");
+      };
+      await toggle.click();
+      await openFind(page, say);
+      assert.equal(await find("OrchardLane"), "false");
+      assert.equal(await find("Planting"), "true");
+      const words = card.getByText(WIDE_QUESTION);
+      const fits = () => words.evaluate((text) => text.scrollWidth <= text.clientWidth);
+      assert.ok(await fits());
+      await page.keyboard.press("Escape");
+      const firstLine = await words.evaluate(firstLineOf);
+      await toggle.click();
+      await openFind(page, say);
+      assert.equal(await find(firstLine), "true");
+      await page.keyboard.press("Escape");
+      await card.getByRole("textbox").fill(ANSWER);
+      await card.getByRole("button", { name: say("question.send") }).click();
+      await shown(card.getByText(ANSWER), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      await words.scrollIntoViewIfNeeded();
+      await attachmentShot(page, join(shots, `${language}-wide-answered.png`));
+      assert.ok(await fits(), "The answered question must fit its card");
+    } finally {
+      await app.close();
+    }
+  });
+}
 
 for (const language of ["en", "ar"] as const) {
   const { question, match, ask } = longQuestion(language);
