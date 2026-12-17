@@ -21,13 +21,12 @@ const direction = (field: Locator) =>
 
 async function directions(field: Locator) {
   await shown(field);
-  const empty = await direction(field);
-  await field.fill("خريطة");
-  const arabic = await direction(field);
-  await field.fill("Map");
-  const english = await direction(field);
-  await field.fill("");
-  return [empty, arabic, english, await direction(field)];
+  const seen = [await direction(field)];
+  for (const text of ["(", "2026", "  -", "٢٣", "(خريطة", "42 Map", "42", ""]) {
+    await field.fill(text);
+    seen.push(await direction(field));
+  }
+  return seen;
 }
 
 async function addressDirections(field: Locator) {
@@ -41,7 +40,7 @@ async function addressDirections(field: Locator) {
 
 for (const language of ["ar", "en"] as const) {
   const start = language === "ar" ? "rtl" : "ltr";
-  const expected = [start, "rtl", "ltr", start];
+  const expected = [start, start, start, start, start, "rtl", "ltr", start, start];
   const say = messagesOf(language);
   const appearance = language === "ar" ? "light" : "dark";
 
@@ -80,11 +79,19 @@ for (const language of ["ar", "en"] as const) {
         await openScreen(page, "workspace/kestrel/agent");
         const composer = await directions(page.locator("#composer"));
         await attachmentShot(page, join(shots, `${language}-workspace.png`));
+        await page.locator("[data-part=agent-picker]").click();
+        const searchModels = page.locator("[data-part=agent-popup]").getByRole("combobox");
+        const picker = await directions(searchModels);
+        await searchModels.fill("2026");
+        await attachmentShot(page, join(shots, `${language}-digits.png`));
+        await searchModels.fill("");
+        await searchModels.press("Escape");
+        await shown(searchModels, { state: "hidden" });
         await openFind(page, say);
         const find = await direction(fieldOf(page, say));
         assert.deepEqual(
-          { sidebar, composer, find },
-          { sidebar: expected, composer: expected, find: start },
+          { sidebar, composer, picker, find },
+          { sidebar: expected, composer: expected, picker: expected, find: start },
         );
       } finally {
         await app.close();

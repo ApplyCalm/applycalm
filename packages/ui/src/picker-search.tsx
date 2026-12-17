@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { Icon } from "./Icon.tsx";
+import { inputDirection } from "./input-direction.ts";
 
 /** The words of the search box, and those shown when nothing matches it. */
 export interface PickerWords {
@@ -80,7 +81,7 @@ export function SearchBox({ words, query, takeTyped, inputRef, onKeyDown }: Sear
           if (letters !== "") typeInto(event.currentTarget, letters);
         }}
         onKeyDown={onKeyDown}
-        dir={query === "" ? undefined : "auto"}
+        dir={inputDirection(query)}
         aria-label={words.search}
         placeholder={words.search}
         className="h-9 w-full border-b border-line-strong bg-transparent px-6 text-body outline-none placeholder:text-ink-muted focus:border-accent"

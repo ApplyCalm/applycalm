@@ -177,14 +177,25 @@ interface Finding {
   owed: Element | undefined;
 }
 
+// Chromium reports the last glyphs under the ellipsis on the visible line.
+function underEllipsis(fold: Element, rect: DOMRect, box: DOMRect): boolean {
+  const style = getComputedStyle(fold);
+  const canvas = document.createElement("canvas").getContext("2d");
+  if (!canvas) return true;
+  canvas.font = style.font;
+  const gap = style.direction === "rtl" ? rect.left - box.left : box.right - rect.right;
+  return gap < canvas.measureText("…").width;
+}
+
 /** The cut message that hides a mark's words: its box ends above them (T3 Code's `foldsHiding`). */
 function foldOver(mark: StaticRange, rect: DOMRect): Element | undefined {
   const fold = mark.startContainer.parentElement?.closest(`[${FIND_FOLD}]`);
   if (fold === null || fold === undefined) return undefined;
-  // Chromium measures the last letters under a preview's ellipsis on the visible line.
-  if (fold.getAttribute(FIND_FOLD) === "question" && fold.scrollHeight > fold.clientHeight)
-    return fold;
-  return rect.bottom > fold.getBoundingClientRect().bottom ? fold : undefined;
+  const box = fold.getBoundingClientRect();
+  if (rect.bottom > box.bottom) return fold;
+  if (fold.getAttribute(FIND_FOLD) !== "question" || fold.scrollHeight <= fold.clientHeight)
+    return undefined;
+  return underEllipsis(fold, rect, box) ? fold : undefined;
 }
 
 /** A cut message opens on a match at its foot. A scroll box can hide an earlier hit. */

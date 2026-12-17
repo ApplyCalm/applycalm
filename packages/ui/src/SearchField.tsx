@@ -2,6 +2,7 @@ import { Search, X } from "lucide-react";
 import { type KeyboardEvent, useRef } from "react";
 import { FOCUS, IconButton } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
+import { inputDirection } from "./input-direction.ts";
 
 /** "small" is the sidebar's, as tall as T3 Code's sidebar search. */
 const SIZES = { usual: "h-9 text-body", small: "h-8 text-small" } as const;
@@ -52,7 +53,7 @@ export function SearchField(props: SearchFieldProps) {
         ref={input}
         type="text"
         role="searchbox"
-        dir={value === "" ? undefined : "auto"}
+        dir={inputDirection(value)}
         aria-label={label}
         placeholder={placeholder}
         maxLength={props.maxLength}

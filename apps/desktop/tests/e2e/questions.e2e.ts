@@ -25,6 +25,7 @@ import {
   HELD,
   HELD_TURN,
   longQuestion,
+  TWO_QUESTIONS,
   WHY,
 } from "./question-steps.ts";
 
@@ -43,13 +44,7 @@ void test(
   "Answer keeps the first question in view when another question follows it",
   LIMIT,
   async () => {
-    const ask = {
-      calls: [
-        ...ASK_TURN.calls,
-        { name: "ac_ask_user", arguments: { question: "When could you start?" } },
-      ],
-    };
-    const app = await appWith("questions-first", "en", turnsIn("en", FORM, [ask]));
+    const app = await appWith("questions-first", "en", turnsIn("en", FORM, [TWO_QUESTIONS]));
     const say = messagesOf("en");
     try {
       const { page } = app;
@@ -58,6 +53,10 @@ void test(
       await untilEnded(page, "ended");
       await setPageSize(page, { width: 1280, height: 800 });
       const card = page.locator("article").filter({ hasText: WHY });
+      for (const question of [WHY, "When could you start?"]) {
+        const name = `${say("question.title")} ${question}`;
+        assert.equal(await page.getByRole("button", { name, exact: true }).count(), 1, name);
+      }
       await card.getByRole("heading").getByRole("button").click();
       const feed = page.locator("[data-part=feed]");
       await feed.evaluate((box) => {
@@ -107,6 +106,10 @@ void test("Find reveals the end of a word wider than the folded question", LIMIT
     const toggle = card.getByRole("heading").getByRole("button");
     await toggle.click();
     await openFind(page, say);
+    await fieldOf(page, say).fill("OrchardLane");
+    await counted(page, 1);
+    await drawn(page);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     await fieldOf(page, say).fill("Planting");
     await counted(page, 1);
     await drawn(page);

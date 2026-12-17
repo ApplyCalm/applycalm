@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import { inputDirection } from "@applycalm/ui";
 import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
 import { boxes, waiting } from "./box-draft.ts";
@@ -232,7 +233,7 @@ export function Composer(props: ComposerProps) {
         <textarea
           ref={files.field}
           id={COMPOSER_FIELD}
-          dir={text === "" ? undefined : "auto"}
+          dir={inputDirection(text)}
           aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
           placeholder={files.asks ?? placeholder ?? t("composer.placeholder")}
           value={text}
