@@ -6,7 +6,15 @@
 
 Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
 
-Ask every decision with your question tool (`AskUserQuestion` in Claude Code). Never leave a decision only in a reply or in `PROGRESS.md`. A sub-agent without a question tool hands the decision back to the agent that started it. A top-level agent without one stops that task, writes the decision under Questions in `PROGRESS.md` and ends its reply with it.
+## Before you ask the owner
+
+**Every question must say what you recommend and why it fits ApplyCalm right now.** Check the relevant code, the owner's decisions and the current phase before you ask. Name the specific fact that supports your choice and the main trade-off for the owner.
+
+Put the recommendation and reason in the question itself. When offering choices, put your recommendation first and label it **Recommended**. A preselected option or an explanation in a separate update is insufficient. For a free-text question, give your proposed answer. For approval, explain why you recommend the action and what it will change.
+
+Before sending, check each question separately, including follow-ups and questions asked together. Can the owner see the recommended choice, the reason and the trade-off without reading earlier messages? If anything is missing, rewrite the question first.
+
+Ask every decision with your question tool (`AskUserQuestion` in Claude Code). Never leave a decision only in a reply or in `PROGRESS.md`. A sub-agent without a question tool hands the decision, recommendation and reason back to the agent that started it. A top-level agent without one stops that task, writes the question with its recommendation and reason under Questions in `PROGRESS.md` and ends its reply with it.
 
 ## Words
 
