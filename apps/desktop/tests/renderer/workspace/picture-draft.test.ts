@@ -210,6 +210,26 @@ void test("a file that is no picture takes no picture's place in the draft, and 
   );
 });
 
+void test("a cancelled read skips the picture and cleanup follows each read, including a failure", async () => {
+  const { joined, draft, read } = draftOf();
+  const after: number[] = [];
+  const active = { ...draft, finished: () => after.push(joined.length) };
+  const files = [file("removed.png"), file("kept.png")];
+  const why = await joinEach(files, active, (input) =>
+    input.name === "removed.png" ? Promise.resolve(undefined) : read(input),
+  );
+  assert.equal(why, undefined);
+  assert.deepEqual(
+    joined.map(({ name }) => name),
+    ["kept.png"],
+  );
+  await assert.rejects(
+    joinEach([file("lost.png")], active, () => Promise.reject(new Error("lost file"))),
+    /lost file/,
+  );
+  assert.deepEqual(after, [0, 1, 1]);
+});
+
 void test("a picture joins what the draft holds once it is read, not what it held before", async () => {
   const { joined, draft, read } = draftOf(
     Array.from({ length: PICTURES_MAX - 1 }, () => picture("held.png")),

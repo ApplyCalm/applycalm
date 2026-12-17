@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 261. 58 cases passed. Review.
+PR 261. Verify the council fixes.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -247,6 +247,7 @@ The stack holds 235 to 246.
 
 247. Done.
 248. Measure long PDF reads on the main thread in CV import (PR 249).
+249. Let people cancel the remaining files in a batch that has started (PR 261).
 
 ## Questions
 
@@ -263,9 +264,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-17 PR 261. Cancel during reads and decoder loads. Keep focus visible.
 - 2026-12-17 Next 138. Show and remove a photo as it converts.
 - 2026-12-17 Next 155, PR 258. Check bytes and dimensions. Convert locally. Keep frames and colours. Recover workers. Explain limits and failures. Cancel queued files.
-- 2026-12-17 Next 147. A later move or job takes priority over a delayed CV choice.
-- 2026-12-17 Next 147. Read documents in order off the main thread. Keep the fit card in reach.
-- 2026-12-17 Next 147. Read PDF and DOCX text locally. Limit unpacked DOCX to 10 MiB and all document text to 20,000 characters per application (Question 68). Recover missing PDF end markers.
+- 2026-12-17 Next 147. Read documents off-thread in order. Recover missing PDF ends. Cap expanded DOCX at 10 MiB and text at 20,000 characters per job. Keep fit visible. Later moves or jobs override CV choices.
+- 2026-12-17 PR 261. Align names, announce reads and clear stale warnings.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.

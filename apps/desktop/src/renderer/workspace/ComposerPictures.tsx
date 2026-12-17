@@ -75,16 +75,16 @@ function PreparingPhoto({ name }: { readonly name: string }) {
   const { t } = useTranslation();
   return (
     <span
-      role="status"
+      aria-hidden="true"
       data-part="preparing-photo"
       ref={reveal}
       className="flex size-full flex-col justify-end px-1 pb-1 text-meta leading-4"
     >
       <Icon icon={ImageIcon} className="mb-1 text-ink-muted" />
-      <bdi className="truncate" title={name}>
+      <bdi className="truncate leading-4! [text-align:-webkit-match-parent]" title={name}>
         {name}
       </bdi>
-      <span className="text-ink-muted">{t("composer.preparing")}</span>
+      <span className="leading-4! whitespace-nowrap text-ink-muted">{t("composer.preparing")}</span>
     </span>
   );
 }
@@ -92,35 +92,44 @@ function PreparingPhoto({ name }: { readonly name: string }) {
 /** The pictures attached to the message, in the tiles of T3 Code's `ComposerAttachmentStrip`. */
 export function PictureStrip({ pictures, onRemove }: StripProps) {
   const { t } = useTranslation();
-  if (pictures.length === 0) return null;
+  const active = pictures.find((picture) => "stop" in picture);
   return (
-    // One row that scrolls sideways, as T3 Code's strip does for its snap-shots: a full message
-    // never takes the feed, where a card holds the step's one action.
-    <ul
-      aria-label={t("composer.pictures")}
-      className="flex snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
-    >
-      {pictures.map((picture) => (
-        <li
-          key={picture.key}
-          className="relative size-16 shrink-0 snap-start overflow-hidden rounded-control border border-line bg-surface"
+    <>
+      <span role="status" data-part="photo-status" className="sr-only">
+        {active ? (
+          <>
+            {t("composer.preparing")} <bdi>{active.name}</bdi>
+          </>
+        ) : null}
+      </span>
+      {pictures.length > 0 ? (
+        <ul
+          aria-label={t("composer.pictures")}
+          className="flex snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
         >
-          {"address" in picture ? (
-            <img src={picture.address} alt={picture.name} className="size-full object-cover" />
-          ) : (
-            <PreparingPhoto name={picture.name} />
-          )}
-          <IconButton
-            icon={X}
-            name={t("composer.removePicture", { name: picture.name })}
-            size="small"
-            shape="round"
-            onClick={() => onRemove(picture.key)}
-            className="absolute end-1 top-1 border border-line bg-raised"
-          />
-        </li>
-      ))}
-    </ul>
+          {pictures.map((picture) => (
+            <li
+              key={picture.key}
+              className="relative size-16 shrink-0 snap-start overflow-hidden rounded-control border border-line bg-surface"
+            >
+              {"address" in picture ? (
+                <img src={picture.address} alt={picture.name} className="size-full object-cover" />
+              ) : (
+                <PreparingPhoto name={picture.name} />
+              )}
+              <IconButton
+                icon={X}
+                name={t("composer.removePicture", { name: picture.name })}
+                size="small"
+                shape="round"
+                onClick={() => onRemove(picture.key)}
+                className="absolute end-1 top-1 border border-line bg-raised"
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }
 
