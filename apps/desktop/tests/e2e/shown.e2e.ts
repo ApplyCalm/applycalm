@@ -24,6 +24,48 @@ import {
 } from "./plants.ts";
 
 const neverInFront = watchFront();
+
+void test(
+  "a wait checks the empty caret, placeholder and label against the page direction",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("shown-direction"), {
+      language: "ar",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      const field = page.locator("input[inputmode=url]");
+      await shown(field);
+      await field.evaluate((node) => {
+        node.setAttribute("dir", "ltr");
+        node.style.direction = "rtl";
+      });
+      await assert.rejects(shown(field), /empty input caret/);
+      await field.evaluate((node) => {
+        node.removeAttribute("dir");
+        node.style.removeProperty("direction");
+      });
+      await shown(field);
+      const rule = await page.evaluate(() => {
+        const sheet = document.styleSheets[0];
+        if (!sheet) throw new Error("The app has no stylesheet");
+        return sheet.insertRule("input::placeholder { text-align: end }", sheet.cssRules.length);
+      });
+      await assert.rejects(shown(field), /input placeholder/);
+      await page.evaluate((index) => document.styleSheets[0]?.deleteRule(index), rule);
+      await field.evaluate((node) => {
+        const label = document.createElement("label");
+        label.textContent = "عنوان";
+        label.dir = "ltr";
+        node.before(label);
+      });
+      await assert.rejects(shown(field), /label.*rtl/);
+    } finally {
+      await app.close();
+    }
+  },
+);
 const forms = await startFormServer();
 after(async () => {
   await forms.close();

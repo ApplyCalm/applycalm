@@ -34,6 +34,7 @@ export interface Part {
   readonly end: number;
   /** The part sits at its row's end, and says so with `data-part-edge="end"`. */
   readonly atEnd: boolean;
+  readonly slot?: { readonly start: number; readonly end: number };
 }
 
 export interface Structure {
@@ -148,10 +149,17 @@ export function structure(): Structure {
     .map((element) => {
       const box = element.getBoundingClientRect();
       const rtl = getComputedStyle(element).direction === "rtl";
+      const part = element.dataset["part"] ?? "";
+      const slot =
+        part === "agent-picker" ? element.parentElement?.getBoundingClientRect() : undefined;
+      const edges = (rect: DOMRect) => ({
+        start: rtl ? innerWidth - rect.right : rect.left,
+        end: rtl ? innerWidth - rect.left : rect.right,
+      });
       return {
-        part: element.dataset["part"] ?? "",
-        start: rtl ? innerWidth - box.right : box.left,
-        end: rtl ? innerWidth - box.left : box.right,
+        part,
+        ...edges(box),
+        ...(slot ? { slot: edges(slot) } : {}),
         atEnd: element.dataset["partEdge"] === "end",
       };
     });
@@ -161,6 +169,34 @@ export function structure(): Structure {
     shown.checkVisibility(),
   );
   return { headings, crowded, forms, navigation, sidebarButton, dialog, parts, width: innerWidth };
+}
+
+/** Chromium can paint a placeholder on the right while the empty caret stays on the left. */
+export function fieldFaults(): string[] {
+  const faults: string[] = [];
+  const dir = document.documentElement.dir;
+  const side = dir === "rtl" ? "right" : "left";
+  const starts = (style: CSSStyleDeclaration) =>
+    style.direction === dir && ["start", side, "-webkit-auto"].includes(style.textAlign);
+  for (const element of document.querySelectorAll("input, textarea, label")) {
+    if (!element.checkVisibility({ visibilityProperty: true })) continue;
+    const name = element.localName;
+    if (element instanceof HTMLLabelElement) {
+      if (!starts(getComputedStyle(element))) faults.push(`label should start in ${dir}`);
+      continue;
+    }
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) continue;
+    if (
+      element.value !== "" ||
+      !/^(text|search|password|url|tel|email|textarea)$/.test(element.type)
+    )
+      continue;
+    if (!element.matches(`:dir(${dir})`) || !starts(getComputedStyle(element)))
+      faults.push(`empty ${name} caret should start in ${dir}`);
+    if (element.placeholder && !starts(getComputedStyle(element, "::placeholder")))
+      faults.push(`${name} placeholder should start in ${dir}`);
+  }
+  return faults;
 }
 
 /** Every element whose content is cut off or scrolls sideways, apart from an ellipsis. */

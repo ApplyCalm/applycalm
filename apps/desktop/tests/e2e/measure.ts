@@ -6,6 +6,7 @@ import {
   clipped,
   cutAtStart,
   farFromStart,
+  fieldFaults,
   type IconFacts,
   icons,
   type Part,
@@ -142,6 +143,18 @@ export function iconFaults(found: readonly IconFacts[], rtl: boolean): string[] 
 
 const moved = (arabic: number, english: number) => Math.abs(arabic - english) > 1;
 
+function pickerFaults(en: Part, ar: Part): string[] {
+  if (!en.slot || !ar.slot) return ["Missing agent picker slot"];
+  const faults = [];
+  if (moved(en.slot.start, ar.slot.start) || moved(en.slot.end, ar.slot.end))
+    faults.push("The agent picker slots do not mirror each other");
+  if (!en.atEnd || moved(en.end, en.slot.end))
+    faults.push("The English agent picker must end beside Send");
+  if (ar.atEnd || moved(ar.start, ar.slot.start))
+    faults.push("The Arabic agent picker must start at its slot's edge");
+  return faults;
+}
+
 /**
  * Each marked part must sit as far from the page's start in Arabic as in English. Its start edge
  * is compared, and its end edge when the part says it sits at its row's end, since the other edge
@@ -153,6 +166,7 @@ export function mirrorFaults(english: readonly Part[], arabic: readonly Part[]):
     const edge = (of: Part) => (part.atEnd ? of.end : of.start);
     const other = arabic.find((candidate) => candidate.part === part.part);
     if (other === undefined) faults.push(`The Arabic page has no ${part.part}`);
+    else if (part.part === "agent-picker") faults.push(...pickerFaults(part, other));
     else if (other.atEnd !== part.atEnd)
       faults.push(`${part.part} is marked as at its row's end in one language only`);
     else if (moved(edge(other), edge(part)))
@@ -301,7 +315,7 @@ export async function measureWithParts(
   page: Page,
 ): Promise<{ readonly faults: string[]; readonly parts: readonly Part[] }> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const [runs, rtl, open, found, clip, startCut, far, iconList, axe] = await Promise.all([
+  const [runs, rtl, open, found, clip, startCut, far, fields, iconList, axe] = await Promise.all([
     page.evaluate(textRuns),
     page.evaluate(() => document.documentElement.dir === "rtl"),
     page.evaluate(popupsAndPage),
@@ -309,6 +323,7 @@ export async function measureWithParts(
     page.evaluate(clipped),
     page.evaluate(cutAtStart),
     page.evaluate(farFromStart),
+    page.evaluate(fieldFaults),
     page.evaluate(icons),
     axeFindings(page),
   ]);
@@ -324,6 +339,7 @@ export async function measureWithParts(
       ...textFaults(runs),
       ...overlapFaults(runs),
       ...structureFaults(found),
+      ...fields,
       ...clip.map((name) => `Cut off or scrolls sideways: ${name}`),
       ...startCut.map((name) => `Cut at its beginning: ${name}`),
       ...far.map((name) => `Starts at the far edge: ${name}`),

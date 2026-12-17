@@ -130,6 +130,21 @@ const pane = (start: number, end: number) => [{ part: "browser", start, end, atE
 const picker = (start: number, end: number) => [{ part: "picker", start, end, atEnd: true }];
 const UNMARKED = { part: "picker", start: 39, end: 293, atEnd: false };
 
+void test("the agent picker meets the end of its slot in English and the start in Arabic", () => {
+  const slot = { start: 32, end: 310 };
+  const en = { part: "agent-picker", start: 120, end: 310, atEnd: true, slot };
+  const ar = { part: "agent-picker", start: 32, end: 194, atEnd: false, slot };
+  assert.deepEqual(mirrorFaults([en], [ar]), []);
+  assert.equal(mirrorFaults([{ ...en, end: 308 }], [ar]).length, 1);
+  assert.equal(mirrorFaults([en], [{ ...ar, start: 34 }]).length, 1);
+  assert.equal(mirrorFaults([en], [{ ...ar, atEnd: true }]).length, 1);
+  assert.equal(mirrorFaults([en], [{ ...ar, slot: { start: 32, end: 315 } }]).length, 1);
+  assert.equal(
+    mirrorFaults([en], [{ part: ar.part, start: 32, end: 194, atEnd: false }]).length,
+    1,
+  );
+});
+
 void test("a part is compared by its start edge in Arabic and English, whatever its width", () => {
   const english = pane(360, 960);
   assert.deepEqual(mirrorFaults(english, pane(361, 960)), []);
