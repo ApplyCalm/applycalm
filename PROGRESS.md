@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 73. On 2026-12-17 the owner asked for a choice between free models and direct API providers in OpenCode. Filter the model list by that choice. Check eligibility and data use before sending a CV. Test OpenCode 2.6.1 with a scripted model and ApplyCalm’s loopback server. The earlier probe used 2.4.3. Claude Code still needs Anthropic’s reply.
+Next 73 on opencode-provider. OpenCode 2.6.1 passed the synthetic CV and isolated search probes. The installed catalog returned three eligible free models out of 11. The owner chose to show them and hold free runs for OpenCode’s confirmation. English and Arabic desktop tests passed for the model filters, direct sign-in check, switching back to Codex, CV import and search notices. Cancellation denied permission and deleted the session. All seven OpenCode desktop tests passed with the complete catalog. The full checks passed once, then the Codex overview test timed out (Next 164). The wider desktop run passed 92 of 93 tests and reproduced Next 163. The council is reviewing the diff. Finish the checks and open the PR. Main still has 169 of 189 mapped Phase 1 features. Claude Code still needs Anthropic’s reply.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -170,7 +170,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 160. Done. The picker uses `wordOf` for reasoning and speed.
 161. Done.
 162. Done.
-163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, though the reader should leave it alone. Seen again on 2026-12-17 (#249). The relay is the owner's to read (ARCHITECTURE §4.5).
+163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, though the reader should leave it alone. Seen again on 2026-12-17 (#249 and the OpenCode branch). The relay is the owner's to read (ARCHITECTURE §4.5).
 164. Investigate recurring timeouts in the Codex overview (20 s) and launch (10 s) probes under load, including the integration checks on 2026-12-17.
 165. Done with 221.
 166. Keep Providers whole when a saved Codex path or model changes. It loses a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
@@ -269,6 +269,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-17 Add OpenCode over ACP with isolated search, direct API model selection and a read-only free catalog. Keep free runs off pending confirmation of hosted terms.
 
 - 2026-12-17 Ask agents to suggest a fresh thread when the conversation gets long or noisy and carry the work over when the owner agrees.
 - 2026-12-17 Verify PR 277 on main e97a023d. All 157 focused tests passed. Status was visible after two quick Escapes in English and Arabic.

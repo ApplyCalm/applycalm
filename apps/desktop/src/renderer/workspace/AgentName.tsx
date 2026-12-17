@@ -60,7 +60,9 @@ export function AgentName({ agent, picker = false, wrap = false }: NameProps) {
   const efforts = useEffortWords();
   const speeds = useSpeedWords();
   const { model, effort, serviceTier } = agent;
-  const name = agent.name ?? t("composer.ownCodex");
+  const name = agent.openCode
+    ? t("settings.providers.names.opencode")
+    : (agent.name ?? t("composer.ownCodex"));
   const drawn = picker && isFast(serviceTier);
   const parts: readonly (readonly [string, string | undefined, string])[] = [
     ...(model === null ? [] : [["model", undefined, model] as const]),

@@ -1,0 +1,84 @@
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { Effect } from "effect";
+import { acpModels, AcpFailure } from "../acp/client.ts";
+import { windowsPolicy, openCodeEnvironment, type OpenCodeLaunch } from "./lockdown.ts";
+import { directProviders, eligibleModels, keylessSearch, type ModelSource } from "./models.ts";
+
+const exec = promisify(execFile);
+export type Installation = Omit<OpenCodeLaunch, "configDir" | "dataHome">;
+
+export function launchFor(setup: Installation, cwd: string, source: ModelSource): OpenCodeLaunch {
+  // A public catalog must never inherit a Console sign-in, even if the user has credits.
+  return {
+    ...setup,
+    configDir: join(cwd, "config"),
+    home: join(cwd, "home"),
+    ...(source === "direct" ? { dataHome: join(setup.home, ".local", "share") } : {}),
+  };
+}
+
+export const checkPolicy = Effect.tryPromise({
+  try: async (signal) => {
+    if (process.platform !== "win32") return;
+    const system = process.env["SystemRoot"];
+    if (!system) throw new Error("System folder missing");
+    const { stdout } = await exec(
+      join(system, "System32", "reg.exe"),
+      ["query", "HKLM\\SOFTWARE\\Policies", "/reg:64"],
+      { timeout: 5000, signal, windowsHide: true },
+    );
+    if (windowsPolicy(stdout)) throw new Error("Managed OpenCode");
+  },
+  catch: () => new AcpFailure({ step: "policy" }),
+});
+
+export const connections = (launch: OpenCodeLaunch, cwd: string) =>
+  Effect.tryPromise({
+    try: async (signal) => {
+      const { stdout } = await exec(
+        launch.program,
+        ["auth", "list", "--format", "json", "--standalone"],
+        {
+          cwd,
+          env: openCodeEnvironment(launch),
+          timeout: 15000,
+          signal,
+          windowsHide: true,
+        },
+      );
+      return { keys: directProviders(stdout), keyless: keylessSearch(stdout) };
+    },
+    catch: () => new AcpFailure({ step: "sign-in" }),
+  });
+
+export const inspectOpenCode = (setup: Installation, runs: string, source: ModelSource) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      yield* checkPolicy;
+      const cwd = yield* Effect.acquireRelease(
+        Effect.promise(() => mkdtemp(join(runs, "opencode-"))),
+        (dir) => Effect.promise(() => rm(dir, { recursive: true, force: true })),
+      );
+      const launch = launchFor(setup, cwd, source);
+      yield* Effect.promise(() => mkdir(launch.configDir, { mode: 0o700 }));
+      const keys = source === "free" ? [] : (yield* connections(launch, cwd)).keys;
+      if (source === "direct" && !keys.length) return [];
+      const catalog = yield* acpModels({
+        program: launch.program,
+        cwd,
+        args: ["acp"],
+        env: openCodeEnvironment(launch),
+      });
+      const allowed = new Set(
+        eligibleModels(
+          source,
+          catalog.map((item) => item.id),
+          keys,
+        ),
+      );
+      return catalog.filter((item) => allowed.has(item.id));
+    }),
+  );

@@ -36,7 +36,7 @@ function Way({ icon, text }: { readonly icon: LucideIcon; readonly text: string 
  * Where the feed will be: the ways to add a job, what the agent does first, and what a personal
  * ChatGPT plan may do with what Codex sends.
  */
-function AddJob({ live }: { readonly live: boolean }) {
+function AddJob({ live, model }: { readonly live: boolean; readonly model: string | undefined }) {
   const { t } = useTranslation();
   return (
     <section
@@ -52,7 +52,14 @@ function AddJob({ live }: { readonly live: boolean }) {
         <Way icon={BookmarkPlus} text={t("start.browse")} />
       </ul>
       <p className="text-small text-ink-muted">{t("start.next")}</p>
-      <TrainingNote open={live ? () => window.applycalm.openDataControls() : undefined} />
+      {model ? (
+        <div className="flex flex-col gap-2 text-small text-ink-muted">
+          <p className="wrap-anywhere">{t("training.openCode", { model })}</p>
+          <p>{t("settings.providers.openCode.search")}</p>
+        </div>
+      ) : (
+        <TrainingNote open={live ? () => window.applycalm.openDataControls() : undefined} />
+      )}
     </section>
   );
 }
@@ -83,7 +90,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           <SidebarButton />
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
         </header>
-        <AddJob live={live} />
+        <AddJob live={live} model={state.settings.openCode?.model} />
         {/* A link written and not sent is there when the person comes back (kept.ts). */}
         <DraftOwnerContext value={live ? "new" : undefined}>
           <Composer

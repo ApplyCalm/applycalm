@@ -78,6 +78,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
   const codexEffort = trimmedOptional(change.codexEffort, current.codexEffort);
   const codexServiceTier = trimmedOptional(change.codexServiceTier, current.codexServiceTier);
+  const openCode = change.openCode ?? current.openCode;
   const ownSetup = change.ownSetup ?? current.ownSetup;
   const browserLook = change.browserLook ?? current.browserLook;
   const { codexAccounts, codexAccount } = current;
@@ -87,6 +88,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(browserLook === undefined ? {} : { browserLook }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
+    ...(openCode === undefined ? {} : { openCode }),
     ...(ownSetup === undefined ? {} : { ownSetup }),
     ...(codexPath === undefined ? {} : { codexPath }),
     ...(codexModel === undefined ? {} : { codexModel }),

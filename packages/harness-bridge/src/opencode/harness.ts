@@ -1,0 +1,36 @@
+import { Effect } from "effect";
+import { AcpFailure, runAcp } from "../acp/client.ts";
+import type { Harness, HarnessTurn, SearchTurn } from "../harness.ts";
+import { openCodeCommand } from "./lockdown.ts";
+import { eligibleModels, type ModelSource } from "./models.ts";
+import { checkPolicy, connections, type Installation, launchFor } from "./probe.ts";
+
+export { AcpFailure };
+
+export function openCodeHarness(
+  setup: Installation | undefined,
+  choice: { readonly source: ModelSource; readonly model: string },
+): Harness<AcpFailure> {
+  const run = (turn: HarnessTurn | SearchTurn) =>
+    Effect.gen(function* () {
+      const { source, model } = choice;
+      const provider = model.split("/")[0];
+      // The owner held hosted runs pending confirmation of OpenCode's terms.
+      if (source !== "direct" || !provider || !eligibleModels(source, [model], [provider]).length)
+        return yield* Effect.fail(new AcpFailure({ step: "selection" }));
+      if (!setup) return yield* Effect.fail(new AcpFailure({ step: "missing" }));
+      yield* checkPolicy;
+      const launch = launchFor(setup, turn.cwd, source);
+      const { keys, keyless } = yield* connections(launch, turn.cwd);
+      if (!keys.includes(provider) || ("found" in turn && !keyless))
+        return yield* Effect.fail(new AcpFailure({ step: "sign-in" }));
+      const command = yield* Effect.tryPromise({
+        try: () => openCodeCommand(launch, turn, model),
+        catch: () => new AcpFailure({ step: "config" }),
+      });
+      const end = yield* runAcp(command, turn, model);
+      if (end !== "completed") return yield* Effect.fail(new AcpFailure({ step: "prompt" }));
+      return end;
+    });
+  return { runTurn: run, runSearch: run };
+}

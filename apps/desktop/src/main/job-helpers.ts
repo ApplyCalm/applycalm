@@ -49,7 +49,7 @@ export interface HelperRunnerOptions {
   readonly folder: string;
   readonly runs: string;
   readonly harness: (confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
-  readonly providers: ProviderStore;
+  readonly providers: ProviderStore | undefined;
   readonly application: number;
   readonly parentRun: number;
   readonly ended: AbortSignal;
@@ -153,7 +153,7 @@ async function runHelperSession({
   try {
     cwd = await mkdtemp(join(runs, "helper-"));
     tools = await startHelperSessionTools(folder);
-    const provider = await options.providers.read();
+    const provider = await options.providers?.read();
     if (ended.aborted) {
       await finishHelper(workspace, childId, "ended");
       return;

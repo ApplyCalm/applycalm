@@ -1,7 +1,6 @@
-// The Codex each turn of an application starts (T3_FEATURES row 68): the account, model, effort and
-// speed the person picked for it in the Workspace, or Settings' while it has no pick.
+// An explicit Workspace pick stays with the application when the default harness changes.
 import type { AgentChoice } from "@applycalm/core/agent-choices";
-import type { Settings } from "../shared/settings.ts";
+import type { Settings, OpenCodeChoice } from "../shared/settings.ts";
 import { accountUse } from "./codex-accounts.ts";
 import { providerStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
@@ -9,6 +8,7 @@ import type { PickedCodex } from "./import-harness.ts";
 
 /** What one turn runs with, read once as it starts, so a pick made during it waits for the next. */
 export interface RunAgent {
+  readonly openCode?: OpenCodeChoice;
   /** The account, or null for the person's own Codex. */
   readonly account: string | null;
   /** The account's name as the person last saved it, or null for their own Codex. */
@@ -40,7 +40,23 @@ const settingsPick = (settings: Settings): AgentChoice => ({
  * person has removed since runs as their own Codex with its own model, as picking it would (owner,
  * 2026-12-07), and the pick's effort and speed. Settings' model holds for every account.
  */
-export function runAgent(data: string, settings: Settings, picked: AgentChoice | undefined) {
+export function runAgent(
+  data: string,
+  settings: Settings,
+  picked: AgentChoice | undefined,
+): RunAgent {
+  if (picked === undefined && settings.openCode) {
+    return {
+      openCode: settings.openCode,
+      account: null,
+      name: null,
+      home: undefined,
+      providerFile: accountUse(data, settings, null).providerFile,
+      model: settings.openCode.model,
+      effort: null,
+      serviceTier: null,
+    } satisfies RunAgent;
+  }
   const pick = picked ?? settingsPick(settings);
   const account = (settings.codexAccounts ?? []).find(({ id }) => id === pick.account);
   const gone = picked !== undefined && pick.account !== null && account === undefined;
@@ -61,6 +77,7 @@ export function runAgent(data: string, settings: Settings, picked: AgentChoice |
 export const agentUsed = (agent: RunAgent) => ({
   kind: "agentUsed" as const,
   account: agent.account,
+  ...(agent.openCode ? { openCode: true as const } : {}),
   accountName: agent.name,
   model: agent.model,
   effort: agent.effort,
@@ -69,6 +86,7 @@ export const agentUsed = (agent: RunAgent) => ({
 
 /** What the harness takes from the agent: its home, undefined for the person's own, and traits. */
 export function setupOf(agent: RunAgent): PickedCodex {
+  if (agent.openCode) return { openCode: agent.openCode };
   return {
     home: agent.home,
     ...(agent.model === null ? {} : { model: agent.model }),

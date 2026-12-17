@@ -30,6 +30,7 @@ const OwnSetup = Schema.Struct({ kind: Schema.Literal("ownSetup") });
  */
 const AgentUsed = Schema.Struct({
   kind: Schema.Literal("agentUsed"),
+  openCode: Schema.optionalKey(Schema.Literal(true)),
   account: Schema.NullOr(Schema.String),
   accountName: Schema.NullOr(Schema.String),
   model: Schema.NullOr(Schema.String),
@@ -52,6 +53,8 @@ export type RunEventInput = typeof RunEventInput.Type;
  * one of its searches listed, or when its searches listed no page at all (§5).
  */
 export const RunEndReason = Schema.Literals([
+  "openCodeSearch",
+  "openCodeFailed",
   "codexMissing",
   "codexVersion",
   "signedOut",

@@ -183,3 +183,14 @@ void test("the look of the browser's pages is saved, and stays through a change 
     browserLook: "system",
   });
 });
+
+void test("OpenCode keeps the source and exact model across edits and restarts", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "dark", codexModel: "saved" });
+  const openCode = { source: "direct", model: "openai/sample" } as const;
+  await keeper.change({ openCode });
+  await keeper.change({ language: "ar" });
+  const saved = await readSettings(file, ["en"]);
+  assert.deepEqual(saved.settings.openCode, openCode);
+  assert.equal(saved.settings.codexModel, "saved");
+});

@@ -32,6 +32,13 @@ async function bundleMain(): Promise<boolean> {
       external: ["electron"],
       define,
     }),
+    Bun.build({
+      entrypoints: [join(desktop, "../../packages/harness-bridge/src/opencode/search-plugin.ts")],
+      outdir: out,
+      naming: "search-plugin.js",
+      target: "node",
+      format: "esm",
+    }),
     // The worker that reads each question off the main thread (person-reader.ts), beside main.js.
     Bun.build({
       entrypoints: [PERSON_READ],

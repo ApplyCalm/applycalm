@@ -39,7 +39,21 @@ export const CodexAccountRenameSchema = Schema.Struct({
 /** An account, or null for the Codex in the person's own home. */
 export const CodexAccountRefSchema = Schema.NullOr(CodexAccountIdSchema);
 
+export const ModelSourceSchema = Schema.Literals(["free", "direct"]);
+export const OpenCodeModelId = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9-]{1,40}\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,160}$/u),
+);
+export const OpenCodeModels = Schema.Array(
+  Schema.Struct({ id: OpenCodeModelId, name: SafeSingleLine(200) }),
+);
+export type OpenCodeModels = typeof OpenCodeModels.Type;
+export const parseOpenCodeModels = Schema.decodeUnknownSync(OpenCodeModels);
+const OpenCodeChoiceSchema = Schema.Struct({ source: ModelSourceSchema, model: OpenCodeModelId });
+export type OpenCodeChoice = typeof OpenCodeChoiceSchema.Type;
+export type ModelSource = typeof ModelSourceSchema.Type;
+
 export const SettingsSchema = Schema.Struct({
+  openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   language: LanguageSchema,
   appearance: AppearanceSchema,
   /** The look every tab of the browser starts with. Omitted, its pages look as the app does. */
@@ -83,6 +97,7 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
+  openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
   browserLook: Schema.optionalKey(LookSchema),

@@ -23,7 +23,12 @@ import {
 } from "../shared/job-pictures.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
-import { parseCodexAccountAdded, parseLoadedSettings, parseSettings } from "../shared/settings.ts";
+import {
+  parseOpenCodeModels,
+  parseCodexAccountAdded,
+  parseLoadedSettings,
+  parseSettings,
+} from "../shared/settings.ts";
 import { parseProviderInstallResult, parseProvidersOverview } from "../shared/providers.ts";
 import {
   parseCodexBinaryChoice,
@@ -144,6 +149,8 @@ const bridge: ApplyCalmBridge = {
     parseCodexOverview(await ipcRenderer.invoke(CHANNELS.getCodexOverview, account)),
   chooseCodexBinary: async () =>
     parseCodexBinaryChoice(await ipcRenderer.invoke(CHANNELS.chooseCodexBinary)),
+  getOpenCodeModels: async (source) =>
+    parseOpenCodeModels(await ipcRenderer.invoke(CHANNELS.getOpenCodeModels, source)),
   getProviders: async () => parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders)),
   installProvider: async (id) =>
     parseProviderInstallResult(await ipcRenderer.invoke(CHANNELS.installProvider, id)),

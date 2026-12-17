@@ -70,6 +70,7 @@
       "name": "@applycalm/harness-bridge",
       "version": "0.0.1",
       "dependencies": {
+        "@agentclientprotocol/sdk": "2.13.2",
         "@applycalm/browser-engine": "workspace:*",
         "@applycalm/core": "workspace:*",
         "@applycalm/resume-engine": "workspace:*",

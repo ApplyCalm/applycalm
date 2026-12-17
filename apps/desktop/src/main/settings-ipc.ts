@@ -1,12 +1,17 @@
 // IPC handlers for Settings live sections: providers, Codex setup, confirmed sites, export and
 // diagnostics.
 import { app, type BrowserWindow, clipboard, dialog, shell } from "electron";
-import { type Redacted, Schema } from "effect";
+import { Effect, type Redacted, Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
 import { PROVIDER_IDS, ProviderIdSchema } from "../shared/providers.ts";
-import { type CodexAccountRef, CodexAccountRefSchema, type Settings } from "../shared/settings.ts";
+import {
+  ModelSourceSchema,
+  type CodexAccountRef,
+  CodexAccountRefSchema,
+  type Settings,
+} from "../shared/settings.ts";
 import {
   type CodexBinaryChoice,
   CodexKeySignInSchema,
@@ -24,6 +29,8 @@ import {
   runCodexSignIn,
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
+import { inspectOpenCode } from "@applycalm/harness-bridge/opencode/probe";
+import { openCodeInstallation } from "./opencode.ts";
 import { handle } from "./ipc.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
@@ -169,6 +176,13 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
   const closed = new AbortController();
   window.once("closed", () => closed.abort());
   const installs = providerInstalls(searchRoots, codexEnv, closed.signal);
+  handle(window, CHANNELS.getOpenCodeModels, ModelSourceSchema, async (source) => {
+    const setup = openCodeInstallation(searchRoots);
+    if (!setup) throw new Error("OpenCode is missing");
+    return Effect.runPromise(inspectOpenCode(setup, services.runsDir, source), {
+      signal: closed.signal,
+    });
+  });
   handle(window, CHANNELS.getProviders, Schema.Undefined, () =>
     checking.inTurn(async () => {
       const configured = codexConfig(services).configuredPath;

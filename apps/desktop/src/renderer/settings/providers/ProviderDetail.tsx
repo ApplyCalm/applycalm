@@ -7,6 +7,7 @@ import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts"
 import { StatusLine, Version } from "./ProvidersPanel.tsx";
 import { type CheckPhase, providerStatus } from "./provider-status.ts";
 import { foundInWords, type ProviderStatus, providerName } from "./provider-words.ts";
+import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 /** What the last install or sign-in said, under the status row. */
@@ -145,7 +146,10 @@ export function RunsRow({ id }: { readonly id: ProviderId }) {
 
 /** What the status row says about a provider ApplyCalm only finds. */
 export function foundWords(t: TFunction, provider: ProviderOverview) {
-  if (provider.state === "found") return t("settings.providers.state.found");
+  if (provider.state === "found")
+    return provider.id === "opencode"
+      ? t("settings.providers.openCode.available")
+      : t("settings.providers.state.found");
   if (provider.state === "error") return t("settings.providers.state.error");
   return provider.desktopApp
     ? t("settings.providers.state.missingDesktop")
@@ -189,7 +193,7 @@ export function InstallButtons(props: InstallButtonsProps) {
   );
 }
 
-interface ProviderDetailProps {
+interface ProviderDetailProps extends OpenCodeProps {
   readonly provider: ProviderOverview;
   readonly phase: CheckPhase;
   readonly installing: boolean;
@@ -210,9 +214,14 @@ export function ProviderDetail(props: ProviderDetailProps) {
       : phase === "failed"
         ? t("settings.providers.checkFailed")
         : foundWords(t, provider);
+  const active = provider.id === "opencode" && props.openCode && provider.state === "found";
   const description = (
     <div className="flex flex-col gap-1">
-      <p>{words}</p>
+      <p className="wrap-anywhere">
+        {active
+          ? t("settings.providers.openCode.current", { model: props.openCode?.model })
+          : words}
+      </p>
       {notice === undefined ? null : <NoticeLine notice={notice} name={name} />}
     </div>
   );
@@ -244,7 +253,11 @@ export function ProviderDetail(props: ProviderDetailProps) {
           part="status"
         />
         <LocationRow provider={provider} />
-        <RunsRow id={provider.id} />
+        {provider.id === "opencode" && provider.state === "found" ? (
+          <OpenCodeRows openCode={props.openCode} onOpenCode={props.onOpenCode} />
+        ) : (
+          <RunsRow id={provider.id} />
+        )}
       </div>
     </>
   );

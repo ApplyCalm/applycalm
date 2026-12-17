@@ -51,13 +51,14 @@ function useReviewFields(review: ImportReview | undefined) {
 type ReviewState = ReturnType<typeof useReviewFields>;
 
 interface StepProps {
+  readonly openCodeModel?: string | undefined;
   readonly view: ImportView;
   readonly actions: ImportActions | undefined;
   readonly editing: EntryEditing;
   readonly fields: ReviewState;
 }
 
-function StepBody({ view, actions, editing, fields }: StepProps) {
+function StepBody({ view, actions, editing, fields, openCodeModel }: StepProps) {
   if (view.step === "choose") return <ChooseFiles actions={actions} />;
   if (view.step === "review")
     return (
@@ -74,10 +75,12 @@ function StepBody({ view, actions, editing, fields }: StepProps) {
   return (
     <div className="flex flex-col gap-6">
       {view.step === "ready" ? null : <RunNotice view={view} actions={actions} />}
-      <TrainingNote
-        open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
-      />
-      <ReadingFiles files={view.files} ready actions={actions} />
+      {openCodeModel ? null : (
+        <TrainingNote
+          open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
+        />
+      )}
+      <ReadingFiles files={view.files} ready actions={actions} openCodeModel={openCodeModel} />
     </div>
   );
 }
@@ -140,7 +143,13 @@ export function ImportPage(props: ImportPageProps) {
         </PageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">
-            <StepBody view={view} actions={actions} editing={editing} fields={fields} />
+            <StepBody
+              openCodeModel={state.settings.openCode?.model}
+              view={view}
+              actions={actions}
+              editing={editing}
+              fields={fields}
+            />
           </div>
         </div>
       </div>

@@ -111,7 +111,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   const look = async (files: readonly ImportFileText[], stop: AbortSignal): Promise<FindResult> => {
     if (files.length === 0) return { kind: "nothing" };
     const agent = options.agentOf(undefined);
-    const confirmed = await providerStore(agent.providerFile).read();
+    const confirmed = agent.openCode ? undefined : await providerStore(agent.providerFile).read();
     const harness = options.harness(confirmed, false, setupOf(agent));
     const outcome = await findEntries(files, harness, options.runs, stop);
     const answer =
