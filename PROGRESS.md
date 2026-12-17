@@ -6,9 +6,9 @@ Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner.
 
 See `docs/log/` for `main`.
 
-[Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
+[Owner answers](./docs/log/owner-answers.md) include choices since 2026-12-02. [Owner review](./docs/log/owner-read.md) lists code and pictures to review.
 
-PR 254. 60 tests passed. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
+PR 254. 65 tests passed. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
 
 ## Next
 
@@ -262,6 +262,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-17 Next 190. Pass over a match cut by either edge of the address box.
 
 - 2026-12-17 Next 190. Check that Find reveals the address when no match is visible.
 

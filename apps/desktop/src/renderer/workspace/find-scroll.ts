@@ -29,7 +29,7 @@ export function positionInside(mark: StaticRange, rect: DOMRect, feed: Element) 
     top = Math.min(view.bottom, Math.max(view.top, top));
     bottom = Math.min(view.bottom, Math.max(view.top, bottom));
   }
-  return { top, bottom, clipped: top === bottom };
+  return { top, bottom, clipped: top !== rect.top || bottom !== rect.bottom || top === bottom };
 }
 
 /** A step to a match can bring hidden words into view inside their own box. */
