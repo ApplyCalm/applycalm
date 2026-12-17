@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, typesLetter, useInertBehind, useSearch } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
+import { useLanguage } from "../i18n.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import {
   AGENT_PICKER,
@@ -189,6 +190,7 @@ interface ButtonProps {
 /** The button in the message box's foot, which names the agent of the next turn. */
 function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonProps) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const markFits = useMarkFits(trigger);
   const words = agentWords(agent, accounts, ready(catalog));
   const provider = t("settings.providers.names.codex");
@@ -199,7 +201,7 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
       ref={trigger}
       title={withShortcut(t, t("composer.agent"), AGENT_PICKER)}
       data-part="agent-picker"
-      data-part-edge="end"
+      data-part-edge={language === "ar" ? "start" : "end"}
       onKeyDown={(event) => {
         if (!typesLetter(event)) return;
         event.preventDefault();

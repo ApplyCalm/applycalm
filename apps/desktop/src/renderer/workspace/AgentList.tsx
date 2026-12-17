@@ -203,6 +203,7 @@ export function AgentList(props: AgentListProps) {
     >
       <div data-part="agent-models" className="flex min-h-0 min-w-0 flex-1 flex-col p-1">
         <SearchBox
+          query={props.search.query}
           words={pickerWords(t)}
           takeTyped={props.search.takeTyped}
           inputRef={props.searchRef}

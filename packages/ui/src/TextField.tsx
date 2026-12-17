@@ -1,4 +1,5 @@
 import { Field } from "@base-ui/react/field";
+import { useState } from "react";
 import { FOCUS } from "./Button.tsx";
 
 interface TextFieldProps {
@@ -20,13 +21,19 @@ interface TextFieldProps {
   readonly onChange?: (value: string) => void;
   /** Off while something runs that a new value would start over. */
   readonly disabled?: boolean;
-  /** A secret, such as a key: hidden as it is typed, and never filled in or spell-checked. */
-  readonly secret?: boolean;
+  /** The key form can also replace or clear a long paste outside the field's change event. */
+  readonly secret?: "empty" | "filled";
   /** The most characters the field takes. */
   readonly maxLength?: number;
 }
 
 const BOX = `w-full rounded-control border border-line-strong bg-surface px-3 text-body data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`;
+
+// Chromium starts an empty dir="auto" field on the left even when its placeholder is Arabic.
+function fieldDirection(empty: boolean, secret: TextFieldProps["secret"]) {
+  if (secret !== undefined) return secret === "filled" ? "ltr" : undefined;
+  return empty ? undefined : "auto";
+}
 
 /** A labelled text field. Its text may be in either language, so it takes its own direction. */
 export function TextField({
@@ -40,10 +47,15 @@ export function TextField({
   detail,
   onChange,
   disabled = false,
-  secret = false,
+  secret,
   maxLength,
 }: TextFieldProps) {
-  const change = (value: string) => onChange?.(value);
+  const [empty, setEmpty] = useState(defaultValue === "");
+  const direction = fieldDirection(empty, secret);
+  const change = (value: string) => {
+    setEmpty(value === "");
+    onChange?.(value);
+  };
   return (
     <Field.Root
       name={name}
@@ -57,7 +69,7 @@ export function TextField({
       </Field.Label>
       {multiline ? (
         <Field.Control
-          dir="auto"
+          dir={direction}
           defaultValue={defaultValue}
           onValueChange={change}
           render={<textarea rows={rows} />}
@@ -65,8 +77,7 @@ export function TextField({
         />
       ) : (
         <Field.Control
-          // A key is Latin letters and digits, which read from the left in either language.
-          dir={secret ? "ltr" : "auto"}
+          dir={direction}
           defaultValue={defaultValue}
           onValueChange={change}
           maxLength={maxLength}

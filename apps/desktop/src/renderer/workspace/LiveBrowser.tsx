@@ -114,7 +114,7 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
     >
       <input
         type="text"
-        dir="ltr"
+        dir={text === "" ? undefined : "ltr"}
         inputMode="url"
         spellCheck={false}
         autoComplete="off"

@@ -111,10 +111,12 @@ function Address({ tab }: { readonly tab: Tab }) {
 /** The address of a tab the person drives, where they type the page to open. */
 function AddressField() {
   const { t } = useTranslation();
+  const [empty, setEmpty] = useState(true);
   return (
     <input
       type="text"
-      dir="ltr"
+      dir={empty ? undefined : "ltr"}
+      onChange={(event) => setEmpty(event.target.value === "")}
       inputMode="url"
       spellCheck={false}
       autoComplete="off"

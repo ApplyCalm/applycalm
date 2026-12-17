@@ -1,5 +1,5 @@
 // The Workspace's message box, built as T3 Code's composer is (docs/T3_FEATURES.md §3): a card
-// that grows with its lines, a foot that ends with the agent picker and a round send button, and
+// that grows with its lines, a foot with the agent picker and a round send button, and
 // Enter that sends. Reviewed on made-up data and through the real app, in English and Arabic.
 // It keeps a picture of each in apps/desktop/dist/e2e/composer for the owner.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts composer
@@ -77,8 +77,8 @@ const boxFacts = (page: Page) =>
       // The gap from the button to the box's end edge, and from the box's foot.
       toEnd: Math.round(rtl ? button.left - box.left : box.right - button.right),
       toFoot: Math.round(box.bottom - button.bottom),
-      // The picker ends the foot's controls, a gap before the button, as T3 Code's model picker.
-      pickerGap: Math.round(rtl ? pick.left - button.right : button.left - pick.right),
+      // The Arabic picker starts beside the paperclip, or at the row's start without it.
+      pickerGap: Math.round(rtl ? box.right - pick.right : button.left - pick.right),
       pickerInFoot: Math.abs(pick.top + pick.height / 2 - (button.top + button.height / 2)) <= 1,
     };
   });
@@ -87,7 +87,7 @@ const lines = (count: number) => Array.from({ length: count }, () => LINE).join(
 
 for (const language of ["en", "ar"] as const) {
   void test(
-    `in ${language}, the message box grows with its lines up to a limit, and its foot ends with the agent picker and a round button`,
+    `in ${language}, the message box grows up to a limit and keeps the picker and Send in place`,
     LIMIT,
     async () => {
       const app = await startApp(freshFolder(`composer-box-${language}`), {
@@ -117,7 +117,7 @@ for (const language of ["en", "ar"] as const) {
             round: true,
             toEnd: 9,
             toFoot: 9,
-            pickerGap: 8,
+            pickerGap: language === "ar" ? 9 : 8,
             pickerInFoot: true,
             scrolls: false,
           },
@@ -166,6 +166,19 @@ for (const language of ["en", "ar"] as const) {
         await box.press("Enter");
         await siteCard(page, say, FORM);
         assert.equal(await boxOf(page, say).inputValue(), "");
+        const clip = page.getByRole("button", { name: say("composer.attach"), exact: true });
+        await shown(clip);
+        const picker = page.locator("[data-part=agent-picker]");
+        await shown(picker);
+        await shown(page.getByRole("button", { name: say("composer.send"), exact: true }));
+        const paperclip = await clip.boundingBox();
+        const agent = await picker.boundingBox();
+        assert.ok(paperclip && agent);
+        const foot = await boxFacts(page);
+        assert.equal(foot.toEnd, 9);
+        const gap = language === "ar" ? paperclip.x - agent.x - agent.width : foot.pickerGap;
+        assert.equal(Math.round(gap), 8);
+        await page.screenshot({ path: join(shots, `${language}-with-paperclip.png`) });
         // One message of the person's is in the feed, and it is the link.
         const sent = page.locator('[data-from="person"]');
         assert.equal(await sent.count(), 1);
