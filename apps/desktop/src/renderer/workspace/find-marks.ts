@@ -226,11 +226,13 @@ function firstInView(finding: Finding): number {
     else low = mid + 1;
   }
   if (low === matches.length) return matches.length === 0 ? -1 : 0;
+  const bar = feed.parentElement?.querySelector("[data-part=find]")?.getBoundingClientRect();
   // Prefer a visible match. If none shows, reveal the first one at or after the top.
   for (let index = low; index < matches.length; index += 1) {
     const rect = seenAt(matches[index]?.range, feed);
     if (rect === undefined || rect.top >= bottom) break;
-    if (!rect.clipped) return index;
+    const covered = bar !== undefined && rect.top >= bar.top && rect.bottom <= bar.bottom;
+    if (!rect.clipped && !covered) return index;
   }
   return low;
 }
