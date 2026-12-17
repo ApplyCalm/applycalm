@@ -1,6 +1,30 @@
 ## What this changes
 
-<!-- One or two sentences. Link the roadmap item or the issue. -->
+<!-- Lead with what the person can now do or what went wrong and how it changed. Link the roadmap item or issue. -->
+
+## Screenshots
+
+<!--
+Show each visible change here. Use real app screenshots with made-up data.
+For a new feature, show it in use. For a fix or redesign, compare the same
+state on the base and the proposed build. Repeat for English and Arabic.
+Caption each example. Keep the main one visible and put extra views in <details>.
+Copy the matching example below outside the comment and replace the URLs and alt text.
+Check that images load on GitHub and update them if the UI changes.
+Explain a missing comparison. If nothing visible changed, say why in one sentence.
+-->
+
+<!--
+### What to look for
+
+| Before | After |
+| --- | --- |
+| ![Describe the old behavior](before-url) | ![Describe the fix](after-url) |
+
+### New feature in use
+
+![Describe the new feature in use](screenshot-url)
+-->
 
 ## How it was verified
 
