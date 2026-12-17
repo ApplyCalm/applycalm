@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
+import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import {
@@ -32,6 +33,7 @@ const Calls = Schema.Array(FakeCallSchema);
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
+  unconfirmedProvider: Schema.optionalKey(Schema.String),
   textOnly: Schema.optionalKey(Schema.Boolean),
   finds: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
   says: Schema.optionalKey(Schema.String),
@@ -256,6 +258,10 @@ export function importHarness(
   const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]]) => {
     const turn = fakes[Math.min(made, fakes.length - 1)] ?? fakes[0];
     made += 1;
+    if (turn.unconfirmedProvider !== undefined)
+      return fakeHarness([], {
+        fails: new ProviderNotConfirmed({ name: null, address: turn.unconfirmedProvider }),
+      });
     const { calls, endsWhen, stopsWhen, stopAsked, failsWith, ...end } = turn;
     const cue =
       endsWhen === undefined

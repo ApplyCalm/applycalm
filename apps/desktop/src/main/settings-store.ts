@@ -59,6 +59,7 @@ export async function writeSettings(file: string, settings: Settings): Promise<v
 
 export interface SettingsKeeper {
   readonly current: () => Settings;
+  readonly recipientRevision: () => number;
   readonly change: (change: SettingsChange) => Promise<Settings>;
   /** Saves what `apply` makes of the settings, in turn with the changes. */
   readonly edit: (apply: (current: Settings) => Settings) => Promise<Settings>;
@@ -104,6 +105,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
  */
 export function settingsKeeper(file: string, initial: Settings): SettingsKeeper {
   let settings = initial;
+  let revision = 0;
   let last: Promise<unknown> = Promise.resolve();
   const save = async (apply: (current: Settings) => Settings): Promise<Settings> => {
     const next = apply(settings);
@@ -111,6 +113,12 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
     if (!isSettings(next))
       throw new Error("The settings do not fit their schema, so they were not saved.");
     await writeSettings(file, next);
+    // Switching back must not revive a question from the previous visit to that account.
+    if (
+      next.codexAccount !== settings.codexAccount ||
+      next.openCode?.model !== settings.openCode?.model
+    )
+      revision += 1;
     settings = next;
     return next;
   };
@@ -122,6 +130,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
   };
   return {
     current: () => settings,
+    recipientRevision: () => revision,
     change: (change) => inTurn((current) => mergeSettings(current, change)),
     edit: inTurn,
   };

@@ -202,7 +202,7 @@ async function openWindow(): Promise<BrowserWindow> {
  */
 async function runSetup(
   playbooks: readonly Playbook[],
-  currentSettings: () => ReturnType<ReturnType<typeof settingsKeeper>["current"]>,
+  { current: currentSettings, recipientRevision }: ReturnType<typeof settingsKeeper>,
 ) {
   const data = app.getPath("userData");
   const runs = join(data, "runs");
@@ -242,6 +242,7 @@ async function runSetup(
     searchRoots: roots,
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
     settings: currentSettings,
+    recipientRevision,
     playbooks,
     ownSetup: () => currentSettings().ownSetup === true,
     appLanguage: () => currentSettings().language,
@@ -361,7 +362,7 @@ async function start(): Promise<void> {
   serveSettings(window, loaded, settings, { text, browser });
   serveProfile(window, workspace);
   const setup = {
-    ...(await runSetup(playbooks, () => settings.current())),
+    ...(await runSetup(playbooks, settings)),
     ...browser,
     held,
   };

@@ -12,7 +12,13 @@ import { reviewOf } from "./cv-import-review.ts";
 import { type ConfirmedProvider, findEntries } from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
 import type { PickedCodex } from "./import-harness.ts";
-import { confirmAsk, type ProviderAsk, type RunAgent, setupOf } from "./run-agent.ts";
+import {
+  acceptsConfirmation,
+  confirmAsk,
+  type ProviderAsk,
+  type RunAgent,
+  setupOf,
+} from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface ImportFlowOptions {
@@ -27,6 +33,7 @@ export interface ImportFlowOptions {
   /** The agent Settings names for runs, read once as each run starts. */
   readonly agentOf: (picked: undefined) => RunAgent;
   readonly settings: () => Settings;
+  readonly recipientRevision: () => number;
   readonly workspace: Workspace;
 }
 
@@ -94,19 +101,31 @@ async function readEntries(
   files: readonly ImportFileText[],
   stop: AbortSignal,
 ) {
+  const revision = options.recipientRevision();
   const confirmed = agent.openCode ? undefined : await providerStore(agent.providerFile).read();
   const harness = options.harness(confirmed, false, setupOf(agent));
   const outcome = await findEntries(files, harness, options.runs, stop);
+  if (outcome.kind === "provider") {
+    if (revision !== options.recipientRevision()) return { kind: "cancelled" } as const;
+    const { account, providerFile: file } = agent;
+    return { kind: outcome.kind, ask: { provider: outcome.provider, account, file, revision } };
+  }
   return outcome.kind === "found"
     ? { ...outcome, review: await reviewFor(options.workspace, outcome.proposal) }
     : outcome;
+}
+
+type PendingProvider = ProviderAsk & { readonly revision: number };
+
+function currentQuestion(options: ImportFlowOptions, ask: PendingProvider, agent: RunAgent) {
+  return ask.revision === options.recipientRevision() && acceptsConfirmation(agent, ask.file);
 }
 
 export function importFlow(options: ImportFlowOptions): ImportFlow {
   const { workspace } = options;
   let proposal: ImportProposal | undefined;
   // The provider a run asked about, kept for the account that run used.
-  let asked: ProviderAsk | undefined;
+  let asked: PendingProvider | undefined;
   // The run at work. A Stop or a new import ends it, and a run that ended keeps nothing.
   const runs = importRuns();
 
@@ -125,17 +144,17 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   const look = async (
     files: readonly ImportFileText[],
     stop: AbortSignal,
-    file?: string,
+    confirmed?: PendingProvider,
   ): Promise<FindResult> => {
     if (files.length === 0) return { kind: "nothing" };
     const agent = options.agentOf(undefined);
-    if (file && (agent.openCode || agent.providerFile !== file)) return { kind: "cancelled" };
+    if (confirmed && !currentQuestion(options, confirmed, agent)) return { kind: "cancelled" };
     const answer = await readEntries(options, agent, files, stop);
     // A Stop pressed as the run ended keeps nothing either (owner, 2026-12-07).
     if (answer.kind === "cancelled" || stop.aborted) return { kind: "cancelled" };
     if (answer.kind === "provider") {
-      asked = { provider: answer.provider, account: agent.account, file: agent.providerFile };
-      return { kind: "provider", provider: providerLabel(answer.provider) };
+      asked = answer.ask;
+      return { kind: "provider", provider: providerLabel(asked.provider) };
     }
     if (answer.kind === "refused" || answer.kind === "nothing") return answer;
     proposal = answer.proposal;
@@ -145,10 +164,11 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   const confirmProvider = (files: readonly ImportFileText[]): Promise<FindResult> => {
     const ask = asked;
     const stop = begin();
-    if (!ask || options.agentOf(undefined).openCode) return Promise.resolve({ kind: "cancelled" });
+    if (!ask || !currentQuestion(options, ask, options.agentOf(undefined)))
+      return Promise.resolve({ kind: "cancelled" });
     // Once the app quits, a run's signal is stopped from the start, and a quit waits for no write.
     const kept = stop.aborted ? Promise.resolve() : confirmAsk(ask, options.settings());
-    return runs.track(kept.then(() => look(files, stop, ask.file)));
+    return runs.track(kept.then(() => look(files, stop, ask)));
   };
 
   const save = async (input: ImportSave): Promise<SaveResult> => {

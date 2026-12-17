@@ -11,6 +11,7 @@ import { providerStore } from "../../src/main/codex-provider.ts";
 import { importFlow } from "../../src/main/cv-import-flow.ts";
 import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
+import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
@@ -92,17 +93,16 @@ function flowOn(
     reading?.();
     return workspace(effect);
   };
-  let settings = SETTINGS;
+  const settings = settingsKeeper(join(folder, "settings.json"), SETTINGS);
   const flow = importFlow({
     harness,
     runs: folder,
-    agentOf: () => runAgent(folder, settings, undefined),
-    settings: () => settings,
+    agentOf: () => runAgent(folder, settings.current(), undefined),
+    settings: settings.current,
+    recipientRevision: settings.recipientRevision,
     workspace: read,
   });
-  const use = (next: Settings) => {
-    settings = next;
-  };
+  const use = (next: Settings) => settings.edit(() => next);
   /** The provider kept for `account`. */
   const providerOf = (account: string) =>
     providerStore(
@@ -209,25 +209,45 @@ void test("a Codex confirmation cannot send a CV to OpenCode after a settings ch
     return calls === 1 ? asks() : fakeHarness(PROPOSE);
   });
   assert.equal((await flow.find(FILES)).kind, "provider");
-  use({ ...SETTINGS, openCode: { source: "direct", model: "openai/sample" } });
+  await use({ ...SETTINGS, openCode: { source: "direct", model: "openai/sample" } });
   assert.deepEqual(await flow.confirmProvider(FILES), { kind: "cancelled" });
   assert.equal(calls, 1);
   assert.equal(await providerOf(WORK.id), undefined);
 });
 
-void test("a provider confirmed after Settings moved runs to another account goes to the one that asked", async () => {
-  const { flow, use, providerOf } = flowOn(asks);
+void test("a late CV confirmation after switching accounts saves no consent and runs no turn", async () => {
+  let calls = 0;
+  const { flow, use, providerOf } = flowOn(() => {
+    calls += 1;
+    return asks();
+  });
   assert.equal((await flow.find(FILES)).kind, "provider");
-  use({ ...SETTINGS, codexAccount: SIDE.id });
-  await flow.confirmProvider([]);
-  assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
+  await use({ ...SETTINGS, codexAccount: SIDE.id });
+  assert.deepEqual(await flow.confirmProvider(FILES), { kind: "cancelled" });
+  assert.equal(calls, 1);
+  assert.equal(await providerOf(WORK.id), undefined);
   assert.equal(await providerOf(SIDE.id), undefined);
+});
+
+void test("switching back requires a fresh question, changing appearance does not", async () => {
+  const { flow, use, providerOf } = flowOn((confirmed) =>
+    confirmed ? fakeHarness(PROPOSE) : asks(),
+  );
+  assert.equal((await flow.find(FILES)).kind, "provider");
+  await use({ ...SETTINGS, codexAccount: SIDE.id });
+  await use(SETTINGS);
+  assert.deepEqual(await flow.confirmProvider(FILES), { kind: "cancelled" });
+  assert.equal(await providerOf(WORK.id), undefined);
+  assert.equal((await flow.find(FILES)).kind, "provider");
+  await use({ ...SETTINGS, appearance: "dark" });
+  assert.equal((await flow.confirmProvider(FILES)).kind, "found");
+  assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
 });
 
 void test("a provider confirmed for an account removed since is kept for none", async () => {
   const { flow, use, providerOf } = flowOn(asks);
   assert.equal((await flow.find(FILES)).kind, "provider");
-  use({ ...SETTINGS, codexAccounts: [SIDE], codexAccount: SIDE.id });
+  await use({ ...SETTINGS, codexAccounts: [SIDE], codexAccount: SIDE.id });
   await flow.confirmProvider([]);
   assert.equal(await providerOf(WORK.id), undefined);
   assert.equal(await providerOf(SIDE.id), undefined);

@@ -5,7 +5,7 @@ import { PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { ImportPage } from "./ImportPage.tsx";
 import { droppedFile, filesOf, viewOf } from "./live.ts";
-import type { ImportActions, ImportView } from "./view.ts";
+import { forProvider, type ImportActions, type ImportView } from "./view.ts";
 
 /**
  * Where the import is: files being added, the agent's run, a step the run's answer brought it to,
@@ -14,7 +14,7 @@ import type { ImportActions, ImportView } from "./view.ts";
 type Phase =
   | { readonly kind: "files" }
   | { readonly kind: "running" }
-  | { readonly kind: "shown"; readonly view: ImportView }
+  | { readonly kind: "shown"; readonly view: ImportView; readonly account: string | undefined }
   | { readonly kind: "failed" };
 
 // The IPC call takes at most this many dropped files at once (DroppedFilesSchema).
@@ -87,6 +87,11 @@ export function ImportScreen({
   const address = useContext(PageAddressContext);
   const [rows, setRows] = useState<readonly CvFileRow[]>([]);
   const [phase, setPhase] = useState<Phase>({ kind: "files" });
+  const { codexAccount, openCode } = state.settings;
+  if (phase.kind === "shown") {
+    const view = forProvider(phase.view, openCode?.model, phase.account, codexAccount);
+    if (view !== phase.view) setPhase({ ...phase, view });
+  }
   const open = useVisit(setPhase);
   const attempt = useAttempt(() => {
     if (open.current) setPhase({ kind: "failed" });
@@ -100,7 +105,8 @@ export function ImportScreen({
   // A Stop pressed as the run's answer came still wins (owner, 2026-12-07).
   const stopped = useRef(false);
   const answered = (result: FindResult) => {
-    setPhase({ kind: "shown", view: viewOf(result, filesOf(rows, false), stopped.current) });
+    const view = viewOf(result, filesOf(rows, false), stopped.current);
+    setPhase({ kind: "shown", account: codexAccount, view });
   };
 
   const run = (find: () => Promise<FindResult>) =>
