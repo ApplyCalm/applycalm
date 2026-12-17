@@ -21,7 +21,7 @@ const bytes = [...readFileSync(pdf)];
 const done = "Check the completed form.";
 const finish = { calls: [read, handoff("ready_to_submit", done)] };
 
-for (const action of ["approval", "answer", "hand back"]) {
+for (const action of ["approval", "answer", "hand back", "double hand back", "retry", "provider"]) {
   void test(action + " waits for an earlier document", LIMIT, async () => {
     const pause = { calls: [read, handoff("sensitive_field", "Check the form first.")] };
     const first = action === "answer" ? ASK_TURN : pause;
@@ -38,6 +38,7 @@ for (const action of ["approval", "answer", "hand back"]) {
         await toFill(page, say, form, action === "answer" ? "question" : "handoff");
       }
       await untilEnded(page, "ended");
+      const previous = await endings(page);
       const saved = await page.evaluate(
         async ({ application, file, step, text }) => {
           const api = window.applycalm;
@@ -46,6 +47,10 @@ for (const action of ["approval", "answer", "hand back"]) {
           if (step === "approval") await api.approveCv({ application, kept: [0] });
           else if (step === "answer")
             await api.answerQuestion({ application, number: 1, text, save: false });
+          else if (step === "retry") await api.tryJobAgain(application);
+          else if (step === "provider") await api.confirmJobProvider(application);
+          else if (step === "double hand back")
+            await Promise.all([api.handBack(application), api.handBack(application)]);
           else await api.handBack(application);
           return sending;
         },
@@ -53,6 +58,8 @@ for (const action of ["approval", "answer", "hand back"]) {
       );
       assert.deepEqual(saved, { kept: true });
       await shown(page.getByText(done), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      assert.deepEqual(await endings(page), [...previous, "ended"]);
       assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"), "Fill missed the document");
     } finally {
       await app.close();

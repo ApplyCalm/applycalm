@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 272. All 71 tests across seven affected Electron suites passed. Verify the Hand back fix, then finish reviews and CI before merging and checking main. Leave screenshot references unchanged.
+PR 272. The full check and 88 Electron tests across ten suites passed. The earlier Dark page failure remains tracked in Next 163. Finish review and CI on the latest commit, then verify main before closing the source PRs. Leave screenshot references unchanged.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -268,6 +268,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Wait for earlier attachments on Try again and provider confirmation. Offer Try again when another job delays a pack or email after CV approval. Undo new files if SQLite rejects the commit and check the file count before reading a photo header.
 - 2026-12-17 Hand back clears earlier presses and cancels a held form immediately. Only the next fill waits for a document. A later Stop cancels that fill.
 - 2026-12-17 Preserve earlier files on a failed send, check saved pictures before use and wait for a pending send before counting new attachments. Show the billing risk if Codex cannot confirm a key and close old result tabs after a full navigation.
 - 2026-12-17 Keep the first open folder selection, protect the tab after a click and check stored text before a turn. Stop cancels a pending restart and form actions wait for earlier attachments.

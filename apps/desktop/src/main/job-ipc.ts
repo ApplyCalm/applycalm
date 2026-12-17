@@ -56,6 +56,7 @@ import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
+import { notePausedApproval } from "./job-next.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { confirmAsk, type RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
@@ -177,9 +178,9 @@ async function pickAgent(services: JobServices, { application, ...change }: Agen
  * Runs the turn application `id` is due, as Try again does (job-next.ts). One started from words
  * has no link until its search finds one.
  */
-async function again(services: JobServices, id: number): Promise<void> {
+async function again(services: JobServices, id: number, current: () => boolean): Promise<void> {
   const { application } = await services.workspace(storedJob(id));
-  void services.runs.goOn(id, application.sourceUrl);
+  if (current()) void services.runs.goOn(id, application.sourceUrl);
 }
 
 /**
@@ -450,10 +451,15 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   );
   handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
   handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => stop(Number(id)));
-  handle(window, CHANNELS.tryJobAgain, ApplicationIdSchema, (id) => again(services, Number(id)));
-  handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, async (id) => {
-    await confirmAsk(runs.asked(Number(id)), services.settings());
-    await again(services, Number(id));
+  handle(window, CHANNELS.tryJobAgain, ApplicationIdSchema, (id) =>
+    ordered(id, (current) => again(services, Number(id), current)),
+  );
+  handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, (id) => {
+    const ask = runs.asked(Number(id));
+    return ordered(id, async (current) => {
+      await confirmAsk(ask, services.settings());
+      await again(services, Number(id), current);
+    });
   });
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) => pickAgent(services, pick));
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
@@ -461,17 +467,19 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   // After a failed save the page reads the card again, which drops a change that no longer fits.
   // A saved CV goes on to the fill turn, which is due on the site the person confirmed. Approvals
   // go one at a time, so a second finds the first kept and writes no file over its CV.
-  handle(window, CHANNELS.approveCv, CvApprovalSchema, ({ application, kept }) =>
-    ordered(application, async (current) => {
-      const id = Number(application);
+  handle(window, CHANNELS.approveCv, CvApprovalSchema, ({ application, kept }) => {
+    const id = Number(application);
+    const sameJob = runs.stillCurrent(id);
+    return ordered(application, async (current) => {
       try {
         await approving.inTurn(() => approveCv(services.files, id, kept));
+        if (!current()) await services.workspace(notePausedApproval(id, !sameJob()));
       } finally {
         services.changed(id);
       }
       if (current() && !runs.working(id)) await againUnlessAtWork(services, id, current);
-    }),
-  );
+    });
+  });
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, id, ordered));
   handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) =>

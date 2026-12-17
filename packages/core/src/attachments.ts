@@ -193,14 +193,16 @@ export const keepPictures = (
       }
       return message;
     });
-    // A message that is not kept leaves no file of its pictures. They go while the transaction
-    // still holds the store, so the next message, which takes the same ids, writes after them.
-    const undo = Effect.sync(() => removeFilesSync(written));
+    // Undo a failed write while the transaction still holds the store. SQLite can also
+    // refuse COMMIT itself. Each path belongs to this send and is removed at most once.
+    const undo = Effect.sync(() => removeFilesSync(written.splice(0)));
     // No other fiber runs from its start to its end, as one let in once this fiber's budget of
     // steps ran out could write on another connection.
-    return yield* sql
-      .withTransaction(keeping.pipe(Effect.onError(() => undo)))
-      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+    return yield* sql.withTransaction(keeping.pipe(Effect.onError(() => undo))).pipe(
+      Effect.onError(() => undo),
+      Effect.uninterruptible,
+      Effect.provideService(Scheduler.PreventSchedulerYield, true),
+    );
   });
 
 // A newer version may have saved a kind this one can name but cannot open.
