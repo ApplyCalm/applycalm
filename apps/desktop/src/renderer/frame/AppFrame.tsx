@@ -35,6 +35,7 @@ import { useFrameData } from "./frame-data.ts";
 import { PaneDragContext } from "./pane-drag.ts";
 import { useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
+import { useSidebarSearchWords } from "./sidebar-search.ts";
 import { useRowDrop } from "./use-row-drop.ts";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
@@ -119,6 +120,17 @@ function useNewApplicationKeys(open: () => void): void {
   }, [open]);
 }
 
+/** The button that starts a new application, and its shortcut, which works on every page. */
+function useNewApplication(base: string) {
+  const { t } = useTranslation();
+  const openNew = useCallback(() => {
+    location.hash = `${base}workspace/new`;
+  }, [base]);
+  useNewApplicationKeys(openNew);
+  const name = t("start.newApplication");
+  return { name, hint: withShortcut(t, name, NEW_APPLICATION), onOpen: openNew };
+}
+
 /** T3 Code's mod+B: it shows or hides the sidebar, unless a menu or a dialog keeps the keys. */
 const isToggle = (event: KeyboardEvent): boolean =>
   !heldOrComposing(event) && pressedChord(event, onMac(), SIDEBAR_TOGGLE) && !popupOverApp();
@@ -165,8 +177,8 @@ interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
   readonly current: Destination;
-  /** The application open in the Workspace. */
-  readonly openId?: string;
+  /** The application open in the Workspace or beside the Applications list. */
+  readonly openId?: string | undefined;
   readonly state: SettingsState;
   readonly children: ReactNode;
 }
@@ -178,21 +190,13 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const { workingOn, base, errors } = useFrameData();
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
-  const openNew = useCallback(() => {
-    location.hash = `${base}workspace/new`;
-  }, [base]);
-  useNewApplicationKeys(openNew);
+  const newApplication = useNewApplication(base);
   const drop = useRowDrop(base);
   const commands = useCommands();
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
   const pages = destinations(t, base);
-  const newName = t("start.newApplication");
-  const newApplication = {
-    name: newName,
-    hint: withShortcut(t, newName, NEW_APPLICATION),
-    onOpen: openNew,
-  };
   const rows = useRows();
+  const search = useSidebarSearchWords();
   const sidebar = (onPick?: () => void) => (
     <Sidebar
       product={t("product")}
@@ -207,6 +211,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
         drop,
       }}
       newApplication={newApplication}
+      search={search}
       person={<Person state={state} />}
       onPick={onPick}
     />

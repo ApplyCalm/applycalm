@@ -57,7 +57,7 @@ Sending more applications does not get more interviews. The published data we fo
 2. **Quality over volume.** One application at a time, each reviewed.
 3. **Grounded and checked.** Tailored CV lines and answers must cite the user's profile. Citation shows where a line came from; it does not prove the rewrite is faithful, so the user's review of the diff is the real check. Unknown facts cause a pause and a question.
 4. **Stored locally, and honest about what leaves.** All data lives in a folder on the user's machine. Text needed for a task is sent to the AI provider the user chose, and the app says this plainly before the first run. For Codex it also says that a personal ChatGPT plan (Free, Plus or Pro) may train on what is sent unless the person turns that off, and links to ChatGPT's data controls (owner, 2026-12-01). ApplyCalm operates no server in the desktop phases.
-5. **ApplyCalm holds one AI credential at most.** Sign-in happens in the harness vendor's own flow. ApplyCalm does not pay for usage or resell it. The one token it keeps is from OpenAI's Sign in with ChatGPT, for a person who does not already use Codex. It stays on the machine and goes only to Codex (owner, 2026-12-01).
+5. **ApplyCalm supports two kinds of AI credentials.** Codex keeps a ChatGPT token or an OpenAI API key on the person’s computer (Question 71). Accounts that use the same Codex folder share its sign-in. Changing it affects every app using that folder. ApplyCalm does not pay for usage or resell it.
 6. **Go easy on the sites it visits.** No CAPTCHA solving, no stealth plugin, no fingerprint spoofing, one application at a time, no background crawling.
 7. **No developer concepts on screen.** No terminal panes, config files or harness jargon in the main interface.
 8. **Arabic and English from the first version.** The interface is fully translated and works right to left as well as left to right. More languages are added as plain files. The interface language is separate from the language an application is written in: a user can run ApplyCalm in Arabic and apply in English, or the reverse (see [ARCHITECTURE §12](./ARCHITECTURE.md)).
@@ -72,6 +72,7 @@ Sending more applications does not get more interviews. The published data we fo
 2. **Connect your AI.** ApplyCalm checks which harnesses are installed and signed in, then shows plain cards:
    - **Use what you have.** Shown when a signed-in harness is detected. One click.
    - **I have ChatGPT** / **I have Claude.** ApplyCalm installs the harness, unmodified, then opens the vendor's own sign-in. For ChatGPT that is OpenAI's Sign in with ChatGPT.
+   - **Start free** (Phase 3). Ask the person to choose between **OpenCode** with a free model and **Google Antigravity** with Gemini. Explain which account each option needs and what usage limits apply before the person chooses.
    - An "Other agents" link for any other supported harness.
 
    A card appears only for a harness whose vendor terms have been checked and allow it (see [ARCHITECTURE §3.5](./ARCHITECTURE.md)).
@@ -162,7 +163,7 @@ Job pages and search results can contain hidden instructions aimed at an AI agen
 
 ### 6.6 AI credentials
 
-ApplyCalm installs only official, unmodified harnesses and opens only the vendor's own sign-in. It stores no AI token or key except the token from OpenAI's Sign in with ChatGPT, which OpenAI's terms require to stay on the machine under the person's control, and which goes only to the Codex ApplyCalm starts ([ARCHITECTURE §3.4](./ARCHITECTURE.md)). Harnesses are named in plain text, without vendor logos.
+ApplyCalm installs only official, unmodified harnesses. The user signs in through the vendor’s own flow. For Codex, Settings also accepts an OpenAI API key. Both the ChatGPT token and the key must stay under the person’s control on their computer. ApplyCalm gives them only to Codex ([ARCHITECTURE §3.4](./ARCHITECTURE.md)). Harnesses are named in plain text, without vendor logos.
 
 ---
 
@@ -171,7 +172,7 @@ ApplyCalm installs only official, unmodified harnesses and opens only the vendor
 - **Not a mass-apply tool.** No queue that applies unattended.
 - **Not an auto-applier for job boards.** The agent reads a posting on LinkedIn or Indeed and fills no form there.
 - **Not a cloud service.** No ApplyCalm account, no telemetry of personal data, no paywall on the core app.
-- **Not an AI provider.** ApplyCalm bundles no model, sells no usage and holds no API keys.
+- **Not an AI provider.** ApplyCalm bundles no model, sells no usage and makes no direct calls to a model API.
 - **Not a CAPTCHA bypass.**
 - **Not a recruiter product.**
 

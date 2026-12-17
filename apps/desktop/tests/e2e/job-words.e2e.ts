@@ -8,7 +8,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -31,6 +31,43 @@ import {
   toldData,
 } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+
+void test("closing the first result after restarting returns to No page open", LIMIT, async () => {
+  const app = await appWith("source-restart", "en", [FOUND, READS]);
+  const say = messagesOf("en");
+  let application: string;
+  try {
+    await send(app.page, say, WORDS.en);
+    await siteCard(app.page, say, FORM);
+    application = shownId(app.page);
+  } finally {
+    await app.close();
+  }
+  const again = await startApp(app.userData, { language: "en", appearance: "light" });
+  try {
+    const { page } = again;
+    await page.evaluate((id) => {
+      location.hash = `#workspace/${id}`;
+    }, application);
+    await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
+    const empty = page.getByText(say("browser.noPage"), { exact: true });
+    await shown(empty);
+    const ask = { application, link: LINK };
+    assert.equal(await page.evaluate((input) => window.applycalm.openSearchLink(input), ask), true);
+    const tabs = page.getByRole("list", { name: say("browser.tabs") });
+    await shown(tabs.getByText("Careers at Orchard Lane"), { timeout: STEP_MS });
+    const close = { name: say("browser.closeTab") };
+    const items = tabs.getByRole("listitem");
+    assert.ok(await items.first().getByRole("button", close).isDisabled());
+    await items.nth(1).getByRole("button", close).click();
+    await shown(tabs.getByRole("listitem").nth(1), { state: "hidden" });
+    assert.equal(await empty.count(), 1);
+    assert.ok(await page.getByRole("button", { name: say("browser.reload") }).isDisabled());
+    await page.screenshot({ path: join(shots, "source-restart.png") });
+  } finally {
+    await again.close();
+  }
+});
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -64,7 +101,86 @@ const steps = async (page: Page) =>
     run.events.flatMap((event) => (event.kind === "step" ? [`${event.step} ${event.detail}`] : [])),
   );
 
+async function alignedLinks(step: Locator) {
+  assert.ok(
+    await step.evaluate((row) => {
+      const title = row.querySelector("[role=button] > bdi")?.getBoundingClientRect();
+      const link = row.querySelector("[role=link]")?.getBoundingClientRect();
+      if (!title || !link) return false;
+      const edge = document.dir === "rtl" ? "right" : "left";
+      return Math.abs(title[edge] - link[edge]) < 1;
+    }),
+    "Links must line up with the step detail",
+  );
+}
+
+async function checkSources(page: Page, step: Locator, language: "en" | "ar") {
+  await alignedLinks(step);
+  const request = { application: shownId(page), link: forms.pageUrl("account") };
+  assert.equal(await page.evaluate((ask) => window.applycalm.openSearchLink(ask), request), false);
+  await page.screenshot({ path: join(shots, `sources-${language}.png`) });
+}
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, opening a search result keeps the form in its own tab`,
+    LIMIT,
+    async () => {
+      const search = { calls: [], finds: [[LINK, FORM], [LINK]], says: FORM };
+      const app = await appWith(`sources-${language}`, language, [search, READS]);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, WORDS[language]);
+        await siteCard(page, say, FORM);
+        const tabs = page.getByRole("list", { name: say("browser.tabs") });
+        const original = page
+          .context()
+          .browser()
+          ?.contexts()
+          .flatMap((ctx) => ctx.pages())
+          .find((p) => p.url() === FORM);
+        assert.ok(original);
+        const field = original.locator("#first_name");
+        await field.fill("Example");
+        const worked = say("feed.worked", { duration: "" }).trim();
+        const line = page.getByRole("button").filter({ hasText: worked }).first();
+        if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
+        const step = page.locator("[data-part=step]").filter({ hasText: say("feed.foundJob") });
+        await shown(step);
+        const toggle = step.getByRole("button").first();
+        assert.equal(
+          await toggle.count(),
+          1,
+          "The found step should open even when its address fits",
+        );
+        await toggle.press("Enter");
+        const links = step.getByRole("link");
+        await shown(links.first());
+        assert.deepEqual(await links.allTextContents(), [LINK, FORM]);
+        await checkSources(page, step, language);
+        assert.equal(await tabs.getByRole("listitem").count(), 1);
+        await links.first().press("Enter");
+        const second = tabs.getByRole("listitem").nth(1);
+        await shown(second.getByText("Careers at Orchard Lane"), { timeout: STEP_MS });
+        assert.equal(await second.getByRole("button").first().getAttribute("aria-current"), "true");
+        await page.screenshot({ path: join(shots, `source-tab-${language}.png`) });
+        await second.getByRole("button", { name: say("browser.closeTab") }).click();
+        await shown(second, { state: "hidden" });
+        assert.equal(original.url(), FORM);
+        assert.equal(await field.inputValue(), "Example");
+        assert.equal(
+          forms.requests.some((request) => request.submit),
+          false,
+        );
+        await toggle.press("Space");
+        assert.equal(await links.count(), 0);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `in ${language}, a company and role run a search, and the page it found is read as a link is`,
     LIMIT,
@@ -83,10 +199,12 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(lines.length, 1);
         assert.ok(lines[0]?.includes(WORDS[language]));
         assert.deepEqual((await steps(page))[0], [`foundJob ${shownLink}`]);
+        // The job's first turn is told the app's language, which the agent writes to the person in.
         const told = toldData(userData);
+        const first = { link: LINK, messages: [WORDS[language]], newMessages: [] };
         assert.deepEqual(told, [
           JSON.stringify({ words: WORDS[language] }),
-          JSON.stringify({ link: LINK, messages: [WORDS[language]], newMessages: [] }),
+          JSON.stringify({ ...first, appLanguage: language }),
         ]);
         // The search's line opens on its one step. A line the page drew while its run was live is
         // open already, and a click would fold it.
@@ -131,7 +249,7 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(toldData(userData), [
           search,
           search,
-          JSON.stringify({ link: LINK, messages, newMessages: [LATER] }),
+          JSON.stringify({ link: LINK, messages, newMessages: [LATER], appLanguage: language }),
         ]);
         assert.deepEqual(await personLines(page).then((lines) => lines.length), 2);
       } finally {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
-import type { CodexSignInLinkResult, CodexSignInResult } from "../../../shared/settings-info.ts";
+import type { CodexAccount } from "../../../shared/settings.ts";
+import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
@@ -8,6 +9,7 @@ import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
+import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
 import { readCodex, useAccountActions, useAccountViews } from "./use-codex-accounts.ts";
 
@@ -73,38 +75,69 @@ const INSTALL_NOTICES: Record<ProviderInstallResult["kind"], ProviderNotice> = {
   failed: "installFailed",
 };
 
-async function install(id: ProviderId, notify: Notify): Promise<void> {
-  notify(id, "installingHint");
+// The window owns the installs. Settings can close and reopen before a script gets its turn.
+const pendingInstalls = new Map<ProviderId, Promise<ProviderNotice>>();
+
+async function install(id: ProviderId): Promise<ProviderNotice> {
   try {
     const result = await window.applycalm.installProvider(id);
-    notify(id, INSTALL_NOTICES[result.kind]);
+    return INSTALL_NOTICES[result.kind];
   } catch {
-    notify(id, "installFailed");
+    return "installFailed";
   }
+}
+
+function visibleNotices(
+  notices: Partial<Record<string, ProviderNotice>>,
+  installing: ReadonlySet<ProviderId>,
+) {
+  const visible = { ...notices };
+  for (const id of installing) visible[id] = "installingHint";
+  return visible;
 }
 
 /** Install, through the vendor's own script, its Cancel, and the vendor's guide. */
 function useInstall(checks: Checks, notify: Notify) {
-  const [installing, setInstalling] = useState<ReadonlySet<ProviderId>>(new Set());
+  const [runs, setRuns] = useState(() => new Map(pendingInstalls));
+  const [handled] = useState(() => new WeakSet<Promise<ProviderNotice>>());
   const { checkProviders, checkCodex } = checks;
-  const onInstall = useCallback(
-    (id: ProviderId) => {
-      setInstalling((current) => new Set([...current, id]));
-      void install(id, notify).finally(() => {
-        setInstalling((current) => new Set([...current].filter((other) => other !== id)));
+  useEffect(() => {
+    let listening = true;
+    for (const [id, answer] of runs) {
+      const finish = async () => {
+        const notice = await answer;
+        // Two renders can observe the same reply before React removes its row from runs.
+        if (!listening || handled.has(answer)) return;
+        handled.add(answer);
+        notify(id, notice);
+        setRuns((current) => {
+          const next = new Map(current);
+          next.delete(id);
+          return next;
+        });
         checkProviders();
         if (id === "codex") checkCodex();
-      });
-    },
-    [checkProviders, checkCodex, notify],
-  );
+      };
+      void finish();
+    }
+    return () => {
+      listening = false;
+    };
+  }, [runs, handled, checkProviders, checkCodex, notify]);
+  const onInstall = useCallback((id: ProviderId) => {
+    if (pendingInstalls.has(id)) return;
+    const answer = install(id);
+    pendingInstalls.set(id, answer);
+    void answer.finally(() => pendingInstalls.delete(id));
+    setRuns((current) => new Map(current).set(id, answer));
+  }, []);
   // The install's own answer says it was cancelled, and ends its Installing.
   const onCancelInstall = useCallback(
     (id: ProviderId) => void window.applycalm.cancelProviderInstall(id),
     [],
   );
   const onGuide = useCallback((id: ProviderId) => void window.applycalm.openProviderGuide(id), []);
-  return { installing, onInstall, onCancelInstall, onGuide };
+  return { installing: new Set(runs.keys()), onInstall, onCancelInstall, onGuide };
 }
 
 const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
@@ -117,82 +150,121 @@ const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
 /** Shows a Codex check on its row: the person's own Codex, or an account's. */
 type ShowCodex = (account: string | null, view: CodexView) => void;
 
-async function signIn(account: string | null, show: ShowCodex, notify: Notify): Promise<void> {
-  const key = account ?? "codex";
-  notify(key, "signingInHint");
-  try {
-    const result = await window.applycalm.signInCodex(account);
-    if (result.kind === "signedIn" || result.kind === "homeChanged") show(account, result.overview);
-    notify(key, SIGN_IN_NOTICES[result.kind]);
-  } catch {
-    notify(key, "signInFailed");
-  }
+interface SignInAnswer {
+  readonly view?: CodexView;
+  readonly notice: ProviderNotice;
 }
 
-// A sign-in that ended has no page left. Its own end says how it ended.
-const LINK_NOTICES: Record<Exclude<CodexSignInLinkResult, "ended">, ProviderNotice> = {
-  opened: "signingInHint",
-  notOpened: "signInPageNotOpened",
-  copied: "signInLinkCopied",
-  notCopied: "signInLinkNotCopied",
-};
+// Closing Settings leaves the sign-in running. No key or browser address belongs here.
+interface PendingSignIn {
+  readonly account: string | null;
+  readonly answer: Promise<SignInAnswer>;
+  readonly progress: ReturnType<typeof signInProgress>;
+}
+let pending: PendingSignIn | undefined;
 
-/** Codex's own sign-in, in the person's browser, in the home of the Codex it signs in to. */
+// Codex can save the key before it replies. A fresh check tells us the billing method,
+// but cannot tell one key from another.
+function interruptedKeyNotice(view: CodexView, outcome: "failed" | "cancelled"): ProviderNotice {
+  if (view === "failed" || view === "loading") return "keyUnconfirmed";
+  if (view.state === "homeChanged") return "signInHomeChanged";
+  if (view.accountKind === "chatgpt") return SIGN_IN_NOTICES[outcome];
+  if (view.accountKind === "apiKey" || view.state === "error") return "keyUnconfirmed";
+  if (view.state !== "ready" && view.state !== "signedOut") return "signInFailed";
+  return SIGN_IN_NOTICES[outcome];
+}
+
+async function signIn(
+  account: string | null,
+  method: "chatgpt" | "apiKey",
+  asked: Promise<CodexSignInResult>,
+): Promise<SignInAnswer> {
+  const result = await asked.catch((): CodexSignInResult => ({ kind: "failed" }));
+  const notice = SIGN_IN_NOTICES[result.kind];
+  if (result.kind === "signedIn" || result.kind === "homeChanged") {
+    return { view: result.overview, notice };
+  }
+  if (method === "apiKey") {
+    const view = await readCodex(account);
+    return { view, notice: interruptedKeyNotice(view, result.kind) };
+  }
+  return result.kind === "failed" ? { view: await readCodex(account), notice } : { notice };
+}
+
+/** Opening the running sign-in's page again, or copying its link. */
+function useSignInLink(active: PendingSignIn | undefined) {
+  const onOpenSignIn = useCallback(
+    () => void active?.progress.request(window.applycalm.openCodexSignIn(), "notOpened"),
+    [active],
+  );
+  const onCopySignInLink = useCallback(
+    () => void active?.progress.request(window.applycalm.copyCodexSignInLink(), "notCopied"),
+    [active],
+  );
+  return { onOpenSignIn, onCopySignInLink };
+}
+
+/** Both sign-in methods share the same Cancel action across accounts. */
 function useSignIn(show: ShowCodex, notify: Notify) {
-  const [signingIn, setSigningIn] = useState<string | undefined>(undefined);
+  const [active, setActive] = useState(() => pending);
+  const signingIn = active === undefined ? undefined : (active.account ?? "codex");
   const [signInPage, setSignInPage] = useState<string | undefined>(undefined);
   // A sign-in main cancelled for a newer one ends after that one starts, and leaves it shown.
   const [turns] = useState(signInTurns);
-  useEffect(
-    () =>
-      window.applycalm.onCodexSignInPage((page) => {
-        const key = page.account ?? "codex";
-        if (key !== turns.running()) return;
-        setSignInPage(key);
-        notify(key, page.opened ? "signingInHint" : "signInPageNotOpened");
-      }),
-    [turns, notify],
+  useEffect(() => {
+    if (active === undefined || signingIn === undefined) return undefined;
+    const turn = turns.begin(signingIn);
+    const stop = active.progress.watch((notice, hasPage) => {
+      setSignInPage(hasPage ? signingIn : undefined);
+      notify(signingIn, notice);
+    });
+    const finish = async () => {
+      const { view, notice } = await active.answer;
+      if (!turn.end()) return;
+      if (view !== undefined) show(active.account, view);
+      active.progress.finish(notice);
+      setActive(undefined);
+    };
+    void finish();
+    return () => {
+      stop();
+      turn.end();
+    };
+  }, [active, signingIn, turns, show, notify]);
+  const begin = useCallback(
+    (account: string | null, method: "chatgpt" | "apiKey", asked: Promise<CodexSignInResult>) => {
+      const progress = signInProgress(account, method);
+      const stop =
+        method === "chatgpt" ? window.applycalm.onCodexSignInPage(progress.page) : undefined;
+      const next = { account, answer: signIn(account, method, asked), progress };
+      pending = next;
+      void next.answer.finally(() => {
+        stop?.();
+        if (pending === next) pending = undefined;
+      });
+      setActive(next);
+      setSignInPage(undefined);
+      notify(account ?? "codex", method === "apiKey" ? "signingInKeyHint" : "signingInHint");
+    },
+    [notify],
   );
   const onSignIn = useCallback(
-    (account: string | null) => {
-      const key = account ?? "codex";
-      const turn = turns.begin(key);
-      setSigningIn(key);
-      setSignInPage(undefined);
-      void signIn(account, show, notify).finally(() => {
-        if (!turn.end()) return;
-        setSigningIn(undefined);
-        setSignInPage(undefined);
-      });
-    },
-    [turns, show, notify],
+    (account: string | null) => begin(account, "chatgpt", window.applycalm.signInCodex(account)),
+    [begin],
   );
-  // Only the person's latest press answers, on the sign-in it was made in.
-  const answer = useCallback(
-    async (asked: Promise<CodexSignInLinkResult>, failed: "notOpened" | "notCopied") => {
-      const heard = turns.press();
-      const result = await asked.catch(() => failed);
-      const key = heard();
-      if (key === undefined) return;
-      if (result === "ended") setSignInPage(undefined);
-      else notify(key, LINK_NOTICES[result]);
-    },
-    [turns, notify],
+  const onSignInKey = useCallback(
+    (account: string | null, apiKey: string) =>
+      begin(account, "apiKey", window.applycalm.signInCodexKey(account, apiKey)),
+    [begin],
   );
-  const onOpenSignIn = useCallback(
-    () => void answer(window.applycalm.openCodexSignIn(), "notOpened"),
-    [answer],
-  );
-  const onCopySignInLink = useCallback(
-    () => void answer(window.applycalm.copyCodexSignInLink(), "notCopied"),
-    [answer],
-  );
+  const links = useSignInLink(active);
   // A cancelled sign-in's page is of no more use, though Codex may take a while to stop.
   const onCancelSignIn = useCallback(() => {
-    setSignInPage(undefined);
+    if (active === undefined || pending !== active) return;
+    active.progress.closePage();
     void window.applycalm.cancelCodexSignIn();
-  }, []);
-  return { signingIn, signInPage, onSignIn, onCancelSignIn, onOpenSignIn, onCopySignInLink };
+  }, [active]);
+  return { signingIn, signInPage, actions: { onSignIn, onSignInKey, onCancelSignIn, ...links } };
 }
 
 async function browse(state: SettingsState): Promise<void> {
@@ -211,6 +283,42 @@ const NO_ACCOUNTS: readonly [] = [];
 /** An empty value takes a saved setting away, so Codex's own default applies. */
 const CODEX_DEFAULTS = { codexPath: "", codexModel: "", codexEffort: "", codexServiceTier: "" };
 
+function useSignInOverview(
+  list: readonly CodexAccount[],
+  checks: Checks,
+  accountViews: ReturnType<typeof useAccountViews>,
+) {
+  const { setCodex, checkCodex } = checks;
+  const { show: showAccount, checkAll } = accountViews;
+  return useCallback<ShowCodex>(
+    (account, view) => {
+      // A named home can also be the person's default, whose path the page never sees.
+      const unconfirmed =
+        view === "failed" || view === "loading" || (view.state === "error" && !view.signedIn);
+      if (account === null) {
+        setCodex(view);
+        if (!list.some((item) => item.home !== undefined)) return;
+        checkAll();
+        if (unconfirmed) checkCodex();
+        return;
+      }
+      showAccount(account, view);
+      const home = list.find((item) => item.id === account)?.home;
+      if (home === undefined) return;
+      checkCodex();
+      // Codex may have saved the key before the check failed. Read each account afresh.
+      if (unconfirmed) {
+        checkAll();
+        return;
+      }
+      for (const item of list) {
+        if (item.id !== account && item.home === home) showAccount(item.id, view);
+      }
+    },
+    [setCodex, checkCodex, showAccount, checkAll, list],
+  );
+}
+
 function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersProps) {
   const { settings } = state;
   const savedPath = settings.codexPath ?? "";
@@ -222,15 +330,10 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   const notify = useCallback<Notify>((key, notice) => {
     setNotices((current) => ({ ...current, [key]: notice }));
   }, []);
-  const { setCodex } = checks;
-  const showAccount = accountViews.show;
-  const show = useCallback<ShowCodex>(
-    (account, view) => (account === null ? setCodex(view) : showAccount(account, view)),
-    [setCodex, showAccount],
-  );
+  const show = useSignInOverview(list, checks, accountViews);
   const installs = useInstall(checks, notify);
   const signIns = useSignIn(show, notify);
-  const accountActions = useAccountActions(state, signIns.onSignIn);
+  const accountActions = useAccountActions(state, signIns.actions.onSignIn);
   return (
     <ProvidersSection
       read={checks.read}
@@ -246,7 +349,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
       signingIn={signIns.signingIn}
       signInPage={signIns.signInPage}
       installing={installs.installing}
-      notices={notices}
+      notices={visibleNotices(notices, installs.installing)}
       actions={{
         onRefresh: () => {
           checks.checkProviders();
@@ -256,10 +359,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
         onInstall: installs.onInstall,
         onCancelInstall: installs.onCancelInstall,
         onGuide: installs.onGuide,
-        onSignIn: signIns.onSignIn,
-        onCancelSignIn: signIns.onCancelSignIn,
-        onOpenSignIn: signIns.onOpenSignIn,
-        onCopySignInLink: signIns.onCopySignInLink,
+        ...signIns.actions,
         onPickModel: (model) => state.choose({ codexModel: model }),
         onPickEffort: (codexEffort) => state.choose({ codexEffort }),
         onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),

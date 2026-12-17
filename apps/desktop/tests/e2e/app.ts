@@ -323,6 +323,7 @@ export const providerRootOf = (userData: string): string => join(userData, "prov
 /** Where the test build fails on cue (test-run.ts). */
 export interface Cues {
   readonly APPLYCALM_FAIL?: "start" | "moves";
+  readonly CODEX_HOME?: string;
 }
 
 function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {

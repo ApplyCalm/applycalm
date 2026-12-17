@@ -14,12 +14,45 @@ export const PICTURE_NAME_MAX = 255;
 // that small, and are ApplyCalm's own.
 export const PICTURES_BYTES_MAX = 20 * 1024 * 1024;
 export const PICTURES_MAX = 20;
+// Later turns read every document again. One file can use the application's entire allowance.
+export const DOCUMENT_TEXT_MAX = 20_000;
 
 const starts = (bytes: Uint8Array, head: readonly number[], at = 0) =>
   head.every((byte, index) => bytes[at + index] === byte);
 const GIF = [0x47, 0x49, 0x46, 0x38];
 const RIFF = [0x52, 0x49, 0x46, 0x46];
 const WEBP = [0x57, 0x45, 0x42, 0x50];
+
+const has = (bytes: Uint8Array, marker: readonly number[]) => {
+  const first = marker[0];
+  if (first === undefined) return false;
+  for (let at = bytes.indexOf(first); at >= 0; at = bytes.indexOf(first, at + 1)) {
+    if (starts(bytes, marker, at)) return true;
+  }
+  return false;
+};
+
+const WORD_BODY = [...new TextEncoder().encode("word/document.xml")];
+const WORD_FOLDER = [...new TextEncoder().encode("word/")];
+const RELATIONSHIPS = [...new TextEncoder().encode("_rels/.rels")];
+const CONTENT_TYPES = [...new TextEncoder().encode("[Content_Types].xml")];
+// An encrypted Office package has a UTF-16 stream name in a compound file.
+const ENCRYPTED = [...new TextEncoder().encode("EncryptedPackage")].flatMap((byte) => [byte, 0]);
+const PDF_OBJECT = [...new TextEncoder().encode("obj")];
+
+// PDF.js can recover objects even when the file has lost its final marker. A bare header
+// has no objects to recover.
+export function documentKind(bytes: Uint8Array): "pdf" | "docx" | "locked" | null {
+  if (starts(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]) && has(bytes, PDF_OBJECT)) return "pdf";
+  if (starts(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) && has(bytes, ENCRYPTED))
+    return "locked";
+  if (!starts(bytes, [0x50, 0x4b, 0x03, 0x04])) return null;
+  if (has(bytes, WORD_BODY)) return "docx";
+  // Mammoth follows the package relationship when Word chose another document part.
+  if (has(bytes, WORD_FOLDER) && has(bytes, RELATIONSHIPS) && has(bytes, CONTENT_TYPES))
+    return "docx";
+  return null;
+}
 
 /** The kind of picture `bytes` start as, or null for anything else. Only its first bytes are read. */
 export function pictureKind(bytes: Uint8Array): PictureKind | null {

@@ -40,6 +40,13 @@ async function bundleMain(): Promise<boolean> {
       target: "node",
       format: "esm",
     }),
+    Bun.build({
+      entrypoints: [src("main/document-read.ts")],
+      outdir: out,
+      naming: "document-read.js",
+      target: "node",
+      format: "esm",
+    }),
     // A sandboxed preload cannot import, so it is one CommonJS file.
     Bun.build({
       entrypoints: [src("preload/preload.ts")],

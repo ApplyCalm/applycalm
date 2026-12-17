@@ -130,6 +130,15 @@ body {
   mask: url("../../../assets/brand/applycalm-mark-mono.svg") center / contain no-repeat;
 }
 
+/* T3 Code's sidebar fades only as far as the rows extend beyond an edge. Keep keyboard focus clear. */
+.working-list[data-scrollable]:not(:focus-visible, :has(:focus-visible)) {
+  --fade: calc(3 * var(--spacing));
+  mask-image:
+    linear-gradient(transparent, currentColor min(var(--fade), var(--above))),
+    linear-gradient(to top, transparent, currentColor min(var(--fade), var(--below)));
+  mask-composite: intersect;
+}
+
 :lang(ar) {
   letter-spacing: 0;
   line-height: 1.6;

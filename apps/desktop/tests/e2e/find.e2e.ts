@@ -8,9 +8,19 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront } from "./app.ts";
-import { boxOf, counted, countOf, fieldOf, findFacts, openFind, roomOf } from "./find-steps.ts";
+import {
+  addToFeed,
+  boxOf,
+  counted,
+  countOf,
+  drawn,
+  fieldOf,
+  findFacts,
+  openFind,
+  roomOf,
+} from "./find-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -310,5 +320,80 @@ void test("another application's feed opens with no find bar", LIMIT, async () =
     await app.close();
   }
 });
+
+/** If nothing matches on screen, Find reveals the first result from the current position. */
+async function findOffscreen(page: Page, field: Locator, address: Locator): Promise<void> {
+  await field.clear();
+  await addToFeed(page, `<p>${"Kestrel Maps ".repeat(100)}</p>`, "start");
+  await drawn(page);
+  await address.evaluate((box) => {
+    const feed = box.closest("[data-part=feed]");
+    if (!feed) throw new Error("No feed around the address");
+    box.scrollTop = 0;
+    feed.scrollTop += box.getBoundingClientRect().bottom - feed.getBoundingClientRect().bottom + 24;
+  });
+  await drawn(page);
+  const later = await page.locator("#current").evaluate((line) => {
+    const feed = line.closest("[data-part=feed]");
+    return feed && line.getBoundingClientRect().top >= feed.getBoundingClientRect().bottom;
+  });
+  assert.ok(later);
+  await field.fill("team=marsh");
+  await counted(page, 2);
+  assert.equal((await findFacts(page)).count, "1/2");
+  assert.ok((await findFacts(page)).inView);
+  assert.ok(await address.evaluate((box) => box.scrollTop > 0));
+}
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, Find passes an address match hidden by its box and one behind the bar`,
+    LIMIT,
+    async () => {
+      const app = await startApp(freshFolder(`find-covered-${language}`), {
+        language,
+        appearance: language === "en" ? "light" : "dark",
+      });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await openScreen(page, "workspace/kestrel");
+        const address = page.getByRole("region", { name: say("site.address") });
+        await shown(address);
+        await openFind(page, say);
+        await addToFeed(page, '<p id="current">team=marsh</p>');
+        await addToFeed(page, `<p>${"Kestrel Maps ".repeat(100)}</p>`);
+        const covered = await address.evaluate((box) => {
+          const feed = box.closest("[data-part=feed]");
+          const bar = document.querySelector("[data-part=find]")?.getBoundingClientRect();
+          if (!feed || !bar) throw new Error("No Find bar over the feed");
+          const text = document.createTextNode(
+            `https://apply.workable.com/marsh?id=${"7".repeat(1500)}&team=marsh`,
+          );
+          box.replaceChildren(text);
+          box.scrollTop = box.scrollHeight;
+          const hit = new Range();
+          hit.setStart(text, text.data.lastIndexOf("marsh"));
+          hit.setEnd(text, text.length);
+          const rect = hit.getBoundingClientRect();
+          feed.scrollTop += rect.top + rect.height / 2 - (bar.top + bar.height / 2);
+          const placed = hit.getBoundingClientRect();
+          return placed.top >= bar.top && placed.bottom <= bar.bottom;
+        });
+        assert.ok(covered);
+        await drawn(page);
+        await fieldOf(page, say).fill("marsh");
+        await counted(page, 3);
+        assert.deepEqual((await findFacts(page)).inHandIn, ["current"]);
+        await page.screenshot({ path: join(shots, `covered-${language}.png`) });
+        await page.keyboard.press("Shift+Enter");
+        await counted(page, 3, 2);
+        assert.ok((await findFacts(page)).inView);
+        await findOffscreen(page, fieldOf(page, say), address);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

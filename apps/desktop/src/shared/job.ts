@@ -15,6 +15,15 @@ export const SentLinkSchema = Schema.String.check(
 /** An application, by the id the Applications page knows it by. */
 export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
+// Each UTF-16 unit of a listed address can expand to three percent-encoded UTF-8 bytes.
+const ResultAddress = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(SENT_MAX * 9));
+
+export const SearchLinkSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  link: ResultAddress,
+});
+export type SearchLink = typeof SearchLinkSchema.Type;
+
 /** The person's answer on the site card, about the host the card showed. */
 export const SiteAnswerSchema = Schema.Struct({
   application: ApplicationIdSchema,
@@ -152,6 +161,7 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("step"),
     step: Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage"]),
     detail: Schema.optionalKey(Schema.String),
+    links: Schema.optionalKey(Schema.Array(ResultAddress)),
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String, ...at }),
@@ -248,6 +258,7 @@ export const FeedEventSchema = Schema.Union([
       "serverName",
       "homeChanged",
       "modelNotListed",
+      "picturesUnsupported",
       "stopped",
       "codexError",
       "byPerson",
@@ -384,6 +395,12 @@ export const JobViewSchema = Schema.Struct({
       text: Schema.String,
       sentAt: Schema.String,
       pictures: Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String })),
+      otherFiles: Schema.optionalKey(
+        Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String })),
+      ),
+      documents: Schema.optionalKey(
+        Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String, size: Schema.Int })),
+      ),
     }),
   ),
   /** Whether a message may hold a picture now: the job, its route and its site are ready. */

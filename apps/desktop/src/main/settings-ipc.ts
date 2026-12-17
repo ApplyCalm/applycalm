@@ -1,7 +1,7 @@
 // IPC handlers for Settings live sections: providers, Codex setup, confirmed sites, export and
 // diagnostics.
 import { app, type BrowserWindow, clipboard, dialog, shell } from "electron";
-import { Schema } from "effect";
+import { type Redacted, Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -9,6 +9,7 @@ import { PROVIDER_IDS, ProviderIdSchema } from "../shared/providers.ts";
 import { type CodexAccountRef, CodexAccountRefSchema, type Settings } from "../shared/settings.ts";
 import {
   type CodexBinaryChoice,
+  CodexKeySignInSchema,
   type CodexSignInLinkResult,
   type CodexSignInPage,
   type CodexStatus,
@@ -93,34 +94,43 @@ function serveCodexSignIn(
   const { signIns } = services;
   window.once("closed", signIns.cancel);
   handle(window, CHANNELS.cancelCodexSignIn, Schema.Undefined, signIns.cancel);
-  // A home that changed since it was added gets no sign-in, and cancels no other account's.
-  handle(window, CHANNELS.signInCodex, CodexAccountRefSchema, (account) =>
-    checkedSignIn({
-      env: () => envOf(services, account),
-      changed: () => homeChangedOverview(codexConfig(services)),
-      signIn: (env) =>
-        signIns.run(account, (signal, offer) =>
-          runCodexSignIn({
+  const tell = (page: CodexSignInPage) => {
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.codexSignInPage, page);
+  };
+  const start = (account: CodexAccountRef, apiKey?: Redacted.Redacted) =>
+    signIns.run(account, (signal, offer) =>
+      checkedSignIn({
+        method: apiKey === undefined ? "chatgpt" : "apiKey",
+        env: () => envOf(services, account),
+        changed: () => homeChangedOverview(codexConfig(services)),
+        clearPage: () => {
+          offer(undefined);
+          if (apiKey === undefined && !signal.aborted) tell({ account, opened: null });
+        },
+        signIn: (env) => {
+          const openBrowser = (link: string) =>
+            openSignInPage(link, {
+              signal,
+              offer,
+              open: opened,
+              tell: (wasOpened) => tell({ account, opened: wasOpened }),
+            });
+          return runCodexSignIn({
             binaryPath: codexConfig(services).binaryPath,
             env,
             runsDir: services.runsDir,
-            // A page that did not open leaves the sign-in waiting, for the person to copy its link.
-            openBrowser: (link) =>
-              openSignInPage(link, {
-                signal,
-                offer,
-                open: opened,
-                tell: (wasOpened) => {
-                  const page: CodexSignInPage = { account, opened: wasOpened };
-                  if (!window.isDestroyed())
-                    window.webContents.send(CHANNELS.codexSignInPage, page);
-                },
-              }),
+            login:
+              apiKey === undefined ? { kind: "chatgpt", openBrowser } : { kind: "apiKey", apiKey },
             signal,
-          }),
-        ),
-      overview: () => overview(account),
-    }),
+          });
+        },
+        overview: () => overview(account),
+      }),
+    );
+
+  handle(window, CHANNELS.signInCodex, CodexAccountRefSchema, (account) => start(account));
+  handle(window, CHANNELS.signInCodexKey, CodexKeySignInSchema, ({ account, apiKey }) =>
+    start(account, apiKey),
   );
 }
 

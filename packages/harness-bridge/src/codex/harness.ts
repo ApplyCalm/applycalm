@@ -26,13 +26,14 @@ export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvide
   ChosenTraits & { readonly model?: string | undefined };
 
 /** The model the person's Codex runs, from a probe that starts no thread. */
-const modelFor = (codex: CodexSetup, cwd: string) =>
+const modelFor = (codex: CodexSetup, cwd: string, withPictures = false) =>
   Effect.scoped(
     Effect.gen(function* () {
       yield* codexInstalled(codex.program, codex.env);
       const args = probeLaunchArguments();
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
-      return yield* probeCodex(yield* makeCodexClient(transport, lockedAnswer), cwd, codex.model);
+      const client = yield* makeCodexClient(transport, lockedAnswer);
+      return yield* probeCodex(client, cwd, codex.model, withPictures && codex.ownSetup === true);
     }),
   );
 
@@ -53,7 +54,7 @@ const startFor = (run: LockedCodex, chosen: ChosenTraits) =>
 const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const model = yield* modelFor(codex, turn.cwd);
+      const model = yield* modelFor(codex, turn.cwd, (turn.pictures?.length ?? 0) > 0);
       const { effort, serviceTier, ...setup } = codex;
       const started = yield* startFor({ ...setup, ...turn, model }, { effort, serviceTier });
       return yield* runTurn(started.client, turnParamsFor(started, turn), turn.said);

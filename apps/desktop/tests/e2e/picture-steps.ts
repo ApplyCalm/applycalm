@@ -1,8 +1,10 @@
 // What the end-to-end tests of the message box's pictures share: a made-up picture the page
 // draws, and the person's ways to attach one. No test presses the paperclip, which opens the
 // system's file chooser, and none touches the clipboard of the person at this machine.
+import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { shown, shownWhen, STEP_MS } from "./app.ts";
+import { axeFindings } from "./measure.ts";
 import type { Say } from "./messages.ts";
 
 export interface Sent {
@@ -21,6 +23,8 @@ export const drawnPng = (page: Page, words: string): Promise<number[]> =>
     context.fillRect(0, 0, 640, 400);
     context.fillStyle = "black";
     context.font = "24px sans-serif";
+    // These English form labels start at x=32 even when the app around them is in Arabic.
+    context.direction = "ltr";
     context.fillText(text, 32, 56);
     context.strokeStyle = "gray";
     for (const row of [0, 1, 2]) context.strokeRect(32, 96 + row * 88, 576, 56);
@@ -131,6 +135,30 @@ export const atOnce = (page: Page, does: AtOnce): Promise<void> =>
     if (enter === true)
       field?.dispatchEvent(new KeyboardEvent("keydown", { ...once, key: "Enter" }));
   }, does);
+
+// Remove sits over Preview, so even the corners of a 24 px square must belong to Remove.
+export async function checkRemove(page: Page, say: Say, name: string) {
+  const remove = page.getByRole("button", {
+    name: say("composer.removePicture", { name }),
+  });
+  const target = await remove.evaluate((button) => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    const inside = (dx: number, dy: number) =>
+      button.contains(document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy));
+    return {
+      width,
+      height,
+      corners: [-11.5, 11.5].every((dx) => inside(dx, -11.5) && inside(dx, 11.5)),
+    };
+  });
+  const { findings } = await axeFindings(page);
+  const sizes = findings.filter((rule) => rule.id.startsWith("target-size"));
+  assert.ok(
+    target.width >= 24 && target.height >= 24 && target.corners,
+    JSON.stringify({ target, sizes }),
+  );
+  assert.deepEqual(sizes, []);
+}
 
 /** The names of the pictures the box holds, in their order. */
 export const held = (page: Page, say: Say): Promise<string[]> =>

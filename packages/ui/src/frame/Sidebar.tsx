@@ -1,9 +1,22 @@
 import { SquarePen } from "lucide-react";
-import { type DOMAttributes, type DragEvent, type ReactNode, useId } from "react";
+import {
+  type DOMAttributes,
+  type DragEvent,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
-import { ITEM, type Navigation, NavigationList } from "./NavigationList.tsx";
+import { ITEM, type Navigation, NavigationList, NO_LINE_BY_OPEN_ROW } from "./NavigationList.tsx";
+import {
+  SidebarSearchField,
+  SearchResults,
+  type SidebarSearch,
+  searching,
+} from "./SidebarSearch.tsx";
 
 /** One application in progress, as the sidebar lists it under Working on. */
 interface WorkingRow {
@@ -38,7 +51,7 @@ interface SidebarProps {
     /** Said in place of the rows when nothing is in progress. */
     readonly empty: string;
     readonly rows: readonly WorkingRow[];
-    /** The application open in the Workspace. */
+    /** The application open in the Workspace or beside the Applications list. */
     readonly openId: string | undefined;
     readonly drop?: RowDrop | undefined;
     readonly menu?: (
@@ -54,15 +67,13 @@ interface SidebarProps {
     readonly hint: string;
     readonly onOpen: () => void;
   };
+  /** The search over every application, at the top. A preview page draws none. */
+  readonly search?: SidebarSearch | undefined;
   /** The person's menu, at the foot of the sidebar. */
   readonly person: ReactNode;
   /** Called when the person picks an item, so the sidebar shown over the panes can hide. */
   readonly onPick?: (() => void) | undefined;
 }
-
-// A row's hairline is its bottom border: clear it on the open row and on the row above it.
-const NO_LINE_BY_OPEN_ROW =
-  "[&:has(>[aria-current=page])]:border-transparent [&:has(+li>[aria-current=page])]:border-transparent";
 
 function Row({ row }: { readonly row: WorkingRow }) {
   return (
@@ -94,8 +105,51 @@ function rowDrop(drop: RowDrop | undefined, id: string, onPick: (() => void) | u
 
 type WorkingOnProps = Pick<SidebarProps, "workingOn" | "newApplication" | "onPick">;
 
+function measureEdges(list: HTMLUListElement) {
+  const room = list.scrollHeight - list.clientHeight;
+  const above = Math.max(0, Math.min(list.scrollTop, room));
+  list.toggleAttribute("data-scrollable", room > 0);
+  list.style.setProperty("--above", `${above}px`);
+  list.style.setProperty("--below", `${room - above}px`);
+}
+
+function rowMenu(
+  menu: WorkingOnProps["workingOn"]["menu"],
+  id: string,
+  picked: WorkingOnProps["onPick"],
+): Pick<DOMAttributes<HTMLAnchorElement>, "onContextMenu" | "onKeyDown"> {
+  if (!menu) return {};
+  return {
+    onContextMenu(event) {
+      event.preventDefault();
+      menu(id, event.currentTarget, picked);
+    },
+    onKeyDown(event) {
+      if (!(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) return;
+      event.preventDefault();
+      menu(id, event.currentTarget, picked);
+    },
+  };
+}
+
+function useMeasuredList(rowCount: number) {
+  const list = useRef<HTMLUListElement>(null);
+  // The rows have a fixed height. Adding one can change the scroll range without resizing the list.
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (element === null) return undefined;
+    measureEdges(element);
+    if (rowCount === 0) return undefined;
+    const observer = new ResizeObserver(() => measureEdges(element));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [rowCount]);
+  return list;
+}
+
 function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   const labelId = useId();
+  const list = useMeasuredList(workingOn.rows.length);
   return (
     <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
       {/* The button stands beside the heading, so the list's name is the heading's words alone. */}
@@ -120,27 +174,18 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
         <p className="px-2 py-1 text-small text-ink-muted">{workingOn.empty}</p>
       ) : null}
       {/* No scrollbar, as T3 Code's sidebar has none, so the rows keep the heading's width. */}
-      <ul className="flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none]">
+      <ul
+        ref={list}
+        onScroll={(event) => measureEdges(event.currentTarget)}
+        className="working-list flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none]"
+      >
         {workingOn.rows.map((row) => (
           // The open row's ring is its edge, so no hairline runs above or under it.
           <li key={row.id} className={`py-0.5 ${NO_LINE_BY_OPEN_ROW}`}>
             <a
               href={row.href}
               aria-haspopup={workingOn.menu ? "dialog" : undefined}
-              onContextMenu={(event) => {
-                if (!workingOn.menu) return;
-                event.preventDefault();
-                workingOn.menu(row.id, event.currentTarget, onPick);
-              }}
-              onKeyDown={(event) => {
-                if (
-                  !workingOn.menu ||
-                  !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
-                )
-                  return;
-                event.preventDefault();
-                workingOn.menu(row.id, event.currentTarget, onPick);
-              }}
+              {...rowMenu(workingOn.menu, row.id, onPick)}
               onClick={onPick}
               aria-current={row.id === workingOn.openId ? "page" : undefined}
               data-over={workingOn.drop?.over === row.id ? "" : undefined}
@@ -156,9 +201,12 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   );
 }
 
-/** The frame's sidebar: the product's name, the destinations, Working on, the person's menu. */
+/**
+ * The frame's sidebar: the product's name, the search, the destinations, Working on or what the
+ * search found, and the person's menu.
+ */
 export function Sidebar(props: SidebarProps) {
-  const { product, navigation, workingOn, newApplication, person, onPick } = props;
+  const { product, navigation, workingOn, newApplication, search, person, onPick } = props;
   return (
     <div
       data-part="sidebar"
@@ -169,8 +217,13 @@ export function Sidebar(props: SidebarProps) {
         <span className="min-w-0 flex-1 text-heading font-medium">{product}</span>
         <HideSidebarButton />
       </div>
+      {search === undefined ? null : <SidebarSearchField search={search} />}
       <NavigationList navigation={navigation} onPick={onPick} />
-      <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+      {searching(search) ? (
+        <SearchResults search={search} openId={workingOn.openId} onPick={onPick} />
+      ) : (
+        <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+      )}
       <div className="border-t border-line p-2">{person}</div>
     </div>
   );

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codexSignIns, openSignInPage } from "../../src/main/codex-sign-ins.ts";
+import { checkedSignIn, homeChangedOverview } from "../../src/main/codex-settings.ts";
 
 // Made-up account ids (AGENTS.md, rule 8).
 const WORK = "codex-11111111-1111-4111-8111-111111111111";
@@ -157,6 +158,32 @@ void test("a quit with no sign-in running ends at once, and starts none after", 
 // Made-up sign-in links: Settings copies the link of the sign-in running now, or opens it again.
 const LINK = "https://auth.example.test/sign-in?state=made-up-1";
 const OTHER_LINK = "https://auth.example.test/sign-in?state=made-up-2";
+
+void test("the sign-in link expires before the account check starts", async () => {
+  const signIns = codexSignIns();
+  const changed = homeChangedOverview({
+    binaryPath: null,
+    configuredPath: null,
+    selectedModel: null,
+  });
+  await signIns.run(WORK, (_signal, offer) =>
+    checkedSignIn({
+      method: "chatgpt",
+      env: () => Promise.resolve({}),
+      changed: () => changed,
+      signIn: () => {
+        offer(LINK);
+        assert.equal(signIns.link(), LINK);
+        return Promise.resolve("signedIn");
+      },
+      clearPage: () => offer(undefined),
+      overview: () => {
+        assert.equal(signIns.link(), undefined);
+        return Promise.resolve(changed);
+      },
+    }),
+  );
+});
 
 void test("the sign-in running now keeps the link Codex gave it, until it ends", async () => {
   const signIns = codexSignIns();

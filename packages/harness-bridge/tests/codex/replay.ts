@@ -77,18 +77,20 @@ export const replaySession = (session: readonly Line[]) =>
   });
 
 /**
- * Runs `body` with a client on the recorded session `name`, answering Codex's requests with
+ * Runs `body` with a client on a named recording or supplied exchange, answering Codex's requests with
  * `answer`, and checks the client sent every message the recording holds.
  */
 export const onSession = <A, E>(
-  name: string,
+  session: string | readonly Line[],
   body: (client: CodexClient) => Effect.Effect<A, E, Scope.Scope>,
   answer?: Answerer,
 ) =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const replay = yield* replaySession(readSession(name));
+        const replay = yield* replaySession(
+          typeof session === "string" ? readSession(session) : session,
+        );
         const client = yield* makeCodexClient(replay.transport, answer);
         const result = yield* body(client);
         yield* replay.finished;

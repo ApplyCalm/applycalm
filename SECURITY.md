@@ -15,6 +15,6 @@ Include the steps that reproduce it, what you expected and what happened. You ge
 - Personal data typed into, or sent to, a site the user did not confirm, or sent anywhere other than the AI provider the user chose.
 - File access outside the application's folder.
 - A harness that keeps its own shell, file or network tools while ApplyCalm's lockdown is on ([ARCHITECTURE §3.3](./docs/ARCHITECTURE.md)).
-- Any handling of AI credentials. ApplyCalm should never see them, except the token from OpenAI's Sign in with ChatGPT that it keeps for Codex, which must stay on the user's machine and go only to Codex.
+- Any handling of AI credentials outside the two Codex sign-in methods in [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md). Report it if ApplyCalm sends a ChatGPT token or OpenAI API key anywhere except to Codex, or keeps a separate copy of the key.
 
 A problem in an AI harness, such as Codex or Claude Code, goes to its vendor. Tell us too when it weakens ApplyCalm's lockdown.

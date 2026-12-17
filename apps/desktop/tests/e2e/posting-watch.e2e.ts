@@ -18,7 +18,15 @@ import {
   shownAt,
 } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
-import { endings, firstTurnCalls, runsShown, send, shownId, siteCard } from "./job-steps.ts";
+import {
+  endings,
+  firstTurnCalls,
+  runsShown,
+  send,
+  stopNote,
+  shownId,
+  siteCard,
+} from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -146,7 +154,7 @@ void test(
       await untilSettled(page);
       await shown(stop, { state: "detached", timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: postingClosed"]);
-      assert.equal(await page.getByText(say("run.ended.byPerson")).count(), 0);
+      assert.equal(await stopNote(page, say).count(), 0);
     } finally {
       await app.close();
     }

@@ -12,6 +12,7 @@
     "@applycalm/ui": "workspace:*",
     "@base-ui/react": "1.9.0",
     "effect": "4.1.7",
+    "heic-to": "1.6.7",
     "i18next": "27.2.10",
     "lucide-react": "1.85.0",
     "react": "19.3.1",

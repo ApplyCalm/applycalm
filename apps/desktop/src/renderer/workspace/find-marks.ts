@@ -2,6 +2,7 @@
 // from T3 Code's threadFindHighlights.ts, threadFindPosition.ts and useThreadFindNavigation.ts
 // (apps/web/src/components/chat). The feed here is one list, all of it in the page, so nothing
 // is asked of a server and no row is waited for.
+import { positionInside, rectOf, revealInside } from "./find-scroll.ts";
 import { occurrencesOf, type Piece, placeIn, shownOf, stepIndex } from "./thread-find.ts";
 
 /** The names of the two marks, which styles.css paints. */
@@ -176,18 +177,6 @@ interface Finding {
   owed: Element | undefined;
 }
 
-/** Where a mark's words lie now, or nothing when the page has changed under it. */
-function rectOf(mark: StaticRange | undefined): DOMRect | undefined {
-  if (mark === undefined) return undefined;
-  const { startContainer: from, endContainer: to } = mark;
-  if (!(from instanceof Text) || !(to instanceof Text)) return undefined;
-  if (mark.startOffset > from.length || mark.endOffset > to.length) return undefined;
-  const range = new Range();
-  range.setStart(from, mark.startOffset);
-  range.setEnd(to, mark.endOffset);
-  return range.getBoundingClientRect();
-}
-
 /** The cut message that hides a mark's words: its box ends above them (T3 Code's `foldsHiding`). */
 function foldOver(mark: StaticRange, rect: DOMRect): Element | undefined {
   const fold = mark.startContainer.parentElement?.closest(`[${FIND_FOLD}]`);
@@ -195,16 +184,14 @@ function foldOver(mark: StaticRange, rect: DOMRect): Element | undefined {
   return rect.bottom > fold.getBoundingClientRect().bottom ? fold : undefined;
 }
 
-/**
- * Where a match is for the eye: at its words, or at the foot of the cut message that hides them.
- * The page lays hidden words out under the cut, over the entries after it.
- */
-function seenAt(mark: StaticRange | undefined): DOMRect | undefined {
+/** A cut message opens on a match at its foot. A scroll box can hide an earlier hit. */
+function seenAt(mark: StaticRange | undefined, feed: Element) {
   const rect = rectOf(mark);
-  if (mark === undefined || rect === undefined) return rect;
+  if (mark === undefined || rect === undefined) return undefined;
   const fold = foldOver(mark, rect);
-  if (fold === undefined) return rect;
-  return new DOMRect(rect.x, fold.getBoundingClientRect().bottom, rect.width, 0);
+  if (fold === undefined) return positionInside(mark, rect, feed);
+  const edge = fold.getBoundingClientRect().bottom;
+  return { top: edge, bottom: edge, clipped: false };
 }
 
 /**
@@ -227,19 +214,27 @@ function placeOf(held: Match | undefined, matches: readonly Match[]): number {
 
 /** The first match at or after the top of what is in view, as T3 Code starts from the screen. */
 function firstInView(finding: Finding): number {
-  const { matches } = finding;
-  const { top } = finding.feed.getBoundingClientRect();
+  const { matches, feed } = finding;
+  const { top, bottom } = feed.getBoundingClientRect();
   // The matches lie in the page's order, so the first one under the top is found by halving.
   let low = 0;
   let high = matches.length;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    const rect = seenAt(matches[mid]?.range);
+    const rect = seenAt(matches[mid]?.range, feed);
     if (rect !== undefined && rect.bottom > top) high = mid;
     else low = mid + 1;
   }
-  if (low < matches.length) return low;
-  return matches.length === 0 ? -1 : 0;
+  if (low === matches.length) return matches.length === 0 ? -1 : 0;
+  const bar = feed.parentElement?.querySelector("[data-part=find]")?.getBoundingClientRect();
+  // Prefer a visible match. If none shows, reveal the first one at or after the top.
+  for (let index = low; index < matches.length; index += 1) {
+    const rect = seenAt(matches[index]?.range, feed);
+    if (rect === undefined || rect.top >= bottom) break;
+    const covered = bar !== undefined && rect.top >= bar.top && rect.bottom <= bar.bottom;
+    if (!rect.clipped && !covered) return index;
+  }
+  return low;
 }
 
 function paint(finding: Finding): void {
@@ -248,25 +243,6 @@ function paint(finding: Finding): void {
   for (const [index, { range }] of finding.matches.entries())
     (index === finding.at ? finding.inHand : finding.marks).add(range);
   finding.feed.toggleAttribute(MARKED, finding.matches.length > 0);
-}
-
-/**
- * Scrolls each part between `mark` and the feed that the person scrolls on its own, as a long
- * address does, so the match shows in its middle, clear of its edges. A cut message hides its
- * words and is left alone.
- */
-function revealInside(mark: StaticRange, feed: Element): void {
-  for (
-    let box = mark.startContainer.parentElement;
-    box !== null && box !== feed;
-    box = box.parentElement
-  ) {
-    const rect = rectOf(mark);
-    const view = box.getBoundingClientRect();
-    const scrolls = /auto|scroll/.test(getComputedStyle(box).overflowY);
-    const out = rect !== undefined && (rect.top < view.top || rect.bottom > view.bottom);
-    if (scrolls && out) box.scrollTop += rect.top + rect.height / 2 - (view.top + view.height / 2);
-  }
 }
 
 /**

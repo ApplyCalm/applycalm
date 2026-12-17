@@ -57,15 +57,25 @@ export function kindOf(bytes: Uint8Array): CvKind | undefined {
 // that fails is the file's fault.
 const BROKEN_PDF: ReadonlySet<string> = new Set(["InvalidPDFException", "PasswordException"]);
 
-const isBrokenFile = (kind: CvKind, error: unknown) =>
-  kind === "docx" || (error instanceof Error && BROKEN_PDF.has(error.name));
+function isBrokenFile(kind: CvKind, error: unknown) {
+  if (kind === "docx") return true;
+  if (!(error instanceof Error)) return false;
+  if (BROKEN_PDF.has(error.name)) return true;
+  // PDF.js wraps page format errors when they cross its worker boundary.
+  return (
+    error.name === "UnknownErrorException" &&
+    "details" in error &&
+    typeof error.details === "string" &&
+    error.details.startsWith("FormatError:")
+  );
+}
 
 interface Outcome {
   readonly state: CvFileState;
   readonly text: string | undefined;
 }
 
-async function readOne(kind: CvKind, bytes: Uint8Array): Promise<Outcome> {
+export async function readDocument(kind: CvKind, bytes: Uint8Array): Promise<Outcome> {
   try {
     const text = await textOf({ kind, bytes });
     return text.trim() === "" ? { state: "pictures", text: undefined } : { state: "read", text };
@@ -93,7 +103,7 @@ export function openCvImport(): CvImport {
     if (held(name)) return keep({ name, size, state: "added" });
     if (kind === undefined) return keep({ name, size, state: "notCv" });
     if (readCount() >= CV_FILES_MAX) return keep({ name, kind, size, state: "tooMany" });
-    const { state, text } = await readOne(kind, bytes);
+    const { state, text } = await readDocument(kind, bytes);
     keep({ name, kind, size, state }, text);
   }
 

@@ -7,11 +7,15 @@
 // the same form not sent, as Hand back dropped it and the agent's next turn began. Then the same
 // form with no answer from the site after Send it let it go. On 2026-12-07, the turn after Hand
 // back, run by the agent the person picked in the message box (T3_FEATURES row 68).
-import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
+import type { AgentWords, Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
 import type { RunState } from "./kestrel-run.ts";
 import { KESTREL_APPROVED } from "./kestrel-run.ts";
 import { OWN_CODEX, WORK_CODEX } from "./providers.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
+
+// Hyphens would let Chromium wrap the id even without the feed's long-word styling.
+export const LONG_MODEL_ID = "demoassistantcustomlongcontextpreviewextendededition";
+const LONG_CODEX: AgentWords = { ...WORK_CODEX, model: LONG_MODEL_ID };
 
 const FORM_TAB: Tab = {
   name: "Frontend Engineer, Maps - Kestrel Maps",
@@ -122,8 +126,8 @@ const WHY: FeedItem = {
   saveable: false,
 };
 
-const KESTREL_FILL: Readonly<Record<string, RunState>> = {
-  filling: {
+function filling(fields: StepRow): RunState {
+  return {
     unread: false,
     application: {
       ...onForm,
@@ -131,10 +135,20 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
       page: formPage(3),
       feed: [
         ...onForm.feed,
-        { kind: "run", at: at(11, 19), seconds: 41, steps: [opened, filledThree], live: true },
+        { kind: "run", at: at(11, 19), seconds: 41, steps: [opened, fields], live: true },
       ],
     },
-  },
+  };
+}
+
+const KESTREL_FILL: Readonly<Record<string, RunState>> = {
+  filling: filling(filledThree),
+  fillingUnnamed: filling({ at: filledThree.at, step: "filledFields" }),
+  fillingNamed: filling({
+    ...filledThree,
+    detail:
+      "Which of the projects in your portfolio best shows your experience with maps and routing?",
+  }),
   took: {
     unread: false,
     application: {
@@ -226,6 +240,28 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
           from: WORK_CODEX,
           to: { ...WORK_CODEX, effort: "low", serviceTier: "default" },
           changed: ["effort", "speed"],
+        },
+        { kind: "run", at: at(11, 23), seconds: 4, steps: [], live: true },
+      ],
+    },
+  },
+  longModel: {
+    unread: false,
+    application: {
+      ...onForm,
+      page: formPage(4),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
+        { kind: "ended", at: at(11, 20), reason: "tookControl" },
+        { kind: "tookOver", at: at(11, 21), from: OWN_CODEX, to: LONG_CODEX },
+        { kind: "run", at: at(11, 21), seconds: 9, steps: [{ ...filledFour, at: at(11, 21) }] },
+        {
+          kind: "tookOver",
+          at: at(11, 23),
+          from: LONG_CODEX,
+          to: { ...WORK_CODEX, effort: "low", serviceTier: "default" },
+          changed: ["model", "effort", "speed"],
         },
         { kind: "run", at: at(11, 23), seconds: 4, steps: [], live: true },
       ],

@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import { NOW } from "../preview/data/index.ts";
 import type { Application } from "../preview/model.ts";
+import type { FrameSearch } from "./use-sidebar-search.ts";
 
 /** What the frame shows of the person's own data: their applications in progress and name. */
 export interface FrameData {
@@ -12,6 +13,8 @@ export interface FrameData {
   readonly base: string;
   /** The time each row's last change counts from: when the app read them, or the preview's own. */
   readonly now: Date;
+  /** The sidebar's search over every application. A preview page has none. */
+  readonly search?: FrameSearch | undefined;
   /** The errors nothing caught since the app started, and how the person dismisses them. */
   readonly errors:
     | {

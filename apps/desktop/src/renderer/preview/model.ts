@@ -62,6 +62,7 @@ export interface StepRow {
   readonly step: Step;
   /** An address, a file or a question the step acted on. */
   readonly detail?: string;
+  readonly links?: readonly string[];
 }
 
 export interface CvLine {
@@ -101,6 +102,12 @@ export type FeedItem =
       readonly at: Date;
       readonly text: string;
       readonly pictures?: readonly { readonly id: number; readonly name: string }[];
+      readonly otherFiles?: readonly { readonly id: number; readonly name: string }[];
+      readonly documents?: readonly {
+        readonly id: number;
+        readonly name: string;
+        readonly size: number;
+      }[];
     }
   | {
       readonly kind: "site";
@@ -248,6 +255,7 @@ export type RunEnd =
   | "serverName"
   | "homeChanged"
   | "modelNotListed"
+  | "picturesUnsupported"
   | "stopped"
   | "codexError"
   | "byPerson"

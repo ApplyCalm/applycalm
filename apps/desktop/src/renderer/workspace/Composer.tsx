@@ -1,10 +1,20 @@
-import { type KeyboardEvent, type ReactNode } from "react";
+import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
-import { boxes } from "./box-draft.ts";
+import { boxes, waiting } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
-import { AttachButton, PictureStrip, RefusedNote } from "./ComposerPictures.tsx";
+import {
+  AttachButton,
+  CancelWaiting,
+  DraftFilesNote,
+  InterruptedFile,
+  PictureStrip,
+  RefusedNote,
+} from "./ComposerPictures.tsx";
+import { DocumentList } from "./DocumentList.tsx";
 import { COMPOSER_FIELD, enterDoes, offReasonOf, sendStateOf, writtenIn } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
+import type { DraftPicture } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
@@ -13,7 +23,7 @@ import { usePictureIntake } from "./use-picture-intake.ts";
  * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
  * with its lines, over a foot that ends with the agent picker and a round send button. While the
  * agent works and the box is empty, the button reads Stop. A line under the box says that what is
- * written goes to the AI provider (owner, 2026-12-07). With `attach`, the box takes pictures by
+ * written goes to the AI provider (owner, 2026-12-07). With `attach`, the box takes files by
  * its paperclip, a paste and a drop, and shows them over the field until they go with the message.
  * What it holds and has not sent stays its application's when the person opens another (kept.ts).
  */
@@ -23,15 +33,17 @@ interface ComposerProps {
   readonly placeholder?: string;
   /** Send is off, while no agent is there to read the message. */
   readonly off?: boolean;
-  /** Sends the text written, which `canSend` allows, with the pictures attached to it. */
+  /** Sends the text written, which `canSend` allows, with the files attached to it. */
   readonly onSend?: Send;
   readonly canSend?: (text: string) => boolean;
   /** The most characters a message holds, which an off send button then names. */
   readonly max?: number;
   /** The run on screen, which a pressed Stop belongs to. */
   readonly run?: string | undefined;
-  /** The box takes pictures: "early" while the application takes none yet, and the box says so. */
+  /** The box takes files: "early" while the application takes none yet, and the box says so. */
   readonly attach?: "on" | "early";
+  readonly picker?: FolderPicker;
+  readonly onPreview?: (picture: DraftPicture) => void;
   /** The application whose row in the sidebar hands the box the files dropped on it. */
   readonly dropsOf?: string | undefined;
   /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
@@ -58,19 +70,54 @@ const BOX_AT_REST = "border-line-strong bg-raised";
 const BOX_UNDER_FILES = "border-accent bg-sunken";
 // Two lines when empty, then a line for each line written, up to the height T3 Code's field takes.
 const FIELD =
-  "field-sizing-content max-h-52 min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
+  "field-sizing-content min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
+
+// Leave space for a whole action or a match below Find in a short window.
+function fieldHeight(documents: number, pictures: number, warning: boolean) {
+  if (documents && pictures) return "max-h-16";
+  if (documents) return warning ? "max-h-16" : "max-h-28";
+  if (pictures) return warning ? "max-h-24" : "max-h-36";
+  return "max-h-52";
+}
 
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
 function usePictures(
-  { attach, dropsOf }: Pick<ComposerProps, "attach" | "dropsOf">,
+  {
+    attach,
+    dropsOf,
+    picker,
+    onPreview,
+  }: Pick<ComposerProps, "attach" | "dropsOf" | "picker" | "onPreview">,
   draftKey: string,
 ) {
   const { t } = useTranslation();
   const draft = usePictureDraft(attach === "early", draftKey);
   const takes = attach !== undefined;
-  const intake = usePictureIntake(draft, takes ? dropsOf : undefined);
+  const [queued] = useKept(waiting, draftKey);
+  const { preparing } = draft;
+  const ready = draft.pictures.filter((file) => "address" in file);
+  const intake = usePictureIntake(
+    draft,
+    takes ? dropsOf : undefined,
+    attach === "on" ? picker : undefined,
+  );
   return {
     draft,
+    field: useRef<HTMLTextAreaElement>(null),
+    picker,
+    onPreview,
+    chooser: {
+      onFiles: (picked: readonly File[]) => void draft.add(picked),
+      onFolder: (picked: readonly File[]) => picker?.choose({ picked }),
+      early: attach === "early",
+      onEarly: () => draft.refuse({ reason: "early" }),
+    },
+    waiting: takes && queued > 0,
+    warning: takes && (queued > 0 || draft.refused !== undefined || draft.interrupted.length > 0),
+    pictures: preparing ? [...ready, preparing] : ready,
+    documents: draft.pictures
+      .filter((file) => !("address" in file))
+      .map(({ key, name, bytes }) => ({ id: key, name, size: bytes.length })),
     takes,
     remove: (key: string) => {
       draft.remove(key);
@@ -79,7 +126,7 @@ function usePictures(
     over: takes && intake.over,
     drop: takes ? intake.drop : {},
     onPaste: takes ? intake.onPaste : undefined,
-    // A message with pictures needs words, and the empty field says so.
+    // A message with files needs words, and the empty field says so.
     asks: draft.pictures.length > 0 ? t("composer.placeholderPictures") : undefined,
   };
 }
@@ -105,13 +152,50 @@ interface Held {
 function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
   const { off = false, onSend, canSend, max } = props;
   const sends = onSend !== undefined;
+  const interrupted = draft.interrupted.length > 0;
   const pictured = draft.pictures.length > 0;
   const { reading } = draft;
   return {
-    ...sendStateOf({ off: off || busy || reading, sends, canSend }, text),
-    why: offReasonOf({ off, busy, reading, pictured, max }, text),
+    ...sendStateOf({ off: off || busy || reading || interrupted, sends, canSend }, text),
+    why: offReasonOf({ off, busy, reading, interrupted, pictured, max }, text),
     written: writtenIn({ sends, pictured }, text),
   };
+}
+
+function DraftFiles({
+  files,
+  warning,
+}: {
+  readonly files: ReturnType<typeof usePictures>;
+  readonly warning: boolean;
+}) {
+  const { t } = useTranslation();
+  const { draft, pictures, documents, remove } = files;
+  return (
+    <>
+      <PictureStrip pictures={pictures} onRemove={remove} onPreview={files.onPreview} />
+      {files.picker ? (
+        <FolderDialog picker={files.picker} field={files.field} attach={files.chooser.onFiles} />
+      ) : null}
+      <DocumentList files={documents} onRemove={remove} compact={warning && pictures.length > 0}>
+        {draft.interrupted.map(({ key: id, name }) => (
+          <InterruptedFile
+            key={id}
+            {...files.chooser}
+            name={name}
+            replace={(file) => draft.replace(id, file)}
+            remove={() => remove(id)}
+          />
+        ))}
+      </DocumentList>
+      <p
+        role="alert"
+        className={draft.interrupted.length > 0 ? "text-small text-danger" : "sr-only"}
+      >
+        {draft.interrupted.length > 0 ? t("composer.off.interrupted") : null}
+      </p>
+    </>
+  );
 }
 
 export function Composer(props: ComposerProps) {
@@ -119,14 +203,19 @@ export function Composer(props: ComposerProps) {
   const { t } = useTranslation();
   const key = useDraftKey();
   const [{ text, unsent }, change] = useKept(boxes, key);
-  const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(props, key);
+  const files = usePictures(props, key);
+  const { draft, pictures, documents, takes, over } = files;
+  const rows = documents.length + draft.interrupted.length;
+  const attached = files.waiting || pictures.length > 0 || rows > 0;
   const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
+  const warning = unsent || files.warning;
+  const height = fieldHeight(rows, pictures.length, warning);
   return (
-    <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
-      {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
-          that holds more than its field and buttons as a panel, whose field needs its own edge. */}
-      <PictureStrip pictures={draft.pictures} onRemove={remove} />
+    <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">
+      <DraftFiles files={files} warning={warning} />
+      <DraftFilesNote attached={attached} />
+      {files.waiting ? <CancelWaiting draftKey={key} /> : null}
       {takes ? <RefusedNote refused={draft.refused} /> : null}
       <UnsentNote unsent={unsent} />
       <form
@@ -141,29 +230,23 @@ export function Composer(props: ComposerProps) {
           {t("composer.label")}
         </label>
         <textarea
+          ref={files.field}
           id={COMPOSER_FIELD}
           dir="auto"
-          aria-describedby="composer-note"
-          placeholder={asks ?? placeholder ?? t("composer.placeholder")}
+          aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
+          placeholder={files.asks ?? placeholder ?? t("composer.placeholder")}
           value={text}
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
           onKeyDown={sendOnEnter}
-          onPaste={onPaste}
-          className={FIELD}
+          onPaste={files.onPaste}
+          className={`${FIELD} ${height}`}
         />
         <div className="flex items-center gap-2 px-2 pb-2">
-          {takes ? (
-            <AttachButton
-              early={props.attach === "early"}
-              onEarly={() => draft.refuse({ reason: "early" })}
-              onFiles={(files) => void draft.add(files)}
-            />
-          ) : null}
-          <div className="ms-auto flex min-w-0 justify-end">{tools}</div>
+          {takes ? <AttachButton {...files.chooser} /> : null}
+          <div className="flex min-w-0 flex-1 justify-end">{tools}</div>
           <ComposerButtons {...shows} {...{ working, busy, run, max, onStop }} />
         </div>
       </form>
-      {/* The box keeps whatever the person types, and every later turn sends it to the provider. */}
       <p id="composer-note" className="text-small text-ink-muted">
         {takes ? t("composer.toProviderWithPictures") : t("composer.toProvider")}
       </p>

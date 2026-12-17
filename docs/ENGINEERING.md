@@ -177,7 +177,7 @@ Each reviewer runs both.
 - A new or wider MCP tool, internal message channel or navigation rule.
 - File access outside the application's folder.
 - Electron security settings for windows and embedded tabs.
-- Any handling of AI credentials. There should be none.
+- Any handling of AI credentials. Check the two Codex sign-in methods against [ARCHITECTURE §3.4](./ARCHITECTURE.md). Flag any other credential handling.
 - New dependencies and install scripts.
 
 ### 4.4 From finding to fix

@@ -27,12 +27,14 @@ export interface RunActions {
    * false when the first tab holds no form of this application, as after the app started again.
    */
   readonly reviewForm: () => Promise<boolean>;
+  readonly openSearchLink?: (link: string) => Promise<boolean>;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
   readonly sendHeldForm: (form: string) => void;
   /** Reveals the saved tailored CV file in the system file manager. */
   readonly showCvFile?: () => Promise<void>;
   /** Opens the saved email draft in the person's own mail app. */
   readonly openEmailDraft?: () => Promise<OpenEmailResult>;
+  readonly documentText?: (id: number, copy?: string) => Promise<string | null>;
   /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
   readonly picture?: (id: number) => Promise<string | null>;
   /** The picture of the form run `run` handed over at its handoff `handoff`, or null when none is kept. */

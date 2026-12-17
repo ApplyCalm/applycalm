@@ -21,3 +21,6 @@ export function oneAtATime(): OneAtATime {
     idle: () => last,
   };
 }
+
+// A slow document read must finish before handing a later email body to the same clipboard.
+export const jobCopies = oneAtATime();

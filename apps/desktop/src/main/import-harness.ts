@@ -30,6 +30,7 @@ const Calls = Schema.Array(FakeCallSchema);
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
+  textOnly: Schema.optionalKey(Schema.Boolean),
   finds: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
   says: Schema.optionalKey(Schema.String),
   waits: Schema.optionalKey(Schema.Boolean),

@@ -86,10 +86,22 @@ export async function appWith(
   name: string,
   language: "en" | "ar",
   turns: readonly object[],
+  appearance: "light" | "dark" = "light",
 ): Promise<RunningApp & { readonly userData: string }> {
   const userData = freshFolder(name);
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-  return { ...(await startApp(userData, { language, appearance: "light" })), userData };
+  return { ...(await startApp(userData, { language, appearance })), userData };
+}
+
+// Playwright's screenshot resets the emulated window size before taking the picture.
+export async function attachmentShot(page: Page, path: string) {
+  const session = await page.context().newCDPSession(page);
+  try {
+    const { data } = await session.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(path, Buffer.from(data, "base64"));
+  } finally {
+    await session.detach();
+  }
 }
 
 /** Imports the two CVs through the page's own bridge, as CV import's Save keeps them. */

@@ -1,6 +1,16 @@
 // What joins the pictures of a message not sent yet, and what comes back into the box when the
 // main process refuses the message (PROGRESS, Questions 68).
 import assert from "node:assert/strict";
+import {
+  mkdirSync,
+  mkdtempSync,
+  openAsBlob,
+  readFileSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   PICTURE_BYTES_MAX,
@@ -27,6 +37,18 @@ const picture = (name: string, size = 64) => ({
   bytes: new Uint8Array(size),
 });
 type Picture = ReturnType<typeof picture>;
+
+void test("a missing file reserves one place but no bytes", () => {
+  const missing = { key: "missing", name: "lost.pdf" };
+  const full = Array.from({ length: PICTURES_MAX - 1 }, () => held(1));
+  assert.deepEqual(fitting([...full, missing], [file("extra.png")]), {
+    taken: [],
+    refused: { reason: "count" },
+  });
+  const last = file("last.png", PICTURE_BYTES_MAX);
+  assert.deepEqual(fitting([missing, held(PICTURE_BYTES_MAX)], [last]), { taken: [last] });
+});
+
 /** A draft the files of a test join, and a read that takes a ".pdf" for no picture. */
 function draftOf(start: readonly Picture[] = []) {
   const joined = [...start];
@@ -41,6 +63,79 @@ function draftOf(start: readonly Picture[] = []) {
       ),
   };
 }
+
+const source = (name: string, type: string, size = PICTURE_BYTES_MAX + 1) => ({
+  name,
+  size,
+  type,
+});
+
+void test("photo sources may shrink, but the converted files must fit both limits", async () => {
+  const { joined, draft } = draftOf([
+    picture("first.png", PICTURE_BYTES_MAX),
+    picture("next.jpg", PICTURE_BYTES_MAX - 100),
+  ]);
+  const inputs = [
+    source("camera.HEIF", "application/octet-stream"),
+    source("scan.png", "image/png"),
+    source("clipped.jpg", "image/jpeg"),
+  ];
+  const read = (one: { name: string }) =>
+    Promise.resolve(picture(one.name, one.name === "scan.png" ? 90 : 50));
+  assert.deepEqual(await joinEach(inputs, draft, read), { reason: "total" });
+  assert.deepEqual(
+    joined.slice(2).map((image) => image.name),
+    ["camera.HEIF", "clipped.jpg"],
+  );
+  const big = source("photo.heic", "image/heic");
+  const other = draftOf();
+  assert.deepEqual(await joinEach([big], other.draft, other.read), {
+    reason: "size",
+    picture: big.name,
+  });
+  assert.deepEqual(other.joined, []);
+  const tooLarge = source("huge.jpg", "image/jpeg", 50 * 1024 * 1024 + 1);
+  for (const input of [tooLarge, source("text.pdf", "application/pdf")]) {
+    assert.deepEqual(
+      await joinEach([input], other.draft, () => assert.fail("read an oversized file")),
+      { reason: "size", picture: input.name },
+    );
+  }
+});
+
+void test("an oversized file that moved keeps its size warning and the next file joins", async () => {
+  const root = join(import.meta.dirname, "../../../dist");
+  mkdirSync(root, { recursive: true });
+  const folder = mkdtempSync(join(root, "moved-photo-"));
+  try {
+    const path = join(folder, "unknown");
+    writeFileSync(path, PNG);
+    truncateSync(path, PICTURE_BYTES_MAX + 1);
+    const moved = Object.assign(await openAsBlob(path), { name: "unknown" });
+    rmSync(path);
+    const { draft, joined, read } = draftOf();
+    const why = await joinEach([moved, file("later.png")], draft, read);
+    assert.deepEqual(why, { reason: "size", picture: "unknown", readFailed: true });
+    assert.deepEqual(
+      joined.map((item) => item.name),
+      ["later.png"],
+    );
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("an unnamed type with a large HEIC header gets a chance to shrink", async () => {
+  const bytes = readFileSync(join(import.meta.dirname, "../../fixtures/blocks.heic"));
+  const input = new File([bytes, new Uint8Array(PICTURE_BYTES_MAX)], "photo");
+  const { joined, draft } = draftOf();
+  const why = await joinEach([input], draft, () => Promise.resolve(picture("photo.jpg")));
+  assert.equal(why, undefined);
+  assert.deepEqual(
+    joined.map((item) => item.name),
+    ["photo.jpg"],
+  );
+});
 
 void test("files that fit join the draft in the order given, and nothing is refused", () => {
   const files = [file("a.png"), file("b.jpg")];
@@ -127,6 +222,26 @@ void test("a file that is no picture takes no picture's place in the draft, and 
   );
 });
 
+void test("a cancelled read skips the picture and cleanup follows each read, including a failure", async () => {
+  const { joined, draft, read } = draftOf();
+  const after: number[] = [];
+  const active = { ...draft, finished: () => after.push(joined.length) };
+  const files = [file("removed.png"), file("kept.png")];
+  const why = await joinEach(files, active, (input) =>
+    input.name === "removed.png" ? Promise.resolve(undefined) : read(input),
+  );
+  assert.equal(why, undefined);
+  assert.deepEqual(
+    joined.map(({ name }) => name),
+    ["kept.png"],
+  );
+  await assert.rejects(
+    joinEach([file("lost.png")], active, () => Promise.reject(new Error("lost file"))),
+    /lost file/,
+  );
+  assert.deepEqual(after, [0, 1, 1]);
+});
+
 void test("a picture joins what the draft holds once it is read, not what it held before", async () => {
   const { joined, draft, read } = draftOf(
     Array.from({ length: PICTURES_MAX - 1 }, () => picture("held.png")),
@@ -138,6 +253,25 @@ void test("a picture joins what the draft holds once it is read, not what it hel
   };
   assert.deepEqual(await joinEach([file("late.png")], draft, slow), { reason: "count" });
   assert.equal(joined.length, PICTURES_MAX);
+});
+
+void test("a missing or unreadable file leaves room for later files in the same drop", async () => {
+  for (const reason of ["NotFoundError", "NotReadableError", "SecurityError"]) {
+    const { joined, draft, read } = draftOf();
+    const missing = (one: { name: string; size: number }) =>
+      one.name === "moved.png"
+        ? Promise.reject(new DOMException("Cannot open", reason))
+        : read(one);
+    const files = [file("a.png"), file("moved.png"), file("b.png")];
+    assert.deepEqual(await joinEach(files, draft, missing), {
+      reason: "readFailed",
+      picture: "moved.png",
+    });
+    assert.deepEqual(
+      joined.map(({ name }) => name),
+      ["a.png", "b.png"],
+    );
+  }
 });
 
 void test("a file whose read fails keeps the pictures read before it in the draft, and the failure rises", async () => {

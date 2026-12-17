@@ -4,7 +4,6 @@
 import {
   app,
   type BrowserWindow,
-  type BrowserWindowConstructorOptions,
   type DownloadItem,
   type Event,
   type HandlerDetails,
@@ -18,7 +17,7 @@ import {
   webContents as contents,
 } from "electron";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
-import { registerChildTab } from "./child-tabs.ts";
+import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { frameWatchOf } from "./frames.ts";
@@ -75,6 +74,8 @@ export interface BrowserTab {
   readonly page: WebContents;
   /** Opens `address` in the tab on show, as back, forward and reload act on it. */
   readonly open: (address: URL) => void;
+  readonly openSource: (address: URL, application: number) => boolean;
+  readonly closeOtherSources: (application: number | undefined) => void;
   readonly back: () => void;
   readonly forward: () => void;
   readonly reload: () => void;
@@ -267,6 +268,15 @@ const ABORTED = -3;
 
 // A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
 const MOST_TABS = 10;
+const isolatedView = () =>
+  new WebContentsView({
+    webPreferences: {
+      partition: PROFILE_PARTITION,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
 
 /** The application's tabs: the agent's first, then those its pages opened. */
 interface Tabs {
@@ -306,6 +316,7 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
  * more before the page says it is gone (probed on Electron 45.4.1), whatever Electron's types say.
  */
 const pageOf = (view: WebContentsView): WebContents | undefined => view.webContents;
+const pagesOf = (tabs: Tabs) => tabs.views.flatMap((view) => pageOf(view) ?? []);
 
 function report(tabs: Tabs): void {
   // A view that lost its page is no tab any more. It is dropped, and the drop reports the rest.
@@ -366,30 +377,31 @@ function drop(tabs: Tabs, view: WebContentsView): void {
  */
 function adopt(
   tabs: Tabs,
-  opener: WebContents,
-  options: BrowserWindowConstructorOptions,
+  opener: WebContents | number,
+  view: WebContentsView,
   carries: boolean,
 ): WebContents {
-  // Electron puts the new page in `options`, and the view must take that page (window-open.md).
-  const view = new WebContentsView(options);
   view.setVisible(false);
   tabs.window.contentView.addChildView(view);
   tabs.views.push(view);
   const page = view.webContents;
-  tabOwners.inheritChild(opener.id, page.id);
+  if (typeof opener === "number") tabOwners.bindSource(page.id, opener);
+  else tabOwners.inheritChild(opener.id, page.id);
   const first = tabs.views[0]?.webContents;
-  const unregisterChild = first === undefined ? undefined : registerChildTab(first, page);
+  const unregisterChild =
+    first && tabOwners.sourceOf(page.id) === undefined ? registerChildTab(first, page) : undefined;
   // A tab a page opens looks as the tab that opened it does.
-  if (lookOf(opener) !== "system") void setLook(page, lookOf(opener));
+  const parent = typeof opener === "number" ? first : opener;
+  if (parent && lookOf(parent) !== "system") void setLook(page, lookOf(parent));
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
-  if (carries) carryPress(opener, page);
+  if (carries && typeof opener !== "number") carryPress(opener, page);
   page.once("destroyed", () => {
     unregisterChild?.();
     tabOwners.forget(page.id);
     drop(tabs, view);
   });
-  if (tabs.options.personDrives()) tabs.shown = tabs.views.length - 1;
+  if (typeof opener === "number" || tabs.options.personDrives()) tabs.shown = tabs.views.length - 1;
   arrange(tabs);
   report(tabs);
   return page;
@@ -410,8 +422,7 @@ function lookCalls(tabs: Tabs): Pick<BrowserTab, "look" | "lookAll" | "picture">
     },
     lookAll: async (look) => {
       // A closing tab's view has no page to tell, and the report drops it.
-      const pages = tabs.views.flatMap((view) => pageOf(view) ?? []);
-      const told = pages.map((one) => setLook(one, look));
+      const told = pagesOf(tabs).map((one) => setLook(one, look));
       report(tabs);
       await Promise.all(told);
     },
@@ -441,7 +452,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
     action: "allow",
     outlivesOpener: true,
     createWindow: (options) => {
-      const made = adopt(tabs, page, options, !refused);
+      const made = adopt(tabs, page, new WebContentsView(options), !refused);
       if (refused) refusedOpenings.set(made, unhashed(details.url));
       return made;
     },
@@ -473,14 +484,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   // A session takes the app-wide user agent when it is made, so that one is set first.
   presentAsChrome(app, session.defaultSession, process.versions.chrome);
   lockSession(session.fromPartition(PROFILE_PARTITION));
-  const first = new WebContentsView({
-    webPreferences: {
-      partition: PROFILE_PARTITION,
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
+  const first = isolatedView();
   first.setVisible(false);
   window.contentView.addChildView(first);
   const tabs: Tabs = {
@@ -513,6 +517,13 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       // Why a page did not open reaches the page as the state's `failed`, from did-fail-load.
       shown.loadURL(address.href).catch(() => report(tabs));
     },
+    openSource: (address, application) => {
+      if (tabs.views.length >= MOST_TABS) return false;
+      const child = adopt(tabs, application, isolatedView(), false);
+      child.loadURL(address.href).catch(() => report(tabs));
+      return true;
+    },
+    closeOtherSources: (application) => closeOtherSources(pagesOf(tabs), application),
     back: onShown((shown) => shown.navigationHistory.goBack()),
     forward: onShown((shown) => shown.navigationHistory.goForward()),
     reload: onShown((shown) => shown.reload()),

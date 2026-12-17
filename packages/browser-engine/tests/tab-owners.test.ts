@@ -5,6 +5,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTabOwners } from "../src/tab-owners.ts";
 
+void test("a search result and its popups never own work, even after the posting closes", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(10, 1);
+  owners.bindSource(11, 1);
+  owners.inheritChild(11, 12);
+  owners.inheritChild(12, 13);
+  assert.deepEqual([...owners.tabsOfOwner(1)], [10]);
+  owners.forgetOwner(1);
+  owners.bindSource(14, 1);
+  for (const id of [11, 12, 13, 14]) {
+    assert.equal(owners.isChild(id), true);
+    assert.equal(owners.ownerOf(id), undefined);
+    assert.equal(owners.sourceOf(id), 1);
+    owners.forget(id);
+    assert.equal(owners.sourceOf(id), undefined);
+  }
+});
+
 void test("child tabs inherit their opener's application and keep it after the primary tab switches", () => {
   const owners = createTabOwners();
   owners.bindPrimary(10, 1);

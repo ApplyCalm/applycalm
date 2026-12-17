@@ -80,7 +80,11 @@ async function removeAnswer(page: Page, say: Say, question: string) {
   await page.getByRole("button", { name: say("answers.remove") }).click();
   const dialog = page.getByRole("alertdialog", { name: say("answers.removeTitle") });
   await dialog.getByRole("button", { name: say("remove.confirm") }).click();
-  await shown(page.getByRole("searchbox").or(page.getByText(say("answers.none"))));
+  await shown(
+    page
+      .getByRole("searchbox", { name: say("answers.search") })
+      .or(page.getByText(say("answers.none"))),
+  );
 }
 
 for (const language of ["en", "ar"] as const) {

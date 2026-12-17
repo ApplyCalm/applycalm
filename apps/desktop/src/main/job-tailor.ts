@@ -3,7 +3,6 @@
 // turn's one tool. The changes of its last call that passed the checks wait on the person.
 import { listCvs } from "@applycalm/core/cvs";
 import { recordedJob } from "@applycalm/core/fit";
-import { toldAfterSite } from "@applycalm/core/attachments";
 import { listEntries } from "@applycalm/core/profile";
 import { keepTailoring, tailoringOf } from "@applycalm/core/tailor";
 import { tailorTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -12,6 +11,7 @@ import { bound, type Patch } from "@applycalm/resume-engine/patches";
 import { Effect } from "effect";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { NextTurns } from "./job-next.ts";
+import { toldAfterSiteTo } from "./job-told.ts";
 
 /**
  * What the tailoring turn of `application` reads before it starts: the job, the chosen CV and its
@@ -67,7 +67,7 @@ export async function tailoringTurn(
     next.changed(application);
   };
   // Read once at work, so a message kept while the turn waited to start is in it.
-  const told = () => next.workspace(toldAfterSite(next.folder, application));
+  const told = () => toldAfterSiteTo(next, application);
   const words = async () => tailorTurn(job, shown, citable, await told());
   return { scope: { application, link, turn: words, tools }, keep };
 }

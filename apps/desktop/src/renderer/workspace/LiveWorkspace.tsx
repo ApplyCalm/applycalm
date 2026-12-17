@@ -4,6 +4,8 @@ import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { CoveredContext } from "../frame/covered.ts";
+import type { FolderSource } from "./folder-files.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
@@ -13,12 +15,14 @@ import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
+import { PicturePreview } from "./ComposerPictures.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
 import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
-import type { DraftPicture } from "./picture-draft.ts";
+import type { DraftAttachment, DraftPicture } from "./picture-draft.ts";
+import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, Status } from "../preview/model.ts";
 import { type RunActions, RunActionsContext } from "./run-actions.ts";
@@ -80,11 +84,18 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
     void moved(application, status, address);
   },
   reviewForm: () => window.applycalm.reviewForm(application),
+  openSearchLink: (link) => window.applycalm.openSearchLink({ application, link }),
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });
   },
   showCvFile: () => window.applycalm.showCvFile(application),
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
+  documentText: (id, copy) =>
+    window.applycalm.jobDocument({
+      application,
+      document: id,
+      ...(copy === undefined ? {} : { copy }),
+    }),
   picture: (id) => window.applycalm.jobPicture({ application, picture: id }),
   formPicture: (run, handoff) => window.applycalm.formPicture({ application, run, handoff }),
 });
@@ -96,7 +107,7 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
 async function sent(
   application: string,
   text: string,
-  pictures: readonly DraftPicture[],
+  pictures: readonly DraftAttachment[],
 ): Promise<PictureRefusal | undefined> {
   if (pictures.length === 0) {
     await window.applycalm.sendJobMessage({ application, text });
@@ -172,54 +183,88 @@ const offeredBy = (view: JobView | undefined): number[] =>
     section.lines.flatMap((line) => (line.change === undefined ? [] : [line.change.index])),
   ) ?? [];
 
+// A second click on Close or the backdrop must not reach the employer's form.
+function usePicturePreview() {
+  const [current, open] = useState<DraftPicture | "held">();
+  useEffect(() => {
+    if (current !== "held") return undefined;
+    const timer = setTimeout(() => open((now) => (now === "held" ? undefined : now)), HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [current]);
+  const close = (event: Event) => {
+    const next = pressed(event) ? "held" : undefined;
+    open((now) => (now === undefined || now === "held" ? now : next));
+  };
+  return {
+    picture: current === "held" ? undefined : current,
+    covered: current !== undefined,
+    open,
+    close,
+  };
+}
+
+function useLiveApplication(view: JobView | undefined) {
+  const { t } = useTranslation();
+  const now = useNow(view?.working === true);
+  const language = useLanguage();
+  const words = { newApplication: t("start.newApplication"), language };
+  return view === undefined ? undefined : applicationOf(view, words, now);
+}
+
 /** The Workspace of an application a job link started: its run's feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const { t } = useTranslation();
   const view = useJob(id);
-  const now = useNow(view?.working === true);
+  const application = useLiveApplication(view);
+  const [folder, choose] = useState<FolderSource>();
+  const covered = useContext(CoveredContext) || folder !== undefined;
+  const preview = usePicturePreview();
   const address = useContext(PageAddressContext);
   const actions = useMemo(() => actionsFor(id, address), [id, address]);
-  const language = useLanguage();
   const offered = useMemo(() => offeredBy(view), [view]);
   const keep = useCvKeepOf(id, offered);
-  const words = { newApplication: t("start.newApplication"), language };
-  const application = view === undefined ? undefined : applicationOf(view, words, now);
   return (
     <RunActionsContext value={actions}>
       <CvKeepContext value={keep}>
         <DraftOwnerContext value={id}>
-          <AppFrame screen={route} current="workspace" openId={id} state={state}>
-            <AgentPane>
-              {application === undefined ? (
-                <div className="flex-1" />
-              ) : (
-                <>
-                  <AgentHeader application={application} />
-                  <Feed key={id} application={application} />
-                </>
-              )}
-              <Composer
-                working={view?.working === true}
-                off={view === undefined}
-                canSend={sendable}
-                max={MESSAGE_MAX}
-                run={runOf(view)}
-                onSend={(text, pictures) => sent(id, text, pictures)}
-                attach={view?.takesPictures === true ? "on" : "early"}
-                dropsOf={view === undefined ? undefined : id}
-                onStop={() => window.applycalm.stopJob(id)}
-                tools={
-                  view === undefined ? null : <LiveAgentPicker id={id} view={view} state={state} />
-                }
+          <CoveredContext value={covered || preview.covered}>
+            <AppFrame screen={route} current="workspace" openId={id} state={state}>
+              <AgentPane>
+                {application === undefined ? (
+                  <div className="flex-1" />
+                ) : (
+                  <>
+                    <AgentHeader application={application} />
+                    <Feed key={id} application={application} />
+                  </>
+                )}
+                <Composer
+                  working={view?.working === true}
+                  off={view === undefined}
+                  canSend={sendable}
+                  max={MESSAGE_MAX}
+                  run={runOf(view)}
+                  onSend={(text, pictures) => sent(id, text, pictures)}
+                  attach={view?.takesPictures === true ? "on" : "early"}
+                  picker={{ source: folder, choose }}
+                  onPreview={preview.open}
+                  dropsOf={view === undefined ? undefined : id}
+                  onStop={() => window.applycalm.stopJob(id)}
+                  tools={
+                    view === undefined ? null : (
+                      <LiveAgentPicker id={id} view={view} state={state} />
+                    )
+                  }
+                />
+              </AgentPane>
+              <LiveBrowserPane
+                agent={application?.agentDriving === true}
+                reads={application?.agentReads === true}
+                busy={view?.working === true}
+                control={controlOf(application, id)}
               />
-            </AgentPane>
-            <LiveBrowserPane
-              agent={application?.agentDriving === true}
-              reads={application?.agentReads === true}
-              busy={view?.working === true}
-              control={controlOf(application, id)}
-            />
-          </AppFrame>
+            </AppFrame>
+          </CoveredContext>
+          <PicturePreview picture={preview.picture} onClose={preview.close} />
         </DraftOwnerContext>
       </CvKeepContext>
     </RunActionsContext>

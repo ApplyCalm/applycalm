@@ -8,7 +8,6 @@ import { pictureOf } from "@applycalm/browser-engine/look";
 import { PersonsTab, type TabOwner } from "@applycalm/browser-engine/owner";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
-import { toldAfterSite } from "@applycalm/core/attachments";
 import { type FormPictureKey, keepFormPicture } from "@applycalm/core/form-pictures";
 import { givenAnswers } from "@applycalm/core/questions";
 import { confirmedSite, runsOf } from "@applycalm/core/runs";
@@ -20,6 +19,7 @@ import { normalize } from "node:path";
 import { Effect } from "effect";
 import { type Place, placeOf } from "./filled-place.ts";
 import type { NextTurns } from "./job-next.ts";
+import { toldAfterSiteTo } from "./job-told.ts";
 import type { TurnScope } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 
@@ -161,7 +161,7 @@ export async function fillingTurn(
 ): Promise<TurnScope> {
   const data = await next.workspace(fillData(next.folder, application));
   // Read once at work, so a message kept while the turn waited to start is in it.
-  const told = () => next.workspace(toldAfterSite(next.folder, application));
+  const told = () => toldAfterSiteTo(next, application);
   return {
     application,
     link,

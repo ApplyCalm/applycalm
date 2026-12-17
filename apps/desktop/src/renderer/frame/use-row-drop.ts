@@ -1,10 +1,9 @@
 // Files dropped on an application's row in Working on open that application with them in its
 // message box, as a drop on a thread's row does in T3 Code (`handleThreadFileDrop` in Sidebar.tsx).
-// The box takes them as it takes a drop on itself, and refuses what is no picture.
+// Keep folder entries until that application's box can open its local file list.
 import { type DragEvent, useCallback, useEffect, useState } from "react";
-import { holdDropped } from "../workspace/dropped-pictures.ts";
+import { droppedFiles, holdDropped } from "../workspace/dropped-pictures.ts";
 import { dropHandlers } from "../workspace/picture-drop.ts";
-import { transferred } from "../workspace/picture-paste.ts";
 
 const withinRow = (event: DragEvent<HTMLAnchorElement>): boolean =>
   event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget);
@@ -25,8 +24,8 @@ export function useRowDrop(base: string) {
         within: withinRow,
         mark: (marked) => setOver((now) => (marked ? id : now === id ? undefined : now)),
         take: (event) => {
-          const { files, folders } = transferred(event.dataTransfer);
-          if (holdDropped(id, { files, folders })) location.hash = `${base}workspace/${id}`;
+          if (holdDropped(id, droppedFiles(event.dataTransfer)))
+            location.hash = `${base}workspace/${id}`;
         },
       }),
     [base],

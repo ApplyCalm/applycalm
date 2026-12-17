@@ -22,13 +22,20 @@ export const SLOW_SPEED =
 export const PLAIN_MODEL = "GPT-6.2-Lumen";
 /** A model whose name is wider than the menu's column. */
 export const WIDE_MODEL = "GPT-6.2-Sol with a wider context window";
-const WIDE_ID = "gpt-6.2-sol-wide";
+const WIDE_ID = `gpt-6.2-sol-${"wide".repeat(22)}`;
 
 const PICKER_CODEX: CodexOverview = {
   ...CODEX,
   models: [
     ...CODEX.models,
-    { id: WIDE_ID, displayName: WIDE_MODEL, isDefault: false, ...TRAITS },
+    {
+      id: WIDE_ID,
+      displayName: WIDE_MODEL,
+      isDefault: false,
+      ...TRAITS,
+      efforts: [...TRAITS.efforts, "constructor"],
+      speeds: [...TRAITS.speeds, { id: "toString", name: "Quiet" }],
+    },
     {
       id: "gpt-6.2-mini",
       displayName: BARE_MODEL,

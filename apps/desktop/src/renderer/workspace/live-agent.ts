@@ -71,8 +71,9 @@ export function tookOverLine(runs: readonly JobRun[], index: number): FeedItem[]
     .slice(0, index)
     .map(usedIn)
     .findLast((used) => used !== undefined);
-  if (now === undefined || before === undefined) return [];
-  const at = new Date(now.at);
+  if (run === undefined || now === undefined || before === undefined) return [];
+  // The line stands over its run, so it reads the run's start and never a minute after it.
+  const at = new Date(run.startedAt);
   const line = { kind: "tookOver" as const, at, from: wordsOf(before), to: wordsOf(now) };
   // A renamed account is still the same one.
   if (before.account !== now.account) return [line];
