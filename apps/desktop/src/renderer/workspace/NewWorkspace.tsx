@@ -36,7 +36,15 @@ function Way({ icon, text }: { readonly icon: LucideIcon; readonly text: string 
  * Where the feed will be: the ways to add a job, what the agent does first, and what a personal
  * ChatGPT plan may do with what Codex sends.
  */
-function AddJob({ live, model }: { readonly live: boolean; readonly model: string | undefined }) {
+function AddJob({
+  live,
+  model,
+  piModel,
+}: {
+  readonly piModel: string | undefined;
+  readonly live: boolean;
+  readonly model: string | undefined;
+}) {
   const { t } = useTranslation();
   return (
     <section
@@ -48,11 +56,16 @@ function AddJob({ live, model }: { readonly live: boolean; readonly model: strin
       </h2>
       <ul className="flex flex-col gap-3 text-body">
         <Way icon={Link} text={t("start.link")} />
-        <Way icon={Building2} text={t("start.named")} />
+        {piModel ? null : <Way icon={Building2} text={t("start.named")} />}
         <Way icon={BookmarkPlus} text={t("start.browse")} />
       </ul>
       <p className="text-small text-ink-muted">{t("start.next")}</p>
-      {model ? (
+      {piModel ? (
+        <div className="flex flex-col gap-2 text-small text-ink-muted">
+          <p className="wrap-anywhere">{t("training.pi", { model: piModel })}</p>
+          <p>{t("settings.providers.pi.link")}</p>
+        </div>
+      ) : model ? (
         <div className="flex flex-col gap-2 text-small text-ink-muted">
           <p className="wrap-anywhere">{t("training.openCode", { model })}</p>
           <p>{t("settings.providers.openCode.search")}</p>
@@ -90,17 +103,24 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           <SidebarButton />
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
         </header>
-        <AddJob live={live} model={state.settings.openCode?.model} />
+        <AddJob
+          piModel={state.settings.piModel}
+          live={live}
+          model={state.settings.openCode?.model}
+        />
         {/* A link written and not sent is there when the person comes back (kept.ts). */}
         <DraftOwnerContext value={live ? "new" : undefined}>
           <Composer
             working={false}
-            placeholder={t("start.ask")}
+            placeholder={state.settings.piModel ? t("start.askLink") : t("start.ask")}
             max={SENT_MAX}
             {...(live
               ? {
                   // The box sends its words trimmed, so the spaces around them count for nothing.
-                  canSend: (text: string) => sentJob(text.trim()).kind !== "none",
+                  canSend: (text: string) => {
+                    const job = sentJob(text.trim());
+                    return state.settings.piModel ? job.kind === "link" : job.kind !== "none";
+                  },
                   // A start that fails gives the words back to the box, with its line.
                   onSend: async (text: string) => {
                     await starter.current?.send(text);

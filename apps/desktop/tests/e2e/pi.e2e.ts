@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
+import {
+  freshFolder,
+  LIMIT,
+  providerRootOf,
+  setPageSize,
+  shown,
+  startApp,
+  watchFront,
+} from "./app.ts";
+import { dropFile } from "./cv-drop.ts";
+import { send } from "./job-steps.ts";
+import { messagesOf } from "./messages.ts";
+
+const neverInFront = watchFront();
+const shots = join(import.meta.dirname, "../../dist/pi73-after");
+mkdirSync(shots, { recursive: true });
+
+for (const language of ["en", "ar"] as const) {
+  void test(`Pi direct models in ${language}`, LIMIT, async () => {
+    const folder = freshFolder("pi-" + language);
+    plantPi(join(providerRootOf(folder), "bin"));
+    const cues = { OPENAI_API_KEY: "synthetic" } as const;
+    const app = await startApp(folder, { language, appearance: "light" }, cues);
+    const say = messagesOf(language);
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await page.goto("applycalm://app/index.html#settings/pi");
+      const detail = page.locator("[data-part=provider-detail]");
+      await shown(detail.getByText(say("settings.providers.status.found")).first());
+      await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
+      const picker = detail.locator("[data-part=pi-model]");
+      await shown(picker);
+      assert.equal(await picker.count(), 1);
+      await picker.click();
+      const options = page.getByRole("option");
+      await shown(options.filter({ hasText: "Scripted" }));
+      assert.equal(await options.count(), 1);
+      await options.first().click();
+      await shown(detail.getByText("openai/sample", { exact: true }));
+      await page.screenshot({ path: join(shots, language + "-settings.png") });
+      await detail.locator("[data-part=pi-use] button").click();
+      await shown(detail.getByText(say("settings.providers.pi.active")));
+      assert.equal(await detail.getByText(say("settings.providers.pi.available")).count(), 0);
+      const saved = readFileSync(join(folder, "settings.json"), "utf8");
+      assert.match(saved, /openai\/sample/);
+      assert.ok(!saved.includes("synthetic"));
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(`Pi needs a link and names the CV recipient in ${language}`, LIMIT, async () => {
+    const folder = freshFolder("pi-use-" + language);
+    const piModel = "openai/sample";
+    const app = await startApp(folder, { language, appearance: "light", piModel });
+    const say = messagesOf(language);
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await shown(page.getByText(say("settings.providers.pi.link")));
+      await page.screenshot({ path: join(shots, language + "-new.png") });
+      const box = page.getByRole("textbox", { name: say("composer.label") });
+      await box.fill("Sample Shop support");
+      assert.ok(await page.getByRole("button", { name: say("composer.send") }).isDisabled());
+      await box.fill("");
+      await page
+        .locator("[data-part=sidebar]")
+        .getByRole("link", { name: say("frame.cv") })
+        .click();
+      await page.getByRole("button", { name: say("cvs.add") }).click();
+      await dropFile(page, "lina.pdf");
+      await shown(page.getByText(say("import.piNote", { model: piModel })));
+      await page.screenshot({ path: join(shots, language + "-import.png") });
+      await page.getByRole("button", { name: say("import.find") }).click();
+      await shown(page.getByText(say("import.nothing")));
+      await page.goto("applycalm://app/index.html#workspace");
+      await send(page, say, "https://sample.example/jobs/7");
+      const picker = page.locator("[data-part=agent-picker]");
+      await shown(picker.filter({ hasText: piModel }));
+      await picker.click();
+      const popup = page.locator("[data-part=agent-popup]");
+      await popup.getByRole("option", { name: say("composer.ownCodex") }).click();
+      await shown(picker.filter({ hasText: say("composer.ownCodex") }));
+      await popup.getByRole("option").filter({ hasText: piModel }).click();
+      await shown(picker.filter({ hasText: piModel }));
+      await page.screenshot({ path: join(shots, language + "-picker.png") });
+    } finally {
+      await app.close();
+    }
+  });
+}
+for (const language of ["en", "ar"] as const) {
+  for (const installed of [true, false]) {
+    void test(`Pi setup in ${language}, installed ${installed}`, LIMIT, async () => {
+      const folder = freshFolder("pi-setup-" + language + String(installed));
+      if (installed) plantPi(join(providerRootOf(folder), "bin"));
+      const app = await startApp(folder, { language, appearance: "dark" });
+      const say = messagesOf(language);
+      const { page } = app;
+      try {
+        await setPageSize(page, { width: 960, height: 640 });
+        await page.goto("applycalm://app/index.html#settings/pi");
+        const detail = page.locator("[data-part=provider-detail]");
+        const expected = installed
+          ? say("settings.providers.pi.signIn")
+          : say("settings.providers.state.missing");
+        await shown(detail.getByText(expected));
+        await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
+        await page.screenshot({
+          path: join(shots, language + (installed ? "-key.png" : "-missing.png")),
+        });
+        assert.equal(await detail.locator("[data-part=pi-use]").count(), 0);
+        assert.equal(
+          await detail.getByText(say("settings.providers.runsNotYet", { name: "Pi" })).count(),
+          0,
+        );
+      } finally {
+        await app.close();
+      }
+    });
+  }
+}
+void test("the app stayed in the background", neverInFront);

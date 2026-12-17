@@ -2,9 +2,13 @@
 
 ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It connects a set of job-application tools, including a built-in browser, your profile and your CV, to an AI harness you choose, such as Codex or Claude Code.
 
-ApplyCalm starts Codex through Codex's own app server, as T3 Code does, and other harnesses through the open Agent Client Protocol. By default, ApplyCalm switches off the harness's own shell, file and network tools and exposes only ApplyCalm's MCP tools. An advanced setting lets a user run a harness with their own tools and skills. It is off by default, and with it on the submission guarantee covers ApplyCalm's browser only.
+ApplyCalm starts Codex through Codex's own app server, Pi through its native RPC interface and OpenCode through the Agent Client Protocol. By default, ApplyCalm switches off the harness's own shell, file and network tools and exposes only ApplyCalm's MCP tools. An advanced setting lets a user run a harness with their own tools and skills. It is off by default, and with it on the submission guarantee covers ApplyCalm's browser only.
 
 Not all of this is built yet. The Codex client, its lockdown and ApplyCalm's MCP tool server are in `packages/harness-bridge`, with the tools for the profile, CV import, the job and its route, the CVs, the browser, questions to the person, the handoff and playbooks. The Agent Client Protocol client runs OpenCode with a direct API connection. The free catalog is available for inspection while hosted runs remain on hold. The [roadmap](./ROADMAP.md) lists what is still to come.
+
+For Pi, set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `MISTRAL_API_KEY` in the environment that launches ApplyCalm. A Dock launch may not see terminal variables. Restart ApplyCalm after changing a key. Select a model under Settings → Providers → Pi. Pi can import CVs and work from job links. Company and role search requires a different agent. A model in Pi’s local catalog can still require account access.
+
+To check Pi 1.10.0 without an account, run [the offline probe](../packages/harness-bridge/scripts/probe-pi.ts) on Electron’s Node with the absolute path to Pi as its first argument. To test the packaged extension, pass the build’s `prompt.js` as the second argument. It uses a scripted model and local HTTP tools. It tests CV import, the job record, refusal of built-in tools, cancellation and cleanup. Reopen a pre-Pi workspace backup if you downgrade, as described below for OpenCode. Earlier builds don’t understand Pi picks and run events.
 
 OpenCode keeps its own API keys. Connect OpenAI, Anthropic or Mistral with `opencode acp --login`, then return to Direct API providers in Settings to see OpenCode’s models. Direct runs use OpenCode’s local database. Sessions can remain there after a crash or a failed deletion.
 

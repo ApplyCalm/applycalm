@@ -10,7 +10,8 @@ type Used = Extract<FeedEvent, { kind: "agentUsed" }>;
 const usedIn = (run: JobRun): Used | undefined =>
   run.events.find((event): event is Used => event.kind === "agentUsed");
 
-const wordsOf = ({ openCode, accountName, model, effort, serviceTier }: Used): AgentWords => ({
+const wordsOf = ({ pi, openCode, accountName, model, effort, serviceTier }: Used): AgentWords => ({
+  ...(pi ? { pi } : {}),
   ...(openCode ? { openCode } : {}),
   name: accountName,
   model,
@@ -77,7 +78,8 @@ export function tookOverLine(runs: readonly JobRun[], index: number): FeedItem[]
   const at = new Date(run.startedAt);
   const line = { kind: "tookOver" as const, at, from: wordsOf(before), to: wordsOf(now) };
   // A renamed account is still the same one.
-  if (before.account !== now.account || before.openCode !== now.openCode) return [line];
+  if (before.account !== now.account || before.pi !== now.pi || before.openCode !== now.openCode)
+    return [line];
   const changed = changedIn(before, now);
   return changed.length === 0 ? [] : [{ ...line, changed }];
 }

@@ -48,6 +48,7 @@ export type Step =
  * own, and the model, effort and speed asked for, each null for Codex's own.
  */
 export interface AgentWords {
+  readonly pi?: true;
   readonly openCode?: true;
   readonly name: string | null;
   readonly model: string | null;
@@ -254,6 +255,8 @@ export type RunEnd =
   | "openCodeSearch"
   | "providerChanged"
   | "openCodeCleanup"
+  | "piFailed"
+  | "piLink"
   | "openCodeFailed"
   | "codexMissing"
   | "codexVersion"

@@ -6,6 +6,7 @@ import type { Status } from "../preview/model.ts";
 export interface RunActions {
   /** The person's answer on the site card, about the host it showed. */
   readonly answerSite: (domain: string, confirmed: boolean) => void;
+  readonly piNeedsLink?: boolean;
   readonly searchModel?: string | null;
   readonly tryAgain: () => void;
   /** The person sends the run to the provider their Codex names (ARCHITECTURE §3.3). */

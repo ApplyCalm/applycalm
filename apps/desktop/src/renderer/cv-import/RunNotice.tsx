@@ -55,6 +55,7 @@ export function RunRefused({ reason }: { readonly reason: Exclude<RefusedReason,
   const { t } = useTranslation();
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<Exclude<RefusedReason, "provider">, string> = {
+    piFailed: t("import.refused.piFailed"),
     openCodeCleanup: t("errors.openCodeCleanup"),
     openCodeFailed: t("import.refused.openCodeFailed"),
     codexMissing: t("import.refused.codexMissing"),
@@ -64,9 +65,11 @@ export function RunRefused({ reason }: { readonly reason: Exclude<RefusedReason,
     stopped: t("import.refused.stopped"),
   };
   const title =
-    reason === "openCodeFailed" || reason === "openCodeCleanup"
-      ? t("import.openCodeTitle")
-      : t("import.refusedTitle");
+    reason === "piFailed"
+      ? t("import.piTitle")
+      : reason === "openCodeFailed" || reason === "openCodeCleanup"
+        ? t("import.openCodeTitle")
+        : t("import.refusedTitle");
   return (
     <Notice icon={CircleAlert} iconClass="text-attention" title={title}>
       <p className="text-small text-ink-muted">{words[reason]}</p>

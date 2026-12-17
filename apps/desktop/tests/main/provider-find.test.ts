@@ -6,6 +6,7 @@ import { after, test } from "node:test";
 import {
   findTool,
   hasDesktopApp,
+  piInstallation,
   parseToolVersion,
   pathOf,
   readToolVersion,
@@ -179,6 +180,20 @@ void test("findTool takes a tool's .exe before its .cmd on Windows, which runs o
   plantTool(join(bin, "madeup.cmd"), "madeup 1.0.0");
   const exe = plantTool(join(bin, "madeup.exe"), "madeup 1.0.0");
   assert.deepEqual(findTool(SPEC, roots, null), { path: exe, foundIn: "path" });
+});
+
+void test("Pi on Windows launches npm's CLI with Node and never executes a command file", () => {
+  const roots = { ...rootsIn("windows-pi"), platform: "win32" } as const;
+  const bin = roots.pathDirs[0] ?? "";
+  plantTool(join(bin, "pi.cmd"), "1.10.0");
+  const spec = { ...SPEC, binaries: ["pi"] };
+  assert.equal(piInstallation(spec, roots), undefined);
+  const node = plantTool(join(bin, "node.exe"), "24.0.0");
+  const cli = plantTool(
+    join(bin, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"),
+    "1.10.0",
+  );
+  assert.deepEqual(piInstallation(spec, roots), { program: node, cli, path: bin });
 });
 
 void test("Windows reads a custom OpenCode data folder regardless of variable casing", async () => {

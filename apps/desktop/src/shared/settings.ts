@@ -48,6 +48,13 @@ export const OpenCodeModels = Schema.Array(
 );
 export type OpenCodeModels = typeof OpenCodeModels.Type;
 export const parseOpenCodeModels = Schema.decodeUnknownSync(OpenCodeModels);
+export const PiModelId = OpenCodeModelId.check(
+  Schema.isPattern(/^(?:openai|anthropic|mistral)\//u),
+);
+const oneAgent = Schema.makeFilter(
+  (item: { piModel?: string; openCode?: unknown }) =>
+    item.piModel === undefined || item.openCode === undefined,
+);
 const OpenCodeChoiceSchema = Schema.Struct({
   source: ModelSourceSchema,
   model: OpenCodeModelId,
@@ -60,6 +67,7 @@ export type OpenCodeChoice = typeof OpenCodeChoiceSchema.Type;
 export type ModelSource = typeof ModelSourceSchema.Type;
 
 export const SettingsSchema = Schema.Struct({
+  piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   language: LanguageSchema,
   appearance: AppearanceSchema,
@@ -79,7 +87,7 @@ export const SettingsSchema = Schema.Struct({
   ),
   /** The account runs use. Omitted, they use the Codex in the person's own home. */
   codexAccount: Schema.optionalKey(CodexAccountIdSchema),
-});
+}).check(oneAgent);
 
 /** The settings the app runs with, and where it set aside a settings file it could not read. */
 export const LoadedSettingsSchema = Schema.Struct({
@@ -104,6 +112,7 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
+  piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
@@ -113,7 +122,7 @@ export const SettingsChangeSchema = Schema.Struct({
   codexModel: Schema.optionalKey(SafeSingleLine(200)),
   codexEffort: Schema.optionalKey(SafeSingleLine(40)),
   codexServiceTier: Schema.optionalKey(SafeSingleLine(40)),
-});
+}).check(oneAgent);
 
 export type Language = typeof LanguageSchema.Type;
 export type Appearance = typeof AppearanceSchema.Type;

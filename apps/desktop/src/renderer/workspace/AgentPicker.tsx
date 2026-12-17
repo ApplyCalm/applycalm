@@ -170,6 +170,7 @@ function useLevelsAfterPick(model: string | null, popup: RefObject<HTMLDivElemen
 }
 
 interface AgentPickerProps {
+  readonly piModel?: string | undefined;
   readonly directModel?: string | undefined;
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
@@ -193,9 +194,10 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
   const { t } = useTranslation();
   const language = useLanguage();
   const markFits = useMarkFits(trigger);
-  const words = agent.openCode
-    ? { ...agent, name: null }
-    : agentWords(agent, accounts, ready(catalog));
+  const words =
+    agent.pi || agent.openCode
+      ? { ...agent, name: null }
+      : agentWords(agent, accounts, ready(catalog));
   const provider = t("settings.providers.names.codex");
   const needsProvider =
     words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
@@ -215,7 +217,7 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
       <span className="sr-only">{t("composer.agent")}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}
       <span className={markFits ? "contents" : "hidden"}>
-        {agent.openCode ? null : <CodexMark />}
+        {agent.pi || agent.openCode ? null : <CodexMark />}
       </span>
       <AgentName picker agent={words} />
       <Icon icon={ChevronUp} className="shrink-0" />
@@ -296,12 +298,17 @@ export function AgentPicker({
   accounts,
   readCatalog,
   onPick,
+  piModel,
   directModel,
 }: AgentPickerProps) {
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = usePickerSearch(popup);
-  const catalog = useCatalog(agent.account, search.open && !agent.openCode, readCatalog);
+  const catalog = useCatalog(
+    agent.account,
+    search.open && !agent.pi && !agent.openCode,
+    readCatalog,
+  );
   const levels = useLevelsAfterPick(agent.model, popup);
   const keys = usePickerKeys({
     open: search.open,
@@ -331,6 +338,7 @@ export function AgentPicker({
         choices={{
           agent,
           accounts,
+          piModel,
           directModel,
           catalog,
           onPick,
@@ -352,14 +360,14 @@ export function AgentPicker({
  */
 function AgentChoices(props: ChoicesProps) {
   const { t } = useTranslation();
-  const overview = props.agent.openCode ? undefined : ready(props.catalog);
+  const overview = props.agent.pi || props.agent.openCode ? undefined : ready(props.catalog);
   const speed = overview === undefined ? null : agentTraits(overview, props.agent).speed;
   return (
     <>
       {/* In a short window each column scrolls, and the foot stays in sight. */}
       <div className="flex min-h-0 flex-1">
         <AgentList {...props} />
-        {props.agent.openCode ? null : (
+        {props.agent.pi || props.agent.openCode ? null : (
           <EffortColumn row={pickedEffort(overview, props.agent)} onPick={props.onPick} />
         )}
       </div>

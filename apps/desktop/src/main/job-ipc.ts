@@ -59,7 +59,7 @@ import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { notePausedApproval } from "./job-next.ts";
 import type { PostingWatch } from "./posting-watch.ts";
-import { confirmAsk, type RunAgent } from "./run-agent.ts";
+import { confirmAsk, shownAgent, type RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -112,7 +112,7 @@ const storedJob = (id: number) =>
 async function jobView(services: JobServices, id: number): Promise<JobView> {
   const { runs, workspace, files, held } = services;
   const stored = await workspace(storedJob(id));
-  const { account, model, effort, serviceTier, openCode } = services.agentOf(stored.picked);
+  const agent = shownAgent(services.agentOf(stored.picked));
   return {
     application: listedOf(stored.application),
     runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events }) => ({
@@ -137,7 +137,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     takesPictures: stored.takesPictures,
     formPictures: await keptFormPictures(files.folder, id),
     heldOpen: held.open(id),
-    agent: { account, model, effort, serviceTier, ...(openCode ? { openCode: true } : {}) },
+    agent,
   };
 }
 
@@ -440,7 +440,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     return ordered(id, async (current) => {
       const job = await services.workspace(storedJob(Number(id)));
       const agent = services.agentOf(job.picked);
-      if (agent.openCode || (ask && agent.providerFile !== ask.file)) return;
+      if (agent.piModel || agent.openCode || (ask && agent.providerFile !== ask.file)) return;
       await confirmAsk(ask, services.settings());
       if (current()) void runs.goOn(Number(id), job.application.sourceUrl, agent.providerFile);
     });

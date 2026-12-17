@@ -29,12 +29,13 @@ import {
   runCodexSignIn,
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
+import { inspectPi } from "@applycalm/harness-bridge/pi/harness";
 import { inspectOpenCode } from "@applycalm/harness-bridge/opencode/probe";
 import { openCodeInstallation } from "./opencode.ts";
 import { handle } from "./ipc.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
-import { findTool, type SearchRoots } from "./provider-find.ts";
+import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
 import type { Workspace } from "./workspace.ts";
@@ -177,6 +178,15 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
   window.once("closed", () => closed.abort());
   const installs = providerInstalls(searchRoots, codexEnv, closed.signal);
   let catalog: AbortController | undefined;
+  handle(window, CHANNELS.getPiModels, Schema.Undefined, async () => {
+    catalog?.abort();
+    catalog = new AbortController();
+    const setup = piInstallation(PROVIDERS.pi, searchRoots);
+    if (!setup) throw new Error("Pi is missing");
+    return Effect.runPromise(inspectPi(setup, codexEnv, services.runsDir), {
+      signal: AbortSignal.any([closed.signal, catalog.signal]),
+    });
+  });
   handle(window, CHANNELS.getOpenCodeModels, ModelSourceSchema, async (source) => {
     catalog?.abort();
     catalog = new AbortController();

@@ -247,7 +247,7 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
     if (event !== feeding.last) return items;
     const { agent, runs } = feeding.view;
     const used = runs.at(-1)?.events.find((entry) => entry.kind === "agentUsed");
-    if (agent.openCode || (used && used.account !== agent.account))
+    if (agent.pi || agent.openCode || (used && used.account !== agent.account))
       return [
         ...items,
         { kind: "ended", at: date(event.at), reason: "providerChanged" } satisfies FeedItem,

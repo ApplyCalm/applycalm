@@ -18,7 +18,7 @@ import { modelRows, modelsStatus, onAccount, ready } from "./agent-pick.ts";
 /** The value of the person's own Codex, and of Codex's own model. No account id is empty. */
 const OWN = "";
 
-type Kind = "account" | "model" | "openCode";
+type Kind = "account" | "model" | "openCode" | "pi";
 
 interface Item extends PickChoice {
   readonly kind: Kind;
@@ -59,7 +59,7 @@ const itemsOf = (kind: Kind, choices: readonly PickChoice[]): Item[] =>
   choices.map((choice) => ({ ...choice, kind, key: `${kind}:${choice.value}` }));
 
 /** The accounts, then the models of the picked one, each group with its heading. */
-function useGroups({ agent, accounts, catalog, directModel }: AgentListProps) {
+function useGroups({ agent, accounts, catalog, directModel, piModel }: AgentListProps) {
   const { t } = useTranslation();
   const models = useModelChoices(ready(catalog), agent.model);
   const groups: ItemGroup[] = [
@@ -71,7 +71,8 @@ function useGroups({ agent, accounts, catalog, directModel }: AgentListProps) {
       ]),
     },
   ];
-  if (!agent.openCode) groups.push({ label: t("composer.model"), items: itemsOf("model", models) });
+  if (!agent.pi && !agent.openCode)
+    groups.push({ label: t("composer.model"), items: itemsOf("model", models) });
   const available = new Set([directModel, agent.openCode ? agent.model : null]);
   const choices = [...available].flatMap((id) =>
     id ? [{ value: id, label: id, fromCodex: true }] : [],
@@ -81,9 +82,15 @@ function useGroups({ agent, accounts, catalog, directModel }: AgentListProps) {
       label: t("settings.providers.names.opencode"),
       items: itemsOf("openCode", choices),
     });
-  const picked = agent.openCode
-    ? [`openCode:${agent.model}`]
-    : [`account:${agent.account ?? OWN}`, `model:${agent.model ?? OWN}`];
+  const pi = [...new Set([piModel, agent.pi ? agent.model : null])].flatMap((id) =>
+    id ? [{ value: id, label: id, fromCodex: true }] : [],
+  );
+  if (pi.length) groups.push({ label: t("settings.providers.names.pi"), items: itemsOf("pi", pi) });
+  const picked = agent.pi
+    ? [`pi:${agent.model}`]
+    : agent.openCode
+      ? [`openCode:${agent.model}`]
+      : [`account:${agent.account ?? OWN}`, `model:${agent.model ?? OWN}`];
   const chosen = groups.flatMap((group) => group.items).filter((item) => picked.includes(item.key));
   return { groups, chosen };
 }
@@ -118,6 +125,7 @@ function ModelsStatus({ catalog }: { readonly catalog: CodexView }) {
 }
 
 interface AgentListProps {
+  readonly piModel?: string | undefined;
   readonly directModel?: string | undefined;
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
@@ -139,6 +147,10 @@ function usePick(props: AgentListProps) {
   return (item: Item | undefined) => {
     if (item === undefined) return;
     const value = item.value === OWN ? null : item.value;
+    if (item.kind === "pi") {
+      if (!props.agent.pi || props.agent.model !== value) props.onPick({ pi: true, model: value });
+      return;
+    }
     if (item.kind === "openCode") {
       if (!props.agent.openCode || props.agent.model !== value)
         props.onPick({ openCode: true, model: value });
@@ -150,7 +162,7 @@ function usePick(props: AgentListProps) {
       return;
     }
     // Base UI empties the box after a pick, so another account's models all show, as in T3 Code.
-    if (props.agent.openCode) props.onPick({ account: value, model: null });
+    if (props.agent.pi || props.agent.openCode) props.onPick({ account: value, model: null });
     else if (value !== props.agent.account) props.onPick(onAccount(props.agent, value));
   };
 }
@@ -231,7 +243,7 @@ export function AgentList(props: AgentListProps) {
           {pickerWords(t).none}
         </Combobox.Empty>
         <Groups chosen={chosen} />
-        {props.agent.openCode ? null : <ModelsStatus catalog={props.catalog} />}
+        {props.agent.pi || props.agent.openCode ? null : <ModelsStatus catalog={props.catalog} />}
       </div>
     </Combobox.Root>
   );

@@ -203,3 +203,19 @@ void test("Settings cannot activate a held free model or an unreviewed direct pr
   assert.ok(!accepts({ openCode: { source: "free", model: "opencode/hy4-flash-free" } }));
   assert.ok(!accepts({ openCode: { source: "direct", model: "unknown/sample" } }));
 });
+
+void test("the active Pi model replaces OpenCode, invalidates consent and can be replaced", async () => {
+  const openCode = { source: "direct", model: "openai/sample" } as const;
+  const initial = { language: "ar", appearance: "light", openCode } as const;
+  const keeper = settingsKeeper(freshFile(), initial);
+  const read = Schema.decodeUnknownSync(SettingsChangeSchema);
+  const piModel = openCode.model;
+  const next = await keeper.change(read({ piModel }));
+  assert.equal(next.openCode, undefined);
+  assert.equal(next.piModel, piModel);
+  assert.equal(keeper.recipientRevision(), 1);
+  assert.deepEqual(await keeper.change({ openCode }), initial);
+  assert.equal(keeper.recipientRevision(), 2);
+  assert.throws(() => read({ piModel: "other/sample" }));
+  assert.throws(() => read({ piModel, openCode }));
+});

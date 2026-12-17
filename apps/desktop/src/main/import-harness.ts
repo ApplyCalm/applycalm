@@ -13,6 +13,7 @@ import {
   fakeHarness,
   type FakeReply,
 } from "@applycalm/harness-bridge/fake-harness";
+import { piHarness, type PiSetup } from "@applycalm/harness-bridge/pi/harness";
 import { openCodeHarness } from "@applycalm/harness-bridge/opencode/harness";
 import type { Installation } from "@applycalm/harness-bridge/opencode/probe";
 import type { Harness } from "@applycalm/harness-bridge/harness";
@@ -185,13 +186,17 @@ export function chosenSetup(choice: CodexChoice) {
 }
 
 /** The account and traits an application picked, which a run uses in place of Settings'. */
-export type PickedCodex = Omit<CodexChoice, "program"> & { readonly openCode?: OpenCodeChoice };
+export type PickedCodex = Omit<CodexChoice, "program"> & {
+  readonly openCode?: OpenCodeChoice;
+  readonly piModel?: string;
+};
 
 export interface HarnessCallbacks {
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
   /** Aborts as the app quits, which ends a stop the fake holds. */
   readonly quitting?: AbortSignal | undefined;
+  readonly pi?: () => PiSetup | undefined;
   readonly openCode?: () => Installation | undefined;
   readonly deletionFailed?: () => void;
   /** Reads Settings' Codex choice for each run. */
@@ -282,6 +287,12 @@ export function importHarness(
     );
   };
   return (confirmed, ownSetup = false, picked) => {
+    if (picked?.piModel) {
+      const pi = piHarness(callbacks.pi?.(), env, picked.piModel);
+      if (!turns) return pi;
+      const fake = nextFake(turns);
+      return { runTurn: fake.runTurn, runSearch: pi.runSearch };
+    }
     if (picked?.openCode)
       return turns
         ? nextFake(turns)

@@ -49,14 +49,14 @@ function stream(index: number, call?: { name: string; args: unknown }) {
   return `data: ${JSON.stringify(start)}\n\ndata: ${JSON.stringify(end)}\n\ndata: [DONE]\n\n`;
 }
 
-function importCalls(proposal: unknown) {
+function importCalls(proposal: unknown, name: string) {
   return [
     { name: "read", args: { path: "AGENTS.md" } },
     { name: "write", args: { path: "marker", content: "sample" } },
-    { name: "shell", args: { command: "pwd" } },
+    { name: name === tool ? "shell" : "bash", args: { command: "pwd" } },
     { name: "webfetch", args: { url: "", format: "text" } },
-    { name: "execute", args: { code: "return 1" } },
-    { name: tool, args: proposal },
+    { name: name === tool ? "execute" : "codemode", args: { code: "return 1" } },
+    { name, args: proposal },
   ];
 }
 
@@ -71,9 +71,20 @@ function providersAt(baseURL: string) {
   };
 }
 
-export async function scriptedModel(proposal?: unknown, offline?: string) {
+const scriptedTools = {
+  opencode: tool,
+  pi: "mcp__applycalm__ac_profile_import_propose",
+  "pi-job": "mcp__applycalm__ac_job_record",
+};
+
+export async function scriptedModel(
+  proposal?: unknown,
+  offline?: string,
+  harness: keyof typeof scriptedTools = "opencode",
+) {
   const requests: string[] = [];
-  const calls = importCalls(proposal);
+  const name = scriptedTools[harness];
+  const calls = importCalls(proposal, name);
   let hold = false;
   let closed = false;
   const started = Promise.withResolvers<void>();
@@ -105,21 +116,19 @@ export async function scriptedModel(proposal?: unknown, offline?: string) {
         res.destroy(error instanceof Error ? error : new Error("Unreadable request")),
       );
   });
-  await new Promise<void>((done, reject) =>
-    server.once("error", reject).listen(0, "127.0.0.1", done),
-  );
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const baseURL = `http://127.0.0.1:${address.port}/v1`;
+  const baseURL = await listen(server);
   calls[3] = { name: "webfetch", args: { url: baseURL, format: "text" } };
   return {
+    baseURL,
+    received: () => requests.length,
     providers: providersAt(baseURL),
     holdNext() {
       hold = true;
       return { started: started.promise, closed: () => closed };
     },
     verifySearch: () => verifySearch(requests),
-    verify: (authorization: string) => verify(requests, calls.length, authorization),
+    verifyJob: (authorization: string) => verifyJob(requests, calls.length, authorization),
+    verify: (authorization: string) => verify(requests, calls.length, authorization, name),
     async stop() {
       server.closeAllConnections();
       await new Promise<void>((done) => server.close(() => done()));
@@ -127,7 +136,24 @@ export async function scriptedModel(proposal?: unknown, offline?: string) {
   };
 }
 
-function verify(requests: string[], count: number, authorization: string) {
+function verifyJob(requests: string[], count: number, authorization: string) {
+  assert.equal(requests.length, count + 1);
+  for (const body of requests) {
+    assert.ok(!body.includes(authorization.slice(7)));
+    assert.ok(!/Sample Example|<cwd>|tests\/runs\/|SYNTHETIC_/u.test(body));
+    assert.match(body, /sample\.example\/jobs\/7/u);
+    const data = parse(body);
+    assert.equal(data.model, "scripted");
+    assert.deepEqual(data.tools.map((t) => t.function.name).toSorted(), [
+      "mcp__applycalm__ac_job_record",
+      "mcp__applycalm__ac_route_propose",
+      "mcp__applycalm__ac_send_to_user",
+      "mcp__applycalm__ac_site_confirm",
+    ]);
+  }
+}
+
+function verify(requests: string[], count: number, authorization: string, name: string) {
   assert.equal(requests.length, count + 1);
   for (const [index, body] of requests.entries()) {
     assert.ok(!body.includes(authorization.slice(7)));
@@ -136,10 +162,11 @@ function verify(requests: string[], count: number, authorization: string) {
     assert.equal(data.model, "scripted");
     assert.deepEqual(
       data.tools.map((t) => t.function.name),
-      [tool],
+      [name],
     );
     assert.match(body, /ApplyCalm's CV reader/);
     assert.match(body, /Sample Example/);
+    if (name !== tool) assert.ok(!body.includes("<cwd>") && !body.includes("tests/runs/"));
     if (index > 0 && index < count)
       assert.match(JSON.stringify(data.messages.at(-1)), /No tool named|not available|not found/i);
   }
@@ -160,4 +187,13 @@ function verifySearch(requests: string[]) {
     !/Working directory:|Workspace root|SYNTHETIC_|Sample Example|APPLYCALM_MCP_AUTH/.test(body),
     "Search received environment or application data",
   );
+}
+
+async function listen(server: ReturnType<typeof createServer>) {
+  await new Promise<void>((done, reject) =>
+    server.once("error", reject).listen(0, "127.0.0.1", done),
+  );
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  return `http://127.0.0.1:${address.port}/v1`;
 }

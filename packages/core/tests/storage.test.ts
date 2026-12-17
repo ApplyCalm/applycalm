@@ -109,7 +109,9 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 14, name: "attachments" },
       { migration_id: 15, name: "document_characters" },
       { migration_id: 16, name: "opencode_model" },
+      { migration_id: 17, name: "pi_model" },
     ]);
+    assert.ok((await run(storageLayer(folder), columns("agent_choices"))).includes("pi_model"));
   }));
 
 void test("attachments track extracted characters separately from original bytes", () =>

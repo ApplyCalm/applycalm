@@ -15,7 +15,7 @@ import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
-import { type ProviderAsk, setupOf } from "./run-agent.ts";
+import { type ProviderAsk, setupOf, harnessOf } from "./run-agent.ts";
 import type { TurnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 
@@ -129,9 +129,12 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
       folder: options.folder,
       runs: options.runs,
       // A helper sends the application's text through the account its turn runs with.
-      harnessId: scope.agent.openCode ? "opencode" : "codex",
+      harnessId: harnessOf(scope.agent),
       harness: (confirmed) => options.harness(confirmed, false, setupOf(scope.agent)),
-      providers: scope.agent.openCode ? undefined : providerStore(scope.agent.providerFile),
+      providers:
+        scope.agent.piModel || scope.agent.openCode
+          ? undefined
+          : providerStore(scope.agent.providerFile),
       application,
       parentRun: run,
       ended: scope.ended,

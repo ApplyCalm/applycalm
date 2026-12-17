@@ -17,6 +17,7 @@
     "./harness": "./src/harness.ts",
     "./opencode/harness": "./src/opencode/harness.ts",
     "./opencode/probe": "./src/opencode/probe.ts",
+    "./pi/harness": "./src/pi/harness.ts",
     "./playbooks": "./src/playbooks.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",

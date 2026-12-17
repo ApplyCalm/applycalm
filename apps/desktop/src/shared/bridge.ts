@@ -68,6 +68,7 @@ export const CHANNELS = {
   getCodexStatus: "settings:codex-status",
   getCodexOverview: "settings:codex-overview",
   chooseCodexBinary: "settings:choose-codex-binary",
+  getPiModels: "settings:pi-models",
   getOpenCodeModels: "settings:opencode-models",
   getProviders: "settings:providers",
   installProvider: "settings:provider-install",
@@ -316,6 +317,7 @@ export interface ApplyCalmBridge {
   /** Opens a file picker to select a custom Codex executable path. */
   readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
   /** Every provider Settings lists: where its tool was found, its version and its desktop app. */
+  readonly getPiModels: () => Promise<OpenCodeModels>;
   readonly getOpenCodeModels: (source: ModelSource) => Promise<OpenCodeModels>;
   readonly getProviders: () => Promise<ProvidersOverview>;
   /** Runs the vendor's own install script for provider `id`, then finds its tool again. */

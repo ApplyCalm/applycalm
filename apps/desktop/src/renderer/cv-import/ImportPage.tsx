@@ -51,6 +51,7 @@ function useReviewFields(review: ImportReview | undefined) {
 type ReviewState = ReturnType<typeof useReviewFields>;
 
 interface StepProps {
+  readonly piModel?: string | undefined;
   readonly openCodeModel?: string | undefined;
   readonly view: ImportView;
   readonly actions: ImportActions | undefined;
@@ -58,7 +59,7 @@ interface StepProps {
   readonly fields: ReviewState;
 }
 
-function StepBody({ view, actions, editing, fields, openCodeModel }: StepProps) {
+function StepBody({ view, actions, editing, fields, openCodeModel, piModel }: StepProps) {
   if (view.step === "choose") return <ChooseFiles actions={actions} />;
   if (view.step === "review")
     return (
@@ -75,12 +76,18 @@ function StepBody({ view, actions, editing, fields, openCodeModel }: StepProps) 
   return (
     <div className="flex flex-col gap-6">
       {view.step === "ready" ? null : <RunNotice view={view} actions={actions} />}
-      {openCodeModel ? null : (
+      {piModel || openCodeModel ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
         />
       )}
-      <ReadingFiles files={view.files} ready actions={actions} openCodeModel={openCodeModel} />
+      <ReadingFiles
+        files={view.files}
+        ready
+        actions={actions}
+        piModel={piModel}
+        openCodeModel={openCodeModel}
+      />
     </div>
   );
 }
@@ -144,6 +151,7 @@ export function ImportPage(props: ImportPageProps) {
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">
             <StepBody
+              piModel={state.settings.piModel}
               openCodeModel={state.settings.openCode?.model}
               view={view}
               actions={actions}

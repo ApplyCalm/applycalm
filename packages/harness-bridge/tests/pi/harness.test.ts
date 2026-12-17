@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect, Result } from "effect";
+import { piHarness, selectedKey } from "../../src/pi/harness.ts";
+
+const env = {
+  OPENAI_API_KEY: "sample",
+  ANTHROPIC_API_KEY: "other",
+  MISTRAL_API_KEY: "",
+  OTHER: "unused",
+};
+await test("only the selected provider key can reach a Pi run", () => {
+  assert.deepEqual(selectedKey("openai", env), { OPENAI_API_KEY: "sample" });
+  assert.deepEqual(selectedKey("anthropic", env), { ANTHROPIC_API_KEY: "other" });
+  assert.equal(selectedKey("mistral", env), undefined);
+  assert.equal(selectedKey("other", env), undefined);
+});
+
+await test("Pi refuses search, unsupported models and missing keys before starting", async () => {
+  const setup = { program: "missing", path: "" };
+  const turn = { cwd: "missing", prompt: "", compactPrompt: "", task: "Sample" };
+  const search = piHarness(setup, env, "openai/sample").runSearch({
+    ...turn,
+    found: async () => undefined,
+  });
+  const denied = await Effect.runPromise(Effect.result(search));
+  assert.ok(Result.isFailure(denied));
+  assert.equal(denied.failure.step, "link");
+  const server = {
+    url: "http://127.0.0.1:1234/mcp",
+    authorization: "Bearer synthetic",
+    toolTimeoutSec: 60,
+  };
+  for (const [id, reason] of [
+    ["other/sample", "selection"],
+    ["openai/-option", "selection"],
+    ["mistral/sample", "sign-in"],
+  ] as const) {
+    const result = await Effect.runPromise(
+      Effect.result(piHarness(setup, env, id).runTurn({ ...turn, server })),
+    );
+    assert.ok(Result.isFailure(result));
+    assert.equal(result.failure.step, reason);
+  }
+});

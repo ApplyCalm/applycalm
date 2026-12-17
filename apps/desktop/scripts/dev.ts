@@ -39,6 +39,13 @@ async function bundleMain(): Promise<boolean> {
       target: "node",
       format: "esm",
     }),
+    Bun.build({
+      entrypoints: [join(desktop, "../../packages/harness-bridge/src/pi/prompt.ts")],
+      outdir: out,
+      naming: "prompt.js",
+      target: "node",
+      format: "esm",
+    }),
     // The worker that reads each question off the main thread (person-reader.ts), beside main.js.
     Bun.build({
       entrypoints: [PERSON_READ],
