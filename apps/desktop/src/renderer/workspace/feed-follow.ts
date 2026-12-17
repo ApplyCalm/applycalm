@@ -20,12 +20,13 @@ export interface Followed {
    * The person's press is about to change an entry's size. The feed stays where they pressed
    * for that change, also on its way elsewhere, and follows on only if its end is within reach.
    */
-  readonly keep: () => void;
+  readonly keep: (followLive: boolean) => void;
   readonly stop: () => void;
 }
 
 /** `keep` of the feed an entry is in, for a button of the entry that changes its size. */
-export const KeepPlace = createContext<(kind: "message" | "run") => void>(() => undefined);
+export type Keep = (kind: "message" | "liveRun" | "finishedRun") => void;
+export const KeepPlace = createContext<Keep>(() => undefined);
 
 /** Where the feed stands with `entry` under its top, clear of the find bar when that is open. */
 function placeOf(feed: HTMLElement, entry: Element): number {
@@ -155,7 +156,11 @@ function haltMove(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pre
  * does not reads its place again, as a taller window or a folded run can bring the end into view
  * with no scroll. After `keep`, the next change is of the person's own press, and moves nothing.
  */
-function sizesOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
+function sizesOf(
+  feed: HTMLElement,
+  place: ReturnType<typeof placeIn>,
+  sent: ReturnType<typeof pressOf>,
+) {
   const { now, toEnd, read } = place;
   // The press whose change is waited for, counted from 1, and 0 with none.
   let kept = 0;
@@ -169,7 +174,9 @@ function sizesOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
   sizes.observe(feed);
   for (const child of feed.children) sizes.observe(child);
   return {
-    keep: () => {
+    keep: (followLive: boolean) => {
+      if (followLive && now.following && !now.going && !now.held) return;
+      haltMove(place, sent);
       presses += 1;
       const press = presses;
       kept = press;
@@ -217,7 +224,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
     ends.scrolled();
     read();
   };
-  const sizes = sizesOf(feed, place);
+  const sizes = sizesOf(feed, place, sent);
   feed.addEventListener("scroll", scrolled);
   feed.addEventListener("scrollend", arrive);
   feed.addEventListener("wheel", stopMove, { passive: true });
@@ -245,10 +252,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
       send(() => placeOf(feed, entry), false, now.going ? moves() : "instant");
       if (!now.going) read();
     },
-    keep: () => {
-      haltMove(place, sent);
-      sizes.keep();
-    },
+    keep: sizes.keep,
     stop: () => {
       sizes.stop();
       feed.removeEventListener("scroll", scrolled);

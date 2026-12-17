@@ -135,7 +135,7 @@ export function Run({ item, fold }: RunProps) {
       data-part="run"
       open={foldOpen(fold, press)}
       onOpenChange={(now) => {
-        keepPlace("run");
+        keepPlace(live ? "liveRun" : "finishedRun");
         setPress({ live, open: now });
       }}
     >

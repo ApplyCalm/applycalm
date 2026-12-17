@@ -2,13 +2,13 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner. See the [roadmap](./docs/ROADMAP.md) and `spikes/`. The specs and `approved-dependencies.txt` record the owner's choices. The measured pass checks `docs/design/approved/`. Claude Code uses `.agents/skills/pstack-unslop/SKILL.md`.
+Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner. See the [roadmap](./docs/ROADMAP.md) and `spikes/`.
 
 See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-Next 162. Run headings stay in view. All 54 Electron tests passed. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
+PR 253. All 61 feed tests passed in six suites. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
 
 ## Next
 
@@ -175,7 +175,7 @@ Next 162. Run headings stay in view. All 54 Electron tests passed. Finish the 96
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Done.
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
-164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it. The probe timed out again on 2026-12-17 (Next 162).
+164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) timed out four times at loads 7 to 65 and once at 4 alongside `codexHarness launches the probe…` (`harness.test.ts`, 10 s). The latter timed out alone at load 7. Another timeout on Next 162. Both use `#!/usr/bin/env bun` and pass alone in under 3 s.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
@@ -250,6 +250,8 @@ Next 162. Run headings stay in view. All 54 Electron tests passed. Finish the 96
 The stack holds 235 to 246.
 
 247. Done.
+248. Keep a long step in place as its detail opens (PR 253).
+249. Bring a message just sent into view after reading back (PR 253, `timeline.md` row 34).
 
 ## Questions
 
@@ -262,6 +264,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-17 Next 162. Keep a live heading in place, stop scrolling on a press and move Scroll to end clear of the heading.
 
 - 2026-12-17 Next 162. Keep the run heading in place when its steps open. A feed following live work still follows it.
 
