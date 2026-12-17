@@ -47,13 +47,13 @@ export function AgentName({ agent, picker = false }: NameProps) {
   return (
     // A name cut short is told whole, as T3 Code's handoff line tells it.
     <span title={name} className="inline-flex min-w-0 items-center gap-2">
-      <bdi className={picker ? "min-w-1/6 max-w-fit flex-1 truncate" : "min-w-0 truncate"}>
+      <bdi className={picker ? "min-w-0 max-w-max flex-1 truncate" : "min-w-0 truncate"}>
         {name}
       </bdi>
       {parts.map(([key, word, id]) => (
         <span
           key={key}
-          className={`inline-flex items-center gap-2 whitespace-nowrap ${picker ? "min-w-0" : "shrink-0"}`}
+          className={`inline-flex items-center gap-2 whitespace-nowrap ${picker ? "min-w-0 max-w-max flex-2" : "shrink-0"}`}
         >
           <Dot />
           <Part word={word} id={id} />

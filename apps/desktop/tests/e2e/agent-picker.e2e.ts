@@ -246,6 +246,13 @@ async function pickWide(page: Page, say: Say, name: string): Promise<void> {
   await page.screenshot({ path: join(shots, `${name}-traits.png`) });
   assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);
+  const low = say("settings.providers.effort.low");
+  await menuOf(page).getByRole("radio", { name: low }).click();
+  const label = pickerOf(page).getByText(low, { exact: true });
+  await shown(label);
+  await page.screenshot({ path: join(shots, `${name}-low.png`) });
+  assert.equal(await label.evaluate((part) => part.clientWidth >= part.scrollWidth), true);
+  assert.equal(await label.getAttribute("title"), low);
 }
 
 /** Kestrel's turn on the agent Maya picked: the line, the picker's menu, and the picks in it. */

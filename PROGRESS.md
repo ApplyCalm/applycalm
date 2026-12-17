@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-Next 160. All 78 Electron tests passed. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
+PR 257. Low stays visible in both languages. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
 
 ## Next
 
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 160. A long model ID leaves room for a short reasoning level on the picker button.
 - 2026-12-17 Next 160. Keep Codex’s labels for unfamiliar reasoning and speed IDs. Fit long names inside the picker button.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
