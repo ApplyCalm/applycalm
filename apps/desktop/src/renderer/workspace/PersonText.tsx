@@ -3,7 +3,8 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
-import { ContentText, FOCUS } from "@applycalm/ui";
+import { ContentText, CutText, FOCUS, Icon } from "@applycalm/ui";
+import { FileQuestionMark } from "lucide-react";
 import { FeedPictures } from "./FeedPictures.tsx";
 import { DocumentList } from "./DocumentList.tsx";
 import { KeepPlace } from "./feed-follow.ts";
@@ -109,6 +110,16 @@ export function PersonText({ item, join }: PersonTextProps) {
       <div className="flex min-w-0 flex-col items-end gap-2">
         <FeedPictures pictures={item.pictures ?? []} />
         <DocumentList files={item.documents ?? []} />
+        {item.otherFiles?.length ? (
+          <ul aria-label={t("feed.otherFiles")} className="flex w-80 max-w-full flex-col gap-2">
+            {item.otherFiles.map(({ id, name }) => (
+              <li key={id} className="flex min-w-0 items-center gap-2 px-3 text-small">
+                <Icon icon={FileQuestionMark} className="text-ink-muted" />
+                <CutText text={name} title={name} className="min-w-0 flex-1" />
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <div data-from="person" className={`rounded-card bg-sunken px-3 py-2 ${before} ${after}`}>
           <span className="sr-only">{t("feed.yourMessage")}</span>
           <Words text={item.text} />

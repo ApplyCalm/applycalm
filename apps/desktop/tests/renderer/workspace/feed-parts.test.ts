@@ -94,6 +94,12 @@ void test("a message with pictures joins only the one after it, as its pictures 
   );
 });
 
+void test("an unfamiliar file leaves a gap between its message and the one before it", () => {
+  const otherFiles = [{ id: 1, name: "sample.example" }];
+  const sent: FeedItem = { kind: "person", at, text: "Two", otherFiles };
+  assert.equal(joinsOf([wrote("One"), sent]).size, 0);
+});
+
 // The council found a row keyed by its place lost the person's press when a row before it came
 // or went, as the question about a provider goes once it is answered (2026-12-09).
 void test("an entry keeps its key when one before it comes or goes, and two of one kind and time differ", () => {

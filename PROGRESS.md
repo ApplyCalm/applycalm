@@ -2,13 +2,13 @@
 
 ## Now
 
-PR 263. Copy order verified. Check GitHub.
+Next 138. File names and checks pass. Request council review.
 
 See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
-PR 249. Both ordering tests pass. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
+Finish the 96 [Phase 1 rows](./docs/t3/README.md) before Next 130, then 121 (64).
 
 ## Next
 
@@ -264,8 +264,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-17 PR 263. Order email and document copies together.
-- 2026-12-17 PR 263. Verify open files, order copies and keep Find and scroll position.
+- 2026-12-17 Next 138. Show unknown files by name in Activity. Keep them out of AI turns.
+- 2026-12-17 PR 263. Verify open files, order email and document copies and keep Find and scroll position.
 - 2026-12-17 Next 138. Preview and copy a sent document’s extracted text.
 - 2026-12-17 Next 147. Read PDFs and DOCX in order off the main thread. Recover missing PDF ends. Cap expanded DOCX at 10 MiB and text at 20,000 characters per job. Keep fit in reach. Later moves or jobs override a CV choice.
 - 2026-12-16 Next 219. Hide retries during site confirmation or a turn.

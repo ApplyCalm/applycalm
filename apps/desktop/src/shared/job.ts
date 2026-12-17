@@ -384,6 +384,9 @@ export const JobViewSchema = Schema.Struct({
       text: Schema.String,
       sentAt: Schema.String,
       pictures: Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String })),
+      otherFiles: Schema.optionalKey(
+        Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String })),
+      ),
       documents: Schema.optionalKey(
         Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String, size: Schema.Int })),
       ),

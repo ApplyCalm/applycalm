@@ -204,7 +204,10 @@ export const keepPictures = (
       .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
   });
 
-const Row = Schema.Struct({ id: Schema.Int, name: Schema.String, kind: StoredKind });
+// A newer version may have saved a kind this one can name but cannot open.
+const Row = Schema.Struct({ id: Schema.Int, name: Schema.String, kind: Schema.String });
+const knownKind = Schema.is(StoredKind);
+const isPicture = Schema.is(PictureKind);
 
 /** The bytes of `file`, or null when it is gone. Any other failure to read it rises. */
 export async function fileBytes(file: string): Promise<Uint8Array | null> {
@@ -238,6 +241,7 @@ const toldAttachments = (workspace: string, application: number) =>
     });
     const rows = yield* findAll(application);
     for (const { id, name, kind } of rows) {
+      if (!knownKind(kind)) continue;
       const bytes = yield* Effect.promise(() => fileBytes(fileOf(dir, id, kind)));
       if (bytes === null) continue;
       if (kind === "txt")
@@ -281,12 +285,21 @@ export const shownMessages = (application: number) =>
     return (yield* sent(application)).map(({ id: message, text, sentAt }) => {
       const attached = files.filter((file) => file.message === message);
       const pictures = attached
-        .filter(({ kind }) => kind !== "txt")
+        .filter(({ kind }) => isPicture(kind))
         .map(({ id, name }) => ({ id, name }));
       const documents = attached
         .filter(({ kind }) => kind === "txt")
         .map(({ id, name, size }) => ({ id, name, size }));
-      return { text, sentAt, pictures, ...(documents.length ? { documents } : {}) };
+      const otherFiles = attached
+        .filter(({ kind }) => !knownKind(kind))
+        .map(({ id, name }) => ({ id, name }));
+      return {
+        text,
+        sentAt,
+        pictures,
+        ...(documents.length ? { documents } : {}),
+        ...(otherFiles.length ? { otherFiles } : {}),
+      };
     });
   });
 
@@ -357,7 +370,7 @@ export const shownPicture = (workspace: string, application: number, id: number)
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
       Request: Schema.Int,
-      Result: Schema.Struct({ kind: PictureKind }),
+      Result: Schema.Struct({ kind: Schema.String }),
       execute: (key) => sql`
         SELECT a.kind FROM attachments a JOIN messages m ON m.id = a.message_id
         WHERE a.id = ${key} AND m.application_id = ${application} AND a.kind <> 'txt'
@@ -366,6 +379,7 @@ export const shownPicture = (workspace: string, application: number, id: number)
     const found = yield* find(id);
     if (Option.isNone(found)) return null;
     const { kind } = found.value;
+    if (!isPicture(kind)) return null;
     const bytes = yield* Effect.promise(() =>
       fileBytes(fileOf(folderOf(workspace, application), id, kind)),
     );

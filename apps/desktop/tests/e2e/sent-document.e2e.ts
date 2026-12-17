@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
+import { DATABASE_FILE } from "@applycalm/core/storage";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
@@ -49,7 +51,70 @@ function checkText(stored: string, preview: string | null) {
   assert.equal(preview, text);
 }
 
+function markOtherKind(userData: string, name: string) {
+  const store = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
+  try {
+    const change = store.prepare("UPDATE attachments SET kind = 'example' WHERE name = ?");
+    assert.equal(change.run(name).changes, 1);
+  } finally {
+    store.close();
+  }
+}
+
 for (const language of ["en", "ar"] as const) {
+  for (const appearance of ["light", "dark"] as const) {
+    void test(
+      `in ${language} and ${appearance}, an unfamiliar attachment shows only its name`,
+      LIMIT,
+      async () => {
+        const label = `${language}-${appearance}`;
+        const app = await appWith(`other-file-${label}`, language, turns, appearance);
+        const { page, userData } = app;
+        const say = messagesOf(language);
+        try {
+          await setPageSize(page, { width: 960, height: 640 });
+          await importCvs(page);
+          await toFitCard(page, say, { link, form });
+          const other = file("ملف (Sample).example", "cv.pdf");
+          const known = file("Portfolio.pdf", "cv.pdf");
+          await pick(page, [other, known]);
+          await shown(page.getByText(known.name, { exact: true }));
+          await send(page, say, "Review the portfolio.");
+          const feed = page.locator("[data-part=feed]");
+          await shown(feed.getByText(other.name, { exact: true }), { timeout: STEP_MS });
+          const id = shownId(page);
+          await page.evaluate(() => {
+            location.hash = "#applications";
+          });
+          await shown(page.locator("main li").first());
+          markOtherKind(userData, other.name);
+          const view = await page.evaluate((key) => window.applycalm.getJob(key), id);
+          assert.equal(view.messages.at(-1)?.documents?.length, 1);
+          await page.evaluate((key) => {
+            location.hash = `#workspace/${key}`;
+          }, id);
+          const name = feed.getByText(other.name, { exact: true });
+          await shown(name, { timeout: STEP_MS });
+          const otherFiles = feed.getByRole("list", { name: say("feed.otherFiles") });
+          assert.equal(await otherFiles.textContent(), other.name);
+          assert.equal(await name.getAttribute("dir"), "auto");
+          assert.equal(
+            await feed
+              .getByRole("button", { name: say("feed.previewDocument", { name: other.name }) })
+              .count(),
+            0,
+          );
+          await shown(
+            feed.getByRole("button", { name: say("feed.previewDocument", { name: known.name }) }),
+          );
+          await previewShots(page, name, `other-${label}`);
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
+
   for (const action of ["find", "scroll"] as const) {
     void test(`in ${language}, ${action} in activity with a sent document`, LIMIT, async () => {
       const app = await appWith(`document-${action}-${language}`, language, turns);
