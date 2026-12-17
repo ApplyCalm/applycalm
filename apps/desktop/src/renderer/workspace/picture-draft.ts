@@ -87,6 +87,7 @@ export function pictureOf(name: string, bytes: Uint8Array): ReadPicture | Pictur
 /** A draft as files join it one at a time. */
 interface Joining<P> {
   readonly finished?: () => void;
+  readonly interrupted?: (name: string) => void;
   readonly held: () => readonly HeldFile[];
   readonly join: (picture: P) => void;
 }
@@ -132,9 +133,11 @@ export async function joinEach<F extends Unread, P extends ReadFile>(
     let unread: DraftRefusal | undefined = fitting(draft.held(), [file]).refused;
     if (unread?.reason === "size" || unread?.reason === "total") {
       const shrink = await canShrink(file);
-      if (shrink === "unreadable")
+      if (shrink === "unreadable" && draft.held().length < PICTURES_MAX)
+        draft.interrupted?.(file.name);
+      if (shrink === "unreadable") {
         unread = { reason: unread.reason, picture: file.name, readFailed: true };
-      else if (shrink) unread = fitting(draft.held(), [{ name: file.name, size: 0 }]).refused;
+      } else if (shrink) unread = fitting(draft.held(), [{ name: file.name, size: 0 }]).refused;
     }
     // One read at a time: each file is fitted to the pictures read before it.
     const why = unread ?? (await joined(file, draft, read).finally(draft.finished));

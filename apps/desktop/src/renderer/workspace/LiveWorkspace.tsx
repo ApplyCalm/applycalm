@@ -1,11 +1,11 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useReducer, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
-import type { FolderSource } from "./folder-files.ts";
+import { folderSelection } from "./folder-files.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
@@ -184,20 +184,24 @@ const offeredBy = (view: JobView | undefined): number[] =>
   ) ?? [];
 
 // A second click on Close or the backdrop must not reach the employer's form.
-function usePicturePreview() {
-  const [current, open] = useState<DraftPicture | "held">();
+function useAttachmentDialogs() {
+  const [picture, open] = useState<DraftPicture>();
+  const [source, choose] = useReducer(folderSelection, undefined);
+  const [press, hold] = useState<Event>();
   useEffect(() => {
-    if (current !== "held") return undefined;
-    const timer = setTimeout(() => open((now) => (now === "held" ? undefined : now)), HOLD_MS);
+    if (!press) return undefined;
+    const timer = setTimeout(() => hold(undefined), HOLD_MS);
     return () => clearTimeout(timer);
-  }, [current]);
+  }, [press]);
   const close = (event: Event) => {
-    const next = pressed(event) ? "held" : undefined;
-    open((now) => (now === undefined || now === "held" ? now : next));
+    if (pressed(event)) hold(event);
+    open(undefined);
+    choose(undefined);
   };
   return {
-    picture: current === "held" ? undefined : current,
-    covered: current !== undefined,
+    picture,
+    picker: { source, choose, close },
+    covered: picture !== undefined || source !== undefined || press !== undefined,
     open,
     close,
   };
@@ -215,9 +219,8 @@ function useLiveApplication(view: JobView | undefined) {
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const view = useJob(id);
   const application = useLiveApplication(view);
-  const [folder, choose] = useState<FolderSource>();
-  const covered = useContext(CoveredContext) || folder !== undefined;
-  const preview = usePicturePreview();
+  const covered = useContext(CoveredContext);
+  const preview = useAttachmentDialogs();
   const address = useContext(PageAddressContext);
   const actions = useMemo(() => actionsFor(id, address), [id, address]);
   const offered = useMemo(() => offeredBy(view), [view]);
@@ -245,7 +248,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   run={runOf(view)}
                   onSend={(text, pictures) => sent(id, text, pictures)}
                   attach={view?.takesPictures === true ? "on" : "early"}
-                  picker={{ source: folder, choose }}
+                  picker={preview.picker}
                   onPreview={preview.open}
                   dropsOf={view === undefined ? undefined : id}
                   onStop={() => window.applycalm.stopJob(id)}

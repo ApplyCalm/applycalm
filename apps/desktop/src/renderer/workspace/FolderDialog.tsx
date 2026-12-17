@@ -8,7 +8,8 @@ import { type FolderSource, listFolder } from "./folder-files.ts";
 
 export interface FolderPicker {
   readonly source: FolderSource | undefined;
-  readonly choose: (source: FolderSource | undefined) => void;
+  readonly choose: (source: FolderSource) => void;
+  readonly close: (event: Event) => void;
 }
 
 interface Props {
@@ -152,14 +153,14 @@ export function FolderDialog({ picker, attach, field }: Props) {
   const { t } = useTranslation();
   const { rows, clear } = useFolderFiles(picker.source);
   const [selected, setSelected] = useState<readonly File[]>([]);
-  const close = () => {
+  const close = (event: Event) => {
     clear();
     setSelected([]);
-    picker.choose(undefined);
+    picker.close(event);
   };
-  const keep = () => {
+  const keep = (event: Event) => {
     attach(selected);
-    close();
+    close(event);
   };
   return (
     <Dialog
@@ -170,8 +171,15 @@ export function FolderDialog({ picker, attach, field }: Props) {
       focusAfter={field}
       footer={
         <>
-          <Button onClick={close}>{t("composer.cancelFolder")}</Button>
-          <Button kind="main" icon={Paperclip} disabled={!selected.length} onClick={keep}>
+          <Button onClick={(event) => close(event.nativeEvent)}>
+            {t("composer.cancelFolder")}
+          </Button>
+          <Button
+            kind="main"
+            icon={Paperclip}
+            disabled={!selected.length}
+            onClick={(event) => keep(event.nativeEvent)}
+          >
             {t("composer.attachSelected")}
           </Button>
         </>

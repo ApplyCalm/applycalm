@@ -199,12 +199,17 @@ async function againUnlessAtWork(
  * The person's Hand back: their presses in the tab before it count no more, and every form still
  * held is dropped (ARCHITECTURE §4.4). The application is in progress again, and the fill goes on.
  */
-async function handedBack(services: JobServices, id: number): Promise<void> {
+async function handedBack(
+  services: JobServices,
+  id: number,
+  current: () => boolean,
+): Promise<void> {
+  if (!current()) return;
   personHandsBack(services.tab());
   dropForms();
   await services.workspace(handBack(id));
   services.changed(id);
-  await again(services, id);
+  if (current()) await again(services, id);
 }
 
 /**
@@ -241,21 +246,25 @@ async function messaged(
     void againUnlessAtWork(services, id, current);
 }
 
-function serveMessages(
-  window: BrowserWindow,
-  services: JobServices,
-  moves: ReadonlyMap<number, number>,
-): void {
-  // A document read can outlive the box that sent it. Keep later messages and the fit
-  // card's choice behind that read, even when the person switches applications.
+// A slow read must precede the next turn. Stop takes effect immediately, even for
+// messages that are still saving and would otherwise start that turn.
+function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) {
   const pending = new Map<number, OneAtATime>();
+  const stops = new Map<number, number>();
+  function stop(id: number) {
+    stops.set(id, (stops.get(id) ?? 0) + 1);
+    return runs.stop(id);
+  }
   async function ordered<T>(application: string, step: (current: () => boolean) => Promise<T>) {
     const id = Number(application);
     const move = moves.get(id);
-    const current = services.runs.stillCurrent(id);
+    const stopped = stops.get(id);
+    const current = runs.stillCurrent(id);
     const queue = pending.get(id) ?? oneAtATime();
     pending.set(id, queue);
-    const result = queue.inTurn(() => step(() => moves.get(id) === move && current()));
+    const result = queue.inTurn(() =>
+      step(() => stops.get(id) === stopped && moves.get(id) === move && current()),
+    );
     const last = queue.idle();
     try {
       return await result;
@@ -263,6 +272,14 @@ function serveMessages(
       if (queue.idle() === last) pending.delete(id);
     }
   }
+  return { ordered, stop };
+}
+
+function serveMessages(
+  window: BrowserWindow,
+  services: JobServices,
+  ordered: ReturnType<typeof requestOrder>["ordered"],
+): void {
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
     ordered(message.application, (current) => messaged(services, message, current)),
   );
@@ -300,6 +317,7 @@ async function answeredQuestion(
   services: JobServices,
   answering: OneAtATime,
   reply: QuestionAnswer,
+  current: () => boolean,
 ) {
   const id = Number(reply.application);
   // Answers are kept one at a time, so answers.json is written from the latest of them. An answer
@@ -312,7 +330,7 @@ async function answeredQuestion(
   } finally {
     services.changed(id);
   }
-  if (!services.runs.working(id)) await againUnlessAtWork(services, id);
+  if (current() && !services.runs.working(id)) await againUnlessAtWork(services, id, current);
 }
 
 /**
@@ -415,6 +433,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const [answering, approving, savingTab] = [oneAtATime(), oneAtATime(), oneAtATime()];
   // The number of the latest move of each application, counted as each arrives.
   const moves = new Map<number, number>();
+  const { ordered, stop } = requestOrder(runs, moves);
   handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) => started(await runs.send(sent)));
   handle(window, CHANNELS.saveTabJob, Schema.Undefined, () =>
     savingTab.inTurn(() =>
@@ -427,7 +446,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     ),
   );
   handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
-  handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => runs.stop(Number(id)));
+  handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => stop(Number(id)));
   handle(window, CHANNELS.tryJobAgain, ApplicationIdSchema, (id) => again(services, Number(id)));
   handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, async (id) => {
     await confirmAsk(runs.asked(Number(id)), services.settings());
@@ -439,22 +458,27 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   // After a failed save the page reads the card again, which drops a change that no longer fits.
   // A saved CV goes on to the fill turn, which is due on the site the person confirmed. Approvals
   // go one at a time, so a second finds the first kept and writes no file over its CV.
-  handle(window, CHANNELS.approveCv, CvApprovalSchema, async ({ application, kept }) => {
-    try {
-      await approving.inTurn(() => approveCv(services.files, Number(application), kept));
-    } finally {
-      services.changed(Number(application));
-    }
-    if (!runs.working(Number(application))) await againUnlessAtWork(services, Number(application));
-  });
+  handle(window, CHANNELS.approveCv, CvApprovalSchema, ({ application, kept }) =>
+    ordered(application, async (current) => {
+      const id = Number(application);
+      try {
+        await approving.inTurn(() => approveCv(services.files, id, kept));
+      } finally {
+        services.changed(id);
+      }
+      if (current() && !runs.working(id)) await againUnlessAtWork(services, id, current);
+    }),
+  );
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
-  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));
+  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) =>
+    ordered(id, (current) => handedBack(services, Number(id), current)),
+  );
   handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) =>
     services.held.send(Number(application), form),
   );
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
-    answeredQuestion(services, answering, given),
+    ordered(given.application, (current) => answeredQuestion(services, answering, given, current)),
   );
-  serveMessages(window, services, moves);
+  serveMessages(window, services, ordered);
   serveRecord(window, services, moves);
 }

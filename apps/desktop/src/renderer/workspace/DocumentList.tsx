@@ -43,7 +43,9 @@ export function DocumentList({ files, onRemove, compact, children }: Props) {
               <IconButton
                 icon={X}
                 name={t("composer.removePicture", { name })}
-                onClick={() => onRemove(id)}
+                onClick={(event) => {
+                  if (event.detail <= 1) onRemove(id);
+                }}
               />
             ) : null}
           </li>

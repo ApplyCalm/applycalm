@@ -8,6 +8,11 @@ export interface FolderSource {
   readonly directories?: readonly FileSystemDirectoryEntry[];
 }
 
+// A native chooser may finish after a drop has already opened the selection dialog.
+export function folderSelection(current: FolderSource | undefined, next: FolderSource | undefined) {
+  return next === undefined ? undefined : (current ?? next);
+}
+
 // Filter names without reading contents. The regular attachment checks verify the bytes on selection.
 const supported = /\.(?:jpe?g|png|webp|gif|hei[cf]|pdf|docx)$/iu;
 

@@ -132,7 +132,13 @@ export function InterruptedFile({ name, replace, remove, early, onEarly }: Inter
       >
         {t("composer.reattach")}
       </Button>
-      <IconButton icon={X} name={t("composer.removePicture", { name })} onClick={remove} />
+      <IconButton
+        icon={X}
+        name={t("composer.removePicture", { name })}
+        onClick={(event) => {
+          if (event.detail <= 1) remove();
+        }}
+      />
     </li>
   );
 }
