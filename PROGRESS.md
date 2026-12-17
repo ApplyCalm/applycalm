@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 272. All three reviewers finished both rounds. Four new regression tests reproduced the remaining findings and passed after the fixes. Finish the repository check and CI, then verify main before closing the source PRs. Keep the screenshot failures visible and the references unchanged.
+PR 217 now pins Effect and its SQLite and Node packages at 4.2.1. Verify the updated branch and check the five dependency upgrades on main. The combined run passed 986 of 990 Electron tests. Three picture checks still fail and the dark tab issue in Next 163 recurred.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -268,6 +268,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-17 Align the SQLite driver and Node packages with Effect 4.2.1 in PR 217. The original update left all three at 4.1.7.
 
 - 2026-12-17 Keep a late folder choice out of an open picture preview. Close result tabs when reloading Settings loses the job behind it. Check both parent folders and the file before opening a saved attachment.
 - 2026-12-17 Wait for earlier attachments on Try again and provider confirmation. Offer Try again when another job delays a pack or email after CV approval. Undo new files if SQLite rejects the commit and check the file count before reading a photo header.
