@@ -1,0 +1,339 @@
+import { Autocomplete } from "@base-ui/react/autocomplete";
+import { Dialog } from "@base-ui/react/dialog";
+import { FOCUS, Icon, type NavigationItem, useFrame, useInertBehind } from "@applycalm/ui";
+import { AppWindow, type LucideIcon, PanelLeft, Search, SquarePen, TextSearch } from "lucide-react";
+import { type KeyboardEvent, use, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { sectionItems } from "../settings/sections.ts";
+import {
+  chordLabel,
+  type Chord,
+  FIND,
+  heldOrComposing,
+  NEW_APPLICATION,
+  onMac,
+  PALETTE,
+  popupOpen,
+  pressedChord,
+  SIDEBAR_TOGGLE,
+} from "../shortcuts.ts";
+import { COMPOSER_FIELD } from "../workspace/composer-send.ts";
+import { FindRequest } from "./find-request.ts";
+import { useFrameData } from "./frame-data.ts";
+
+interface Row {
+  readonly id: string;
+  readonly anchor: HTMLAnchorElement;
+  readonly picked: (() => void) | undefined;
+}
+
+type Menu = Row | "palette";
+
+export function useCommands() {
+  const [menu, setMenu] = useState<Menu>();
+  useEffect(() => {
+    const press = (event: globalThis.KeyboardEvent) => {
+      if (heldOrComposing(event) || !pressedChord(event, onMac(), PALETTE) || popupOpen()) return;
+      event.preventDefault();
+      setMenu("palette");
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, []);
+  return {
+    menu,
+    close: () => setMenu(undefined),
+    onRow: (id: string, anchor: HTMLAnchorElement, picked: Row["picked"]) =>
+      setMenu({ id, anchor, picked }),
+  };
+}
+
+interface Command {
+  readonly id?: string;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly run: () => void;
+  readonly shortcut?: Chord;
+  readonly terms?: string;
+  readonly detail?: string;
+}
+
+interface Group {
+  readonly label: string;
+  readonly items: readonly Command[];
+}
+
+interface Props {
+  readonly menu: Menu;
+  readonly current: string | undefined;
+  readonly pages: readonly NavigationItem[];
+  readonly close: () => void;
+}
+
+const go = (href: string) => () => {
+  location.hash = href;
+};
+const visit = (page: NavigationItem): Command => ({
+  label: page.name,
+  icon: page.icon,
+  run: go(page.href),
+});
+
+function useApplications(query: string) {
+  const { workingOn, base } = useFrameData();
+  const jobs = workingOn.toSorted((a, b) => b.changed.getTime() - a.changed.getTime());
+  const recent = query === "" ? jobs.slice(0, 12) : jobs;
+  return recent.map((job) => ({
+    id: job.id,
+    label: job.role,
+    detail: job.company,
+    icon: AppWindow,
+    run: go(`${base}workspace/${job.id}`),
+  }));
+}
+
+function useGroups({ menu, current, pages }: Props, query: string) {
+  const { t } = useTranslation();
+  const { workingOn, base } = useFrameData();
+  const sidebar = useFrame();
+  const request = use(FindRequest);
+  const id = menu === "palette" ? current : menu.id;
+  const href = id === current ? location.hash : `${base}workspace/${id}`;
+  const find: Command = {
+    label: t("find.label"),
+    icon: TextSearch,
+    shortcut: FIND,
+    terms: t("commands.findTerms"),
+    run: () => {
+      if (id !== undefined) request?.ask(id, href);
+    },
+  };
+  const actions: Command[] = [
+    ...(id === undefined ? [] : [find]),
+    {
+      label: t("start.newApplication"),
+      icon: SquarePen,
+      shortcut: NEW_APPLICATION,
+      run: go(`${base}workspace/new`),
+    },
+    {
+      label: sidebar.shown ? t("frame.hideSidebar") : t("frame.showSidebar"),
+      icon: PanelLeft,
+      shortcut: SIDEBAR_TOGGLE,
+      run: sidebar.toggle,
+    },
+    ...pages.map(visit),
+  ];
+  const applications = useApplications(query);
+  const groups: Group[] = [{ label: t("commands.actions"), items: actions }];
+  if (!query.startsWith(">")) {
+    groups.push({
+      label: query === "" ? t("commands.recent") : t("frame.workingOn"),
+      items: applications,
+    });
+    if (query !== "")
+      groups.push({ label: t("frame.settings"), items: sectionItems(t, base).map(visit) });
+  }
+  const job = workingOn.find((item) => item.id === id);
+  const row: Group = {
+    label: job?.company ?? t("frame.workingOn"),
+    items: [find, { label: t("commands.open"), icon: AppWindow, run: go(href) }],
+  };
+  const filtered = matches(menu === "palette" ? groups : [row], query);
+  return {
+    filtered,
+    find: id === undefined ? undefined : find,
+    title: menu === "palette" ? t("commands.title") : row.label,
+  };
+}
+
+function matches(groups: Group[], query: string) {
+  const terms = query.replace(/^>/, "").trim().toLowerCase().split(/\s+/);
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        const words = [item.label, item.detail, item.terms].join(" ").toLowerCase();
+        return terms.every((term) => words.includes(term));
+      }),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+type Pick = (item: Command) => void;
+
+function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) {
+  const { t } = useTranslation();
+  const words = { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") };
+  return (
+    <Autocomplete.Item
+      value={item}
+      onClick={() => pick(item)}
+      className="flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-accent-soft data-highlighted:text-accent-ink"
+    >
+      <Icon icon={item.icon} />
+      <span className="min-w-0 flex-1 truncate" title={item.label}>
+        <bdi>{item.label}</bdi>
+      </span>
+      {item.detail === undefined ? null : (
+        <bdi className="max-w-1/2 truncate text-small text-ink-muted" title={item.detail}>
+          {item.detail}
+        </bdi>
+      )}
+      {item.shortcut === undefined ? null : (
+        <kbd className="text-small text-ink-muted">{chordLabel(item.shortcut, onMac(), words)}</kbd>
+      )}
+    </Autocomplete.Item>
+  );
+}
+
+function placement(menu: Menu) {
+  if (menu === "palette") return undefined;
+  const box = menu.anchor.getBoundingClientRect();
+  const start = document.dir === "rtl" ? innerWidth - box.right : box.x;
+  return {
+    insetInlineStart: start,
+    ...(box.y < innerHeight / 2 ? { top: box.bottom } : { bottom: innerHeight - box.y }),
+  };
+}
+
+function Hints() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex gap-4 border-t border-line px-2 py-2 text-small text-ink-muted">
+      <span>{t("commands.navigate")}</span>
+      <span>{t("commands.choose")}</span>
+      <span>{t("commands.close")}</span>
+    </div>
+  );
+}
+
+function useKeys(props: Props, pick: Pick, find: Command | undefined, groups: Group[]) {
+  return (event: KeyboardEvent) => {
+    const mac = onMac();
+    if (heldOrComposing(event.nativeEvent)) return;
+    if (event.key === "Escape" || pressedChord(event, mac, PALETTE)) {
+      event.preventDefault();
+      event.stopPropagation();
+      props.close();
+      return;
+    }
+    if (find && pressedChord(event, mac, FIND)) {
+      event.preventDefault();
+      event.stopPropagation();
+      pick(find);
+    }
+    if (props.menu !== "palette" || !/^\d$/.test(event.key) || event.altKey || event.shiftKey)
+      return;
+    if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return;
+    const item = groups.flatMap((group) => group.items)[Number(event.key) - 1];
+    if (item) {
+      event.preventDefault();
+      pick(item);
+    }
+  };
+}
+
+interface ChoicesProps {
+  readonly groups: Group[];
+  readonly search: string;
+  readonly query: string;
+  readonly setQuery: (text: string) => void;
+  readonly pick: Pick;
+}
+
+function Choices({ groups, search, query, setQuery, pick }: ChoicesProps) {
+  const { t } = useTranslation();
+  return (
+    <Autocomplete.Root
+      inline
+      open
+      keepHighlight
+      autoHighlight="always"
+      items={groups}
+      filter={null}
+      value={query}
+      onValueChange={setQuery}
+    >
+      <div className="relative m-2 flex items-center">
+        <Icon icon={Search} className="pointer-events-none absolute start-3 text-ink-muted" />
+        <Autocomplete.Input
+          aria-label={search}
+          placeholder={search}
+          className={`h-9 w-full rounded-control border border-line-strong bg-surface ps-9 pe-3 text-body placeholder:text-ink-muted [unicode-bidi:plaintext] ${FOCUS}`}
+        />
+      </div>
+      <Autocomplete.Empty className="px-2 py-2 text-small text-ink-muted empty:hidden">
+        {t("picker.none")}
+      </Autocomplete.Empty>
+      <Autocomplete.List className="min-h-0 overflow-y-auto px-2 pb-2">
+        {(group: Group) => (
+          <Autocomplete.Group key={group.label} items={group.items}>
+            <Autocomplete.GroupLabel className="truncate px-2 pt-2 pb-1 text-small text-ink-muted">
+              {group.label}
+            </Autocomplete.GroupLabel>
+            <Autocomplete.Collection>
+              {(item: Command) => <Entry key={item.id ?? item.label} item={item} pick={pick} />}
+            </Autocomplete.Collection>
+          </Autocomplete.Group>
+        )}
+      </Autocomplete.List>
+    </Autocomplete.Root>
+  );
+}
+
+export function Commands(props: Props) {
+  const { menu, close } = props;
+  const { t } = useTranslation();
+  const { hold, release } = useInertBehind();
+  const [query, setQuery] = useState("");
+  const { filtered, find, title } = useGroups(props, query.trim());
+  const chosen = useRef(false);
+  const frame = useFrame();
+  const pick = (item: Command) => {
+    chosen.current = true;
+    close();
+    if (menu !== "palette") menu.picked?.();
+    else if (item.run !== frame.toggle) frame.hideOverlay();
+    item.run();
+  };
+  const keys = useKeys(props, pick, find, filtered);
+  const palette = menu === "palette";
+  const search = palette ? t("commands.search") : t("picker.search");
+  const position = palette
+    ? "inset-x-0 top-1/6 mx-auto w-full max-w-xl max-h-2/3"
+    : "w-64 max-h-1/2";
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className={`fixed inset-0 z-40 ${palette ? "bg-(--shade)" : ""}`} />
+        <Dialog.Popup
+          ref={hold}
+          style={placement(menu)}
+          onKeyDownCapture={keys}
+          finalFocus={() => {
+            release();
+            if (chosen.current) return false;
+            return palette ? (document.getElementById(COMPOSER_FIELD) ?? true) : menu.anchor;
+          }}
+          className={`fixed z-50 flex flex-col rounded-card border border-line bg-raised text-ink shadow-menu outline-none ${position}`}
+        >
+          <Dialog.Title className="sr-only">{title}</Dialog.Title>
+          <Choices
+            groups={filtered}
+            search={search}
+            query={query}
+            setQuery={setQuery}
+            pick={pick}
+          />
+          {palette ? <Hints /> : null}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

@@ -6,6 +6,7 @@ import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { CoveredContext } from "./frame/covered.ts";
+import { FindRequest, findRequests } from "./frame/find-request.ts";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import { useErrors } from "./frame/use-errors.ts";
@@ -135,15 +136,17 @@ export function Root({ initial, setAside }: RootProps) {
   const state = useSettings(initial);
   const [route, setRoute] = useState(currentRoute);
   const { behind, keep, address } = useBehind();
+  const [find] = useState(findRequests);
   useEffect(() => {
     const follow = () => {
       const next = currentRoute();
+      find.moved();
       setRoute(next);
       if (!isSettings(next)) keep(next);
     };
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
-  }, [keep]);
+  }, [keep, find]);
   const settings = isSettings(route);
   const page = settings ? behind : route;
   // Files dropped on a row wait for the page they open, and go once the page shows another.
@@ -151,20 +154,22 @@ export function Root({ initial, setAside }: RootProps) {
   const preview = `#${route}`.startsWith(PREVIEW);
   return (
     <DirectionProvider direction={directionOf(state.settings.language)}>
-      {preview ? (
-        <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
-      ) : (
-        <LiveFrame>
-          <CoveredContext value={settings}>
-            <PageAddressContext value={address}>
-              <AppPage route={page} state={state} />
-            </PageAddressContext>
-          </CoveredContext>
-          {settings ? (
-            <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
-          ) : null}
-        </LiveFrame>
-      )}
+      <FindRequest value={find}>
+        {preview ? (
+          <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
+        ) : (
+          <LiveFrame>
+            <CoveredContext value={settings}>
+              <PageAddressContext value={address}>
+                <AppPage route={page} state={state} />
+              </PageAddressContext>
+            </CoveredContext>
+            {settings ? (
+              <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
+            ) : null}
+          </LiveFrame>
+        )}
+      </FindRequest>
     </DirectionProvider>
   );
 }

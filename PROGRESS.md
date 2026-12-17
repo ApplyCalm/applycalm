@@ -2,13 +2,9 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner. See the [roadmap](./docs/ROADMAP.md) and `spikes/`. The specs and `approved-dependencies.txt` record the owner's choices. The measured pass checks `docs/design/approved/`. Claude Code uses `.agents/skills/pstack-unslop/SKILL.md`.
+Next 138 on `application-commands`. The application menu and command palette passed 77 Electron tests. Next, council review. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130 and 121 (Questions 63 and 64).
 
-See `docs/log/` for `main`.
-
-[Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
-
-PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
 ## Next
 
@@ -149,7 +145,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 135. Done.
 136. Done.
 137. Done.
-138. Build the rows of [docs/t3](./docs/t3/README.md) that carry Phase 1 and are owed, 96 of them (its README, "Phase 1, sorted"), in the order the owner chooses, with find's four entries in a thread menu and the command palette.
+138. Build the rows of [docs/t3](./docs/t3/README.md) that carry Phase 1 and are owed, 96 of them (its README, "Phase 1, sorted"), in the order the owner chooses. The four Find entries work in the sidebar menu and command palette.
 139. Ask the owner for a phase for the 598 rows of docs/t3 marked `Build` that are not built, and a yes or no for the 211 marked `Ask`, an area at a time as its turn comes.
 140. Done.
 141. In the mirror measure (`measure.ts`, a judge path), pair the parts of one name by their order, so that a name's second part meets its second in Arabic, and read a part's edges in the page's direction, not its own (council of `mirror-edge`).
@@ -263,6 +259,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 138. Open Find from a Working on row or with Cmd+K or Ctrl+K in the workspace.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.

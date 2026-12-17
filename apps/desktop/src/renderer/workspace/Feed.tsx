@@ -1,5 +1,6 @@
 import { ChevronDown, CircleSlash, FileDown, FileX } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FindRequest } from "../frame/find-request.ts";
 import { useTranslation } from "react-i18next";
 import type { DownloadWhy } from "@applycalm/core/run-events";
 import {
@@ -158,7 +159,9 @@ export function Feed({ application }: { readonly application: Application }) {
   const scroller = useRef<HTMLElement>(null);
   const followed = useRef<Followed>(undefined);
   const [atEnd, setAtEnd] = useState(true);
-  const [finding, setFinding] = useState(false);
+  const [asked, setAsked] = useState(0);
+  const finding = asked > 0;
+  const find = use(FindRequest);
   useEffect(() => {
     const feed = scroller.current;
     if (feed === null) return undefined;
@@ -176,17 +179,19 @@ export function Feed({ application }: { readonly application: Application }) {
     const entry = scroller.current?.firstElementChild?.children[index];
     if (entry !== undefined) followed.current?.goTo(entry);
   };
+  const openFind = useCallback(() => {
+    followed.current?.hold(true);
+    setAsked((turn) => turn + 1);
+  }, []);
+  useEffect(() => find?.listen(application.id, openFind), [application.id, find, openFind]);
   const closeFind = () => {
-    setFinding(false);
+    setAsked(0);
     followed.current?.hold(false);
     document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
   };
   useFindKeys(scroller, {
     open: finding,
-    onAsk: () => {
-      followed.current?.hold(true);
-      setFinding(true);
-    },
+    onAsk: openFind,
     onClose: closeFind,
   });
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
@@ -207,7 +212,7 @@ export function Feed({ application }: { readonly application: Application }) {
       <Rail feed={scroller} marks={marks} onGo={goTo} />
       {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}
       {atEnd || finding ? null : <ToEnd onPress={toEnd} />}
-      {finding ? <FindBar feed={scroller} onClose={closeFind} /> : null}
+      {finding ? <FindBar feed={scroller} asked={asked} onClose={closeFind} /> : null}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
 import { IconButton } from "../Button.tsx";
 
 interface FrameState {
+  readonly hideOverlay: () => void;
   /** The sidebar shows: beside the panes in a wide window, over them in a narrow one. */
   readonly shown: boolean;
   /** Shows the sidebar, or hides it, as T3 Code's toggle does. */
@@ -23,7 +24,7 @@ interface FrameState {
 
 const FrameContext = createContext<FrameState | undefined>(undefined);
 
-function useFrame(): FrameState {
+export function useFrame(): FrameState {
   const frame = use(FrameContext);
   if (frame === undefined) throw new Error("A sidebar button sits outside a Frame");
   return frame;
@@ -113,7 +114,8 @@ function useOverlay(shown: boolean, hide: () => void) {
     // The sidebar comes before the page in reading order, so the focus moves into it.
     overlay.current?.querySelector("a")?.focus();
     const press = (event: KeyboardEvent) => {
-      if (event.key === "Escape") hide();
+      if (event.key === "Escape" && !event.defaultPrevented && !overlay.current?.closest("[inert]"))
+        hide();
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
@@ -182,7 +184,7 @@ export function Frame({ screen, sidebar, names, dock, isToggle, notice, children
   useToggleKey(isToggle, toggle);
   // As T3 Code's sidebar state: the docked sidebar in a wide window, the one over the panes in a
   // narrow one.
-  const frame = { shown: wide ? dock.open : over, toggle, hide: hideDock, names };
+  const frame = { shown: wide ? dock.open : over, toggle, hide: hideDock, hideOverlay, names };
   return (
     <FrameContext value={frame}>
       <div data-screen={screen} className="flex h-screen overflow-hidden bg-surface text-ink">
