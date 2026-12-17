@@ -1,11 +1,11 @@
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Check } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { FOCUS } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 
 interface CheckboxFieldProps {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly defaultChecked?: boolean;
   /** The name it is sent under when the form is read, with the value "on" when checked. */
   readonly name?: string;

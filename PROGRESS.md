@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 138. 98 folder and composer cases passed. Check the branch and run the council.
+PR 268. 43 Electron cases passed. Check CI and the remaining council reports.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -261,12 +261,13 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 268. Keep one selection per drop. Preserve spaces and Arabic folder order.
 - 2026-12-17 Next 138. Choose individual files from a folder locally.
 - 2026-12-17 PR 267. Missing files block Send. Keep Stop, site checks and limits. Cancel replaced reads.
 - 2026-12-17 PR 265. Match the limits in both lists.
 - 2026-12-17 PR 262. Warn that quitting clears drafts. Keep Find and fit visible.
-- 2026-12-17 PR 261. Show and cancel photo preparation. Align names, keep focus, announce reads and clear warnings.
-- 2026-12-17 PR 258. Check dimensions and bytes, convert locally, preserve colour and frames, recover workers and cancel queued reads.
+- 2026-12-17 PR 261. Show, announce and cancel photo preparation.
+- 2026-12-17 PR 258. Limit and convert photos locally. Cancel queued reads.
 - 2026-12-17 Next 147. Read documents off-thread. Recover PDF ends. Cap expanded DOCX at 10 MiB and text at 20,000 characters per job. Later moves override CV choices.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries during turns and for closed jobs, site cards or questions.
 - 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.

@@ -36,6 +36,21 @@ function useFolderFiles(source: FolderSource | undefined) {
   return { rows, clear: () => setRows("reading") };
 }
 
+function FilePath({ path }: { readonly path: string }) {
+  const folders = path.split(/(?<=\/)/u);
+  const name = folders.pop();
+  return (
+    <span dir="ltr" className="whitespace-pre-wrap">
+      {folders.map((folder, index) => (
+        <bdi dir="ltr" key={index}>
+          {folder}
+        </bdi>
+      ))}
+      {name}
+    </span>
+  );
+}
+
 function FileList({
   rows,
   select,
@@ -56,7 +71,10 @@ function FileList({
     <ul className="flex max-h-80 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-1 pe-4 text-start [overflow-wrap:anywhere] [&_label]:[direction:ltr] [&_label]:[text-align:-webkit-match-parent] [&_[role=checkbox]]:focus-visible:-outline-offset-2">
       {rows.map(({ file, path }, index) => (
         <li key={index}>
-          <CheckboxField label={path} onCheckedChange={(checked) => select(file, checked)} />
+          <CheckboxField
+            label={<FilePath path={path} />}
+            onCheckedChange={(checked) => select(file, checked)}
+          />
         </li>
       ))}
     </ul>

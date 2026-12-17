@@ -3,9 +3,10 @@ export interface FolderFile {
   readonly path: string;
 }
 
-export type FolderSource =
-  | { readonly picked: readonly File[] }
-  | { readonly directories: readonly FileSystemDirectoryEntry[] };
+export interface FolderSource {
+  readonly picked: readonly File[];
+  readonly directories?: readonly FileSystemDirectoryEntry[];
+}
 
 // Filter names without reading contents. The regular attachment checks verify the bytes on selection.
 const supported = /\.(?:jpe?g|png|webp|gif|hei[cf]|pdf|docx)$/iu;
@@ -40,13 +41,8 @@ async function readDirectory(directory: FileSystemDirectoryEntry, signal: AbortS
 }
 
 export async function listFolder(source: FolderSource, signal: AbortSignal) {
-  if ("picked" in source) {
-    return folderChoices(
-      source.picked.map((file) => ({ file, path: file.webkitRelativePath || file.name })),
-    );
-  }
-  const files: FolderFile[] = [];
-  const pending = [...source.directories];
+  const files = source.picked.map((file) => ({ file, path: file.webkitRelativePath || file.name }));
+  const pending = [...(source.directories ?? [])];
   for (const directory of pending) {
     const entries = await readDirectory(directory, signal);
     for (const entry of entries) {

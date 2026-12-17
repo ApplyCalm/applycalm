@@ -45,7 +45,7 @@ async function samples(page: Page, base: string) {
   return folder;
 }
 
-async function dropFolder(page: Page, target: Locator, folder: string) {
+async function dropFolder(page: Page, target: Locator, ...files: string[]) {
   const box = await target.boundingBox();
   assert.ok(box);
   const session = await page.context().newCDPSession(page);
@@ -55,7 +55,7 @@ async function dropFolder(page: Page, target: Locator, folder: string) {
         type,
         x: box.x + box.width / 2,
         y: box.y + box.height / 2,
-        data: { items: [], files: [folder], dragOperationsMask: 1 },
+        data: { items: [], files, dragOperationsMask: 1 },
       });
     }
   } finally {
@@ -89,24 +89,23 @@ async function chooseFolder(page: Page, say: Say, folder: string, label: string)
   }
 }
 
-async function pathOrder(dialog: Locator) {
+async function pathOrder(dialog: Locator, adjacent = false) {
   const label = dialog.locator("label").filter({ hasText: "نماذج" });
-  const order = await label.evaluate((el) => {
-    const text = el.firstChild;
-    if (!text) throw new Error("Missing filename");
-    const range = new Range();
-    range.selectNodeContents(text);
-    const start = range.getClientRects()[0];
-    if (!start) throw new Error("Filename was not drawn");
-    range.setStart(text, 0);
-    range.setEnd(text, 1);
-    const folder = range.getBoundingClientRect();
-    const length = text.textContent?.length ?? 0;
-    range.setEnd(text, length);
-    range.setStart(text, length - 1);
-    return folder.x < range.getBoundingClientRect().x;
-  });
-  assert.ok(order, "The Latin root and filename must stay in path order");
+  const order = await label.evaluate((el, inside) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const positions: number[] = [];
+    const parts = inside ? /نماذج|طلبات/gu : /Samples|Draft\.pdf/gu;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of (node.textContent ?? "").matchAll(parts)) {
+        const range = new Range();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        positions.push(range.getBoundingClientRect().x);
+      }
+    }
+    return positions.length === 2 && Number(positions[0]) < Number(positions[1]);
+  }, adjacent);
+  assert.ok(order, "Folders and filename must stay in path order");
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -280,6 +279,106 @@ void test(
       await chooser.setFiles(pdf);
       await shown(page.getByText("cv.pdf", { exact: true }));
       assert.equal(await page.getByText(/Report-\d+\.pdf/u).count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("a drop onto an open picker cannot change what Attach will add", LIMIT, async () => {
+  const app = await appWith("folder-open", "en", turns);
+  const { page, userData } = app;
+  const say = messagesOf("en");
+  try {
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    const folder = join(userData, "Original");
+    mkdirSync(folder);
+    copyFileSync(pdf, join(folder, "Chosen.pdf"));
+    const other = await samples(page, userData);
+    await dropFolder(page, page.locator("#composer"), folder);
+    const dialog = page.getByRole("dialog");
+    const choice = dialog.getByRole("checkbox", { name: "Original/Chosen.pdf" });
+    await shown(choice);
+    await choice.click();
+    await dropFolder(page, dialog, other);
+    await dropFolder(page, dialog, pdf);
+    await shown(choice);
+    assert.ok(await choice.isChecked());
+    assert.equal(await dialog.getByRole("checkbox").count(), 1);
+    await dialog.getByRole("button", { name: say("composer.attachSelected") }).click();
+    await shown(page.getByText("Chosen.pdf", { exact: true }));
+    assert.equal(await page.getByText("cv.pdf", { exact: true }).count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "cancelling a mixed drop leaves even the loose file out of the draft",
+  LIMIT,
+  async () => {
+    const app = await appWith("folder-mixed", "en", turns);
+    const { page, userData } = app;
+    const say = messagesOf("en");
+    try {
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const folder = await samples(page, userData);
+      const field = page.locator("#composer");
+      const dialog = page.getByRole("dialog");
+      await dropFolder(page, field, folder, pdf);
+      await shown(dialog.getByRole("checkbox", { name: /Map.PNG/u }));
+      await page.keyboard.press("Escape");
+      await shown(dialog, { state: "hidden" });
+      assert.equal(await page.getByText("cv.pdf", { exact: true }).count(), 0);
+      assert.equal(await page.locator("#draft-files-note").count(), 0);
+      await dropFolder(page, field, folder, pdf);
+      const loose = dialog.getByRole("checkbox", { name: "cv.pdf", exact: true });
+      await shown(loose);
+      assert.equal(await dialog.getByRole("checkbox", { checked: true }).count(), 0);
+      await loose.click();
+      await dialog.getByRole("button", { name: say("composer.attachSelected") }).click();
+      await shown(page.getByText("cv.pdf", { exact: true }));
+      assert.deepEqual(await held(page, say), []);
+      assert.equal(await page.getByText("Draft.pdf", { exact: true }).count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "folder paths keep adjacent Arabic names in order and preserve spaces",
+  LIMIT,
+  async () => {
+    const app = await appWith("folder-names", "ar", turns);
+    const { page, userData } = app;
+    try {
+      await importCvs(page);
+      await toFitCard(page, messagesOf("ar"), { link, form });
+      const root = join(userData, "Jobs");
+      for (const name of ["Job A", "Job  A", "نماذج/طلبات"]) {
+        const folder = join(root, name);
+        mkdirSync(folder, { recursive: true });
+        copyFileSync(pdf, join(folder, "Draft.pdf"));
+      }
+      await dropFolder(page, page.locator("#composer"), root);
+      const dialog = page.getByRole("dialog");
+      await shown(dialog.getByRole("checkbox", { name: /نماذج/u }));
+      await attachmentShot(page, join(shots, "paths.png"));
+      const widths = await dialog
+        .locator("label")
+        .filter({ hasText: "Job A" })
+        .evaluateAll((labels) =>
+          labels.map((label) => {
+            const text = new Range();
+            text.selectNodeContents(label);
+            return text.getBoundingClientRect().width;
+          }),
+        );
+      await pathOrder(dialog, true);
+      assert.equal(new Set(widths).size, 2);
     } finally {
       await app.close();
     }

@@ -61,20 +61,17 @@ function useRowDrops(add: (drop: Dropped) => void, id: string | undefined) {
  * The field's paste handler, the box's drag handlers, and whether files are held over the box.
  * With `dropsOf`, the box also takes the files dropped on that application's row in the sidebar.
  */
-export function usePictureIntake(
-  draft: PictureDraft,
-  dropsOf?: string,
-  choose?: FolderPicker["choose"],
-) {
+export function usePictureIntake(draft: PictureDraft, dropsOf?: string, picker?: FolderPicker) {
   const { add } = draft;
+  const { choose, source } = picker ?? {};
   const takeDrop = useCallback(
     ({ files, folders, directories }: Dropped) => {
-      if (choose && directories?.length) {
-        choose({ directories });
-        if (files.length) void add(files);
-      } else void add(files, folders);
+      // Drops on the dialog bubble through its portal to the box behind it.
+      if (source) return;
+      if (choose && directories?.length) choose({ picked: files, directories });
+      else void add(files, folders);
     },
-    [add, choose],
+    [add, choose, source],
   );
   useRowDrops(takeDrop, dropsOf);
   const [over, setOver] = useState(false);

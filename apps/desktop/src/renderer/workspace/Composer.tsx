@@ -92,7 +92,7 @@ function usePictures(
   const intake = usePictureIntake(
     draft,
     takes ? dropsOf : undefined,
-    attach === "on" ? picker?.choose : undefined,
+    attach === "on" ? picker : undefined,
   );
   return {
     draft,
