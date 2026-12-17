@@ -5,7 +5,7 @@ import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
-import { folderSelection } from "./folder-files.ts";
+import { attachmentDialog } from "./folder-files.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
@@ -21,7 +21,7 @@ import { DraftOwnerContext } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
 import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
-import type { DraftAttachment, DraftPicture } from "./picture-draft.ts";
+import type { DraftAttachment } from "./picture-draft.ts";
 import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, Status } from "../preview/model.ts";
@@ -185,8 +185,7 @@ const offeredBy = (view: JobView | undefined): number[] =>
 
 // A second click on Close or the backdrop must not reach the employer's form.
 function useAttachmentDialogs() {
-  const [picture, open] = useState<DraftPicture>();
-  const [source, choose] = useReducer(folderSelection, undefined);
+  const [dialog, open] = useReducer(attachmentDialog, undefined);
   const [press, hold] = useState<Event>();
   useEffect(() => {
     if (!press) return undefined;
@@ -196,12 +195,11 @@ function useAttachmentDialogs() {
   const close = (event: Event) => {
     if (pressed(event)) hold(event);
     open(undefined);
-    choose(undefined);
   };
   return {
-    picture,
-    picker: { source, choose, close },
-    covered: picture !== undefined || source !== undefined || press !== undefined,
+    picture: dialog && "address" in dialog ? dialog : undefined,
+    picker: { source: dialog && "picked" in dialog ? dialog : undefined, choose: open, close },
+    covered: dialog !== undefined || press !== undefined,
     open,
     close,
   };

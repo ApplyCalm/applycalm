@@ -157,4 +157,31 @@ void test(
   },
 );
 
+void test(
+  "reloading Settings loses the job behind it and closes its result tabs",
+  LIMIT,
+  async () => {
+    const app = await appWith("links-settings-reload", "en", [search, reads]);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, "Orchard Lane, garden planner");
+      await siteCard(page, say, form);
+      const request = { application: shownId(page), link };
+      assert.ok(await page.evaluate((ask) => window.applycalm.openSearchLink(ask), request));
+      await page.evaluate(() => {
+        location.hash = "#settings/general";
+      });
+      const settings = page.getByRole("dialog", { name: say("frame.settings"), exact: true });
+      await shown(settings.locator("[data-section=general]"));
+      assert.equal((await page.evaluate(() => window.applycalm.getTabState()))?.tabs.length, 2);
+      await page.reload();
+      await shown(settings.locator("[data-section=general]"));
+      assert.equal((await page.evaluate(() => window.applycalm.getTabState()))?.tabs.length, 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -29,14 +29,30 @@ async function bounded(file: FileHandle, size: number, limit: number) {
   return bytes.subarray(0, used);
 }
 
+// O_NOFOLLOW only covers the last component and is unavailable on Windows.
+async function beforeOpen(expected: string) {
+  const dir = dirname(expected);
+  for (const parent of [dirname(dir), dir]) {
+    if (!(await lstat(parent)).isDirectory() || (await realpath(parent)) !== parent)
+      throw new Error("Attachment folder is a link or special file");
+  }
+  const seen = await lstat(expected);
+  if (!seen.isFile() || seen.nlink !== 1 || (await realpath(expected)) !== expected)
+    throw new Error("Attachment is a link or special file");
+  return seen;
+}
+
 async function storedBytes(workspace: string, path: string, limit: number) {
   try {
     const expected = join(await realpath(workspace), relative(workspace, path));
+    const before = await beforeOpen(expected);
     const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
     const file = await open(expected, flags);
     try {
       // Check the handle we will read against the name in the workspace after opening it.
       const current = await file.stat();
+      if (current.dev !== before.dev || current.ino !== before.ino)
+        throw new Error("Attachment changed while opening");
       if (!current.isFile() || current.nlink !== 1 || (await realpath(expected)) !== expected)
         throw new Error("Attachment is a link or special file");
       const seen = await lstat(expected);

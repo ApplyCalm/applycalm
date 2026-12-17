@@ -57,15 +57,16 @@ function serveNavigation(
 }
 
 function followApplication(window: BrowserWindow, tab: BrowserTab) {
-  const follow = (url: string) => {
+  const follow = (url: string, inPage: boolean) => {
     const { hash } = new URL(url);
-    if (hash === "#settings" || hash.startsWith("#settings/")) return;
+    // After a reload Settings has no application behind it to return to.
+    if (inPage && (hash === "#settings" || hash.startsWith("#settings/"))) return;
     const id = /^#workspace\/(\d{1,9})$/.exec(hash)?.[1];
     tab.closeOtherSources(id === undefined ? undefined : Number(id));
   };
-  window.webContents.on("did-navigate", (_event, url) => follow(url));
+  window.webContents.on("did-navigate", (_event, url) => follow(url, false));
   window.webContents.on("did-navigate-in-page", (_event, url, mainFrame) => {
-    if (mainFrame) follow(url);
+    if (mainFrame) follow(url, true);
   });
 }
 

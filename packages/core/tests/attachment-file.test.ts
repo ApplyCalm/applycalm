@@ -11,7 +11,7 @@ import {
   truncateSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -68,6 +68,23 @@ for (const kind of ["symbolic link", "hard link", "oversized picture", "linked f
       }
       await assert.rejects(inStore(folder, shownPicture(folder, id, 1)), /link|length/u);
       await assert.rejects(inStore(folder, toldAfterSite(folder, id)), /link|length/u);
+    }),
+  );
+}
+
+for (const parent of ["attachments", "application"]) {
+  void test("a missing picture cannot hide a linked " + parent + " folder", () =>
+    inFolder(async (folder) => {
+      const id = await approved(folder);
+      await inStore(folder, keepPictures(folder, id, "Compare.", [image]));
+      const dir = folderOf(folder, id);
+      const path = parent === "attachments" ? dirname(dir) : dir;
+      renameSync(path, join(folder, "earlier"));
+      const empty = join(folder, "empty");
+      mkdirSync(empty);
+      symlinkSync(empty, path, "dir");
+      await assert.rejects(inStore(folder, shownPicture(folder, id, 1)), /link/u);
+      await assert.rejects(inStore(folder, toldAfterSite(folder, id)), /link/u);
     }),
   );
 }
