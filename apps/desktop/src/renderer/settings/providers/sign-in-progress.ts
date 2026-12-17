@@ -1,5 +1,6 @@
 import type { CodexSignInLinkResult, CodexSignInPage } from "../../../shared/settings-info.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
+import { signInTurns } from "./sign-in-turns.ts";
 
 type Show = (notice: ProviderNotice, hasPage: boolean) => void;
 
@@ -16,9 +17,18 @@ export function signInProgress(account: string | null, method: "chatgpt" | "apiK
   let hasPage = false;
   let closed = false;
   let show: Show | undefined;
+  const presses = signInTurns();
+  const turn = presses.begin(account ?? "codex");
   const closePage = () => {
+    turn.end();
     closed = true;
     hasPage = false;
+    show?.(notice, hasPage);
+  };
+  const answer = (result: CodexSignInLinkResult) => {
+    if (!hasPage) return;
+    if (result === "ended") return closePage();
+    notice = LINK_NOTICES[result];
     show?.(notice, hasPage);
   };
   return {
@@ -31,15 +41,19 @@ export function signInProgress(account: string | null, method: "chatgpt" | "apiK
     },
     page: (event: CodexSignInPage) => {
       if (closed || method !== "chatgpt" || account !== event.account) return;
+      if (event.opened === null) {
+        notice = "signInChecking";
+        return closePage();
+      }
       hasPage = true;
       notice = event.opened ? "signingInHint" : "signInPageNotOpened";
       show?.(notice, hasPage);
     },
-    answer: (result: CodexSignInLinkResult) => {
-      if (!hasPage) return;
-      if (result === "ended") return closePage();
-      notice = LINK_NOTICES[result];
-      show?.(notice, hasPage);
+    answer,
+    request: async (asked: Promise<CodexSignInLinkResult>, failed: "notOpened" | "notCopied") => {
+      const heard = presses.press();
+      const result = await asked.catch(() => failed);
+      if (heard() !== undefined) answer(result);
     },
     closePage,
   };

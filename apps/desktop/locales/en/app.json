@@ -93,6 +93,7 @@
       "keyTooLong": "The key is too long. Paste a key with up to 16,384 characters.",
       "connect": "Connect",
       "signingInHint": "Finish signing in with OpenAI in your browser.",
+      "signInChecking": "Checking your Codex account.",
       "signingInKeyHint": "Signing in to Codex with your API key.",
       "keyUnconfirmed": "ApplyCalm couldn’t confirm which key Codex saved. OpenAI bills usage at API rates.",
       "signedInDone": "Signed in to Codex.",

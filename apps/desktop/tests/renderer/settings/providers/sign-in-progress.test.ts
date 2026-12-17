@@ -1,6 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { signInProgress } from "../../../../src/renderer/settings/providers/sign-in-progress.ts";
+import { parseCodexSignInPage } from "../../../../src/shared/settings-info.ts";
+
+void test("a page expiring while Settings is closed stays gone during verification", () => {
+  const progress = signInProgress(null, "chatgpt");
+  progress.page({ account: null, opened: true });
+  progress.page(parseCodexSignInPage({ account: null, opened: null }));
+  progress.answer("copied");
+  const seen: unknown[] = [];
+  progress.watch((notice, page) => seen.push([notice, page]));
+  assert.deepEqual(seen, [["signInChecking", false]]);
+});
+
+void test("Open can finish while Settings is closed and only the latest press counts", async () => {
+  const progress = signInProgress(null, "chatgpt");
+  progress.page({ account: null, opened: false });
+  const close = progress.watch((_, page) => assert.equal(page, true));
+  const reply = Promise.withResolvers<"opened">();
+  const pressed = progress.request(reply.promise, "notOpened");
+  close();
+  reply.resolve("opened");
+  await pressed;
+  const seen: string[] = [];
+  progress.watch((notice) => seen.push(notice));
+  const slow = Promise.withResolvers<"notOpened">();
+  const opening = progress.request(slow.promise, "notOpened");
+  await progress.request(Promise.resolve("copied"), "notCopied");
+  slow.resolve("notOpened");
+  await opening;
+  assert.deepEqual(seen, ["signingInHint", "signInLinkCopied"]);
+});
 
 void test("the sign-in page can arrive while Settings is closed", () => {
   const progress = signInProgress("work", "chatgpt");

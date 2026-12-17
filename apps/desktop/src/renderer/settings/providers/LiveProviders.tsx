@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
-import type { CodexSignInLinkResult, CodexSignInResult } from "../../../shared/settings-info.ts";
+import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
@@ -161,23 +161,14 @@ async function signIn(
 }
 
 /** Opening the running sign-in's page again, or copying its link. */
-function useSignInLink(turns: ReturnType<typeof signInTurns>, active: PendingSignIn | undefined) {
-  // Only the person's latest press answers, on the sign-in it was made in.
-  const answer = useCallback(
-    async (asked: Promise<CodexSignInLinkResult>, failed: "notOpened" | "notCopied") => {
-      const heard = turns.press();
-      const result = await asked.catch(() => failed);
-      if (heard() !== undefined) active?.progress.answer(result);
-    },
-    [turns, active],
-  );
+function useSignInLink(active: PendingSignIn | undefined) {
   const onOpenSignIn = useCallback(
-    () => void answer(window.applycalm.openCodexSignIn(), "notOpened"),
-    [answer],
+    () => void active?.progress.request(window.applycalm.openCodexSignIn(), "notOpened"),
+    [active],
   );
   const onCopySignInLink = useCallback(
-    () => void answer(window.applycalm.copyCodexSignInLink(), "notCopied"),
-    [answer],
+    () => void active?.progress.request(window.applycalm.copyCodexSignInLink(), "notCopied"),
+    [active],
   );
   return { onOpenSignIn, onCopySignInLink };
 }
@@ -236,7 +227,7 @@ function useSignIn(show: ShowCodex, notify: Notify) {
       begin(account, "apiKey", window.applycalm.signInCodexKey(account, apiKey)),
     [begin],
   );
-  const links = useSignInLink(turns, active);
+  const links = useSignInLink(active);
   // A cancelled sign-in's page is of no more use, though Codex may take a while to stop.
   const onCancelSignIn = useCallback(() => {
     active?.progress.closePage();

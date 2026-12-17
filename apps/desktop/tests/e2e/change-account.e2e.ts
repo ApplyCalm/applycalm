@@ -2,7 +2,7 @@
 // runs, and replaced by the sign-in's own buttons while a change runs, in English and Arabic.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts change-account
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -22,6 +22,26 @@ const statusOf = (page: Page) => page.locator("[data-part=provider-detail] [data
 
 const buttonOf = (page: Page, say: Say, key: string) =>
   statusOf(page).getByRole("button", { name: say(key) });
+
+async function checkingAccount(page: Page, home: string, say: Say, language: string) {
+  const start = buttonOf(page, say, "settings.providers.signIn");
+  await shown(start);
+  unlinkSync(join(home, "hold-reply"));
+  const read = join(home, "before-read");
+  writeFileSync(read, "");
+  try {
+    // The stand-in refuses browser login and holds the account check until we release it.
+    await start.click();
+    const checking = statusOf(page).getByText(say("settings.providers.signInChecking"));
+    await shown(checking);
+    assert.equal(await buttonOf(page, say, "settings.providers.openSignIn").count(), 0);
+    assert.equal(await buttonOf(page, say, "settings.providers.copySignInLink").count(), 0);
+    await page.screenshot({ path: join(shots, `${language}-checking.png`) });
+  } finally {
+    unlinkSync(read);
+  }
+  await shown(statusOf(page).getByText(say("settings.providers.signInFailed")));
+}
 
 /** A Codex that needs no OpenAI sign-in runs with no account, so it has none to change. */
 async function noAccount(page: Page, say: Say): Promise<void> {
@@ -119,6 +139,7 @@ for (const language of ["en", "ar"] as const) {
         await cancel.click();
         await shown(statusOf(page).getByText(say("settings.providers.signInCancelled")));
         assert.equal(await hint.count(), 0);
+        await checkingAccount(page, home, say, language);
       } finally {
         await app.close();
       }

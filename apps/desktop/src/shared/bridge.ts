@@ -321,7 +321,7 @@ export interface ApplyCalmBridge {
   readonly signInCodexKey: (account: CodexAccountRef, apiKey: string) => Promise<CodexSignInResult>;
   /** Cancels an active Codex sign-in flow. */
   readonly cancelCodexSignIn: () => Promise<void>;
-  /** Hears that Codex gave a sign-in its page, and whether the person's browser opened it. */
+  /** Reports whether the browser opened the page and when the link expires. */
   readonly onCodexSignInPage: (listener: (page: CodexSignInPage) => void) => () => void;
   /** Opens the sign-in's page in the person's browser again. */
   readonly openCodexSignIn: () => Promise<CodexSignInLinkResult>;

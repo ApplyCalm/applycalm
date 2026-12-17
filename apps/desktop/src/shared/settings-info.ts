@@ -66,10 +66,10 @@ export const CodexKeySignInSchema = Schema.Struct({
   ),
 });
 
-/** Codex gave `account`'s sign-in its page, which did or did not open. The link stays in main. */
+/** The browser opened the page or failed to open it. Null means the link expired in main. */
 export const CodexSignInPageSchema = Schema.Struct({
   account: CodexAccountRefSchema,
-  opened: Schema.Boolean,
+  opened: Schema.NullOr(Schema.Boolean),
 });
 export type CodexSignInPage = typeof CodexSignInPageSchema.Type;
 export const parseCodexSignInPage = Schema.decodeUnknownSync(CodexSignInPageSchema);

@@ -16,6 +16,7 @@ export type ProviderNotice =
   | "installFailed"
   | "installCancelled"
   | "signingInHint"
+  | "signInChecking"
   | "signingInKeyHint"
   | "keyUnconfirmed"
   | "signedInDone"
@@ -49,6 +50,7 @@ export function NoticeLine({
     installFailed: t("settings.providers.installFailed"),
     installCancelled: t("settings.providers.installCancelled"),
     signingInHint: t("settings.providers.signingInHint"),
+    signInChecking: t("settings.providers.signInChecking"),
     signingInKeyHint: t("settings.providers.signingInKeyHint"),
     keyUnconfirmed: t("settings.providers.keyUnconfirmed"),
     signedInDone: t("settings.providers.signedInDone"),
