@@ -13,6 +13,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { folderOf, keepPictures, shownPicture, toldAfterSite } from "../src/attachments.ts";
 import { PICTURE_BYTES_MAX } from "../src/picture-kind.ts";
 import { messagesOf } from "../src/messages.ts";
@@ -20,6 +22,32 @@ import { approved, atTime, inStore, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
 const image = { name: "Draft.png", bytes: Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10) };
+
+void test("a failed database commit rolls back the new attachment and allows a retry", () =>
+  inFolder(async (folder) => {
+    const id = await approved(folder);
+    const save = keepPictures(folder, id, "Compare.", [image]);
+    const abortAtCommit = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // A deferred constraint lets SQLite accept the insert but refuse COMMIT.
+      yield* sql`CREATE TEMP TABLE deferred_check (
+        id INTEGER PRIMARY KEY, parent INTEGER REFERENCES deferred_check(id) DEFERRABLE INITIALLY DEFERRED
+      )`;
+      yield* sql`CREATE TEMP TRIGGER check_attachment AFTER INSERT ON attachments
+        BEGIN INSERT INTO deferred_check VALUES (1, 42); END`;
+      return yield* save;
+    });
+    await assert.rejects(inStore(folder, abortAtCommit), (error: unknown) => {
+      assert.ok(error instanceof Error && error.cause instanceof Error);
+      assert.ok(error.cause.cause instanceof Error);
+      assert.match(error.cause.cause.message, /FOREIGN KEY constraint failed/u);
+      return true;
+    });
+    assert.deepEqual(await inStore(folder, messagesOf(id)), []);
+    assert.deepEqual(readdirSync(folderOf(folder, id)), []);
+    await inStore(folder, save);
+    assert.deepEqual(readdirSync(folderOf(folder, id)), ["1.png"]);
+  }));
 
 for (const kind of ["symbolic link", "hard link", "oversized picture", "linked folder"]) {
   void test("the feed and the turn both refuse the " + kind, () =>

@@ -83,12 +83,20 @@ const keeps = (application: number, made: "pack" | "emailDraft") =>
   );
 
 /** Notes an incomplete pack/email turn so Try again appears if the agent finished without saving. */
-const noteIncomplete = (application: number) =>
+const noteIncomplete = (application: number, reason: "stopped" | "otherApplication" = "stopped") =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
     if (last === undefined || last.state !== "ended") return;
     const at = new Date(yield* Clock.currentTimeMillis).toISOString();
-    yield* append(last.id, [{ kind: "ended", reason: "stopped", at }]);
+    yield* append(last.id, [{ kind: "ended", reason, at }]);
+  });
+
+// The employer form has Hand back. A pack or email needs Try again after the CV card closes.
+export const notePausedApproval = (application: number, otherJob: boolean) =>
+  Effect.gen(function* () {
+    const due = yield* dueTurn(application);
+    if (due === "pack" || due === "email")
+      yield* noteIncomplete(application, otherJob ? "otherApplication" : "stopped");
   });
 
 /**

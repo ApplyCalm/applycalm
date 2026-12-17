@@ -14,7 +14,18 @@ import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
 import { untilEnded } from "./fill-steps.ts";
-import { endings, heard, send, stopNote, toldData, toldTasks, untilKind } from "./job-steps.ts";
+import {
+  endings,
+  firstTurnCalls,
+  heard,
+  send,
+  shownId,
+  stopNote,
+  toldData,
+  toldTasks,
+  untilKind,
+} from "./job-steps.ts";
+import { pdf } from "./interrupted-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -52,7 +63,7 @@ const routeTurns = (kind: "board_only" | "email", finalCall: object) => [
   { calls: [finalCall] },
 ];
 
-async function approveAfterFit(page: Page, say: Say): Promise<void> {
+async function toApproval(page: Page, say: Say): Promise<void> {
   await importCvs(page);
   await page.getByLabel(say("composer.label")).fill(LINK);
   await page.getByRole("button", { name: say("composer.send") }).click();
@@ -62,6 +73,10 @@ async function approveAfterFit(page: Page, say: Say): Promise<void> {
     .first()
     .click();
   await untilKind(page, "tailor");
+}
+
+async function approveAfterFit(page: Page, say: Say): Promise<void> {
+  await toApproval(page, say);
   await page
     .getByRole("button", { name: say("workspace.approveCv") })
     .first()
@@ -331,6 +346,47 @@ void test("a message sent while the email turn works makes another turn read it 
     await close();
   }
 });
+
+const routes: readonly ("board_only" | "email")[] = ["board_only", "email"];
+for (const route of routes) {
+  void test(route + " offers Try again when a newer job took the tab before approval", async () => {
+    const say = messagesOf("en");
+    const work = { calls: firstTurnCalls(LINK).slice(0, 1), waits: true };
+    const retry = { calls: [route === "email" ? EMAIL_CALL : PACK_CALL] };
+    const turns = [...routeTurns(route, PACK_CALL).slice(0, 4), work, retry];
+    const { page, userData, close } = await appWith("approval-" + route, "en", turns);
+    try {
+      await toApproval(page, say);
+      await untilEnded(page, "ended");
+      const result = await page.evaluate(
+        async ({ application, file, link }) => {
+          const api = window.applycalm;
+          const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
+          const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
+          const approval = api.approveCv({ application, kept: [] });
+          const other = await api.startJob(link);
+          const [saved] = await Promise.all([sending, approval]);
+          const view = await api.getJob(application);
+          const working = other.kind === "started" && (await api.getJob(other.application)).working;
+          const approved = view.runs.some((run) =>
+            run.events.some((e) => e.kind === "tailorApproved"),
+          );
+          return { saved, working, approved };
+        },
+        { application: shownId(page), file: [...readFileSync(pdf)], link: LINK + "?second" },
+      );
+      assert.deepEqual(result, { saved: { kept: true }, working: true, approved: true });
+      const button = page.getByRole("button", { name: say("run.tryAgain") });
+      await shown(button, { timeout: STEP_MS });
+      await button.click();
+      const card = route === "email" ? '[data-part="email-draft-card"]' : '[data-part="pack-card"]';
+      await shown(page.locator(card), { timeout: STEP_MS });
+      assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"));
+    } finally {
+      await close();
+    }
+  });
+}
 
 void test("the app never came to the front while the tests ran", () => {
   neverInFront();

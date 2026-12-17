@@ -116,6 +116,9 @@ void test("an oversized file that moved keeps its size warning and the next file
     const { draft, joined, read } = draftOf();
     const why = await joinEach([moved, file("later.png")], draft, read);
     assert.deepEqual(why, { reason: "size", picture: "unknown", readFailed: true });
+    const full = draftOf(Array.from({ length: PICTURES_MAX }, () => picture("kept.png")));
+    assert.deepEqual(await joinEach([moved], full.draft, full.read), { reason: "count" });
+    assert.equal(full.joined.length, PICTURES_MAX);
     assert.deepEqual(
       joined.map((item) => item.name),
       ["later.png"],

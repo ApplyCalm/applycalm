@@ -51,8 +51,8 @@ interface Unread {
 /** Why `file` may not join a draft of `count` pictures and `bytes` bytes, or undefined when it may. */
 function refusalOf(file: Unread, count: number, bytes: number): PictureRefusal | undefined {
   if (file.name.length > PICTURE_NAME_MAX) return { reason: "name" };
-  if (file.size > PICTURE_BYTES_MAX) return { reason: "size", picture: file.name };
   if (count + 1 > PICTURES_MAX) return { reason: "count" };
+  if (file.size > PICTURE_BYTES_MAX) return { reason: "size", picture: file.name };
   if (bytes + file.size > PICTURES_BYTES_MAX) return { reason: "total" };
   return undefined;
 }
