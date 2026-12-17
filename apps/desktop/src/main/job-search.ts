@@ -14,14 +14,13 @@ import type { TurnEnd } from "./job-turn-end.ts";
 const WEB = /^https?:\/\//i;
 
 export function searchAddress(address: string) {
-  if (address.length > SENT_MAX || !WEB.test(address)) return undefined;
-  const page = addressToOpen(address);
-  return page && page.href.length <= SENT_MAX ? page : undefined;
+  return WEB.test(address) ? addressToOpen(address) : undefined;
 }
 
 function sources(listed: readonly string[]) {
   const links = new Set<string>();
   for (const address of listed) {
+    if (address.length > SENT_MAX) continue;
     const page = searchAddress(address);
     if (page) links.add(page.href);
   }
@@ -42,8 +41,7 @@ export type Answered =
 export function answeredPage(answer: string | undefined, listed: readonly string[]): Answered {
   if (listed.length === 0) return { kind: "noResults" };
   const address = answer?.trim() ?? "";
-  const opens =
-    address.length <= SENT_MAX && WEB.test(address) ? addressToOpen(address) : undefined;
+  const opens = address.length <= SENT_MAX ? searchAddress(address) : undefined;
   if (opens === undefined || !listed.includes(address)) return { kind: "noPage" };
   return { kind: "found", link: opens.href };
 }

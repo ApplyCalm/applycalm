@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 157. Review source tabs. The first tab also hit the known Dark issue in Next 163.
+PR 264. Check the fixes for long links and Electron settings. Restart test awaits approval.
 
 See `docs/log/` for `main`.
 
@@ -263,10 +263,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 157. Keep long Arabic links. The Electron settings check covers both tabs.
 - 2026-12-17 Next 157. Show search links in the posting step. Open each in a separate tab without replacing the form.
-- 2026-12-17 Next 159. Opening a step keeps the feed following new activity.
-- 2026-12-17 Next 159. Field names align with Arabic labels. The expand button goes away when the name fits.
-- 2026-12-17 Next 159. You can expand a long field name that arrives after its step. It wraps below the label and stays in view.
+- 2026-12-17 Next 159. Opening a step keeps following new activity. Long field names expand and wrap, including those that arrive late. Arabic labels align.
 
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.

@@ -15,9 +15,12 @@ export const SentLinkSchema = Schema.String.check(
 /** An application, by the id the Applications page knows it by. */
 export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
+// Each UTF-16 unit of a listed address can expand to three percent-encoded UTF-8 bytes.
+const ResultAddress = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(SENT_MAX * 9));
+
 export const SearchLinkSchema = Schema.Struct({
   application: ApplicationIdSchema,
-  link: SentLinkSchema,
+  link: ResultAddress,
 });
 export type SearchLink = typeof SearchLinkSchema.Type;
 
@@ -158,7 +161,7 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("step"),
     step: Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage"]),
     detail: Schema.optionalKey(Schema.String),
-    links: Schema.optionalKey(Schema.Array(SentLinkSchema)),
+    links: Schema.optionalKey(Schema.Array(ResultAddress)),
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String, ...at }),

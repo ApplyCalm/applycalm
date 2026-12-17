@@ -4,7 +4,6 @@
 import {
   app,
   type BrowserWindow,
-  type BrowserWindowConstructorOptions,
   type DownloadItem,
   type Event,
   type HandlerDetails,
@@ -268,14 +267,15 @@ const ABORTED = -3;
 
 // A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
 const MOST_TABS = 10;
-const isolated = {
-  webPreferences: {
-    partition: PROFILE_PARTITION,
-    sandbox: true,
-    contextIsolation: true,
-    nodeIntegration: false,
-  },
-};
+const isolatedView = () =>
+  new WebContentsView({
+    webPreferences: {
+      partition: PROFILE_PARTITION,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
 
 /** The application's tabs: the agent's first, then those its pages opened. */
 interface Tabs {
@@ -376,11 +376,9 @@ function drop(tabs: Tabs, view: WebContentsView): void {
 function adopt(
   tabs: Tabs,
   opener: WebContents | number,
-  options: BrowserWindowConstructorOptions,
+  view: WebContentsView,
   carries: boolean,
 ): WebContents {
-  // Electron puts the new page in `options`, and the view must take that page (window-open.md).
-  const view = new WebContentsView(options);
   view.setVisible(false);
   tabs.window.contentView.addChildView(view);
   tabs.views.push(view);
@@ -453,7 +451,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
     action: "allow",
     outlivesOpener: true,
     createWindow: (options) => {
-      const made = adopt(tabs, page, options, !refused);
+      const made = adopt(tabs, page, new WebContentsView(options), !refused);
       if (refused) refusedOpenings.set(made, unhashed(details.url));
       return made;
     },
@@ -485,7 +483,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   // A session takes the app-wide user agent when it is made, so that one is set first.
   presentAsChrome(app, session.defaultSession, process.versions.chrome);
   lockSession(session.fromPartition(PROFILE_PARTITION));
-  const first = new WebContentsView(isolated);
+  const first = isolatedView();
   first.setVisible(false);
   window.contentView.addChildView(first);
   const tabs: Tabs = {
@@ -520,7 +518,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     },
     openSource: (address, application) => {
       if (tabs.views.length >= MOST_TABS) return false;
-      const child = adopt(tabs, application, isolated, false);
+      const child = adopt(tabs, application, isolatedView(), false);
       child.loadURL(address.href).catch(() => report(tabs));
       return true;
     },
