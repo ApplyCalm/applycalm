@@ -1,3 +1,5 @@
+import type { DraftPicture } from "./picture-draft.ts";
+
 export interface FolderFile {
   readonly file: File;
   readonly path: string;
@@ -8,8 +10,10 @@ export interface FolderSource {
   readonly directories?: readonly FileSystemDirectoryEntry[];
 }
 
-// A native chooser may finish after a drop has already opened the selection dialog.
-export function folderSelection(current: FolderSource | undefined, next: FolderSource | undefined) {
+type AttachmentDialog = FolderSource | DraftPicture | undefined;
+
+// A native chooser may finish after a drop or a preview has opened another dialog.
+export function attachmentDialog(current: AttachmentDialog, next: AttachmentDialog) {
   return next === undefined ? undefined : (current ?? next);
 }
 

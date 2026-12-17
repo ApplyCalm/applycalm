@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 272. The full check and 88 Electron tests across ten suites passed. The earlier Dark page failure remains tracked in Next 163. Finish review and CI on the latest commit, then verify main before closing the source PRs. Leave screenshot references unchanged.
+PR 272. All three reviewers finished both rounds. Four new regression tests reproduced the remaining findings and passed after the fixes. Finish the repository check and CI, then verify main before closing the source PRs. Keep the screenshot failures visible and the references unchanged.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -255,6 +255,7 @@ The stack holds 235 to 246.
 254. Provide recovery when a saved attachment becomes unreadable or corrupt. A turn must not silently omit the file (PR 272).
 255. Check folder link handling on Windows. On macOS, Electron omitted file and directory links through both the picker and drop (PR 272).
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
+257. Keep the floating Scroll to end button clear of the next step in a short Activity pane. The English and Arabic search result pictures show it covering part of the row below the links (PR 272).
 
 ## Questions
 
@@ -268,6 +269,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Keep a late folder choice out of an open picture preview. Close result tabs when reloading Settings loses the job behind it. Check both parent folders and the file before opening a saved attachment.
 - 2026-12-17 Wait for earlier attachments on Try again and provider confirmation. Offer Try again when another job delays a pack or email after CV approval. Undo new files if SQLite rejects the commit and check the file count before reading a photo header.
 - 2026-12-17 Hand back clears earlier presses and cancels a held form immediately. Only the next fill waits for a document. A later Stop cancels that fill.
 - 2026-12-17 Preserve earlier files on a failed send, check saved pictures before use and wait for a pending send before counting new attachments. Show the billing risk if Codex cannot confirm a key and close old result tabs after a full navigation.

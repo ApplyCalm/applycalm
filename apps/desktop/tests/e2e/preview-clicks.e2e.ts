@@ -6,6 +6,7 @@ import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { wide } from "./frame-steps.ts";
+import { dropFolder, finishFolderChoice, samples } from "./folder-steps.ts";
 import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { drawnPng, held, holds, pick, png } from "./picture-steps.ts";
@@ -209,5 +210,41 @@ void test(
     }
   },
 );
+
+void test("a late folder choice leaves the open picture preview alone", LIMIT, async () => {
+  const app = await appWith("preview-folder", "en", turns);
+  const { page, userData } = app;
+  try {
+    await draft(page, 1);
+    const folder = await samples(page, userData);
+    await page.getByRole("button", { name: say("composer.attach"), exact: true }).click();
+    const choosing = page.waitForEvent("filechooser");
+    await page.getByRole("menuitem", { name: say("composer.folder") }).click();
+    const input = (await choosing).element();
+    await preview(page, 1).click();
+    const close = page.getByRole("button", { name: say("composer.closePreview") });
+    await shown(close);
+    const result = await input.evaluateHandle((element) => ({
+      changed: new Promise<void>((resolve) => {
+        element.addEventListener("change", () => resolve(), { once: true });
+      }),
+    }));
+    await finishFolderChoice(page, folder);
+    await result.evaluate(({ changed }) => changed);
+    await result.dispose();
+    assert.equal(await page.getByRole("dialog", { includeHidden: true }).count(), 1);
+    await close.click();
+    await shown(page.getByRole("dialog"), { state: "detached" });
+    await dropFolder(page, page.locator("#composer"), folder);
+    const dialog = page.getByRole("dialog");
+    await shown(dialog.getByRole("checkbox", { name: /Map.PNG/u }));
+    assert.ok(
+      await dialog.getByRole("button", { name: say("composer.attachSelected") }).isDisabled(),
+    );
+    await holds(page, say, 1);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);
