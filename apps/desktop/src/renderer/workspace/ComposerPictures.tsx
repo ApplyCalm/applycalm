@@ -16,8 +16,8 @@ import { useLanguage } from "../i18n.ts";
 import type { DraftPicture } from "./picture-draft.ts";
 import type { Refused } from "./use-picture-draft.ts";
 
-// The kinds the store keeps. A file of another kind picked anyway is refused by its bytes.
-const KINDS = "image/gif,image/jpeg,image/png,image/webp,.pdf,.docx";
+const KINDS =
+  "image/gif,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.pdf,.docx";
 
 interface AttachProps {
   /** While the application takes no files yet, a press says so and opens no chooser. */

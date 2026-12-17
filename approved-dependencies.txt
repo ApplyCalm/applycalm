@@ -37,3 +37,4 @@ axe-core: the accessibility scanner of the measured pass (DESIGN.md step 5). The
 pdfjs-dist: Mozilla's PDF.js, which reads the text of a CV the person imports as a PDF, on their computer (ARCHITECTURE §7). The owner approved it on 2026-12-02. Since `t3-cv-pdf` it also draws an application's saved PDF in the app's page, through resume-engine's `./pdf-view`, for T3 Code's PDF viewer (Questions 68).
 mammoth: reads the text of a CV the person imports as a DOCX, on their computer (ARCHITECTURE §7). The owner approved it on 2026-12-02.
 @applycalm/resume-engine: the app's own CV engine in packages/resume-engine (ARCHITECTURE §7). The desktop app prints its CV template. The owner approved it on 2026-12-02.
+heic-to: decodes HEIC and HEIF photos locally for the message box. The owner approved it on 2026-12-17 (owner answers, Next 155).

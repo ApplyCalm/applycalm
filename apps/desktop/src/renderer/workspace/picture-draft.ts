@@ -9,6 +9,7 @@ import {
   PICTURES_MAX,
 } from "@applycalm/core/picture-kind";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
+import { canShrink } from "./photo.ts";
 
 /** A picture as it goes to the main process. */
 export interface ReadPicture {
@@ -37,6 +38,7 @@ type ReadFile = Pick<ReadPicture, "name" | "bytes">;
 /** What is known of a file before it is read. */
 interface Unread {
   readonly name: string;
+  readonly type?: string;
   readonly size: number;
 }
 
@@ -99,7 +101,7 @@ async function joined<F extends Unread, P extends ReadFile>(
 /**
  * Reads `files` one after another, and joins each that is a picture and fits what the draft holds
  * by then, so a file that is none takes no picture's place. It gives why the first one left out
- * was. A file too large is refused by its size, before any of it is read.
+ * was. A photo that can shrink counts by its final size once read.
  */
 export async function joinEach<F extends Unread, P extends ReadFile>(
   files: readonly F[],
@@ -108,7 +110,8 @@ export async function joinEach<F extends Unread, P extends ReadFile>(
 ): Promise<PictureRefusal | undefined> {
   let refused: PictureRefusal | undefined;
   for (const file of files) {
-    const unread = fitting(draft.held(), [file]).refused;
+    const source = canShrink(file) ? { name: file.name, size: 0 } : file;
+    const unread = fitting(draft.held(), [source]).refused;
     // One read at a time: each file is fitted to the pictures read before it.
     const why = unread ?? (await joined(file, draft, read));
     refused ??= why;

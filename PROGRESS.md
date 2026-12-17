@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
-PR 249. Both ordering tests pass. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
+Next 155 on PR 249. Checks and 29 Electron tests passed. Council review next. Finish the 96 [T3 rows](./docs/t3/README.md) before 130 and 121 (64).
 
 ## Next
 
@@ -166,7 +166,7 @@ PR 249. Both ordering tests pass. Finish the 96 Phase 1 [T3 Code rows](./docs/t3
 152. Open a picture large on a press and fold a long row into "+3", as T3 Code does.
 153. Ask the owner whether a picture may go with no words, as in T3 Code.
 154. Ask the owner whether the design review may let pictures stand inside the box, as T3 Code's do.
-155. Ask the owner for `heic-to`, T3 Code's package for a HEIC photo, and make a large photo smaller.
+155. Done.
 156. Log the page's failed promises: they reach its console alone (council on 134).
 157. Ask the owner whether a run keeps what a tool gave back, for an open step to show as T3 Code's does: a new place for what the agent read (rule 28).
 158. Start the time on a run's line at its column's start, as every other line's. A button centres it.
@@ -264,6 +264,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 155. Convert HEIC and HEIF to JPEG locally and shrink large photos.
 - 2026-12-17 Next 147. A later move or job takes priority over a delayed CV choice.
 - 2026-12-17 Next 147. Read documents in order off the main thread. Keep the fit card in reach.
 - 2026-12-17 Next 147. Read PDF and DOCX text locally. Limit unpacked DOCX to 10 MiB and all document text to 20,000 characters per application (Question 68). Recover missing PDF end markers.

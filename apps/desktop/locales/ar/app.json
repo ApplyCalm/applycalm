@@ -545,8 +545,8 @@
     "pictures": "الصور المرفقة",
     "removePicture": "إزالة {{name}}",
     "refused": {
-      "kind": "تعذّرت قراءة «{{name}}». اختر ملفاً بصيغة PDF أو DOCX أو PNG أو JPEG أو GIF أو WebP.",
-      "kindOf": "اختر ملفاً بصيغة PDF أو DOCX أو PNG أو JPEG أو GIF أو WebP.",
+      "kind": "تعذّرت قراءة «{{name}}». اختر ملفاً بصيغة PDF أو DOCX أو PNG أو JPEG أو HEIC أو HEIF أو GIF أو WebP.",
+      "kindOf": "اختر ملفاً بصيغة PDF أو DOCX أو PNG أو JPEG أو HEIC أو HEIF أو GIF أو WebP.",
       "noText": "لا يوجد نص مقروء في «{{name}}». أزله واختر مستنداً يمكنك تحديد نصّه.",
       "unreadable": "تعذّر فتح «{{name}}». أزله واختر ملف PDF أو DOCX غير محمي بكلمة مرور.",
       "expanded": "يتجاوز حجم «{{name}}» بعد فك الضغط {{size}}. اختر مستند Word أصغر.",

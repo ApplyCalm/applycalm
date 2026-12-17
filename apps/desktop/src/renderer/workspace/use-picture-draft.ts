@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import { type BoxDraft, boxes, reads, whileRead } from "./box-draft.ts";
 import { useKept } from "./kept.ts";
+import { preparePhoto } from "./photo.ts";
 import { type DraftAttachment, joinEach, pictureOf, restored, told } from "./picture-draft.ts";
 
 /** Why nothing was attached: a picture refused, or one the clipboard does not hold yet. */
@@ -45,10 +46,16 @@ async function read(file: File): Promise<DraftAttachment | PictureRefusal> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = documentKind(bytes);
   if (kind !== null) return { name: file.name, key: crypto.randomUUID(), kind, bytes };
-  const picture = pictureOf(file.name, bytes);
+  const photo = await preparePhoto(file, bytes);
+  if (!photo) return { reason: "kind", picture: file.name };
+  const picture = pictureOf(photo.name, photo.bytes);
   if ("reason" in picture) return picture;
   // The file is read once: the strip draws the bytes that go to the main process.
-  return { ...picture, key: crypto.randomUUID(), address: await addressOf(bytes, picture.kind) };
+  return {
+    ...picture,
+    key: crypto.randomUUID(),
+    address: await addressOf(photo.bytes, picture.kind),
+  };
 }
 
 /** The reads of the draft `key` under way, whichever box began them (box-draft.ts). */

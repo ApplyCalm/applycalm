@@ -42,6 +42,45 @@ function draftOf(start: readonly Picture[] = []) {
   };
 }
 
+const source = (name: string, type: string, size = PICTURE_BYTES_MAX + 1) => ({
+  name,
+  size,
+  type,
+});
+
+void test("photo sources may shrink, but the converted files must fit both limits", async () => {
+  const { joined, draft } = draftOf([
+    picture("first.png", PICTURE_BYTES_MAX),
+    picture("next.jpg", PICTURE_BYTES_MAX - 100),
+  ]);
+  const inputs = [
+    source("camera.HEIF", "application/octet-stream"),
+    source("scan.png", "image/png"),
+    source("clipped.jpg", "image/jpeg"),
+  ];
+  const read = (one: { name: string }) =>
+    Promise.resolve(picture(one.name, one.name === "scan.png" ? 90 : 50));
+  assert.deepEqual(await joinEach(inputs, draft, read), { reason: "total" });
+  assert.deepEqual(
+    joined.slice(2).map((image) => image.name),
+    ["camera.HEIF", "clipped.jpg"],
+  );
+  const big = source("photo.heic", "image/heic");
+  const other = draftOf();
+  assert.deepEqual(await joinEach([big], other.draft, other.read), {
+    reason: "size",
+    picture: big.name,
+  });
+  assert.deepEqual(other.joined, []);
+  const tooLarge = source("huge.jpg", "image/jpeg", 50 * 1024 * 1024 + 1);
+  for (const input of [tooLarge, source("text.pdf", "application/pdf")]) {
+    assert.deepEqual(
+      await joinEach([input], other.draft, () => assert.fail("read an oversized file")),
+      { reason: "size", picture: input.name },
+    );
+  }
+});
+
 void test("files that fit join the draft in the order given, and nothing is refused", () => {
   const files = [file("a.png"), file("b.jpg")];
   assert.deepEqual(fitting([], files), { taken: files });
