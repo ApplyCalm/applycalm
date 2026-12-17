@@ -48,7 +48,14 @@ export const OpenCodeModels = Schema.Array(
 );
 export type OpenCodeModels = typeof OpenCodeModels.Type;
 export const parseOpenCodeModels = Schema.decodeUnknownSync(OpenCodeModels);
-const OpenCodeChoiceSchema = Schema.Struct({ source: ModelSourceSchema, model: OpenCodeModelId });
+const OpenCodeChoiceSchema = Schema.Struct({
+  source: ModelSourceSchema,
+  model: OpenCodeModelId,
+}).check(
+  Schema.makeFilter(
+    ({ source, model }) => source === "direct" && /^(?:openai|anthropic|mistral)\//u.test(model),
+  ),
+);
 export type OpenCodeChoice = typeof OpenCodeChoiceSchema.Type;
 export type ModelSource = typeof ModelSourceSchema.Type;
 
@@ -97,14 +104,7 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
-  openCode: Schema.optionalKey(
-    OpenCodeChoiceSchema.check(
-      Schema.makeFilter(
-        ({ source, model }) =>
-          source === "direct" && /^(?:openai|anthropic|mistral)\//u.test(model),
-      ),
-    ),
-  ),
+  openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
   browserLook: Schema.optionalKey(LookSchema),

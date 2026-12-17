@@ -44,7 +44,6 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   // The person's own Stop, Take control or work on another application is no fault: a quiet mark.
   const byPerson = ["byPerson", "tookControl", "otherApplication"].includes(item.reason);
   const mark = item.reason === "tookControl" ? Hand : byPerson ? Square : CircleAlert;
-  const actions = useRunActions();
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="flex items-baseline gap-2 text-small">
@@ -63,11 +62,26 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
       )}
       {/* Hand back and the question card each resume work themselves. A closed posting stays closed. */}
       {["tookControl", "notPublicQuestion", "notPublicSaved"].includes(item.reason) ? null : (
-        <Button icon={RotateCcw} onClick={actions?.tryAgain}>
-          {t("run.tryAgain")}
-        </Button>
+        <Retry />
       )}
     </div>
+  );
+}
+
+function Retry() {
+  const { t } = useTranslation();
+  const actions = useRunActions();
+  return (
+    <>
+      {actions?.searchModel ? (
+        <p className="text-small text-ink-muted wrap-anywhere">
+          {t("run.searchRetry", { model: actions.searchModel })}
+        </p>
+      ) : null}
+      <Button icon={RotateCcw} onClick={actions?.tryAgain}>
+        {t("run.tryAgain")}
+      </Button>
+    </>
   );
 }
 

@@ -188,3 +188,40 @@ void test("a queued confirmation must match before a turn can replace another ap
     false,
   );
 });
+
+void test("a provider switch during shutdown cancels the handover before sending anything", async () => {
+  const { agentAfterHandover } = await import("../../src/main/run-agent.ts");
+  const work = runAgent(data, SETTINGS, undefined);
+  const own = runAgent(data, SETTINGS, OWN);
+  let current = work;
+  let stops = 0;
+  const read = async () => current;
+  const handover = async () => {
+    stops += 1;
+    current = own;
+  };
+  assert.equal(await agentAfterHandover(ownFile, read, handover), undefined);
+  assert.equal(stops, 0);
+  assert.equal(await agentAfterHandover(workFile, read, handover), undefined);
+  assert.equal(stops, 1);
+  assert.equal(await agentAfterHandover(ownFile, read, handover), own);
+  assert.equal(stops, 2);
+});
+
+void test("a saved search cannot switch to TinyFish or a different model after Try again", async () => {
+  const { agentAfterHandover } = await import("../../src/main/run-agent.ts");
+  const openCode = { source: "direct", model: "openai/sample" } as const;
+  const codex = runAgent(data, SETTINGS, undefined);
+  const direct = runAgent(data, { ...SETTINGS, openCode }, undefined);
+  const read = async () => direct;
+  let stops = 0;
+  const stop = async () => {
+    stops += 1;
+  };
+  assert.equal(await agentAfterHandover({ searchModel: null }, read, stop), undefined);
+  const shown = { searchModel: openCode.model };
+  assert.equal(await agentAfterHandover(shown, async () => codex, stop), undefined);
+  assert.equal(await agentAfterHandover({ searchModel: "mistral/other" }, read, stop), undefined);
+  assert.equal(await agentAfterHandover(shown, read, stop), direct);
+  assert.equal(stops, 1);
+});

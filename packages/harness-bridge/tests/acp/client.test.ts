@@ -87,3 +87,32 @@ await test("headings in a snippet never qualify as a listed job address", async 
   };
   assert.deepEqual(receive({ ...result, rawOutput: { metadata } }), ["https://jobs.example/role"]);
 });
+
+await test("only the last answer after search reaches the posting choice", async () => {
+  const { replies } = await import("../../src/acp/client.ts");
+  const heard: string[] = [];
+  const turn = replies({
+    cwd: "sample",
+    prompt: "",
+    compactPrompt: "",
+    task: "Search",
+    found: () => Promise.resolve(),
+    said: async (text: string) => {
+      heard.push(text);
+    },
+  });
+  const speak = (messageId: string, text: string) =>
+    turn.receive({
+      sessionUpdate: "agent_message_chunk",
+      messageId,
+      content: { type: "text", text },
+    });
+  speak("a", "https://old.example");
+  speak("b", "Looking");
+  turn.receive({ sessionUpdate: "tool_call", toolCallId: "one", title: "Search" });
+  speak("c", "Found one");
+  speak("d", "https://jobs.");
+  speak("d", "example");
+  await turn.finish();
+  assert.deepEqual(heard, ["https://jobs.example"]);
+});

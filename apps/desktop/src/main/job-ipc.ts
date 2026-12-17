@@ -31,6 +31,7 @@ import {
   type JobView,
   type QuestionAnswer,
   QuestionAnswerSchema,
+  RetrySchema,
   type SiteAnswer,
   SentLinkSchema,
   SiteAnswerSchema,
@@ -152,9 +153,15 @@ async function linkOf({ workspace }: JobServices, id: number) {
  * Runs the turn application `id` is due, as Try again does (job-next.ts). One started from words
  * has no link until its search finds one.
  */
-async function again(services: JobServices, id: number, current: () => boolean): Promise<void> {
+async function again(
+  services: JobServices,
+  retry: typeof RetrySchema.Type,
+  current: () => boolean,
+): Promise<void> {
+  const id = Number(retry.application);
   const { application } = await services.workspace(storedJob(id));
-  if (current()) void services.runs.goOn(id, application.sourceUrl);
+  const recipient = application.sourceUrl === null ? { searchModel: retry.searchModel } : undefined;
+  if (current()) void services.runs.goOn(id, application.sourceUrl, recipient);
 }
 
 /**
@@ -425,8 +432,8 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   );
   handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
   handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => stop(Number(id)));
-  handle(window, CHANNELS.tryJobAgain, ApplicationIdSchema, (id) =>
-    ordered(id, (current) => again(services, Number(id), current)),
+  handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry) =>
+    ordered(retry.application, (current) => again(services, retry, current)),
   );
   handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, (id) => {
     const ask = runs.asked(Number(id));

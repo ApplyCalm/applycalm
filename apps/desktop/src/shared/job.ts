@@ -4,7 +4,7 @@ import { DownloadWhy } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { SENT_MAX } from "./sent-job.ts";
-import { CodexAccountIdSchema, SafeSingleLine } from "./settings.ts";
+import { CodexAccountIdSchema, OpenCodeModelId, SafeSingleLine } from "./settings.ts";
 
 /** What the person sent from the box of a new application: a job link, or a company and role. */
 export const SentLinkSchema = Schema.String.check(
@@ -14,6 +14,11 @@ export const SentLinkSchema = Schema.String.check(
 
 /** An application, by the id the Applications page knows it by. */
 export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
+
+export const RetrySchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  searchModel: Schema.NullOr(OpenCodeModelId),
+});
 
 // Each UTF-16 unit of a listed address can expand to three percent-encoded UTF-8 bytes.
 const ResultAddress = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(SENT_MAX * 9));

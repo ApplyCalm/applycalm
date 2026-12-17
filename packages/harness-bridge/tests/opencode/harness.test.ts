@@ -35,7 +35,7 @@ await test("a direct run rechecks its key, removes the session, and stops if sig
     const turn = {
       cwd: join(root, "run"),
       prompt: "Sample",
-      compactPrompt: "",
+      compactPrompt: "Copy appLanguage from the data as it is.",
       task: "/init",
       server: {
         url: "http://127.0.0.1:1234/mcp",
@@ -46,6 +46,9 @@ await test("a direct run rechecks its key, removes the session, and stops if sig
     await mkdir(turn.cwd);
     await writeFile(join(root, "connected"), "");
     assert.equal(await Effect.runPromise(harness.runTurn(turn)), "completed");
+    const instructions = await readFile(join(turn.cwd, "config", "opencode.json"), "utf8");
+    assert.ok(instructions.includes(turn.compactPrompt));
+    assert.ok(!instructions.includes(turn.task));
     await rm(join(root, "connected"));
     const refused = await Effect.runPromise(Effect.result(harness.runTurn(turn)));
     assert.ok(Result.isFailure(refused));

@@ -119,6 +119,25 @@ export async function confirmAsk(ask: ProviderAsk | undefined, settings: Setting
   if (ask.account === null || listed) await providerStore(ask.file).write(ask.provider);
 }
 
-export function acceptsConfirmation(agent: RunAgent, file: string | undefined) {
-  return file === undefined || (!agent.openCode && agent.providerFile === file);
+export type Recipient = string | { readonly searchModel: string | null };
+
+export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | undefined) {
+  if (recipient === undefined) return true;
+  if (typeof recipient === "string") return !agent.openCode && agent.providerFile === recipient;
+  return (agent.openCode?.model ?? null) === recipient.searchModel;
+}
+
+// A stale confirmation must leave other applications alone. The account can also change
+// while the previous turn releases its tab and tools.
+export async function agentAfterHandover(
+  recipient: Recipient | undefined,
+  read: () => Promise<RunAgent>,
+  handover: () => Promise<void>,
+  when: () => boolean = () => true,
+): Promise<RunAgent | undefined> {
+  if (recipient !== undefined && !acceptsConfirmation(await read(), recipient)) return undefined;
+  if (!when()) return undefined;
+  await handover();
+  const agent = await read();
+  return acceptsConfirmation(agent, recipient) ? agent : undefined;
 }

@@ -928,9 +928,10 @@
       "noPage": "The search found no posting for this job. Press Try again to search once more, or start a new application with the job's link.",
       "providerChanged": "You changed providers. Try again to use the provider shown below.",
       "tinyfishKey": "OpenCode has a TinyFish connection. ApplyCalm stopped the search to avoid a charge. Start a new application with the job link instead.",
-      "openCodeSearch": "OpenCode returned no search results. TinyFish may have reached its free limit. Try again later or start a new application with the job link.",
+      "openCodeSearch": "OpenCode returned no search results. TinyFish may have reached its free limit.",
       "noResults": "Codex's web search gave ApplyCalm no results. An older Codex gives none. Update Codex, then press Try again, or start a new application with the job's link."
     },
+    "searchRetry": "If you retry, {{model}} and TinyFish receive the company and role. To skip the search, start a new application with a job link.",
     "tryAgain": "Try again",
     "providerAsk": "Your Codex settings send its runs, with the job and your profile, to {{provider}}, not to OpenAI. Send this run there?"
   },

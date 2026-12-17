@@ -29,14 +29,23 @@ import { confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts
 import { type StartResult, startJob, startSent } from "./job-start.ts";
 import { readerManager } from "./job-readers.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
-import { type Driven, type Made, type Runs, tookControl, turnWork } from "./job-tools.ts";
+import {
+  type Driven,
+  type Made,
+  type Runs,
+  stopDriving,
+  stopPrevious,
+  tookControl,
+  turnWork,
+} from "./job-tools.ts";
 import { type StoppedBy, stoppedFor, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { turnEnds } from "./turn-ends.ts";
 import {
-  acceptsConfirmation,
+  agentAfterHandover,
   agentUsed,
   type ProviderAsk,
+  type Recipient,
   type RunAgent,
   setupOf,
 } from "./run-agent.ts";
@@ -114,7 +123,7 @@ export interface TurnScope {
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
-export type AnyScope = (TurnScope | SearchScope) & { readonly confirmedFile?: string };
+export type AnyScope = (TurnScope | SearchScope) & { readonly recipient?: Recipient };
 
 /**
  * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
@@ -153,11 +162,7 @@ export interface JobRuns {
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string) => Promise<StartResult>;
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
-  readonly goOn: (
-    application: number,
-    link: string | null,
-    confirmedFile?: string,
-  ) => Promise<void>;
+  readonly goOn: (application: number, link: string | null, recipient?: Recipient) => Promise<void>;
   /**
    * Runs the turn the application is due, as `goOn` does, unless a turn of it is at work as the
    * turn would start: two messages or answers sent at once start one turn, and the next reads both.
@@ -233,22 +238,10 @@ export interface JobRuns {
   readonly quit: () => Promise<void>;
 }
 
-/** Stops watching the tab for a turn that drove it, once the turn has ended. */
-function stopDriving(runs: Runs, application: number, driven: Driven | undefined): void {
-  driven?.owner.stop();
-  if (driven !== undefined && runs.driven.get(application) === driven)
-    runs.driven.delete(application);
-}
-
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
-async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begun | undefined> {
+async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begun> {
   const { options, working } = runs;
   const { workspace, changed } = options;
-  // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
-  const others = [...working].filter(([application]) => application !== scope.application);
-  for (const [, fiber] of others)
-    runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
-  await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
   const run = await workspace(startRun(scope.application, agent.openCode ? "opencode" : "codex"));
   changed(scope.application);
   const made: Made = {};
@@ -443,10 +436,13 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, wh
     if (runs.quitting.now) return undefined;
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
-    // A stale confirmation must not displace another application's turn.
-    const agent = runs.options.agentOf(await workspace(agentChoiceOf(scope.application)));
-    if (!acceptsConfirmation(agent, scope.confirmedFile)) return undefined;
-    return when() ? begin(runs, scope, agent) : undefined;
+    const agent = await agentAfterHandover(
+      scope.recipient,
+      async () => runs.options.agentOf(await workspace(agentChoiceOf(scope.application))),
+      () => stopPrevious(runs, scope.application),
+      when,
+    );
+    return agent && !runs.quitting.now ? begin(runs, scope, agent) : undefined;
   });
   if (started === undefined) return false;
   return finish(runs, scope, started);
@@ -520,8 +516,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   return {
     start: (sent, roleTitle) => startJob(next, sent, roleTitle),
     send: (sent) => startSent(next, sent),
-    goOn: (application, link, confirmedFile) =>
-      goOn(confirmedFile ? confirmedTurns(next, confirmedFile) : next, application, link),
+    goOn: (application, link, recipient) =>
+      goOn(recipient ? confirmedTurns(next, recipient) : next, application, link),
     goOnUnlessAtWork: (application, link, current) =>
       goOn(unlessAtWork(current), application, link),
     stillCurrent,

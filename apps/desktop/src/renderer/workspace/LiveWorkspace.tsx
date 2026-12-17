@@ -64,12 +64,17 @@ function useNow(ticking: boolean): Date {
   return now;
 }
 
-const actionsFor = (application: string, address: PageAddress): RunActions => ({
+const actionsFor = (
+  application: string,
+  address: PageAddress,
+  searchModel: string | null,
+): RunActions => ({
+  searchModel,
   answerSite: (domain, confirmed) => {
     void window.applycalm.answerSite({ application, domain, confirmed });
   },
   tryAgain: () => {
-    void window.applycalm.tryJobAgain(application);
+    void window.applycalm.tryJobAgain(application, searchModel);
   },
   sendToProvider: () => {
     void window.applycalm.confirmJobProvider(application);
@@ -227,7 +232,9 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
   const address = useContext(PageAddressContext);
-  const actions = useMemo(() => actionsFor(id, address), [id, address]);
+  const searchModel =
+    view?.application.sourceUrl === null && view.agent.openCode ? view.agent.model : null;
+  const actions = useMemo(() => actionsFor(id, address, searchModel), [id, address, searchModel]);
   const offered = useMemo(() => offeredBy(view), [view]);
   const keep = useCvKeepOf(id, offered);
   return (
