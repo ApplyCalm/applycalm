@@ -66,7 +66,39 @@ void test("after Open succeeds, reopening Settings leaves the old browser failur
   assert.deepEqual(seen, [["signingInHint", true]]);
   progress.answer("ended");
   progress.answer("notOpened");
-  assert.deepEqual(seen.at(-1), ["signingInHint", false]);
+  assert.deepEqual(seen.at(-1), ["signInChecking", false]);
+});
+
+void test("Cancel replaces the failed Open notice and ignores a late Copy on reopen", async () => {
+  const progress = signInProgress("work", "chatgpt");
+  progress.page({ account: "work", opened: false });
+  const seen: unknown[] = [];
+  const close = progress.watch((notice, page) => seen.push([notice, page]));
+  const reply = Promise.withResolvers<"copied">();
+  const copying = progress.request(reply.promise, "notCopied");
+  progress.closePage();
+  close();
+  reply.resolve("copied");
+  await copying;
+  progress.watch((notice, page) => seen.push([notice, page]));
+  assert.deepEqual(seen, [
+    ["signInPageNotOpened", true],
+    ["signInCancelling", false],
+    ["signInCancelling", false],
+  ]);
+});
+
+void test("a late Cancel cannot overwrite the result before the button disappears", () => {
+  const progress = signInProgress(null, "chatgpt");
+  const seen: unknown[] = [];
+  progress.watch((notice, page) => seen.push([notice, page]));
+  progress.finish("signedInDone");
+  progress.closePage();
+  progress.page({ account: null, opened: false });
+  assert.deepEqual(seen, [
+    ["signingInHint", false],
+    ["signedInDone", false],
+  ]);
 });
 
 void test("a key sign-in keeps its own status and never offers a browser page", () => {

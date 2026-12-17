@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -231,7 +232,17 @@ for (const language of ["en", "ar"] as const) {
           if (Date.now() > deadline) throw new Error("Codex never saved the key");
           await setImmediate();
         }
-        await buttonOf(page, say, "settings.providers.cancelSignIn").click();
+        const read = join(home, "before-read");
+        writeFileSync(read, "");
+        try {
+          await buttonOf(page, say, "settings.providers.cancelSignIn").click();
+          await shown(status.getByText(say("settings.providers.signInCancelling")));
+          assert.equal(await buttonOf(page, say, "settings.providers.copySignInLink").count(), 0);
+          assert.equal(await buttonOf(page, say, "settings.providers.openSignIn").count(), 0);
+          await status.screenshot({ path: join(shots, `${language}-cancelling.png`) });
+        } finally {
+          unlinkSync(read);
+        }
         await shown(change);
         assert.equal(
           await status.getByText(say("settings.providers.state.codexReadyApiKey")).count(),

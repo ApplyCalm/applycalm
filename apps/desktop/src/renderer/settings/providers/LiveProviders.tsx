@@ -191,9 +191,8 @@ function useSignIn(show: ShowCodex, notify: Notify) {
       const { view, notice } = await active.answer;
       if (!turn.end()) return;
       if (view !== undefined) show(active.account, view);
-      notify(signingIn, notice);
+      active.progress.finish(notice);
       setActive(undefined);
-      setSignInPage(undefined);
     };
     void finish();
     return () => {
@@ -230,7 +229,8 @@ function useSignIn(show: ShowCodex, notify: Notify) {
   const links = useSignInLink(active);
   // A cancelled sign-in's page is of no more use, though Codex may take a while to stop.
   const onCancelSignIn = useCallback(() => {
-    active?.progress.closePage();
+    if (active === undefined || pending !== active) return;
+    active.progress.closePage();
     void window.applycalm.cancelCodexSignIn();
   }, [active]);
   return { signingIn, signInPage, actions: { onSignIn, onSignInKey, onCancelSignIn, ...links } };

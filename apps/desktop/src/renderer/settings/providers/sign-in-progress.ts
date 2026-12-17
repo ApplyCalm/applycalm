@@ -16,18 +16,21 @@ export function signInProgress(account: string | null, method: "chatgpt" | "apiK
   let notice: ProviderNotice = method === "chatgpt" ? "signingInHint" : "signingInKeyHint";
   let hasPage = false;
   let closed = false;
+  let finished = false;
   let show: Show | undefined;
   const presses = signInTurns();
   const turn = presses.begin(account ?? "codex");
-  const closePage = () => {
+  const closePage = (next: ProviderNotice) => {
+    if (finished) return;
     turn.end();
     closed = true;
     hasPage = false;
+    notice = next;
     show?.(notice, hasPage);
   };
   const answer = (result: CodexSignInLinkResult) => {
     if (!hasPage) return;
-    if (result === "ended") return closePage();
+    if (result === "ended") return closePage("signInChecking");
     notice = LINK_NOTICES[result];
     show?.(notice, hasPage);
   };
@@ -41,10 +44,7 @@ export function signInProgress(account: string | null, method: "chatgpt" | "apiK
     },
     page: (event: CodexSignInPage) => {
       if (closed || method !== "chatgpt" || account !== event.account) return;
-      if (event.opened === null) {
-        notice = "signInChecking";
-        return closePage();
-      }
+      if (event.opened === null) return closePage("signInChecking");
       hasPage = true;
       notice = event.opened ? "signingInHint" : "signInPageNotOpened";
       show?.(notice, hasPage);
@@ -55,6 +55,10 @@ export function signInProgress(account: string | null, method: "chatgpt" | "apiK
       const result = await asked.catch(() => failed);
       if (heard() !== undefined) answer(result);
     },
-    closePage,
+    closePage: () => closePage("signInCancelling"),
+    finish: (result: ProviderNotice) => {
+      closePage(result);
+      finished = true;
+    },
   };
 }

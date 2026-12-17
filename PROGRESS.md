@@ -6,9 +6,9 @@ Phase 1 began on 2026-12-01. See Next 1 and the [roadmap](./docs/ROADMAP.md).
 
 See `docs/log/` for `main`.
 
-[Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
+[Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
-PR 256. Review sign-in. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130 and 121 (64).
+PR 256. All 67 Electron and 25 sign-in tests passed. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130 and 121 (64).
 
 ## Next
 
@@ -264,6 +264,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 208. Replace expired link hints. A late Cancel leaves the final result intact.
 - 2026-12-17 PR 256. Kept Next 155 with the photo work.
 - 2026-12-17 Next 208. Hide expired links and keep the latest Open or Copy result across Settings.
 
