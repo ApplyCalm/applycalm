@@ -131,6 +131,7 @@ function PendingQuestion({ item }: QuestionProps) {
   const [open, setOpen] = useState(true);
   const body = useId();
   const title = useId();
+  const prompt = useId();
   const words = useRef<HTMLParagraphElement>(null);
   const keepPlace = useContext(KeepPlace);
   useEffect(() => {
@@ -150,7 +151,7 @@ function PendingQuestion({ item }: QuestionProps) {
         <span id={title}>{t("question.title")}</span>
         <button
           type="button"
-          aria-labelledby={title}
+          aria-labelledby={`${title} ${prompt}`}
           aria-expanded={open}
           aria-controls={body}
           title={open ? t("question.fold") : t("question.expand")}
@@ -165,6 +166,7 @@ function PendingQuestion({ item }: QuestionProps) {
         </button>
       </h2>
       <ContentText
+        id={prompt}
         ref={words}
         {...(open ? {} : { [FIND_FOLD]: "question" })}
         className={`text-body wrap-anywhere ${open ? "mt-2" : "mt-1 line-clamp-1 text-ink-muted"}`}

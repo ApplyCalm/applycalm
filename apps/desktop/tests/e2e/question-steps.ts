@@ -67,6 +67,13 @@ export function firstLineOf(words: Element) {
   throw new Error("Question fits on one line");
 }
 
+export const TWO_QUESTIONS = {
+  calls: [
+    ...ASK_TURN.calls,
+    { name: "ac_ask_user", arguments: { question: "When could you start?" } },
+  ],
+};
+
 export function longQuestion(language: "en" | "ar") {
   const [question, match]: [string, string] =
     language === "en"

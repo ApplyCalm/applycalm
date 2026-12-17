@@ -704,7 +704,7 @@ A user can run ApplyCalm in Arabic and apply in English, or the reverse. Changes
 - **Logical properties only.** Styles use start and end, never left and right. In Tailwind that means `ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-` and `text-start`. A lint rule bans the left and right forms.
 - **Icons:** arrows, chevrons and anything that points in the reading direction are mirrored. Other icons are not.
 - **Mixed text.** An Arabic interface constantly shows English company names, job titles, addresses and emails. User content is rendered with `dir="auto"` or `<bdi>` so each piece keeps its own direction.
-- **The built-in browser is not mirrored.** Web pages keep their own direction, and the address bar is always left to right.
+- **The built-in browser.** Web pages keep their own direction. The empty address field follows the interface language. An address reads from left to right.
 - **Type:** an Arabic interface font is bundled with the app. Arabic text gets no letter-spacing and no uppercase styling, and has room for a taller line height.
 
 ### 12.4 Application content

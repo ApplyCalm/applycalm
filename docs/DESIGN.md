@@ -57,7 +57,7 @@ Do these seven steps in order, before any screen of the product is built. They a
 - Motion answers an action, and it stops when the system asks for reduced motion.
 - Every page meets WCAG 2.2 AA. Text has a contrast of at least 4.5 to 1. Icons and the borders of controls have at least 3 to 1.
 - An icon that points flips in Arabic. A code, a number and an email keep their own direction.
-- Labels, prompts and empty carets start on the right in Arabic and on the left in English. Clearing the field restores that position. Entered text takes its own direction. Addresses and API keys read from the left.
+- Labels, prompts and empty carets start on the right in Arabic and on the left in English. Spaces, digits and punctuation keep that position until a letter sets the direction. Clearing the field restores the starting position. Addresses and API keys read from the left.
 - Arabic text is written as Arabic, not as English in Arabic words.
 - Every control a person presses shows the hand cursor under the pointer, as T3 Code's do: a button, a link, a choice in a menu or a list, a tab, a box and the words that tick it, a circle and a switch. A control that is switched off shows the arrow, words a person selects show the text cursor, and an edge that resizes a pane shows the way it drags. The owner asked for this on 2026-12-14.
 

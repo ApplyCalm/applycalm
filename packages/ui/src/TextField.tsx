@@ -1,6 +1,7 @@
 import { Field } from "@base-ui/react/field";
 import { useState } from "react";
 import { FOCUS } from "./Button.tsx";
+import { inputDirection } from "./input-direction.ts";
 
 interface TextFieldProps {
   readonly label: string;
@@ -29,12 +30,6 @@ interface TextFieldProps {
 
 const BOX = `w-full rounded-control border border-line-strong bg-surface px-3 text-body data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`;
 
-// Chromium starts an empty dir="auto" field on the left even when its placeholder is Arabic.
-function fieldDirection(empty: boolean, secret: TextFieldProps["secret"]) {
-  if (secret !== undefined) return secret === "filled" ? "ltr" : undefined;
-  return empty ? undefined : "auto";
-}
-
 /** A labelled text field. Its text may be in either language, so it takes its own direction. */
 export function TextField({
   label,
@@ -50,10 +45,10 @@ export function TextField({
   secret,
   maxLength,
 }: TextFieldProps) {
-  const [empty, setEmpty] = useState(defaultValue === "");
-  const direction = fieldDirection(empty, secret);
+  const [direction, setDirection] = useState(() => inputDirection(defaultValue));
+  const keyDirection = secret === "filled" ? "ltr" : undefined;
   const change = (value: string) => {
-    setEmpty(value === "");
+    if (!secret) setDirection(inputDirection(value));
     onChange?.(value);
   };
   return (
@@ -77,7 +72,7 @@ export function TextField({
         />
       ) : (
         <Field.Control
-          dir={direction}
+          dir={secret ? keyDirection : direction}
           defaultValue={defaultValue}
           onValueChange={change}
           maxLength={maxLength}
