@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+Next 162. Run headings stay in view. All 54 Electron tests passed. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
 
 ## Next
 
@@ -173,9 +173,9 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 96 Phase 
 159. Measure a step again when its detail comes after it is drawn. `useCut` measures on draw or open, so a step for filled fields that gets its first field's name later is no button until its run is folded and opened. Found by reading (council on 135); no test shows it yet.
 160. Read the trait pickers' words through `wordOf`, as the feed's line does: an id of Codex's such as `constructor` reads what every object answers to (`TraitPickers.tsx`, from before 135).
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
-162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
+162. Done.
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
-164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
+164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it. The probe timed out again on 2026-12-17 (Next 162).
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
@@ -262,6 +262,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-17 Next 162. Keep the run heading in place when its steps open. A feed following live work still follows it.
 
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.

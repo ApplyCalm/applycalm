@@ -25,7 +25,7 @@ export interface Followed {
 }
 
 /** `keep` of the feed an entry is in, for a button of the entry that changes its size. */
-export const KeepPlace = createContext<() => void>(() => undefined);
+export const KeepPlace = createContext<(kind: "message" | "run") => void>(() => undefined);
 
 /** Where the feed stands with `entry` under its top, clear of the find bar when that is open. */
 function placeOf(feed: HTMLElement, entry: Element): number {

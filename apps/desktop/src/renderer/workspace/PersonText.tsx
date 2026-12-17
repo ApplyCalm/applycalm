@@ -58,7 +58,7 @@ function Words({ text }: { readonly text: string }) {
   }, [whole]);
   const keepPlace = useContext(KeepPlace);
   const press = () => {
-    keepPlace();
+    keepPlace("message");
     pressed.current = true;
     setWhole((now) => !now);
   };

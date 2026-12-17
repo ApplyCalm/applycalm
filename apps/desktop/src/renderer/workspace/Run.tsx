@@ -2,13 +2,21 @@
 // (TimelineWorkEntryRow.tsx): only when its line cuts what it says, by a press, Enter or Space.
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronRight, LoaderCircle } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, StepRow } from "../preview/model.ts";
 import { FOCUS, Icon } from "@applycalm/ui";
 import { When } from "./When.tsx";
+import { KeepPlace } from "./feed-follow.ts";
 import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
 import { stepWords } from "./words.ts";
 
@@ -109,6 +117,7 @@ export function Run({ item, fold }: RunProps) {
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   // The person's last press on the fold, and whether the run worked then.
   const [press, setPress] = useState<Press>();
+  const keepPlace = useContext(KeepPlace);
   const { live } = fold;
   const time = duration(item.seconds, language);
   const ended = fold.stopped
@@ -125,7 +134,10 @@ export function Run({ item, fold }: RunProps) {
     <Collapsible.Root
       data-part="run"
       open={foldOpen(fold, press)}
-      onOpenChange={(now) => setPress({ live, open: now })}
+      onOpenChange={(now) => {
+        keepPlace("run");
+        setPress({ live, open: now });
+      }}
     >
       <Collapsible.Trigger
         className={`group flex h-7 items-center gap-2 rounded-control text-small text-ink-muted hover:text-ink ${FOCUS}`}

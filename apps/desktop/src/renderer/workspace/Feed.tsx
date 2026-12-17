@@ -152,6 +152,8 @@ function ToEnd({ onPress }: { readonly onPress: (byKeys: boolean) => void }) {
   );
 }
 
+const liveRun = (item: FeedItem) => item.kind === "run" && item.live === true;
+
 /** The activity feed, newest at the bottom. It opens on its newest entry and follows it. */
 export function Feed({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
@@ -172,6 +174,11 @@ export function Feed({ application }: { readonly application: Application }) {
     if (byKeys) document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
   };
   const marks = useMemo(() => marksOf(application.feed), [application.feed]);
+  // T3 Code keeps following live work even when the person opens an earlier run.
+  const keepPlace = (kind: "message" | "run") => {
+    if (kind === "run" && atEnd && application.feed.some(liveRun)) return;
+    followed.current?.keep();
+  };
   const goTo = ({ index }: RailMark) => {
     const entry = scroller.current?.firstElementChild?.children[index];
     if (entry !== undefined) followed.current?.goTo(entry);
@@ -200,7 +207,7 @@ export function Feed({ application }: { readonly application: Application }) {
         // The padding keeps a control the keyboard reaches clear of Scroll to end.
         className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none] ${finding ? "scroll-pt-16" : ""}`}
       >
-        <KeepPlace value={() => followed.current?.keep()}>
+        <KeepPlace value={keepPlace}>
           <Entries feed={application.feed} finding={finding} />
         </KeepPlace>
       </section>
