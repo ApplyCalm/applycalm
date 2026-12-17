@@ -134,6 +134,11 @@ for (const language of ["en", "ar"] as const) {
         await opencode.click();
         await shown(install.or(cancel));
         assert.equal(await cancel.count(), 1);
+        const queued = statusOf(page).getByRole("status");
+        await shown(queued.getByText(say("settings.providers.names.opencode")));
+        assert.doesNotMatch(await queued.innerText(), language === "en" ? /running/i : /تشغيل/);
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: join(shots, `${language}-queued.png`) });
         await cancel.click();
         await shown(statusOf(page).getByText(say("settings.providers.installCancelled")));
         await claude.click();

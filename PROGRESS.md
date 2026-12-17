@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-Next 208. Reopened Settings keeps Cancel. 47 Electron tests passed. Next, review the install fix and check sign-in separately. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
+PR 255, Next 208. 47 tests passed. Review the install fix. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
 
 ## Next
 
@@ -178,7 +178,7 @@ Next 208. Reopened Settings keeps Cancel. 47 Electron tests passed. Next, review
 164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes. It loses a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
-167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
+167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install results on added accounts and refresh their checks after installation.
 168. End a Windows install's every program on Cancel: `child.kill()` ends PowerShell alone.
 169. Done (Question 68).
 170. Fade the Working on list's edge as T3 Code's `scrollFade` does, as its scrollbar is hidden (138).
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 208. The status no longer says a queued script is running.
 - 2026-12-17 Next 208. Reopening Settings keeps Cancel for queued and running installs.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.

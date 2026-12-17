@@ -72,7 +72,7 @@
       "runsYes": "ApplyCalm runs your applications with Codex.",
       "runsNotYet": "Not yet. ApplyCalm runs applications with {{name}} once its locked mode is built.",
       "install": "Install",
-      "installingHint": "Running {{name}}'s own install script.",
+      "installingHint": "Waiting for {{name}} to finish installing.",
       "installed": "{{name}} is installed.",
       "installFailed": "The install did not finish. Open the guide to install it yourself.",
       "cancelInstall": "Cancel installation",

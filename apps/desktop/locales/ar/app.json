@@ -72,7 +72,7 @@
       "runsYes": "يقدّم ApplyCalm طلباتك باستخدام Codex.",
       "runsNotYet": "ليس بعد. سيقدّم ApplyCalm الطلبات باستخدام {{name}} بعد بناء وضعه المقفل.",
       "install": "تثبيت",
-      "installingHint": "جارٍ تشغيل سكربت التثبيت الخاص بـ {{name}}.",
+      "installingHint": "في انتظار اكتمال تثبيت {{name}}.",
       "installed": "تم تثبيت {{name}}.",
       "installFailed": "لم يكتمل التثبيت. افتح الدليل لتثبيته بنفسك.",
       "cancelInstall": "إلغاء التثبيت",
