@@ -6,11 +6,11 @@ import {
   PICTURES_MAX,
 } from "@applycalm/core/picture-kind";
 import type { TFunction } from "i18next";
-import { Paperclip, X } from "lucide-react";
+import { ImageIcon, Paperclip, X } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, FOCUS, IconButton } from "@applycalm/ui";
-import { cancelWaiting } from "./box-draft.ts";
+import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { cancelWaiting, type Preparing } from "./box-draft.ts";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import type { Language } from "../../shared/settings.ts";
 import { count, megabytes } from "../format.ts";
@@ -62,8 +62,30 @@ export function AttachButton({ early, onEarly, onFiles }: AttachProps) {
 }
 
 interface StripProps {
-  readonly pictures: readonly DraftPicture[];
+  readonly pictures: readonly (DraftPicture | Preparing)[];
   readonly onRemove: (key: string) => void;
+}
+
+function reveal(element: HTMLSpanElement | null) {
+  element?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function PreparingPhoto({ name }: { readonly name: string }) {
+  const { t } = useTranslation();
+  return (
+    <span
+      role="status"
+      data-part="preparing-photo"
+      ref={reveal}
+      className="flex size-full flex-col justify-end px-1 pb-1 text-meta leading-4"
+    >
+      <Icon icon={ImageIcon} className="mb-1 text-ink-muted" />
+      <bdi className="truncate" title={name}>
+        {name}
+      </bdi>
+      <span className="text-ink-muted">{t("composer.preparing")}</span>
+    </span>
+  );
 }
 
 /** The pictures attached to the message, in the tiles of T3 Code's `ComposerAttachmentStrip`. */
@@ -77,18 +99,22 @@ export function PictureStrip({ pictures, onRemove }: StripProps) {
       aria-label={t("composer.pictures")}
       className="flex snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
     >
-      {pictures.map(({ key, name, address }) => (
+      {pictures.map((picture) => (
         <li
-          key={key}
+          key={picture.key}
           className="relative size-16 shrink-0 snap-start overflow-hidden rounded-control border border-line bg-surface"
         >
-          <img src={address} alt={name} className="size-full object-cover" />
+          {"address" in picture ? (
+            <img src={picture.address} alt={picture.name} className="size-full object-cover" />
+          ) : (
+            <PreparingPhoto name={picture.name} />
+          )}
           <IconButton
             icon={X}
-            name={t("composer.removePicture", { name })}
+            name={t("composer.removePicture", { name: picture.name })}
             size="small"
             shape="round"
-            onClick={() => onRemove(key)}
+            onClick={() => onRemove(picture.key)}
             className="absolute end-1 top-1 border border-line bg-raised"
           />
         </li>

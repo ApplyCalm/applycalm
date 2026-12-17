@@ -541,6 +541,7 @@
     "toProviderWithPictures": "What you write and attach here goes to your AI provider",
     "placeholderPictures": "Write what the files are for",
     "attach": "Attach files",
+    "preparing": "Preparing",
     "cancelWaiting": "Cancel waiting attachments",
     "documents": "Attached documents",
     "pictures": "Attached pictures",

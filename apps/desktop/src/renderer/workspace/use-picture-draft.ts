@@ -19,6 +19,7 @@ import {
 export type Refused = DraftRefusal | { readonly reason: "notReady" };
 
 export interface PictureDraft {
+  readonly preparing: BoxDraft["preparing"];
   readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
@@ -48,20 +49,54 @@ const addressOf = (bytes: Uint8Array<ArrayBuffer>, kind: string) =>
     reader.readAsDataURL(new Blob([bytes], { type: `image/${kind}` }));
   });
 
-async function read(file: File): Promise<DraftAttachment | DraftRefusal> {
+async function read(
+  file: File,
+  draftKey: string,
+): Promise<DraftAttachment | DraftRefusal | undefined> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = documentKind(bytes);
   if (kind !== null) return { name: file.name, key: crypto.randomUUID(), kind, bytes };
-  const photo = await preparePhoto(file, bytes);
+  const key = crypto.randomUUID();
+  const stop = new AbortController();
+  const photo = await preparePhoto(file, bytes, () => {
+    boxes.change(draftKey, (now) => ({ ...now, preparing: { name: file.name, key, stop } }));
+    return stop.signal;
+  });
+  if (stop.signal.aborted) return undefined;
   if (!photo) return { reason: "kind", picture: file.name };
   if ("reason" in photo) return photo;
   const picture = pictureOf(photo.name, photo.bytes);
   if ("reason" in picture) return picture;
   // The strip draws the bytes that go to the main process.
+  const address = await addressOf(photo.bytes, picture.kind);
+  return stop.signal.aborted ? undefined : { ...picture, key, address };
+}
+
+function readInto(key: string, files: readonly File[]) {
+  const draft = {
+    held: () => boxes.get(key).pictures,
+    join: (picture: DraftAttachment) =>
+      boxes.change(key, (now) => ({
+        ...now,
+        preparing: undefined,
+        pictures: [...now.pictures, picture],
+      })),
+    finished: () => {
+      if (boxes.get(key).preparing) boxes.change(key, (now) => ({ ...now, preparing: undefined }));
+    },
+  };
+  return joinEach(files, draft, (file) => read(file, key));
+}
+
+function removeFrom(now: BoxDraft, key: string): BoxDraft {
+  if (now.preparing?.key === key) {
+    now.preparing.stop.abort();
+    return { ...now, preparing: undefined };
+  }
   return {
-    ...picture,
-    key: crypto.randomUUID(),
-    address: await addressOf(photo.bytes, picture.kind),
+    ...now,
+    pictures: now.pictures.filter((picture) => picture.key !== key),
+    refused: undefined,
   };
 }
 
@@ -91,13 +126,7 @@ function useNotYetGoes(stale: boolean, change: (by: (now: BoxDraft) => BoxDraft)
 export function usePictureDraft(early: boolean, key: string): PictureDraft {
   const [box, change] = useKept(boxes, key);
   const { reading, isReading, during } = useReading(key);
-  // What the draft holds this instant. Two reads may end in any order, and each picture is fitted
-  // to what is held when it joins, in the draft it was attached to.
   const held = useCallback(() => boxes.get(key).pictures, [key]);
-  const keep = useCallback(
-    (pictures: readonly DraftAttachment[]) => change((now) => ({ ...now, pictures })),
-    [change],
-  );
   const setRefused = useCallback(
     (refused: Refused | undefined) => change((now) => ({ ...now, refused })),
     [change],
@@ -111,31 +140,23 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
       // their end, and files that all join leave the line as another try left it by then.
       setRefused(told(early, noFolder));
       if (early) return;
-      const draft = {
-        held,
-        join: (picture: DraftAttachment) => keep([...held(), picture]),
-      };
-      const why = await during(() => joinEach(files, draft, read));
+      const why = await during(() => readInto(key, files));
       if (noFolder === undefined && why !== undefined) setRefused(why);
     },
-    [early, during, keep, held, setRefused],
+    [early, during, key, setRefused],
   );
   useNotYetGoes(!early && box.refused?.reason === "early", change);
-  const { pictures, refused } = box;
+  const { pictures, preparing, refused } = box;
   return useMemo(
     () => ({
       pictures,
+      preparing,
       // The line that says "not yet" goes once the application takes pictures.
       refused: refused?.reason === "early" && !early ? undefined : refused,
       reading,
       isReading,
       add,
-      remove: (removed) =>
-        change((now) => ({
-          ...now,
-          pictures: now.pictures.filter((picture) => picture.key !== removed),
-          refused: undefined,
-        })),
+      remove: (removed) => change((now) => removeFrom(now, removed)),
       take: () => {
         const taken = held();
         change((now) => ({ ...now, pictures: [], refused: undefined }));
@@ -148,6 +169,6 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
         }),
       refuse: (why) => setRefused(told(early, why)),
     }),
-    [pictures, refused, early, reading, isReading, add, change, held, setRefused],
+    [pictures, preparing, refused, early, reading, isReading, add, change, held, setRefused],
   );
 }

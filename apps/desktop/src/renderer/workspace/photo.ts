@@ -38,15 +38,18 @@ function jpegName(name: string) {
 
 // A failed worker can no longer answer messages. Give each conversion its own
 // worker and release its decoder memory when the image is ready.
-async function heicBitmap(blob: Blob) {
+async function heicBitmap(blob: Blob, signal?: AbortSignal) {
   const { default: PhotoWorker } = await import("heic-to/csp?worker");
+  signal?.throwIfAborted();
   const buffer = await blob.arrayBuffer();
+  signal?.throwIfAborted();
   const worker = new PhotoWorker();
   const reply = Schema.is(Schema.Struct({ imageData: Schema.instanceOf(ImageData) }));
   const { promise, resolve, reject } = Promise.withResolvers<ImageData>();
   const failed = () => reject(new Error("HEIC decoding failed"));
   const deadline = window.setTimeout(failed, 60_000);
   try {
+    signal?.addEventListener("abort", failed);
     worker.addEventListener("error", failed);
     worker.addEventListener("messageerror", failed);
     worker.addEventListener("message", (event: MessageEvent<unknown>) => {
@@ -56,17 +59,19 @@ async function heicBitmap(blob: Blob) {
     worker.postMessage({ id: 1, buffer }, [buffer]);
     return await createImageBitmap(await promise);
   } finally {
+    signal?.removeEventListener("abort", failed);
     window.clearTimeout(deadline);
     worker.terminate();
   }
 }
 
-async function decode(blob: Blob, profile: PredefinedColorSpace | undefined) {
+async function decode(blob: Blob, profile: PredefinedColorSpace | undefined, signal?: AbortSignal) {
   try {
     return { bitmap: await createImageBitmap(blob), rawP3: false };
   } catch (error) {
     if (profile === undefined) throw error;
-    const bitmap = await heicBitmap(blob);
+    signal?.throwIfAborted();
+    const bitmap = await heicBitmap(blob, signal);
     return { bitmap, rawP3: profile === "display-p3" };
   }
 }
@@ -108,7 +113,7 @@ function animated(bytes: Uint8Array) {
   return false;
 }
 
-async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
+async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>, start?: () => AbortSignal) {
   const kind = pictureKind(bytes);
   const original = { name: file.name, bytes };
   if (kind === "png" || kind === "jpeg") {
@@ -124,13 +129,16 @@ async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
   if (converting && profile === undefined) return undefined;
   const type = kind === "png" ? "image/png" : "image/jpeg";
   const blob = new Blob([bytes], { type: converting ? "image/heic" : type });
-  const { bitmap, rawP3 } = await decode(blob, profile);
+  const signal = start?.();
+  const { bitmap, rawP3 } = await decode(blob, profile, signal);
   try {
+    signal?.throwIfAborted();
     const edge = Math.max(bitmap.width, bitmap.height);
     if (!converting && edge <= EDGE && bytes.length <= PICTURE_BYTES_MAX) return original;
     const scale = Math.min(1, EDGE / edge);
     const canvas = draw(bitmap, scale, profile ?? "srgb", rawP3);
     let result = await canvas.convertToBlob({ type, quality: 0.92 });
+    signal?.throwIfAborted();
     // A noisy PNG may still be over the limit. Keep its transparency as it shrinks.
     if (result.size > PICTURE_BYTES_MAX) {
       result = await draw(bitmap, scale * 0.75, profile ?? "srgb", rawP3).convertToBlob({
@@ -147,8 +155,12 @@ async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
   }
 }
 
-export function preparePhoto(file: Source, bytes: Uint8Array<ArrayBuffer>) {
-  return fit(file, bytes).catch(() => ({
+export function preparePhoto(
+  file: Source,
+  bytes: Uint8Array<ArrayBuffer>,
+  start?: () => AbortSignal,
+) {
+  return fit(file, bytes, start).catch(() => ({
     reason: "conversion" as const,
     picture: file.name,
   }));

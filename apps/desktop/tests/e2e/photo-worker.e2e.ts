@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { createServer } from "vite";
+import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -14,7 +15,8 @@ import {
   watchFront,
 } from "./app.ts";
 import { FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
-import { firstTurnCalls } from "./job-steps.ts";
+import { firstTurnCalls, shownId } from "./job-steps.ts";
+import { openNew, openRow } from "./draft-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { drawnPng, held, holds, pick, png, refusal } from "./picture-steps.ts";
 
@@ -69,6 +71,20 @@ void test("the development app loads its HEIC worker from Vite", LIMIT, async ()
   }
 });
 
+async function holdWorker(page: Page, release: Promise<void>) {
+  const started = Promise.withResolvers<void>();
+  await page.context().route(
+    /worker_file/u,
+    async (route) => {
+      started.resolve();
+      await release;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  return () => started.promise;
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(
     `in ${language}, cancel waiting files while keeping the photo already converting`,
@@ -76,7 +92,6 @@ for (const language of ["en", "ar"] as const) {
     async () => {
       const app = await open(`photo-wait-${language}`, language);
       const say = messagesOf(language);
-      const started = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
       try {
         const { page } = app;
@@ -84,17 +99,14 @@ for (const language of ["en", "ar"] as const) {
         await importCvs(page);
         await toFitCard(page, say, { link, form });
         const later = png("later.png", await drawnPng(page, "Later"));
-        await page.context().route(
-          /worker_file/u,
-          async (route) => {
-            started.resolve();
-            await release.promise;
-            await route.continue();
-          },
-          { times: 1 },
-        );
+        const started = await holdWorker(page, release.promise);
         await pick(page, [blocks]);
-        await started.promise;
+        await started();
+        const preparing = page.locator("[data-part=preparing-photo]");
+        assert.equal(await preparing.count(), 1);
+        await shown(preparing.getByText(say("composer.preparing"), { exact: true }));
+        assert.equal(await preparing.locator("bdi").textContent(), blocks.name);
+        assert.deepEqual(await held(page, say), []);
         await pick(page, [later]);
         const cancel = page.locator("[data-part=cancel-waiting]");
         assert.equal(await cancel.count(), 1);
@@ -109,10 +121,55 @@ for (const language of ["en", "ar"] as const) {
         await field.fill("Please check the photo.");
         const send = page.getByRole("button", { name: say("composer.send") });
         assert.equal(await send.isEnabled(), false);
+        const tile = await preparing.locator("..").elementHandle();
         release.resolve();
         await holds(page, say, 1);
+        assert.equal(await preparing.count(), 0);
+        assert.equal(await tile.evaluate((el) => el.querySelector("img")?.alt), "blocks.jpg");
         assert.deepEqual(await held(page, say), ["blocks.jpg"]);
         assert.ok(await send.isEnabled());
+      } finally {
+        release.resolve();
+        await app.close();
+      }
+    },
+  );
+  void test(
+    `in ${language}, remove a converting photo after returning to its draft and keep the next file`,
+    LIMIT,
+    async () => {
+      const app = await open(`photo-remove-${language}`, language);
+      const say = messagesOf(language);
+      const release = Promise.withResolvers<void>();
+      try {
+        const { page } = app;
+        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        const id = shownId(page);
+        const started = await holdWorker(page, release.promise);
+        const name = "نموذج الطلب (work copy).heic";
+        const later = png("later.png", await drawnPng(page, "Later"));
+        await pick(page, [{ ...blocks, name }, later]);
+        await started();
+        const preparing = page.locator("[data-part=preparing-photo]");
+        assert.equal(await preparing.count(), 1);
+        await openNew(page, say);
+        await shown(preparing, { state: "hidden" });
+        await openRow(page, id);
+        await shown(preparing.getByText(name, { exact: true }));
+        await page.screenshot({
+          path: join(desktop, "dist/e2e/composer-photos", language + "-preparing.png"),
+        });
+        await page.getByRole("button", { name: say("composer.removePicture", { name }) }).click();
+        await holds(page, say, 1);
+        assert.deepEqual(await held(page, say), ["later.png"]);
+        assert.equal(await preparing.count(), 0);
+        assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
+        const field = page.getByRole("textbox", { name: say("composer.label") });
+        assert.equal(await field.evaluate((el) => el === document.activeElement), true);
+        await field.fill("Check the second photo.");
+        assert.ok(await page.getByRole("button", { name: say("composer.send") }).isEnabled());
       } finally {
         release.resolve();
         await app.close();
@@ -139,6 +196,7 @@ for (const language of ["en", "ar"] as const) {
           say("composer.refused.kind", { name: blocks.name }),
         );
         await refusal(page, say("composer.refused.conversion", { name: blocks.name }));
+        assert.equal(await page.locator("[data-part=preparing-photo]").count(), 0);
         await page.screenshot({ path: join(desktop, "dist", `photo-failure-${language}.png`) });
         await pick(page, [
           { ...blocks, name: "new.heif" },

@@ -5,7 +5,14 @@ import { keptStore } from "./kept.ts";
 import type { DraftAttachment } from "./picture-draft.ts";
 import type { Refused } from "./use-picture-draft.ts";
 
+export interface Preparing {
+  readonly name: string;
+  readonly key: string;
+  readonly stop: AbortController;
+}
+
 export interface BoxDraft {
+  readonly preparing?: Preparing | undefined;
   readonly text: string;
   readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
@@ -18,7 +25,12 @@ const EMPTY: BoxDraft = { text: "", pictures: [], refused: undefined, unsent: fa
 
 export const boxes = keptStore(
   EMPTY,
-  (box) => box.text === "" && box.pictures.length === 0 && box.refused === undefined && !box.unsent,
+  (box) =>
+    box.text === "" &&
+    box.pictures.length === 0 &&
+    !box.preparing &&
+    box.refused === undefined &&
+    !box.unsent,
 );
 
 /** How many reads of files attached to each box are under way. */

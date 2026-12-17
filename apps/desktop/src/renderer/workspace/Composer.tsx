@@ -77,12 +77,14 @@ function usePictures(
   const draft = usePictureDraft(attach === "early", draftKey);
   const takes = attach !== undefined;
   const [queued] = useKept(waiting, draftKey);
+  const { preparing } = draft;
+  const ready = draft.pictures.filter((file) => "address" in file);
   const intake = usePictureIntake(draft, takes ? dropsOf : undefined);
   return {
     draft,
     waiting: takes && queued > 0,
     warning: takes && (queued > 0 || draft.refused !== undefined),
-    pictures: draft.pictures.filter((file) => "address" in file),
+    pictures: preparing ? [...ready, preparing] : ready,
     documents: draft.pictures
       .filter((file) => !("address" in file))
       .map(({ key, name, bytes }) => ({ id: key, name, size: bytes.length })),
