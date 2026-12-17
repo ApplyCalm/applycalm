@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 217 now pins Effect and its SQLite and Node packages at 4.2.1. Verify the updated branch and check the five dependency upgrades on main. The combined run passed 986 of 990 Electron tests. Three picture checks still fail and the dark tab issue in Next 163 recurred.
+PRs 216 to 220. All three reviewers checked the five upgrades. PR 217 now pins the Effect family at 4.2.1 and passed all 53 tests in seven Electron suites. The combined run passed 986 of 990. Three picture checks still fail and the dark tab issue in Next 163 recurred. Verify the final versions on main after merge.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -269,8 +269,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Check Vite 8.4.1, i18next 27.2.11, IBM Plex Sans 5.3.1 and ACP SDK 2.12.1 alongside the corrected Effect upgrade. All 39 font assets matched.
 - 2026-12-17 Align the SQLite driver and Node packages with Effect 4.2.1 in PR 217. The original update left all three at 4.1.7.
-
 - 2026-12-17 Keep a late folder choice out of an open picture preview. Close result tabs when reloading Settings loses the job behind it. Check both parent folders and the file before opening a saved attachment.
 - 2026-12-17 Wait for earlier attachments on Try again and provider confirmation. Offer Try again when another job delays a pack or email after CV approval. Undo new files if SQLite rejects the commit and check the file count before reading a photo header.
 - 2026-12-17 Hand back clears earlier presses and cancels a held form immediately. Only the next fill waits for a document. A later Stop cancels that fill.
