@@ -108,28 +108,43 @@ interface StepProps {
   readonly onToggle: () => void;
 }
 
-function Step({ row, live, open, onToggle }: StepProps) {
-  const { t } = useTranslation();
-  const { detail, cut } = useCut(open, row.detail);
+function useStepButton({ row, open, onToggle }: StepProps, cut: boolean) {
+  // Refocusing an open step on pointer down must leave the label under the pointer.
+  const [reading, setReading] = useState(false);
+  const toggle = () => {
+    setReading(!open && row.links === undefined);
+    onToggle();
+  };
   // A step that shows all it has on its line opens nothing, so it is no button.
   const opens = row.links !== undefined || (row.detail !== undefined && (cut || open));
   const byKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " "))
       return;
     event.preventDefault();
-    onToggle();
+    toggle();
   };
   const button = opens
-    ? { role: "button", tabIndex: 0, "aria-expanded": open, onClick: onToggle, onKeyDown: byKeys }
+    ? { role: "button", tabIndex: 0, "aria-expanded": open, onClick: toggle, onKeyDown: byKeys }
     : {};
+  return { button, opens, reading, onBlur: () => setReading(false) };
+}
+
+function Step(props: StepProps) {
+  const { row, live, open } = props;
+  const { t } = useTranslation();
+  const { detail, cut } = useCut(open, row.detail);
+  const { button, opens, reading, onBlur } = useStepButton(props, cut);
   const layout = open ? "col-span-full grid grid-cols-subgrid gap-y-1" : "flex";
-  // When the feed reveals the links, leave room above Scroll to end for the gap and the next heading.
-  const margin = row.links ? "scroll-mb-12" : "";
+  // A question can follow even a live step. Leave room for its gap, padding and heading.
   return (
     <li
       data-part="step"
+      data-reading-step={reading ? "" : undefined}
+      onBlur={onBlur}
       className={
-        open ? `grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2 ${margin}` : undefined
+        open
+          ? "grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2 scroll-mt-2 scroll-mb-16"
+          : undefined
       }
     >
       <div

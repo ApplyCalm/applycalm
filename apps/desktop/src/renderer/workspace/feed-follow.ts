@@ -21,7 +21,7 @@ export interface Followed {
    * for that change, also on its way elsewhere, and follows on only if its end is within reach.
    */
   readonly keep: (followLive: boolean) => void;
-  readonly revealStep: (button: HTMLElement) => void;
+  readonly revealStep: (step: HTMLElement) => void;
   readonly stop: () => void;
 }
 
@@ -87,10 +87,16 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     placed = undefined;
     read();
   };
-  const revealStep = (button: HTMLElement) => {
-    // A partial scroll before the resize would look like the person had scrolled back.
-    if (now.following && !now.held) toEnd();
-    else button.scrollIntoView({ block: "nearest" });
+  const revealStep = (step: HTMLElement) => {
+    if (!now.following || now.held) return step.scrollIntoView({ block: "nearest" });
+    const top = step.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+    // Follow new activity unless doing so would hide the label the person just pressed.
+    if (top >= endOf(feed) - feed.scrollTop) return toEnd();
+    follow(false);
+    step.scrollIntoView({ block: "nearest" });
+    // A step just taller than the feed can land close enough to follow again on the next resize.
+    const limit = feed.scrollHeight - feed.clientHeight - FOLLOW_PX - 1;
+    if (feed.scrollTop > limit) feed.scrollTop = Math.max(0, limit);
   };
   return { now, anchor, follow, toEnd, read, keep, revealStep };
 }
@@ -251,7 +257,10 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
   const sizes = sizesOf(feed, place, sent);
   const stopListening = listenToScroll(feed, scrolled, arrive, stopMove);
   return {
-    revealStep: place.revealStep,
+    revealStep: (step) => {
+      haltMove(place, sent);
+      place.revealStep(step);
+    },
     toEnd: () => {
       follow(true);
       now.going = moves() === "smooth" && Math.abs(endOf(feed) - feed.scrollTop) >= 1;

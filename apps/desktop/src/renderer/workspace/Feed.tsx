@@ -262,6 +262,9 @@ export function Feed({ application }: { readonly application: Application }) {
   // interrupts its smooth move, and keeping the space on another run can hide its heading.
   const room =
     "has-[[data-part=step]:focus-within_[role=link]]:mb-11 has-[[data-part=step]:focus-within_[role=link]]:scroll-pb-0";
+  // Leave nothing behind the button while reading a step. Clipping keeps the scroll range stable.
+  const clear =
+    atEnd || finding ? "" : "has-[[data-reading-step]]:[clip-path:inset(0_0_--spacing(10))]";
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
   // feed 1 to 1.5 px back from its end in some runs. While it follows, the feed keeps its own place.
   return (
@@ -271,7 +274,7 @@ export function Feed({ application }: { readonly application: Application }) {
         data-part="feed"
         aria-label={t("workspace.activity")}
         // The padding keeps a control the keyboard reaches clear of Scroll to end.
-        className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none] ${room} ${finding ? "scroll-pt-16" : ""}`}
+        className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none] ${room} ${clear} ${finding ? "scroll-pt-16" : ""}`}
       >
         <FeedPosition value={followed}>
           <KeepPlace value={keepPlace}>
