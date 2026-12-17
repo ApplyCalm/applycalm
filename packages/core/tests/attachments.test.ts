@@ -133,25 +133,6 @@ void test("a file that is no GIF, JPEG, PNG or WebP by its bytes is refused, wha
     assert.deepEqual(filesIn(stored(folder, application)), []);
   }));
 
-void test("a picture whose file cannot be written leaves no message and no file of the others", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const dir = stored(folder, application);
-    mkdirSync(dir, { recursive: true });
-    // The second picture's file is there already, and may not be written.
-    writeFileSync(join(dir, "2.png"), "", { mode: 0o400 });
-    const sent = [
-      { name: "first.png", bytes: png() },
-      { name: "second.png", bytes: png() },
-    ];
-    await assert.rejects(inStore(folder, keepPictures(folder, application, ASKS, sent)), /EACCES/u);
-    assert.deepEqual(await inStore(folder, messagesOf(application)), []);
-    assert.deepEqual(filesIn(dir), []);
-    // The next message's pictures take the ids the lost ones had.
-    await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
-    assert.deepEqual(filesIn(dir), ["1.png", "2.png"]);
-  }));
-
 void test("a message's pictures are kept with the store held for no turn of the event loop or a fiber", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
@@ -178,7 +159,8 @@ void test("a picture whose file cannot be written is undone with the store held 
     const { kept, loop, fiber } = await picturesAlongside(folder, application, ASKS, sent);
     assert.deepEqual([...loop.failed, ...fiber.failed], []);
     assert.ok(!kept && loop.writes > 0 && fiber.writes > 0);
-    assert.deepEqual(filesIn(dir), []);
+    assert.deepEqual(filesIn(dir), ["2.png"]);
+    assert.equal(statSync(join(dir, "2.png")).size, 0);
   }));
 
 void test("a picture past the size of one is refused, and one at it is kept", () =>

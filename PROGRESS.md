@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 272. The first review fixes passed bun run check and 130 tests in 12 Electron suites. Finish the council and CI, then check main before closing the 32 original PRs. The owner kept the screenshot review open for this merge. Future merges stay manual.
+PR 272. The full check and all 137 tests in the 12 affected Electron suites passed. Finish the second review of storage changes and CI, then merge and verify main before closing the source PRs. Leave screenshot references unchanged.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -267,5 +267,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Preserve earlier files on a failed send, check saved pictures before use and wait for a pending send before counting new attachments. Show the billing risk if Codex cannot confirm a key and close old result tabs after a full navigation.
 - 2026-12-17 Keep the first open folder selection, protect the tab after a click and check stored text before a turn. Stop cancels a pending restart and form actions wait for earlier attachments.
 - 2026-12-17 Combine the open work after PR 259. Keep future merges manual and verify one feature on main before the next.

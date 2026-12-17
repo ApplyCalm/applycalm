@@ -1,8 +1,8 @@
 // The AI provider receives attachments. Keep and share them only once the job, route and site
 // are ready (Question 68). For documents only the extracted text leaves the desktop reader.
-import { constants, mkdirSync } from "node:fs";
-import { type FileHandle, lstat, open, readFile, realpath } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { documentText, pictureBytes, prepareFolder } from "./attachment-file.ts";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { statusOf } from "./applications.ts";
@@ -181,7 +181,7 @@ export const keepPictures = (
       const message = yield* keepMessage(application, text);
       // The files are written without a turn of the event loop, as another connection of the app's
       // process that writes meanwhile would hold the process for 5 s, then fail.
-      yield* Effect.sync(() => mkdirSync(dir, { recursive: true }));
+      yield* Effect.sync(() => prepareFolder(workspace, dir));
       for (const { name, kind, bytes, size, characters } of sent) {
         const row = { message_id: message, name, kind, bytes: size, characters };
         const [added] = yield* sql<{ id: number }>`
@@ -189,8 +189,7 @@ export const keepPictures = (
         `;
         if (added === undefined) return yield* Effect.die(new Error("No id for a picture"));
         const file = fileOf(dir, added.id, kind);
-        written.push(file);
-        yield* Effect.sync(() => writePrivateFileSync(file, bytes));
+        yield* Effect.sync(() => writePrivateFileSync(file, bytes, "wx", () => written.push(file)));
       }
       return message;
     });
@@ -247,7 +246,7 @@ const toldAttachments = (workspace: string, application: number) =>
         const text = yield* Effect.promise(() => documentText(workspace, path));
         if (text !== null) documents.push({ name, text });
       } else {
-        const bytes = yield* Effect.promise(() => fileBytes(path));
+        const bytes = yield* Effect.promise(() => pictureBytes(workspace, path));
         if (bytes !== null) pictures.push({ name, kind, bytes });
       }
     }
@@ -306,46 +305,6 @@ export const shownMessages = (application: number) =>
     });
   });
 
-async function readText(file: FileHandle) {
-  // A UTF-16 unit needs at most three UTF-8 bytes. Allow a BOM and one byte to detect overflow.
-  const bytes = new Uint8Array(DOCUMENT_TEXT_MAX * 3 + 4);
-  let used = 0;
-  while (used < bytes.length) {
-    const { bytesRead } = await file.read(bytes, used, bytes.length - used, null);
-    if (bytesRead === 0) break;
-    used += bytesRead;
-  }
-  if (used === bytes.length) throw new Error("Invalid document length");
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used));
-  if (!text.trim() || text.length > DOCUMENT_TEXT_MAX) throw new Error("Invalid document length");
-  return text;
-}
-
-async function documentText(workspace: string, path: string) {
-  try {
-    const expected = join(await realpath(workspace), relative(workspace, path));
-    const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
-    const file = await open(expected, flags);
-    try {
-      // Check the handle we will read against the name in the workspace after opening it.
-      const current = await file.stat();
-      if (!current.isFile() || current.nlink !== 1 || (await realpath(expected)) !== expected)
-        throw new Error("Document is a link or special file");
-      const seen = await lstat(expected);
-      if (!seen.isFile() || current.dev !== seen.dev || current.ino !== seen.ino)
-        throw new Error("Document changed while opening");
-      return await readText(file);
-    } finally {
-      await file.close();
-    }
-  } catch (error) {
-    if (isMissing(error)) return null;
-    if (error instanceof Error && "code" in error && error.code === "ELOOP")
-      throw new Error("Document is a link", { cause: error });
-    throw error;
-  }
-}
-
 /** The extracted text of one sent file. A picture or another application's file has no preview here. */
 export const shownDocument = (workspace: string, application: number, id: number) =>
   Effect.gen(function* () {
@@ -384,7 +343,7 @@ export const shownPicture = (workspace: string, application: number, id: number)
     const { kind } = found.value;
     if (!isPicture(kind)) return null;
     const bytes = yield* Effect.promise(() =>
-      fileBytes(fileOf(folderOf(workspace, application), id, kind)),
+      pictureBytes(workspace, fileOf(folderOf(workspace, application), id, kind)),
     );
     return bytes === null ? null : { kind, bytes };
   });

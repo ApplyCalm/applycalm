@@ -3,13 +3,45 @@
 // picture (council on PR 221).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fitting } from "../../../src/renderer/workspace/picture-draft.ts";
 import {
   boxes,
+  setSending,
   reads,
   whileRead,
   waiting,
   cancelWaiting,
 } from "../../../src/renderer/workspace/box-draft.ts";
+
+void test("a drop waits for a refused send to reclaim its 20 places without blocking another draft", async () => {
+  const key = "full";
+  const empty = boxes.get(key);
+  setSending(key, true);
+  const drop = whileRead(
+    key,
+    async () => fitting(boxes.get(key).pictures, [{ name: "missing.pdf", size: 10 }]).refused,
+  );
+  try {
+    assert.equal(await whileRead("other", async () => "ready"), "ready");
+    assert.equal(waiting.get(key), 1);
+    assert.equal(reads.get(key), 1);
+    const pictures: typeof empty.pictures = Array.from({ length: 20 }, (_, index) => ({
+      name: "Draft.pdf",
+      key: String(index),
+      kind: "pdf",
+      bytes: Uint8Array.of(1),
+    }));
+    boxes.change(key, (box) => ({ ...box, pictures }));
+    setSending(key, false);
+    assert.deepEqual(await drop, { reason: "count" });
+    assert.equal(waiting.get(key), 0);
+    assert.equal(reads.get(key), 0);
+  } finally {
+    cancelWaiting(key);
+    boxes.change(key, () => empty);
+    await drop;
+  }
+});
 
 void test("removing one replacement frees only its place while two drafts are reading", async () => {
   const hold = Promise.withResolvers<void>();

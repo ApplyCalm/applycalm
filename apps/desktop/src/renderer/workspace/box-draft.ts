@@ -12,6 +12,7 @@ export interface Preparing {
 }
 
 export interface BoxDraft {
+  readonly sending?: boolean;
   readonly preparing?: Preparing | undefined;
   readonly interrupted: readonly {
     readonly key: string;
@@ -40,6 +41,7 @@ export const boxes = keptStore(
     box.text === "" &&
     box.pictures.length === 0 &&
     box.interrupted.length === 0 &&
+    !box.sending &&
     !box.preparing &&
     box.refused === undefined &&
     !box.unsent,
@@ -55,10 +57,20 @@ const active = new Set<string>();
 const MAX_ACTIVE = 2;
 const queue = new Set<{ key: string; finish: (start: boolean) => void }>();
 
+// A refused send puts its files back before the next drop counts the available places.
+export function setSending(key: string, sending: boolean) {
+  boxes.change(key, (box) => ({ ...box, sending }));
+  if (!sending) admitNext();
+}
+
+function available(key: string) {
+  return !active.has(key) && !boxes.get(key).sending;
+}
+
 function admitNext() {
   if (active.size >= MAX_ACTIVE) return;
   for (const entry of queue) {
-    if (active.has(entry.key)) continue;
+    if (!available(entry.key)) continue;
     active.add(entry.key);
     entry.finish(true);
     return;
@@ -67,7 +79,7 @@ function admitNext() {
 
 function reserve(key: string, signal?: AbortSignal) {
   if (signal?.aborted) return Promise.resolve(false);
-  if (active.size < MAX_ACTIVE && !active.has(key)) {
+  if (active.size < MAX_ACTIVE && available(key)) {
     active.add(key);
     return Promise.resolve(true);
   }

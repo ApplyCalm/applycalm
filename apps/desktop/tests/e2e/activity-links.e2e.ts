@@ -129,4 +129,32 @@ void test("Settings keeps a result and its popup, leaving closes both", LIMIT, a
   }
 });
 
+void test(
+  "a full page navigation to another application closes its predecessor's results",
+  LIMIT,
+  async () => {
+    const source = forms.pageUrl("popups");
+    const app = await appWith("links-reload", "en", [
+      { ...search, finds: [[source, link]] },
+      reads,
+    ]);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, "Orchard Lane, garden planner");
+      await siteCard(page, say, form);
+      const request = { application: shownId(page), link: source };
+      assert.ok(await page.evaluate((ask) => window.applycalm.openSearchLink(ask), request));
+      const tabs = page.getByRole("list", { name: say("browser.tabs") });
+      await shown(tabs.getByText("Orchard Lane links"));
+      await page.goto("applycalm://app/index.html?reload=1#workspace/new");
+      await shown(tabs.getByRole("listitem").first());
+      assert.equal(await tabs.getByRole("listitem").count(), 1);
+      assert.equal(await tabs.getByText("Orchard Lane links").count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

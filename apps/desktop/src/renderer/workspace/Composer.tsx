@@ -202,12 +202,12 @@ export function Composer(props: ComposerProps) {
   const { working, placeholder, onSend, onStop, tools, run, max } = props;
   const { t } = useTranslation();
   const key = useDraftKey();
-  const [{ text, unsent }, change] = useKept(boxes, key);
+  const [{ text, unsent, sending: busy = false }, change] = useKept(boxes, key);
   const files = usePictures(props, key);
   const { draft, pictures, documents, takes, over } = files;
   const rows = documents.length + draft.interrupted.length;
   const attached = files.waiting || pictures.length > 0 || rows > 0;
-  const { busy, submit } = useComposerSend({ send: onSend, draft, change });
+  const submit = useComposerSend({ key, send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   const warning = unsent || files.warning;
   const height = fieldHeight(rows, pictures.length, warning);

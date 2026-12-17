@@ -36,9 +36,16 @@ export async function writePrivateFile(
  * another connection of the process would meet the store held at any turn of the event loop.
  * With `flag` "wx" it makes `file` new, and fails on any file or link already there.
  */
-export function writePrivateFileSync(file: string, data: Uint8Array, flag: "w" | "wx" = "w"): void {
+export function writePrivateFileSync(
+  file: string,
+  data: Uint8Array,
+  flag: "w" | "wx" = "w",
+  opened?: () => void,
+): void {
   const descriptor = openSync(file, flag, PRIVATE_FILE_MODE);
   try {
+    // Register rollback only after exclusive creation, even if the write itself fails.
+    opened?.();
     fchmodSync(descriptor, PRIVATE_FILE_MODE);
     writeFileSync(descriptor, data);
   } finally {

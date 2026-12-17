@@ -1,0 +1,67 @@
+import { constants, lstatSync, mkdirSync, realpathSync } from "node:fs";
+import { type FileHandle, lstat, open, realpath } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
+import { DOCUMENT_TEXT_MAX, PICTURE_BYTES_MAX } from "./picture-kind.ts";
+import { isMissing } from "./private-file.ts";
+
+// Check each parent before creating its child, including the shared attachments folder.
+export function prepareFolder(workspace: string, dir: string) {
+  const root = realpathSync(workspace);
+  for (const path of [dirname(dir), dir]) {
+    const expected = join(root, relative(workspace, path));
+    mkdirSync(expected, { recursive: true });
+    if (!lstatSync(expected).isDirectory() || realpathSync(expected) !== expected)
+      throw new Error("Attachment folder is a link or special file");
+  }
+}
+
+async function bounded(file: FileHandle, size: number, limit: number) {
+  if (size > limit) throw new Error("Invalid attachment length");
+  // A final byte detects growth while the handle was open.
+  const bytes = new Uint8Array(size + 1);
+  let used = 0;
+  while (used < bytes.length) {
+    const { bytesRead } = await file.read(bytes, used, bytes.length - used, null);
+    if (bytesRead === 0) break;
+    used += bytesRead;
+  }
+  if (used !== size) throw new Error("Changed attachment length");
+  return bytes.subarray(0, used);
+}
+
+async function storedBytes(workspace: string, path: string, limit: number) {
+  try {
+    const expected = join(await realpath(workspace), relative(workspace, path));
+    const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+    const file = await open(expected, flags);
+    try {
+      // Check the handle we will read against the name in the workspace after opening it.
+      const current = await file.stat();
+      if (!current.isFile() || current.nlink !== 1 || (await realpath(expected)) !== expected)
+        throw new Error("Attachment is a link or special file");
+      const seen = await lstat(expected);
+      if (!seen.isFile() || current.dev !== seen.dev || current.ino !== seen.ino)
+        throw new Error("Attachment changed while opening");
+      return await bounded(file, current.size, limit);
+    } finally {
+      await file.close();
+    }
+  } catch (error) {
+    if (isMissing(error)) return null;
+    if (error instanceof Error && "code" in error && error.code === "ELOOP")
+      throw new Error("Attachment is a link", { cause: error });
+    throw error;
+  }
+}
+
+export const pictureBytes = (workspace: string, path: string) =>
+  storedBytes(workspace, path, PICTURE_BYTES_MAX);
+
+export async function documentText(workspace: string, path: string) {
+  // A UTF-16 unit needs at most three UTF-8 bytes. Allow a BOM.
+  const bytes = await storedBytes(workspace, path, DOCUMENT_TEXT_MAX * 3 + 3);
+  if (bytes === null) return null;
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  if (!text.trim() || text.length > DOCUMENT_TEXT_MAX) throw new Error("Invalid document length");
+  return text;
+}

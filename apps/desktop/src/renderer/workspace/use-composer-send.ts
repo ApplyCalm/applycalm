@@ -1,6 +1,5 @@
-import { useRef, useState } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
-import type { BoxDraft } from "./box-draft.ts";
+import { type BoxDraft, boxes, setSending } from "./box-draft.ts";
 import { type DraftAttachment, restoredText } from "./picture-draft.ts";
 import type { PictureDraft, Refused } from "./use-picture-draft.ts";
 
@@ -14,6 +13,7 @@ export type Send = (
 ) => Promise<PictureRefusal | undefined> | undefined;
 
 interface Box {
+  readonly key: string;
   readonly send: Send | undefined;
   readonly draft: PictureDraft;
   /** Changes the box's draft, which stays its application's after the person leaves it. */
@@ -23,14 +23,11 @@ interface Box {
 /**
  * The box's Send, as T3 Code's: the box empties at once, and a message that was not kept comes
  * back, its words after anything written since and its pictures first (`restoreComposerDraft`).
- * `busy` is true until the answer comes, and no second message goes before it. The draft's `unsent`
+ * `sending` stays true across switches until the answer comes. The draft's `unsent`
  * is true from a message the main process did not keep until the next send, whatever is attached
  * between.
  */
-export function useComposerSend({ send, draft, change }: Box) {
-  const [busy, setBusy] = useState(false);
-  // Two presses of Enter in one frame both read the same `busy`.
-  const going = useRef(false);
+export function useComposerSend({ key, send, draft, change }: Box) {
   const settle = async (
     answer: Promise<PictureRefusal | undefined>,
     back: (why?: Refused) => void,
@@ -45,23 +42,21 @@ export function useComposerSend({ send, draft, change }: Box) {
       back();
       throw error;
     } finally {
-      going.current = false;
-      setBusy(false);
+      setSending(key, false);
     }
   };
   const submit = (text: string): void => {
     // The file can disappear before the button has redrawn.
-    if (send === undefined || going.current || draft.blocked()) return;
+    if (send === undefined || boxes.get(key).sending || draft.blocked()) return;
     const pictures = draft.take();
     change((now) => ({ ...now, text: "", unsent: false }));
     const answer = send(text, pictures);
     if (answer === undefined) return;
-    going.current = true;
-    setBusy(true);
+    setSending(key, true);
     void settle(answer, (why) => {
       change((now) => ({ ...now, text: restoredText(now.text, text) }));
       draft.putBack(pictures, why);
     });
   };
-  return { busy, submit };
+  return submit;
 }

@@ -57,12 +57,15 @@ function serveNavigation(
 }
 
 function followApplication(window: BrowserWindow, tab: BrowserTab) {
-  window.webContents.on("did-navigate-in-page", (_event, url, mainFrame) => {
-    if (!mainFrame) return;
+  const follow = (url: string) => {
     const { hash } = new URL(url);
     if (hash === "#settings" || hash.startsWith("#settings/")) return;
     const id = /^#workspace\/(\d{1,9})$/.exec(hash)?.[1];
     tab.closeOtherSources(id === undefined ? undefined : Number(id));
+  };
+  window.webContents.on("did-navigate", (_event, url) => follow(url));
+  window.webContents.on("did-navigate-in-page", (_event, url, mainFrame) => {
+    if (mainFrame) follow(url);
   });
 }
 
