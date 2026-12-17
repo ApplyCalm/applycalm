@@ -116,7 +116,7 @@ function readInto(key: string, files: readonly File[]) {
 function removeFrom(now: BoxDraft, key: string): BoxDraft {
   if (now.preparing?.key === key) {
     now.preparing.stop.abort();
-    return { ...now, preparing: undefined };
+    return { ...now, preparing: undefined, refused: undefined };
   }
   return {
     ...now,
