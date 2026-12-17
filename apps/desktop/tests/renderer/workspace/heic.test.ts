@@ -25,3 +25,33 @@ void test("the colour property distinguishes Display P3 from sRGB", () => {
   wide.writeUInt16BE(12, wide.indexOf("nclx") + 4);
   assert.equal(heicProfile(wide), "display-p3");
 });
+
+void test("only the primary image determines the decoded colours", () => {
+  // An extra P3 property belongs to item 2. The fixture's primary item is 1.
+  const start = blocks.indexOf("colr") - 4;
+  const extra = Buffer.from(blocks.subarray(start, start + blocks.readUInt32BE(start)));
+  extra.writeUInt16BE(12, extra.indexOf("nclx") + 4);
+  const at = blocks.indexOf("ipma") - 4;
+  const end = at + blocks.readUInt32BE(at);
+  const entry = Buffer.from([0, 2, 1, 7]);
+  const both = Buffer.concat([
+    blocks.subarray(0, at),
+    extra,
+    blocks.subarray(at, end),
+    entry,
+    blocks.subarray(end),
+  ]);
+  for (const [name, added] of [
+    ["meta", 23],
+    ["iprp", 23],
+    ["ipco", 19],
+    ["ipma", 4],
+  ] as const) {
+    const size = both.indexOf(name) - 4;
+    both.writeUInt32BE(both.readUInt32BE(size) + added, size);
+  }
+  both.writeUInt32BE(2, both.indexOf("ipma") + 8);
+  assert.equal(heicProfile(both), "srgb");
+  both.writeUInt16BE(2, both.indexOf("pitm") + 8);
+  assert.equal(heicProfile(both), "display-p3");
+});

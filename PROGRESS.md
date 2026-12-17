@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
-Next 155 on PR 249. Checks and 29 Electron tests passed. Council review next. Finish the 96 [T3 rows](./docs/t3/README.md) before 130 and 121 (64).
+PR 258. Checks passed. Finish review. The 96 T3 rows precede 130 and 121 (64).
 
 ## Next
 
@@ -264,6 +264,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 258. Fix worker recovery, PNG frames and HEIF colours.
 - 2026-12-17 Next 155. Convert HEIC and HEIF to JPEG locally and shrink large photos.
 - 2026-12-17 Next 147. A later move or job takes priority over a delayed CV choice.
 - 2026-12-17 Next 147. Read documents in order off the main thread. Keep the fit card in reach.

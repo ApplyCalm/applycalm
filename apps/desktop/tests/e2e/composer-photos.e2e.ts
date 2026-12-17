@@ -141,4 +141,24 @@ void test(
   },
 );
 
+void test("an animated PNG keeps both frames even when wider than 2000 pixels", LIMIT, async () => {
+  const app = await appWith("photos-animated", "en", turns);
+  try {
+    const { page } = app;
+    const say = messagesOf("en");
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    const frames = readFileSync(join(import.meta.dirname, "../fixtures/two-frames.png"));
+    await pick(page, [png("frames.png", [...frames])]);
+    await holds(page, say, 1);
+    const image = page.getByRole("img", { name: "frames.png", exact: true });
+    assert.equal(
+      await image.getAttribute("src"),
+      `data:image/png;base64,${frames.toString("base64")}`,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);

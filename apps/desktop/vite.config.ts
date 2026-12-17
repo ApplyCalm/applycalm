@@ -10,29 +10,19 @@ import { defineConfig, normalizePath, type Plugin } from "vite";
 function photoWorker(): Plugin {
   const entry = createRequire(import.meta.url).resolve("heic-to/csp");
   const source = resolve(dirname(entry), "../../src");
-  const index = normalizePath(resolve(source, "index.js"));
   const worker = normalizePath(resolve(source, "worker.js"));
   return {
     name: "local-photo-worker",
     enforce: "pre",
     resolveId(id) {
-      return id === "heic-to/csp" ? index : undefined;
+      return id === "heic-to/csp?worker" ? worker + "?worker" : undefined;
     },
     load(id) {
-      if (id === worker) {
-        return readFileSync(worker, "utf8").replace(
-          "LIB_HEIF_PATH",
-          '"./lib/libheif-without-unsafe-eval.js"',
-        );
-      }
-      if (id !== index) return undefined;
-      const original = readFileSync(index, "utf8");
-      const local = original.replace(
-        /const workerFileContent = WORKER_FILE_CONTENT[\s\S]*?new Worker\(URL\.createObjectURL\(workerBlob\)\)/u,
-        "worker = new PhotoWorker()",
-      );
-      if (local === original) throw new Error("Unknown heic-to worker entry");
-      return 'import PhotoWorker from "./worker.js?worker";\n' + local;
+      const [file, query] = id.split("?");
+      if (file !== worker || new URLSearchParams(query).has("worker")) return undefined;
+      const original = readFileSync(worker, "utf8");
+      if (!original.includes("LIB_HEIF_PATH")) throw new Error("Unknown heic-to worker format");
+      return original.replace("LIB_HEIF_PATH", '"./lib/libheif-without-unsafe-eval.js"');
     },
   };
 }

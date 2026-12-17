@@ -7,17 +7,23 @@ interface Box {
   readonly end: number;
 }
 
-function find(view: DataView, region: Box, type: string, limit = region.end): Box | undefined {
+function* boxes(view: DataView, region: Box, limit = region.end) {
   const { end } = region;
   let at = region.start;
   for (let index = 0; index < limit && at + 8 <= end; index += 1) {
     const length = view.getUint32(at);
     const header = length === 1 ? 16 : 8;
-    if (at + header > end) return undefined;
+    if (at + header > end) return;
     const size = length === 1 ? Number(view.getBigUint64(at + 8)) : length || end - at;
-    if (size < header || size > end - at) return undefined;
-    if (view.getUint32(at + 4) === code(type)) return { start: at + header, end: at + size };
+    if (size < header || size > end - at) return;
+    yield { start: at + header, end: at + size, type: view.getUint32(at + 4), index: index + 1 };
     at += size;
+  }
+}
+
+function find(view: DataView, region: Box, type: string, limit = region.end): Box | undefined {
+  for (const box of boxes(view, region, limit)) {
+    if (box.type === code(type)) return box;
   }
   return undefined;
 }
@@ -31,11 +37,40 @@ function code(name: string) {
   );
 }
 
-function properties(view: DataView) {
-  const meta = find(view, { start: 0, end: view.byteLength }, "meta", 64);
-  if (!meta || meta.end - meta.start > METADATA) return undefined;
-  const group = find(view, { start: meta.start + 4, end: meta.end }, "iprp");
-  return group && find(view, group, "ipco");
+function primaryId(view: DataView, region: Box) {
+  const item = find(view, region, "pitm");
+  if (!item || item.start + 6 > item.end) return undefined;
+  if (view.getUint8(item.start) === 0) return view.getUint16(item.start + 4);
+  return item.start + 8 <= item.end ? view.getUint32(item.start + 4) : undefined;
+}
+
+// HEIF numbers properties from one. The high bit records whether the property
+// is essential and is not part of its index.
+function associated(view: DataView, box: Box, primary: number) {
+  const { start, end } = box;
+  if (start + 8 > end) return undefined;
+  const idBytes = view.getUint8(start) === 0 ? 2 : 4;
+  const step = (view.getUint8(start + 3) & 1) === 0 ? 1 : 2;
+  const count = view.getUint32(start + 4);
+  let at = start + 8;
+  for (let item = 0; item < count; item += 1) {
+    if (at + idBytes + 1 > end) return undefined;
+    const id = idBytes === 2 ? view.getUint16(at) : view.getUint32(at);
+    at += idBytes;
+    const many = view.getUint8(at);
+    at += 1;
+    const next = at + many * step;
+    if (next > end) return undefined;
+    if (id === primary) {
+      const indexes = new Set<number>();
+      for (let entry = at; entry < next; entry += step) {
+        indexes.add(step === 1 ? view.getUint8(entry) & 0x7f : view.getUint16(entry) & 0x7fff);
+      }
+      return indexes;
+    }
+    at = next;
+  }
+  return undefined;
 }
 
 function dimensionsFit(view: DataView, region: Box) {
@@ -86,12 +121,22 @@ function wide(view: DataView, { start, end }: Box) {
 
 export function heicProfile(bytes: Uint8Array): PredefinedColorSpace | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const region = properties(view);
+  const meta = find(view, { start: 0, end: view.byteLength }, "meta", 64);
+  if (!meta || meta.end - meta.start > METADATA) return undefined;
+  const children = { start: meta.start + 4, end: meta.end };
+  const group = find(view, children, "iprp");
+  if (!group) return undefined;
+  const region = find(view, group, "ipco");
   if (!region || !dimensionsFit(view, region)) return undefined;
-  let color = find(view, region, "colr");
-  while (color) {
-    if (wide(view, color)) return "display-p3";
-    color = find(view, { start: color.end, end: region.end }, "colr");
+  const primary = primaryId(view, children);
+  if (primary === undefined) return "srgb";
+  const indexes = new Set<number>();
+  for (const box of boxes(view, group)) {
+    if (box.type !== code("ipma")) continue;
+    for (const index of associated(view, box, primary) ?? []) indexes.add(index);
+  }
+  for (const box of boxes(view, region)) {
+    if (indexes.has(box.index) && box.type === code("colr") && wide(view, box)) return "display-p3";
   }
   return "srgb";
 }

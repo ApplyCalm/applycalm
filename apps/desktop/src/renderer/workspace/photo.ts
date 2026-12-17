@@ -1,4 +1,6 @@
+/// <reference types="vite/client" />
 import { PICTURE_BYTES_MAX, PICTURE_NAME_MAX, pictureKind } from "@applycalm/core/picture-kind";
+import { Schema } from "effect";
 import { heicProfile } from "./heic.ts";
 
 const SOURCE_BYTES = 50 * 1024 * 1024;
@@ -31,13 +33,37 @@ function jpegName(name: string) {
   return base.slice(0, PICTURE_NAME_MAX - 4).toWellFormed() + ".jpg";
 }
 
+// A failed worker can no longer answer messages. Give each conversion its own
+// worker and release its decoder memory when the image is ready.
+async function heicBitmap(blob: Blob) {
+  const { default: PhotoWorker } = await import("heic-to/csp?worker");
+  const buffer = await blob.arrayBuffer();
+  const worker = new PhotoWorker();
+  const reply = Schema.is(Schema.Struct({ imageData: Schema.instanceOf(ImageData) }));
+  const { promise, resolve, reject } = Promise.withResolvers<ImageData>();
+  const failed = () => reject(new Error("HEIC decoding failed"));
+  const deadline = window.setTimeout(failed, 60_000);
+  try {
+    worker.addEventListener("error", failed);
+    worker.addEventListener("messageerror", failed);
+    worker.addEventListener("message", (event: MessageEvent<unknown>) => {
+      if (reply(event.data)) resolve(event.data.imageData);
+      else failed();
+    });
+    worker.postMessage({ id: 1, buffer }, [buffer]);
+    return await createImageBitmap(await promise);
+  } finally {
+    window.clearTimeout(deadline);
+    worker.terminate();
+  }
+}
+
 async function decode(blob: Blob, profile: PredefinedColorSpace | undefined) {
   try {
     return { bitmap: await createImageBitmap(blob), rawP3: false };
   } catch (error) {
     if (profile === undefined) throw error;
-    const { heicTo } = await import("heic-to/csp");
-    const bitmap = await heicTo({ blob, type: "bitmap" });
+    const bitmap = await heicBitmap(blob);
     return { bitmap, rawP3: profile === "display-p3" };
   }
 }
@@ -67,9 +93,22 @@ function draw(
   return canvas;
 }
 
+// APNG declares its animation before the first image data chunk. A canvas would
+// keep just the first frame.
+function animated(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let at = 8; at + 12 <= view.byteLength; at += view.getUint32(at) + 12) {
+    const type = view.getUint32(at + 4);
+    if (type === 0x6163544c) return true;
+    if (type === 0x49444154) return false;
+  }
+  return false;
+}
+
 async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
   const kind = pictureKind(bytes);
   const original = { name: file.name, bytes };
+  if (kind === "png" && animated(bytes)) return original;
   const converting = kind === null && heic(file);
   if (!converting && kind !== "jpeg" && kind !== "png") return original;
   const profile = converting ? heicProfile(bytes) : undefined;
