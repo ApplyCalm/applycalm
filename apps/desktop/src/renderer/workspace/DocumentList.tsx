@@ -11,14 +11,18 @@ interface Props {
     readonly size: number;
   }[];
   readonly onRemove?: (id: string) => void;
+  readonly compact?: boolean;
 }
 
-export function DocumentList({ files, onRemove }: Props) {
+export function DocumentList({ files, onRemove, compact }: Props) {
   const { t } = useTranslation();
   const language = useLanguage();
   if (!files.length) return null;
   // A long draft must leave room to write. Sent files scroll with the feed.
-  const layout = onRemove ? "max-h-24 overflow-y-auto overscroll-contain" : "w-80 max-w-full gap-2";
+  const height = compact ? "max-h-16" : "max-h-24";
+  const layout = onRemove
+    ? `${height} overflow-y-auto overscroll-contain`
+    : "w-80 max-w-full gap-2";
   return (
     <ul aria-label={t("composer.documents")} className={`flex min-w-0 flex-col ${layout}`}>
       {files.map(({ id, name, size }) => (

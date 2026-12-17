@@ -6,7 +6,14 @@ import { cvDocx } from "@applycalm/resume-engine/docx";
 import { count, megabytes } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
-import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
+import {
+  appWith,
+  attachmentShot,
+  FIT_TURN,
+  IMPORT_TURN,
+  importCvs,
+  toFitCard,
+} from "./fit-steps.ts";
 import { firstTurnCalls, send, shownId, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { drawnPng, drop, paste, pick, png, refusal } from "./picture-steps.ts";
@@ -211,6 +218,7 @@ for (const language of ["en", "ar"] as const) {
         }));
         await pick(page, [picture, ...files]);
         await shown(page.getByText("Three.docx", { exact: true }), { timeout: STEP_MS });
+        assert.equal(await page.locator("#draft-files-note").count(), 1);
         const words = (language === "en" ? "Portfolio\n" : "أعمالي\n").repeat(20).trim();
         await page.locator("#composer").fill(words);
         await page.screenshot({ path: join(shots, `${language}-mixed.png`) });
@@ -228,6 +236,7 @@ for (const language of ["en", "ar"] as const) {
         await page.getByRole("button", { name: say("composer.send") }).click();
         await refusal(page, say("composer.refused.textTotal", { max: count(20_000, language) }));
         assert.ok(await reachable(), "Tailor and fill needs room above the returned draft");
+        await attachmentShot(page, join(shots, `${language}-returned.png`));
         const warning = page.locator("[data-part=attach-refused]");
         assert.ok(
           await warning.evaluate((note) => note.scrollHeight <= note.clientHeight),
@@ -290,6 +299,7 @@ for (const language of ["en", "ar"] as const) {
         }));
         await pick(page, files);
         await shown(page.getByText("C.docx", { exact: true }), { timeout: STEP_MS });
+        assert.equal(await page.locator("#draft-files-note").count(), 1);
         const words = language === "en" ? "Compare these reports." : "قارن بين التقارير.";
         await send(page, say, words);
         await refusal(page, say("composer.refused.textTotal", { max: count(20_000, language) }));
@@ -304,6 +314,7 @@ for (const language of ["en", "ar"] as const) {
         const feed = page.locator("[data-part=feed]");
         await shown(feed.getByText("A.docx", { exact: true }), { timeout: STEP_MS });
         await shown(feed.getByText("B.docx", { exact: true }));
+        assert.equal(await page.locator("#draft-files-note").count(), 0);
         assert.equal(await feed.getByText("C.docx", { exact: true }).count(), 0);
       } finally {
         await app.close();

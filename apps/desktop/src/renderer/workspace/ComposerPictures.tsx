@@ -6,7 +6,7 @@ import {
   PICTURES_MAX,
 } from "@applycalm/core/picture-kind";
 import type { TFunction } from "i18next";
-import { ImageIcon, Paperclip, X } from "lucide-react";
+import { CircleAlert, ImageIcon, Paperclip, X } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
@@ -172,6 +172,20 @@ export function CancelWaiting({ draftKey }: { readonly draftKey: string }) {
     >
       {t("composer.cancelWaiting")}
     </Button>
+  );
+}
+
+export function DraftFilesNote({ attached }: { readonly attached: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className={attached ? undefined : "sr-only"}>
+      {attached ? (
+        <p id="draft-files-note" className="flex items-center gap-2 text-small text-ink-muted">
+          <Icon icon={CircleAlert} className="text-attention" />
+          {t("composer.draftFiles")}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

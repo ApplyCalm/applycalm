@@ -2,7 +2,13 @@ import { type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { boxes, waiting } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
-import { AttachButton, CancelWaiting, PictureStrip, RefusedNote } from "./ComposerPictures.tsx";
+import {
+  AttachButton,
+  CancelWaiting,
+  DraftFilesNote,
+  PictureStrip,
+  RefusedNote,
+} from "./ComposerPictures.tsx";
 import { DocumentList } from "./DocumentList.tsx";
 import { COMPOSER_FIELD, enterDoes, offReasonOf, sendStateOf, writtenIn } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
@@ -138,15 +144,16 @@ export function Composer(props: ComposerProps) {
   const [{ text, unsent }, change] = useKept(boxes, key);
   const files = usePictures(props, key);
   const { draft, pictures, documents, takes, remove, over } = files;
+  const attached = draft.pictures.length > 0;
   const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
-  const height = fieldHeight(documents.length, pictures.length, unsent || files.warning);
+  const warning = unsent || files.warning;
+  const height = fieldHeight(documents.length, pictures.length, warning);
   return (
     <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">
-      {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
-          that holds more than its field and buttons as a panel, whose field needs its own edge. */}
       <PictureStrip pictures={pictures} onRemove={remove} />
-      <DocumentList files={documents} onRemove={remove} />
+      <DocumentList files={documents} onRemove={remove} compact={warning && pictures.length > 0} />
+      <DraftFilesNote attached={attached} />
       {files.waiting ? <CancelWaiting draftKey={key} /> : null}
       {takes ? <RefusedNote refused={draft.refused} /> : null}
       <UnsentNote unsent={unsent} />
@@ -164,7 +171,7 @@ export function Composer(props: ComposerProps) {
         <textarea
           id={COMPOSER_FIELD}
           dir="auto"
-          aria-describedby="composer-note"
+          aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
           placeholder={files.asks ?? placeholder ?? t("composer.placeholder")}
           value={text}
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
@@ -184,7 +191,6 @@ export function Composer(props: ComposerProps) {
           <ComposerButtons {...shows} {...{ working, busy, run, max, onStop }} />
         </div>
       </form>
-      {/* The box keeps whatever the person types, and every later turn sends it to the provider. */}
       <p id="composer-note" className="text-small text-ink-muted">
         {takes ? t("composer.toProviderWithPictures") : t("composer.toProvider")}
       </p>

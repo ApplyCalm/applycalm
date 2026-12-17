@@ -538,6 +538,7 @@
     "label": "Message to the agent",
     "placeholder": "Write to the agent",
     "toProvider": "What you write here goes to your AI provider",
+    "draftFiles": "Quitting clears unsent attachments.",
     "toProviderWithPictures": "What you write and attach here goes to your AI provider",
     "placeholderPictures": "Write what the files are for",
     "attach": "Attach files",

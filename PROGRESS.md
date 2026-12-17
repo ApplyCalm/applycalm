@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 261. 58 cases passed. Review.
+Next 138. Review draft notice.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -260,11 +260,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-17 PR 261. Cancel during reads and decoder loads. Keep focus visible.
-- 2026-12-17 Next 138. Show and remove a photo as it converts.
+- 2026-12-17 Next 138. Warn that quitting clears unsent attachments.
+- 2026-12-17 PR 261. Show photos in progress. Cancel during reads and decoder loads. Keep focus visible.
 - 2026-12-17 Next 155, PR 258. Check bytes and dimensions. Convert locally. Keep frames and colours. Recover workers. Explain limits and failures. Cancel queued files.
-- 2026-12-17 Next 147. A later move or job takes priority over a delayed CV choice.
-- 2026-12-17 Next 147. Read documents in order off the main thread. Keep the fit card in reach.
+- 2026-12-17 Next 147. Read documents off the main thread in order. Keep the fit card in reach. A later move or job overrides a waiting CV choice.
 - 2026-12-17 Next 147. Read PDF and DOCX text locally. Limit unpacked DOCX to 10 MiB and all document text to 20,000 characters per application (Question 68). Recover missing PDF end markers.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.

@@ -13,7 +13,7 @@ import type { Page } from "playwright-core";
 import { count } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
-import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
+import { appWith, attachmentShot, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import {
@@ -92,6 +92,59 @@ const kept = async (page: Page) => {
 };
 
 for (const language of ["en", "ar"] as const) {
+  for (const appearance of ["light", "dark"] as const) {
+    void test(
+      `in ${language} and ${appearance}, one notice explains when unsent attachments disappear`,
+      LIMIT,
+      async () => {
+        const app = await appWith(
+          `draft-notice-${language}-${appearance}`,
+          language,
+          TURNS,
+          appearance,
+        );
+        const say = messagesOf(language);
+        try {
+          const { page } = app;
+          await toFit(page, say);
+          const note = page.locator("#draft-files-note");
+          const box = field(page, say);
+          await box.fill(WORDS[language]);
+          assert.equal(await note.count(), 0);
+          const image = await drawnPng(page, "Example");
+          await pick(page, [png("first.png", image), png("second.png", image)]);
+          await holds(page, say, 2);
+          assert.equal(await note.count(), 1);
+          await shown(note);
+          assert.equal(await note.textContent(), say("composer.draftFiles"));
+          assert.match((await box.getAttribute("aria-describedby")) ?? "", /\bdraft-files-note\b/u);
+          await shown(page.getByText(say("composer.toProviderWithPictures"), { exact: true }));
+          for (const size of [
+            { width: 1280, height: 800 },
+            { width: 960, height: 640 },
+          ]) {
+            await setPageSize(page, size);
+            await shown(note);
+            await attachmentShot(
+              page,
+              join(shots, `${language}-draft-${appearance}-${size.width}.png`),
+            );
+          }
+          for (const name of ["first.png", "second.png"]) {
+            await page
+              .getByRole("button", { name: say("composer.removePicture", { name }) })
+              .click();
+            assert.equal(await note.count(), name === "first.png" ? 1 : 0);
+          }
+          assert.equal(await box.getAttribute("aria-describedby"), "composer-note");
+          assert.equal(await box.inputValue(), WORDS[language]);
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
+
   void test(
     `in ${language}, the box takes no picture before the site is confirmed, then takes them by its chooser, a paste and a drop`,
     LIMIT,
