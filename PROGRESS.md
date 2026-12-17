@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 272. The full check and all 137 tests in the 12 affected Electron suites passed. Finish the second review of storage changes and CI, then merge and verify main before closing the source PRs. Leave screenshot references unchanged.
+PR 272. All 71 tests across seven affected Electron suites passed. Verify the Hand back fix, then finish reviews and CI before merging and checking main. Leave screenshot references unchanged.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -254,6 +254,7 @@ The stack holds 235 to 246.
 253. Bring a message just sent into view after reading back (PR 253, `timeline.md` row 34).
 254. Provide recovery when a saved attachment becomes unreadable or corrupt. A turn must not silently omit the file (PR 272).
 255. Check folder link handling on Windows. On macOS, Electron omitted file and directory links through both the picker and drop (PR 272).
+256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
 
 ## Questions
 
@@ -267,6 +268,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Hand back clears earlier presses and cancels a held form immediately. Only the next fill waits for a document. A later Stop cancels that fill.
 - 2026-12-17 Preserve earlier files on a failed send, check saved pictures before use and wait for a pending send before counting new attachments. Show the billing risk if Codex cannot confirm a key and close old result tabs after a full navigation.
 - 2026-12-17 Keep the first open folder selection, protect the tab after a click and check stored text before a turn. Stop cancels a pending restart and form actions wait for earlier attachments.
 - 2026-12-17 Combine the open work after PR 259. Keep future merges manual and verify one feature on main before the next.

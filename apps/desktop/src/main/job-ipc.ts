@@ -197,19 +197,22 @@ async function againUnlessAtWork(
 
 /**
  * The person's Hand back: their presses in the tab before it count no more, and every form still
- * held is dropped (ARCHITECTURE §4.4). The application is in progress again, and the fill goes on.
+ * held is dropped immediately (ARCHITECTURE §4.4). Only the next fill waits for earlier messages.
  */
 async function handedBack(
   services: JobServices,
-  id: number,
-  current: () => boolean,
+  application: string,
+  ordered: ReturnType<typeof requestOrder>["ordered"],
 ): Promise<void> {
-  if (!current()) return;
+  const id = Number(application);
   personHandsBack(services.tab());
   dropForms();
-  await services.workspace(handBack(id));
-  services.changed(id);
-  if (current()) await again(services, id);
+  const saved = services.workspace(handBack(id)).then(() => services.changed(id));
+  const resume = ordered(application, async (current) => {
+    await saved;
+    if (current()) await againUnlessAtWork(services, id, current);
+  });
+  await Promise.all([saved, resume]);
 }
 
 /**
@@ -470,9 +473,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     }),
   );
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
-  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) =>
-    ordered(id, (current) => handedBack(services, Number(id), current)),
-  );
+  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, id, ordered));
   handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) =>
     services.held.send(Number(application), form),
   );
