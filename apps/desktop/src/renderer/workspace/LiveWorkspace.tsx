@@ -80,6 +80,7 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
     void moved(application, status, address);
   },
   reviewForm: () => window.applycalm.reviewForm(application),
+  openSearchLink: (link) => window.applycalm.openSearchLink({ application, link }),
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });
   },

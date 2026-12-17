@@ -55,6 +55,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   openDataControls: true,
   openEmailDraft: true,
   openPage: true,
+  openSearchLink: true,
   openProviderGuide: true,
   pickJobAgent: true,
   pictureTab: true,

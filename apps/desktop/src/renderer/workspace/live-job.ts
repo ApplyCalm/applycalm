@@ -34,7 +34,12 @@ function stepOf(event: FeedEvent): StepRow[] {
   if (event.kind === "attached") return [{ at, step: "attachedCv", detail: event.file }];
   if (event.kind !== "step") return [];
   return [
-    { at, step: event.step, ...(event.detail === undefined ? {} : { detail: event.detail }) },
+    {
+      at,
+      step: event.step,
+      ...(event.detail === undefined ? {} : { detail: event.detail }),
+      ...(event.step === "foundJob" && event.links?.length ? { links: event.links } : {}),
+    },
   ];
 }
 

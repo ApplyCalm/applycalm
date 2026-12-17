@@ -1,5 +1,5 @@
 // One run of the agent in the feed, and its steps. A step opens as T3 Code's work row does
-// (TimelineWorkEntryRow.tsx): only when its line cuts what it says, by a press, Enter or Space.
+// (TimelineWorkEntryRow.tsx) when its detail is cut or the search has links to show.
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import {
@@ -19,6 +19,46 @@ import { When } from "./When.tsx";
 import { FeedPosition } from "./feed-follow.ts";
 import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
 import { stepWords } from "./words.ts";
+import { useRunActions } from "./run-actions.ts";
+
+function SearchLinks({ links }: { readonly links: readonly string[] }) {
+  const { t } = useTranslation();
+  const open = useRunActions()?.openSearchLink;
+  const [failed, setFailed] = useState(false);
+  async function visit(link: string) {
+    try {
+      setFailed(!(await open?.(link)));
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <div className="col-start-3 col-end-5 mt-1 min-w-0 text-small">
+      <ul aria-label={t("feed.searchLinks")} className="flex flex-col gap-1">
+        {links.map((link) => (
+          <li key={link} className="min-w-0">
+            <button
+              type="button"
+              role="link"
+              title={t("feed.openSource")}
+              onClick={() => void visit(link)}
+              className={`min-h-6 max-w-full rounded-control text-start text-accent underline underline-offset-2 ${FOCUS}`}
+            >
+              <bdi dir="ltr" className="wrap-anywhere">
+                {link}
+              </bdi>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {failed ? (
+        <p role="alert" className="mt-1 text-danger">
+          {t("feed.sourceFailed")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 /** Whether the step's line cuts its detail. An open step has no cut line, and keeps its answer. */
 function useCut(open: boolean, text: string | undefined) {
@@ -69,7 +109,7 @@ function Step({ row, live, open, onToggle }: StepProps) {
   const { t } = useTranslation();
   const { detail, cut } = useCut(open, row.detail);
   // A step that shows all it has on its line opens nothing, so it is no button.
-  const opens = row.detail !== undefined && (cut || open);
+  const opens = row.links !== undefined || (row.detail !== undefined && (cut || open));
   const byKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " "))
       return;
@@ -79,9 +119,12 @@ function Step({ row, live, open, onToggle }: StepProps) {
   const button = opens
     ? { role: "button", tabIndex: 0, "aria-expanded": open, onClick: onToggle, onKeyDown: byKeys }
     : {};
-  const layout = open ? "grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-y-1" : "flex";
+  const layout = open ? "col-span-full grid grid-cols-subgrid gap-y-1" : "flex";
   return (
-    <li data-part="step">
+    <li
+      data-part="step"
+      className={open ? "grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2" : undefined}
+    >
       <div
         {...button}
         className={`${layout} min-h-6 items-baseline gap-x-2 text-small ${opens ? `rounded-control ${FOCUS}` : ""}`}
@@ -113,6 +156,7 @@ function Step({ row, live, open, onToggle }: StepProps) {
           />
         ) : null}
       </div>
+      {open && row.links ? <SearchLinks links={row.links} /> : null}
     </li>
   );
 }

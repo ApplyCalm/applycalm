@@ -7,6 +7,7 @@ export interface TabOwners {
   readonly bindPrimary: (tabId: number, application: number) => void;
   /** Marks `childTabId` as a child of `openerTabId`, inheriting its owner if one is bound. */
   readonly inheritChild: (openerTabId: number, childTabId: number) => void;
+  readonly bindChild: (tabId: number, application: number) => void;
   /** The application bound to `tabId`, or undefined when none is bound. */
   readonly ownerOf: (tabId: number) => number | undefined;
   /** Whether `tabId` is a child (popup) tab rather than the primary tab. */
@@ -26,6 +27,10 @@ export function createTabOwners(): TabOwners {
   return {
     bindPrimary: (tabId, application) => {
       children.delete(tabId);
+      owners.set(tabId, application);
+    },
+    bindChild: (tabId, application) => {
+      children.add(tabId);
       owners.set(tabId, application);
     },
     inheritChild: (openerTabId, childTabId) => {

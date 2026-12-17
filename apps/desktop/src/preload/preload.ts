@@ -47,6 +47,7 @@ const bridge: ApplyCalmBridge = {
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
   openPage: (typed) => answeredTrue(CHANNELS.openPage, typed),
+  openSearchLink: (ask) => answeredTrue(CHANNELS.openSearchLink, ask),
   placeBrowser: (bounds) => done(CHANNELS.placeBrowser, bounds),
   goBack: () => done(CHANNELS.goBack),
   goForward: () => done(CHANNELS.goForward),

@@ -15,6 +15,12 @@ export const SentLinkSchema = Schema.String.check(
 /** An application, by the id the Applications page knows it by. */
 export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
+export const SearchLinkSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  link: SentLinkSchema,
+});
+export type SearchLink = typeof SearchLinkSchema.Type;
+
 /** The person's answer on the site card, about the host the card showed. */
 export const SiteAnswerSchema = Schema.Struct({
   application: ApplicationIdSchema,
@@ -152,6 +158,7 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("step"),
     step: Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage"]),
     detail: Schema.optionalKey(Schema.String),
+    links: Schema.optionalKey(Schema.Array(SentLinkSchema)),
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String, ...at }),

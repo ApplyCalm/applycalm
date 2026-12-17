@@ -75,6 +75,7 @@ export interface BrowserTab {
   readonly page: WebContents;
   /** Opens `address` in the tab on show, as back, forward and reload act on it. */
   readonly open: (address: URL) => void;
+  readonly openSource: (address: URL, application: number) => boolean;
   readonly back: () => void;
   readonly forward: () => void;
   readonly reload: () => void;
@@ -267,6 +268,14 @@ const ABORTED = -3;
 
 // A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
 const MOST_TABS = 10;
+const isolated = {
+  webPreferences: {
+    partition: PROFILE_PARTITION,
+    sandbox: true,
+    contextIsolation: true,
+    nodeIntegration: false,
+  },
+};
 
 /** The application's tabs: the agent's first, then those its pages opened. */
 interface Tabs {
@@ -366,7 +375,7 @@ function drop(tabs: Tabs, view: WebContentsView): void {
  */
 function adopt(
   tabs: Tabs,
-  opener: WebContents,
+  opener: WebContents | number,
   options: BrowserWindowConstructorOptions,
   carries: boolean,
 ): WebContents {
@@ -376,20 +385,23 @@ function adopt(
   tabs.window.contentView.addChildView(view);
   tabs.views.push(view);
   const page = view.webContents;
-  tabOwners.inheritChild(opener.id, page.id);
+  if (typeof opener === "number") tabOwners.bindChild(page.id, opener);
+  else tabOwners.inheritChild(opener.id, page.id);
   const first = tabs.views[0]?.webContents;
-  const unregisterChild = first === undefined ? undefined : registerChildTab(first, page);
+  const unregisterChild =
+    first === undefined || typeof opener === "number" ? undefined : registerChildTab(first, page);
   // A tab a page opens looks as the tab that opened it does.
-  if (lookOf(opener) !== "system") void setLook(page, lookOf(opener));
+  const parent = typeof opener === "number" ? first : opener;
+  if (parent && lookOf(parent) !== "system") void setLook(page, lookOf(parent));
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
-  if (carries) carryPress(opener, page);
+  if (carries && typeof opener !== "number") carryPress(opener, page);
   page.once("destroyed", () => {
     unregisterChild?.();
     tabOwners.forget(page.id);
     drop(tabs, view);
   });
-  if (tabs.options.personDrives()) tabs.shown = tabs.views.length - 1;
+  if (typeof opener === "number" || tabs.options.personDrives()) tabs.shown = tabs.views.length - 1;
   arrange(tabs);
   report(tabs);
   return page;
@@ -473,14 +485,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   // A session takes the app-wide user agent when it is made, so that one is set first.
   presentAsChrome(app, session.defaultSession, process.versions.chrome);
   lockSession(session.fromPartition(PROFILE_PARTITION));
-  const first = new WebContentsView({
-    webPreferences: {
-      partition: PROFILE_PARTITION,
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
+  const first = new WebContentsView(isolated);
   first.setVisible(false);
   window.contentView.addChildView(first);
   const tabs: Tabs = {
@@ -512,6 +517,12 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       const shown = shownPage(tabs) ?? page;
       // Why a page did not open reaches the page as the state's `failed`, from did-fail-load.
       shown.loadURL(address.href).catch(() => report(tabs));
+    },
+    openSource: (address, application) => {
+      if (tabs.views.length >= MOST_TABS) return false;
+      const child = adopt(tabs, application, isolated, false);
+      child.loadURL(address.href).catch(() => report(tabs));
+      return true;
     },
     back: onShown((shown) => shown.navigationHistory.goBack()),
     forward: onShown((shown) => shown.navigationHistory.goForward()),

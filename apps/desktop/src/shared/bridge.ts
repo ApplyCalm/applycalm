@@ -17,6 +17,7 @@ import type {
   AgentMessage,
   AgentPick,
   SaveTabJobResult,
+  SearchLink,
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
@@ -84,6 +85,7 @@ export const CHANNELS = {
   copyDiagnostics: "settings:copy-diagnostics",
   exportWorkspace: "settings:export-workspace",
   openPage: "browser:open",
+  openSearchLink: "browser:open-search-link",
   placeBrowser: "browser:place",
   goBack: "browser:back",
   goForward: "browser:forward",
@@ -161,6 +163,7 @@ export interface ApplyCalmBridge {
   readonly changeSettings: (change: SettingsChange) => Promise<Settings>;
   /** Opens what the person typed in the tab, or answers false when it is not an address. */
   readonly openPage: (typed: string) => Promise<boolean>;
+  readonly openSearchLink: (ask: SearchLink) => Promise<boolean>;
   /** Shows the tab at the browser pane's bounds, or hides it at null. */
   readonly placeBrowser: (bounds: Bounds | null) => Promise<void>;
   readonly goBack: () => Promise<void>;

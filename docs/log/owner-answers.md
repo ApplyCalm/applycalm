@@ -2,6 +2,10 @@
 
 The questions that waited in [PROGRESS.md](../../PROGRESS.md), each as it stood, with what the owner chose. Claude asked them with the question tool. The owner also chose to review the waiting pictures on one local page (Next 102), to do the three Phase 0 checks of Next 1 later, and to have the small fixes built first (Next 52 and 99 to 101). Questions 32, 38 and 39 are answered in ARCHITECTURE: 32 in §4.4, 38 and 39 in §3.2, and 38 also in §3.4.
 
+## Search results in Activity
+
+On 2026-12-17 the owner chose to keep the existing step details and add only the links Codex found in a job search. Opening a link in a separate ApplyCalm tab keeps the current form intact. The activity log gets no raw tool output or copies of CV text, answers or form fields.
+
 ## Question 1
 
 Keep or change five choices Claude made on 2026-12-01 and 2026-12-02 while building the tab. The tab keeps Electron's own user agent, as "does not disguise itself" reads, where T3 Code gives Chrome's. An address with no scheme opens over https, and words that are not an address open nothing, since the app has no search. A page that does not open says "This page did not open" in the page area, and a bridge that fails says "The browser did not answer", in the style of the approved "No page open". Closing or adding a tab is off until something answers it, as "Save this job" is, and an off button loses its accent. The tab keeps its page while the person visits Settings or another page of the app, and the pane asks the main process for it when it comes back.

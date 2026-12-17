@@ -27,6 +27,7 @@ export interface RunActions {
    * false when the first tab holds no form of this application, as after the app started again.
    */
   readonly reviewForm: () => Promise<boolean>;
+  readonly openSearchLink?: (link: string) => Promise<boolean>;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
   readonly sendHeldForm: (form: string) => void;
   /** Reveals the saved tailored CV file in the system file manager. */

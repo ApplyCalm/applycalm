@@ -62,6 +62,7 @@ export interface StepRow {
   readonly step: Step;
   /** An address, a file or a question the step acted on. */
   readonly detail?: string;
+  readonly links?: readonly string[];
 }
 
 export interface CvLine {

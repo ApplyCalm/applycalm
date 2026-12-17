@@ -21,8 +21,37 @@ import {
   TabIndexSchema,
   toWindowPixels,
 } from "../shared/browser.ts";
-import { ApplicationIdSchema } from "../shared/job.ts";
+import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
+import { runsOf } from "@applycalm/core/runs";
+import { searchAddress } from "./job-search.ts";
+import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
+
+function serveNavigation(
+  window: BrowserWindow,
+  workspace: Workspace,
+  made: () => BrowserTab,
+  byPerson: (move: () => void) => Promise<void>,
+) {
+  handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
+    const address = addressToOpen(typed);
+    if (address === undefined) return false;
+    await byPerson(() => made().open(address));
+    return true;
+  });
+  handle(window, CHANNELS.openSearchLink, SearchLinkSchema, async ({ application, link }) => {
+    const address = searchAddress(link);
+    if (!address) return false;
+    const runs = await workspace(runsOf(Number(application)));
+    const found = runs.some(({ events }) =>
+      events.some(
+        (event) =>
+          event.kind === "step" && event.step === "foundJob" && event.links?.includes(link),
+      ),
+    );
+    return found && made().openSource(address, Number(application));
+  });
+}
 
 export interface BrowserOptions {
   /** Where each file a page of the tabs downloads is saved. */
@@ -51,7 +80,11 @@ export interface ServedBrowser {
  * Answers the page's browser calls, and gives the first tab's page to a run. The tabs are made
  * when the first page opens, by the person or by a run.
  */
-export function serveBrowser(window: BrowserWindow, served: BrowserOptions): ServedBrowser {
+export function serveBrowser(
+  window: BrowserWindow,
+  workspace: Workspace,
+  served: BrowserOptions,
+): ServedBrowser {
   const { look: ofSettings, ...options } = served;
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
@@ -83,12 +116,7 @@ export function serveBrowser(window: BrowserWindow, served: BrowserOptions): Ser
     move();
     await taken;
   };
-  handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
-    const address = addressToOpen(typed);
-    if (address === undefined) return false;
-    await byPerson(() => made().open(address));
-    return true;
-  });
+  serveNavigation(window, workspace, made, byPerson);
   handle(window, CHANNELS.placeBrowser, PlaceSchema, (place) => {
     bounds = place ?? undefined;
     tab?.place(placed());

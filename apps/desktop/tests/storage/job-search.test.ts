@@ -44,6 +44,25 @@ async function searching(name: string) {
   return { scope, run, kept, changed, again };
 }
 
+void test("the found step keeps only distinct web addresses from search results, in order", async () => {
+  const { scope, run, kept } = await searching("sources");
+  await scope.search.found([BOARD, "file:///example", "not a URL", "https://name@jobs.example/"]);
+  await scope.search.found([BOARD, POSTING, "https://jobs.example/" + "x".repeat(2000)]);
+  await scope.search.said("Other answer");
+  await scope.search.said(POSTING);
+  assert.equal(await scope.search.settle(run), undefined);
+  const { steps } = await kept();
+  const [found] = steps;
+  assert.ok(found);
+  assert.deepEqual(found, {
+    at: found.at,
+    kind: "step",
+    step: "foundJob",
+    detail: "orchard-lane.example/careers/support-engineer",
+    links: [BOARD, POSTING],
+  });
+});
+
 void test("the turn is told the person's words, and nothing else of theirs", async () => {
   const { scope } = await searching("told");
   const data: unknown = JSON.parse(scope.turn.task.slice(scope.turn.task.lastIndexOf("\n") + 1));

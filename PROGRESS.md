@@ -2,7 +2,7 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner. See the [roadmap](./docs/ROADMAP.md) and `spikes/`. The specs and `approved-dependencies.txt` record the owner's choices. The measured pass checks `docs/design/approved/`. Claude Code uses `.agents/skills/pstack-unslop/SKILL.md`.
+Next 157. Review source tabs. The first tab also hit the known Dark issue in Next 163.
 
 See `docs/log/` for `main`.
 
@@ -168,7 +168,7 @@ PR 246 awaits CI. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) befo
 154. Ask the owner whether the design review may let pictures stand inside the box, as T3 Code's do.
 155. Ask the owner for `heic-to`, T3 Code's package for a HEIC photo, and make a large photo smaller.
 156. Log the page's failed promises: they reach its console alone (council on 134).
-157. Ask the owner whether a run keeps what a tool gave back, for an open step to show as T3 Code's does: a new place for what the agent read (rule 28).
+157. Keep step details and job search links only. Open links in separate ApplyCalm tabs.
 158. Start the time on a run's line at its column's start, as every other line's. A button centres it.
 159. Done.
 160. Read the trait pickers' words through `wordOf`, as the feed's line does: an id of Codex's such as `constructor` reads what every object answers to (`TraitPickers.tsx`, from before 135).
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 157. Show search links in the posting step. Open each in a separate tab without replacing the form.
 - 2026-12-17 Next 159. Opening a step keeps the feed following new activity.
 - 2026-12-17 Next 159. Field names align with Arabic labels. The expand button goes away when the name fits.
 - 2026-12-17 Next 159. You can expand a long field name that arrives after its step. It wraps below the label and stays in view.

@@ -158,14 +158,24 @@ export const addRunEvent = (id: number, event: RunEventInput) =>
  * step of that run, both or neither. Answers the link the application has then: one an earlier
  * search kept stays, and this run gets no step.
  */
-export const keepFound = (application: number, run: number, link: string) =>
+export const keepFound = (
+  application: number,
+  run: number,
+  link: string,
+  links?: readonly string[],
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const { host, pathname } = new URL(link);
     const keeping = Effect.gen(function* () {
       const kept = yield* keepFoundLink(application, link);
       if (!kept.fresh) return kept.link;
-      yield* addRunEvent(run, { kind: "step", step: "foundJob", detail: `${host}${pathname}` });
+      yield* addRunEvent(run, {
+        kind: "step",
+        step: "foundJob",
+        detail: `${host}${pathname}`,
+        ...(links?.length ? { links } : {}),
+      });
       return kept.link;
     });
     return yield* sql.withTransaction(keeping);
