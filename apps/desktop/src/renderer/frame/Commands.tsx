@@ -2,8 +2,9 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { FOCUS, Icon, type NavigationItem, useFrame, useInertBehind } from "@applycalm/ui";
 import { AppWindow, type LucideIcon, PanelLeft, Search, SquarePen, TextSearch } from "lucide-react";
-import { type KeyboardEvent, use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { plainText } from "../answers/search.ts";
 import { sectionItems } from "../settings/sections.ts";
 import {
   chordLabel,
@@ -13,7 +14,7 @@ import {
   NEW_APPLICATION,
   onMac,
   PALETTE,
-  popupOpen,
+  popupOverApp,
   pressedChord,
   SIDEBAR_TOGGLE,
 } from "../shortcuts.ts";
@@ -21,6 +22,7 @@ import { COMPOSER_FIELD } from "../workspace/composer-send.ts";
 import { CommandDismissed } from "./covered.ts";
 import { FindRequest } from "./find-request.ts";
 import { useFrameData } from "./frame-data.ts";
+import { commandOrder } from "./working-on.ts";
 
 interface Row {
   readonly id: string;
@@ -35,13 +37,27 @@ export function useCommands() {
   const dismissed = use(CommandDismissed);
   useEffect(() => {
     const press = (event: globalThis.KeyboardEvent) => {
-      if (heldOrComposing(event) || !pressedChord(event, onMac(), PALETTE) || popupOpen()) return;
+      if (heldOrComposing(event) || !pressedChord(event, onMac(), PALETTE) || popupOverApp())
+        return;
       event.preventDefault();
       setMenu("palette");
     };
+    const moved = () => setMenu(undefined);
     addEventListener("keydown", press);
-    return () => removeEventListener("keydown", press);
+    addEventListener("hashchange", moved);
+    return () => {
+      removeEventListener("keydown", press);
+      removeEventListener("hashchange", moved);
+    };
   }, []);
+  useLayoutEffect(() => {
+    if (!menu || menu === "palette") return undefined;
+    const observer = new ResizeObserver(() => {
+      if (!menu.anchor.getClientRects().length) setMenu(undefined);
+    });
+    observer.observe(menu.anchor);
+    return () => observer.disconnect();
+  }, [menu]);
   return {
     menu,
     close: (event?: Event) => {
@@ -86,7 +102,9 @@ const visit = (page: NavigationItem): Command => ({
 
 function useApplications(query: string) {
   const { workingOn, base } = useFrameData();
-  const jobs = workingOn.toSorted((a, b) => b.changed.getTime() - a.changed.getTime());
+  const [opened, setOpened] = useState(() => commandOrder(workingOn));
+  const jobs = commandOrder(workingOn, opened);
+  if (!opened.length && jobs.length) setOpened(jobs);
   const recent = query === "" ? jobs.slice(0, 12) : jobs;
   return recent.map((job) => ({
     id: job.id,
@@ -142,7 +160,10 @@ function useGroups({ menu, current, pages }: Props, query: string) {
   const job = workingOn.find((item) => item.id === id);
   const row: Group = {
     label: job?.company.trim() || job?.role.trim() || t("frame.workingOn"),
-    items: [find, { label: t("commands.open"), icon: AppWindow, run: go(href) }],
+    items: [
+      find,
+      { ...(id ? { id } : {}), label: t("commands.open"), icon: AppWindow, run: go(href) },
+    ],
   };
   const filtered = matches(menu === "palette" ? groups : [row], query);
   return {
@@ -153,12 +174,12 @@ function useGroups({ menu, current, pages }: Props, query: string) {
 }
 
 function matches(groups: Group[], query: string) {
-  const terms = query.replace(/^>/, "").trim().toLowerCase().split(/\s+/);
+  const terms = plainText(query.replace(/^>/, "")).split(" ");
   return groups
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => {
-        const words = [item.label, item.detail, item.terms].join(" ").toLowerCase();
+        const words = plainText([item.label, item.detail, item.terms].join(" "));
         return terms.every((term) => words.includes(term));
       }),
     }))
@@ -214,9 +235,9 @@ function Hints() {
 }
 
 function useKeys(props: Props, pick: Pick, find: Command | undefined, groups: Group[]) {
-  return (event: KeyboardEvent) => {
+  const keys = useEffectEvent((event: KeyboardEvent) => {
     const mac = onMac();
-    if (heldOrComposing(event.nativeEvent)) return;
+    if (heldOrComposing(event)) return;
     if (event.key === "Escape" || pressedChord(event, mac, PALETTE)) {
       event.preventDefault();
       event.stopPropagation();
@@ -237,7 +258,11 @@ function useKeys(props: Props, pick: Pick, find: Command | undefined, groups: Gr
       event.preventDefault();
       pick(item);
     }
-  };
+  });
+  useLayoutEffect(() => {
+    document.addEventListener("keydown", keys, true);
+    return () => document.removeEventListener("keydown", keys, true);
+  }, []);
 }
 
 interface ChoicesProps {
@@ -264,6 +289,7 @@ function Choices({ groups, search, query, setQuery, pick }: ChoicesProps) {
       <div className="relative m-2 flex items-center">
         <Icon icon={Search} className="pointer-events-none absolute start-3 text-ink-muted" />
         <Autocomplete.Input
+          autoFocus
           aria-label={search}
           placeholder={search}
           className={`h-9 w-full rounded-control border border-line-strong bg-surface ps-9 pe-3 text-body placeholder:text-ink-muted [unicode-bidi:plaintext] ${FOCUS}`}
@@ -276,7 +302,7 @@ function Choices({ groups, search, query, setQuery, pick }: ChoicesProps) {
         {(group: Group) => (
           <Autocomplete.Group key={group.label} items={group.items}>
             <Autocomplete.GroupLabel className="truncate px-2 pt-2 pb-1 text-small text-ink-muted">
-              {group.label}
+              <bdi>{group.label}</bdi>
             </Autocomplete.GroupLabel>
             <Autocomplete.Collection>
               {(item: Command) => <Entry key={item.id ?? item.label} item={item} pick={pick} />}
@@ -288,22 +314,40 @@ function Choices({ groups, search, query, setQuery, pick }: ChoicesProps) {
   );
 }
 
+type Choice = "stay" | "leave" | undefined;
+
+function focusAfter(menu: Menu, choice: Choice) {
+  if (choice === "leave") return false;
+  const settings = document.querySelector<HTMLElement>("[data-page-window]");
+  if (settings) return settings;
+  if (menu !== "palette" && !choice && menu.anchor.getClientRects().length) return menu.anchor;
+  return (
+    document.querySelector<HTMLElement>("[data-overlay] a") ??
+    document.getElementById(COMPOSER_FIELD) ??
+    document.querySelector<HTMLElement>("[data-part=sidebar-button]") ??
+    true
+  );
+}
+
 export function Commands(props: Props) {
   const { menu, close } = props;
   const { t } = useTranslation();
   const { hold, release } = useInertBehind();
   const [query, setQuery] = useState("");
   const { filtered, find, title } = useGroups(props, query.trim());
-  const chosen = useRef(false);
+  const chosen = useRef<Choice>(undefined);
   const frame = useFrame();
   const pick: Pick = (item, event) => {
-    chosen.current = true;
+    chosen.current =
+      item.run === frame.toggle || (item.id !== undefined && item.id === props.current)
+        ? "stay"
+        : "leave";
     close(event);
     if (menu !== "palette") menu.picked?.();
     else if (item.run !== frame.toggle) frame.hideOverlay();
     item.run();
   };
-  const keys = useKeys(props, pick, find, filtered);
+  useKeys(props, pick, find, filtered);
   const palette = menu === "palette";
   const search = palette ? t("commands.search") : t("picker.search");
   const position = palette
@@ -321,16 +365,9 @@ export function Commands(props: Props) {
         <Dialog.Popup
           ref={hold}
           style={placement(menu)}
-          onKeyDownCapture={keys}
           finalFocus={() => {
             release();
-            if (chosen.current) return false;
-            if (!palette) return menu.anchor;
-            return (
-              document.querySelector<HTMLElement>("[data-overlay] a") ??
-              document.getElementById(COMPOSER_FIELD) ??
-              true
-            );
+            return focusAfter(menu, chosen.current);
           }}
           className={`fixed z-50 flex flex-col rounded-card border border-line bg-raised text-ink shadow-menu outline-none ${position}`}
         >

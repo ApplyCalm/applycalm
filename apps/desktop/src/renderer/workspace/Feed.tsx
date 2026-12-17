@@ -170,23 +170,20 @@ function useFind(
   const [asked, setAsked] = useState(0);
   const find = use(FindRequest);
   const newest = useRef(false);
-  const open = useCallback(
-    (fresh = false) => {
-      newest.current = fresh;
-      followed.current?.hold(true);
-      setAsked((turn) => turn + 1);
-    },
-    [followed],
-  );
+  const open = useCallback((fresh = false) => {
+    newest.current = fresh;
+    setAsked((turn) => turn + 1);
+  }, []);
   useEffect(() => find?.listen(id, open), [id, find, open]);
   // A newly opened feed has not reached its first resize observation yet.
   // Place it once the space for the Find bar has been added.
   useLayoutEffect(() => {
+    if (!asked) return;
+    followed.current?.hold(true);
     const feed = scroller.current;
-    if (asked && newest.current && feed)
-      feed.scrollTo({ top: feed.scrollHeight, behavior: "instant" });
+    if (newest.current && feed) feed.scrollTo({ top: feed.scrollHeight, behavior: "instant" });
     newest.current = false;
-  }, [asked, scroller]);
+  }, [asked, scroller, followed]);
   const closeFind = () => {
     setAsked(0);
     followed.current?.hold(false);
