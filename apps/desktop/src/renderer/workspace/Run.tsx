@@ -123,10 +123,14 @@ function Step({ row, live, open, onToggle }: StepProps) {
     ? { role: "button", tabIndex: 0, "aria-expanded": open, onClick: onToggle, onKeyDown: byKeys }
     : {};
   const layout = open ? "col-span-full grid grid-cols-subgrid gap-y-1" : "flex";
+  // When the feed reveals the links, leave room above Scroll to end for the gap and the next heading.
+  const margin = row.links ? "scroll-mb-12" : "";
   return (
     <li
       data-part="step"
-      className={open ? "grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2" : undefined}
+      className={
+        open ? `grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2 ${margin}` : undefined
+      }
     >
       <div
         {...button}

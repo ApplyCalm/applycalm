@@ -6,8 +6,10 @@ import { fileURLToPath } from "node:url";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, shownWhen, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { drawn } from "./find-steps.ts";
+import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { atEnd, pressToEnd, readBack } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -39,7 +41,8 @@ for (const language of ["en", "ar"] as const) {
         await shown(toggle);
         await toggle.focus();
         await toggle.evaluate((element) => element.scrollIntoView({ block: "end" }));
-        await shown(page.getByRole("button", { name: say("feed.toEnd") }));
+        const end = page.getByRole("button", { name: say("feed.toEnd") });
+        await shown(end);
         await toggle.press("Enter");
         const last = row.getByRole("link").last();
         await shown(last);
@@ -53,6 +56,19 @@ for (const language of ["en", "ar"] as const) {
           }),
           "The last link should be visible after opening the step",
         );
+        const next = page.locator("[data-part=run] > button").nth(1);
+        await shown(next);
+        const heading = await next.boundingBox();
+        const pill = await end.boundingBox();
+        assert.ok(heading && pill);
+        assert.ok(
+          heading.y + heading.height <= pill.y,
+          `Scroll to end should leave the next heading clear: ${JSON.stringify({ heading, pill })}`,
+        );
+        const feed = await page.locator("[data-part=feed]").boundingBox();
+        assert.ok(feed);
+        assert.ok(heading.y + heading.height <= feed.y + feed.height);
+        assert.ok(feed.y + feed.height <= pill.y, "Later activity must not run under the button");
         await last.press("Enter");
         const tabs = page.getByRole("list", { name: say("browser.tabs") });
         await shown(tabs.getByRole("listitem").nth(1));
@@ -63,6 +79,65 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test("Scroll to end moves smoothly with search links open", LIMIT, async () => {
+  const app = await appWith("links-scroll", "en", [search, reads]);
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await send(page, say, "Orchard Lane, garden planner. ".repeat(40));
+    await siteCard(page, say, form);
+    await page.getByRole("button", { name: say("feed.showFull") }).click();
+    await page.locator("[data-part=run] > button").first().click();
+    const row = page.locator("[data-part=step]").filter({ hasText: say("feed.foundJob") });
+    await row.getByRole("button").click();
+    await shown(row.getByRole("link").last());
+    await page.evaluate(readBack, 300);
+    const toEnd = say("feed.toEnd");
+    await shown(page.getByRole("button", { name: toEnd }));
+    await drawn(page);
+    const remaining = await page.evaluate(pressToEnd, { toEnd, grow: false });
+    assert.ok(remaining > 0, "Opening search results must not cancel smooth scrolling");
+    await shownWhen(page, atEnd);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("open search links leave a reopened live heading in view", LIMIT, async () => {
+  const working = { calls: reads.calls.slice(0, 3), waits: true };
+  const app = await appWith("links-heading", "en", [search, working]);
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await send(page, say, "Orchard Lane, garden planner. ".repeat(40));
+    await shown(page.getByRole("heading", { name: JOB.role }));
+    await page.getByRole("button", { name: say("feed.showFull") }).click();
+    const headings = page.locator("[data-part=run] > button");
+    await headings.first().click();
+    const row = page.locator("[data-part=step]").filter({ hasText: say("feed.foundJob") });
+    await row.getByRole("button").click();
+    await shown(row.getByRole("link").last());
+    const live = headings.last();
+    await live.click();
+    await page.locator("[data-part=feed]").evaluate((element) => {
+      const list = element.firstElementChild;
+      if (!list) throw new Error("Expected activity entries");
+      element.scrollTop = Math.floor(
+        list.getBoundingClientRect().height - element.getBoundingClientRect().height,
+      );
+    });
+    await shownWhen(page, atEnd);
+    await live.press("Enter");
+    await drawn(page);
+    const box = await live.boundingBox();
+    const feed = await page.locator("[data-part=feed]").boundingBox();
+    assert.ok(box && feed);
+    assert.ok(box.y + box.height <= feed.y + feed.height, "The live heading must stay visible");
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "a result request from the previous application cannot open a tab here",

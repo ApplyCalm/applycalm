@@ -78,6 +78,8 @@ No scheduled tasks beyond the daily posting watch, no usage tracking, no speech,
 
 On 2026-12-17 the owner moved three sign-in items and three playback items to Phase 2. That leaves **90 of the original 96 items** in Phase 1, including 12 of the 15 provider items and 25 of the 28 attachment items. The tables below preserve the original scan.
 
+On 2026-12-17 all 90 rows from the list at `f3e9301f` that stayed in Phase 1 were marked built on main at `9142e4d4`. The macOS test build passed 607 tests in 64 files across the 11 areas below. The tests used local forms and scripted providers. Reading the screenshots caught one problem the tests missed. After opening search results, “Scroll to end” covered the next heading in both languages. The [Phase 1 exit test](../ROADMAP.md#phase-1-the-core-loop-for-the-author) still needs real applications and a comparison with the time it takes to apply by hand.
+
 The Play button on a video draft and playback of sent audio and video wait for a provider that accepts recordings. See [Messages and composer](../T3_FEATURES.md#3-messages-and-composer).
 
 Installed Codex handles the browser response itself. ApplyCalm keeps the controls to open the sign-in page and copy its link. The field for pasting a return address and the help for that step belong with managed sign-in. “Continue authentication” and its expiry message belong with providers that use the Agent Client Protocol. See [Settings and providers](./settings-providers.md#85-sign-in-and-sign-out).
@@ -118,7 +120,7 @@ Attachments wait for the owner's choice of which turns receive a file. Seven row
 
 The counts in this file are the scan's, at commit 10784683. They are not moved as rows are built, and each row says in its own file what ApplyCalm has now. A line number in a row's evidence is the scan's too, and a row changed since names the part of the file.
 
-Find in thread (Next 132) is built on `t3-find`. Of its 19 rows, 4 are built and 9 are met as the map words them: find words in one application's feed. Its rows are the 15 of `timeline.md` §17, one of `thread-actions.md` and three of `sidebar-navigation.md`. Four of the other 6 are its entries in a thread menu and in the command palette, which come with the menu and the palette (Next 138). The last two are for Phase 2: find opened from a search across threads, and Zen.
+Find in activity now covers the 17 Phase 1 rows in [the timeline](./timeline.md#17-find-in-thread), [thread actions](./thread-actions.md) and [sidebar navigation](./sidebar-navigation.md). Open it from an active job’s menu, the command palette or the keyboard. Find expands a long message or a folded question when it hides a match. Opening Find from a search across applications and searching in Zen mode wait for Phase 2.
 
 Attachments (Next 134) are built on `t3-attach-deliver` and `t3-attach-box`, for pictures: a GIF, a JPEG, a PNG or a WebP. Of their rows in `composer.md` §1, §6 and §8 and in `timeline.md` §5, one is built, seven are built with a difference and the row of thumbnails was partly built. Next 152 adds preview and overflow buttons to the draft on `composer-picture-preview`. A preview of a sent picture is in Phase 2. The other rows left out give their reasons: HEIC photos, video, files that are no picture, folders, chips in the text, a window's snapshot, and the rows about an upload, which ApplyCalm does not have.
 
