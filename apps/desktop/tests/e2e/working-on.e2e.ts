@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import { drawn } from "./find-steps.ts";
@@ -77,17 +80,35 @@ async function checkList(page: Page, working: Locator, name: string) {
   assert.deepEqual(await fades(list), [0, 0]);
 }
 
+// Six preview jobs fit at the smallest height. Eight live jobs overflow there and fit at 800.
+async function fillSidebar(folder: string) {
+  const workspace = join(folder, "workspace");
+  mkdirSync(workspace);
+  const jobs = Array.from({ length: 8 }, (_, index) =>
+    addApplication({
+      company: "Orchard Lane",
+      roleTitle: `Garden Planner ${index}`,
+      location: null,
+      sourceUrl: `http://127.0.0.1:1/garden/${index}`,
+      status: "in_progress",
+    }),
+  );
+  await Effect.runPromise(Effect.provide(Effect.all(jobs), storageLayer(workspace)));
+}
+
 for (const language of ["en", "ar"] as const) {
   for (const appearance of ["light", "dark"] as const) {
     const name = `${language}-${appearance}`;
     void test(`Working on fades only where more rows wait in ${name}`, LIMIT, async () => {
-      const app = await startApp(freshFolder(`working-on-${name}`), { language, appearance });
+      const folder = freshFolder(`working-on-${name}`);
+      await fillSidebar(folder);
+      const app = await startApp(folder, { language, appearance });
       try {
         const { page } = app;
         await setPageSize(page, { width: 1280, height: 640 });
-        await openScreen(page, "applications");
         const say = messagesOf(language);
         const working = page.getByRole("navigation", { name: say("frame.workingOn") });
+        await shown(working.getByRole("link").nth(7));
         await checkList(page, working, name);
         await setPageSize(page, { width: 960, height: 640 });
         await page.getByRole("button", { name: say("frame.showSidebar") }).click();

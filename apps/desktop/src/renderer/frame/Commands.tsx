@@ -23,10 +23,11 @@ import { CommandDismissed } from "./covered.ts";
 import { FindRequest } from "./find-request.ts";
 import { useFrameData } from "./frame-data.ts";
 import { commandOrder } from "./working-on.ts";
+import { type JobActions, returnToRow, useJobGroup } from "./JobActions.tsx";
 
 interface Row {
   readonly id: string;
-  readonly anchor: HTMLAnchorElement;
+  readonly anchor: HTMLElement;
   readonly picked: (() => void) | undefined;
 }
 
@@ -64,12 +65,12 @@ export function useCommands() {
       dismissed?.(event);
       setMenu(undefined);
     },
-    onRow: (id: string, anchor: HTMLAnchorElement, picked: Row["picked"]) =>
+    onRow: (id: string, anchor: HTMLElement, picked: Row["picked"]) =>
       setMenu({ id, anchor, picked }),
   };
 }
 
-interface Command {
+export interface Command {
   readonly id?: string;
   readonly label: string;
   readonly icon: LucideIcon;
@@ -85,6 +86,7 @@ interface Group {
 }
 
 interface Props {
+  readonly jobs: JobActions;
   readonly menu: Menu;
   readonly current: string | undefined;
   readonly pages: readonly NavigationItem[];
@@ -115,13 +117,16 @@ function useApplications(query: string) {
   }));
 }
 
-function useGroups({ menu, current, pages }: Props, query: string) {
+function useGroups({ menu, current, pages, jobs }: Props, query: string) {
   const { t } = useTranslation();
-  const { workingOn, base } = useFrameData();
+  const { base } = useFrameData();
   const sidebar = useFrame();
   const request = use(FindRequest);
   const id = menu === "palette" ? current : menu.id;
-  const href = id === current ? location.hash : `${base}workspace/${id}`;
+  const href =
+    menu === "palette" && !location.hash.startsWith("#applications/")
+      ? location.hash
+      : `${base}workspace/${id}`;
   const find: Command = {
     label: t("find.label"),
     icon: TextSearch,
@@ -157,14 +162,7 @@ function useGroups({ menu, current, pages }: Props, query: string) {
     if (query !== "")
       groups.push({ label: t("frame.settings"), items: sectionItems(t, base).map(visit) });
   }
-  const job = workingOn.find((item) => item.id === id);
-  const row: Group = {
-    label: job?.company.trim() || job?.role.trim() || t("frame.workingOn"),
-    items: [
-      find,
-      { ...(id ? { id } : {}), label: t("commands.open"), icon: AppWindow, run: go(href) },
-    ],
-  };
+  const row = useJobGroup(menu === "palette" ? undefined : menu, find, jobs);
   const filtered = matches(menu === "palette" ? groups : [row], query);
   return {
     filtered,
@@ -215,11 +213,13 @@ function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) 
 
 function placement(menu: Menu) {
   if (menu === "palette") return undefined;
-  const box = menu.anchor.getBoundingClientRect();
+  const box = (menu.anchor.closest("li") ?? menu.anchor).getBoundingClientRect();
   const start = document.dir === "rtl" ? innerWidth - box.right : box.x;
   return {
     insetInlineStart: start,
-    ...(box.y < innerHeight / 2 ? { top: box.bottom } : { bottom: innerHeight - box.y }),
+    ...(box.top < innerHeight - box.bottom
+      ? { top: Math.min(box.bottom, innerHeight / 2) }
+      : { bottom: Math.min(innerHeight - box.top, innerHeight / 2) }),
   };
 }
 
@@ -320,7 +320,8 @@ function focusAfter(menu: Menu, choice: Choice) {
   if (choice === "leave") return false;
   const settings = document.querySelector<HTMLElement>("[data-page-window]");
   if (settings) return settings;
-  if (menu !== "palette" && !choice && menu.anchor.getClientRects().length) return menu.anchor;
+  if (menu !== "palette" && !choice && menu.anchor.getClientRects().length)
+    return returnToRow(menu.anchor);
   return (
     document.querySelector<HTMLElement>("[data-overlay] a") ??
     document.getElementById(COMPOSER_FIELD) ??

@@ -11,22 +11,28 @@ import { workingOnIds } from "./working-on.ts";
 type Words = Parameters<typeof applicationOf>[1];
 
 /** Each application of Working on as the Workspace draws it, so its row says what it waits on. */
-async function readWorkingOn(words: Words): Promise<Pick<FrameData, "workingOn" | "now">> {
-  const ids = workingOnIds(await window.applycalm.listApplications());
+type Working = Pick<FrameData, "workingOn" | "now" | "threads">;
+
+async function readWorkingOn(words: Words): Promise<Working> {
+  const [rows, threads] = await Promise.all([
+    window.applycalm.listApplications(),
+    window.applycalm.listThreadStates(),
+  ]);
+  const ids = workingOnIds(rows);
   const views = await Promise.all(ids.map((id) => window.applycalm.getJob(id)));
   const now = new Date();
   const workingOn: Application[] = views.map((view) => applicationOf(view, words, now));
-  return { workingOn, now };
+  return { workingOn, now, threads };
 }
 
 /**
  * The frame's Working on, read again at each new address and whenever the main process says an
  * application changed. A failed read rises to the developer console, as the person's name does.
  */
-export function useWorkingOn(): Pick<FrameData, "workingOn" | "now"> {
+export function useWorkingOn(): Working {
   const { t } = useTranslation();
   const language = useLanguage();
-  const [read, setRead] = useState<Pick<FrameData, "workingOn" | "now">>(() => ({
+  const [read, setRead] = useState<Working>(() => ({
     workingOn: [],
     now: new Date(),
   }));
@@ -43,5 +49,20 @@ export function useWorkingOn(): Pick<FrameData, "workingOn" | "now"> {
       stop();
     };
   }, [t, language]);
+  useEffect(() => {
+    const dates = read.threads?.flatMap(({ snoozedUntil }) => {
+      const until = snoozedUntil ? Date.parse(snoozedUntil) : 0;
+      return until > read.now.getTime() ? [until] : [];
+    });
+    if (!dates?.length) return undefined;
+    const delay = Math.min(...dates) - Date.now();
+    const timer = setTimeout(
+      () => {
+        setRead((last) => ({ ...last, now: new Date() }));
+      },
+      Math.min(delay, 86400000),
+    );
+    return () => clearTimeout(timer);
+  }, [read]);
   return read;
 }

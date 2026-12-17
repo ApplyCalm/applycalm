@@ -1,4 +1,5 @@
-import { SquarePen } from "lucide-react";
+import { Clock, Pin, SquarePen } from "lucide-react";
+import { Icon } from "../Icon.tsx";
 import {
   type DOMAttributes,
   type DragEvent,
@@ -10,7 +11,8 @@ import {
 import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
-import { ITEM, type Navigation, NavigationList, NO_LINE_BY_OPEN_ROW } from "./NavigationList.tsx";
+import { JobRow, type RowMenu } from "./JobRow.tsx";
+import { type Navigation, NavigationList } from "./NavigationList.tsx";
 import {
   SidebarSearchField,
   SearchResults,
@@ -20,6 +22,8 @@ import {
 
 /** One application in progress, as the sidebar lists it under Working on. */
 interface WorkingRow {
+  readonly pinned: boolean;
+  readonly snoozed: boolean;
   readonly id: string;
   readonly href: string;
   readonly role: string;
@@ -28,6 +32,7 @@ interface WorkingRow {
   readonly company: string;
   /** The mark of what it waits for. */
   readonly step: ReactNode;
+  readonly menuName: string;
 }
 
 /** What a row does as files are dragged over it, as T3 Code's thread rows take a drop of files. */
@@ -36,10 +41,7 @@ interface RowDrop {
   readonly over: string | undefined;
   readonly on: (
     id: string,
-  ) => Pick<
-    DOMAttributes<HTMLAnchorElement>,
-    "onDragEnter" | "onDragOver" | "onDragLeave" | "onDrop"
-  >;
+  ) => Pick<DOMAttributes<HTMLLIElement>, "onDragEnter" | "onDragOver" | "onDragLeave" | "onDrop">;
 }
 
 interface SidebarProps {
@@ -54,11 +56,7 @@ interface SidebarProps {
     /** The application open in the Workspace or beside the Applications list. */
     readonly openId: string | undefined;
     readonly drop?: RowDrop | undefined;
-    readonly menu?: (
-      id: string,
-      anchor: HTMLAnchorElement,
-      picked: (() => void) | undefined,
-    ) => void;
+    readonly menu?: RowMenu;
   };
   /** The button that starts a new application, as T3 Code's New thread. */
   readonly newApplication: {
@@ -78,14 +76,20 @@ interface SidebarProps {
 function Row({ row }: { readonly row: WorkingRow }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-small">
-      <span className="flex items-baseline gap-2">
+      <span className="flex items-center gap-1">
+        {row.pinned ? <Icon icon={Pin} className="text-ink-muted" /> : null}
+        {row.snoozed ? <Icon icon={Clock} className="text-ink-muted" /> : null}
         <CutText data-role="" text={row.role} className="min-w-0 flex-1 font-medium text-ink" />
-        <span className="shrink-0 text-meta text-ink-muted tabular-nums">{row.when}</span>
+        <span className="min-w-5 shrink-0 text-end text-meta text-ink-muted tabular-nums group-hover:invisible group-focus-within:invisible">
+          {row.when}
+        </span>
       </span>
-      <span className="flex items-center gap-2">
-        <CutText text={row.company} className="min-w-0 flex-1 text-ink-muted" />
-        {row.step}
-      </span>
+      {row.company || row.step ? (
+        <span className="flex items-center gap-2">
+          <CutText text={row.company} className="min-w-0 flex-1 text-ink-muted" />
+          {row.step}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -96,7 +100,7 @@ function rowDrop(drop: RowDrop | undefined, id: string, onPick: (() => void) | u
   const handlers = drop.on(id);
   return {
     ...handlers,
-    onDrop: (event: DragEvent<HTMLAnchorElement>) => {
+    onDrop: (event: DragEvent<HTMLLIElement>) => {
       handlers.onDrop?.(event);
       onPick?.();
     },
@@ -113,43 +117,25 @@ function measureEdges(list: HTMLUListElement) {
   list.style.setProperty("--below", `${room - above}px`);
 }
 
-function rowMenu(
-  menu: WorkingOnProps["workingOn"]["menu"],
-  id: string,
-  picked: WorkingOnProps["onPick"],
-): Pick<DOMAttributes<HTMLAnchorElement>, "onContextMenu" | "onKeyDown"> {
-  if (!menu) return {};
-  return {
-    onContextMenu(event) {
-      event.preventDefault();
-      menu(id, event.currentTarget, picked);
-    },
-    onKeyDown(event) {
-      if (!(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) return;
-      event.preventDefault();
-      menu(id, event.currentTarget, picked);
-    },
-  };
-}
-
-function useMeasuredList(rowCount: number) {
+function useMeasuredList(rows: readonly WorkingRow[]) {
   const list = useRef<HTMLUListElement>(null);
-  // The rows have a fixed height. Adding one can change the scroll range without resizing the list.
+  // A company or a next step can add a line without resizing the list.
+  const extraLines = rows.filter((row) => Boolean(row.company || row.step)).length;
   useLayoutEffect(() => {
     const element = list.current;
     if (element === null) return undefined;
     measureEdges(element);
-    if (rowCount === 0) return undefined;
+    if (rows.length + extraLines === 0) return undefined;
     const observer = new ResizeObserver(() => measureEdges(element));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [rowCount]);
+  }, [extraLines, rows.length]);
   return list;
 }
 
 function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   const labelId = useId();
-  const list = useMeasuredList(workingOn.rows.length);
+  const list = useMeasuredList(workingOn.rows);
   return (
     <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
       {/* The button stands beside the heading, so the list's name is the heading's words alone. */}
@@ -180,21 +166,18 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
         className="working-list flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none]"
       >
         {workingOn.rows.map((row) => (
-          // The open row's ring is its edge, so no hairline runs above or under it.
-          <li key={row.id} className={`py-0.5 ${NO_LINE_BY_OPEN_ROW}`}>
-            <a
-              href={row.href}
-              aria-haspopup={workingOn.menu ? "dialog" : undefined}
-              {...rowMenu(workingOn.menu, row.id, onPick)}
-              onClick={onPick}
-              aria-current={row.id === workingOn.openId ? "page" : undefined}
-              data-over={workingOn.drop?.over === row.id ? "" : undefined}
-              {...rowDrop(workingOn.drop, row.id, onPick)}
-              className={`${ITEM} h-13 hover:bg-line aria-[current=page]:bg-surface aria-[current=page]:ring-1 aria-[current=page]:ring-line data-over:bg-line data-over:ring-1 data-over:ring-accent`}
-            >
-              <Row row={row} />
-            </a>
-          </li>
+          <JobRow
+            key={row.id}
+            row={row}
+            menu={workingOn.menu}
+            onPick={onPick}
+            compact={!row.company && !row.step}
+            aria-current={row.id === workingOn.openId ? "page" : undefined}
+            data-over={workingOn.drop?.over === row.id ? "" : undefined}
+            drop={rowDrop(workingOn.drop, row.id, onPick)}
+          >
+            <Row row={row} />
+          </JobRow>
         ))}
       </ul>
     </nav>
@@ -220,7 +203,12 @@ export function Sidebar(props: SidebarProps) {
       {search === undefined ? null : <SidebarSearchField search={search} />}
       <NavigationList navigation={navigation} onPick={onPick} />
       {searching(search) ? (
-        <SearchResults search={search} openId={workingOn.openId} onPick={onPick} />
+        <SearchResults
+          menu={workingOn.menu}
+          search={search}
+          openId={workingOn.openId}
+          onPick={onPick}
+        />
       ) : (
         <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
       )}

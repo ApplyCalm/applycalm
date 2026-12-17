@@ -13,6 +13,7 @@ import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { statusWord } from "../workspace/words.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
+import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
@@ -154,7 +155,7 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
           });
         };
   return (
-    <Section title={t("record.cvSent")}>
+    <Section title={atWork(kept.status) ? t("fit.cv") : t("record.cvSent")}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <p className="flex flex-wrap items-center gap-x-2 text-body">
           <Icon icon={FileText} className="text-ink-muted" />

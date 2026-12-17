@@ -257,6 +257,13 @@
     "title": "Command palette",
     "search": "Search commands and applications",
     "open": "Open application",
+    "jobMenu": "Actions for {{role}}",
+    "record": "View record",
+    "archive": "Archive",
+    "archiveTitle": "Archive this application?",
+    "jobFailed": "Could not save the change to this application. Try again.",
+    "archiveReason": "Archiving stops any active run. You can reopen the application from its record.",
+    "cancel": "Cancel",
     "recent": "Recent applications",
     "actions": "Actions",
     "findTerms": "Search messages",
@@ -319,7 +326,7 @@
     "postingClosed": "Posting closed"
   },
   "pdf": {
-    "about": "The CV this application sent, as it was saved.",
+    "about": "The CV saved for this application.",
     "region": "{{name}}, page by page",
     "page": "Page {{at}} of {{of}}",
     "pageLabel": "Page {{number}}",
