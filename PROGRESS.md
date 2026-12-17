@@ -2,13 +2,13 @@
 
 ## Now
 
-PR 266. Checks pass. Push the filename and Find fixes.
+Next 138. 43 Electron cases passed for the preview eye. Run the council.
 
 See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
-Finish the 96 [Phase 1 rows](./docs/t3/README.md) before Next 130, then 121 (64).
+Finish the [Phase 1 rows](./docs/t3/README.md) before Next 130, then 121 (64).
 
 ## Next
 
@@ -149,7 +149,7 @@ Finish the 96 [Phase 1 rows](./docs/t3/README.md) before Next 130, then 121 (64)
 135. Done.
 136. Done.
 137. Done.
-138. Build the rows of [docs/t3](./docs/t3/README.md) that carry Phase 1 and are owed, 96 of them (its README, "Phase 1, sorted"), in the order the owner chooses, with find's four entries in a thread menu and the command palette.
+138. Build the [Phase 1 items](./docs/t3/README.md#phase-1-sorted) in the order the owner chooses, including Find in the thread menu and command palette.
 139. Ask the owner for a phase for the 598 rows of docs/t3 marked `Build` that are not built, and a yes or no for the 211 marked `Ask`, an area at a time as its turn comes.
 140. Done.
 141. In the mirror measure (`measure.ts`, a judge path), pair the parts of one name by their order, so that a name's second part meets its second in Arabic, and read a part's edges in the page's direction, not its own (council of `mirror-edge`).
@@ -264,6 +264,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 138. Preview attached documents with the eye. Keep typed names plain.
 - 2026-12-17 PR 266. Wrap file names for Find. Say when the agent cannot read them.
 - 2026-12-17 Next 138. Name unknown files. Omit them from AI turns.
 - 2026-12-17 PR 263. Verify and preview saved text. Order copies. Keep Find and scroll position.

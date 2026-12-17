@@ -36,6 +36,15 @@ function file(name: string, source: string) {
   return { name, type: "application/octet-stream", bytes: [...readFileSync(join(folder, source))] };
 }
 
+async function openDocument(cards: Locator, buttonName: string) {
+  const toggle = cards.getByRole("button", { name: buttonName });
+  await toggle.press("Enter");
+  await shown(cards.locator("[data-part=document-text]"));
+  assert.equal(await cards.locator("svg.lucide-eye").count(), 1);
+  assert.equal(await cards.locator("svg.lucide-eye-off").count(), 1);
+  return toggle;
+}
+
 async function previewShots(page: Page, preview: Locator, label: string) {
   await attachmentShot(page, join(shots, `${label}.png`));
   await setPageSize(page, { width: 1280, height: 800 });
@@ -63,6 +72,31 @@ function markOtherKind(userData: string, name: string) {
 }
 
 for (const language of ["en", "ar"] as const) {
+  void test(`in ${language}, typing a filename leaves it as plain text`, LIMIT, async () => {
+    const app = await appWith(`typed-name-${language}`, language, turns);
+    const { page } = app;
+    const say = messagesOf(language);
+    try {
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const name = language === "ar" ? "شهادة العمل.docx" : "Portfolio.pdf";
+      await send(page, say, name);
+      const feed = page.locator("[data-part=feed]");
+      await shown(feed.getByText(name, { exact: true }), { timeout: STEP_MS });
+      assert.equal(await feed.getByRole("list", { name: say("composer.documents") }).count(), 0);
+      assert.equal(
+        await feed.getByRole("button", { name: say("feed.previewDocument", { name }) }).count(),
+        0,
+      );
+      assert.equal(
+        await feed.locator('[data-from="person"] button, [data-from="person"] a').count(),
+        0,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
   void test(
     `in ${language}, keyboard users can tell two long unfamiliar names apart`,
     LIMIT,
@@ -234,14 +268,14 @@ for (const language of ["en", "ar"] as const) {
           const cards = feed.getByRole("list", { name: say("composer.documents") });
           const names = cards.getByRole("button");
           assert.equal(await names.count(), 2);
+          const eyes = cards.locator("svg.lucide-eye");
+          assert.equal(await eyes.count(), 2);
+          await attachmentShot(page, join(shots, `${label}-closed.png`));
           const folder = join(userData, "workspace", "attachments", shownId(page));
           const preview = cards.locator("[data-part=document-text]");
           for (const [i, item] of [pdf, word].entries()) {
-            const toggle = cards.getByRole("button", {
-              name: say("feed.previewDocument", { name: item.name }),
-            });
-            await toggle.press("Enter");
-            await shown(preview);
+            const buttonName = say("feed.previewDocument", { name: item.name });
+            const toggle = await openDocument(cards, buttonName);
             const stored = join(folder, `${i + 1}.txt`);
             checkText(stored, await preview.textContent());
             const copy = cards.getByRole("button", { name: say("feed.copyDocument") });
@@ -260,6 +294,7 @@ for (const language of ["en", "ar"] as const) {
             assert.equal(await hide.getAttribute("aria-expanded"), "true");
             await hide.press("Enter");
             await shown(preview, { state: "hidden" });
+            assert.equal(await eyes.count(), 2);
             assert.equal(await toggle.getAttribute("aria-expanded"), "false");
           }
           await names.nth(1).click();

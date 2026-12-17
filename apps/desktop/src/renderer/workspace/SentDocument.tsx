@@ -1,5 +1,5 @@
 import { Button, ContentText, CutText, FOCUS, Icon } from "@applycalm/ui";
-import { Check, ChevronDown, ChevronUp, Copy, FileText } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, FileText } from "lucide-react";
 import {
   useContext,
   useEffect,
@@ -138,7 +138,7 @@ export function SentDocument({ id, name, size }: FileInfo) {
               : amount}
           </span>
         </span>
-        <Icon icon={open ? ChevronUp : ChevronDown} className="text-ink-muted" />
+        <Icon icon={open ? EyeOff : Eye} className="text-ink-muted" />
         <button
           type="button"
           title={name}
