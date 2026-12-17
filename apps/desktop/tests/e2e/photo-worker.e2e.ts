@@ -3,7 +3,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { createServer } from "vite";
-import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -18,6 +17,7 @@ import { FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls, shownId } from "./job-steps.ts";
 import { openNew, openRow } from "./draft-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { checkTile, holdWorker } from "./photo-tile.ts";
 import { drawnPng, held, holds, pick, png, refusal } from "./picture-steps.ts";
 
 const neverInFront = watchFront();
@@ -70,20 +70,6 @@ void test("the development app loads its HEIC worker from Vite", LIMIT, async ()
     await app.close();
   }
 });
-
-async function holdWorker(page: Page, release: Promise<void>, url = /worker_file/u) {
-  const started = Promise.withResolvers<void>();
-  await page.context().route(
-    url,
-    async (route) => {
-      started.resolve();
-      await release;
-      await route.continue();
-    },
-    { times: 1 },
-  );
-  return () => started.promise;
-}
 
 void test(
   "Remove lets the next file through while the decoder import is stalled",
@@ -151,7 +137,76 @@ void test("an animated picture can be removed during preparation", LIMIT, async 
   }
 });
 
+void test("removing the preparing photo clears the earlier batch warning", LIMIT, async () => {
+  const app = await open("photo-clear", "en");
+  const say = messagesOf("en");
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  try {
+    const { page } = app;
+    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    const active = await holdWorker(page, first.promise);
+    const name = "unknown.bin";
+    await pick(page, [{ name, type: "application/octet-stream", bytes: [1] }, blocks]);
+    await active();
+    const next = await holdWorker(page, second.promise);
+    await pick(page, [{ ...blocks, name: "later.heic" }]);
+    await shown(page.locator("[data-part=cancel-waiting]"));
+    first.resolve();
+    await next();
+    await refusal(page, say("composer.refused.kind", { name }));
+    await page
+      .getByRole("button", { name: say("composer.removePicture", { name: "later.heic" }) })
+      .click();
+    await holds(page, say, 1);
+    assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
+  } finally {
+    first.resolve();
+    second.resolve();
+    await app.close();
+  }
+});
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, the preparing photo fits and announces a short mixed-script name`,
+    LIMIT,
+    async () => {
+      const app = await open(`photo-tile-${language}`, language);
+      const say = messagesOf(language);
+      const release = Promise.withResolvers<void>();
+      try {
+        const { page } = app;
+        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        const status = page.locator("[data-part=photo-status][role=status]");
+        const original = await status.elementHandles();
+        const started = await holdWorker(page, release.promise);
+        const name = language === "ar" ? "a.heic" : "ص.heic";
+        await pick(page, [{ ...blocks, name }]);
+        await started();
+        const tile = page.locator("[data-part=preparing-photo]");
+        await shown(tile);
+        await page.screenshot({
+          path: join(desktop, "dist/e2e/composer-photos", language + "-short.png"),
+        });
+        await checkTile(tile);
+        assert.equal(original.length, 1);
+        assert.equal(await original[0]?.evaluate((el) => el.isConnected), true);
+        assert.ok((await status.textContent())?.includes(name));
+        assert.ok((await status.textContent())?.includes(say("composer.preparing")));
+        release.resolve();
+        await holds(page, say, 1);
+        assert.equal(await status.textContent(), "");
+      } finally {
+        release.resolve();
+        await app.close();
+      }
+    },
+  );
   void test(
     `in ${language}, preparing another photo keeps the focused Remove button visible`,
     LIMIT,
