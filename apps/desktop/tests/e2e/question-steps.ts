@@ -40,6 +40,14 @@ export const HELD_TURN = {
 };
 /** The fill turn after the held answer, which hands over. */
 export const AFTER_HELD_TURN = { calls: [read, handoff("ready_to_submit", READY)] };
+export const WIDE_QUESTION = "OrchardLane" + "CommunityGarden".repeat(8) + "Planting?";
+export const ASK_WIDE = {
+  calls: [
+    ...ASK_TURN.calls.slice(0, -2),
+    { name: "ac_ask_user", arguments: { question: WIDE_QUESTION } },
+  ],
+};
+
 /** The fill turn after the answer: it types the answer its task holds, and hands over. */
 export const ANSWERED_TURN = {
   calls: [
