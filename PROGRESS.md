@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 257. All 137 Activity and navigation tests passed. Finish reviews and check CI.
+Next 252. The council reviewed the Activity fix. Finish checks and CI. The owner accepted the old picture failures and sidebar timeout for this fix only, after visual review. Verify on main after merge, then fix the sidebar (Next 211).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -218,7 +218,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 208. Done. Settings keeps sign-in and install progress.
 209. Let mod+B and mod+N work while the tab's page has the focus.
 210. 105, for the search field's placeholder too.
-211. Keep Settings inert behind a nested dialog. Try لا on a closed picker on a real Arabic keyboard. Find why Escape with frames held left the page inert (PR 206). After two quick Escapes from the person menu, the Arabic sidebar blocked Status in one measured run at 960 × 640.
+211. Keep Settings inert behind a nested dialog. Try لا on a closed picker on a real Arabic keyboard. Find why Escape with frames held left the page inert (PR 206). After two quick Escapes from the person menu, the Arabic sidebar blocked Status at 960 × 640 in the measured runs for Next 257 and 252.
 212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
 213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back; keep no pack or draft with no file (PR 211).
 214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
@@ -255,7 +255,8 @@ The stack holds 235 to 246.
 254. Provide recovery when a saved attachment becomes unreadable or corrupt. A turn must not silently omit the file (PR 272).
 255. Check folder link handling on Windows. On macOS, Electron omitted file and directory links through both the picker and drop (PR 272).
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
-257. Verify Scroll to end below open search results in both languages after merge.
+257. Done on main at 9bd08ac1. All 137 Activity and navigation tests passed. Checked the links and heading in English and Arabic.
+258. Check whether pressing an open search result step after leaving it for the composer moves its label before the click lands. Focusing links already takes 44 px from the feed (PR 275).
 
 ## Questions
 
@@ -269,6 +270,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Verify PR 275 on main. Keep the label of an earlier step visible above a tall draft and leave room for the next question heading after a saved answer.
 - 2026-12-17 Check 90 Phase 1 rows on main. Keep Scroll to end clear of focused search results. Test smooth scrolling and reopening live work.
 - 2026-12-17 Keep long questions inside their cards after answering. Check both languages.
 - 2026-12-17 Keep digits and punctuation on the page’s side. Name each fold button by its question and keep visible Find matches folded.
@@ -281,7 +283,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-17 Add a keyboard and pointer menu to compact job rows in Working on and search. Pin, snooze, open the record or confirm Archive. Keep Find in activity for active jobs.
 - 2026-12-17 Check ACP SDK 2.13.2 after Dependabot rebased PR 218. English and Arabic prompts passed a local NDJSON round trip. The combined dependency check and audit passed with the four existing audit exceptions.
 - 2026-12-17 Check Vite 8.4.1, i18next 27.2.11, IBM Plex Sans 5.3.1 and ACP SDK 2.12.1 alongside the corrected Effect upgrade. All 39 font assets matched.
-- 2026-12-17 Align the SQLite driver and Node packages with Effect 4.2.1 in PR 217. The original update left all three at 4.1.7.
-- 2026-12-17 Keep a late folder choice out of an open picture preview. Close result tabs when reloading Settings loses the job behind it. Check both parent folders and the file before opening a saved attachment.
-- 2026-12-17 Wait for earlier attachments on Try again and provider confirmation. Offer Try again when another job delays a pack or email after CV approval. Undo new files if SQLite rejects the commit and check the file count before reading a photo header.
-- 2026-12-17 Hand back clears earlier presses and cancels a held form immediately. Only the next fill waits for a document. A later Stop cancels that fill.
