@@ -75,6 +75,7 @@ export interface Command {
   readonly label: string;
   readonly icon: LucideIcon;
   readonly run: () => void;
+  readonly keepRow?: boolean;
   readonly shortcut?: Chord;
   readonly terms?: string;
   readonly detail?: string;
@@ -339,13 +340,12 @@ export function Commands(props: Props) {
   const chosen = useRef<Choice>(undefined);
   const frame = useFrame();
   const pick: Pick = (item, event) => {
-    chosen.current =
-      item.run === frame.toggle || (item.id !== undefined && item.id === props.current)
-        ? "stay"
-        : "leave";
+    const stay = item.run === frame.toggle || (item.id !== undefined && item.id === props.current);
+    chosen.current = item.keepRow ? undefined : stay ? "stay" : "leave";
     close(event);
-    if (menu !== "palette") menu.picked?.();
-    else if (item.run !== frame.toggle) frame.hideOverlay();
+    if (menu !== "palette") {
+      if (!item.keepRow) menu.picked?.();
+    } else if (item.run !== frame.toggle) frame.hideOverlay();
     item.run();
   };
   useKeys(props, pick, find, filtered);

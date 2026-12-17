@@ -54,7 +54,7 @@ export function JobRow({ row, menu, onPick, compact, drop, children, ...link }: 
           size="small"
           aria-haspopup="dialog"
           onClick={(event) => show(event.currentTarget)}
-          className="invisible absolute end-2 top-1.5 group-hover:visible group-focus-within:visible"
+          className="pointer-events-none absolute end-2 top-1.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
         />
       ) : null}
     </li>

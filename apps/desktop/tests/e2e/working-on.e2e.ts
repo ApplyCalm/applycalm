@@ -52,7 +52,7 @@ async function fades(list: Locator) {
   });
 }
 
-async function checkList(page: Page, working: Locator, name: string) {
+async function checkList(page: Page, working: Locator, name: string, newJob: string) {
   const list = working.getByRole("list");
   await shown(list);
   const room = await list.evaluate((element) => element.scrollHeight - element.clientHeight);
@@ -65,7 +65,7 @@ async function checkList(page: Page, working: Locator, name: string) {
   await list.evaluate((element, top) => element.scrollTo(0, top), Math.floor(room / 2));
   assert.deepEqual(await fades(list), [12, 12]);
   await page.screenshot({ path: join(shots, `${name}.png`) });
-  await working.getByRole("button").press("Tab");
+  await working.getByRole("button", { name: newJob, exact: true }).press("Tab");
   assert.ok(
     await list
       .getByRole("link")
@@ -109,7 +109,7 @@ for (const language of ["en", "ar"] as const) {
         const say = messagesOf(language);
         const working = page.getByRole("navigation", { name: say("frame.workingOn") });
         await shown(working.getByRole("link").nth(7));
-        await checkList(page, working, name);
+        await checkList(page, working, name, say("start.newApplication"));
         await setPageSize(page, { width: 960, height: 640 });
         await page.getByRole("button", { name: say("frame.showSidebar") }).click();
         await shown(page.locator("[data-overlay]"));

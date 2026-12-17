@@ -1,6 +1,6 @@
 import { Button, ConfirmDialog } from "@applycalm/ui";
 import { AppWindow, Archive, Bell, Clock, FileText, Pin, PinOff } from "lucide-react";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
 import { CommandDismissed } from "./covered.ts";
@@ -22,12 +22,22 @@ async function archive(id: string, address: PageAddress) {
 export function returnToRow(anchor: HTMLElement) {
   if (!anchor.isConnected)
     return document.querySelector<HTMLElement>("[data-part=sidebar-button]") ?? true;
-  if (anchor instanceof HTMLButtonElement) anchor.closest("li")?.querySelector("a")?.focus();
   return anchor;
 }
 
-export function useJobActions() {
+function useArchiveTarget() {
   const [job, ask] = useState<Target & { anchor: HTMLElement }>();
+  useEffect(() => {
+    if (!job) return undefined;
+    const moved = () => ask(undefined);
+    addEventListener("hashchange", moved);
+    return () => removeEventListener("hashchange", moved);
+  }, [job]);
+  return { job, ask };
+}
+
+export function useJobActions() {
+  const { job, ask } = useArchiveTarget();
   const [failed, setFailed] = useState(false);
   const address = use(PageAddressContext);
   const save = async (operation: Promise<unknown>) => {
@@ -94,6 +104,10 @@ function useTarget(id: string | undefined) {
   return active ?? (result && listedOf(result, t("start.newApplication")));
 }
 
+const visit = (href: string) => () => {
+  location.hash = href;
+};
+
 export function useJobGroup(
   row: { id: string; anchor: HTMLElement } | undefined,
   find: Command,
@@ -113,9 +127,7 @@ export function useJobGroup(
     id: application,
     label: t("commands.open"),
     icon: AppWindow,
-    run: () => {
-      location.hash = href;
-    },
+    run: visit(href),
   });
   if (threads === undefined) return { label, items };
   const state = threads.find((item) => item.applicationId === application);
@@ -125,14 +137,13 @@ export function useJobGroup(
     items.push({
       label: t("commands.record"),
       icon: FileText,
-      run: () => {
-        location.hash = "#applications/" + application;
-      },
+      run: visit("#applications/" + application),
     });
   items.push(
     {
       label: pinned ? t("record.unpin") : t("record.pin"),
       icon: pinned ? PinOff : Pin,
+      keepRow: true,
       run: () => {
         void save(window.applycalm.setPinned({ application, pinned: !pinned }));
       },
@@ -140,6 +151,7 @@ export function useJobGroup(
     {
       label: snoozed ? t("record.unsnooze") : t("record.snooze"),
       icon: snoozed ? Bell : Clock,
+      keepRow: true,
       run: () => {
         const until = snoozed ? null : new Date(Date.now() + 86400000).toISOString();
         void save(window.applycalm.setSnoozed({ application, until }));
