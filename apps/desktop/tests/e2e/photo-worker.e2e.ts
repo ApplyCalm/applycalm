@@ -71,10 +71,10 @@ void test("the development app loads its HEIC worker from Vite", LIMIT, async ()
   }
 });
 
-async function holdWorker(page: Page, release: Promise<void>) {
+async function holdWorker(page: Page, release: Promise<void>, url = /worker_file/u) {
   const started = Promise.withResolvers<void>();
   await page.context().route(
-    /worker_file/u,
+    url,
     async (route) => {
       started.resolve();
       await release;
@@ -85,7 +85,126 @@ async function holdWorker(page: Page, release: Promise<void>) {
   return () => started.promise;
 }
 
+void test(
+  "Remove lets the next file through while the decoder import is stalled",
+  LIMIT,
+  async () => {
+    const app = await open("photo-import", "en");
+    const say = messagesOf("en");
+    const release = Promise.withResolvers<void>();
+    try {
+      const { page } = app;
+      await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const started = await holdWorker(page, release.promise, /worker\.js\?worker(?:&|$)/u);
+      await pick(page, [blocks, png("next.png", await drawnPng(page, "Next"))]);
+      await started();
+      const remove = page.getByRole("button", {
+        name: say("composer.removePicture", { name: blocks.name }),
+      });
+      await shown(remove);
+      await remove.click();
+      await holds(page, say, 1);
+      assert.deepEqual(await held(page, say), ["next.png"]);
+      await page.locator("#composer").fill("Check the next picture.");
+      assert.ok(await page.getByRole("button", { name: say("composer.send") }).isEnabled());
+      release.resolve();
+      await pick(page, [{ ...blocks, name: "retry.heic" }]);
+      await holds(page, say, 2);
+      assert.deepEqual(await held(page, say), ["next.png", "retry.jpg"]);
+    } finally {
+      release.resolve();
+      await app.close();
+    }
+  },
+);
+
+void test("an animated picture can be removed during preparation", LIMIT, async () => {
+  const app = await open("photo-animated-remove", "en");
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    const frames = readFileSync(join(desktop, "tests/fixtures/two-frames.png"));
+    await page.evaluate(() => {
+      const watch = new MutationObserver(() => {
+        const first = document.querySelector("[data-part=preparing-photo]");
+        if (!first) return;
+        watch.disconnect();
+        if (first.querySelector("bdi")?.textContent === "frames.png")
+          first.closest("li")?.querySelector("button")?.click();
+      });
+      watch.observe(document.body, { childList: true, subtree: true });
+    });
+    await pick(page, [
+      png("frames.png", [...frames]),
+      png("next.png", await drawnPng(page, "Next")),
+    ]);
+    await shown(page.getByRole("img", { name: "next.png" }));
+    assert.deepEqual(await held(page, say), ["next.png"]);
+    assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
+  } finally {
+    await app.close();
+  }
+});
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, preparing another photo keeps the focused Remove button visible`,
+    LIMIT,
+    async () => {
+      const app = await open(`photo-focus-${language}`, language);
+      const say = messagesOf(language);
+      const release = Promise.withResolvers<void>();
+      try {
+        const { page } = app;
+        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        const bytes = await drawnPng(page, "Form");
+        const pictures = Array.from({ length: 8 }, (_, i) => png(`form-${i}.png`, bytes));
+        await pick(page, pictures);
+        await holds(page, say, pictures.length);
+        const first = page.getByRole("button", {
+          name: say("composer.removePicture", { name: "form-0.png" }),
+        });
+        await first.focus();
+        const visible = () =>
+          first.evaluate((button) => {
+            const row = button.closest("ul")?.getBoundingClientRect();
+            const rect = button.getBoundingClientRect();
+            return (
+              document.activeElement === button &&
+              row &&
+              rect.x >= row.x &&
+              rect.x + rect.width <= row.x + row.width
+            );
+          });
+        assert.ok(await visible());
+        const started = await holdWorker(page, release.promise);
+        await pick(page, [blocks]);
+        await started();
+        await shown(page.locator("[data-part=preparing-photo]"));
+        await page.screenshot({
+          path: join(desktop, "dist/e2e/composer-photos", language + "-focus.png"),
+        });
+        assert.ok(await visible());
+        await page.keyboard.press("Space");
+        assert.deepEqual(
+          await held(page, say),
+          pictures.slice(1).map((item) => item.name),
+        );
+        release.resolve();
+        await holds(page, say, pictures.length);
+      } finally {
+        release.resolve();
+        await app.close();
+      }
+    },
+  );
   void test(
     `in ${language}, cancel waiting files while keeping the photo already converting`,
     LIMIT,

@@ -1,10 +1,11 @@
 // The pictures of the message being written in the box: what the person attached by the
 // paperclip, a paste or a drop, and has not sent yet. They stay in the page until Send, in the
 // draft of the box's application (box-draft.ts).
-import { documentKind } from "@applycalm/core/picture-kind";
+import { documentKind, pictureKind } from "@applycalm/core/picture-kind";
 import { useCallback, useEffect, useMemo } from "react";
 import { type BoxDraft, boxes, reads, whileRead } from "./box-draft.ts";
 import { useKept } from "./kept.ts";
+import { heifHeader } from "./heic.ts";
 import { preparePhoto } from "./photo.ts";
 import {
   type DraftAttachment,
@@ -37,39 +38,63 @@ export interface PictureDraft {
   readonly refuse: (why: Refused) => void;
 }
 
-/** The bytes as an address the strip draws: the page's policy allows no other for bytes. */
-const addressOf = (bytes: Uint8Array<ArrayBuffer>, kind: string) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("A picture was read as no address"));
+async function readBlob(blob: Blob, signal: AbortSignal, mode: "bytes" | "address") {
+  if (signal.aborted) return null;
+  const reader = new FileReader();
+  const cancel = () => reader.abort();
+  signal.addEventListener("abort", cancel);
+  try {
+    return await new Promise<ArrayBuffer | string | null>((resolve, reject) => {
+      reader.addEventListener("load", () => resolve(reader.result));
+      reader.addEventListener("abort", () => resolve(null));
+      reader.addEventListener("error", () =>
+        reject(reader.error ?? new Error("Unread attachment")),
+      );
+      if (mode === "bytes") reader.readAsArrayBuffer(blob);
+      else reader.readAsDataURL(blob);
     });
-    reader.addEventListener("error", () => reject(reader.error ?? new Error("Unread picture")));
-    reader.readAsDataURL(new Blob([bytes], { type: `image/${kind}` }));
-  });
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
+// A hint can show the tile early. Only the bytes decide what joins the draft.
+async function looksLikePicture(file: File) {
+  if (file.type.startsWith("image/") || /\.(?:gif|webp|png|jpe?g|hei[cf])$/iu.test(file.name))
+    return true;
+  const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+  return pictureKind(head) !== null || heifHeader(head);
+}
 
 async function read(
   file: File,
   draftKey: string,
 ): Promise<DraftAttachment | DraftRefusal | undefined> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const kind = documentKind(bytes);
-  if (kind !== null) return { name: file.name, key: crypto.randomUUID(), kind, bytes };
   const key = crypto.randomUUID();
   const stop = new AbortController();
-  const photo = await preparePhoto(file, bytes, () => {
+  const show = () =>
     boxes.change(draftKey, (now) => ({ ...now, preparing: { name: file.name, key, stop } }));
-    return stop.signal;
-  });
+  const shown = await looksLikePicture(file);
+  if (shown) show();
+  const data = await readBlob(file, stop.signal, "bytes");
+  if (stop.signal.aborted) return undefined;
+  if (!(data instanceof ArrayBuffer)) throw new Error("Missing attachment bytes");
+  const bytes = new Uint8Array(data);
+  const kind = documentKind(bytes);
+  if (kind !== null) return { name: file.name, key, kind, bytes };
+  if (!shown && heifHeader(bytes)) show();
+  const photo = await preparePhoto(file, bytes, stop.signal);
   if (stop.signal.aborted) return undefined;
   if (!photo) return { reason: "kind", picture: file.name };
   if ("reason" in photo) return photo;
   const picture = pictureOf(photo.name, photo.bytes);
   if ("reason" in picture) return picture;
   // The strip draws the bytes that go to the main process.
-  const address = await addressOf(photo.bytes, picture.kind);
-  return stop.signal.aborted ? undefined : { ...picture, key, address };
+  const blob = new Blob([photo.bytes], { type: `image/${picture.kind}` });
+  const address = await readBlob(blob, stop.signal, "address");
+  if (stop.signal.aborted) return undefined;
+  if (typeof address !== "string") throw new Error("Missing picture address");
+  return { ...picture, key, address };
 }
 
 function readInto(key: string, files: readonly File[]) {

@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 138. Photo tile passed 54 Electron cases. Review the change.
+PR 261. 58 cases passed. Review.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -260,8 +260,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 261. Cancel during reads and decoder loads. Keep focus visible.
 - 2026-12-17 Next 138. Show and remove a photo as it converts.
-- 2026-12-17 Next 155, PR 258. Read photo types and dimensions from bytes. Resize and convert locally. Keep frames and colours. Recover workers, explain limits and failures, and let people cancel queued files.
+- 2026-12-17 Next 155, PR 258. Check bytes and dimensions. Convert locally. Keep frames and colours. Recover workers. Explain limits and failures. Cancel queued files.
 - 2026-12-17 Next 147. A later move or job takes priority over a delayed CV choice.
 - 2026-12-17 Next 147. Read documents in order off the main thread. Keep the fit card in reach.
 - 2026-12-17 Next 147. Read PDF and DOCX text locally. Limit unpacked DOCX to 10 MiB and all document text to 20,000 characters per application (Question 68). Recover missing PDF end markers.

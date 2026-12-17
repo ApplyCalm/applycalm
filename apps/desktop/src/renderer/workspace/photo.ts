@@ -39,17 +39,19 @@ function jpegName(name: string) {
 // A failed worker can no longer answer messages. Give each conversion its own
 // worker and release its decoder memory when the image is ready.
 async function heicBitmap(blob: Blob, signal?: AbortSignal) {
-  const { default: PhotoWorker } = await import("heic-to/csp?worker");
   signal?.throwIfAborted();
-  const buffer = await blob.arrayBuffer();
-  signal?.throwIfAborted();
-  const worker = new PhotoWorker();
+  let worker: Worker | undefined;
   const reply = Schema.is(Schema.Struct({ imageData: Schema.instanceOf(ImageData) }));
-  const { promise, resolve, reject } = Promise.withResolvers<ImageData>();
+  const { promise, resolve } = Promise.withResolvers<ImageData>();
+  const { promise: stopped, reject } = Promise.withResolvers<never>();
   const failed = () => reject(new Error("HEIC decoding failed"));
   const deadline = window.setTimeout(failed, 60_000);
   try {
     signal?.addEventListener("abort", failed);
+    // Remove must release the draft even if the worker module never loads.
+    const { default: PhotoWorker } = await Promise.race([import("heic-to/csp?worker"), stopped]);
+    const buffer = await Promise.race([blob.arrayBuffer(), stopped]);
+    worker = new PhotoWorker();
     worker.addEventListener("error", failed);
     worker.addEventListener("messageerror", failed);
     worker.addEventListener("message", (event: MessageEvent<unknown>) => {
@@ -57,11 +59,11 @@ async function heicBitmap(blob: Blob, signal?: AbortSignal) {
       else failed();
     });
     worker.postMessage({ id: 1, buffer }, [buffer]);
-    return await createImageBitmap(await promise);
+    return await createImageBitmap(await Promise.race([promise, stopped]));
   } finally {
     signal?.removeEventListener("abort", failed);
     window.clearTimeout(deadline);
-    worker.terminate();
+    worker?.terminate();
   }
 }
 
@@ -113,7 +115,7 @@ function animated(bytes: Uint8Array) {
   return false;
 }
 
-async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>, start?: () => AbortSignal) {
+async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal) {
   const kind = pictureKind(bytes);
   const original = { name: file.name, bytes };
   if (kind === "png" || kind === "jpeg") {
@@ -129,7 +131,6 @@ async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>, start?: () => A
   if (converting && profile === undefined) return undefined;
   const type = kind === "png" ? "image/png" : "image/jpeg";
   const blob = new Blob([bytes], { type: converting ? "image/heic" : type });
-  const signal = start?.();
   const { bitmap, rawP3 } = await decode(blob, profile, signal);
   try {
     signal?.throwIfAborted();
@@ -155,12 +156,8 @@ async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>, start?: () => A
   }
 }
 
-export function preparePhoto(
-  file: Source,
-  bytes: Uint8Array<ArrayBuffer>,
-  start?: () => AbortSignal,
-) {
-  return fit(file, bytes, start).catch(() => ({
+export function preparePhoto(file: Source, bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal) {
+  return fit(file, bytes, signal).catch(() => ({
     reason: "conversion" as const,
     picture: file.name,
   }));

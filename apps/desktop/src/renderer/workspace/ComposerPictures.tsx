@@ -67,6 +67,7 @@ interface StripProps {
 }
 
 function reveal(element: HTMLSpanElement | null) {
+  if (element?.closest("ul")?.contains(document.activeElement)) return;
   element?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
