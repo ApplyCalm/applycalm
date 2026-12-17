@@ -102,8 +102,10 @@ function LiveFrame({ children }: { readonly children: ReactNode }) {
   const workingOn = useWorkingOn();
   const errors = useErrors();
   const search = useSidebarSearch();
+  const [failedJob, setFailedJob] = useState<string>();
+  const jobFailure = { role: failedJob, setRole: setFailedJob };
   return (
-    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, errors }}>
+    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, errors, jobFailure }}>
       {children}
     </FrameDataContext>
   );

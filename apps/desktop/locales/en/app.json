@@ -261,7 +261,7 @@
     "record": "View record",
     "archive": "Archive",
     "archiveTitle": "Archive this application?",
-    "jobFailed": "Could not save the change to this application. Try again.",
+    "jobFailed": "Could not save the change to “{{role}}”. Try again.",
     "archiveReason": "Archiving stops any active run. You can reopen the application from its record.",
     "cancel": "Cancel",
     "recent": "Recent applications",

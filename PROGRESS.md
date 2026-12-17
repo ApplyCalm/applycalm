@@ -2,7 +2,7 @@
 
 ## Now
 
-The compact job menu awaits final checks and the owner's manual merge. All three reviewers finished. PRs 216 to 220 merged and the repository check and 49 Electron tests passed on main at 5d3db4b7. The screenshot warning remains open with every reference unchanged.
+PR 273. The failure notice now names the affected job after navigation. Archive waits for the record under Settings in the test. All 73 tests across six Electron suites passed. Check CI on the revised branch and leave the merge to the owner.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -269,6 +269,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Keep sidebar save failures visible after switching jobs. Test a refused Snooze in English and Arabic and confirm the archived record opens behind Settings before Close.
 - 2026-12-17 Keep focus on the row after Pin or Snooze, support Shift+Tab to the menu button and close an unanswered Archive question when the page changes.
 - 2026-12-17 Add a keyboard and pointer menu to compact job rows in Working on and search. Pin, snooze, open the record or confirm Archive. Keep Find in activity for active jobs.
 - 2026-12-17 Check ACP SDK 2.13.2 after Dependabot rebased PR 218. English and Arabic prompts passed a local NDJSON round trip. The combined dependency check and audit passed with the four existing audit exceptions.

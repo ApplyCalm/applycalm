@@ -217,10 +217,12 @@ void test("a job with no company or next step uses one compact line", LIMIT, asy
   }
 });
 const say = messagesOf("en");
-async function withJob(check: (page: Page, id: string, folder: string) => Promise<void>) {
+type JobCheck = (page: Page, id: string, folder: string) => Promise<void>;
+async function withJob(check: JobCheck, language: "en" | "ar" = "en") {
   const folder = freshFolder("job-menu-edge");
   const id = await seed(folder);
-  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const appearance = language === "en" ? "light" : "dark";
+  const app = await startApp(folder, { language, appearance });
   try {
     await setPageSize(app.page, { width: 1280, height: 640 });
     await shown(row(app.page));
@@ -264,16 +266,20 @@ void test("Archive stays inside a short window and Escape returns to the menu bu
   }),
 );
 
+function refuseThreadWrite(folder: string) {
+  const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE));
+  try {
+    db.exec(
+      "CREATE TRIGGER refuse_pin BEFORE INSERT ON thread_state BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    );
+  } finally {
+    db.close();
+  }
+}
+
 void test("a refused pin tells the person the job did not change", LIMIT, () =>
   withJob(async (page, id, folder) => {
-    const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE));
-    try {
-      db.exec(
-        "CREATE TRIGGER refuse_pin BEFORE INSERT ON thread_state BEGIN SELECT RAISE(ABORT, 'refused'); END",
-      );
-    } finally {
-      db.close();
-    }
+    refuseThreadWrite(folder);
     await row(page).press("Shift+F10");
     await option(page, say("record.pin")).click();
     await shown(page.getByRole("alert").filter({ hasText: /\S/u }), { timeout: 5000 });
@@ -290,6 +296,34 @@ void test("a refused pin tells the person the job did not change", LIMIT, () =>
   }),
 );
 
+for (const language of ["en", "ar"] as const) {
+  void test("a failed snooze names the previous job in " + language, LIMIT, () =>
+    withJob(async (page, id, folder) => {
+      const words = messagesOf(language);
+      refuseThreadWrite(folder);
+      await row(page).click();
+      await shown(page.locator("[data-part=agent]"));
+      const other = sidebar(page).locator('a[href^="#workspace/"]').filter({ hasNotText: name });
+      const next = await other.getAttribute("href");
+      assert.ok(next && next !== "#workspace/" + id);
+      await row(page).press("Shift+F10");
+      await option(page, words("record.snooze")).evaluate((element, href) => {
+        if (!(element instanceof HTMLElement)) throw new Error("Missing Snooze option");
+        element.click();
+        location.hash = href;
+      }, next);
+      await shown(other.and(page.locator('[aria-current="page"]')), { timeout: 5000 });
+      const alert = page.getByRole("alert").filter({ hasText: /\S/u });
+      await shown(alert, { timeout: 5000 });
+      assert.ok((await alert.textContent())?.includes(name));
+      await page.screenshot({ path: join(shots, language + "-save-failed.png") });
+      await alert.getByRole("button", { name: words("errors.dismiss") }).click();
+      await shown(alert, { state: "detached" });
+      assert.equal((await page.evaluate(() => window.applycalm.listThreadStates())).length, 0);
+    }, language),
+  );
+}
+
 void test("Settings closes on the record when archive finishes underneath it", LIMIT, () =>
   withJob(async (page, id) => {
     await row(page).click();
@@ -304,6 +338,9 @@ void test("Settings closes on the record when archive finishes underneath it", L
       location.hash = "settings/general";
     });
     await shown(page.locator("[data-section=general]"));
+    const record = page.locator('[data-part="record"]');
+    await shown(record);
+    assert.equal(await record.evaluate((part) => part.closest("[inert]") !== null), true);
     await page.getByRole("button", { name: say("settings.close") }).click();
     await shown(page.locator("[data-section=general]"), { state: "detached" });
     assert.equal(await page.evaluate(() => location.hash), "#applications/" + id);
