@@ -310,4 +310,53 @@ void test("Settings closes on the record when archive finishes underneath it", L
   }),
 );
 
+void test("opening Settings dismisses an unanswered archive question", LIMIT, () =>
+  withJob(async (page, id) => {
+    await row(page).press("Shift+F10");
+    await option(page, say("commands.archive")).click();
+    await shown(page.getByRole("alertdialog"));
+    await page.evaluate(() => {
+      location.hash = "settings/general";
+    });
+    await shown(page.locator("[data-section=general]"));
+    assert.equal(await page.locator('[role="alertdialog"]').count(), 0);
+    await page.getByRole("button", { name: say("settings.close") }).click();
+    const status = await page.evaluate(
+      async (key) => (await window.applycalm.getRecord(key)).application.status,
+      id,
+    );
+    assert.equal(status, "inProgress");
+  }),
+);
+
+void test("Shift+Tab reaches the preceding job's menu button", LIMIT, () =>
+  withJob(async (page) => {
+    const jobs = sidebar(page).locator("nav[aria-labelledby] li");
+    await jobs.nth(1).getByRole("link").press("Shift+Tab");
+    assert.ok(
+      await jobs
+        .first()
+        .locator("button")
+        .evaluate((el) => el === document.activeElement),
+    );
+  }),
+);
+
+for (const width of [960, 1280]) {
+  void test("Pin and Snooze keep the row focused at width " + width, LIMIT, () =>
+    withJob(async (page) => {
+      await setPageSize(page, { width, height: 640 });
+      if (width === 960) await page.locator("[data-part=sidebar-button]").click();
+      const job = row(page);
+      for (const action of ["record.pin", "record.snooze"] as const) {
+        await job.press("Shift+F10");
+        await option(page, say(action)).click();
+        await shown(menu(page), { state: "hidden" });
+        assert.equal(await job.count(), 1);
+        assert.ok(await job.evaluate((el) => el === document.activeElement));
+      }
+    }),
+  );
+}
+
 void test("the app never came to the front while the tests ran", neverInFront);
