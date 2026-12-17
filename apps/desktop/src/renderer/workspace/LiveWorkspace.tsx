@@ -171,6 +171,7 @@ function LiveAgentPicker({
   return (
     <AgentPicker
       agent={view.agent}
+      piModel={state.settings.piModel}
       directModel={
         state.settings.openCode?.source === "direct" ? state.settings.openCode.model : undefined
       }
@@ -225,16 +226,24 @@ function useLiveApplication(view: JobView | undefined) {
   return view === undefined ? undefined : applicationOf(view, words, now);
 }
 
-/** The Workspace of an application a job link started: its run's feed and the real tab. */
+function useRunActionsFor(id: string, view: JobView | undefined) {
+  const address = useContext(PageAddressContext);
+  const searchModel =
+    view?.application.sourceUrl === null && view.agent.openCode ? view.agent.model : null;
+  const piNeedsLink = view?.application.sourceUrl === null && view.agent.pi === true;
+  return useMemo(
+    () => ({ ...actionsFor(id, address, searchModel), piNeedsLink }),
+    [id, address, searchModel, piNeedsLink],
+  );
+}
+
+/** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const { view, refreshing } = useJob(id, state.settings);
   const application = useLiveApplication(view);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
-  const address = useContext(PageAddressContext);
-  const searchModel =
-    view?.application.sourceUrl === null && view.agent.openCode ? view.agent.model : null;
-  const actions = useMemo(() => actionsFor(id, address, searchModel), [id, address, searchModel]);
+  const actions = useRunActionsFor(id, view);
   const offered = useMemo(() => offeredBy(view), [view]);
   const keep = useCvKeepOf(id, offered);
   return (

@@ -102,7 +102,8 @@ async function readEntries(
   stop: AbortSignal,
 ) {
   const revision = options.recipientRevision();
-  const confirmed = agent.openCode ? undefined : await providerStore(agent.providerFile).read();
+  const confirmed =
+    agent.piModel || agent.openCode ? undefined : await providerStore(agent.providerFile).read();
   const harness = options.harness(confirmed, false, setupOf(agent));
   const outcome = await findEntries(files, harness, options.runs, stop);
   if (outcome.kind === "provider") {

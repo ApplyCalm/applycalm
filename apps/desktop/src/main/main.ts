@@ -49,7 +49,7 @@ import { startFailureWords } from "./start-failure.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { openCodeInstallation } from "./opencode.ts";
-import { dataHomeOf, findTool, pathOf, searchRoots } from "./provider-find.ts";
+import { dataHomeOf, findTool, pathOf, piInstallation, searchRoots } from "./provider-find.ts";
 import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
@@ -223,6 +223,7 @@ async function runSetup(
       quitting: quitting.signal,
       homeHolds: (home) => homeHolds(data, currentSettings(), home),
       // The runs use the Codex Settings finds, so Settings never says ready for another one.
+      pi: () => piInstallation(PROVIDERS.pi, roots),
       openCode: () => openCodeInstallation(roots),
       deletionFailed: caught.deletionFailed,
       codex: () => {

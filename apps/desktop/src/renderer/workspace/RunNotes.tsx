@@ -17,6 +17,8 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const { t } = useTranslation();
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<RunEnd, string> = {
+    piFailed: t("run.ended.piFailed"),
+    piLink: t("settings.providers.pi.link"),
     tinyfishKey: t("run.ended.tinyfishKey"),
     openCodeSearch: t("run.ended.openCodeSearch"),
     providerChanged: t("run.ended.providerChanged"),
@@ -71,6 +73,8 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
 function Retry() {
   const { t } = useTranslation();
   const actions = useRunActions();
+  if (actions?.piNeedsLink)
+    return <p className="text-small text-ink-muted">{t("settings.providers.pi.link")}</p>;
   return (
     <>
       {actions?.searchModel ? (

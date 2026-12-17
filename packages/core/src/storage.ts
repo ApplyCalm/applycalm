@@ -20,6 +20,7 @@ import cvEntries from "./migrations/0013_cv_entries.ts";
 import attachments from "./migrations/0014_attachments.ts";
 import documentCharacters from "./migrations/0015_document_characters.ts";
 
+import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
 
 export const DATABASE_FILE = "applycalm.db";
@@ -41,6 +42,7 @@ const migrations = SqliteMigrator.fromRecord({
   "0014_attachments": attachments,
   "0015_document_characters": documentCharacters,
   "0016_opencode_model": openCodeModel,
+  "0017_pi_model": piModel,
 });
 
 // Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.

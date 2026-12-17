@@ -9,6 +9,7 @@ import {
   ServerNameTaken,
   type UserSetup,
 } from "@applycalm/harness-bridge/codex/lockdown";
+import { PiFailure } from "@applycalm/harness-bridge/pi/harness";
 import { AcpFailure } from "@applycalm/harness-bridge/opencode/harness";
 import { CodexNotFound, CodexSignedOut, NoModel } from "@applycalm/harness-bridge/codex/probe";
 import { CatalogUnread } from "@applycalm/harness-bridge/codex/session";
@@ -35,6 +36,7 @@ export type ConfirmedProvider = UserSetup["provider"];
 
 const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReason])[] = [
   [AcpFailure, "openCodeFailed"],
+  [PiFailure, "piFailed"],
   [CodexNotFound, "codexMissing"],
   [CodexSignedOut, "signedOut"],
   [ProviderNotConfirmed, "provider"],

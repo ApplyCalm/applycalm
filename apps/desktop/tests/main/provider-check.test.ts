@@ -356,3 +356,36 @@ void test("a Cancel that comes as a script that put the tool in place ends answe
   installs.cancel(ENTRY.id);
   assert.equal((await answer).kind, "installed");
 });
+
+void test("provider checks and installs receive none of the Pi keys", async () => {
+  const roots = rootsIn("provider-no-keys");
+  const bin = roots.pathDirs[0] ?? "";
+  const env = {
+    ...ENV,
+    OPENAI_API_KEY: "sample",
+    ANTHROPIC_API_KEY: "other",
+    MISTRAL_API_KEY: "third",
+  };
+  const clean = 'test -z "$OPENAI_API_KEY$MISTRAL_API_KEY$ANTHROPIC_API_KEY"';
+  plant(join(bin, "madeup"), clean + ' && echo "1.2.3"');
+  assert.equal((await checkProvider(ENTRY, roots, env, null)).version, "1.2.3");
+  const install = { posix: clean, windows: null };
+  assert.equal((await installProvider({ ...ENTRY, install }, roots, env, OPEN)).kind, "installed");
+});
+
+void test("checking the Pi version passes no credentials or personal Pi settings", async () => {
+  const roots = rootsIn("pi-version");
+  plant(
+    join(roots.pathDirs[0] ?? "", "madeup"),
+    'test -z "$OPENAI_API_KEY$MISTRAL_API_KEY$ANTHROPIC_API_KEY$PI_CODING_AGENT_DIR" && echo "1.10.0"',
+  );
+  const env = {
+    ...ENV,
+    OPENAI_API_KEY: "sample",
+    MISTRAL_API_KEY: "other",
+    ANTHROPIC_API_KEY: "third",
+    PI_CODING_AGENT_DIR: "personal",
+  };
+  const result = await checkProvider({ ...ENTRY, id: "pi" }, roots, env, null);
+  assert.equal(result.version, "1.10.0");
+});

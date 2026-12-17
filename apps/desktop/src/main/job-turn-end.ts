@@ -2,6 +2,7 @@
 // person, taken over by them or stopped as the posting closed, refused by Codex with CV import's
 // reason, failed with what Codex said, or waiting for the person's word on a provider.
 import { ModelNotInCatalog, ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
+import { PiFailure } from "@applycalm/harness-bridge/pi/harness";
 import { AcpFailure } from "@applycalm/harness-bridge/opencode/harness";
 import { PicturesUnsupported } from "@applycalm/harness-bridge/codex/traits";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
@@ -36,11 +37,16 @@ function failedWith(error: unknown): TurnEnd {
   // A locked turn takes its model from Codex's own list, so the person picks one there (Question 105).
   if (error instanceof ModelNotInCatalog)
     return { state: "failed", note: { kind: "ended", reason: "modelNotListed" } };
-  if (error instanceof PicturesUnsupported)
+  if (
+    error instanceof PicturesUnsupported ||
+    (error instanceof PiFailure && error.step === "pictures")
+  )
     return { state: "failed", note: { kind: "ended", reason: "picturesUnsupported" } };
   // The person reads why in Codex's own words, as T3 Code shows a provider's failure.
   if (error instanceof CodexTurnFailed)
     return { state: "failed", note: { kind: "ended", reason: "codexError", said: error.message } };
+  if (error instanceof PiFailure && error.step === "link")
+    return { state: "failed", note: { kind: "ended", reason: "piLink" } };
   if (error instanceof AcpFailure && error.step === "tinyfish")
     return { state: "failed", note: { kind: "ended", reason: "tinyfishKey" } };
   const reason = reasonOf(error);

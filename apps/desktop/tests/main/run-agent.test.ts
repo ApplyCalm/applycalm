@@ -225,3 +225,17 @@ void test("a saved search cannot switch to TinyFish or a different model after T
   assert.equal(await agentAfterHandover(shown, read, stop), direct);
   assert.equal(stops, 1);
 });
+
+void test("Pi runs only when selected and never accepts a Codex or search confirmation", async () => {
+  const { acceptsConfirmation } = await import("../../src/main/run-agent.ts");
+  const piModel = "openai/sample";
+  const options = { ...SETTINGS, piModel };
+  const chosen = runAgent(data, options, undefined);
+  assert.deepEqual(setupOf(chosen), { piModel });
+  assert.equal(acceptsConfirmation(chosen, { searchModel: null }), false);
+  assert.equal(acceptsConfirmation(chosen, chosen.providerFile), false);
+  assert.equal(agentUsed(chosen).pi, true);
+  assert.equal(runAgent(data, options, OWN).piModel, undefined);
+  const saved = { ...OWN, piModel };
+  assert.deepEqual(setupOf(runAgent(data, SETTINGS, saved)), { piModel });
+});

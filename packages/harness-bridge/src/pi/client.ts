@@ -1,0 +1,215 @@
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { unlink } from "node:fs/promises";
+import { Data, Effect, Schema } from "effect";
+import type { HarnessTurn } from "../harness.ts";
+import type { PiModel } from "./lockdown.ts";
+
+interface Command {
+  readonly program: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly ready: string;
+  readonly env: Readonly<Record<string, string>>;
+}
+
+export class PiFailure extends Data.TaggedError("PiFailure")<{ step: string }> {}
+
+const model = Schema.Struct({
+  provider: Schema.String,
+  id: Schema.String,
+  name: Schema.String,
+  input: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+const catalog = Schema.decodeUnknownSync(Schema.Struct({ models: Schema.Array(model) }));
+const state = Schema.decodeUnknownSync(
+  Schema.Struct({
+    model,
+    sessionFile: Schema.optionalKey(Schema.Never),
+    autoCompactionEnabled: Schema.Literal(false),
+  }),
+);
+const started = Schema.decodeUnknownSync(Schema.Struct({ disposition: Schema.Literal("started") }));
+const frame = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      type: Schema.String,
+      id: Schema.optionalKey(Schema.String),
+      method: Schema.optionalKey(Schema.String),
+      command: Schema.optionalKey(Schema.String),
+      success: Schema.optionalKey(Schema.Boolean),
+      data: Schema.optionalKey(Schema.Unknown),
+      aborted: Schema.optionalKey(Schema.Boolean),
+      message: Schema.optionalKey(Schema.Unknown),
+    }),
+  ),
+);
+const role = Schema.decodeUnknownSync(Schema.Struct({ role: Schema.String }));
+const message = Schema.decodeUnknownSync(
+  Schema.Struct({
+    role: Schema.Literal("assistant"),
+    stopReason: Schema.String,
+    content: Schema.Array(
+      Schema.Struct({
+        type: Schema.String,
+        text: Schema.optionalKey(Schema.String),
+      }),
+    ),
+  }),
+);
+
+// Only LF ends an RPC frame. A CV can contain Unicode line separators.
+async function* frames(child: ChildProcessWithoutNullStreams) {
+  let part = "";
+  for await (const chunk of child.stdout.setEncoding("utf8")) {
+    if (typeof chunk !== "string") throw new PiFailure({ step: "transport" });
+    part += chunk;
+    let end = part.indexOf("\n");
+    while (end >= 0) {
+      const record = frame(part.slice(0, end));
+      part = part.slice(end + 1);
+      end = part.indexOf("\n");
+      if (record.type !== "extension_ui_request") yield record;
+      else if (record.method && ["select", "confirm", "input", "editor"].includes(record.method))
+        send(child, { type: "extension_ui_response", id: record.id, cancelled: true });
+    }
+  }
+  throw new PiFailure({ step: "closed" });
+}
+
+function send(child: ChildProcessWithoutNullStreams, record: object) {
+  child.stdin.write(JSON.stringify(record) + "\n");
+}
+
+function launch(command: Command) {
+  const child = spawn(command.program, command.args, {
+    env: command.env,
+    cwd: command.cwd,
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  child.stderr.resume();
+  child.on("error", () => child.stdout.destroy());
+  child.stdin.on("error", () => child.stdout.destroy());
+  // A launcher can exit while a descendant still holds its pipes.
+  const exited = new Promise<void>((done) => {
+    child.once("exit", () => done());
+    child.once("error", () => done());
+  });
+  const events = frames(child);
+  const stopped = Promise.withResolvers<void>();
+  let active = false;
+  async function request(type: string) {
+    send(child, { id: type, type });
+    for (;;) {
+      const { value } = await events.next();
+      if (!value || value.type !== "response") continue;
+      if (value.id !== type || value.command !== type || !value.success)
+        throw new PiFailure({ step: type });
+      return value.data;
+    }
+  }
+  return {
+    request,
+    events,
+    start(data: object) {
+      active = true;
+      send(child, { id: "prompt", type: "prompt", ...data });
+    },
+    settled() {
+      active = false;
+      stopped.resolve();
+    },
+    async close() {
+      const deadline = setTimeout(() => child.kill("SIGKILL"), 2000);
+      try {
+        if (active) {
+          send(child, { type: "clear_queue", id: "clear" });
+          send(child, { type: "abort", id: "stop" });
+          await Promise.race([stopped.promise, exited]);
+        }
+        child.stdin.end();
+        await exited;
+      } finally {
+        clearTimeout(deadline);
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }
+    },
+  };
+}
+
+type Rpc = ReturnType<typeof launch>;
+const call = <A>(step: string, action: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: action,
+    catch: (e) => (e instanceof PiFailure ? e : new PiFailure({ step })),
+  });
+
+function session<A>(command: Command, work: (rpc: Rpc) => Effect.Effect<A, PiFailure>) {
+  return Effect.scoped(
+    Effect.acquireRelease(
+      Effect.try({ try: () => launch(command), catch: () => new PiFailure({ step: "launch" }) }),
+      (rpc) => Effect.promise(() => rpc.close()),
+    ).pipe(Effect.flatMap(work)),
+  );
+}
+
+export const piModels = (command: Command) =>
+  session(command, (rpc) =>
+    call("models", async () => catalog(await rpc.request("get_available_models")).models),
+  );
+
+async function settled(rpc: Rpc, turn: HarnessTurn) {
+  let reason: string | undefined;
+  let acknowledged = false;
+  for await (const event of rpc.events) {
+    if (event.type === "response") {
+      if (event.id === "clear" || event.id === "stop") continue;
+      if (event.id !== "prompt" || event.command !== "prompt" || !event.success)
+        throw new PiFailure({ step: "prompt" });
+      started(event.data);
+      acknowledged = true;
+    }
+    if (event.type === "agent_settled") {
+      rpc.settled();
+      if (acknowledged && event.aborted === false && reason === "stop") return "completed";
+      throw new PiFailure({ step: "incomplete" });
+    }
+    if (event.type !== "message_end") continue;
+    if (role(event.message).role !== "assistant") continue;
+    const reply = message(event.message);
+    reason = reply.stopReason;
+    const words = reply.content
+      .filter((item) => item.type === "text")
+      .map((item) => item.text)
+      .join("");
+    if (words.trim()) await turn.said?.(words);
+  }
+  throw new PiFailure({ step: "closed" });
+}
+
+export const runPi = (command: Command, turn: HarnessTurn, selected: PiModel) =>
+  session(command, (rpc) =>
+    Effect.gen(function* () {
+      const current = yield* call("state", async () => state(await rpc.request("get_state"))).pipe(
+        Effect.timeoutOrElse({
+          duration: "20 seconds",
+          orElse: () => Effect.fail(new PiFailure({ step: "startup" })),
+        }),
+      );
+      if (current.model.provider !== selected.provider || current.model.id !== selected.id)
+        return yield* Effect.fail(new PiFailure({ step: "selection" }));
+      if (turn.pictures?.length && !current.model.input?.includes("image"))
+        return yield* Effect.fail(new PiFailure({ step: "pictures" }));
+      const images = turn.pictures?.map((p) => ({
+        type: "image",
+        data: Buffer.from(p.bytes).toString("base64"),
+        mimeType: "image/" + p.kind,
+      }));
+      yield* call("extension", () => unlink(command.ready));
+      return yield* call("reply", () => {
+        rpc.start({ message: "ApplyCalm task:\n" + turn.task, images });
+        return settled(rpc, turn);
+      });
+    }),
+  );

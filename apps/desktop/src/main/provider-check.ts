@@ -1,9 +1,16 @@
 // Checks each provider's tool, and installs a missing one through its vendor's own script.
 import { type ChildProcess, spawn } from "node:child_process";
+import { withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
 import type { ProviderId, ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { ProviderEntry } from "./provider-catalog.ts";
-import { findTool, hasDesktopApp, readToolVersion, type SearchRoots } from "./provider-find.ts";
+import {
+  findTool,
+  hasDesktopApp,
+  piInstallation,
+  readToolVersion,
+  type SearchRoots,
+} from "./provider-find.ts";
 
 const INSTALL_TIMEOUT_MS = 5 * 60_000;
 const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
@@ -30,7 +37,19 @@ export async function checkProvider(
   if (found === null) {
     return { ...known, state: "missing", version: "", binaryPath: null, foundIn: null };
   }
-  const read = await readToolVersion(found.path, env);
+  const pi = entry.id === "pi" ? piInstallation(entry, roots, found) : undefined;
+  if (entry.id === "pi" && !pi) {
+    return {
+      ...known,
+      state: "error",
+      version: "",
+      binaryPath: found.path,
+      foundIn: found.foundIn,
+    };
+  }
+  const read = pi
+    ? await readToolVersion(pi.program, { PATH: pi.path, PI_OFFLINE: "1" }, pi.cli)
+    : await readToolVersion(found.path, withoutPiKeys(env));
   if (read.kind === "missing") {
     return { ...known, state: "missing", version: "", binaryPath: null, foundIn: null };
   }
@@ -126,7 +145,10 @@ export async function installProvider(
           args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
         }
       : { command: "/bin/sh", args: ["-c", script] };
-  const ended = await runScript({ ...run, env: scriptEnv(roots, env), platform }, signal);
+  const ended = await runScript(
+    { ...run, env: scriptEnv(roots, withoutPiKeys(env)), platform },
+    signal,
+  );
   if (!ended) return { kind: "failed" };
   const overview = await checkProvider(entry, roots, env, null);
   return overview.state === "found" ? { kind: "installed", overview } : { kind: "failed" };

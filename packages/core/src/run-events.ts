@@ -30,6 +30,7 @@ const OwnSetup = Schema.Struct({ kind: Schema.Literal("ownSetup") });
  */
 const AgentUsed = Schema.Struct({
   kind: Schema.Literal("agentUsed"),
+  pi: Schema.optionalKey(Schema.Literal(true)),
   openCode: Schema.optionalKey(Schema.Literal(true)),
   account: Schema.NullOr(Schema.String),
   accountName: Schema.NullOr(Schema.String),
@@ -57,6 +58,8 @@ export const RunEndReason = Schema.Literals([
   "openCodeSearch",
   "openCodeCleanup",
   "openCodeFailed",
+  "piFailed",
+  "piLink",
   "codexMissing",
   "codexVersion",
   "signedOut",

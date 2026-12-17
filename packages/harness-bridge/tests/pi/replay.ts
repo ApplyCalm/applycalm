@@ -1,0 +1,71 @@
+// Pi RPC, with two replies and an approval request in between.
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { Schema } from "effect";
+
+const request = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      type: Schema.String,
+      id: Schema.String,
+      message: Schema.optionalKey(Schema.String),
+      cancelled: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
+);
+const scenario = process.argv[2];
+const answer = (value: object) => console.log(JSON.stringify(value));
+const model = { provider: "sample", id: "scripted", name: "Scripted" };
+
+function reply(text: string, stopReason: string) {
+  const content = [{ type: "text", text }];
+  answer({ type: "message_end", message: { role: "assistant", content, stopReason } });
+}
+
+if (scenario === "catalog" && process.argv[3] === "--version") {
+  console.log("1.10.0");
+  process.exit(0);
+}
+if (scenario !== "missing") writeFileSync("ready", "");
+for await (const line of createInterface({ input: process.stdin })) {
+  const { type, id, message, cancelled } = request(line);
+  appendFileSync("calls", type + "\n");
+  const response = { type: "response", command: type, id, success: true };
+  if (type === "get_available_models") {
+    assert.ok(process.env["OPENAI_API_KEY"] === "offline-catalog");
+    const models = [
+      { ...model, provider: "openai", id: "sample" },
+      { ...model, provider: "other" },
+    ];
+    answer({ ...response, data: { models } });
+    continue;
+  }
+  if (type === "get_state") {
+    const data = { model: { ...model, input: ["text"] }, autoCompactionEnabled: false };
+    answer({ ...response, data });
+  } else if (type === "prompt") {
+    assert.equal(message, "ApplyCalm task:\n/mcp");
+    if (scenario === "early") reply("Early", "toolUse");
+    answer({ ...response, data: { disposition: "started" } });
+    answer({ type: "message_end", message: { role: "user", content: "Sample" } });
+    reply("First\u2028line\u2029second", "toolUse");
+    answer({ type: "extension_ui_request", id: "permission", method: "confirm" });
+  } else if (type === "extension_ui_response") {
+    assert.equal(id, "permission");
+    assert.equal(cancelled, true);
+    answer({ type: "agent_end" });
+    reply("Finished", scenario === "failure" ? "error" : "stop");
+    if (scenario === "pipe") {
+      const child = spawn(process.execPath, [join(import.meta.dirname, "pipe.ts")], {
+        stdio: ["ignore", "inherit", "inherit", "ipc"],
+      });
+      await new Promise<void>((done) => child.once("message", () => done()));
+      child.disconnect();
+      child.unref();
+    }
+    answer({ type: "agent_settled", aborted: false });
+  } else throw new Error("Unexpected RPC command");
+}

@@ -44,6 +44,7 @@ import { turnEnds } from "./turn-ends.ts";
 import {
   agentAfterHandover,
   agentUsed,
+  harnessOf,
   type ProviderAsk,
   type Recipient,
   type RunAgent,
@@ -242,7 +243,8 @@ export interface JobRuns {
 async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begun> {
   const { options, working } = runs;
   const { workspace, changed } = options;
-  const run = await workspace(startRun(scope.application, agent.openCode ? "opencode" : "codex"));
+  const harnessId = harnessOf(agent);
+  const run = await workspace(startRun(scope.application, harnessId));
   changed(scope.application);
   const made: Made = {};
   const turnOver = new AbortController();
@@ -253,13 +255,14 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
     // Questions 72 and 104).
     const onSite = await workspace(onEmployerSite(scope.application));
     const useOwnSetup =
-      !agent.openCode && !runsLocked(scope, onSite) && options.ownSetup?.() === true;
+      harnessId === "codex" && !runsLocked(scope, onSite) && options.ownSetup?.() === true;
     if (useOwnSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
     const work = await turnWork(runs, turnRun, made);
-    const confirmed = agent.openCode ? undefined : await providerStore(agent.providerFile).read();
+    const confirmed =
+      harnessId !== "codex" ? undefined : await providerStore(agent.providerFile).read();
     const harness = options.harness(confirmed, useOwnSetup, setupOf(agent));
     const fiber = Effect.runFork(work(harness));
     const { tools, owner, helpers } = made;

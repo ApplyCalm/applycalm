@@ -2,7 +2,7 @@
 // vendor's install script uses, or inside the vendor's desktop app. Every root is passed in.
 import { execFile } from "node:child_process";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
-import { delimiter, join, posix, win32 } from "node:path";
+import { delimiter, dirname, join, posix, win32 } from "node:path";
 import { promisify } from "node:util";
 import type { FoundIn } from "../shared/providers.ts";
 import { isMissing } from "./file-errors.ts";
@@ -76,6 +76,30 @@ export interface ToolSpec {
   readonly desktopApps: readonly string[];
   /** Paths of the tool a desktop app ships, which runs without opening the app's window. */
   readonly desktopClis: (roots: SearchRoots) => readonly string[];
+}
+
+export function piInstallation(
+  spec: ToolSpec,
+  roots: SearchRoots,
+  found = findTool(spec, roots, null),
+) {
+  if (!found) return undefined;
+  const path = roots.pathDirs.join(roots.platform === "win32" ? ";" : delimiter);
+  if (roots.platform !== "win32" || found.path.endsWith(".exe"))
+    return { program: found.path, path };
+  // npm's .cmd needs a shell. Give Node the package's CLI directly instead.
+  const bin = dirname(found.path);
+  const cli = join(
+    bin,
+    "node_modules",
+    "@earendil-works",
+    "pi-coding-agent",
+    "dist",
+    "bundle",
+    "cli.js",
+  );
+  const node = firstIn([bin, ...roots.pathDirs], ["node.exe"], roots);
+  return node && isRunnable(cli, roots.platform) ? { program: node.path, cli, path } : undefined;
 }
 
 export interface Found {
@@ -155,9 +179,13 @@ export type VersionRead =
 export async function readToolVersion(
   path: string,
   env: Readonly<Record<string, string>>,
+  cli?: string,
 ): Promise<VersionRead> {
   try {
-    const { stdout } = await runFile(path, ["--version"], { env, timeout: VERSION_TIMEOUT_MS });
+    const { stdout } = await runFile(path, cli ? [cli, "--version"] : ["--version"], {
+      env,
+      timeout: VERSION_TIMEOUT_MS,
+    });
     return { kind: "ok", version: parseToolVersion(stdout) };
   } catch (error) {
     return { kind: isMissing(error) ? "missing" : "error" };

@@ -79,7 +79,8 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
   const codexEffort = trimmedOptional(change.codexEffort, current.codexEffort);
   const codexServiceTier = trimmedOptional(change.codexServiceTier, current.codexServiceTier);
-  const openCode = change.openCode ?? current.openCode;
+  const openCode = change.piModel ? undefined : (change.openCode ?? current.openCode);
+  const piModel = change.openCode ? undefined : (change.piModel ?? current.piModel);
   const ownSetup = change.ownSetup ?? current.ownSetup;
   const browserLook = change.browserLook ?? current.browserLook;
   const { codexAccounts, codexAccount } = current;
@@ -89,6 +90,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(browserLook === undefined ? {} : { browserLook }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
+    ...(piModel === undefined ? {} : { piModel }),
     ...(openCode === undefined ? {} : { openCode }),
     ...(ownSetup === undefined ? {} : { ownSetup }),
     ...(codexPath === undefined ? {} : { codexPath }),
@@ -116,6 +118,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
     // Switching back must not revive a question from the previous visit to that account.
     if (
       next.codexAccount !== settings.codexAccount ||
+      next.piModel !== settings.piModel ||
       next.openCode?.model !== settings.openCode?.model
     )
       revision += 1;

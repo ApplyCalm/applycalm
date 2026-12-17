@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 73 on opencode-provider, PR 278. Check CI and wait for owner review and manual merge. Verify on main after merge. Main has 169 of 189 Phase 1 features.
+Next 73 on pi-provider from main 416293ab. Pi 1.10.0 passed the offline RPC trial with a synthetic CV, the real loopback tool and Stop. The owner chose only the selected provider’s environment key. Settings, job links and imports passed in English and Arabic. The packaged extension passed with Pi and 88 desktop tests passed. Review found other providers could receive keys at version check. Fixed checks and installs, text-only models, shutdown, Windows npm discovery and status messages. Finish council and verify the final build. Claude Code needs Anthropic's answer. Phase 1 has 169 of 190 mapped rows built, five partial and 16 missing.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -270,18 +270,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Run Pi with its own RPC client and only the selected provider’s environment key. Require job links. Tested Pi 1.10.0 offline with a synthetic CV, job, missing tool server and Stop.
+
+- 2026-12-18 Verified PR 278 on main 416293ab. OpenCode 2.6.1 passed the offline CV, Stop, deletion and search probe. 80 of 81 desktop tests passed. The job search restart test hit the 10 s shutdown timeout in Next 117. All nine separate quit and turn stop tests passed.
 - 2026-12-18 Expire pending CV consent on account change, even after switching back. Keep the files. All 25 desktop tests passed in five suites.
 - 2026-12-18 Check the recipient before and after stopping a job. Show who receives a search retry. Keep summary instructions and check saved models.
 - 2026-12-17 Refresh OpenCode models on return from sign-in, keep each application’s pick and the chosen CV, restore retries and warn about session storage and deletion failures.
-
-- 2026-12-17 Keep provider confirmations and helpers with the chosen account, preserve replies and model picks, and stop stalled ACP sessions. The owner approved Zod 4.6.7 for the ACP SDK only.
-- 2026-12-17 Add OpenCode over ACP with isolated search, direct API model selection and a read-only free catalog. Keep free runs off pending confirmation of hosted terms.
-
-- 2026-12-17 Ask agents to suggest a fresh thread when the conversation gets long or noisy and carry the work over when the owner agrees.
-- 2026-12-17 Verify PR 277 on main e97a023d. All 157 focused tests passed. Status was visible after two quick Escapes in English and Arabic.
-- 2026-12-17 Verify PR 276 on main 583ce6f4 with 167 tests. Close the person menu and the narrow sidebar with two quick Escapes so Status takes clicks in English and Arabic.
-- 2026-12-17 Require screenshots in pull request descriptions. Show the Activity fixes before and after in English and Arabic. Move providers up after the sidebar fix.
-- 2026-12-17 Verify PR 275 on main. Keep the label of an earlier step visible above a tall draft and leave room for the next question heading after a saved answer.
-- 2026-12-17 Check 90 Phase 1 rows on main. Keep Scroll to end clear of focused search results. Test smooth scrolling and reopening live work.
-- 2026-12-17 Keep long questions inside their cards after answering. Check both languages.
-- 2026-12-17 Keep digits and punctuation on the page’s side. Name each fold button by its question and keep visible Find matches folded.

@@ -10,6 +10,16 @@ const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, servi
  * Settings lists, or none.
  */
 export async function pickAgent(services: JobServices, { application, ...change }: AgentPick) {
+  if (change.pi) {
+    const piModel = services.settings().piModel;
+    if (!piModel || piModel !== change.model || change.openCode)
+      throw new Error("Choose the Pi model in Settings first.");
+    await services.workspace(
+      changeAgent(Number(application), { ...OWN_CODEX, piModel }, () => OWN_CODEX),
+    );
+    services.changed(Number(application));
+    return;
+  }
   if (change.openCode) {
     const choice = services.settings().openCode;
     if (choice?.source !== "direct" || choice.model !== change.model)
@@ -26,7 +36,7 @@ export async function pickAgent(services: JobServices, { application, ...change 
       throw new Error(`Codex account ${account} is not in the settings.`);
   const shown = (stored: AgentChoice | undefined): AgentChoice => {
     const agent = services.agentOf(stored);
-    if (agent.openCode) {
+    if (agent.piModel || agent.openCode) {
       if (account === undefined) throw new Error("Choose a Codex account first.");
       return OWN_CODEX;
     }

@@ -11,6 +11,15 @@ import { stoppedFor, turnEnd } from "../../src/main/job-turn-end.ts";
 // Made-up data only (AGENTS.md, rule 8).
 const ended = (turn: Effect.Effect<string, unknown>) => Effect.runPromiseExit(turn);
 
+void test("a text-only Pi model offers the picture recovery action", async () => {
+  const { PiFailure } = await import("@applycalm/harness-bridge/pi/harness");
+  const exit = await ended(Effect.fail(new PiFailure({ step: "pictures" })));
+  assert.deepEqual(turnEnd(exit), {
+    state: "failed",
+    note: { kind: "ended", reason: "picturesUnsupported" },
+  });
+});
+
 void test("a saved TinyFish key has a separate explanation from a missing API key", async () => {
   const { AcpFailure } = await import("@applycalm/harness-bridge/opencode/harness");
   const exit = await ended(Effect.fail(new AcpFailure({ step: "tinyfish" })));

@@ -76,6 +76,8 @@ export interface ProvidersSectionProps {
   /** The Codex in the person's own home. */
   readonly codex: CodexView;
   readonly accounts: AccountsView;
+  readonly piModel?: string | undefined;
+  readonly onPi?: (model: string) => void;
   readonly openCode?: OpenCodeChoice | undefined;
   readonly onOpenCode?: (choice: OpenCodeChoice) => void;
   readonly savedPath: string;
@@ -193,11 +195,14 @@ function codexPageProps(
     notice: props.notices[key],
     place: {
       account,
-      anyAccount: accounts.list.length > 0 || props.openCode !== undefined,
-      inUse: !props.openCode && (inUse?.id ?? null) === ref,
-      inUseName: props.openCode
-        ? t("settings.providers.names.opencode")
-        : (inUse?.name ?? t("settings.providers.ownCodex")),
+      anyAccount:
+        accounts.list.length > 0 || props.piModel !== undefined || props.openCode !== undefined,
+      inUse: !props.piModel && !props.openCode && (inUse?.id ?? null) === ref,
+      inUseName: props.piModel
+        ? t("settings.providers.names.pi")
+        : props.openCode
+          ? t("settings.providers.names.opencode")
+          : (inUse?.name ?? t("settings.providers.ownCodex")),
     },
     actions: {
       ...actions,
@@ -294,6 +299,8 @@ export function ProvidersSection(props: ProvidersSectionProps) {
           <CodexDetail {...codexPageProps(props, account, t, onStartAdd)} headingRef={headingRef} />
         ) : (
           <ProviderDetail
+            piModel={props.piModel}
+            onPi={props.onPi}
             openCode={props.openCode}
             onOpenCode={props.onOpenCode}
             provider={overviewOf(read, props.selected)}

@@ -47,7 +47,7 @@ export interface HelperRunnerOptions {
   readonly workspace: Workspace;
   readonly folder: string;
   readonly runs: string;
-  readonly harnessId: "codex" | "opencode";
+  readonly harnessId: "codex" | "opencode" | "pi";
   readonly harness: (confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
   readonly providers: ProviderStore | undefined;
   readonly application: number;

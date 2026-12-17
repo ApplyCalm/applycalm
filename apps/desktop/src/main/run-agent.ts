@@ -8,6 +8,7 @@ import type { PickedCodex } from "./import-harness.ts";
 
 /** What one turn runs with, read once as it starts, so a pick made during it waits for the next. */
 export interface RunAgent {
+  readonly piModel?: string;
   readonly openCode?: OpenCodeChoice;
   /** The account, or null for the person's own Codex. */
   readonly account: string | null;
@@ -51,14 +52,16 @@ export function runAgent(
       : picked.openCodeModel === undefined
         ? undefined
         : { source: "direct" as const, model: picked.openCodeModel };
-  if (openCode) {
+  const piModel = picked === undefined ? settings.piModel : picked.piModel;
+  if (piModel || openCode) {
     return {
-      openCode,
+      ...(piModel ? { piModel } : {}),
+      ...(openCode ? { openCode } : {}),
       account: null,
       name: null,
       home: undefined,
       providerFile: accountUse(data, settings, null).providerFile,
-      model: openCode.model,
+      model: piModel ?? openCode?.model ?? null,
       effort: null,
       serviceTier: null,
     } satisfies RunAgent;
@@ -79,19 +82,28 @@ export function runAgent(
   return agent;
 }
 
-/** The run's record of the agent it started, which the feed compares with the run before. */
-export const agentUsed = (agent: RunAgent) => ({
-  kind: "agentUsed" as const,
+export const harnessOf = (agent: RunAgent) =>
+  agent.piModel ? "pi" : agent.openCode ? "opencode" : "codex";
+
+export const shownAgent = (agent: RunAgent) => ({
   account: agent.account,
-  ...(agent.openCode ? { openCode: true as const } : {}),
-  accountName: agent.name,
   model: agent.model,
   effort: agent.effort,
   serviceTier: agent.serviceTier,
+  ...(agent.piModel ? { pi: true as const } : {}),
+  ...(agent.openCode ? { openCode: true as const } : {}),
+});
+
+/** The run's record of the agent it started, which the feed compares with the run before. */
+export const agentUsed = (agent: RunAgent) => ({
+  kind: "agentUsed" as const,
+  ...shownAgent(agent),
+  accountName: agent.name,
 });
 
 /** What the harness takes from the agent: its home, undefined for the person's own, and traits. */
 export function setupOf(agent: RunAgent): PickedCodex {
+  if (agent.piModel) return { piModel: agent.piModel };
   if (agent.openCode) return { openCode: agent.openCode };
   return {
     home: agent.home,
@@ -123,6 +135,7 @@ export type Recipient = string | { readonly searchModel: string | null };
 
 export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | undefined) {
   if (recipient === undefined) return true;
+  if (agent.piModel) return false;
   if (typeof recipient === "string") return !agent.openCode && agent.providerFile === recipient;
   return (agent.openCode?.model ?? null) === recipient.searchModel;
 }

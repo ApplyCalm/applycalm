@@ -88,8 +88,9 @@ export function ImportScreen({
   const [rows, setRows] = useState<readonly CvFileRow[]>([]);
   const [phase, setPhase] = useState<Phase>({ kind: "files" });
   const { codexAccount, openCode } = state.settings;
+  const direct = state.settings.piModel ?? openCode?.model;
   if (phase.kind === "shown") {
-    const view = forProvider(phase.view, openCode?.model, phase.account, codexAccount);
+    const view = forProvider(phase.view, direct, phase.account, codexAccount);
     if (view !== phase.view) setPhase({ ...phase, view });
   }
   const open = useVisit(setPhase);

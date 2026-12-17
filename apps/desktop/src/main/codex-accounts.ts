@@ -220,7 +220,7 @@ export function renameAccount(settings: Settings, id: string, name: string): Set
 
 /** The settings with runs on `id`, or on the person's own Codex when `id` is null. */
 export function chooseAccount(settings: Settings, id: string | null): Settings {
-  const { codexAccount: _left, openCode: _previous, ...rest } = settings;
+  const { codexAccount: _left, openCode: _previous, piModel: _pi, ...rest } = settings;
   if (id === null) return rest;
   accountIn(settings, id);
   return { ...rest, codexAccount: id };

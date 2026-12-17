@@ -163,6 +163,14 @@
       "homeRow": "Folder",
       "homeMade": "ApplyCalm made this account's folder and keeps its sign-in there.",
       "homeNamed": "This account uses the Codex folder you picked:",
+      "pi": {
+        "available": "Pi uses a provider’s API key for CV imports and applications.",
+        "signIn": "Quit ApplyCalm and start it from a terminal with OPENAI_API_KEY, ANTHROPIC_API_KEY or MISTRAL_API_KEY set. ApplyCalm doesn’t use saved Pi accounts.",
+        "failed": "Pi couldn’t list models. Check your Pi installation and try again.",
+        "link": "Pi can’t search the web. Paste a job link in a new application or choose an AI that supports search.",
+        "use": "Pi sends CV text and application details to the selected provider. API charges may apply. Your account may have access to only some models in Pi’s catalog.",
+        "active": "Pi will use this model for CV imports and applications. API charges may apply."
+      },
       "openCode": {
         "source": "Model source",
         "choose": "Choose a source",
@@ -693,9 +701,11 @@
     "named": "Or write the company and the role",
     "browse": "Or open the job's page in the browser and press “Save this job”",
     "next": "The agent then looks for the employer's own application page, and shows you its address before it types anything",
+    "askLink": "Paste a job link",
     "ask": "Paste a job link, or name a company and role"
   },
   "training": {
+    "pi": "Pi sends this job and your application details to {{model}}. API charges may apply.",
     "openCode": "OpenCode sends this job and later your application details to {{model}}. Your provider may charge for each request.",
     "note": "On a personal ChatGPT plan (Free, Plus or Pro), OpenAI may train its models on what Codex sends, unless you turn that off.",
     "link": "ChatGPT data controls",
@@ -838,11 +848,14 @@
     "save": "Save to My profile",
     "find": "Find entries",
     "addFiles": "Add files",
+    "piTitle": "Pi couldn’t finish",
+    "piNote": "Find entries sends the text of these files to {{model}} through Pi. API charges may apply. Review the entries before saving.",
     "openCodeNote": "Find entries sends the text of these files to {{model}} through OpenCode. Your provider may charge for the request. Review the entries before saving.",
     "readyNote": "Find entries sends the text of these files to Codex, which runs on your own Codex account. Nothing is saved until you press Save.",
     "openCodeTitle": "OpenCode couldn’t finish",
     "refusedTitle": "Codex did not run",
     "refused": {
+      "piFailed": "Check your Pi installation, API key and model in Settings. No other model was used.",
       "openCodeFailed": "Check your OpenCode installation, API key and model in Settings. No other model was used.",
       "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex, then press Find entries again.",
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Find entries again.",
@@ -907,6 +920,7 @@
   },
   "run": {
     "ended": {
+      "piFailed": "Check your Pi installation, API key and model in Settings. No other model was used.",
       "openCodeFailed": "Check your OpenCode installation, API key and model in Settings. No other model was used.",
       "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex, then press Try again.",
       "codexVersion": "An older version check stopped this run. Press Try again to continue.",

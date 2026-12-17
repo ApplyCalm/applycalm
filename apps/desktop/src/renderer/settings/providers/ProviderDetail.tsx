@@ -7,6 +7,7 @@ import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts"
 import { StatusLine, Version } from "./ProvidersPanel.tsx";
 import { type CheckPhase, providerStatus } from "./provider-status.ts";
 import { foundInWords, type ProviderStatus, providerName } from "./provider-words.ts";
+import { PiRows, type PiProps } from "./PiRows.tsx";
 import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
@@ -147,9 +148,11 @@ export function RunsRow({ id }: { readonly id: ProviderId }) {
 /** What the status row says about a provider ApplyCalm only finds. */
 export function foundWords(t: TFunction, provider: ProviderOverview) {
   if (provider.state === "found")
-    return provider.id === "opencode"
-      ? t("settings.providers.openCode.available")
-      : t("settings.providers.state.found");
+    return provider.id === "pi"
+      ? t("settings.providers.pi.available")
+      : provider.id === "opencode"
+        ? t("settings.providers.openCode.available")
+        : t("settings.providers.state.found");
   if (provider.state === "error") return t("settings.providers.state.error");
   return provider.desktopApp
     ? t("settings.providers.state.missingDesktop")
@@ -193,7 +196,7 @@ export function InstallButtons(props: InstallButtonsProps) {
   );
 }
 
-interface ProviderDetailProps extends OpenCodeProps {
+interface ProviderDetailProps extends OpenCodeProps, PiProps {
   readonly provider: ProviderOverview;
   readonly phase: CheckPhase;
   readonly installing: boolean;
@@ -203,25 +206,26 @@ interface ProviderDetailProps extends OpenCodeProps {
   readonly onGuide: () => void;
 }
 
-/** A provider ApplyCalm finds and installs, and does not run applications with yet. */
+function statusWords(t: TFunction, { provider, phase, piModel, openCode }: ProviderDetailProps) {
+  const model =
+    provider.id === "pi" ? piModel : provider.id === "opencode" ? openCode?.model : undefined;
+  if (model && provider.state === "found")
+    return t("settings.providers.openCode.current", { model });
+  return phase === "checking"
+    ? t("settings.providers.checking")
+    : phase === "failed"
+      ? t("settings.providers.checkFailed")
+      : foundWords(t, provider);
+}
+
+/** The selected provider’s status, installation and model settings. */
 export function ProviderDetail(props: ProviderDetailProps) {
   const { provider, phase, notice } = props;
   const { t } = useTranslation();
   const name = providerName(t, provider.id);
-  const words =
-    phase === "checking"
-      ? t("settings.providers.checking")
-      : phase === "failed"
-        ? t("settings.providers.checkFailed")
-        : foundWords(t, provider);
-  const active = provider.id === "opencode" && props.openCode && provider.state === "found";
   const description = (
     <div className="flex flex-col gap-1">
-      <p className="wrap-anywhere">
-        {active
-          ? t("settings.providers.openCode.current", { model: props.openCode?.model })
-          : words}
-      </p>
+      <p className="wrap-anywhere">{statusWords(t, props)}</p>
       {notice === undefined ? null : <NoticeLine notice={notice} name={name} />}
     </div>
   );
@@ -253,7 +257,11 @@ export function ProviderDetail(props: ProviderDetailProps) {
           part="status"
         />
         <LocationRow provider={provider} />
-        {provider.id === "opencode" ? (
+        {provider.id === "pi" ? (
+          provider.state === "found" ? (
+            <PiRows key={props.piModel} piModel={props.piModel} onPi={props.onPi} />
+          ) : null
+        ) : provider.id === "opencode" ? (
           <OpenCodeRows
             available={provider.state === "found"}
             openCode={props.openCode}
