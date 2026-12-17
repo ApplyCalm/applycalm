@@ -24,7 +24,6 @@ const forms = await startFormServer();
 const link = forms.pageUrl("employer");
 const form = forms.pageUrl("greenhouse");
 const turns = [IMPORT_TURN, { calls: firstTurnCalls(form) }, FIT_TURN];
-const say = messagesOf("en");
 const blocks = {
   name: "blocks.heic",
   type: "image/heic",
@@ -44,21 +43,19 @@ after(async () => {
   await Promise.all([forms.close(), server.close()]);
 }, LIMIT);
 
-async function open(name: string) {
+async function open(name: string, language: "en" | "ar") {
   const address = server.resolvedUrls?.local[0];
   assert.ok(address);
   const data = freshFolder(name);
   const dev = freshFolder(`${name} Dev`);
   writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
-  writeFileSync(
-    join(dev, "settings.json"),
-    JSON.stringify({ language: "en", appearance: "light" }),
-  );
+  writeFileSync(join(dev, "settings.json"), JSON.stringify({ language, appearance: "light" }));
   return startDevApp(data, new URL(address).origin);
 }
 
 void test("the development app loads its HEIC worker from Vite", LIMIT, async () => {
-  const app = await open("photo-worker");
+  const app = await open("photo-worker", "en");
+  const say = messagesOf("en");
   try {
     const { page } = app;
     await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
@@ -72,27 +69,46 @@ void test("the development app loads its HEIC worker from Vite", LIMIT, async ()
   }
 });
 
-void test("a worker that fails to start cannot block later attachments", LIMIT, async () => {
-  const app = await open("photo-worker-failure");
-  try {
-    const { page } = app;
-    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
-    await importCvs(page);
-    await toFitCard(page, say, { link, form });
-    await page.context().route(/worker_file/u, (route) => route.abort(), { times: 1 });
-    await pick(page, [blocks]);
-    await refusal(page, say("composer.refused.kind", { name: blocks.name }));
-    await pick(page, [
-      { ...blocks, name: "new.heif" },
-      png("after.png", await drawnPng(page, "Next")),
-    ]);
-    await holds(page, say, 2);
-    assert.deepEqual(await held(page, say), ["new.jpg", "after.png"]);
-    await page.getByRole("textbox", { name: say("composer.label") }).fill("Check these pictures.");
-    assert.equal(await page.getByRole("button", { name: say("composer.send") }).isEnabled(), true);
-  } finally {
-    await app.close();
-  }
-});
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a worker that fails to start cannot block later attachments`,
+    LIMIT,
+    async () => {
+      const app = await open(`photo-worker-failure-${language}`, language);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        await page.context().route(/worker_file/u, (route) => route.abort(), { times: 1 });
+        await pick(page, [blocks]);
+        const message = page.locator("[data-part=attach-refused]").filter({ hasText: blocks.name });
+        await shown(message, { timeout: STEP_MS });
+        assert.notEqual(
+          await message.textContent(),
+          say("composer.refused.kind", { name: blocks.name }),
+        );
+        await refusal(page, say("composer.refused.conversion", { name: blocks.name }));
+        await page.screenshot({ path: join(desktop, "dist", `photo-failure-${language}.png`) });
+        await pick(page, [
+          { ...blocks, name: "new.heif" },
+          png("after.png", await drawnPng(page, "Next")),
+        ]);
+        await holds(page, say, 2);
+        assert.deepEqual(await held(page, say), ["new.jpg", "after.png"]);
+        await page
+          .getByRole("textbox", { name: say("composer.label") })
+          .fill("Check these pictures.");
+        assert.equal(
+          await page.getByRole("button", { name: say("composer.send") }).isEnabled(),
+          true,
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

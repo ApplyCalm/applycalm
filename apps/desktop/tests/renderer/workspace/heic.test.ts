@@ -20,6 +20,21 @@ void test("the decoder only sees complete metadata with bounded image dimensions
   assert.equal(heicProfile(broken), undefined);
 });
 
+void test("AVIF and unrelated containers cannot pass as HEIF", () => {
+  assert.equal(
+    heicProfile(readFileSync(join(import.meta.dirname, "../../fixtures/blocks.avif"))),
+    undefined,
+  );
+  const container = Buffer.from(blocks);
+  container.write("free", 4);
+  assert.equal(heicProfile(container), undefined);
+  const compatible = Buffer.from(blocks);
+  compatible.write("mif1", 8);
+  assert.equal(heicProfile(compatible), "srgb");
+  compatible.write("avis", 16);
+  assert.equal(heicProfile(compatible), undefined);
+});
+
 void test("the colour property distinguishes Display P3 from sRGB", () => {
   const wide = Buffer.from(blocks);
   wide.writeUInt16BE(12, wide.indexOf("nclx") + 4);

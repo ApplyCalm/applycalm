@@ -546,6 +546,7 @@
     "removePicture": "Remove {{name}}",
     "refused": {
       "kind": "Can’t read “{{name}}”. Choose a PDF, DOCX, PNG, JPEG, HEIC, HEIF, GIF or WebP file.",
+      "conversion": "Couldn’t prepare “{{name}}”. Try attaching it again or choose another photo.",
       "kindOf": "Choose a PDF, DOCX, PNG, JPEG, HEIC, HEIF, GIF or WebP file.",
       "noText": "“{{name}}” has no readable text. Remove it and choose a document with selectable text.",
       "unreadable": "Can’t open “{{name}}”. Remove it and choose an unlocked PDF or DOCX file.",

@@ -161,4 +161,38 @@ void test("an animated PNG keeps both frames even when wider than 2000 pixels", 
   }
 });
 
+void test(
+  "photo formats follow the bytes even when the names and file types disagree",
+  LIMIT,
+  async () => {
+    const app = await appWith("photos-brands", "en", turns);
+    try {
+      const { page } = app;
+      const say = messagesOf("en");
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const avif = readFileSync(join(import.meta.dirname, "../fixtures/blocks.avif"));
+      await pick(page, [
+        { name: "wrong.heic", type: "image/heic", bytes: [...avif] },
+        { name: "camera.jpg", type: "image/jpeg", bytes: blocks },
+        { name: "sequence.heif", type: "image/heif-sequence", bytes: blocks },
+        { name: "still.heic", type: "image/x-heic", bytes: blocks },
+        { name: "last.heic", type: "image/heic", bytes: blocks },
+      ]);
+      await checkBlocks(page, "last.jpg");
+      assert.deepEqual(await held(page, say), [
+        "camera.jpg",
+        "sequence.jpg",
+        "still.jpg",
+        "last.jpg",
+      ]);
+      await refusal(page, say("composer.refused.kind", { name: "wrong.heic" }));
+      await drop(page, { name: "unlabelled", type: "", bytes: blocks });
+      await checkBlocks(page, "unlabelled.jpg");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

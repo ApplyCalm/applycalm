@@ -1,6 +1,8 @@
 // What joins the pictures of a message not sent yet, and what comes back into the box when the
 // main process refuses the message (PROGRESS, Questions 68).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   PICTURE_BYTES_MAX,
@@ -79,6 +81,18 @@ void test("photo sources may shrink, but the converted files must fit both limit
       { reason: "size", picture: input.name },
     );
   }
+});
+
+void test("an unnamed type with a large HEIC header gets a chance to shrink", async () => {
+  const bytes = readFileSync(join(import.meta.dirname, "../../fixtures/blocks.heic"));
+  const input = new File([bytes, new Uint8Array(PICTURE_BYTES_MAX)], "photo");
+  const { joined, draft } = draftOf();
+  const why = await joinEach([input], draft, () => Promise.resolve(picture("photo.jpg")));
+  assert.equal(why, undefined);
+  assert.deepEqual(
+    joined.map((item) => item.name),
+    ["photo.jpg"],
+  );
 });
 
 void test("files that fit join the draft in the order given, and nothing is refused", () => {

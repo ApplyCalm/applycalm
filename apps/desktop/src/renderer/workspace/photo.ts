@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { PICTURE_BYTES_MAX, PICTURE_NAME_MAX, pictureKind } from "@applycalm/core/picture-kind";
 import { Schema } from "effect";
-import { heicProfile } from "./heic.ts";
+import { heicProfile, heifHeader } from "./heic.ts";
 
 const SOURCE_BYTES = 50 * 1024 * 1024;
 const EDGE = 2000;
@@ -10,21 +10,18 @@ interface Source {
   readonly type?: string;
 }
 
-function heic({ name, type }: Source) {
-  return (
-    /^image\/hei[cf]$/iu.test(type ?? "") ||
-    ((type === "" || type?.toLowerCase() === "application/octet-stream") &&
-      /\.hei[cf]$/iu.test(name))
-  );
-}
-
-export function canShrink(file: Source & { readonly size: number }) {
+export async function canShrink(file: Source & { readonly size: number }) {
   if (file.size > SOURCE_BYTES) return false;
-  if (heic(file) || /^image\/(?:jpe?g|png)$/iu.test(file.type ?? "")) return true;
-  return (
+  if (/^image\/(?:jpe?g|png|hei[cf])$/iu.test(file.type ?? "")) return true;
+  if (
     (file.type === "" || file.type?.toLowerCase() === "application/octet-stream") &&
-    /\.(?:jpe?g|png)$/iu.test(file.name)
-  );
+    /\.(?:jpe?g|png|hei[cf])$/iu.test(file.name)
+  )
+    return true;
+  if (!(file instanceof Blob)) return false;
+  const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+  const kind = pictureKind(head);
+  return kind === "png" || kind === "jpeg" || heifHeader(head);
 }
 
 function jpegName(name: string) {
@@ -109,7 +106,7 @@ async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
   const kind = pictureKind(bytes);
   const original = { name: file.name, bytes };
   if (kind === "png" && animated(bytes)) return original;
-  const converting = kind === null && heic(file);
+  const converting = kind === null;
   if (!converting && kind !== "jpeg" && kind !== "png") return original;
   const profile = converting ? heicProfile(bytes) : undefined;
   if (converting && profile === undefined) return undefined;
@@ -141,7 +138,12 @@ async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
 // A drop and a paste can overlap. Only one full-size bitmap should be alive at once.
 let ready = Promise.resolve();
 export function preparePhoto(file: Source, bytes: Uint8Array<ArrayBuffer>) {
-  const next = ready.then(() => fit(file, bytes)).catch(() => undefined);
+  const next = ready
+    .then(() => fit(file, bytes))
+    .catch(() => ({
+      reason: "conversion" as const,
+      picture: file.name,
+    }));
   ready = next.then(() => undefined);
   return next;
 }

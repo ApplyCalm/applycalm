@@ -546,6 +546,7 @@
     "removePicture": "إزالة {{name}}",
     "refused": {
       "kind": "تعذّرت قراءة «{{name}}». اختر ملفاً بصيغة PDF أو DOCX أو PNG أو JPEG أو HEIC أو HEIF أو GIF أو WebP.",
+      "conversion": "تعذّر تجهيز «{{name}}». حاول إرفاقها مجددًا أو اختر صورة أخرى.",
       "kindOf": "اختر ملفاً بصيغة PDF أو DOCX أو PNG أو JPEG أو HEIC أو HEIF أو GIF أو WebP.",
       "noText": "لا يوجد نص مقروء في «{{name}}». أزله واختر مستنداً يمكنك تحديد نصّه.",
       "unreadable": "تعذّر فتح «{{name}}». أزله واختر ملف PDF أو DOCX غير محمي بكلمة مرور.",

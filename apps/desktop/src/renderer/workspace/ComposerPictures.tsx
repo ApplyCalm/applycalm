@@ -99,6 +99,7 @@ function refusedWords(t: TFunction, language: Language, refused: Refused): strin
   const size = megabytes(PICTURE_BYTES_MAX / 1024 / 1024, language);
   const words: Record<Refused["reason"], string> = {
     kind: name === undefined ? t("composer.refused.kindOf") : t("composer.refused.kind", { name }),
+    conversion: t("composer.refused.conversion", { name }),
     size:
       name === undefined
         ? t("composer.refused.sizeOf", { size })

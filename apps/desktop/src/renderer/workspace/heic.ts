@@ -37,6 +37,26 @@ function code(name: string) {
   );
 }
 
+const photoBrands = new Set(
+  ["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"].map(code),
+);
+
+// AVIF files can also list the generic HEIF brand mif1. Check all the brands
+// in the file type box before asking Chromium to decode the image.
+export function heifHeader(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const type = find(view, { start: 0, end: view.byteLength }, "ftyp", 1);
+  if (!type || type.end - type.start < 8 || (type.end - type.start) % 4 !== 0) return false;
+  let photo = false;
+  for (let at = type.start; at < type.end; at += 4) {
+    if (at === type.start + 4) continue;
+    const brand = view.getUint32(at);
+    if (brand === code("avif") || brand === code("avis")) return false;
+    if (photoBrands.has(brand)) photo = true;
+  }
+  return photo;
+}
+
 function primaryId(view: DataView, region: Box) {
   const item = find(view, region, "pitm");
   if (!item || item.start + 6 > item.end) return undefined;
@@ -120,6 +140,7 @@ function wide(view: DataView, { start, end }: Box) {
 }
 
 export function heicProfile(bytes: Uint8Array): PredefinedColorSpace | undefined {
+  if (!heifHeader(bytes)) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const meta = find(view, { start: 0, end: view.byteLength }, "meta", 64);
   if (!meta || meta.end - meta.start > METADATA) return undefined;

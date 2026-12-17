@@ -33,6 +33,9 @@ interface DraftDocument {
 }
 
 export type DraftAttachment = DraftPicture | DraftDocument;
+export type DraftRefusal =
+  | PictureRefusal
+  | { readonly reason: "conversion"; readonly picture: string };
 type ReadFile = Pick<ReadPicture, "name" | "bytes">;
 
 /** What is known of a file before it is read. */
@@ -87,8 +90,8 @@ interface Joining<P> {
 async function joined<F extends Unread, P extends ReadFile>(
   file: F,
   draft: Joining<P>,
-  read: (file: F) => Promise<P | PictureRefusal>,
-): Promise<PictureRefusal | undefined> {
+  read: (file: F) => Promise<P | DraftRefusal>,
+): Promise<DraftRefusal | undefined> {
   const picture = await read(file);
   if ("reason" in picture) return picture;
   // Another picture may have joined while this one was read.
@@ -106,12 +109,14 @@ async function joined<F extends Unread, P extends ReadFile>(
 export async function joinEach<F extends Unread, P extends ReadFile>(
   files: readonly F[],
   draft: Joining<P>,
-  read: (file: F) => Promise<P | PictureRefusal>,
-): Promise<PictureRefusal | undefined> {
-  let refused: PictureRefusal | undefined;
+  read: (file: F) => Promise<P | DraftRefusal>,
+): Promise<DraftRefusal | undefined> {
+  let refused: DraftRefusal | undefined;
   for (const file of files) {
-    const source = canShrink(file) ? { name: file.name, size: 0 } : file;
-    const unread = fitting(draft.held(), [source]).refused;
+    let unread = fitting(draft.held(), [file]).refused;
+    if ((unread?.reason === "size" || unread?.reason === "total") && (await canShrink(file))) {
+      unread = fitting(draft.held(), [{ name: file.name, size: 0 }]).refused;
+    }
     // One read at a time: each file is fitted to the pictures read before it.
     const why = unread ?? (await joined(file, draft, read));
     refused ??= why;
