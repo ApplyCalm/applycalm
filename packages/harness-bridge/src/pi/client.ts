@@ -92,11 +92,14 @@ function launch(command: Command) {
   child.stdin.on("error", () => child.stdout.destroy());
   // A launcher can exit while a descendant still holds its pipes.
   const exited = new Promise<void>((done) => {
-    child.once("exit", () => done());
+    child.once("exit", () => {
+      child.stdout.destroy();
+      done();
+    });
     child.once("error", () => done());
   });
   const events = frames(child);
-  const stopped = Promise.withResolvers<void>();
+  const readDone = Promise.withResolvers<void>();
   let active = false;
   async function request(type: string) {
     send(child, { id: type, type });
@@ -117,15 +120,15 @@ function launch(command: Command) {
     },
     settled() {
       active = false;
-      stopped.resolve();
     },
+    readDone: readDone.resolve,
     async close() {
       const deadline = setTimeout(() => child.kill("SIGKILL"), 2000);
       try {
         if (active) {
           send(child, { type: "clear_queue", id: "clear" });
           send(child, { type: "abort", id: "stop" });
-          await Promise.race([stopped.promise, exited]);
+          await Promise.race([readDone.promise, exited]);
         }
         child.stdin.end();
         await exited;
@@ -139,7 +142,7 @@ function launch(command: Command) {
 }
 
 type Rpc = ReturnType<typeof launch>;
-const call = <A>(step: string, action: () => Promise<A>) =>
+const call = <A>(step: string, action: (signal: AbortSignal) => Promise<A>) =>
   Effect.tryPromise({
     try: action,
     catch: (e) => (e instanceof PiFailure ? e : new PiFailure({ step })),
@@ -159,14 +162,16 @@ export const piModels = (command: Command) =>
     call("models", async () => catalog(await rpc.request("get_available_models")).models),
   );
 
-async function settled(rpc: Rpc, turn: HarnessTurn) {
+async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal) {
   let reason: string | undefined;
   let acknowledged = false;
   for await (const event of rpc.events) {
     if (event.type === "response") {
       if (event.id === "clear" || event.id === "stop") continue;
-      if (event.id !== "prompt" || event.command !== "prompt" || !event.success)
+      if (event.id !== "prompt" || event.command !== "prompt" || !event.success) {
+        rpc.settled();
         throw new PiFailure({ step: "prompt" });
+      }
       started(event.data);
       acknowledged = true;
     }
@@ -179,11 +184,18 @@ async function settled(rpc: Rpc, turn: HarnessTurn) {
     if (role(event.message).role !== "assistant") continue;
     const reply = message(event.message);
     reason = reply.stopReason;
+    if (signal.aborted || (reason !== "stop" && reason !== "toolUse")) continue;
     const words = reply.content
       .filter((item) => item.type === "text")
       .map((item) => item.text)
       .join("");
-    if (words.trim()) await turn.said?.(words);
+    if (!words.trim()) continue;
+    try {
+      await turn.said?.(words);
+    } catch (error) {
+      // Storage errors belong to the workspace, outside the Pi protocol.
+      return { error };
+    }
   }
   throw new PiFailure({ step: "closed" });
 }
@@ -207,9 +219,10 @@ export const runPi = (command: Command, turn: HarnessTurn, selected: PiModel) =>
         mimeType: "image/" + p.kind,
       }));
       yield* call("extension", () => unlink(command.ready));
-      return yield* call("reply", () => {
+      const result = yield* call("reply", (signal) => {
         rpc.start({ message: "ApplyCalm task:\n" + turn.task, images });
-        return settled(rpc, turn);
+        return settled(rpc, turn, signal).finally(rpc.readDone);
       });
+      return typeof result === "string" ? result : yield* Effect.die(result.error);
     }),
   );

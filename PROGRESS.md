@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 73 on pi-provider from main 416293ab. Pi 1.10.0 passed the offline RPC trial with a synthetic CV, the real loopback tool and Stop. The owner chose only the selected provider’s environment key. Settings, job links and imports passed in English and Arabic. The packaged extension passed with Pi and 88 desktop tests passed. Review found other providers could receive keys at version check. Fixed checks and installs, text-only models, shutdown, Windows npm discovery and status messages. Finish council and verify the final build. Claude Code needs Anthropic's answer. Phase 1 has 169 of 190 mapped rows built, five partial and 16 missing.
+Next 73 on pi-provider from main 416293ab. PR 279 adds Pi for job links and CV import. The owner reserved the three direct provider keys for Pi. Review fixes passed 147 focused tests and the Pi 1.10.0 offline trial. Desktop tests passed 98 of 99 on the revised build (Next 117) and 104 of 105 on the earlier key change (Next 163). Finish council and CI before the owner’s manual merge. Claude Code needs Anthropic’s answer. Main has 169 of 190 Phase 1 rows built, five partial and 16 missing.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -269,6 +269,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-18 Reserve direct API environment keys for Pi. Stop on a Pi crash, keep partial replies out of the feed and report workspace errors. Keep the model picker open on activation and show the link notice once.
 
 - 2026-12-18 Run Pi with its own RPC client and only the selected provider’s environment key. Require job links. Tested Pi 1.10.0 offline with a synthetic CV, job, missing tool server and Stop.
 

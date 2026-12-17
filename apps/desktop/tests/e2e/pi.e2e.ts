@@ -44,9 +44,14 @@ for (const language of ["en", "ar"] as const) {
       await options.first().click();
       await shown(detail.getByText("openai/sample", { exact: true }));
       await page.screenshot({ path: join(shots, language + "-settings.png") });
+      const original = await picker.elementHandle();
       await detail.locator("[data-part=pi-use] button").click();
       await shown(detail.getByText(say("settings.providers.pi.active")));
       assert.equal(await detail.getByText(say("settings.providers.pi.available")).count(), 0);
+      assert.ok(
+        await original.evaluate((element) => element.isConnected),
+        "Activating Pi replaced the loaded model picker",
+      );
       const saved = readFileSync(join(folder, "settings.json"), "utf8");
       assert.match(saved, /openai\/sample/);
       assert.ok(!saved.includes("synthetic"));
@@ -127,5 +132,25 @@ for (const language of ["en", "ar"] as const) {
       }
     });
   }
+}
+for (const language of ["en", "ar"] as const) {
+  void test(`Pi explains a pending search only once in ${language}`, LIMIT, async () => {
+    const folder = freshFolder("pi-link-" + language);
+    const app = await startApp(folder, { language, appearance: "light", piModel: "openai/sample" });
+    const say = messagesOf(language);
+    const { page } = app;
+    try {
+      const result = await page.evaluate(() => window.applycalm.startJob("Sample Shop support"));
+      assert.ok(result.kind === "started");
+      await page.goto("applycalm://app/index.html#workspace/" + result.application);
+      await shown(page.locator("[data-part=agent-picker]").filter({ hasText: "openai/sample" }));
+      const notice = page.getByText(say("settings.providers.pi.link"));
+      await shown(notice.first());
+      await page.screenshot({ path: join(shots, language + "-limit.png") });
+      assert.equal(await notice.count(), 1);
+    } finally {
+      await app.close();
+    }
+  });
 }
 void test("the app stayed in the background", neverInFront);

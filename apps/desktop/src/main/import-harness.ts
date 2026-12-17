@@ -13,7 +13,7 @@ import {
   fakeHarness,
   type FakeReply,
 } from "@applycalm/harness-bridge/fake-harness";
-import { piHarness, type PiSetup } from "@applycalm/harness-bridge/pi/harness";
+import { piHarness, type PiSetup, withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
 import { openCodeHarness } from "@applycalm/harness-bridge/opencode/harness";
 import type { Installation } from "@applycalm/harness-bridge/opencode/probe";
 import type { Harness } from "@applycalm/harness-bridge/harness";
@@ -121,13 +121,14 @@ export async function fileOrQuit(file: string, quitting: AbortSignal | undefined
   while (held()) await setTimeout(CUE_LOOK_MS);
 }
 
-/** The app's environment as Codex takes it: every variable that is set. */
+/** The owner reserved the three direct provider keys for Pi, including during sign-in checks. */
 export function codexEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])),
+  const defined = Object.entries(env).flatMap(([name, value]) =>
+    value === undefined ? [] : [[name, value]],
   );
+  return withoutPiKeys(Object.fromEntries(defined));
 }
 
 /**
@@ -196,7 +197,7 @@ export interface HarnessCallbacks {
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
   /** Aborts as the app quits, which ends a stop the fake holds. */
   readonly quitting?: AbortSignal | undefined;
-  readonly pi?: () => PiSetup | undefined;
+  readonly pi?: () => { setup: PiSetup | undefined; keys: Readonly<Record<string, string>> };
   readonly openCode?: () => Installation | undefined;
   readonly deletionFailed?: () => void;
   /** Reads Settings' Codex choice for each run. */
@@ -288,7 +289,8 @@ export function importHarness(
   };
   return (confirmed, ownSetup = false, picked) => {
     if (picked?.piModel) {
-      const pi = piHarness(callbacks.pi?.(), env, picked.piModel);
+      const access = callbacks.pi?.();
+      const pi = piHarness(access?.setup, access?.keys ?? {}, picked.piModel);
       if (!turns) return pi;
       const fake = nextFake(turns);
       return { runTurn: fake.runTurn, runSearch: pi.runSearch };
