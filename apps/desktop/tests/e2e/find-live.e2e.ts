@@ -15,7 +15,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { counted, fieldOf, findFacts, openFind } from "./find-steps.ts";
-import { endings, firstTurnCalls, send } from "./job-steps.ts";
+import { endings, firstTurnCalls, send, stopNote } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -79,7 +79,7 @@ for (const language of ["en", "ar"] as const)
           .getByRole("button", { name: say("composer.stop"), exact: true })
           .click({ timeout: STEP_MS });
         const note = say("run.ended.byPerson");
-        await shown(page.getByText(note, { exact: true }), { timeout: STEP_MS });
+        await shown(stopNote(page, say), { timeout: STEP_MS });
         assert.deepEqual(await endings(page), ["failed: codexError", "ended: byPerson"]);
         await openFind(page, say);
         await fieldOf(page, say).fill(note);

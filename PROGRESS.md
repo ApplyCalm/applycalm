@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 252. Find now matches one Stop note in both languages. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
+PR 252. Stop tests passed. Next 204 recurred. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130 and 121 (64).
 
 ## Next
 
@@ -215,7 +215,7 @@ PR 252. Find now matches one Stop note in both languages. Finish the 96 Phase 1 
 201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28; CodeRabbit on PR 196).
 202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (rule 28; CodeRabbit on PR 196).
 203. Test the guard's judge of IANA's registries apart from this computer's interfaces, so the public-address tests pass on a computer with an interface on a public network (rule 28; CodeRabbit on PR 197).
-204. Find why a page under a Dark look once heard light before dark, in a full e2e run at a load near 70 (`job-run`, Electron 45.6.1).
+204. A Dark page heard light before dark in a full run at load 70 and again on 2026-12-17 before Stop (`job-run`, Electron 45.6.1). See 163.
 205. Check that the versions in `docs/decisions/0001-stack.md` match `bun.lock` (CodeRabbit on PR 176).
 206. Give Settings T3 Code's search, restore of the defaults and reset of one row, and draw dialogs over a faded, blurred app (Question 81).
 207. Place the browser's view again when the page reloads (PR 202).
@@ -262,6 +262,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-17 Next 161. Match the full Stop note. A quote and a Codex error count as no extra stop.
 
 - 2026-12-17 Next 161. Give the Arabic Stop note its own wording so Find skips Codex errors.
 

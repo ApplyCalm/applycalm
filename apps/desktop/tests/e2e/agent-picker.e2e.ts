@@ -30,7 +30,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { firstTurnCalls, runsShown, send } from "./job-steps.ts";
+import { firstTurnCalls, runsShown, send, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -367,7 +367,7 @@ for (const language of ["en", "ar"] as const) {
         // The turn at work keeps the agent it started with.
         assert.equal(await lineOf(page).count(), 0);
         await stop.click();
-        await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+        await shown(stopNote(page, say), { timeout: STEP_MS });
         await send(page, say, say("composer.ownCodex"));
         await shown(lineOf(page).getByText(WORK.name, { exact: true }), { timeout: STEP_MS });
         await page.screenshot({ path: join(shots, `live-${language}-line.png`) });
@@ -387,7 +387,7 @@ for (const language of ["en", "ar"] as const) {
         await closePicker(page);
         await box.fill("");
         writeFileSync(lands, "");
-        await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+        await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
       } finally {
         // A test that failed before its cue leaves no stop held.
         writeFileSync(lands, "");

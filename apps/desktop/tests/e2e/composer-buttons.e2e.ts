@@ -27,7 +27,7 @@ import {
 } from "./app.ts";
 import { boxButtons, watchButton, watchedStates, watchedTimes } from "./composer-buttons-steps.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
-import { firstTurnCalls, send } from "./job-steps.ts";
+import { firstTurnCalls, send, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { drawnPng, holds, pick, png } from "./picture-steps.ts";
 
@@ -97,9 +97,9 @@ for (const language of ["en", "ar"] as const) {
         await shown(page.getByRole("button", { name: say("composer.queue") }));
         assert.deepEqual(await buttons(page, say), [on(queues), stopping]);
         await page.screenshot({ path: join(shots, `${language}-stopping-queue.png`) });
-        assert.equal(await page.getByText(say("run.ended.byPerson")).count(), 0);
+        assert.equal(await stopNote(page, say).count(), 0);
         writeFileSync(lands, "");
-        await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+        await shown(stopNote(page, say), { timeout: STEP_MS });
         await shown(page.getByRole("button", { name: say("composer.send") }));
         assert.deepEqual(await buttons(page, say), [on(sends)]);
         await field(page, say).fill("");
@@ -215,12 +215,12 @@ void test(
       assert.ok(waited >= PENDING_MS - 50, `Stop came back after ${waited} ms`);
       assert.ok(waited < PENDING_MS + 5000, `Stop came back after ${waited} ms`);
       assert.deepEqual(await buttons(page, say), [on(stops)]);
-      assert.equal(await page.getByText(say("run.ended.byPerson")).count(), 0);
+      assert.equal(await stopNote(page, say).count(), 0);
       await stop.click({ timeout: STEP_MS });
       await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
       assert.deepEqual(await buttons(page, say), [stopping]);
       writeFileSync(lands, "");
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
     } finally {
       // A test that failed before its cue leaves no stop held.
       writeFileSync(lands, "");
@@ -259,7 +259,7 @@ void test(
       await stop.click();
       await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
       writeFileSync(lands, "");
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
     } finally {
       // A test that failed before its cue leaves no stop held.
       writeFileSync(lands, "");

@@ -16,7 +16,17 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { firstTurnCalls, follows, JOB, runsShown, send, siteCard, toldData } from "./job-steps.ts";
+import {
+  endings,
+  firstTurnCalls,
+  follows,
+  JOB,
+  runsShown,
+  send,
+  siteCard,
+  stopNote,
+  toldData,
+} from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -140,6 +150,39 @@ for (const language of ["en", "ar"] as const) {
   );
 
   void test(
+    `in ${language}, a quote of the Stop note followed by a Codex error leaves one manual stop`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`agent-messages-stop-error-${language}`);
+      const calls = CALLS.slice(0, 1);
+      const turns = [
+        { calls, waits: true },
+        { calls, failsWith: "Model at capacity." },
+      ];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        await page
+          .getByRole("button", { name: say("composer.stop"), exact: true })
+          .click({ timeout: STEP_MS });
+        const stopped = stopNote(page, say);
+        await shown(stopped, { timeout: STEP_MS });
+        await message(page, say, `«${say("run.ended.byPerson")}»`);
+        await shown(page.getByText(say("run.ended.codexError"), { exact: true }), {
+          timeout: STEP_MS,
+        });
+        assert.deepEqual(await endings(page), ["ended: byPerson", "failed: codexError"]);
+        assert.equal(await stopped.count(), 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
     `in ${language}, a message sent once a turn is due starts it, and the turn reads it`,
     LIMIT,
     async () => {
@@ -154,7 +197,7 @@ for (const language of ["en", "ar"] as const) {
         await send(page, say, LINK);
         const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
         await stop.click({ timeout: STEP_MS });
-        await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+        await shown(stopNote(page, say), { timeout: STEP_MS });
         await message(page, say, MESSAGE[language]);
         await shown(stop, { timeout: STEP_MS });
         assert.equal((await runsShown(page)).length, 2);
@@ -163,7 +206,7 @@ for (const language of ["en", "ar"] as const) {
           { link: LINK, messages: [MESSAGE[language]] },
         ]);
         await stop.click();
-        await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+        await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
       } finally {
         await app.close();
       }
@@ -239,10 +282,10 @@ void test(
       await send(page, say, LINK);
       const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await stop.click({ timeout: STEP_MS });
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
       await message(page, say, MESSAGE.en);
       await stop.click({ timeout: STEP_MS });
-      await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+      await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
       // A stopped turn gives no answer, so Try again's turn is told the message as new.
       await page
         .getByRole("button", { name: say("run.tryAgain") })

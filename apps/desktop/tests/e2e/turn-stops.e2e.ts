@@ -22,7 +22,15 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { endings, firstTurnCalls, send, shownId, toldData, toldTasks } from "./job-steps.ts";
+import {
+  endings,
+  firstTurnCalls,
+  send,
+  stopNote,
+  shownId,
+  toldData,
+  toldTasks,
+} from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -133,14 +141,14 @@ void test(
       const { page } = app;
       await send(page, say, LINK);
       await stopOf(page, say).click({ timeout: STEP_MS });
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
       const sent = { application: shownId(page), texts: TWO };
       await page.evaluate(({ application, texts }) => {
         const each = texts.map((text) => window.applycalm.sendJobMessage({ application, text }));
         return Promise.all(each);
       }, sent);
       await stopOf(page, say).click({ timeout: STEP_MS });
-      await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+      await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
       // A turn may start after the second Stop, as a message's turn waits for none at work; but no
       // turn of the application ends stopped by another.
       const ends = await endings(page);
@@ -171,7 +179,7 @@ void test(
       const { page } = app;
       await send(page, say, LINK);
       await stopOf(page, say).click({ timeout: STEP_MS });
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
       const first = shownId(page);
       await startOther(page, say, first);
       await sendTo(page, first, TWO[0]);

@@ -14,7 +14,7 @@ import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
 import { untilEnded } from "./fill-steps.ts";
-import { endings, heard, send, toldData, toldTasks, untilKind } from "./job-steps.ts";
+import { endings, heard, send, stopNote, toldData, toldTasks, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -193,7 +193,7 @@ void test("Stop while the pack turn reads the saved questions ends its run, and 
     await page
       .getByRole("button", { name: say("composer.stop"), exact: true })
       .click({ timeout: STEP_MS });
-    await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+    await shown(stopNote(page, say), { timeout: STEP_MS });
     assert.equal((await endings(page)).at(-1), "ended: byPerson");
     const root = join(userData, "workspace", "applications");
     assert.ok(readdirSync(root).every((dir) => !existsSync(join(root, dir, "pack.json"))));
