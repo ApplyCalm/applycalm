@@ -22,3 +22,12 @@ void test("switching to OpenCode restores Find entries for the files awaiting co
   assert.deepEqual(forProvider(pending, "openai/sample"), { step: "ready", files });
   assert.deepEqual(forProvider(pending, undefined), pending);
 });
+
+void test("a Codex question stays only with the account that asked", async () => {
+  const { forProvider } = await import("../../../src/renderer/cv-import/view.ts");
+  const files = [{ id: "1", name: "sample.pdf", state: "read" }] as const;
+  const pending = { step: "provider", provider: "https://llm.example", files } as const;
+  assert.deepEqual(forProvider(pending, undefined, "work", "side"), { step: "ready", files });
+  assert.deepEqual(forProvider(pending, undefined, "work", undefined), { step: "ready", files });
+  assert.equal(forProvider(pending, undefined, "work", "work"), pending);
+});

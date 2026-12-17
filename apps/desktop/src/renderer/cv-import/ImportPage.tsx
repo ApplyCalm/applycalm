@@ -14,14 +14,7 @@ import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 import { NothingFound, ProviderQuestion, RunRefused, StepFailed } from "./RunNotice.tsx";
 import { TrainingNote } from "../workspace/TrainingNote.tsx";
-import {
-  BEFORE_RUN,
-  forProvider,
-  FIELD,
-  type ImportActions,
-  type ImportView,
-  startingFields,
-} from "./view.ts";
+import { BEFORE_RUN, FIELD, type ImportActions, type ImportView, startingFields } from "./view.ts";
 
 interface ImportPageProps {
   readonly route: string;
@@ -136,8 +129,7 @@ function MainAction({ view, actions, editing, fields }: StepProps) {
 
 /** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
 export function ImportPage(props: ImportPageProps) {
-  const { route, actions, opened, state } = props;
-  const view = forProvider(props.view, state.settings.openCode?.model);
+  const { route, actions, opened, state, view } = props;
   const { t } = useTranslation();
   const { base } = useFrameData();
   const fields = useReviewFields(view.step === "review" ? view.review : undefined);

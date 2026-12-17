@@ -61,22 +61,24 @@ void test("a file of calls is the one turn every run makes", async () => {
   assert.deepEqual(await fakeTurns(env, true), [{ calls: CALLS }]);
 });
 
-void test("a file of turns gives each turn its calls, and one may wait until it is stopped", async () => {
-  const turns = [{ calls: CALLS }, { calls: [], waits: true }];
-  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
-  assert.deepEqual(await fakeTurns(env, true), turns);
+function scriptedTurns(turns: readonly unknown[]) {
+  return fakeTurns({ APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) }, true);
+}
+
+void test("scripted turns can ask for a provider, call a tool and wait for Stop", async () => {
+  const ask = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
+  const turns = [ask, { calls: CALLS }, { calls: [], waits: true }];
+  assert.deepEqual(await scriptedTurns(turns), turns);
 });
 
 void test("a turn may end with Codex's word for a turn it stopped, after its calls", async () => {
   const turns = [{ calls: CALLS, ended: "interrupted" }];
-  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
-  assert.deepEqual(await fakeTurns(env, true), turns);
+  assert.deepEqual(await scriptedTurns(turns), turns);
 });
 
 void test("a turn may say words after its calls, as the agent answers the person", async () => {
   const turns = [{ calls: CALLS, says: "Your CV has one job." }];
-  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
-  assert.deepEqual(await fakeTurns(env, true), turns);
+  assert.deepEqual(await scriptedTurns(turns), turns);
 });
 
 void test("a file that holds something else is an error, not a harness", async () => {
@@ -153,8 +155,7 @@ void test("a test build writes each fake call's reply as one line of the file th
 void test("a turn may end on the test's cue, a file the test makes once it is ready", async () => {
   const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "fit-ends");
   const turns = [{ calls: CALLS, endsWhen: cue }];
-  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
-  assert.deepEqual(await fakeTurns(env, true), turns);
+  assert.deepEqual(await scriptedTurns(turns), turns);
   let appeared = false;
   const waiting = (async () => {
     await fileAppears(cue, new AbortController().signal);
@@ -270,8 +271,7 @@ void test("a run asks Codex for the model, effort and speed saved in Settings, a
 void test("a turn of the file may be a search: the addresses each search lists, then its answer", async () => {
   const posting = "https://orchard-lane.example/careers/support-engineer";
   const turns = [{ calls: [], finds: [[posting]], says: posting }];
-  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
-  const read = await fakeTurns(env, true);
+  const read = await scriptedTurns(turns);
   assert.deepEqual(read, turns);
   const heard: unknown[] = [];
   const hear = (value: unknown) => {
