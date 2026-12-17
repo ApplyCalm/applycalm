@@ -175,3 +175,12 @@ void test("a turn stopped as its posting closed ends the run with that note, wha
   const own = new Error("the app's own mistake");
   assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own)), "postingClosed"), own);
 });
+
+void test("a failed OpenCode deletion explains why the next turn stopped", async () => {
+  const { AcpFailure } = await import("@applycalm/harness-bridge/opencode/harness");
+  const exit = await ended(Effect.fail(new AcpFailure({ step: "cleanup" })));
+  assert.deepEqual(turnEnd(exit), {
+    state: "failed",
+    note: { kind: "ended", reason: "openCodeCleanup" },
+  });
+});

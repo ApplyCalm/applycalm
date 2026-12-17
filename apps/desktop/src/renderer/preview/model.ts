@@ -252,6 +252,8 @@ export type FeedItem =
 export type RunEnd =
   | "tinyfishKey"
   | "openCodeSearch"
+  | "providerChanged"
+  | "openCodeCleanup"
   | "openCodeFailed"
   | "codexMissing"
   | "codexVersion"

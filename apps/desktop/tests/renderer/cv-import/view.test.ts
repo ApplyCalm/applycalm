@@ -14,3 +14,11 @@ void test("an entry found in one file names that file", () => {
 void test("an entry with no file named says nothing about where it came from", () => {
   assert.equal(sourceOf([]), undefined);
 });
+
+void test("switching to OpenCode restores Find entries for the files awaiting confirmation", async () => {
+  const { forProvider } = await import("../../../src/renderer/cv-import/view.ts");
+  const files = [{ id: "1", name: "sample.pdf", state: "read" }] as const;
+  const pending = { step: "provider", provider: "https://llm.example", files } as const;
+  assert.deepEqual(forProvider(pending, "openai/sample"), { step: "ready", files });
+  assert.deepEqual(forProvider(pending, undefined), pending);
+});

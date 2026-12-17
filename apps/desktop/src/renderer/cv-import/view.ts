@@ -111,3 +111,7 @@ export function startingFields(review: ImportReview): Readonly<Record<string, st
     ),
   ]);
 }
+
+export function forProvider(view: ImportView, openCodeModel: string | undefined): ImportView {
+  return view.step === "provider" && openCodeModel ? { step: "ready", files: view.files } : view;
+}

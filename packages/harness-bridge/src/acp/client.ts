@@ -155,6 +155,7 @@ function withSession<A>(
   command: AcpCommand,
   update: (event: acp.SessionNotification) => void,
   work: (session: Session) => Effect.Effect<A, AcpFailure>,
+  deletionFailed?: () => void,
 ) {
   return Effect.scoped(
     Effect.gen(function* () {
@@ -176,6 +177,7 @@ function withSession<A>(
               ),
             ),
           );
+          if (Exit.isFailure(removed)) deletionFailed?.();
           if (Exit.isFailure(result)) return yield* result;
           yield* removed;
           return result.value;
@@ -234,37 +236,46 @@ function replies(turn: HarnessTurn | SearchTurn) {
   };
 }
 
-export const runAcp = (command: AcpCommand, turn: HarnessTurn | SearchTurn, model: string) =>
+export const runAcp = (
+  command: AcpCommand,
+  turn: HarnessTurn | SearchTurn,
+  model: string,
+  deletionFailed?: () => void,
+) =>
   Effect.suspend(() => {
     let active: string | undefined;
     const answers = replies(turn);
     const receive = ({ sessionId, update }: acp.SessionNotification) => {
       if (sessionId === active) answers.receive(update);
     };
-    return withSession(command, receive, ({ opened, agent }) =>
-      Effect.gen(function* () {
-        if (!acceptsSelection(opened, model))
-          return yield* Effect.fail(new AcpFailure({ step: "selection" }));
-        if (command.searchReady) {
-          const ready = command.searchReady;
-          yield* call("search", () => access(ready));
-        }
-        active = opened.sessionId;
-        const result = yield* call("prompt", (signal) =>
-          agent.request(
-            session.prompt,
-            { sessionId: opened.sessionId, prompt: content(turn) },
-            { ...bounded, cancellationSignal: signal },
-          ),
-        ).pipe(
-          Effect.ensuring(
-            Effect.promise(() => {
-              active = undefined;
-              return answers.finish();
-            }),
-          ),
-        );
-        return result.stopReason === "end_turn" ? "completed" : result.stopReason;
-      }),
+    return withSession(
+      command,
+      receive,
+      ({ opened, agent }) =>
+        Effect.gen(function* () {
+          if (!acceptsSelection(opened, model))
+            return yield* Effect.fail(new AcpFailure({ step: "selection" }));
+          if (command.searchReady) {
+            const ready = command.searchReady;
+            yield* call("search", () => access(ready));
+          }
+          active = opened.sessionId;
+          const result = yield* call("prompt", (signal) =>
+            agent.request(
+              session.prompt,
+              { sessionId: opened.sessionId, prompt: content(turn) },
+              { ...bounded, cancellationSignal: signal },
+            ),
+          ).pipe(
+            Effect.ensuring(
+              Effect.promise(() => {
+                active = undefined;
+                return answers.finish();
+              }),
+            ),
+          );
+          return result.stopReason === "end_turn" ? "completed" : result.stopReason;
+        }),
+      deletionFailed,
     );
   });

@@ -33,7 +33,13 @@ import { type Driven, type Made, type Runs, tookControl, turnWork } from "./job-
 import { type StoppedBy, stoppedFor, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { turnEnds } from "./turn-ends.ts";
-import { agentUsed, type ProviderAsk, type RunAgent, setupOf } from "./run-agent.ts";
+import {
+  acceptsConfirmation,
+  agentUsed,
+  type ProviderAsk,
+  type RunAgent,
+  setupOf,
+} from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
@@ -235,7 +241,7 @@ function stopDriving(runs: Runs, application: number, driven: Driven | undefined
 }
 
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
-async function begin(runs: Runs, scope: AnyScope): Promise<Begun | undefined> {
+async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begun | undefined> {
   const { options, working } = runs;
   const { workspace, changed } = options;
   // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
@@ -243,10 +249,6 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun | undefined> {
   for (const [, fiber] of others)
     runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
   await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
-  // Read once: a pick made while the turn works waits for the next turn, as in T3 Code.
-  const agent = options.agentOf(await workspace(agentChoiceOf(scope.application)));
-  if (scope.confirmedFile && (agent.openCode || agent.providerFile !== scope.confirmedFile))
-    return undefined;
   const run = await workspace(startRun(scope.application, agent.openCode ? "opencode" : "codex"));
   changed(scope.application);
   const made: Made = {};
@@ -441,7 +443,10 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, wh
     if (runs.quitting.now) return undefined;
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
-    return when() ? begin(runs, scope) : undefined;
+    // A stale confirmation must not displace another application's turn.
+    const agent = runs.options.agentOf(await workspace(agentChoiceOf(scope.application)));
+    if (!acceptsConfirmation(agent, scope.confirmedFile)) return undefined;
+    return when() ? begin(runs, scope, agent) : undefined;
   });
   if (started === undefined) return false;
   return finish(runs, scope, started);

@@ -156,3 +156,12 @@ void test("the log's folder and files are the person's own to read", () => {
   assert.equal(statSync(`${file}.1`).mode & 0o777, 0o600);
   assert.equal(statSync(file).mode & 0o777, 0o600);
 });
+
+void test("an OpenCode deletion warning stays until dismissed, even after another error", () => {
+  const log = errorLog(freshFile());
+  log.write("session/delete", "openCodeCleanup", AT);
+  log.write(new Error("second"), "uncaughtException", LATER);
+  assert.equal(log.seen()?.openCodeCleanup, true);
+  log.dismiss();
+  assert.equal(log.seen(), undefined);
+});

@@ -16,7 +16,7 @@ import type { ErrorsSeen } from "../shared/errors.ts";
 import { isFileError } from "./file-errors.ts";
 
 /** How an error reached the top: Node's name for the event, or the app's start. */
-export type ErrorKind = "uncaughtException" | "unhandledRejection" | "start";
+export type ErrorKind = "uncaughtException" | "unhandledRejection" | "start" | "openCodeCleanup";
 
 export interface ErrorLog {
   readonly file: string;
@@ -86,6 +86,9 @@ export function errorLog(file: string): ErrorLog {
       const time = at.toISOString();
       const written = append(file, `${time} ${kind}\n${described(error)}\n\n`);
       seen = {
+        ...(kind === "openCodeCleanup" || seen?.openCodeCleanup
+          ? { openCodeCleanup: true as const }
+          : {}),
         count: (seen?.count ?? 0) + 1,
         first: seen?.first ?? time,
         last: time,

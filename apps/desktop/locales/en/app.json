@@ -172,9 +172,11 @@
         "direct": "Direct API providers",
         "hold": "Only models whose providers retain no requests and don’t train on them appear here. Free runs are paused pending OpenCode’s approval. OpenCode may use free requests to improve its service.",
         "cost": "Your provider receives your application details and may charge for each request. ApplyCalm stops if the model is unavailable.",
+        "storageTitle": "Session data",
+        "storage": "OpenCode saves sessions in its local database. Your CV or application details may remain there after a crash or failed deletion.",
         "search": "Company and role searches send search terms to TinyFish. Its free quota can run out. You can paste a job link instead.",
         "empty": "No eligible free models are available.",
-        "signIn": "In a terminal, run opencode acp --login and choose an API key for OpenAI, Anthropic or Mistral. Then check again.",
+        "signIn": "In a terminal, run opencode acp --login and choose an API key for OpenAI, Anthropic or Mistral. Return here to see the available models.",
         "current": "Using {{model}} for CV imports and applications without their own agent.",
         "searchTitle": "Job search",
         "retry": "Check models again",
@@ -924,6 +926,7 @@
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",
       "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling.",
       "noPage": "The search found no posting for this job. Press Try again to search once more, or start a new application with the job's link.",
+      "providerChanged": "You changed providers. Try again to use the provider shown below.",
       "tinyfishKey": "OpenCode has a TinyFish connection. ApplyCalm stopped the search to avoid a charge. Start a new application with the job link instead.",
       "openCodeSearch": "OpenCode returned no search results. TinyFish may have reached its free limit. Try again later or start a new application with the job link.",
       "noResults": "Codex's web search gave ApplyCalm no results. An older Codex gives none. Update Codex, then press Try again, or start a new application with the job's link."
@@ -951,6 +954,7 @@
     "readFailed": "Your saved answers could not be read. Restart ApplyCalm to try again."
   },
   "errors": {
+    "openCodeCleanup": "OpenCode couldn’t confirm deletion. Your CV or application details may still be in its local database.",
     "title": "ApplyCalm ran into an error and kept running",
     "once": "At {{time}}.",
     "again": "The first at {{first}} and the last at {{last}}, {{times}} in all.",

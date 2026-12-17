@@ -67,9 +67,13 @@ await test("deletion failure stays typed and the completed replies stay separate
   const root = await mkdtemp(join(tmpdir(), "oc-cleanup-"));
   try {
     const program = plantOpenCode(root);
+    let warned = 0;
     const harness = openCodeHarness(
       { program, home: root, path: root },
       { source: "direct", model: "openai/sample" },
+      () => {
+        warned += 1;
+      },
     );
     const words: string[] = [];
     const server = {
@@ -91,6 +95,7 @@ await test("deletion failure stays typed and the completed replies stay separate
     const result = await Effect.runPromise(Effect.result(turn));
     assert.ok(Result.isFailure(result));
     assert.equal(result.failure.step, "cleanup");
+    assert.equal(warned, 1);
     assert.deepEqual(words, ["First reply", "Second reply"]);
   } finally {
     await rm(root, { recursive: true, force: true });

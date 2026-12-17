@@ -5,7 +5,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
-import { fakeHarnessFile, freshFolder, type RunningApp, shown, startApp, STEP_MS } from "./app.ts";
+import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
+import {
+  providerRootOf,
+  fakeHarnessFile,
+  freshFolder,
+  type RunningApp,
+  shown,
+  startApp,
+  STEP_MS,
+} from "./app.ts";
 import { send, siteCard } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 
@@ -155,4 +164,24 @@ export async function toFitCard(page: Page, say: Say, { link, form }: JobPages) 
     .getByRole("button", { name: say("site.confirm") })
     .click();
   return fitCard(page, say);
+}
+
+export async function changeDefault(page: Page, say: Say, folder: string) {
+  const bin = join(providerRootOf(folder), "bin");
+  plantOpenCode(bin);
+  writeFileSync(join(bin, "connected"), "");
+  await page.goto("applycalm://app/index.html#settings/opencode");
+  const source = page.locator("[data-part=opencode-source]");
+  await shown(source, { timeout: STEP_MS });
+  await source.click();
+  await page
+    .getByRole("option")
+    .filter({ hasText: say("settings.providers.openCode.direct") })
+    .click();
+  await page.locator("[data-part=opencode-model]").click();
+  await page.getByRole("option").filter({ hasText: "OpenAI / Sample" }).click();
+  await page.locator("[data-part=opencode-use] button").click();
+  await shown(page.getByText(say("settings.providers.openCode.active")));
+  await page.keyboard.press("Escape");
+  await shown(page.getByText("openai/sample", { exact: true }));
 }

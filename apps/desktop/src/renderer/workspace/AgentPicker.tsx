@@ -170,6 +170,7 @@ function useLevelsAfterPick(model: string | null, popup: RefObject<HTMLDivElemen
 }
 
 interface AgentPickerProps {
+  readonly directModel?: string | undefined;
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
   /** Codex's check in an account's home, or the person's own when null, which lists its models. */
@@ -192,7 +193,9 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
   const { t } = useTranslation();
   const language = useLanguage();
   const markFits = useMarkFits(trigger);
-  const words = agentWords(agent, accounts, ready(catalog));
+  const words = agent.openCode
+    ? { ...agent, name: null }
+    : agentWords(agent, accounts, ready(catalog));
   const provider = t("settings.providers.names.codex");
   const needsProvider =
     words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
@@ -212,7 +215,7 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
       <span className="sr-only">{t("composer.agent")}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}
       <span className={markFits ? "contents" : "hidden"}>
-        <CodexMark />
+        {agent.openCode ? null : <CodexMark />}
       </span>
       <AgentName picker agent={words} />
       <Icon icon={ChevronUp} className="shrink-0" />
@@ -288,11 +291,17 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
  * The agent that runs the application's next turn: the Codex account, model, reasoning and speed,
  * in the message box as T3 Code's model picker is. A pick applies from the next turn.
  */
-export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPickerProps) {
+export function AgentPicker({
+  agent,
+  accounts,
+  readCatalog,
+  onPick,
+  directModel,
+}: AgentPickerProps) {
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = usePickerSearch(popup);
-  const catalog = useCatalog(agent.account, search.open, readCatalog);
+  const catalog = useCatalog(agent.account, search.open && !agent.openCode, readCatalog);
   const levels = useLevelsAfterPick(agent.model, popup);
   const keys = usePickerKeys({
     open: search.open,
@@ -322,6 +331,7 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
         choices={{
           agent,
           accounts,
+          directModel,
           catalog,
           onPick,
           search,
@@ -342,14 +352,16 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
  */
 function AgentChoices(props: ChoicesProps) {
   const { t } = useTranslation();
-  const overview = ready(props.catalog);
+  const overview = props.agent.openCode ? undefined : ready(props.catalog);
   const speed = overview === undefined ? null : agentTraits(overview, props.agent).speed;
   return (
     <>
       {/* In a short window each column scrolls, and the foot stays in sight. */}
       <div className="flex min-h-0 flex-1">
         <AgentList {...props} />
-        <EffortColumn row={pickedEffort(overview, props.agent)} onPick={props.onPick} />
+        {props.agent.openCode ? null : (
+          <EffortColumn row={pickedEffort(overview, props.agent)} onPick={props.onPick} />
+        )}
       </div>
       {/* The foot's words start on the line the items' words start on. */}
       <div className="flex shrink-0 flex-col gap-1 border-t border-line p-1">

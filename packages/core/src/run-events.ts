@@ -55,6 +55,7 @@ export type RunEventInput = typeof RunEventInput.Type;
 export const RunEndReason = Schema.Literals([
   "tinyfishKey",
   "openCodeSearch",
+  "openCodeCleanup",
   "openCodeFailed",
   "codexMissing",
   "codexVersion",

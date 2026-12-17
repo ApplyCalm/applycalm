@@ -12,6 +12,7 @@ import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront, shownAt } from "./app.ts";
 import {
   appWith,
+  changeDefault,
   FIT_TURN,
   fitCard,
   IMPORT_TURN,
@@ -123,6 +124,9 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(await header.getByRole("button", { name: say("fit.tailor") }).count(), 0);
         assert.equal(await header.locator("button.bg-accent").count(), 0);
         await card.getByRole("radio", { name: /Maps/ }).click();
+        await changeDefault(page, say, app.userData);
+        const maps = card.getByRole("radio", { name: /Maps/ });
+        assert.equal(await maps.getAttribute("aria-checked"), "true");
         const tailor = card.getByRole("button", { name: say("fit.tailor") });
         assert.equal(await tailor.evaluate((button) => button.matches(".bg-accent")), true);
         await tailor.click();

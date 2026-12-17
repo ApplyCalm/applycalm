@@ -80,3 +80,25 @@ void test("a pick for an application that is not there is refused", () =>
       String(ended),
     );
   }));
+
+void test("an OpenCode model stays with its application until a Codex pick replaces it", () =>
+  inFolder(async (folder) => {
+    const picked = {
+      account: null,
+      model: null,
+      effort: null,
+      serviceTier: null,
+      openCodeModel: "openai/sample",
+    };
+    const seen = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const id = yield* addApplication(job);
+        yield* chooseAgent(id, picked);
+        const first = yield* agentChoiceOf(id);
+        yield* chooseAgent(id, WORK);
+        return [first, yield* agentChoiceOf(id)];
+      }),
+    );
+    assert.deepEqual(seen, [picked, WORK]);
+  }));

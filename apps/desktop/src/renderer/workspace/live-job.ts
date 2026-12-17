@@ -243,8 +243,16 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
   if (event.kind === "tailorApproved") return approvedCv(items, date(event.at), event.kept);
   if (event.kind === "answer") return answeredCard(items, event);
   // The question about a provider stays only while nothing came after it.
-  if (event.kind === "provider" && (event !== feeding.last || feeding.view.agent.openCode))
-    return items;
+  if (event.kind === "provider") {
+    if (event !== feeding.last) return items;
+    const { agent, runs } = feeding.view;
+    const used = runs.at(-1)?.events.find((entry) => entry.kind === "agentUsed");
+    if (agent.openCode || (used && used.account !== agent.account))
+      return [
+        ...items,
+        { kind: "ended", at: date(event.at), reason: "providerChanged" } satisfies FeedItem,
+      ];
+  }
   return [...items, ...noteOf(event, feeding)];
 }
 
