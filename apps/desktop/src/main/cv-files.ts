@@ -57,8 +57,18 @@ export function kindOf(bytes: Uint8Array): CvKind | undefined {
 // that fails is the file's fault.
 const BROKEN_PDF: ReadonlySet<string> = new Set(["InvalidPDFException", "PasswordException"]);
 
-const isBrokenFile = (kind: CvKind, error: unknown) =>
-  kind === "docx" || (error instanceof Error && BROKEN_PDF.has(error.name));
+function isBrokenFile(kind: CvKind, error: unknown) {
+  if (kind === "docx") return true;
+  if (!(error instanceof Error)) return false;
+  if (BROKEN_PDF.has(error.name)) return true;
+  // PDF.js wraps page format errors when they cross its worker boundary.
+  return (
+    error.name === "UnknownErrorException" &&
+    "details" in error &&
+    typeof error.details === "string" &&
+    error.details.startsWith("FormatError:")
+  );
+}
 
 interface Outcome {
   readonly state: CvFileState;

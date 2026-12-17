@@ -227,14 +227,34 @@ async function messaged(services: JobServices, { application, text }: AgentMessa
 }
 
 function serveMessages(window: BrowserWindow, services: JobServices): void {
+  // A document read can outlive the box that sent it. Keep later messages and the fit
+  // card's choice behind that read, even when the person switches applications.
+  const pending = new Map<number, OneAtATime>();
+  async function ordered<T>(application: string, step: () => Promise<T>) {
+    const id = Number(application);
+    const queue = pending.get(id) ?? oneAtATime();
+    pending.set(id, queue);
+    const result = queue.inTurn(step);
+    const last = queue.idle();
+    try {
+      return await result;
+    } finally {
+      if (queue.idle() === last) pending.delete(id);
+    }
+  }
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
-    messaged(services, message),
+    ordered(message.application, () => messaged(services, message)),
   );
   // A message whose pictures are refused is no message at all, and nothing follows it.
   handle(window, CHANNELS.sendJobPictures, PicturedMessageSchema, (message) =>
-    keptThen(services.workspace, services.files.folder, message, (id) =>
-      afterMessage(services, id),
+    ordered(message.application, () =>
+      keptThen(services.workspace, services.files.folder, message, (id) =>
+        afterMessage(services, id),
+      ),
     ),
+  );
+  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) =>
+    ordered(choice.application, () => tailorAndFill(services, choice)),
   );
   // A picture goes to the app's own page alone, and only one of the application it names.
   handle(window, CHANNELS.jobPicture, PictureAskSchema, (ask) =>
@@ -383,7 +403,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   });
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) => pickAgent(services, pick));
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
-  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) => tailorAndFill(services, choice));
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));
   // After a failed save the page reads the card again, which drops a change that no longer fits.
   // A saved CV goes on to the fill turn, which is due on the site the person confirmed. Approvals

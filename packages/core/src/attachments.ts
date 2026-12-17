@@ -10,6 +10,7 @@ import { readyForCv } from "./fit.ts";
 import { keepMessage, toldMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
+  documentKind,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
   PictureKind,
@@ -52,6 +53,7 @@ export class PictureRefused extends Data.TaggedError("PictureRefused")<{
     | "textTotal"
     | "early"
     | "noText"
+    | "expanded"
     | "unreadable"
     | "longText";
   /** The name of the file that is the reason. An error's own `name` says what kind it is. */
@@ -124,6 +126,25 @@ export const folderOf = (workspace: string, application: number) =>
 
 /** Whether a message of `application` may hold a file, and a turn of it be told one. */
 export const takesPictures = readyForCv;
+
+// Reject a batch that cannot fit before opening a document. The transaction repeats
+// these checks because a site or the space left may change during a read.
+export const beforeDocuments = (application: number, files: readonly SentPicture[]) =>
+  Effect.gen(function* () {
+    yield* statusOf(application);
+    if (!(yield* takesPictures(application))) return yield* new PictureRefused({ reason: "early" });
+    const batch = [];
+    for (const { name, bytes } of files) {
+      const kind = documentKind(bytes);
+      if (kind === "locked")
+        return yield* new PictureRefused({ reason: "unreadable", picture: name });
+      if (kind === null && pictureKind(bytes) === null)
+        return yield* new PictureRefused({ reason: "kind", picture: name });
+      batch.push({ name, bytes, kind, size: bytes.length, characters: 0 });
+    }
+    yield* room(application, batch);
+    return batch;
+  });
 
 /** The folder of the attachments of `application`, or null before it is ready for one. */
 const picturesFolder = (workspace: string, application: number) =>

@@ -261,7 +261,12 @@ void test("PDF and Word attachments keep only local text and reach the agent aft
     const word = { ...documentFile("cv.docx"), name: "ملف.docx" };
     const id = String(application);
     const sent = { application: id, text: ASKS, pictures: [pdf, PICTURE, word] };
+    let started = false;
+    process.once("worker", () => {
+      started = true;
+    });
     assert.deepEqual(await keptPictures(workspace, folder, sent), { kept: true });
+    assert.ok(started, "Document parsing must leave the main thread free");
     const dir = folderOf(folder, application);
     assert.deepEqual(readdirSync(dir).toSorted(), ["1.txt", "2.png", "3.txt"]);
     const documents = [pdf, word].map(({ name }, index) => {
@@ -399,10 +404,12 @@ void test("a kept message is answered as kept even when what follows it fails, a
     assert.deepEqual(followed, [application]);
   }));
 
-void test("pictures sent to an application that is gone fail, as any message to it does", () =>
+void test("attachments sent to an application that is gone fail, as any message to it does", () =>
   inFolder(async (folder, workspace) => {
-    const sent = { application: "41", text: ASKS, pictures: [PICTURE] };
-    await assert.rejects(keptPictures(workspace, folder, sent), /ApplicationNotFound/);
+    for (const file of [PICTURE, documentFile("cv.docx")]) {
+      const sent = { application: "41", text: ASKS, pictures: [file] };
+      await assert.rejects(keptPictures(workspace, folder, sent), /ApplicationNotFound/);
+    }
   }));
 
 void test("the page is given its application's picture as an address of the kind its bytes had, and no other's", () =>

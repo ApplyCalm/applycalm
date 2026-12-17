@@ -27,7 +27,7 @@ export interface DraftPicture extends ReadPicture {
 interface DraftDocument {
   readonly key: string;
   readonly name: string;
-  readonly kind: "pdf" | "docx";
+  readonly kind: "pdf" | "docx" | "locked";
   readonly bytes: Uint8Array;
 }
 

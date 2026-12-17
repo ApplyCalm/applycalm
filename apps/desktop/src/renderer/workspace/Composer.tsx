@@ -59,7 +59,14 @@ const BOX_AT_REST = "border-line-strong bg-raised";
 const BOX_UNDER_FILES = "border-accent bg-sunken";
 // Two lines when empty, then a line for each line written, up to the height T3 Code's field takes.
 const FIELD =
-  "field-sizing-content max-h-52 min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
+  "field-sizing-content min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
+
+// Leave the feed's action reachable when the document list and a refusal share the draft.
+function fieldHeight(documents: number, pictures: number, warning: boolean) {
+  if (documents && pictures) return warning ? "max-h-16" : "max-h-26";
+  if (documents) return warning ? "max-h-32" : "max-h-44";
+  return warning && pictures ? "max-h-40" : "max-h-52";
+}
 
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
 function usePictures(
@@ -124,14 +131,14 @@ export function Composer(props: ComposerProps) {
   const { t } = useTranslation();
   const key = useDraftKey();
   const [{ text, unsent }, change] = useKept(boxes, key);
-  const { draft, pictures, documents, takes, remove, over, drop, onPaste, asks } = usePictures(
-    props,
-    key,
-  );
+  const files = usePictures(props, key);
+  const { draft, pictures, documents, takes, remove, over } = files;
   const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
+  const warning = unsent || (takes && draft.refused !== undefined);
+  const height = fieldHeight(documents.length, pictures.length, warning);
   return (
-    <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
+    <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
           that holds more than its field and buttons as a panel, whose field needs its own edge. */}
       <PictureStrip pictures={pictures} onRemove={remove} />
@@ -153,19 +160,19 @@ export function Composer(props: ComposerProps) {
           id={COMPOSER_FIELD}
           dir="auto"
           aria-describedby="composer-note"
-          placeholder={asks ?? placeholder ?? t("composer.placeholder")}
+          placeholder={files.asks ?? placeholder ?? t("composer.placeholder")}
           value={text}
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
           onKeyDown={sendOnEnter}
-          onPaste={onPaste}
-          className={FIELD}
+          onPaste={files.onPaste}
+          className={`${FIELD} ${height}`}
         />
         <div className="flex items-center gap-2 px-2 pb-2">
           {takes ? (
             <AttachButton
               early={props.attach === "early"}
               onEarly={() => draft.refuse({ reason: "early" })}
-              onFiles={(files) => void draft.add(files)}
+              onFiles={(picked) => void draft.add(picked)}
             />
           ) : null}
           <div className="ms-auto flex min-w-0 justify-end">{tools}</div>

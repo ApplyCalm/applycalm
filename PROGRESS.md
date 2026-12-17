@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
-PR 249. Review the DOCX limit. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
+PR 249. Review send order and the attachment reader. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
 
 ## Next
 
@@ -250,7 +250,7 @@ PR 249. Review the DOCX limit. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/RE
 The stack holds 235 to 246.
 
 247. Done.
-248. Measure long PDF reads on the main thread in CV import and messages (PR 249).
+248. Measure long PDF reads on the main thread in CV import (PR 249).
 
 ## Questions
 
@@ -264,10 +264,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-17 Next 147. Limit unpacked DOCX attachments to 10 MiB.
-- 2026-12-17 Next 147. Limit document text to 20,000 characters per application.
-- 2026-12-17 Next 147. Cap combined text and read PDFs with a missing end marker.
-- 2026-12-17 Next 147. Read PDF and DOCX attachments locally and send their text to eligible turns (Question 68).
+- 2026-12-17 Next 147. Read documents in order off the main thread. Keep the fit card in reach.
+- 2026-12-17 Next 147. Read PDF and DOCX text locally. Limit unpacked DOCX to 10 MiB and all document text to 20,000 characters per application (Question 68). Recover missing PDF end markers.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.

@@ -7,9 +7,9 @@ import { count, megabytes } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
-import { firstTurnCalls, send, toldData, untilKind } from "./job-steps.ts";
+import { firstTurnCalls, send, shownId, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { drop, paste, pick, refusal } from "./picture-steps.ts";
+import { drawnPng, drop, paste, pick, png, refusal } from "./picture-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -51,7 +51,149 @@ const documentWith = (summary: string) =>
 const report = documentWith("Example project. ".repeat(450));
 const large = documentWith("Project notes. ".repeat(700_000));
 
+void test(
+  "an unsupported file and a full application are caught before reading a blank PDF",
+  LIMIT,
+  async () => {
+    const app = await appWith("attachment-room", "en", turns);
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await toFitCard(page, messagesOf("en"), { link, form });
+      const results = await page.evaluate(
+        async ({ application, blank, image }) => {
+          const scan = { name: "scan.pdf", bytes: new Uint8Array(blank) };
+          const bad = { name: "other", bytes: new Uint8Array([1, 2, 3]) };
+          const pngFile = { name: "project.png", bytes: new Uint8Array(image) };
+          const sendFiles = (pictures: (typeof scan)[]) =>
+            window.applycalm.sendJobPictures({ application, text: "Check this.", pictures });
+          const first = await sendFiles([bad, scan]);
+          const full = await sendFiles(Array.from({ length: 20 }, () => pngFile));
+          const last = await sendFiles([scan]);
+          return { first, full, last };
+        },
+        {
+          application: shownId(page),
+          blank: file("scan.pdf", "blank.pdf").bytes,
+          image: await drawnPng(page, "Project"),
+        },
+      );
+      assert.deepEqual(results, {
+        first: { kept: false, reason: "kind", picture: "other" },
+        full: { kept: true },
+        last: { kept: false, reason: "count" },
+      });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a PDF with an unreadable page names the file and leaves the draft intact",
+  LIMIT,
+  async () => {
+    const app = await appWith("document-page", "en", turns);
+    try {
+      const { page } = app;
+      const say = messagesOf("en");
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const pdf = file("Portfolio.pdf", "cv.pdf");
+      // Simulate a missing graphics dictionary without moving the page's byte offsets.
+      const at = Buffer.from(pdf.bytes).indexOf("/ExtGState");
+      assert.ok(at > 0);
+      pdf.bytes[at + 1] = "X".charCodeAt(0);
+      await pick(page, [pdf]);
+      await shown(page.getByText(pdf.name, { exact: true }), { timeout: STEP_MS });
+      await send(page, say, "Review my portfolio.");
+      await shown(page.getByText(pdf.name, { exact: true }), { timeout: STEP_MS });
+      await refusal(page, say("composer.refused.unreadable", { name: pdf.name }));
+      assert.equal(await page.locator("#composer").inputValue(), "Review my portfolio.");
+      await page.screenshot({ path: join(shots, "en-page.png") });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("a document reaches tailoring before the next action, in send order", LIMIT, async () => {
+  const app = await appWith("document-order", "en", turns);
+  try {
+    const { page, userData } = app;
+    await importCvs(page);
+    await toFitCard(page, messagesOf("en"), { link, form });
+    const result = await page.evaluate(
+      async ({ application, bytes }) => {
+        const pictures = [{ name: "Proof.docx", bytes: new Uint8Array(bytes) }];
+        const [sent] = await Promise.all([
+          window.applycalm.sendJobPictures({ application, pictures, text: "First message" }),
+          window.applycalm.sendJobMessage({ application, text: "Second message" }),
+          window.applycalm.chooseCv({ application, cv: "2" }),
+        ]);
+        const { messages } = await window.applycalm.getJob(application);
+        return { sent, texts: messages.map(({ text }) => text) };
+      },
+      { application: shownId(page), bytes: [...report] },
+    );
+    await untilKind(page, "tailor");
+    const task = toldData(userData).at(-1) ?? "";
+    assert.deepEqual(
+      { ...result, told: task.includes("Proof.docx") && task.includes("Example project.") },
+      { sent: { kept: true }, texts: ["First message", "Second message"], told: true },
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a full mixed draft leaves Tailor and fill in reach`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`mixed-draft-${language}`, language, turns);
+      try {
+        const { page } = app;
+        const say = messagesOf(language);
+        await importCvs(page);
+        const card = await toFitCard(page, say, { link, form });
+        const picture = png("form.png", await drawnPng(page, "Portfolio"));
+        const files = ["One.docx", "Two.docx", "Three.docx"].map((name) => ({
+          name,
+          type: "application/octet-stream",
+          bytes: [...report],
+        }));
+        await pick(page, [picture, ...files]);
+        await shown(page.getByText("Three.docx", { exact: true }), { timeout: STEP_MS });
+        const words = (language === "en" ? "Portfolio\n" : "أعمالي\n").repeat(20).trim();
+        await page.locator("#composer").fill(words);
+        await page.screenshot({ path: join(shots, `${language}-mixed.png`) });
+        await setPageSize(page, { width: 960, height: 640 });
+        const tailor = card.getByRole("button", { name: say("fit.tailor") });
+        const reachable = () =>
+          tailor.evaluate((button) => {
+            button.scrollIntoView({ block: "nearest" });
+            const room = button.closest("[data-part=feed]")?.getBoundingClientRect();
+            const own = button.getBoundingClientRect();
+            return room !== undefined && own.top >= room.top && own.bottom <= room.bottom;
+          });
+        assert.ok(await reachable(), "Tailor and fill needs room above the draft");
+        await shown(tailor);
+        await page.getByRole("button", { name: say("composer.send") }).click();
+        await refusal(page, say("composer.refused.textTotal", { max: count(20_000, language) }));
+        assert.ok(await reachable(), "Tailor and fill needs room above the returned draft");
+        const warning = page.locator("[data-part=attach-refused]");
+        assert.ok(
+          await warning.evaluate((note) => note.scrollHeight <= note.clientHeight),
+          "The combined document limit and its remedy should fit without scrolling",
+        );
+        await shown(tailor);
+      } finally {
+        await app.close();
+      }
+    },
+  );
   void test(
     `in ${language}, a DOCX over the unpacked size limit stays in the draft`,
     LIMIT,

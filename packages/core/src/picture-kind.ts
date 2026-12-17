@@ -33,13 +33,24 @@ const has = (bytes: Uint8Array, marker: readonly number[]) => {
 };
 
 const WORD_BODY = [...new TextEncoder().encode("word/document.xml")];
+const WORD_FOLDER = [...new TextEncoder().encode("word/")];
+const RELATIONSHIPS = [...new TextEncoder().encode("_rels/.rels")];
+const CONTENT_TYPES = [...new TextEncoder().encode("[Content_Types].xml")];
+// An encrypted Office package has a UTF-16 stream name in a compound file.
+const ENCRYPTED = [...new TextEncoder().encode("EncryptedPackage")].flatMap((byte) => [byte, 0]);
 const PDF_OBJECT = [...new TextEncoder().encode("obj")];
 
 // PDF.js can recover objects even when the file has lost its final marker. A bare header
 // has no objects to recover.
-export function documentKind(bytes: Uint8Array): "pdf" | "docx" | null {
+export function documentKind(bytes: Uint8Array): "pdf" | "docx" | "locked" | null {
   if (starts(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]) && has(bytes, PDF_OBJECT)) return "pdf";
-  if (starts(bytes, [0x50, 0x4b, 0x03, 0x04]) && has(bytes, WORD_BODY)) return "docx";
+  if (starts(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) && has(bytes, ENCRYPTED))
+    return "locked";
+  if (!starts(bytes, [0x50, 0x4b, 0x03, 0x04])) return null;
+  if (has(bytes, WORD_BODY)) return "docx";
+  // Mammoth follows the package relationship when Word chose another document part.
+  if (has(bytes, WORD_FOLDER) && has(bytes, RELATIONSHIPS) && has(bytes, CONTENT_TYPES))
+    return "docx";
   return null;
 }
 

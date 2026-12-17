@@ -2,7 +2,23 @@
 // before it keeps one (PROGRESS, Questions 68).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pictureKind } from "../src/picture-kind.ts";
+import { documentKind, pictureKind } from "../src/picture-kind.ts";
+
+const archive = (path: string) =>
+  new TextEncoder().encode(`PK\u0003\u0004[Content_Types].xml\0_rels/.rels\0${path}`);
+
+void test("a Word package can name a different document part without admitting other Office files", () => {
+  assert.equal(documentKind(archive("word/document2.xml")), "docx");
+  assert.equal(documentKind(archive("xl/workbook.xml")), null);
+  assert.equal(documentKind(archive("ppt/presentation.xml")), null);
+});
+
+void test("locked Office files can be explained without treating every compound file as Word", () => {
+  const header = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  const locked = Buffer.concat([header, Buffer.from("EncryptedPackage\0", "utf16le")]);
+  assert.equal(documentKind(header), null);
+  assert.equal(documentKind(locked), "locked");
+});
 
 // Made-up data only (AGENTS.md, rule 8): each file is the first bytes of its kind, then filler.
 const filled = (head: readonly number[], size: number) => {

@@ -551,7 +551,7 @@
       "unreadable": "Can’t open “{{name}}”. Remove it and choose an unlocked PDF or DOCX file.",
       "expanded": "“{{name}}” takes up more than {{size}} when unpacked. Choose a smaller Word document.",
       "longText": "“{{name}}” is too long. Choose a document with up to {{max}} characters.",
-      "textTotal": "Documents for this application can contain up to {{max}} characters in total. Remove a document from this message and try again.",
+      "textTotal": "Remove a document. This application allows {{max}} characters across all documents.",
       "size": "“{{name}}” is over {{size}}",
       "sizeOf": "One file is over {{size}}",
       "name": "A file name is longer than {{max}} characters",
