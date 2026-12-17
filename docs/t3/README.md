@@ -76,6 +76,10 @@ No scheduled tasks beyond the daily posting watch, no usage tracking, no speech,
 
 ## Phase 1, sorted
 
+On 2026-12-17 the owner moved three sign-in items to Phase 2. That leaves **93 of the original 96 items** in Phase 1, including 12 of the 15 provider items. The tables below preserve the original scan.
+
+Installed Codex handles the browser response itself. ApplyCalm keeps the controls to open the sign-in page and copy its link. The field for pasting a return address and the help for that step belong with managed sign-in. “Continue authentication” and its expiry message belong with providers that use the Agent Client Protocol. See [Settings and providers](./settings-providers.md#85-sign-in-and-sign-out).
+
 A Phase 1 row that differs from T3 Code is not always work owed. Claude sorted the 171 rows by reading each against the map's own words. The owner can move any of them.
 
 | Group                                  | Rows | What it means                                                                                                                                                                                                                   |
