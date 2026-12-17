@@ -26,33 +26,51 @@ function isFile(entry: FileSystemEntry): entry is FileSystemFileEntry {
   return entry.isFile;
 }
 
-async function readDirectory(directory: FileSystemDirectoryEntry, signal: AbortSignal) {
+async function* readDirectory(directory: FileSystemDirectoryEntry, signal: AbortSignal) {
   const reader = directory.createReader();
-  const entries: FileSystemEntry[] = [];
   // Chromium returns a directory in batches. Only an empty batch means the list is complete.
   while (!signal.aborted) {
     const batch = await new Promise<FileSystemEntry[]>((resolve, reject) =>
       reader.readEntries(resolve, reject),
     );
-    if (!batch.length) break;
-    entries.push(...batch);
+    if (!batch.length) return;
+    yield batch;
   }
-  return entries;
+}
+
+async function listed(entry: FileSystemFileEntry): Promise<FolderFile | undefined> {
+  try {
+    const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject));
+    return { file, path: entry.fullPath.slice(1) };
+  } catch (error) {
+    // A file can disappear after Chromium listed its name. Keep its siblings and warn once.
+    if (error instanceof DOMException) return undefined;
+    throw error;
+  }
 }
 
 export async function listFolder(source: FolderSource, signal: AbortSignal) {
+  signal.throwIfAborted();
   const files = source.picked.map((file) => ({ file, path: file.webkitRelativePath || file.name }));
   const pending = [...(source.directories ?? [])];
+  let incomplete = false;
   for (const directory of pending) {
-    const entries = await readDirectory(directory, signal);
-    for (const entry of entries) {
-      signal.throwIfAborted();
-      if (isDirectory(entry)) pending.push(entry);
-      else if (isFile(entry) && supported.test(entry.name)) {
-        const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject));
-        files.push({ file, path: entry.fullPath.slice(1) });
+    signal.throwIfAborted();
+    try {
+      for await (const entries of readDirectory(directory, signal)) {
+        signal.throwIfAborted();
+        pending.push(...entries.filter(isDirectory));
+        const matching = entries.filter(isFile).filter((entry) => supported.test(entry.name));
+        const batch = await Promise.all(matching.map(listed));
+        incomplete ||= batch.includes(undefined);
+        files.push(...batch.filter((file) => file !== undefined));
       }
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      signal.throwIfAborted();
+      incomplete = true;
     }
   }
-  return folderChoices(files);
+  signal.throwIfAborted();
+  return { files: folderChoices(files), incomplete };
 }

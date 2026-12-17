@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 268. 43 Electron cases passed. Check CI and the remaining council reports.
+PR 268. 59 Electron cases and 28 unit tests passed. Check CI and the last review.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -261,6 +261,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 268. Page through files. Keep readable entries and warn about the rest.
 - 2026-12-17 PR 268. Keep one selection per drop. Preserve spaces and Arabic folder order.
 - 2026-12-17 Next 138. Choose individual files from a folder locally.
 - 2026-12-17 PR 267. Missing files block Send. Keep Stop, site checks and limits. Cancel replaced reads.
@@ -271,8 +272,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-17 Next 147. Read documents off-thread. Recover PDF ends. Cap expanded DOCX at 10 MiB and text at 20,000 characters per job. Later moves override CV choices.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries during turns and for closed jobs, site cards or questions.
 - 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.
-- 2026-12-16 Next 219. Turn cleanup reports a failed tool shutdown.
-- 2026-12-16 Next 219. Reads refuse known failures sooner. Both notes say when to retry.
-- 2026-12-16 Next 219. A failure past the send limit no longer cancels an earlier answer.
+- 2026-12-16 Next 219. Report shutdown failures, explain retries and keep earlier answers past the send limit.
 - 2026-12-16 Next 219. The tools stop at private or unverified sites. A DNS failure at load time can mean a dead link (77, 87).
 - 2026-12-16 Next 218. Continue filling after a refused link (73). Report when the person revokes the site.

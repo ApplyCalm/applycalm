@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { folderChoices } from "../../../src/renderer/workspace/folder-files.ts";
+import { folderChoices, listFolder } from "../../../src/renderer/workspace/folder-files.ts";
 
 void test("the folder lists supported names in order and keeps duplicate basenames distinct", () => {
   const first = new File([], "draft.pdf");
@@ -27,4 +27,18 @@ void test("folder selection accepts each supported extension regardless of case"
   });
   assert.equal(folderChoices(items).length, kinds.length);
   assert.deepEqual(folderChoices([]), []);
+});
+
+void test("a cancelled listing stops before sorting the chosen files", async () => {
+  const source = { picked: [new File([], "Draft.pdf")] };
+  await assert.rejects(listFolder(source, AbortSignal.abort()), { name: "AbortError" });
+});
+
+void test("the selected folder lists supported files without opening their contents", async () => {
+  const file = new File([], "Draft.pdf");
+  const source = { picked: [file, new File([], "notes.txt")] };
+  const listing = await listFolder(source, new AbortController().signal);
+  assert.equal(listing.incomplete, false);
+  assert.equal(listing.files.length, 1);
+  assert.equal(listing.files[0]?.file, file);
 });
