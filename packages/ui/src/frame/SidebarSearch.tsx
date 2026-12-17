@@ -1,10 +1,11 @@
 import { CutText } from "../CutText.tsx";
 import { SearchField } from "../SearchField.tsx";
-import { ITEM, NO_LINE_BY_OPEN_ROW } from "./NavigationList.tsx";
+import { JobRow, type RowMenu } from "./JobRow.tsx";
 
 /** One application the sidebar's search found, as T3 Code's search result row shows a thread. */
 interface SearchRow {
   readonly id: string;
+  readonly menuName: string;
   readonly href: string;
   readonly role: string;
   /** When it last changed, already written in the person's language. */
@@ -71,14 +72,19 @@ function Result({ row }: { readonly row: SearchRow }) {
           text={row.role}
           className={`min-w-0 flex-1 ${row.settled ? ROLE.settled : ROLE.open}`}
         />
-        <span className="shrink-0 text-meta text-ink-muted tabular-nums">{row.when}</span>
+        <span className="min-w-5 shrink-0 text-end text-meta text-ink-muted tabular-nums group-hover:invisible group-focus-within:invisible">
+          {row.when}
+        </span>
       </span>
-      <CutText data-company="" text={row.company} className="min-w-0 text-ink-muted" />
+      {row.company ? (
+        <CutText data-company="" text={row.company} className="min-w-0 text-ink-muted" />
+      ) : null}
     </span>
   );
 }
 
 interface ResultsProps {
+  readonly menu: RowMenu | undefined;
   readonly search: SidebarSearch;
   /** The application open in the Workspace or beside the Applications list. */
   readonly openId: string | undefined;
@@ -86,7 +92,7 @@ interface ResultsProps {
 }
 
 /** One flat list of what the search found, every status in it, in place of Working on. */
-export function SearchResults({ search, openId, onPick }: ResultsProps) {
+export function SearchResults({ search, openId, onPick, menu }: ResultsProps) {
   const { name, rows, failed, empty } = search.results;
   const line = failed ?? (rows?.length === 0 ? empty : undefined);
   return (
@@ -101,17 +107,17 @@ export function SearchResults({ search, openId, onPick }: ResultsProps) {
       )}
       <ul className="flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none]">
         {(failed === undefined ? (rows ?? []) : []).map((row) => (
-          <li key={row.id} className={`py-0.5 ${NO_LINE_BY_OPEN_ROW}`}>
-            <a
-              href={row.href}
-              onClick={onPick}
-              aria-current={row.id === openId ? "page" : undefined}
-              data-settled={row.settled ? "" : undefined}
-              className={`${ITEM} group h-11 hover:bg-line aria-[current=page]:bg-surface aria-[current=page]:ring-1 aria-[current=page]:ring-line`}
-            >
-              <Result row={row} />
-            </a>
-          </li>
+          <JobRow
+            key={row.id}
+            row={row}
+            menu={menu}
+            onPick={onPick}
+            compact={!row.company}
+            aria-current={row.id === openId ? "page" : undefined}
+            data-settled={row.settled ? "" : undefined}
+          >
+            <Result row={row} />
+          </JobRow>
         ))}
       </ul>
     </nav>

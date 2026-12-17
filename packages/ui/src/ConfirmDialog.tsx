@@ -5,7 +5,8 @@ import { useInertBehind } from "./inert-behind.ts";
 
 interface ConfirmDialogProps {
   readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
+  readonly finalFocus?: () => HTMLElement | boolean;
+  readonly onOpenChange: (open: boolean, event: Event) => void;
   readonly title: string;
   /** What the action changes, which the person reads before they choose. */
   readonly children: ReactNode;
@@ -13,7 +14,7 @@ interface ConfirmDialogProps {
   readonly confirm: string;
   /** The word that leaves everything as it was, such as "Keep". */
   readonly cancel: string;
-  readonly onConfirm: () => void;
+  readonly onConfirm: (event: MouseEvent) => void;
 }
 
 /**
@@ -23,6 +24,7 @@ interface ConfirmDialogProps {
 export function ConfirmDialog({
   open,
   onOpenChange,
+  finalFocus,
   title,
   children,
   confirm,
@@ -33,15 +35,16 @@ export function ConfirmDialog({
   return (
     <AlertDialog.Root
       open={open}
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
         if (!next) release();
-        onOpenChange(next);
+        onOpenChange(next, details.event);
       }}
     >
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-(--shade)" />
         <AlertDialog.Popup
           ref={hold}
+          finalFocus={finalFocus}
           className="fixed inset-0 z-50 m-auto flex h-fit max-h-full w-full max-w-md flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none"
         >
           <AlertDialog.Title className="text-heading font-medium">{title}</AlertDialog.Title>
@@ -56,9 +59,10 @@ export function ConfirmDialog({
             <AlertDialog.Close render={<Button />}>{cancel}</AlertDialog.Close>
             <Button
               kind="danger"
-              onClick={() => {
+              onClick={(event) => {
+                if (event.detail > 1) return;
                 release();
-                onConfirm();
+                onConfirm(event.nativeEvent);
               }}
             >
               {confirm}

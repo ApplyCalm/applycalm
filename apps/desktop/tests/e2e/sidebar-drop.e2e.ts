@@ -144,6 +144,12 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(await held(page, say), ["dropped.png", "again.png"]);
         await shown(marked(page), { state: "hidden" });
         // An application whose site is not yet confirmed says so, as a drop on its box does.
+        await open.hover();
+        const more = open.locator("..").getByRole("button");
+        await shown(more);
+        await dragOn(more, png("menu.png", form), false);
+        assert.equal(await marked(page).count(), 1);
+        await leave(more, png("menu.png", form));
         await dragOn(rowOf(page, say, second), png("early.png", form), true);
         await atApplication(page, second);
         await refusal(page, say("composer.refused.early"));

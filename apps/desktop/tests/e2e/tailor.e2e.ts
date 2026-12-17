@@ -206,6 +206,11 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(text.includes(LUMEN[language].line), false);
         const [application] = await page.evaluate(() => window.applycalm.listApplications());
         assert.equal(application?.status, "inProgress");
+        await page.locator("[data-part=sidebar] nav[aria-labelledby] a").first().press("Shift+F10");
+        await page.getByRole("option", { name: say("commands.record"), exact: true }).click();
+        const record = page.locator("[data-part=record]");
+        await shown(record.getByRole("button", { name: say("record.showCv"), exact: true }));
+        assert.equal(await record.getByText(say("record.cvSent"), { exact: true }).count(), 0);
       } finally {
         await app.close();
       }

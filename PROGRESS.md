@@ -2,7 +2,7 @@
 
 ## Now
 
-Four dependency updates have merged. Dependabot changed PR 218 to ACP SDK 2.13.2. Check the revised PR and verify all five versions on main. The owner accepted the existing screenshot failures for these five updates. Keep all references and the warning.
+All five dependency PRs merged. The repository check and 49 Electron tests passed on main at 5d3db4b7. Keep the screenshot warning and references. Check the compact job menu on the updated branch before handing it to the owner for manual merge.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -269,6 +269,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Add a keyboard and pointer menu to compact job rows in Working on and search. Pin, snooze, open the record or confirm Archive. Keep Find in activity for active jobs.
 - 2026-12-17 Check ACP SDK 2.13.2 after Dependabot rebased PR 218. English and Arabic prompts passed a local NDJSON round trip. The combined dependency check and audit passed with the four existing audit exceptions.
 - 2026-12-17 Check Vite 8.4.1, i18next 27.2.11, IBM Plex Sans 5.3.1 and ACP SDK 2.12.1 alongside the corrected Effect upgrade. All 39 font assets matched.
 - 2026-12-17 Align the SQLite driver and Node packages with Effect 4.2.1 in PR 217. The original update left all three at 4.1.7.

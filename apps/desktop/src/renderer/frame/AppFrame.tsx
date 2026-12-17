@@ -30,6 +30,7 @@ import {
 import type { SettingsState } from "../use-settings.ts";
 import { CoveredContext } from "./covered.ts";
 import { Commands, useCommands } from "./Commands.tsx";
+import { useJobActions } from "./JobActions.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
 import { PaneDragContext } from "./pane-drag.ts";
@@ -161,16 +162,29 @@ function useDock(): Dock {
 }
 
 function useRows() {
-  const { workingOn, base, now } = useFrameData();
+  const { t } = useTranslation();
+  const { workingOn, base, now, threads } = useFrameData();
   const language = useLanguage();
-  return workingOn.map((application) => ({
-    id: application.id,
-    href: `${base}workspace/${application.id}`,
-    role: application.role,
-    when: sinceShort(application.changed, now, language),
-    company: application.company,
-    step: <NextStep application={application} />,
-  }));
+  const states = new Map(threads?.map((entry) => [entry.applicationId, entry]));
+  return workingOn
+    .map((application) => {
+      const state = states.get(application.id);
+      const until = state?.snoozedUntil;
+      return {
+        pinned: state?.pinned ?? false,
+        snoozed: !!until && Date.parse(until) > now.getTime(),
+        id: application.id,
+        href: `${base}workspace/${application.id}`,
+        role: application.role,
+        when: sinceShort(application.changed, now, language),
+        company: application.company,
+        menuName: t("commands.jobMenu", { role: application.role }),
+        step: application.waiting ? <NextStep application={application} /> : null,
+      };
+    })
+    .toSorted(
+      (a, b) => Number(a.snoozed) - Number(b.snoozed) || Number(b.pinned) - Number(a.pinned),
+    );
 }
 
 interface AppFrameProps {
@@ -193,8 +207,10 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const newApplication = useNewApplication(base);
   const drop = useRowDrop(base);
   const commands = useCommands();
+  const jobs = useJobActions();
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
   const pages = destinations(t, base);
+  const actions = { current: active, pages, close: commands.close, jobs };
   const rows = useRows();
   const search = useSidebarSearchWords();
   const sidebar = (onPick?: () => void) => (
@@ -228,12 +244,15 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
         names={names}
         dock={dock}
         isToggle={isToggle}
-        notice={errors === undefined || covered ? undefined : <ErrorNotice {...errors} />}
+        notice={
+          covered ? undefined : errors === undefined ? jobs.notice : <ErrorNotice {...errors} />
+        }
       >
-        <CoveredContext value={covered || commands.menu !== undefined}>{children}</CoveredContext>
-        {commands.menu === undefined ? null : (
-          <Commands menu={commands.menu} current={active} pages={pages} close={commands.close} />
-        )}
+        <CoveredContext value={covered || commands.menu !== undefined || !!jobs.dialog}>
+          {children}
+        </CoveredContext>
+        {jobs.dialog}
+        {commands.menu === undefined ? null : <Commands menu={commands.menu} {...actions} />}
       </Frame>
     </PaneDragContext>
   );

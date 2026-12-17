@@ -5,7 +5,7 @@ import { type DragEvent, useCallback, useEffect, useState } from "react";
 import { droppedFiles, holdDropped } from "../workspace/dropped-pictures.ts";
 import { dropHandlers } from "../workspace/picture-drop.ts";
 
-const withinRow = (event: DragEvent<HTMLAnchorElement>): boolean =>
+const withinRow = (event: DragEvent<HTMLLIElement>): boolean =>
   event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget);
 
 /** The row the files are held over, and each row's drag handlers. */
@@ -20,7 +20,7 @@ export function useRowDrop(base: string) {
   }, [over]);
   const on = useCallback(
     (id: string) =>
-      dropHandlers<DragEvent<HTMLAnchorElement>>({
+      dropHandlers<DragEvent<HTMLLIElement>>({
         within: withinRow,
         mark: (marked) => setOver((now) => (marked ? id : now === id ? undefined : now)),
         take: (event) => {

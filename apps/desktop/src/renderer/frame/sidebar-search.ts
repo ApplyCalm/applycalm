@@ -21,6 +21,7 @@ export function useSidebarSearchWords(): SidebarSearch | undefined {
       id: application.id,
       href: hrefOf(application),
       role: application.role,
+      menuName: t("commands.jobMenu", { role: application.role }),
       when: sinceShort(application.changed, found.now, language),
       company: application.company,
       settled: settled(application),

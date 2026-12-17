@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
+import { useFrameData } from "../frame/frame-data.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -38,7 +39,7 @@ async function readApplications(chosen: string | undefined): Promise<Loaded> {
       window.applycalm.listThreadStates(),
     ]);
     const row = rows.find((candidate) => candidate.id === chosen);
-    if (row === undefined || atWork(row.status)) return { rows, states, now: new Date() };
+    if (row === undefined) return { rows, states, now: new Date() };
     return { rows, states, record: await window.applycalm.getRecord(row.id), now: new Date() };
   } catch (error) {
     console.error(error);
@@ -76,7 +77,7 @@ function useThreadControls(
     [rows],
   );
   const snoozedIds = useMemo(() => {
-    const nowMs = (rows?.now ?? fallbackNow).getTime();
+    const nowMs = Math.max(rows?.now.getTime() ?? 0, fallbackNow.getTime());
     return new Set(
       (rows?.states ?? [])
         .filter((s) => s.snoozedUntil !== null && Date.parse(s.snoozedUntil) > nowMs)
@@ -134,7 +135,7 @@ export function ApplicationsScreen({
     [rows, untitled],
   );
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
-  const controls = useThreadControls(selectedId, rows, opened);
+  const controls = useThreadControls(selectedId, rows, useFrameData().now);
   const address = useContext(PageAddressContext);
   const move = async (status: Status) => {
     const moving = selectedId;
