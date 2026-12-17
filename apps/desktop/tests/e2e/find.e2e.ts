@@ -8,7 +8,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront } from "./app.ts";
 import {
   addToFeed,
@@ -321,6 +321,30 @@ void test("another application's feed opens with no find bar", LIMIT, async () =
   }
 });
 
+/** If nothing matches on screen, Find reveals the first result from the current position. */
+async function findOffscreen(page: Page, field: Locator, address: Locator): Promise<void> {
+  await field.clear();
+  await addToFeed(page, `<p>${"Kestrel Maps ".repeat(100)}</p>`, "start");
+  await drawn(page);
+  await address.evaluate((box) => {
+    const feed = box.closest("[data-part=feed]");
+    if (!feed) throw new Error("No feed around the address");
+    box.scrollTop = 0;
+    feed.scrollTop += box.getBoundingClientRect().bottom - feed.getBoundingClientRect().bottom + 24;
+  });
+  await drawn(page);
+  const later = await page.locator("#current").evaluate((line) => {
+    const feed = line.closest("[data-part=feed]");
+    return feed && line.getBoundingClientRect().top >= feed.getBoundingClientRect().bottom;
+  });
+  assert.ok(later);
+  await field.fill("team=marsh");
+  await counted(page, 2);
+  assert.equal((await findFacts(page)).count, "1/2");
+  assert.ok((await findFacts(page)).inView);
+  assert.ok(await address.evaluate((box) => box.scrollTop > 0));
+}
+
 for (const language of ["en", "ar"] as const)
   void test(
     `in ${language}, Find passes an address match hidden by its box and one behind the bar`,
@@ -337,7 +361,7 @@ for (const language of ["en", "ar"] as const)
         const address = page.getByRole("region", { name: say("site.address") });
         await shown(address);
         await openFind(page, say);
-        await addToFeed(page, '<p id="current">marsh</p>');
+        await addToFeed(page, '<p id="current">team=marsh</p>');
         await addToFeed(page, `<p>${"Kestrel Maps ".repeat(100)}</p>`);
         const covered = await address.evaluate((box) => {
           const feed = box.closest("[data-part=feed]");
@@ -365,6 +389,7 @@ for (const language of ["en", "ar"] as const)
         await page.keyboard.press("Shift+Enter");
         await counted(page, 3, 2);
         assert.ok((await findFacts(page)).inView);
+        await findOffscreen(page, fieldOf(page, say), address);
       } finally {
         await app.close();
       }
