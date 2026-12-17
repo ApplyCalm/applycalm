@@ -2,7 +2,7 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. Next 1 lists the three Phase 0 items for the owner. See the [roadmap](./docs/ROADMAP.md) and `spikes/`. The specs and `approved-dependencies.txt` record the owner's choices. The measured pass checks `docs/design/approved/`. Claude Code uses `.agents/skills/pstack-unslop/SKILL.md`.
+The saved-answer timing fix passed the full checks. Open its separate PR, then finish the reviews of 259 and 258.
 
 See `docs/log/` for `main`.
 
@@ -263,6 +263,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Wait for the lookup to read saved answers before changing them in two tests.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.
