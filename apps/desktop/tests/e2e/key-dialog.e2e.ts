@@ -162,6 +162,14 @@ void test(
       await field.fill("made-up-key-0001");
       await field.press("Enter");
       await shown(status.getByText(say("settings.providers.signInFailed")));
+      assert.equal(
+        await status
+          .getByRole("alert")
+          .filter({ hasText: /API rates/u })
+          .count(),
+        1,
+      );
+      await status.screenshot({ path: join(shots, "unconfirmed.png") });
       await side.click();
       await shown(page.getByRole("heading", { name: "Side", exact: true }));
       await shown(status.getByText(say("settings.providers.checking")), { state: "hidden" });

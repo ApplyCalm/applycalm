@@ -3,6 +3,8 @@
 // Arabic, at the usual and the smallest window. It keeps pictures in apps/desktop/dist/e2e/codex-api-key.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts codex-api-key
 import assert from "node:assert/strict";
+import { count } from "../../src/renderer/format.ts";
+import { API_KEY_MOST } from "../../src/shared/settings-info.ts";
 import {
   chmodSync,
   existsSync,
@@ -388,7 +390,10 @@ for (const language of ["en", "ar"] as const) {
           await buttonOf(app.page, say, "settings.providers.connect").isDisabled(),
           true,
         );
-        await shown(statusOf(app.page).getByText(say("settings.providers.keyTooLong")));
+        const limit = count(API_KEY_MOST, language);
+        const error = statusOf(app.page).getByText(say("settings.providers.keyTooLong", { limit }));
+        await shown(error);
+        assert.ok((await error.innerText()).includes(limit));
         assert.equal(await field.inputValue(), "");
         await statusOf(app.page).screenshot({ path: join(shots, `${language}-too-long.png`) });
         await field.fill(MADE_UP_KEY);

@@ -3,6 +3,8 @@ import { type ClipboardEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, TextField } from "@applycalm/ui";
 import { API_KEY_MOST } from "../../../shared/settings-info.ts";
+import { count } from "../../format.ts";
+import { useLanguage } from "../../i18n.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import type { CodexView } from "./provider-status.ts";
 
@@ -110,6 +112,7 @@ export function KeyForm({
   readonly onConnect: (apiKey: string) => void;
 }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const [apiKey, setApiKey] = useState<string | null>("");
   const blank = apiKey === null || apiKey.trim() === "";
   return (
@@ -124,7 +127,11 @@ export function KeyForm({
       <TextField
         label={t("settings.providers.apiKeyLabel")}
         description={t("settings.providers.apiKeyHelp")}
-        error={apiKey === null ? t("settings.providers.keyTooLong") : undefined}
+        error={
+          apiKey === null
+            ? t("settings.providers.keyTooLong", { limit: count(API_KEY_MOST, language) })
+            : undefined
+        }
         defaultValue=""
         secret
         maxLength={API_KEY_MOST}
