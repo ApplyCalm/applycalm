@@ -292,7 +292,7 @@ Answer, on 2026-12-08: Say both plainly. The rules are "rules about how ApplyCal
 
 ## Next 138
 
-On 2026-12-17 the owner chose “Build both with Phase 1 actions” for the application menu and command palette. Both offer Find in activity.
+On 2026-12-17 the owner chose “Build both with Phase 1 actions” for the application menu and command palette. Both offer Find in activity. The owner chose to keep Cmd+F or Ctrl+F in the command palette. In every other menu and dialog the shortcut waits. In a sidebar menu the person chooses Find explicitly to switch applications.
 
 ## Next 98
 

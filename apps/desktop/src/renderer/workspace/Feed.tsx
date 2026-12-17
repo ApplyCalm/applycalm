@@ -1,5 +1,14 @@
 import { ChevronDown, CircleSlash, FileDown, FileX } from "lucide-react";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { FindRequest } from "../frame/find-request.ts";
 import { useTranslation } from "react-i18next";
 import type { DownloadWhy } from "@applycalm/core/run-events";
@@ -153,15 +162,46 @@ function ToEnd({ onPress }: { readonly onPress: (byKeys: boolean) => void }) {
   );
 }
 
+function useFind(
+  id: string,
+  scroller: RefObject<HTMLElement | null>,
+  followed: RefObject<Followed | undefined>,
+) {
+  const [asked, setAsked] = useState(0);
+  const find = use(FindRequest);
+  const newest = useRef(false);
+  const open = useCallback(
+    (fresh = false) => {
+      newest.current = fresh;
+      followed.current?.hold(true);
+      setAsked((turn) => turn + 1);
+    },
+    [followed],
+  );
+  useEffect(() => find?.listen(id, open), [id, find, open]);
+  // A newly opened feed has not reached its first resize observation yet.
+  // Place it once the space for the Find bar has been added.
+  useLayoutEffect(() => {
+    const feed = scroller.current;
+    if (asked && newest.current && feed)
+      feed.scrollTo({ top: feed.scrollHeight, behavior: "instant" });
+    newest.current = false;
+  }, [asked, scroller]);
+  const closeFind = () => {
+    setAsked(0);
+    followed.current?.hold(false);
+    document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
+  };
+  useFindKeys(scroller, { open: asked > 0, onAsk: open, onClose: closeFind });
+  return { asked, finding: asked > 0, closeFind };
+}
+
 /** The activity feed, newest at the bottom. It opens on its newest entry and follows it. */
 export function Feed({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
   const scroller = useRef<HTMLElement>(null);
   const followed = useRef<Followed>(undefined);
   const [atEnd, setAtEnd] = useState(true);
-  const [asked, setAsked] = useState(0);
-  const finding = asked > 0;
-  const find = use(FindRequest);
   useEffect(() => {
     const feed = scroller.current;
     if (feed === null) return undefined;
@@ -179,21 +219,7 @@ export function Feed({ application }: { readonly application: Application }) {
     const entry = scroller.current?.firstElementChild?.children[index];
     if (entry !== undefined) followed.current?.goTo(entry);
   };
-  const openFind = useCallback(() => {
-    followed.current?.hold(true);
-    setAsked((turn) => turn + 1);
-  }, []);
-  useEffect(() => find?.listen(application.id, openFind), [application.id, find, openFind]);
-  const closeFind = () => {
-    setAsked(0);
-    followed.current?.hold(false);
-    document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
-  };
-  useFindKeys(scroller, {
-    open: finding,
-    onAsk: openFind,
-    onClose: closeFind,
-  });
+  const { asked, finding, closeFind } = useFind(application.id, scroller, followed);
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
   // feed 1 to 1.5 px back from its end in some runs. While it follows, the feed keeps its own place.
   return (

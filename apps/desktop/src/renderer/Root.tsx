@@ -5,7 +5,7 @@ import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
-import { CoveredContext } from "./frame/covered.ts";
+import { CommandDismissed, CoveredContext, useCommandCover } from "./frame/covered.ts";
 import { FindRequest, findRequests } from "./frame/find-request.ts";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
@@ -137,6 +137,7 @@ export function Root({ initial, setAside }: RootProps) {
   const [route, setRoute] = useState(currentRoute);
   const { behind, keep, address } = useBehind();
   const [find] = useState(findRequests);
+  const cover = useCommandCover();
   useEffect(() => {
     const follow = () => {
       const next = currentRoute();
@@ -159,11 +160,13 @@ export function Root({ initial, setAside }: RootProps) {
           <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
         ) : (
           <LiveFrame>
-            <CoveredContext value={settings}>
-              <PageAddressContext value={address}>
-                <AppPage route={page} state={state} />
-              </PageAddressContext>
-            </CoveredContext>
+            <CommandDismissed value={cover.dismissed}>
+              <CoveredContext value={settings || cover.held}>
+                <PageAddressContext value={address}>
+                  <AppPage route={page} state={state} />
+                </PageAddressContext>
+              </CoveredContext>
+            </CommandDismissed>
             {settings ? (
               <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
             ) : null}

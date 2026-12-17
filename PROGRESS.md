@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 138 on `application-commands`. The application menu and command palette passed 77 Electron tests. Next, council review. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130 and 121 (Questions 63 and 64).
+Next 138 on `application-commands`. PR 259. 99 Electron tests passed. Keep the saved-answer test timing fix separate, as the owner chose. The owner chose the palette exception for Cmd/Ctrl+F. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130 and 121 (Questions 63 and 64).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -259,6 +259,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 259. Hold the browser for a double click. Fix Find, focus, Arabic keys and menu labels.
 - 2026-12-17 Next 138. Open Find from a Working on row or with Cmd+K or Ctrl+K in the workspace.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.

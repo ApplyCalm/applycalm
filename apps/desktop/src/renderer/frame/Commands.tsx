@@ -18,6 +18,7 @@ import {
   SIDEBAR_TOGGLE,
 } from "../shortcuts.ts";
 import { COMPOSER_FIELD } from "../workspace/composer-send.ts";
+import { CommandDismissed } from "./covered.ts";
 import { FindRequest } from "./find-request.ts";
 import { useFrameData } from "./frame-data.ts";
 
@@ -31,6 +32,7 @@ type Menu = Row | "palette";
 
 export function useCommands() {
   const [menu, setMenu] = useState<Menu>();
+  const dismissed = use(CommandDismissed);
   useEffect(() => {
     const press = (event: globalThis.KeyboardEvent) => {
       if (heldOrComposing(event) || !pressedChord(event, onMac(), PALETTE) || popupOpen()) return;
@@ -42,7 +44,10 @@ export function useCommands() {
   }, []);
   return {
     menu,
-    close: () => setMenu(undefined),
+    close: (event?: Event) => {
+      dismissed?.(event);
+      setMenu(undefined);
+    },
     onRow: (id: string, anchor: HTMLAnchorElement, picked: Row["picked"]) =>
       setMenu({ id, anchor, picked }),
   };
@@ -67,7 +72,7 @@ interface Props {
   readonly menu: Menu;
   readonly current: string | undefined;
   readonly pages: readonly NavigationItem[];
-  readonly close: () => void;
+  readonly close: (event?: Event) => void;
 }
 
 const go = (href: string) => () => {
@@ -102,7 +107,7 @@ function useGroups({ menu, current, pages }: Props, query: string) {
   const find: Command = {
     label: t("find.label"),
     icon: TextSearch,
-    shortcut: FIND,
+    ...(menu === "palette" ? { shortcut: FIND } : {}),
     terms: t("commands.findTerms"),
     run: () => {
       if (id !== undefined) request?.ask(id, href);
@@ -136,13 +141,13 @@ function useGroups({ menu, current, pages }: Props, query: string) {
   }
   const job = workingOn.find((item) => item.id === id);
   const row: Group = {
-    label: job?.company ?? t("frame.workingOn"),
+    label: job?.company.trim() || job?.role.trim() || t("frame.workingOn"),
     items: [find, { label: t("commands.open"), icon: AppWindow, run: go(href) }],
   };
   const filtered = matches(menu === "palette" ? groups : [row], query);
   return {
     filtered,
-    find: id === undefined ? undefined : find,
+    find: menu === "palette" && id !== undefined ? find : undefined,
     title: menu === "palette" ? t("commands.title") : row.label,
   };
 }
@@ -160,7 +165,7 @@ function matches(groups: Group[], query: string) {
     .filter((group) => group.items.length > 0);
 }
 
-type Pick = (item: Command) => void;
+type Pick = (item: Command, event?: Event) => void;
 
 function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) {
   const { t } = useTranslation();
@@ -168,10 +173,10 @@ function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) 
   return (
     <Autocomplete.Item
       value={item}
-      onClick={() => pick(item)}
+      onClick={(event) => pick(item, event.nativeEvent)}
       className="flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-accent-soft data-highlighted:text-accent-ink"
     >
-      <Icon icon={item.icon} />
+      <Icon icon={item.icon} pointing={item.icon === PanelLeft} />
       <span className="min-w-0 flex-1 truncate" title={item.label}>
         <bdi>{item.label}</bdi>
       </span>
@@ -223,10 +228,11 @@ function useKeys(props: Props, pick: Pick, find: Command | undefined, groups: Gr
       event.stopPropagation();
       pick(find);
     }
-    if (props.menu !== "palette" || !/^\d$/.test(event.key) || event.altKey || event.shiftKey)
-      return;
+    if (props.menu !== "palette" || event.altKey || event.shiftKey) return;
     if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return;
-    const item = groups.flatMap((group) => group.items)[Number(event.key) - 1];
+    const digit = /^[1-9]$/.test(event.key) ? event.key : /^Digit([1-9])$/.exec(event.code)?.[1];
+    if (!digit) return;
+    const item = groups.flatMap((group) => group.items)[Number(digit) - 1];
     if (item) {
       event.preventDefault();
       pick(item);
@@ -290,9 +296,9 @@ export function Commands(props: Props) {
   const { filtered, find, title } = useGroups(props, query.trim());
   const chosen = useRef(false);
   const frame = useFrame();
-  const pick = (item: Command) => {
+  const pick: Pick = (item, event) => {
     chosen.current = true;
-    close();
+    close(event);
     if (menu !== "palette") menu.picked?.();
     else if (item.run !== frame.toggle) frame.hideOverlay();
     item.run();
@@ -306,8 +312,8 @@ export function Commands(props: Props) {
   return (
     <Dialog.Root
       open
-      onOpenChange={(next) => {
-        if (!next) close();
+      onOpenChange={(next, details) => {
+        if (!next) close(details.event);
       }}
     >
       <Dialog.Portal>
@@ -319,7 +325,12 @@ export function Commands(props: Props) {
           finalFocus={() => {
             release();
             if (chosen.current) return false;
-            return palette ? (document.getElementById(COMPOSER_FIELD) ?? true) : menu.anchor;
+            if (!palette) return menu.anchor;
+            return (
+              document.querySelector<HTMLElement>("[data-overlay] a") ??
+              document.getElementById(COMPOSER_FIELD) ??
+              true
+            );
           }}
           className={`fixed z-50 flex flex-col rounded-card border border-line bg-raised text-ink shadow-menu outline-none ${position}`}
         >
