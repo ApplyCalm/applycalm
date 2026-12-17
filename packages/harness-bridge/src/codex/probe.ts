@@ -3,8 +3,9 @@
 // The probe accepts any Codex version (owner, 2026-12-06) and starts no thread.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { Data, Effect, PubSub, Schema } from "effect";
-import { CLIENT_INFO, type CodexClient, type CodexEvent, initialize } from "./client.ts";
+import { Data, Effect, PubSub, Redacted, Schema } from "effect";
+import { CLIENT_INFO, type CodexClient, type CodexEvent, CodexGone, initialize } from "./client.ts";
+import { checkPictures } from "./traits.ts";
 
 /** No Codex program ran from the PATH or path the run gives it. */
 export class CodexNotFound extends Data.TaggedError("CodexNotFound")<{
@@ -54,11 +55,13 @@ const ModelConfig = Schema.Struct({
 });
 const textOrNull = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 const ModelList = Schema.Struct({
+  nextCursor: Schema.optionalKey(Schema.NullOr(Schema.String)),
   data: Schema.Array(
     Schema.Struct({
       model: Schema.String,
       displayName: Schema.optionalKey(Schema.String),
       hidden: Schema.optionalKey(Schema.Boolean),
+      inputModalities: Schema.optionalKey(Schema.Unknown),
       isDefault: Schema.Boolean,
     }),
   ),
@@ -82,37 +85,86 @@ export interface CodexInspection {
   readonly models: readonly CodexModelOption[];
 }
 
-/** The model the person's config names in `cwd`, or the one Codex's own list marks its default. */
-const modelOf = (client: CodexClient, cwd: string) =>
+type ListedModel = (typeof ModelList.Type)["data"][number];
+// A server can keep sending fresh cursors without ever reaching the requested model.
+const MAX_MODEL_PAGES = 100;
+
+// The picker needs every page. A turn can stop as soon as it finds its model.
+const readModels = (client: CodexClient, named?: string | null) =>
   Effect.gen(function* () {
-    const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
-    const named = read.config.model ?? null;
+    const options = named == null ? {} : { includeHidden: true };
+    const models: ListedModel[] = [];
+    const seen = new Set<string>();
+    let params: { includeHidden?: boolean; cursor?: string } = options;
+    while (seen.size < MAX_MODEL_PAGES) {
+      const listed = yield* client
+        .request("model/list", params, ModelList)
+        .pipe(
+          Effect.catchTag(
+            "SchemaError",
+            () => new CodexGone({ message: "Unreadable model/list reply" }),
+          ),
+        );
+      if (named === undefined) {
+        for (const model of listed.data) models.push(model);
+      } else {
+        const entry = listed.data.find((model) =>
+          named === null ? model.isDefault : model.model === named,
+        );
+        if (entry !== undefined) return [entry];
+      }
+      const cursor = listed.nextCursor;
+      if (cursor == null || cursor === "" || seen.has(cursor)) return models;
+      seen.add(cursor);
+      params = { ...options, cursor };
+    }
+    return yield* new CodexGone({ message: `model/list exceeded ${MAX_MODEL_PAGES} pages` });
+  });
+
+// Own setup uses the account's list. A locked turn checks the bundled catalog it runs with.
+const modelOf = (client: CodexClient, named: string | null, ownPictures: boolean) =>
+  Effect.gen(function* () {
+    if (named !== null && !ownPictures) return named;
+    const [entry] = yield* readModels(client, named);
+    if (entry !== undefined) {
+      if (ownPictures) yield* checkPictures(entry.inputModalities);
+      return entry.model;
+    }
+    // Own setup also runs custom models absent from the list.
     if (named !== null) return named;
-    const listed = yield* client.request("model/list", {}, ModelList);
-    const fallback = listed.data.find((model) => model.isDefault);
-    if (fallback === undefined) return yield* Effect.fail(new NoModel());
-    return fallback.model;
+    return yield* new NoModel();
   });
 
 /** Makes the handshake, checks the person is signed in, and answers the model a run uses. */
-export const probeCodex = (client: CodexClient, cwd: string, preferredModel?: string) =>
+export const probeCodex = (
+  client: CodexClient,
+  cwd: string,
+  preferredModel?: string,
+  ownPictures = false,
+) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     if (answer.account === null && answer.requiresOpenaiAuth)
       return yield* Effect.fail(new CodexSignedOut());
     const chosen = preferredModel?.trim() ?? "";
-    if (chosen !== "") return chosen;
-    return yield* modelOf(client, cwd);
+    if (chosen !== "") return yield* modelOf(client, chosen, ownPictures);
+    const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
+    return yield* modelOf(client, read.config.model ?? null, ownPictures);
   });
 
 /** Reads sign-in status, Codex config model, and available models for Settings. */
-export const inspectCodex = (client: CodexClient, cwd: string) =>
+export const inspectCodex = (
+  client: CodexClient,
+  cwd: string,
+  onAccount?: (kind: string | null) => void,
+) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     const signedIn = !(answer.account === null && answer.requiresOpenaiAuth);
     const accountKind = answer.account?.type ?? null;
+    onAccount?.(accountKind);
     if (!signedIn) {
       const result: CodexInspection = {
         signedIn: false,
@@ -125,8 +177,8 @@ export const inspectCodex = (client: CodexClient, cwd: string) =>
       return result;
     }
     const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
-    const listed = yield* client.request("model/list", {}, ModelList);
-    const models: CodexModelOption[] = listed.data
+    const listed = yield* readModels(client);
+    const models: CodexModelOption[] = listed
       .filter((entry) => entry.hidden !== true)
       .map((entry) => ({
         id: entry.model,
@@ -214,3 +266,19 @@ export const startCodexChatGptLogin = (
       return yield* Effect.repeat(checkEvent, { until: (result) => result !== undefined });
     }),
   );
+
+const ApiKeyLoginResponse = Schema.Struct({ type: Schema.Literal("apiKey") });
+
+/**
+ * Signs Codex in with an OpenAI API key, which Codex keeps in its home as it keeps a ChatGPT
+ * sign-in. The key is in the request, so no word of a refusal is kept, as T3 Code keeps none.
+ */
+export const startCodexApiKeyLogin = (client: CodexClient, apiKey: Redacted.Redacted) =>
+  Effect.gen(function* () {
+    yield* initialize(client, CLIENT_INFO);
+    const params = { type: "apiKey", apiKey: Redacted.value(apiKey) };
+    return yield* client.request("account/login/start", params, ApiKeyLoginResponse).pipe(
+      Effect.as<CodexLoginOutcome>({ ok: true }),
+      Effect.catch(() => Effect.succeed<CodexLoginOutcome>({ ok: false, error: "refused" })),
+    );
+  });

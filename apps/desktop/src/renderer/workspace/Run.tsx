@@ -1,30 +1,97 @@
 // One run of the agent in the feed, and its steps. A step opens as T3 Code's work row does
-// (TimelineWorkEntryRow.tsx): only when its line cuts what it says, by a press, Enter or Space.
+// (TimelineWorkEntryRow.tsx) when its detail is cut or the search has links to show.
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronRight, LoaderCircle } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, StepRow } from "../preview/model.ts";
 import { FOCUS, Icon } from "@applycalm/ui";
 import { When } from "./When.tsx";
+import { FeedPosition } from "./feed-follow.ts";
+import { KeepPlace } from "./feed-follow.ts";
 import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
 import { stepWords } from "./words.ts";
+import { useRunActions } from "./run-actions.ts";
+
+function SearchLinks({ links }: { readonly links: readonly string[] }) {
+  const { t } = useTranslation();
+  const open = useRunActions()?.openSearchLink;
+  const [failed, setFailed] = useState(false);
+  async function visit(link: string) {
+    try {
+      setFailed(!(await open?.(link)));
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <div className="col-start-3 col-end-5 mt-1 min-w-0 text-small">
+      <ul aria-label={t("feed.searchLinks")} className="flex flex-col gap-1">
+        {links.map((link) => (
+          <li key={link} className="min-w-0">
+            <button
+              type="button"
+              role="link"
+              title={t("feed.openSource")}
+              onClick={() => void visit(link)}
+              className={`min-h-6 max-w-full rounded-control text-start text-accent underline underline-offset-2 ${FOCUS}`}
+            >
+              <bdi dir="ltr" className="wrap-anywhere">
+                {link}
+              </bdi>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {failed ? (
+        <p role="alert" className="mt-1 text-danger">
+          {t("feed.sourceFailed")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 /** Whether the step's line cuts its detail. An open step has no cut line, and keeps its answer. */
-function useCut(open: boolean) {
+function useCut(open: boolean, text: string | undefined) {
   const detail = useRef<HTMLElement>(null);
   const [cut, setCut] = useState(false);
-  useEffect(() => {
+  const feed = useContext(FeedPosition);
+  // The focused step can grow past the bottom of the feed when the person opens it.
+  useLayoutEffect(() => {
+    const button = detail.current?.parentElement;
+    // The links belong to the step, outside its toggle.
+    if (open && button && button === document.activeElement)
+      feed?.current?.revealStep(button.parentElement ?? button);
+  }, [open, feed]);
+  // The first named field can arrive after the step, when there was no detail to observe.
+  useLayoutEffect(() => {
     const words = detail.current;
-    if (words === null || open) return undefined;
-    const measure = () => setCut(words.scrollWidth > words.clientWidth);
+    const line = words?.parentElement;
+    if (!words || !line || open || text === undefined) return undefined;
+    const measure = () => {
+      // The chevron must not be the reason the text still needs it after a resize.
+      const chevron = words.nextElementSibling;
+      const extra = chevron
+        ? chevron.getBoundingClientRect().width +
+          Number.parseFloat(getComputedStyle(line).columnGap)
+        : 0;
+      setCut(words.scrollWidth > words.clientWidth + extra);
+    };
     measure();
     const sizes = new ResizeObserver(measure);
     sizes.observe(words);
     return () => sizes.disconnect();
-  }, [open]);
+  }, [open, text]);
   return { detail, cut };
 }
 
@@ -43,9 +110,9 @@ interface StepProps {
 
 function Step({ row, live, open, onToggle }: StepProps) {
   const { t } = useTranslation();
-  const { detail, cut } = useCut(open);
+  const { detail, cut } = useCut(open, row.detail);
   // A step that shows all it has on its line opens nothing, so it is no button.
-  const opens = row.detail !== undefined && (cut || open);
+  const opens = row.links !== undefined || (row.detail !== undefined && (cut || open));
   const byKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " "))
       return;
@@ -55,11 +122,15 @@ function Step({ row, live, open, onToggle }: StepProps) {
   const button = opens
     ? { role: "button", tabIndex: 0, "aria-expanded": open, onClick: onToggle, onKeyDown: byKeys }
     : {};
+  const layout = open ? "col-span-full grid grid-cols-subgrid gap-y-1" : "flex";
   return (
-    <li data-part="step">
+    <li
+      data-part="step"
+      className={open ? "grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2" : undefined}
+    >
       <div
         {...button}
-        className={`flex min-h-6 items-baseline gap-2 text-small ${opens ? `rounded-control ${FOCUS}` : ""}`}
+        className={`${layout} min-h-6 items-baseline gap-x-2 text-small ${opens ? `rounded-control ${FOCUS}` : ""}`}
       >
         <When at={row.at} />
         <span className={`w-4 shrink-0 ${open ? "mt-0.5 self-start" : "self-center"}`}>
@@ -75,7 +146,7 @@ function Step({ row, live, open, onToggle }: StepProps) {
           <bdi
             ref={detail}
             onClick={open ? keepOpen : undefined}
-            className={`min-w-0 text-ink-muted ${open ? "cursor-text break-words whitespace-pre-wrap select-text" : "truncate"}`}
+            className={`min-w-0 text-ink-muted ${open ? "col-start-3 row-start-2 cursor-text break-words whitespace-pre-wrap select-text [text-align:-webkit-match-parent]" : "truncate"}`}
           >
             {row.detail}
           </bdi>
@@ -88,6 +159,7 @@ function Step({ row, live, open, onToggle }: StepProps) {
           />
         ) : null}
       </div>
+      {open && row.links ? <SearchLinks links={row.links} /> : null}
     </li>
   );
 }
@@ -109,6 +181,7 @@ export function Run({ item, fold }: RunProps) {
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   // The person's last press on the fold, and whether the run worked then.
   const [press, setPress] = useState<Press>();
+  const keepPlace = useContext(KeepPlace);
   const { live } = fold;
   const time = duration(item.seconds, language);
   const ended = fold.stopped
@@ -125,7 +198,10 @@ export function Run({ item, fold }: RunProps) {
     <Collapsible.Root
       data-part="run"
       open={foldOpen(fold, press)}
-      onOpenChange={(now) => setPress({ live, open: now })}
+      onOpenChange={(now) => {
+        keepPlace(live ? "liveRun" : "finishedRun");
+        setPress({ live, open: now });
+      }}
     >
       <Collapsible.Trigger
         className={`group flex h-7 items-center gap-2 rounded-control text-small text-ink-muted hover:text-ink ${FOCUS}`}

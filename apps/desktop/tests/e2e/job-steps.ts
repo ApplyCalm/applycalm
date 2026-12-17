@@ -65,6 +65,9 @@ export const runsShown = async (page: Page) => {
   return view.runs;
 };
 
+export const stopNote = (page: Page, say: Say) =>
+  page.getByText(say("run.ended.byPerson"), { exact: true });
+
 /** How each run of the application the page shows ended, or that it works. */
 export const endings = async (page: Page) =>
   (await runsShown(page)).map((run) => {

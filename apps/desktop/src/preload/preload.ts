@@ -16,7 +16,11 @@ import {
   parseSaveTabJobResult,
   parseStartResult,
 } from "../shared/job.ts";
-import { parsePictureAddress, parsePicturesAnswer } from "../shared/job-pictures.ts";
+import {
+  parseDocumentText,
+  parsePictureAddress,
+  parsePicturesAnswer,
+} from "../shared/job-pictures.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
 import { parseCodexAccountAdded, parseLoadedSettings, parseSettings } from "../shared/settings.ts";
@@ -47,6 +51,7 @@ const bridge: ApplyCalmBridge = {
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
   openPage: (typed) => answeredTrue(CHANNELS.openPage, typed),
+  openSearchLink: (ask) => answeredTrue(CHANNELS.openSearchLink, ask),
   placeBrowser: (bounds) => done(CHANNELS.placeBrowser, bounds),
   goBack: () => done(CHANNELS.goBack),
   goForward: () => done(CHANNELS.goForward),
@@ -117,6 +122,8 @@ const bridge: ApplyCalmBridge = {
   sendJobMessage: (message) => done(CHANNELS.sendJobMessage, message),
   sendJobPictures: async (message) =>
     parsePicturesAnswer(await ipcRenderer.invoke(CHANNELS.sendJobPictures, message)),
+  jobDocument: async (ask) =>
+    parseDocumentText(await ipcRenderer.invoke(CHANNELS.jobDocument, ask)),
   jobPicture: async (ask) =>
     parsePictureAddress(await ipcRenderer.invoke(CHANNELS.jobPicture, ask)),
   formPicture: async (ask) =>
@@ -145,6 +152,8 @@ const bridge: ApplyCalmBridge = {
   openDataControls: () => done(CHANNELS.openDataControls),
   signInCodex: async (account) =>
     parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex, account)),
+  signInCodexKey: async (account, apiKey) =>
+    parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodexKey, { account, apiKey })),
   cancelCodexSignIn: () => done(CHANNELS.cancelCodexSignIn),
   onCodexSignInPage: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseCodexSignInPage(raw));

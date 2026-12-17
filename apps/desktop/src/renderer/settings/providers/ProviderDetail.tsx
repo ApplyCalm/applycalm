@@ -16,6 +16,10 @@ export type ProviderNotice =
   | "installFailed"
   | "installCancelled"
   | "signingInHint"
+  | "signInChecking"
+  | "signInCancelling"
+  | "signingInKeyHint"
+  | "keyUnconfirmed"
   | "signedInDone"
   | "signInCancelled"
   | "signInFailed"
@@ -27,6 +31,7 @@ export type ProviderNotice =
 const FAILURES: ReadonlySet<ProviderNotice> = new Set([
   "installFailed",
   "signInFailed",
+  "keyUnconfirmed",
   "signInHomeChanged",
   "signInPageNotOpened",
   "signInLinkNotCopied",
@@ -46,6 +51,10 @@ export function NoticeLine({
     installFailed: t("settings.providers.installFailed"),
     installCancelled: t("settings.providers.installCancelled"),
     signingInHint: t("settings.providers.signingInHint"),
+    signInChecking: t("settings.providers.signInChecking"),
+    signInCancelling: t("settings.providers.signInCancelling"),
+    signingInKeyHint: t("settings.providers.signingInKeyHint"),
+    keyUnconfirmed: t("settings.providers.keyUnconfirmed"),
     signedInDone: t("settings.providers.signedInDone"),
     signInCancelled: t("settings.providers.signInCancelled"),
     signInFailed: t("settings.providers.signInFailed"),

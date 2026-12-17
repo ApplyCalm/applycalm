@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { runsOf, startRun } from "@applycalm/core/runs";
-import { searchScope } from "../../src/main/job-search.ts";
+import { Schema } from "effect";
+import { SearchLinkSchema } from "../../src/shared/job.ts";
+import { searchAddress, searchScope } from "../../src/main/job-search.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
 
@@ -43,6 +45,39 @@ async function searching(name: string) {
   });
   return { scope, run, kept, changed, again };
 }
+
+void test("the found step keeps only distinct web addresses from search results, in order", async () => {
+  const { scope, run, kept } = await searching("sources");
+  await scope.search.found([BOARD, "file:///example", "not a URL", "https://name@jobs.example/"]);
+  await scope.search.found([BOARD, POSTING, "https://jobs.example/" + "x".repeat(2000)]);
+  await scope.search.said("Other answer");
+  await scope.search.said(POSTING);
+  assert.equal(await scope.search.settle(run), undefined);
+  const { steps } = await kept();
+  const [found] = steps;
+  assert.ok(found);
+  assert.deepEqual(found, {
+    at: found.at,
+    kind: "step",
+    step: "foundJob",
+    detail: "orchard-lane.example/careers/support-engineer",
+    links: [BOARD, POSTING],
+  });
+});
+
+void test("an Arabic result stays clickable when its escaped address exceeds the input limit", async () => {
+  const { scope, run, kept } = await searching("arabic-source");
+  const address = "https://jobs.example/" + "ع".repeat(330);
+  const href = new URL(address).href;
+  await scope.search.found([address, address]);
+  await scope.search.said(address);
+  assert.equal(await scope.search.settle(run), undefined);
+  const { link, steps } = await kept();
+  assert.equal(link, href);
+  assert.deepEqual(steps[0]?.links, [href]);
+  const ask = Schema.decodeUnknownSync(SearchLinkSchema)({ application: "1", link: href });
+  assert.equal(searchAddress(ask.link)?.href, href);
+});
 
 void test("the turn is told the person's words, and nothing else of theirs", async () => {
   const { scope } = await searching("told");

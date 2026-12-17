@@ -37,6 +37,7 @@ import {
   type StartJobResult,
 } from "../shared/job.ts";
 import {
+  DocumentAskSchema,
   FormPictureAskSchema,
   PictureAskSchema,
   PicturedMessageSchema,
@@ -49,7 +50,8 @@ import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
-import { messagesTo } from "./job-next.ts";
+import { jobDocument } from "./job-document.ts";
+import { messagesTo } from "./job-told.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import type { JobRuns } from "./job-run.ts";
@@ -184,9 +186,13 @@ async function again(services: JobServices, id: number): Promise<void> {
  * The turn the person's word made due, as `again` starts it, unless a turn of the application is
  * at work as it would start, so two words sent at once start one turn (council on #212).
  */
-async function againUnlessAtWork(services: JobServices, id: number): Promise<void> {
+async function againUnlessAtWork(
+  services: JobServices,
+  id: number,
+  current?: () => boolean,
+): Promise<void> {
   const { application } = await services.workspace(storedJob(id));
-  void services.runs.goOnUnlessAtWork(id, application.sourceUrl);
+  void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
 }
 
 /**
@@ -209,31 +215,71 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
  * the starting words alone, and the person's Try again repeats it (owner, 2026-12-08). Only a
  * search that never began starts, as after a quit before it, since no Try again shows then.
  */
-async function afterMessage(services: JobServices, id: number): Promise<void> {
+async function afterMessage(
+  services: JobServices,
+  id: number,
+  current: () => boolean,
+): Promise<void> {
   services.changed(id);
-  if (services.runs.working(id)) return;
-  if (await services.workspace(startsOnMessage(id))) await againUnlessAtWork(services, id);
+  if (!current() || services.runs.working(id)) return;
+  if (await services.workspace(startsOnMessage(id))) await againUnlessAtWork(services, id, current);
 }
 
 /**
  * Keeps a message from the box, and answers once it is kept: the turn it starts by `afterMessage`'s
  * rule goes on after the answer, as a message's pictures do, so a failure there is not the send's.
  */
-async function messaged(services: JobServices, { application, text }: AgentMessage) {
+async function messaged(
+  services: JobServices,
+  { application, text }: AgentMessage,
+  current: () => boolean,
+) {
   const id = Number(application);
   const starts = await services.workspace(keepMessageStarts(id, text));
   services.changed(id);
-  if (starts && !services.runs.working(id)) void againUnlessAtWork(services, id);
+  if (starts && current() && !services.runs.working(id))
+    void againUnlessAtWork(services, id, current);
 }
 
-function serveMessages(window: BrowserWindow, services: JobServices): void {
+function serveMessages(
+  window: BrowserWindow,
+  services: JobServices,
+  moves: ReadonlyMap<number, number>,
+): void {
+  // A document read can outlive the box that sent it. Keep later messages and the fit
+  // card's choice behind that read, even when the person switches applications.
+  const pending = new Map<number, OneAtATime>();
+  async function ordered<T>(application: string, step: (current: () => boolean) => Promise<T>) {
+    const id = Number(application);
+    const move = moves.get(id);
+    const current = services.runs.stillCurrent(id);
+    const queue = pending.get(id) ?? oneAtATime();
+    pending.set(id, queue);
+    const result = queue.inTurn(() => step(() => moves.get(id) === move && current()));
+    const last = queue.idle();
+    try {
+      return await result;
+    } finally {
+      if (queue.idle() === last) pending.delete(id);
+    }
+  }
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
-    messaged(services, message),
+    ordered(message.application, (current) => messaged(services, message, current)),
   );
   // A message whose pictures are refused is no message at all, and nothing follows it.
   handle(window, CHANNELS.sendJobPictures, PicturedMessageSchema, (message) =>
-    keptThen(services.workspace, services.files.folder, message, (id) =>
-      afterMessage(services, id),
+    ordered(message.application, (current) =>
+      keptThen(services.workspace, services.files.folder, message, (id) =>
+        afterMessage(services, id, current),
+      ),
+    ),
+  );
+  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) =>
+    ordered(choice.application, (current) => tailorAndFill(services, choice, current)),
+  );
+  handle(window, CHANNELS.jobDocument, DocumentAskSchema, (ask) =>
+    jobDocument(services.workspace, services.files.folder, ask, (text) =>
+      clipboard.writeText(text),
     ),
   );
   // A picture goes to the app's own page alone, and only one of the application it names.
@@ -282,7 +328,8 @@ async function answer(services: JobServices, { application, ...given }: SiteAnsw
     if (!services.runs.working(id)) void services.runs.goOn(id, link);
   } else if (asked !== undefined) {
     // Read once at work, so a message kept while the turn waited to start is in it.
-    const turn = async () => lookAgainTurn(link, asked, await messagesTo(services, id));
+    const told = { workspace: services.workspace, appLanguage: () => services.settings().language };
+    const turn = async () => lookAgainTurn(link, asked, await messagesTo(told, id));
     void services.runs.turnThenFit({ application: id, link, turn });
   }
 }
@@ -291,11 +338,16 @@ async function answer(services: JobServices, { application, ...given }: SiteAnsw
  * Keeps the person's Tailor and fill, then tailors the CV, unless a turn is at work: the fit turn
  * goes on to tailoring when it ends well.
  */
-async function tailorAndFill(services: JobServices, { application, cv }: CvChoice) {
+async function tailorAndFill(
+  services: JobServices,
+  { application, cv }: CvChoice,
+  current: () => boolean,
+) {
   const id = Number(application);
   const { link } = await linkOf(services, id);
+  if (!current()) return;
   await services.runs.chooseCv(id, Number(cv));
-  if (!services.runs.working(id)) void services.runs.goOn(id, link);
+  if (!services.runs.working(id)) void services.runs.goOnUnlessAtWork(id, link, current);
 }
 
 /**
@@ -383,7 +435,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   });
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) => pickAgent(services, pick));
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
-  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) => tailorAndFill(services, choice));
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));
   // After a failed save the page reads the card again, which drops a change that no longer fits.
   // A saved CV goes on to the fill turn, which is due on the site the person confirmed. Approvals
@@ -404,6 +455,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
     answeredQuestion(services, answering, given),
   );
-  serveMessages(window, services);
+  serveMessages(window, services, moves);
   serveRecord(window, services, moves);
 }

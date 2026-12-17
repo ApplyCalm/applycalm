@@ -18,6 +18,7 @@ const Step = Schema.Struct({
   step: RunStep,
   /** The address the step acted on. */
   detail: Schema.optionalKey(Schema.String),
+  links: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 /** The agent's own words to the person, such as why it chose a route. */
 const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String });
@@ -57,6 +58,7 @@ export const RunEndReason = Schema.Literals([
   "serverName",
   "homeChanged",
   "modelNotListed",
+  "picturesUnsupported",
   "stopped",
   "codexError",
   "byPerson",

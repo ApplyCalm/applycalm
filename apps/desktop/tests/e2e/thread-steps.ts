@@ -210,25 +210,84 @@ export function titleFacts(): {
   };
 }
 
+/** Where a row of the feed starts its time and its words, by the page's direction. */
+interface RowStarts {
+  readonly time: number;
+  readonly slot: number;
+  readonly words: number;
+  /** Its parts drawn under 2 px tall with a fill, as a rule is. */
+  readonly rules: number;
+}
+
 /**
- * Each line for a change of agent: the width of the hairline before its words and of the one
- * after, how wide its first words are drawn, and how far the middle of its words is from the
- * middle of the feed's list.
+ * Each line for a change of agent, with how wide its first words are drawn, and the feed's first
+ * step, each by where it starts its time and its words.
  */
-export const lineFacts = (): {
-  before: number;
-  after: number;
-  label: number;
-  offMiddle: number;
-}[] =>
-  [...document.querySelectorAll("[data-part=agent-changed]")].map((line) => {
-    const words = line.querySelector("p")?.getBoundingClientRect();
-    const list = line.closest("ol")?.getBoundingClientRect();
-    if (words === undefined || list === undefined) throw new Error("A line has no words or list");
+export function lineFacts(): {
+  lines: (RowStarts & { label: number; switchAt: number | null })[];
+  step: RowStarts;
+} {
+  const rtl = getComputedStyle(document.documentElement).direction === "rtl";
+  const start = (element: Element | undefined) => {
+    const box = element?.getBoundingClientRect();
+    if (box === undefined) throw new Error("A feed column is missing");
+    return Math.round(rtl ? box.right : box.left);
+  };
+  const starts = (row: Element): RowStarts => ({
+    time: start(row.children[0]),
+    slot: start(row.children[1]),
+    words: start(row.children[2]),
+    rules: [...row.querySelectorAll("*")].filter((part) => {
+      const box = part.getBoundingClientRect();
+      const fill = getComputedStyle(part).backgroundColor;
+      return box.width >= 2 && box.height > 0 && box.height < 2 && fill !== "rgba(0, 0, 0, 0)";
+    }).length,
+  });
+  const step = document.querySelector("[data-part=step] > div");
+  if (step === null) throw new Error("The feed has no step");
+  const lines = [...document.querySelectorAll("[data-part=agent-changed]")].map((line) => {
+    const icon = line.children[1]?.querySelector("svg.lucide-arrow-right-left");
     return {
-      before: Math.round(line.firstElementChild?.getBoundingClientRect().width ?? 0),
-      after: Math.round(line.lastElementChild?.getBoundingClientRect().width ?? 0),
+      ...starts(line),
+      switchAt: icon?.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+        ? start(icon)
+        : null,
       label: Math.round(line.querySelector("p > span")?.getBoundingClientRect().width ?? 0),
-      offMiddle: words.left + words.width / 2 - (list.left + list.width / 2),
     };
   });
+  return { lines, step: starts(step) };
+}
+
+/**
+ * How far each dot of the lines for a change of agent stands from the middle of the first line of
+ * the part after it, which may break onto a second line.
+ */
+export function dotsOffFirstLine(): number[] {
+  const dots = document.querySelectorAll(
+    "[data-part=agent-changed] [aria-hidden=true].rounded-full",
+  );
+  return [...dots].map((dot) => {
+    // The part is the last of the dot's row, and a range gives each line its own box.
+    const part = dot.closest("span.inline-flex")?.lastElementChild;
+    const range = document.createRange();
+    if (part !== null && part !== undefined) range.selectNodeContents(part);
+    const line = part === null || part === undefined ? undefined : range.getClientRects()[0];
+    if (line === undefined) throw new Error("A dot has no part after it");
+    const box = dot.getBoundingClientRect();
+    return Math.round(box.top + box.height / 2 - (line.top + line.height / 2));
+  });
+}
+
+/** Scrolls the feed alone, and not the frame around it, so `element` is at its top. */
+export function toFeedTop(element: Element): void {
+  const feed = element.closest("[data-part=feed]");
+  if (feed === null) throw new Error("The element is in no feed");
+  feed.scrollTop += element.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+}
+
+/** The gaps between the wrapped lines of each part of the lines for a change of agent. */
+export function wrapGaps(): string[] {
+  const parts = document.querySelectorAll("[data-part=agent-changed] *");
+  const wrapping = [...parts].filter((part) => getComputedStyle(part).flexWrap === "wrap");
+  return [...new Set(wrapping.map((part) => getComputedStyle(part).rowGap))];
+}

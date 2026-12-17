@@ -32,7 +32,7 @@ import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
-import { followNewest, KeepPlace, type Followed } from "./feed-follow.ts";
+import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
 import { foldsOf, joinsOf, keysOf, type Fold, type Join } from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
 
@@ -109,11 +109,7 @@ function Item({ item, fold, join }: EntryProps) {
 /** One entry of the feed. Find looks through each but a run, whose steps T3 Code leaves out too. */
 function Entry({ item, fold, join }: EntryProps) {
   return (
-    // A change of agent stands in the feed's middle, 16 px in from each side.
-    <li
-      data-find-text={item.kind === "run" ? undefined : ""}
-      className={item.kind === "tookOver" ? "w-[calc(100%_-_--spacing(8))] self-center" : undefined}
-    >
+    <li data-find-text={item.kind === "run" ? undefined : ""}>
       <Item item={item} fold={fold} join={join} />
     </li>
   );
@@ -145,11 +141,49 @@ function Entries({ feed, finding }: EntriesProps) {
  * T3 Code's "Scroll to end", over the foot of a feed the person has read back from its end. A
  * press with the pointer leaves the focus where it was, as T3 Code's does.
  */
-function ToEnd({ onPress }: { readonly onPress: (byKeys: boolean) => void }) {
+function ToEnd({
+  scroller,
+  onPress,
+}: {
+  readonly scroller: RefObject<HTMLElement | null>;
+  readonly onPress: (byKeys: boolean) => void;
+}) {
   const { t } = useTranslation();
+  const button = useRef<HTMLButtonElement>(null);
+  // A run opened near the foot can put this new button under the pointer. Leave the
+  // heading clear for a second press until the person scrolls or leaves the heading.
+  useLayoutEffect(() => {
+    const feed = scroller.current;
+    const heading = feed?.querySelector("[data-part=run] > button[aria-expanded=true]:focus");
+    const pill = button.current;
+    if (!feed || !heading || !pill) return undefined;
+    const row = heading.getBoundingClientRect();
+    const box = pill.getBoundingClientRect();
+    if (
+      row.bottom <= box.top ||
+      row.top >= box.bottom ||
+      box.right <= row.left ||
+      row.right <= box.left
+    )
+      return undefined;
+    const lift = box.bottom - row.top;
+    const room = box.top - feed.getBoundingClientRect().top;
+    pill.style.translate = `0 max(${-room}px, calc(${-lift}px - 2 * var(--spacing)))`;
+    const restore = () => {
+      pill.style.translate = "";
+    };
+    feed.addEventListener("scroll", restore, { once: true });
+    heading.addEventListener("blur", restore, { once: true });
+    return () => {
+      feed.removeEventListener("scroll", restore);
+      heading.removeEventListener("blur", restore);
+      restore();
+    };
+  }, [scroller]);
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
       <button
+        ref={button}
         type="button"
         onPointerDown={(event) => event.preventDefault()}
         onClick={(event) => onPress(event.currentTarget === document.activeElement)}
@@ -193,6 +227,8 @@ function useFind(
   return { asked, finding: asked > 0, closeFind };
 }
 
+const liveRun = (item: FeedItem) => item.kind === "run" && item.live === true;
+
 /** The activity feed, newest at the bottom. It opens on its newest entry and follows it. */
 export function Feed({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
@@ -212,6 +248,10 @@ export function Feed({ application }: { readonly application: Application }) {
     if (byKeys) document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
   };
   const marks = useMemo(() => marksOf(application.feed), [application.feed]);
+  // T3 Code keeps following live work even when the person opens an earlier run.
+  const keepPlace: Keep = (kind) => {
+    followed.current?.keep(kind === "finishedRun" && application.feed.some(liveRun));
+  };
   const goTo = ({ index }: RailMark) => {
     const entry = scroller.current?.firstElementChild?.children[index];
     if (entry !== undefined) followed.current?.goTo(entry);
@@ -228,13 +268,15 @@ export function Feed({ application }: { readonly application: Application }) {
         // The padding keeps a control the keyboard reaches clear of Scroll to end.
         className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none] ${finding ? "scroll-pt-16" : ""}`}
       >
-        <KeepPlace value={() => followed.current?.keep()}>
-          <Entries feed={application.feed} finding={finding} />
-        </KeepPlace>
+        <FeedPosition value={followed}>
+          <KeepPlace value={keepPlace}>
+            <Entries feed={application.feed} finding={finding} />
+          </KeepPlace>
+        </FeedPosition>
       </section>
       <Rail feed={scroller} marks={marks} onGo={goTo} />
       {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}
-      {atEnd || finding ? null : <ToEnd onPress={toEnd} />}
+      {atEnd || finding ? null : <ToEnd scroller={scroller} onPress={toEnd} />}
       {finding ? <FindBar feed={scroller} asked={asked} onClose={closeFind} /> : null}
     </div>
   );

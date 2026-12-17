@@ -17,10 +17,12 @@ import type {
   AgentMessage,
   AgentPick,
   SaveTabJobResult,
+  SearchLink,
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
 import type {
+  DocumentAsk,
   FormPictureAsk,
   PictureAsk,
   PicturedMessage,
@@ -70,6 +72,7 @@ export const CHANNELS = {
   openProviderGuide: "settings:provider-guide",
   openDataControls: "settings:data-controls",
   signInCodex: "settings:codex-sign-in",
+  signInCodexKey: "settings:codex-sign-in-key",
   cancelCodexSignIn: "settings:codex-sign-in-cancel",
   codexSignInPage: "settings:codex-sign-in-page",
   openCodexSignIn: "settings:codex-sign-in-open",
@@ -84,6 +87,7 @@ export const CHANNELS = {
   copyDiagnostics: "settings:copy-diagnostics",
   exportWorkspace: "settings:export-workspace",
   openPage: "browser:open",
+  openSearchLink: "browser:open-search-link",
   placeBrowser: "browser:place",
   goBack: "browser:back",
   goForward: "browser:forward",
@@ -135,6 +139,7 @@ export const CHANNELS = {
   answerQuestion: "job:answer-question",
   sendJobMessage: "job:message",
   sendJobPictures: "job:message-pictures",
+  jobDocument: "job:document",
   jobPicture: "job:picture",
   formPicture: "job:form-picture",
   moveApplication: "applications:move",
@@ -161,6 +166,7 @@ export interface ApplyCalmBridge {
   readonly changeSettings: (change: SettingsChange) => Promise<Settings>;
   /** Opens what the person typed in the tab, or answers false when it is not an address. */
   readonly openPage: (typed: string) => Promise<boolean>;
+  readonly openSearchLink: (ask: SearchLink) => Promise<boolean>;
   /** Shows the tab at the browser pane's bounds, or hides it at null. */
   readonly placeBrowser: (bounds: Bounds | null) => Promise<void>;
   readonly goBack: () => Promise<void>;
@@ -273,6 +279,8 @@ export interface ApplyCalmBridge {
    * message. Gives why when the pictures are refused.
    */
   readonly sendJobPictures: (message: PicturedMessage) => Promise<PicturesAnswer>;
+  /** Copy only if the text still matches the preview the person read. */
+  readonly jobDocument: (ask: DocumentAsk) => Promise<string | null>;
   /** One picture of an application's feed, as an address the page draws, or null when it is gone. */
   readonly jobPicture: (ask: PictureAsk) => Promise<string | null>;
   /** The picture of the form as it was handed over as ready, as an address the page draws, or null. */
@@ -316,9 +324,11 @@ export interface ApplyCalmBridge {
   readonly openDataControls: () => Promise<void>;
   /** Starts Codex's own sign-in in `account`'s home, in the person's browser, and waits for it. */
   readonly signInCodex: (account: CodexAccountRef) => Promise<CodexSignInResult>;
+  /** Codex keeps the key in the selected account's home. */
+  readonly signInCodexKey: (account: CodexAccountRef, apiKey: string) => Promise<CodexSignInResult>;
   /** Cancels an active Codex sign-in flow. */
   readonly cancelCodexSignIn: () => Promise<void>;
-  /** Hears that Codex gave a sign-in its page, and whether the person's browser opened it. */
+  /** Reports whether the browser opened the page and when the link expires. */
   readonly onCodexSignInPage: (listener: (page: CodexSignInPage) => void) => () => void;
   /** Opens the sign-in's page in the person's browser again. */
   readonly openCodexSignIn: () => Promise<CodexSignInLinkResult>;

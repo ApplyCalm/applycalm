@@ -15,7 +15,7 @@ import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
-import { emailTurn, packTurn } from "../../src/tools/job-task.ts";
+import { emailTurn, packTurn, type ToldAfterSite } from "../../src/tools/job-task.ts";
 import { refusalOf } from "../../src/tools/person-reader.ts";
 import { startEmailTools, startPackTools } from "../../src/tools/server.ts";
 import { slowTest } from "./fill-run.ts";
@@ -182,6 +182,13 @@ void test("startEmailTools exposes only profile and ac_email_draft, rejects bad 
   }
 });
 
+/** What a turn reads of a person who wrote nothing, in an app set to English. */
+const WROTE_NOTHING: ToldAfterSite = {
+  messages: [],
+  newMessages: [],
+  appLanguage: "en",
+  pictures: [],
+};
 const PACK = { answers: [], note: "Upload resume.pdf on the board." };
 const DRAFT = { to: "careers@cedarloom.example", subject: "Application", body: "Hello" };
 const Answer = Schema.Struct({
@@ -274,9 +281,7 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
     cv: "resume.pdf",
     kept: null,
     savedAnswers: [{ question: "Notice period", answer: "4 weeks" }],
-    messages: [],
-    newMessages: [],
-    pictures: [],
+    ...WROTE_NOTHING,
   });
   assert.match(pack.prompt, /ac_pack_prepare/);
   assert.match(pack.task, /Cedar Loom/);
@@ -285,9 +290,7 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
     job: JOB,
     cv: "resume.pdf",
     kept: null,
-    messages: [],
-    newMessages: [],
-    pictures: [],
+    ...WROTE_NOTHING,
   });
   assert.match(email.prompt, /ac_email_draft/);
   assert.match(email.task, /careers@cedarloom\.example/);
@@ -312,9 +315,7 @@ void test("packTurn hands on no saved answer whose question asks for a field onl
       notice,
       { question: "Passport details: Number", answer: "K0000000" },
     ],
-    messages: [],
-    newMessages: [],
-    pictures: [],
+    ...WROTE_NOTHING,
   });
   assert.deepEqual(savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [notice]);
 });
@@ -330,9 +331,7 @@ void test("packTurn reads the saved answers again after its read, and tells only
       cv: "resume.pdf",
       kept: null,
       savedAnswers: [passport, notice, start],
-      messages: [],
-      newMessages: [],
-      pictures: [],
+      ...WROTE_NOTHING,
     },
     undefined,
     () => {
@@ -359,9 +358,7 @@ void slowTest(
           question: parted(mark),
           answer: "Kept the books.",
         })),
-        messages: [],
-        newMessages: [],
-        pictures: [],
+        ...WROTE_NOTHING,
       },
       stop.signal,
     );
@@ -385,9 +382,7 @@ void slowTest(
       cv: "resume.pdf",
       kept: null,
       savedAnswers: [...slow, start],
-      messages: [],
-      newMessages: [],
-      pictures: [],
+      ...WROTE_NOTHING,
     });
     const handed = savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers;
     assert.ok(handed.length < slow.length + 1, `${handed.length} handed on`);
@@ -408,7 +403,12 @@ const readKept = Schema.decodeUnknownSync(
 const keptIn = (task: string) => readKept(task.slice(task.lastIndexOf("\n") + 1));
 
 void test("a pack or email turn after its pack or draft was kept is told it, answers the new messages, and saves none", async () => {
-  const told = { messages: ["Shorten it."], newMessages: ["Shorten it."], pictures: [] };
+  const told: ToldAfterSite = {
+    messages: ["Shorten it."],
+    newMessages: ["Shorten it."],
+    appLanguage: "en",
+    pictures: [],
+  };
   const keptPack = { answers: [{ question: "Why us?", answer: "Maps." }], note: "Attach it." };
   const keptDraft = { to: "jobs@cedarloom.example", subject: "Application", body: "Hello." };
   const pack = await packTurn({

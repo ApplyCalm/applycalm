@@ -34,7 +34,12 @@ function stepOf(event: FeedEvent): StepRow[] {
   if (event.kind === "attached") return [{ at, step: "attachedCv", detail: event.file }];
   if (event.kind !== "step") return [];
   return [
-    { at, step: event.step, ...(event.detail === undefined ? {} : { detail: event.detail }) },
+    {
+      at,
+      step: event.step,
+      ...(event.detail === undefined ? {} : { detail: event.detail }),
+      ...(event.step === "foundJob" && event.links?.length ? { links: event.links } : {}),
+    },
   ];
 }
 
@@ -264,11 +269,13 @@ function withMessages(view: JobView, placed: Placed, before?: string): Placed {
   const shown = later === -1 ? view.messages.length : later;
   const sent = view.messages
     .slice(placed.shown, shown)
-    .map(({ text, sentAt, pictures }): FeedItem => ({
+    .map(({ text, sentAt, pictures, documents, otherFiles }): FeedItem => ({
       kind: "person",
       at: date(sentAt),
       text,
       ...(pictures.length === 0 ? {} : { pictures }),
+      ...(documents === undefined ? {} : { documents }),
+      ...(otherFiles === undefined ? {} : { otherFiles }),
     }));
   return { items: [...placed.items, ...sent], shown };
 }

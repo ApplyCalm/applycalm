@@ -8,6 +8,7 @@ import mammoth from "mammoth";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { WorkerMessageHandler } from "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import { pdfReading, textItemsOf } from "./pdf-lines.ts";
+export { docxSize } from "./zip.ts";
 
 // PDF.js runs its worker in this thread when it finds it on globalThis. Without this it imports
 // pdf.worker.mjs from beside the code, a file a bundled main process does not have.

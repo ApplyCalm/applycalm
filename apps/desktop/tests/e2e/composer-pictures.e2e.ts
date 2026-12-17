@@ -6,18 +6,28 @@
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
-import type { Page } from "playwright-core";
 import { count } from "../../src/renderer/format.ts";
-import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
-import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
-import { firstTurnCalls, send, shownId, siteCard, toldData, untilKind } from "./job-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
+import { appWith, fitCard } from "./fit-steps.ts";
+import { toldData, untilKind } from "./job-steps.ts";
+import { messagesOf } from "./messages.ts";
+import {
+  toSiteCard,
+  field,
+  sendButton,
+  toFit,
+  kept,
+  TURNS,
+  WORDS,
+  PDF,
+  tailorInReach,
+} from "./composer-picture-steps.ts";
 import {
   atOnce,
+  checkRemove,
   drawnPng,
   drop,
   feedPictures,
@@ -32,10 +42,6 @@ import {
 } from "./picture-steps.ts";
 
 const neverInFront = watchFront();
-const forms = await startFormServer();
-after(async () => {
-  await forms.close();
-});
 const shots = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -47,18 +53,6 @@ const shots = join(
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
-// Made-up data only (AGENTS.md, rule 8).
-const LINK = forms.pageUrl("employer");
-const FORM = forms.pageUrl("greenhouse");
-const TAILOR_TURN = { calls: [{ name: "ac_resume_propose_diff", arguments: { patches: [] } }] };
-const TURNS = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, FIT_TURN, TAILOR_TURN];
-const WORDS = {
-  en: "The form asks this. What should I answer?",
-  ar: "يسأل النموذج هذا السؤال. بماذا أجيب؟",
-};
-/** A PDF by its first bytes, which is no picture. */
-const PDF = { name: "cv.pdf", type: "application/pdf", bytes: [...Buffer.from("%PDF-1.7\n")] };
-
 const Told = Schema.Struct({ pictures: Schema.optionalKey(Schema.Array(Schema.String)) });
 const readTold = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
 /** The pictures each of the last two tasks the fake harness was given names. */
@@ -66,30 +60,6 @@ const toldPictures = (userData: string) =>
   toldData(userData)
     .slice(-2)
     .map((data) => readTold(data).pictures);
-
-const field = (page: Page, say: Say) => page.getByRole("textbox", { name: say("composer.label") });
-const sendButton = (page: Page, say: Say) =>
-  page.getByRole("button", { name: say("composer.send") });
-
-/** Sends the job link and waits for the site card, where the box takes no picture yet. */
-async function toSiteCard(page: Page, say: Say) {
-  await importCvs(page);
-  await send(page, say, LINK);
-  return siteCard(page, say, FORM);
-}
-
-/** Goes on to the fit card, where the box takes pictures. */
-async function toFit(page: Page, say: Say): Promise<void> {
-  const card = await toSiteCard(page, say);
-  await card.getByRole("button", { name: say("site.confirm") }).click();
-  await fitCard(page, say);
-}
-
-/** The messages the application the page shows keeps, each with the names of its pictures. */
-const kept = async (page: Page) => {
-  const view = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
-  return view.messages.map(({ text, pictures }) => [text, pictures.map(({ name }) => name)]);
-};
 
 for (const language of ["en", "ar"] as const) {
   void test(
@@ -137,6 +107,7 @@ for (const language of ["en", "ar"] as const) {
           say("composer.placeholderPictures"),
         );
         await page.screenshot({ path: join(shots, `${language}-strip.png`) });
+        await checkRemove(page, say, "form.png");
       } finally {
         await app.close();
       }
@@ -261,6 +232,7 @@ for (const language of ["en", "ar"] as const) {
         await holds(page, say, 20);
         await field(page, say).fill(Array.from({ length: 20 }, () => WORDS[language]).join("\n"));
         // The card holds the step's one action (DESIGN.md), so the box never takes the whole feed.
+        await tailorInReach(page, say);
         const feed = page.locator("[data-part=feed]");
         const tailor = feed.getByRole("button", { name: say("fit.tailor") });
         await tailor.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
@@ -271,6 +243,21 @@ for (const language of ["en", "ar"] as const) {
         });
         assert.equal(inReach, true, "the box leaves no room in the feed for Tailor and fill");
         // The design review reads the page at this size, which a screenshot would undo.
+        await shown(tailor);
+        const remaining = count(17, language);
+        const more = page.getByRole("button", {
+          name: say("composer.morePictures", { remaining }),
+        });
+        assert.equal(await more.count(), 1);
+        assert.equal(await more.textContent(), say("composer.extraPictures", { remaining }));
+        assert.equal((await held(page, say)).length, 3);
+        await more.press("Enter");
+        await shown(more, { state: "detached" });
+        assert.equal((await held(page, say)).length, 20);
+        const fourth = page.getByRole("button", {
+          name: say("composer.previewPicture", { name: "form-4.png" }),
+        });
+        assert.ok(await fourth.evaluate((button) => document.activeElement === button));
         await shown(tailor);
       } finally {
         await app.close();

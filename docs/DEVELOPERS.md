@@ -6,13 +6,14 @@ ApplyCalm starts Codex through Codex's own app server, as T3 Code does, and othe
 
 Not all of this is built yet. The Codex client, its lockdown and ApplyCalm's MCP tool server are in `packages/harness-bridge`, with the tools for the profile, CV import, the job and its route, the CVs, the browser, questions to the person, the handoff and playbooks. The Agent Client Protocol client and the advanced setting are not built. The [roadmap](./ROADMAP.md) lists what is still to come.
 
-You sign in to the harness yourself through its vendor's own sign-in, and ApplyCalm never resells usage. The one AI credential ApplyCalm keeps is the token from OpenAI's Sign in with ChatGPT, for a person who does not already use Codex. It stays on your computer and goes only to Codex.
+ApplyCalm supports two kinds of AI credentials, both for Codex. You can sign in with ChatGPT or enter an OpenAI API key in Settings under Providers → Codex. Codex keeps the ChatGPT token or API key on your computer in the selected account’s Codex home. Connecting a key can replace the sign-in for that home, including one used by the Codex CLI. ApplyCalm passes the key to Codex over standard input and saves no copy in Settings. OpenAI bills key usage at API rates. ApplyCalm never resells usage.
 
 ## AI access
 
 | You have                                     | What ApplyCalm does                                                                    |
 | :------------------------------------------- | :------------------------------------------------------------------------------------- |
 | A harness already installed                  | Detects it and uses it                                                                 |
+| An OpenAI API key                            | Lets you sign in to the selected Codex account in Settings                             |
 | A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and opens the vendor's own sign-in |
 
 Each vendor sets its own rules for apps that drive its harness. ApplyCalm enables a harness only after its terms have been checked. See [ARCHITECTURE §3.5](./ARCHITECTURE.md).
@@ -30,6 +31,12 @@ Each vendor sets its own rules for apps that drive its harness. ApplyCalm enable
 | [Roadmap](./ROADMAP.md)                           | Phases, exit tests, open decisions                                             |
 | [Design](./DESIGN.md)                             | How screens are designed, checked and approved before they are built           |
 | [Checks](./CHECKS.md)                             | Every rule agents work under, and the command that enforces it                 |
+
+## Distributing the photo decoder
+
+The desktop app uses `heic-to` 1.6.7 under the [GNU LGPL version 3](https://www.gnu.org/licenses/lgpl-3.0.html) or later. Its CSP decoder includes libheif 1.23.7 and libde265 1.0.16. [The Vite build](../apps/desktop/vite.config.ts) replaces the worker's library path and bundles the decoder as a local worker. ApplyCalm's MIT licence covers ApplyCalm's own code.
+
+Before distributing a desktop build, include the library notices and the GNU GPL and LGPL texts. Identify the changes to the worker. Provide the corresponding source for the decoder and its bundled libraries, including the build instructions. Under LGPL §4, recipients must be able to replace the library with a compatible modified version and debug those changes. For a bundled build, supply the application code and instructions needed to rebuild and install it with the modified library. Check the release package against the licence terms before publishing it.
 
 ## Planned repository layout
 

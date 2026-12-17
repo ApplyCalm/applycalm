@@ -97,6 +97,113 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+void test("the first Cancel on retry replaces the previous failure", LIMIT, async () => {
+  const folder = freshFolder("install-retry");
+  plantCurl(folder, "exit 1\n");
+  const say = messagesOf("en");
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  try {
+    const { page } = app;
+    await page.goto("applycalm://app/index.html#settings/claude");
+    const install = buttonOf(page, say("settings.providers.install"));
+    await install.click();
+    await shown(
+      statusOf(page).getByRole("alert").getByText(say("settings.providers.installFailed")),
+    );
+    await shown(install);
+    plantCurl(folder, ENDLESS);
+    const cancel = say("settings.providers.cancelInstall");
+    // A later read could miss the old alert alongside the new Cancel button.
+    const first = await install.evaluate((button, label) => {
+      const row = button.closest("[data-part=status]");
+      if (!row || !(button instanceof HTMLButtonElement)) throw new Error("No Install row");
+      return new Promise<string | null>((resolve) => {
+        const watch = new MutationObserver(() => {
+          if (!row.textContent.includes(label)) return;
+          watch.disconnect();
+          resolve(row.querySelector("[role=status]")?.textContent ?? null);
+        });
+        watch.observe(row, { subtree: true, childList: true, characterData: true });
+        button.click();
+      });
+    }, cancel);
+    const name = say("settings.providers.names.claude");
+    assert.equal(first, say("settings.providers.installingHint", { name }));
+    await buttonOf(page, cancel).click();
+    await shown(statusOf(page).getByText(say("settings.providers.installCancelled")));
+  } finally {
+    await app.close();
+  }
+});
+
+async function reopenProviders(page: Page, say: Say): Promise<void> {
+  await page.keyboard.press("Escape");
+  await shown(page.getByRole("dialog", { name: say("frame.settings") }), { state: "hidden" });
+  await page.getByRole("link", { name: say("frame.settings"), exact: true }).click();
+  await shown(page.getByRole("list", { name: say("settings.providers.listLabel") }));
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `reopening Settings keeps both the running and queued installs in ${language}`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const folder = freshFolder(`install-reopen-${language}`);
+      const cue = join(folder, "cue");
+      plantCurl(folder, `while [ ! -e ${JSON.stringify(cue)} ]; do sleep 0.05; done\n`);
+      const app = await startApp(folder, {
+        language,
+        appearance: language === "ar" ? "dark" : "light",
+      });
+      try {
+        const { page } = app;
+        const install = buttonOf(page, say("settings.providers.install"));
+        const cancel = buttonOf(page, say("settings.providers.cancelInstall"));
+        const list = page.getByRole("list", { name: say("settings.providers.listLabel") });
+        const claude = list.locator('a[href$="settings/claude"]');
+        const opencode = list.locator('a[href$="settings/opencode"]');
+        await page.goto("applycalm://app/index.html#settings/claude");
+        await install.click();
+        await shown(cancel);
+        await opencode.click();
+        await install.click();
+        await shown(cancel);
+        await reopenProviders(page, say);
+        await opencode.click();
+        await shown(install.or(cancel));
+        assert.equal(await cancel.count(), 1);
+        const queued = statusOf(page).getByRole("status");
+        await shown(queued.getByText(say("settings.providers.names.opencode")));
+        assert.doesNotMatch(await queued.innerText(), language === "en" ? /running/i : /تشغيل/);
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: join(shots, `${language}-queued.png`) });
+        await cancel.click();
+        await shown(statusOf(page).getByText(say("settings.providers.installCancelled")));
+        await claude.click();
+        await shown(cancel);
+        const name = say("settings.providers.names.claude");
+        await shown(statusOf(page).getByText(say("settings.providers.installingHint", { name })));
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: join(shots, `${language}-reopened.png`) });
+        writeFileSync(cue, "");
+        await shown(
+          statusOf(page).getByRole("alert").getByText(say("settings.providers.installFailed")),
+        );
+        await reopenProviders(page, say);
+        for (const row of [claude, opencode]) {
+          await row.click();
+          await shown(install);
+          assert.equal(await cancel.count(), 0);
+        }
+      } finally {
+        writeFileSync(cue, "");
+        await app.close();
+      }
+    },
+  );
+}
+
 // A check, by Check again or by another install's end, runs while the script still runs.
 for (const { id, body, status } of CHECKED) {
   void test(

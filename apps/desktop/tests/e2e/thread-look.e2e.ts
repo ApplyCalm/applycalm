@@ -22,7 +22,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { addToFeed, counted, drawn, fieldOf, openFind } from "./find-steps.ts";
-import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { firstTurnCalls, send, stopNote, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import {
   buttonInView,
@@ -138,10 +138,14 @@ for (const language of ["en", "ar"] as const)
         // By its whole name: the stopped run's fold is a button with "stopped" in its words.
         const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
         await stop.click({ timeout: STEP_MS });
-        await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+        await shown(stopNote(page, say), { timeout: STEP_MS });
         const [stopped] = await folds(page);
         assert.equal(stopped?.open, true);
         assert.ok(stopped?.words.startsWith(without(say, "feed.stoppedAfter")));
+        const phrase = without(say, "feed.stoppedAfter").split(" ").slice(0, 2).join(" ");
+        const mentions = page.locator("[data-part=feed]").getByText(phrase);
+        assert.equal(await mentions.count(), 1, "Only the run heading should say who stopped it");
+        await shown(page.getByRole("button", { name: say("run.tryAgain") }));
         await page.screenshot({ path: join(shots, `${language}-stopped.png`) });
         await page.evaluate((id) => window.applycalm.tryJobAgain(id), shownId(page));
         await shown(stop, { timeout: STEP_MS });
@@ -155,7 +159,8 @@ for (const language of ["en", "ar"] as const)
         );
         assert.equal(now?.open, true);
         await stop.click();
-        await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+        await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
+        assert.equal(await mentions.count(), 2, "Each stopped run should say it once");
       } finally {
         await app.close();
       }

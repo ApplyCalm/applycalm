@@ -9,6 +9,8 @@ import {
 } from "@applycalm/core/picture-kind";
 import { Schema } from "effect";
 import {
+  DocumentAskSchema,
+  parseDocumentText,
   parsePictureAddress,
   PictureAskSchema,
   PicturedMessageSchema,
@@ -49,6 +51,20 @@ void test("a message's pictures stop at the size of one, at their count and at t
   const half = PICTURES_BYTES_MAX / 2;
   assert.ok(isMessage(message([picture(half), picture(half)])));
   assert.ok(!isMessage(message([picture(half), picture(half), picture(1)])));
+});
+
+void test("a preview needs both ids and a copy can name only bounded text", () => {
+  const ask = Schema.is(DocumentAskSchema);
+  const request = { application: "12", document: 3 };
+  assert.ok(ask(request));
+  assert.ok(ask({ ...request, copy: "Example" }));
+  assert.ok(!ask({ ...request, application: "../12" }));
+  assert.ok(!ask({ ...request, document: -1 }));
+  assert.ok(!ask({ ...request, document: 1.5 }));
+  assert.ok(!ask({ ...request, copy: "a".repeat(20_001) }));
+  assert.equal(parseDocumentText(null), null);
+  assert.equal(parseDocumentText("Example"), "Example");
+  assert.throws(() => parseDocumentText("a".repeat(20_001)));
 });
 
 void test("a picture is asked for by its application and its own number", () => {

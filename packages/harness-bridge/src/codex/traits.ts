@@ -1,7 +1,16 @@
 // The reasoning efforts and speeds a model offers, read from its entry in the catalog a locked run
 // starts from, as T3 Code reads them from `model/list`. Settings and the run use the same reading,
 // so Settings shows what the run sends.
-import { Option, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
+
+export class PicturesUnsupported extends Data.TaggedError("PicturesUnsupported")<{}> {}
+
+// Older versions omit the list. An explicit empty list rules out every input, including images.
+const listsInputs = Schema.is(Schema.Array(Schema.String));
+export const checkPictures = (inputs: unknown) =>
+  listsInputs(inputs) && !inputs.includes("image")
+    ? Effect.fail(new PicturesUnsupported())
+    : Effect.void;
 
 /** The speed Codex calls standard, which a turn may also name. */
 export const STANDARD_SPEED = "default";

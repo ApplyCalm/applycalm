@@ -2,6 +2,7 @@
 // server, over HTTP as Codex does, so end-to-end tests give the same result every run.
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { Effect, Option, Schema } from "effect";
+import { PicturesUnsupported } from "./codex/traits.ts";
 import type { Harness, HarnessTurn } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
 
@@ -27,6 +28,7 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * is stopped ends once `halted` resolves, as Codex takes a while to exit.
  */
 export interface FakeEnd {
+  readonly textOnly?: boolean;
   readonly says?: string;
   readonly finds?: readonly (readonly string[])[];
   readonly ended?: string;
@@ -142,8 +144,12 @@ export function fakeHarness(
   const { says, finds = [], ended = "completed", fails, stops, waits = false, released } = end;
   const { halted } = end;
   // A turn of either kind: its `work`, then its words and its end.
-  const scripted = (turn: Pick<HarnessTurn, "task" | "said">, work: () => Promise<void>) => {
+  const scripted = (
+    turn: Pick<HarnessTurn, "task" | "said" | "pictures">,
+    work: () => Promise<void>,
+  ) => {
     if (fails !== undefined) return Effect.fail(fails);
+    if (end.textOnly && turn.pictures?.length) return Effect.fail(new PicturesUnsupported());
     const made = Effect.tryPromise({
       try: async (signal) => {
         await told?.(turn.task);

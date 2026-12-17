@@ -2,7 +2,7 @@
 
 ## Now
 
-Combine the backlog after PR 259. Check the provider mark rule first, then run the app.
+PR 259 landed. The combined branch passed bun run check and 119 of 120 Electron suites across batches. On 2026-12-17 the owner agreed to merge once functional tests, CI and reviews pass. Keep the screenshot failure visible and the references unchanged. Review the 456 changed and 384 new pictures in apps/desktop/dist/e2e/shots/review.html. Verify all 32 remaining PRs on main before closing them. Future merges stay manual.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -145,7 +145,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 135. Done.
 136. Done.
 137. Done.
-138. Build the rows of [docs/t3](./docs/t3/README.md) that carry Phase 1 and are owed, 96 of them (its README, "Phase 1, sorted"), in the order the owner chooses. The four Find entries work in the sidebar menu and command palette.
+138. Verify the 90 Phase 1 items together on main. Keep Find on the sidebar menu. The owner also chose compact rows and Open, View record, Pin, Snooze and Archive with confirmation.
 139. Ask the owner for a phase for the 598 rows of docs/t3 marked `Build` that are not built, and a yes or no for the 211 marked `Ask`, an area at a time as its turn comes.
 140. Done.
 141. In the mirror measure (`measure.ts`, a judge path), pair the parts of one name by their order, so that a name's second part meets its second in Arabic, and read a part's edges in the page's direction, not its own (council of `mirror-edge`).
@@ -154,31 +154,31 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 144. The first tab's page can close itself, and the browser stays empty until a restart. An address typed as the tab on show closes opens in the first tab, not taken by the person (`tab.ts`; council on `tab-default-look`).
 145. The sidebar shown over the panes is no dialog, so find opens behind it (council on `t3-find`).
 146. The same as 163.
-147. Read an attached PDF or Word file as its text (Questions 68).
+147. Done.
 148. Ask the owner whether the agent may put an attached file into a form's upload field (rule 28).
-149. Say before a turn that the model picked takes no picture: Codex's catalog lists each model's input kinds.
+149. Done.
 150. Ask the owner whether a picture loses what its camera wrote in it, such as the place, before the provider gets it.
 151. Ask the owner what taking a site's yes back in Settings does to an application past its fit. Today no turn stops and none asks for the site again, so the fill ends at `site_not_confirmed` and no picture is kept or sent (council on `t3-attach-deliver`).
-152. Open a picture large on a press and fold a long row into "+3", as T3 Code does.
+152. Drafts done. Sent pictures wait for Phase 2.
 153. Ask the owner whether a picture may go with no words, as in T3 Code.
 154. Ask the owner whether the design review may let pictures stand inside the box, as T3 Code's do.
-155. Ask the owner for `heic-to`, T3 Code's package for a HEIC photo, and make a large photo smaller.
+155. Done.
 156. Log the page's failed promises: they reach its console alone (council on 134).
-157. Ask the owner whether a run keeps what a tool gave back, for an open step to show as T3 Code's does: a new place for what the agent read (rule 28).
+157. Keep step details and job search links only. Open links in separate ApplyCalm tabs.
 158. Start the time on a run's line at its column's start, as every other line's. A button centres it.
-159. Measure a step again when its detail comes after it is drawn. `useCut` measures on draw or open, so a step for filled fields that gets its first field's name later is no button until its run is folded and opened. Found by reading (council on 135); no test shows it yet.
-160. Read the trait pickers' words through `wordOf`, as the feed's line does: an id of Codex's such as `constructor` reads what every object answers to (`TraitPickers.tsx`, from before 135).
-161. Say "You stopped" once: a stopped run's line and the note after it both say it.
-162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
-163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
-164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
-165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
-166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
-167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
+159. Done.
+160. Done. The picker uses `wordOf` for reasoning and speed.
+161. Done.
+162. Done.
+163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, though the reader should leave it alone. Seen again on 2026-12-17 (#249). The relay is the owner's to read (ARCHITECTURE §4.5).
+164. Investigate recurring timeouts in the Codex overview (20 s) and launch (10 s) probes under load, including the integration checks on 2026-12-17.
+165. Done with 221.
+166. Keep Providers whole when a saved Codex path or model changes. It loses a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
+167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install results on added accounts and refresh their checks after installation.
 168. End a Windows install's every program on Cancel: `child.kill()` ends PowerShell alone.
 169. Done (Question 68).
-170. Fade the Working on list's edge as T3 Code's `scrollFade` does, as its scrollbar is hidden (138).
-171. Say so when the message box cannot read a dropped picture, as one moved after its drop: today it shows no word, and the pictures after it in that drop are not added (council of `t3-sidebar-drop`, older than 138).
+170. Done.
+171. Done.
 172. Done.
 173. Done.
 174. Done.
@@ -197,7 +197,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 187. Let a posting's answer that comes after the person archived its application change nothing (`posting-public`).
 188. Close a tab by its page, not by its place in the list, so a tab dropped between the person's press and the close leaves its neighbour open (`page-titles`).
 189. Bound the tabs' state a page can make the app send: cut each address and title to what the app's page shows, and merge the states of in-page moves and of titles over a short time (`page-titles`).
-190. Let Find pass over a match in the part of a site card's address that its box hides, as CodeRabbit found on PR 195 (`fill-stays-on-site`).
+190. Done.
 191. Let `checks/main.ts` and `checks/run-commit.ts` set the exit code as the runner does, the leaf test scripts print a start error, and the runner keep a task's error output off its other output's last line (the runner's councils).
 192. Count a download's copy still to come against the disk's room, read `owed` with the disk, keep a Cancel pressed while a named Codex folder is checked, keep a staged download over a quit, and tell its outcome to its own run (CodeRabbit on PR 195).
 193. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
@@ -211,11 +211,11 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28; CodeRabbit on PR 196).
 202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (rule 28; CodeRabbit on PR 196).
 203. Test the guard's judge of IANA's registries apart from this computer's interfaces, so the public-address tests pass on a computer with an interface on a public network (rule 28; CodeRabbit on PR 197).
-204. Find why a page under a Dark look once heard light before dark, in a full e2e run at a load near 70 (`job-run`, Electron 45.6.1).
+204. A Dark page heard light before dark in a full run at load 70 and again on 2026-12-17 before Stop (`job-run`, Electron 45.6.1). See 163.
 205. Check that the versions in `docs/decisions/0001-stack.md` match `bun.lock` (CodeRabbit on PR 176).
 206. Give Settings T3 Code's search, restore of the defaults and reset of one row, and draw dialogs over a faded, blurred app (Question 81).
 207. Place the browser's view again when the page reloads (PR 202).
-208. Keep a running sign-in or install shown when Settings opens again (PR 202).
+208. Done. Settings keeps sign-in and install progress.
 209. Let mod+B and mod+N work while the tab's page has the focus.
 210. 105, for the search field's placeholder too.
 211. Keep Settings inert behind a Dialog nested in it; try لا on a closed picker on a real Arabic keyboard; find why Escape in a list's first frame left the page inert, frames held (PR 206).
@@ -227,10 +227,10 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 217. Done.
 218. Done.
 219. Done.
-220. Write the agent's messages in the app's language when the person wrote nothing (Question 78).
-221. Count a filled rule 1 px tall as ink in the design review, in a commit of its own (a judge path), then run the divider for a change of agent to the timeline's edges, as T3 Code (Question 69).
+220. Done.
+221. Done.
 222. Show the provider's logo on the agent picker's button, as T3 Code; a vendor's mark there is the one exception to rule 25 (Question 70).
-223. Offer Codex sign-in with an API key in Settings, as T3 Code's "Sign-in method", the second credential ApplyCalm keeps, and say so in `docs/DEVELOPERS.md` (Question 71).
+223. Done.
 224. Done.
 225. Done.
 226. Keep the refs found the person's when another application's turn reads the same page (`act-found-fields`).
@@ -246,6 +246,12 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 The stack holds 235 to 246.
 
 247. Done.
+248. Measure long PDF reads on the main thread in CV import (PR 249).
+249. Let people cancel the remaining files in a batch that has started (PR 261).
+250. Review whether Add account should allow two names for the same Codex folder. They share credentials today (PR 244).
+251. Show the catalog speed name on the picker button when it differs from the ID (PR 257).
+252. Keep a long step in place as its detail opens (PR 253).
+253. Bring a message just sent into view after reading back (PR 253, `timeline.md` row 34).
 
 ## Questions
 
@@ -259,16 +265,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-17 Bring in PR 242's token check before its account picker mark.
-- 2026-12-17 PR 259. Keep keyboard focus and recent job order. Match Arabic without vowels.
-- 2026-12-17 PR 259. Hold the browser for a double click. Fix Find, focus, Arabic keys and menu labels.
-- 2026-12-17 Next 138. Open Find from a Working on row or with Cmd+K or Ctrl+K in the workspace.
-- 2026-12-16 Next 219. Hide the browser retry while a site card waits.
-- 2026-12-16 Next 219. Hide retries once a turn starts.
-- 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.
-- 2026-12-16 Next 247. Proxy and DNS lookups run together after a load.
-- 2026-12-16 Next 219. Turn cleanup reports a failed tool shutdown.
-- 2026-12-16 Next 219. Reads refuse known failures sooner. Both notes say when to retry.
-- 2026-12-16 Next 219. A failure past the send limit no longer cancels an earlier answer.
-- 2026-12-16 Next 219. The tools stop at private or unverified sites. A DNS failure at load time can mean a dead link (77, 87).
-- 2026-12-16 Next 218: a link refused while the agent fills leaves the tab where it was, and the fill goes on there (Question 73); once the person took the form's site back, every refused move says so.
+- 2026-12-17 Combine the open work after PR 259. Keep future merges manual and verify one feature on main before the next.

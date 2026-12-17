@@ -4,6 +4,14 @@ import type { WebContents } from "electron";
 import { type RelayChildren, type RelayTab, relayTabOf } from "./relay.ts";
 import { tabOwners } from "./tab-owners.ts";
 
+/** The result and any popups it opened leave together, even after the job settled. */
+export function closeOtherSources(pages: readonly WebContents[], application: number | undefined) {
+  for (const page of pages) {
+    const source = tabOwners.sourceOf(page.id);
+    if (source !== undefined && source !== application) page.close();
+  }
+}
+
 interface ChildRecord {
   readonly webContents: WebContents;
   readonly relay: RelayTab;

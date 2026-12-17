@@ -275,4 +275,37 @@ void test("search filters applications and Pin / Snooze organize records", LIMIT
   }
 });
 
+void test(
+  "the sidebar can open an archived match outside the Applications page filter",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("applications-sidebar-filter");
+    await seed(folder, [KESTREL, { ...SENT, company: "وَاحة", status: "archived" }]);
+    const app = await startApp(folder, { language: "ar", appearance: "light" });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await openApplications(page, say("frame.applications"));
+      const filter = page.getByRole("searchbox", { name: say("applications.searchLabel") });
+      await shown(filter);
+      await filter.fill("Kestrel");
+      await shown(page.locator("main li").filter({ hasText: "Billing Analyst" }), {
+        state: "detached",
+      });
+      const sidebar = page.locator("[data-part=sidebar-dock]");
+      const search = sidebar.getByRole("searchbox", { name: say("frame.searchLabel") });
+      assert.equal(await search.count(), 1);
+      await search.fill("واحة");
+      const result = sidebar.getByRole("link", { name: /Billing Analyst/ });
+      await shown(result);
+      assert.equal(await filter.inputValue(), "Kestrel");
+      await result.press("Enter");
+      await shown(page.getByRole("heading", { name: "Billing Analyst" }));
+      assert.equal(await result.getAttribute("aria-current"), "page");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

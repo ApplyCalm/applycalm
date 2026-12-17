@@ -2,10 +2,24 @@
 // box takes them, as T3 Code's sidebarPendingFileDropStore.ts holds them for its composer: the
 // drop opens the application, whose box is not drawn yet.
 
-/** The files of one drop, and the folders in it, which the box refuses as no pictures. */
-interface Dropped {
+import { transferred } from "./picture-paste.ts";
+import { isDirectory } from "./folder-files.ts";
+
+export interface Dropped {
   readonly files: readonly File[];
   readonly folders: readonly File[];
+  readonly directories?: readonly FileSystemDirectoryEntry[];
+}
+
+// The drag data store is available only during drop, before the sidebar opens the application.
+export function droppedFiles(data: DataTransfer): Dropped {
+  const { files, folders } = transferred(data);
+  const directories: FileSystemDirectoryEntry[] = [];
+  for (const item of data.items) {
+    const entry = item.webkitGetAsEntry();
+    if (entry && isDirectory(entry)) directories.push(entry);
+  }
+  return { files, folders, directories };
 }
 
 const held = new Map<string, readonly Dropped[]>();
@@ -16,7 +30,8 @@ const listeners = new Set<() => void>();
  * drop held any file or folder to keep.
  */
 export function holdDropped(id: string, dropped: Dropped): boolean {
-  if (dropped.files.length === 0 && dropped.folders.length === 0) return false;
+  if (!dropped.files.length && !dropped.folders.length && !dropped.directories?.length)
+    return false;
   held.set(id, [...(held.get(id) ?? []), dropped]);
   for (const listener of listeners) listener();
   return true;
@@ -35,6 +50,7 @@ export function takeDropped(id: string): Dropped | undefined {
   return {
     files: drops.flatMap(({ files }) => files),
     folders: drops.flatMap(({ folders }) => folders),
+    directories: drops.flatMap(({ directories }) => directories ?? []),
   };
 }
 

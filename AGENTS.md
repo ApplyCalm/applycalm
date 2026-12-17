@@ -6,7 +6,15 @@
 
 Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
 
-Ask every decision with your question tool (`AskUserQuestion` in Claude Code). Never leave a decision only in a reply or in `PROGRESS.md`. A sub-agent without a question tool hands the decision back to the agent that started it. A top-level agent without one stops that task, writes the decision under Questions in `PROGRESS.md` and ends its reply with it.
+## Before you ask the owner
+
+**Every question must say what you recommend and why it fits ApplyCalm right now.** Check the relevant code, the owner's decisions and the current phase before you ask. Name the specific fact that supports your choice and the main trade-off for the owner.
+
+Put the recommendation and reason in the question itself. When offering choices, put your recommendation first and label it **Recommended**. A preselected option or an explanation in a separate update is insufficient. For a free-text question, give your proposed answer. For approval, explain why you recommend the action and what it will change.
+
+Before sending, check each question separately, including follow-ups and questions asked together. Can the owner see the recommended choice, the reason and the trade-off without reading earlier messages? If anything is missing, rewrite the question first.
+
+Ask every decision with your question tool (`AskUserQuestion` in Claude Code). Never leave a decision only in a reply or in `PROGRESS.md`. A sub-agent without a question tool hands the decision, recommendation and reason back to the agent that started it. A top-level agent without one stops that task, writes the question with its recommendation and reason under Questions in `PROGRESS.md` and ends its reply with it.
 
 ## Words
 
@@ -26,7 +34,14 @@ Ask every decision with your question tool (`AskUserQuestion` in Claude Code). N
 | `bun run desktop:dev`   | Runs the desktop app for development: the page with hot reload, and the main process restarted on change  |
 | `bun run desktop:e2e`   | Builds a test copy of the desktop app and runs its end-to-end tests on Electron's Node, in the background |
 
-Work on a branch and open a pull request. The branch rules on `main` refuse a direct push, a force push and a pull request with a failing check. The pull request is merged by rebase, so every commit keeps its message. The owner merges. An agent never merges.
+Work on a branch and open a pull request. The branch rules on `main` refuse a direct push, a force push and a pull request with a failing check. The owner merges by rebase so every commit keeps its message.
+
+## Finish one feature before starting another
+
+1. Before starting a feature, fetch `origin/main` and check the previous feature's pull request. If it is still open, stay on that work. Fix failures, resolve conflicts and finish its reviews. Do not start another feature, open a follow-up branch for it or stack it on the waiting pull request.
+2. Once the [merge gates](./docs/ENGINEERING.md#6-merge-gates) pass, tell the owner which pull request is ready, what you verified and what still needs their review. Stop for the owner's manual merge. A green check or a council report gives no permission to merge.
+3. Verify that the pull request merged into `main`, fetch the updated branch and try the changed workflow there. If the owner closed it without merging, record what was dropped. Start the next feature from the updated `origin/main`.
+4. Report work on a branch, work waiting for merge and work verified on `main` separately. Count only the last group as delivered. Say which build you tested and what remains unverified.
 
 The commit hooks run `bun run check` and the commit rules. Never skip a hook with `--no-verify`. CI runs the same checks on every pull request, so a skipped hook only moves the failure.
 

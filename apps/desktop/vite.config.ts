@@ -1,12 +1,39 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath, type Plugin } from "vite";
+
+// heic-to/csp embeds a blob worker. The desktop policy allows scripts from the
+// app only, so bundle the package's worker with its CSP decoder as a local file.
+function photoWorker(): Plugin {
+  const entry = createRequire(import.meta.url).resolve("heic-to/csp");
+  const source = resolve(dirname(entry), "../../src");
+  const worker = normalizePath(resolve(source, "worker.js"));
+  return {
+    name: "local-photo-worker",
+    enforce: "pre",
+    resolveId(id) {
+      return id === "heic-to/csp?worker" ? worker + "?worker" : undefined;
+    },
+    load(id) {
+      const [file, query] = id.split("?");
+      if (file !== worker || new URLSearchParams(query).has("worker")) return undefined;
+      const original = readFileSync(worker, "utf8");
+      if (!original.includes("LIB_HEIF_PATH")) throw new Error("Unknown heic-to worker format");
+      return original.replace("LIB_HEIF_PATH", '"./lib/libheif-without-unsafe-eval.js"');
+    },
+  };
+}
 
 export default defineConfig({
   root: "src/renderer",
   // The app serves the page from applycalm://app/, so every asset path stays relative.
   base: "./",
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), photoWorker()],
+  worker: { plugins: () => [photoWorker()] },
+  optimizeDeps: { exclude: ["heic-to/csp"] },
   build: {
     outDir: "../../dist/app/renderer",
     emptyOutDir: true,

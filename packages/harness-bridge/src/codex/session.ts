@@ -33,7 +33,7 @@ import {
 } from "./lockdown.ts";
 import type { HarnessTurn, TurnPicture } from "../harness.ts";
 import { startCodex } from "./process.ts";
-import { modelTraits, type TurnChoice } from "./traits.ts";
+import { checkPictures, modelTraits, type TurnChoice } from "./traits.ts";
 import { CodexTurnFailed, type LastError, lastError, whyFailed } from "./turn-failure.ts";
 
 /** A thread that only searches, before ApplyCalm has read the person's own Codex setup. */
@@ -93,7 +93,9 @@ export interface SearchCodex extends SearchRequest {
   readonly env: Readonly<Record<string, string>>;
 }
 
-export interface LockedCodex extends SearchCodex, Pick<LockedThread, "server"> {
+type CatalogRequest = SearchCodex & Pick<HarnessTurn, "pictures">;
+
+export interface LockedCodex extends CatalogRequest, Pick<LockedThread, "server"> {
   /** Explicit user opt-out from Settings Advanced (ARCHITECTURE §3.3). Off by default. */
   readonly ownSetup?: boolean;
 }
@@ -105,7 +107,7 @@ const CATALOG_MS = 15_000;
  * Writes the locked catalog for the model into the run folder. Answers its path and the model's
  * traits. A run that stops, or a Codex that prints nothing in time, stops the catalog command.
  */
-export const writeCatalog = (codex: SearchCodex) =>
+export const writeCatalog = (codex: CatalogRequest) =>
   Effect.gen(function* () {
     const printed = yield* Effect.tryPromise({
       try: (signal) =>
@@ -129,8 +131,10 @@ export const writeCatalog = (codex: SearchCodex) =>
     ).pipe(Effect.mapError((error) => new CatalogUnread({ message: String(error) })));
     const file = join(codex.cwd, "applycalm-catalog.json");
     const catalog = yield* lockedCatalog(bundled, codex.model);
+    const entry: (typeof bundled.models)[number] | undefined = catalog.models[0];
+    if (codex.pictures?.length) yield* checkPictures(entry?.["input_modalities"]);
     yield* Effect.sync(() => writeFileSync(file, JSON.stringify(catalog)));
-    return { file, traits: modelTraits(catalog.models[0]) };
+    return { file, traits: modelTraits(entry) };
   });
 
 /**
@@ -173,7 +177,7 @@ export const startOwnSetupCodex = (codex: LockedCodex) =>
 
 // Starts Codex locked down, and the one thread `open` starts on it.
 const startLocked = <E>(
-  codex: SearchCodex,
+  codex: CatalogRequest,
   open: (client: CodexClient) => Effect.Effect<string, E>,
 ) =>
   Effect.gen(function* () {

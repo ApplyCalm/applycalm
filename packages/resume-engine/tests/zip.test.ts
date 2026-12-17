@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { crc32, inflateRawSync } from "node:zlib";
-import { zip } from "../src/zip.ts";
+import { docxSize, zip } from "../src/zip.ts";
+
+void test("the unpacked size includes every Word part and accepts the exact limit", async () => {
+  const body = Buffer.from("<w:t>Portfolio</w:t>".repeat(20));
+  const styles = Buffer.from("<w:styles/>");
+  const archive = zip([
+    { name: "word/document.xml", data: body },
+    { name: "word/styles.xml", data: styles },
+  ]);
+  const limit = body.length + styles.length;
+  assert.ok(archive.length < limit);
+  assert.equal(await docxSize(archive, limit), "fits");
+  assert.equal(await docxSize(archive, limit - 1), "expanded");
+  assert.equal(await docxSize(archive, body.length - 1), "expanded");
+  assert.equal(await docxSize(archive.slice(0, -8), limit), "unreadable");
+});
 
 /** Each file of a zip, read by the local headers the ZIP spec lays down, checked by its CRC. */
 function entriesOf(archive: Uint8Array): Map<string, string> {

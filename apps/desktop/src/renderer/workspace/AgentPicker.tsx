@@ -18,6 +18,8 @@ import {
 import { AgentList } from "./AgentList.tsx";
 import { AgentName } from "./AgentName.tsx";
 import { EffortColumn, type PickPart, SpeedSegments, wrapTab } from "./AgentTraits.tsx";
+import { CodexMark } from "./ProviderMark.tsx";
+import { useMarkFits } from "./mark-room.ts";
 import { agentTraits, agentWords, listsModels, pickedEffort, ready } from "./agent-pick.ts";
 
 /** The value of the person's own Codex. No account id is empty. */
@@ -187,6 +189,11 @@ interface ButtonProps {
 /** The button in the message box's foot, which names the agent of the next turn. */
 function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonProps) {
   const { t } = useTranslation();
+  const markFits = useMarkFits(trigger);
+  const words = agentWords(agent, accounts, ready(catalog));
+  const provider = t("settings.providers.names.codex");
+  const needsProvider =
+    words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
   return (
     <Popover.Trigger
       ref={trigger}
@@ -201,7 +208,11 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
       className={`inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-sunken hover:text-ink data-popup-open:bg-sunken ${FOCUS}`}
     >
       <span className="sr-only">{t("composer.agent")}</span>
-      <AgentName bolt agent={agentWords(agent, accounts, ready(catalog))} />
+      {needsProvider ? <span className="sr-only">{provider}</span> : null}
+      <span className={markFits ? "contents" : "hidden"}>
+        <CodexMark />
+      </span>
+      <AgentName picker agent={words} />
       <Icon icon={ChevronUp} className="shrink-0" />
     </Popover.Trigger>
   );

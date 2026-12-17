@@ -9,6 +9,7 @@ import {
   PICTURES_MAX,
 } from "@applycalm/core/picture-kind";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
+import { canShrink } from "./photo.ts";
 
 /** A picture as it goes to the main process. */
 export interface ReadPicture {
@@ -24,9 +25,26 @@ export interface DraftPicture extends ReadPicture {
   readonly address: string;
 }
 
+interface DraftDocument {
+  readonly key: string;
+  readonly name: string;
+  readonly kind: "pdf" | "docx" | "locked";
+  readonly bytes: Uint8Array;
+}
+
+export type DraftAttachment = DraftPicture | DraftDocument;
+export type DraftRefusal =
+  | PictureRefusal
+  | { readonly reason: "readFailed"; readonly picture: string }
+  | { readonly reason: "size" | "total"; readonly picture: string; readonly readFailed: true }
+  | { readonly reason: "conversion" | "pixels"; readonly picture: string };
+type ReadFile = Pick<ReadPicture, "name" | "bytes">;
+type HeldFile = { readonly bytes: Uint8Array } | { readonly key: string; readonly name: string };
+
 /** What is known of a file before it is read. */
 interface Unread {
   readonly name: string;
+  readonly type?: string;
   readonly size: number;
 }
 
@@ -44,11 +62,11 @@ function refusalOf(file: Unread, count: number, bytes: number): PictureRefusal |
  * out was. It reads no file: a file too large is refused by its size alone.
  */
 export function fitting<F extends Unread>(
-  held: readonly { readonly bytes: Uint8Array }[],
+  held: readonly HeldFile[],
   files: readonly F[],
 ): { readonly taken: F[]; readonly refused?: PictureRefusal } {
   const taken: F[] = [];
-  let bytes = held.reduce((sum, picture) => sum + picture.bytes.length, 0);
+  let bytes = held.reduce((sum, item) => sum + ("bytes" in item ? item.bytes.length : 0), 0);
   let refused: PictureRefusal | undefined;
   for (const file of files) {
     const why = refusalOf(file, held.length + taken.length, bytes);
@@ -68,16 +86,29 @@ export function pictureOf(name: string, bytes: Uint8Array): ReadPicture | Pictur
 
 /** A draft as files join it one at a time. */
 interface Joining<P> {
-  readonly held: () => readonly { readonly bytes: Uint8Array }[];
+  readonly finished?: () => void;
+  readonly held: () => readonly HeldFile[];
   readonly join: (picture: P) => void;
 }
 
-async function joined<F extends Unread, P extends ReadPicture>(
+async function joined<F extends Unread, P extends ReadFile>(
   file: F,
   draft: Joining<P>,
-  read: (file: F) => Promise<P | PictureRefusal>,
-): Promise<PictureRefusal | undefined> {
-  const picture = await read(file);
+  read: (file: F) => Promise<P | DraftRefusal | undefined>,
+): Promise<DraftRefusal | undefined> {
+  let picture: P | DraftRefusal | undefined;
+  try {
+    picture = await read(file);
+  } catch (error) {
+    // A dropped file can move or lose read access before its turn in the batch.
+    if (
+      error instanceof DOMException &&
+      ["NotFoundError", "NotReadableError", "SecurityError"].includes(error.name)
+    )
+      return { reason: "readFailed", picture: file.name };
+    throw error;
+  }
+  if (!picture) return undefined;
   if ("reason" in picture) return picture;
   // Another picture may have joined while this one was read.
   const sized = { name: picture.name, size: picture.bytes.length };
@@ -89,18 +120,24 @@ async function joined<F extends Unread, P extends ReadPicture>(
 /**
  * Reads `files` one after another, and joins each that is a picture and fits what the draft holds
  * by then, so a file that is none takes no picture's place. It gives why the first one left out
- * was. A file too large is refused by its size, before any of it is read.
+ * was. A photo that can shrink counts by its final size once read.
  */
-export async function joinEach<F extends Unread, P extends ReadPicture>(
+export async function joinEach<F extends Unread, P extends ReadFile>(
   files: readonly F[],
   draft: Joining<P>,
-  read: (file: F) => Promise<P | PictureRefusal>,
-): Promise<PictureRefusal | undefined> {
-  let refused: PictureRefusal | undefined;
+  read: (file: F) => Promise<P | DraftRefusal | undefined>,
+): Promise<DraftRefusal | undefined> {
+  let refused: DraftRefusal | undefined;
   for (const file of files) {
-    const unread = fitting(draft.held(), [file]).refused;
+    let unread: DraftRefusal | undefined = fitting(draft.held(), [file]).refused;
+    if (unread?.reason === "size" || unread?.reason === "total") {
+      const shrink = await canShrink(file);
+      if (shrink === "unreadable")
+        unread = { reason: unread.reason, picture: file.name, readFailed: true };
+      else if (shrink) unread = fitting(draft.held(), [{ name: file.name, size: 0 }]).refused;
+    }
     // One read at a time: each file is fitted to the pictures read before it.
-    const why = unread ?? (await joined(file, draft, read));
+    const why = unread ?? (await joined(file, draft, read).finally(draft.finished));
     refused ??= why;
   }
   return refused;
@@ -110,7 +147,7 @@ export async function joinEach<F extends Unread, P extends ReadPicture>(
  * The draft once the pictures of a message that was not kept come back: they stand first, and
  * those attached since stay while they fit beside them.
  */
-export function restored<P extends ReadPicture>(
+export function restored<P extends ReadFile>(
   back: readonly P[],
   since: readonly P[],
 ): { readonly pictures: P[]; readonly refused?: PictureRefusal } {

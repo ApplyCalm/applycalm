@@ -13,6 +13,20 @@ import type { TurnEnd } from "./job-turn-end.ts";
 // The address is written out with its scheme, as a search lists it: a bare host is no answer.
 const WEB = /^https?:\/\//i;
 
+export function searchAddress(address: string) {
+  return WEB.test(address) ? addressToOpen(address) : undefined;
+}
+
+function sources(listed: readonly string[]) {
+  const links = new Set<string>();
+  for (const address of listed) {
+    if (address.length > SENT_MAX) continue;
+    const page = searchAddress(address);
+    if (page) links.add(page.href);
+  }
+  return [...links];
+}
+
 /** What a search turn named: the job's page, no page a search listed, or its searches listed none. */
 export type Answered =
   | { readonly kind: "found"; readonly link: string }
@@ -27,8 +41,7 @@ export type Answered =
 export function answeredPage(answer: string | undefined, listed: readonly string[]): Answered {
   if (listed.length === 0) return { kind: "noResults" };
   const address = answer?.trim() ?? "";
-  const opens =
-    address.length <= SENT_MAX && WEB.test(address) ? addressToOpen(address) : undefined;
+  const opens = address.length <= SENT_MAX ? searchAddress(address) : undefined;
   if (opens === undefined || !listed.includes(address)) return { kind: "noPage" };
   return { kind: "found", link: opens.href };
 }
@@ -76,7 +89,7 @@ export function searchScope(
         const page = answeredPage(heard.answer, listed);
         if (page.kind !== "found") return { kind: "ended", reason: page.kind };
         // The link an earlier search of the application kept stays, and is the one read next.
-        heard.link = await next.workspace(keepFound(application, run, page.link));
+        heard.link = await next.workspace(keepFound(application, run, page.link, sources(listed)));
         next.changed(application);
         return undefined;
       },

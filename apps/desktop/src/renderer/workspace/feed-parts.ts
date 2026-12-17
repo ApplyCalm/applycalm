@@ -54,7 +54,8 @@ export interface Join {
 }
 
 const pictured = (item: FeedItem): boolean =>
-  item.kind === "person" && item.pictures !== undefined && item.pictures.length > 0;
+  item.kind === "person" &&
+  [item.pictures, item.documents, item.otherFiles].some((files) => (files?.length ?? 0) > 0);
 
 /** The person's messages that stand one after another, by their place in the feed. */
 export function joinsOf(items: readonly FeedItem[]): ReadonlyMap<number, Join> {

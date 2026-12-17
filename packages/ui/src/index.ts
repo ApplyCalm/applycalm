@@ -24,4 +24,5 @@ export { PageHeader } from "./frame/PageHeader.tsx";
 export { PersonMenu } from "./frame/PersonMenu.tsx";
 export { type NavigationItem, NavigationList } from "./frame/NavigationList.tsx";
 export { Sidebar } from "./frame/Sidebar.tsx";
+export type { SidebarSearch } from "./frame/SidebarSearch.tsx";
 export { PageWindow } from "./PageWindow.tsx";

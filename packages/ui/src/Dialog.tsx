@@ -5,9 +5,9 @@ import { useInertBehind } from "./inert-behind.ts";
 interface DialogProps {
   readonly open: boolean;
   /** Escape or a press outside it asks to close it. The owner of `open` decides. */
-  readonly onClose: () => void;
+  readonly onClose: (event: Event) => void;
   readonly title: string;
-  readonly description: string;
+  readonly description: ReactNode;
   readonly children: ReactNode;
   /** Its buttons, at the end of its foot. */
   readonly footer: ReactNode;
@@ -25,8 +25,8 @@ export function Dialog(props: DialogProps) {
   return (
     <BaseDialog.Root
       open={props.open}
-      onOpenChange={(next) => {
-        if (!next) props.onClose();
+      onOpenChange={(next, details) => {
+        if (!next) props.onClose(details.event);
       }}
     >
       <BaseDialog.Portal>

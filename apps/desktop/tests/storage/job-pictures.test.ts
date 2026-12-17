@@ -2,13 +2,20 @@
 // to no turn before it (PROGRESS, Questions 68): a picture goes to the AI provider, and a turn
 // before the person's yes opens pages they have not confirmed.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { decideAct, type Element } from "@applycalm/browser-engine/guard/act";
 import { addApplication, applicationFolder, recordJob } from "@applycalm/core/applications";
-import { keepPictures, shownMessages } from "@applycalm/core/attachments";
+import {
+  folderOf,
+  keepPictures,
+  PictureRefused,
+  shownMessages,
+  toldAfterSite,
+} from "@applycalm/core/attachments";
+import { Effect } from "effect";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, dueTurn, proposeCv } from "@applycalm/core/fit";
 import { addEntry } from "@applycalm/core/profile";
@@ -60,6 +67,14 @@ const PICTURE = {
 };
 const SENT = [{ ...PICTURE, kind: "png" }];
 const ASKS = "The form asks this.";
+const documentFile = (name: string) => ({
+  name,
+  bytes: new Uint8Array(
+    readFileSync(
+      join(import.meta.dirname, "../../../../packages/resume-engine/tests/fixtures", name),
+    ),
+  ),
+});
 
 /** What a turn tells the agent, read as the turn reads it once it is at work. */
 const wordsOf = async ({ turn }: TurnScope): Promise<TurnWords> =>
@@ -128,6 +143,7 @@ function noting(folder: string, workspace: Workspace) {
     folder,
     changed: () => undefined,
     playbooks: [],
+    appLanguage: () => "en",
     runTurn: (scope) => {
       if (!("search" in scope)) ran.push(scope);
       return Promise.resolve(false);
@@ -239,6 +255,92 @@ void test("once the site's yes is taken back, the job turn is sent no picture an
     assert.match(job.task, /The form asks this/);
   }));
 
+void test("PDF and Word attachments keep only local text and reach the agent after confirmation", () =>
+  inFolder(async (folder, workspace) => {
+    const { application } = await ready(folder, workspace, ON_SITE);
+    const pdf = documentFile("cv.pdf");
+    const word = { ...documentFile("cv.docx"), name: "ملف.docx" };
+    const id = String(application);
+    const sent = { application: id, text: ASKS, pictures: [pdf, PICTURE, word] };
+    let started = false;
+    process.once("worker", () => {
+      started = true;
+    });
+    assert.deepEqual(await keptPictures(workspace, folder, sent), { kept: true });
+    assert.ok(started, "Document parsing must leave the main thread free");
+    const dir = folderOf(folder, application);
+    assert.deepEqual(readdirSync(dir).toSorted(), ["1.txt", "2.png", "3.txt"]);
+    const documents = [pdf, word].map(({ name }, index) => {
+      const text = readFileSync(join(dir, index === 0 ? "1.txt" : "3.txt"), "utf8");
+      assert.match(text, /Rana Example/);
+      assert.match(text, /رنا مثال/);
+      return { name, text };
+    });
+    assert.equal(await pictureAddress(workspace, folder, { application: id, picture: 1 }), null);
+    const [message] = await workspace(shownMessages(application));
+    assert.deepEqual(message?.pictures, [{ id: 2, name: NAME }]);
+    assert.deepEqual(message?.documents, [
+      { id: 1, name: pdf.name, size: pdf.bytes.length },
+      { id: 3, name: word.name, size: word.bytes.length },
+    ]);
+    const seen = await workspace(toldAfterSite(folder, application));
+    assert.deepEqual(seen.documents, documents);
+    assert.deepEqual(seen.pictures, SENT);
+    const [site] = await workspace(listConfirmedSites);
+    assert.ok(site);
+    await workspace(revokeConfirmedSite(site.id));
+    assert.doesNotMatch(
+      JSON.stringify(await workspace(toldAfterSite(folder, application))),
+      /Rana Example|cv.pdf|ملف.docx/,
+    );
+    assert.deepEqual(await keptPictures(workspace, folder, sent), { kept: false, reason: "early" });
+  }));
+
+void test("a long document is refused whole and one at the limit keeps its full text", () =>
+  inFolder(async (folder, workspace) => {
+    const { application } = await ready(folder, workspace, ON_SITE);
+    const name = "portfolio.docx";
+    const text = "م".repeat(20_000);
+    const send = (content: string) =>
+      keepPictures(folder, application, ASKS, [{ name, size: 500, text: content }]);
+    assert.deepEqual(
+      await workspace(Effect.flip(send(text + "b"))),
+      new PictureRefused({ reason: "longText", picture: name }),
+    );
+    await workspace(send(text));
+    const told = await workspace(toldAfterSite(folder, application));
+    assert.deepEqual(told.documents, [{ name, text }]);
+    assert.deepEqual(told.messages, [ASKS]);
+    assert.deepEqual(
+      await workspace(Effect.flip(send("x"))),
+      new PictureRefused({ reason: "textTotal" }),
+    );
+    assert.equal((await workspace(shownMessages(application))).length, 1);
+  }));
+
+void test("a blank PDF or damaged DOCX leaves the whole message unsent", () =>
+  inFolder(async (folder, workspace) => {
+    const { application } = await ready(folder, workspace, ON_SITE);
+    const sent = {
+      application: String(application),
+      text: ASKS,
+      pictures: [PICTURE, documentFile("blank.pdf")],
+    };
+    assert.deepEqual(await keptPictures(workspace, folder, sent), {
+      kept: false,
+      reason: "noText",
+      picture: "blank.pdf",
+    });
+    const bytes = new TextEncoder().encode("PK\u0003\u0004word/document.xml");
+    const damaged = { name: "damaged.docx", bytes };
+    assert.deepEqual(await keptPictures(workspace, folder, { ...sent, pictures: [damaged] }), {
+      kept: false,
+      reason: "unreadable",
+      picture: damaged.name,
+    });
+    assert.deepEqual(await workspace(shownMessages(application)), []);
+  }));
+
 void test("the page's message is kept with its pictures, and what refuses them comes back as its reason", () =>
   inFolder(async (folder, workspace) => {
     const { application } = await ready(folder, workspace, ON_SITE);
@@ -303,10 +405,12 @@ void test("a kept message is answered as kept even when what follows it fails, a
     assert.deepEqual(followed, [application]);
   }));
 
-void test("pictures sent to an application that is gone fail, as any message to it does", () =>
+void test("attachments sent to an application that is gone fail, as any message to it does", () =>
   inFolder(async (folder, workspace) => {
-    const sent = { application: "41", text: ASKS, pictures: [PICTURE] };
-    await assert.rejects(keptPictures(workspace, folder, sent), /ApplicationNotFound/);
+    for (const file of [PICTURE, documentFile("cv.docx")]) {
+      const sent = { application: "41", text: ASKS, pictures: [file] };
+      await assert.rejects(keptPictures(workspace, folder, sent), /ApplicationNotFound/);
+    }
   }));
 
 void test("the page is given its application's picture as an address of the kind its bytes had, and no other's", () =>

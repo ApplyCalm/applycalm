@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Cause, Effect, Exit, Fiber } from "effect";
+import { Cause, Effect, Exit, Fiber, Redacted, Result } from "effect";
 import { TestClock } from "effect/testing";
-import { makeCodexClient } from "../../src/codex/client.ts";
+import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
+import { PicturesUnsupported } from "../../src/codex/traits.ts";
 import {
   codexInstalled,
   CodexNotFound,
@@ -14,6 +15,7 @@ import {
   inspectCodex,
   parseCodexVersion,
   probeCodex,
+  startCodexApiKeyLogin,
   startCodexChatGptLogin,
 } from "../../src/codex/probe.ts";
 import { isGone, until } from "./processes.ts";
@@ -23,6 +25,108 @@ import { onSession, readSession, replaySession } from "./replay.ts";
 const HOME = "/stand-in/home";
 const here = dirname(fileURLToPath(import.meta.url));
 const stub = join(here, "..", "fixtures", "codex", "record-args.ts");
+
+// Own setup runs the model from the account's list, which can differ from the bundled one.
+async function ownPictures(
+  pick: "default" | "config" | "chosen",
+  inputs: unknown,
+  nextCursor: unknown = null,
+) {
+  const chosen = pick === "chosen";
+  const session = readSession(pick === "config" ? "probe-config-model" : "probe-default-model");
+  const id = chosen ? 2 : 3;
+  const params = pick === "default" ? {} : { includeHidden: true };
+  const data = [
+    {
+      model: "gpt-6.2-sol",
+      isDefault: true,
+      inputModalities: pick === "default" ? inputs : ["text", "image"],
+    },
+    {
+      model: "gpt-6.2-astra",
+      isDefault: false,
+      inputModalities: pick === "default" ? ["text", "image"] : inputs,
+    },
+  ];
+  return onSession(
+    [
+      ...session.slice(0, chosen ? 6 : 8),
+      { from: "applycalm", message: { id, method: "model/list", params } },
+      { from: "codex", message: { id, result: { data: [], nextCursor: "next" } } },
+      {
+        from: "applycalm",
+        message: { id: id + 1, method: "model/list", params: { ...params, cursor: "next" } },
+      },
+      { from: "codex", message: { id: id + 1, result: { data, nextCursor } } },
+    ],
+    (client) => Effect.result(probeCodex(client, HOME, chosen ? "gpt-6.2-astra" : undefined, true)),
+  );
+}
+
+void test("own setup checks pictures against the chosen, configured or default model", async () => {
+  for (const pick of ["default", "config", "chosen"] as const) {
+    const result = await ownPictures(pick, ["text"]);
+    assert.ok(
+      Result.isFailure(result) && result.failure instanceof PicturesUnsupported,
+      String(result),
+    );
+  }
+});
+
+void test("an explicit empty input list blocks pictures in own setup", async () => {
+  const result = await ownPictures("chosen", []);
+  assert.ok(Result.isFailure(result) && result.failure instanceof PicturesUnsupported);
+});
+
+void test("a model that takes pictures or omits its input kinds still runs", async () => {
+  for (const inputs of [["text", "image"], undefined, "unknown"]) {
+    const result = await ownPictures("chosen", inputs);
+    assert.ok(Result.isSuccess(result) && result.success === "gpt-6.2-astra");
+  }
+});
+
+void test("an unreadable model page gives the turn a retryable Codex failure", async () => {
+  const result = await ownPictures("chosen", ["text"], 7);
+  assert.ok(Result.isFailure(result) && result.failure instanceof CodexGone, String(result));
+});
+
+void test("a model list that keeps giving new cursors stops after 100 pages", async () => {
+  const session = readSession("probe-default-model").slice(0, 8);
+  for (let page = 0; page < 100; page += 1) {
+    const id = page + 3;
+    const params = page === 0 ? {} : { cursor: String(page) };
+    const result = { data: [], nextCursor: String(page + 1) };
+    session.push({ from: "applycalm", message: { id, method: "model/list", params } });
+    session.push({ from: "codex", message: { id, result } });
+  }
+  const failure = await onSession(session, (client) => Effect.flip(probeCodex(client, HOME)));
+  assert.ok(failure instanceof CodexGone);
+  assert.match(failure.message, /model\/list exceeded 100 pages/);
+});
+
+void test("the Agent menu offers a picture model on a later page once, without hidden models", async () => {
+  const first = [{ model: "words", isDefault: true, inputModalities: ["text"] }];
+  const data = [
+    { model: "photos", isDefault: false, inputModalities: ["text", "image"] },
+    { model: "hidden", isDefault: false, hidden: true },
+  ];
+  const { models } = await onSession(
+    [
+      ...readSession("probe-default-model").slice(0, 9),
+      { from: "codex", message: { id: 3, result: { data: first, nextCursor: "two" } } },
+      {
+        from: "applycalm",
+        message: { id: 4, method: "model/list", params: { cursor: "two" } },
+      },
+      { from: "codex", message: { id: 4, result: { data, nextCursor: "two" } } },
+    ],
+    (client) => inspectCodex(client, HOME),
+  );
+  assert.deepEqual(
+    models.map((model) => model.id),
+    ["words", "photos"],
+  );
+});
 
 void test("a Codex with no sign-in is refused before any model is chosen", async () => {
   const failure = await onSession("probe-signed-out", (client) =>
@@ -46,30 +150,7 @@ void test("probeCodex honors an explicit preferred model when signed in, and sti
     Effect.scoped(
       Effect.gen(function* () {
         const replay = yield* replaySession([
-          {
-            from: "applycalm",
-            message: {
-              id: 0,
-              method: "initialize",
-              params: {
-                clientInfo: { name: "applycalm", title: null, version: "0.0.1" },
-                capabilities: { experimentalApi: true },
-              },
-            },
-          },
-          {
-            from: "codex",
-            message: {
-              id: 0,
-              result: {
-                userAgent: "codex/0.174.0",
-                codexHome: "/stand-in/home/.codex",
-                platformFamily: "unix",
-                platformOs: "macos",
-              },
-            },
-          },
-          { from: "applycalm", message: { method: "initialized" } },
+          ...INIT_EXCHANGE,
           { from: "applycalm", message: { id: 1, method: "account/read", params: {} } },
           {
             from: "codex",
@@ -206,6 +287,45 @@ void test("startCodexChatGptLogin rejects non-https authUrl without opening the 
   assert.equal(rejected.ok, false);
 });
 
+// Made up, and in no shape an OpenAI key has, so no secret scanner takes it for one.
+const MADE_UP_KEY = "made-up-key-0001";
+
+/** The key sign-in on a Codex that answers `account/login/start` with `reply`. */
+const signInWithKey = (reply: Record<string, unknown>) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession([
+          ...INIT_EXCHANGE,
+          {
+            from: "applycalm",
+            message: {
+              id: 1,
+              method: "account/login/start",
+              params: { type: "apiKey", apiKey: MADE_UP_KEY },
+            },
+          },
+          { from: "codex", message: { id: 1, ...reply } },
+        ]);
+        const client = yield* makeCodexClient(replay.transport);
+        const outcome = yield* startCodexApiKeyLogin(client, Redacted.make(MADE_UP_KEY));
+        yield* replay.finished;
+        return outcome;
+      }),
+    ),
+  );
+
+void test("startCodexApiKeyLogin gives Codex the key in account/login/start, and signs in", async () => {
+  assert.deepEqual(await signInWithKey({ result: { type: "apiKey" } }), { ok: true });
+});
+
+void test("a key Codex refuses ends with none of Codex's words, which may quote the key", async () => {
+  const refused = await signInWithKey({
+    error: { code: -32600, message: `invalid api key ${MADE_UP_KEY}` },
+  });
+  assert.deepEqual(refused, { ok: false, error: "refused" });
+});
+
 void test("parseCodexVersion reads any Codex CLI version string", () => {
   assert.equal(parseCodexVersion("codex-cli 0.174.0\n"), "0.174.0");
   assert.equal(parseCodexVersion("codex-cli 2.1.0"), "2.1.0");
@@ -305,17 +425,7 @@ const withConfig = (config: Record<string, unknown>) =>
   });
 
 const inspectWith = (config: Record<string, unknown>) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const replay = yield* replaySession(withConfig(config));
-        const client = yield* makeCodexClient(replay.transport);
-        const inspection = yield* inspectCodex(client, HOME);
-        yield* replay.finished;
-        return inspection;
-      }),
-    ),
-  );
+  onSession(withConfig(config), (client) => inspectCodex(client, HOME));
 
 void test("inspectCodex reads the effort and speed the person's Codex config names", async () => {
   const named = await inspectWith({ model_reasoning_effort: "high", service_tier: "fast" });

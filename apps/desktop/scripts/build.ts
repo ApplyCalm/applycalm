@@ -1,5 +1,6 @@
-// Builds the desktop app into an unpacked macOS app.
+// Builds the desktop app for macOS or as a private Windows x64 zip.
 //   bun apps/desktop/scripts/build.ts          a build for a person, in apps/desktop/dist/pack
+//   bun run desktop:build --win-x64            an unsigned zip in apps/desktop/dist/pack-win-x64
 //   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon
 //                                              and a bundle ID of its own, in apps/desktop/dist/pack-test,
 //                                              and the dev build's main process in apps/desktop/dist/dev-test
@@ -8,21 +9,23 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build as pack, Platform } from "electron-builder";
+import { build as pack } from "electron-builder";
 import { build as buildPage } from "vite";
 import { canReuseTestApp, stampOf, syncTestApp } from "./build-cache.ts";
+import { buildTarget, windowsElectron } from "./build-target.ts";
 import { copyCvFonts } from "./cv-fonts.ts";
 import { writePlaybooks } from "./playbooks.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
-const stage = join(desktop, "dist", "app");
-const forTests = process.argv.includes("--test");
+const target = buildTarget(process.argv.slice(2));
+const { forTests, windows } = target;
+const stage = join(desktop, "dist", windows ? "app-win-x64" : "app");
 const clean = process.argv.includes("--clean");
 // A test build never replaces a person's build, which keeps its Dock icon.
-const output = join(desktop, "dist", forTests ? "pack-test" : "pack");
+const output = join(desktop, "dist", target.output);
 // electron-builder and electron keep their downloads in ~/Library/Caches unless told otherwise.
 process.env["ELECTRON_BUILDER_CACHE"] ??= join(desktop, "dist", "cache", "builder");
-process.env["electron_config_cache"] ??= join(desktop, "dist", "cache", "electron");
+process.env["electron_config_cache"] ||= join(desktop, "dist", "cache", "electron");
 
 function manifestOf(file: string): Record<string, unknown> {
   const manifest: unknown = JSON.parse(readFileSync(file, "utf8"));
@@ -58,6 +61,13 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
       target: "node",
       format: "esm",
     }),
+    Bun.build({
+      entrypoints: [src("main/document-read.ts")],
+      outdir,
+      naming: "document-read.js",
+      target: "node",
+      format: "esm",
+    }),
     // A sandboxed preload cannot import, so it is one CommonJS file.
     Bun.build({
       entrypoints: [src("preload/preload.ts")],
@@ -75,15 +85,28 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   writePlaybooks(outdir);
 }
 
-rmSync(join(desktop, "dist", "app"), { recursive: true, force: true });
+rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 
 // bun install can relink electron without its binary. Reading its path puts the binary back.
 const desktopRequire = createRequire(join(desktop, "package.json"));
-const electronBinary: unknown = desktopRequire("electron");
-if (typeof electronBinary !== "string") throw new Error("electron gave no path to its binary");
-const electron = manifestOf(join(desktop, "node_modules", "electron", "package.json"));
+if (!windows) {
+  const electronBinary: unknown = desktopRequire("electron");
+  if (typeof electronBinary !== "string") throw new Error("electron gave no path to its binary");
+}
+const electronDir = join(desktop, "node_modules", "electron");
+const electron = manifestOf(join(electronDir, "package.json"));
 const electronVersion = stringField(electron, "version");
+const distribution = windows
+  ? await windowsElectron(
+      process.env["electron_config_cache"],
+      electronVersion,
+      stringField(
+        manifestOf(join(electronDir, "checksums.json")),
+        `electron-v${electronVersion}-win32-x64.zip`,
+      ),
+    )
+  : { electronDist: join(electronDir, "dist") };
 const builderVersion = stringField(
   manifestOf(desktopRequire.resolve("electron-builder/package.json")),
   "version",
@@ -107,6 +130,7 @@ await Promise.all([
   buildPage({
     configFile: join(desktop, "vite.config.ts"),
     root: join(desktop, "src", "renderer"),
+    build: { outDir: join(stage, "renderer") },
     logLevel: "warn",
   }),
   ...(forTests ? [bundleMain(devTest, true)] : []),
@@ -129,7 +153,8 @@ const packConfig = {
   directories: { output },
   files: ["**/*"],
   electronVersion,
-  electronDist: join(desktop, "node_modules", "electron", "dist"),
+  ...distribution,
+  ...(target.win ? { win: target.win } : {}),
   npmRebuild: false,
   nodeGypRebuild: false,
   // As a shipped build: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect.
@@ -158,7 +183,8 @@ if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
   rmSync(output, { recursive: true, force: true });
   await pack({
     projectDir: stage,
-    targets: Platform.MAC.createTarget("dir"),
+    targets: target.targets,
+    publish: "never",
     config: packConfig,
   });
   if (forTests) writeFileSync(stampFile, `${stamp}\n`);

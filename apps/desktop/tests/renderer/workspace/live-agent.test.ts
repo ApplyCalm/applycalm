@@ -37,8 +37,13 @@ const used = (agent: Used, second: number): FeedEvent => ({
 });
 const said = (second: number): FeedEvent => ({ kind: "agent", text: "Done.", at: at(second) });
 
+// A run names its agent as it starts, so each run here starts at its first event.
+const startedAt = (events: readonly FeedEvent[]) => ({
+  ...run(events),
+  startedAt: events[0]?.at ?? at(0),
+});
 const feedOf = (runs: readonly (readonly FeedEvent[])[]) =>
-  applicationOf(view(runs.map((events) => run(events))), WORDS, NOW).feed.map((item) =>
+  applicationOf(view(runs.map(startedAt)), WORDS, NOW).feed.map((item) =>
     item.kind === "tookOver" ? item : item.kind,
   );
 
@@ -64,6 +69,19 @@ void test("a run on another agent than the run before it starts with the line th
       "agent",
     ],
   );
+});
+
+// The line stands over its run, so it takes the run's start: a minute that turns between the
+// start and the agent's record reads the same on both (council of agent-row).
+void test("a change's line takes its run's start, so it never reads later than the run under it", () => {
+  const start = "2026-12-03T11:20:59.999Z";
+  const record = "2026-12-03T11:21:00.001Z";
+  const later = { ...run([{ ...used(WORK, 0), at: record }], "ended", 2), startedAt: start };
+  const { feed } = applicationOf(view([run([used(OWN, 1)]), later]), WORDS, NOW);
+  const times = feed.flatMap((item) =>
+    item.kind === "tookOver" || item.kind === "run" ? [item.at] : [],
+  );
+  assert.deepEqual(times.slice(1), [new Date(start), new Date(start)]);
 });
 
 void test("a run on the same agent, the first run and a run kept before runs named theirs, say nothing", () => {

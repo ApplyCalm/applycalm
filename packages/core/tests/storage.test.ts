@@ -107,6 +107,19 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 12, name: "agent_choices" },
       { migration_id: 13, name: "cv_entries" },
       { migration_id: 14, name: "attachments" },
+      { migration_id: 15, name: "document_characters" },
+    ]);
+  }));
+
+void test("attachments track extracted characters separately from original bytes", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(await run(storageLayer(folder), columns("attachments")), [
+      "id",
+      "message_id",
+      "name",
+      "kind",
+      "bytes",
+      "characters",
     ]);
   }));
 

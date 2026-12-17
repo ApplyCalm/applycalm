@@ -18,7 +18,7 @@ export interface CodexSignIns {
    */
   readonly run: <T>(
     account: CodexAccountRef,
-    signIn: (signal: AbortSignal, offer: (link: string) => void) => Promise<T>,
+    signIn: (signal: AbortSignal, offer: (link: string | undefined) => void) => Promise<T>,
   ) => Promise<T>;
   /** The link of the sign-in running now, for Settings to copy or open again. None once cancelled. */
   readonly link: () => string | undefined;

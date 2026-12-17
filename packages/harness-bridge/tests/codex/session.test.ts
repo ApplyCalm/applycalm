@@ -7,6 +7,7 @@ import { Cause, Effect, Exit, Fiber, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer, ProviderNotConfirmed } from "../../src/codex/lockdown.ts";
+import { PicturesUnsupported } from "../../src/codex/traits.ts";
 import {
   CatalogUnread,
   lockThread,
@@ -304,6 +305,17 @@ async function startWithCatalog(catalog: string, start: typeof startLockedCodex)
     rmSync(bin, { recursive: true, force: true });
   }
 }
+
+void test("a picture stops a locked run before the server starts for text-only or empty inputs", async () => {
+  for (const inputs of [["text"], []]) {
+    const catalog = JSON.stringify({ models: [{ slug: THREAD.model, input_modalities: inputs }] });
+    const { ended, served } = await startWithCatalog(catalog, (run) =>
+      startLockedCodex({ ...run, pictures: [{ kind: "png", bytes: new Uint8Array([1]) }] }),
+    );
+    assert.equal(served, false);
+    assert.ok(Result.isFailure(ended) && ended.failure instanceof PicturesUnsupported);
+  }
+});
 
 void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, and no app server starts", async () => {
   for (const start of [startLockedCodex, startSearchCodex]) {

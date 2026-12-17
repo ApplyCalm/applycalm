@@ -1,7 +1,13 @@
-// The pictures of a message, between the page and the store: a message the page sent with
-// pictures is kept or refused whole, and the page is given a picture of its own application to
+// The attachments of a message, between the page and the store: a message the page sent with
+// files is kept or refused whole, and the page is given a picture of its own application to
 // draw in the feed. Neither names a file's path (PROGRESS, Questions 68).
-import { keepPictures, shownPicture } from "@applycalm/core/attachments";
+import {
+  beforeDocuments,
+  keepPictures,
+  PictureRefused,
+  type SentAttachment,
+  shownPicture,
+} from "@applycalm/core/attachments";
 import { formPictureBytes } from "@applycalm/core/form-pictures";
 import { Effect } from "effect";
 import type {
@@ -11,19 +17,36 @@ import type {
   PicturesAnswer,
 } from "../shared/job-pictures.ts";
 import type { Workspace } from "./workspace.ts";
+import { readAttachment } from "./document-reader.ts";
 
 /**
- * Keeps the message with its pictures in the workspace at `folder`. What refuses the pictures is
+ * Keeps the message with all its files. What refuses an attachment is
  * the person's to read, so it comes back as its reason. Any other failure rises.
  */
-export function keptPictures(
+export async function keptPictures(
   workspace: Workspace,
   folder: string,
   { application, text, pictures }: PicturedMessage,
 ): Promise<PicturesAnswer> {
+  const id = Number(application);
+  const save = Effect.gen(function* () {
+    const batch = yield* beforeDocuments(id, pictures);
+    const files: SentAttachment[] = [];
+    for (const { name, bytes, kind } of batch) {
+      if (kind === null) {
+        files.push({ name, bytes });
+        continue;
+      }
+      const read = yield* Effect.promise(() => readAttachment(kind, bytes));
+      if ("reason" in read)
+        return yield* new PictureRefused({ reason: read.reason, picture: name });
+      files.push({ name, size: bytes.length, text: read.text });
+    }
+    return yield* keepPictures(folder, id, text, files);
+  });
   const kept: PicturesAnswer = { kept: true };
   return workspace(
-    keepPictures(folder, Number(application), text, pictures).pipe(
+    save.pipe(
       Effect.as(kept),
       Effect.catchTag("PictureRefused", ({ reason, picture }) =>
         Effect.succeed<PicturesAnswer>({

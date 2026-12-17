@@ -30,7 +30,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { firstTurnCalls, runsShown, send } from "./job-steps.ts";
+import { firstTurnCalls, runsShown, send, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -235,8 +235,24 @@ async function pickWide(page: Page, say: Say, name: string): Promise<void> {
   await page.screenshot({ path: join(shots, `${name}-menu-wide.png`) });
   await wide.click();
   await shown(wide.locator("svg.lucide-check"));
+  // The model's own labels still show when an id is also a property of every object.
+  const effort = menuOf(page).getByRole("radio", { name: "constructor", exact: true });
+  const speed = speedOf(page, say).getByRole("radio", { name: "Quiet", exact: true });
+  assert.deepEqual([await effort.count(), await speed.count()], [1, 1]);
+  await effort.click();
+  await shown(effort.locator("svg.lucide-check"));
+  await speed.click();
+  await shown(speedOf(page, say).getByRole("radio", { name: "Quiet", exact: true, checked: true }));
+  await page.screenshot({ path: join(shots, `${name}-traits.png`) });
   assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);
+  const low = say("settings.providers.effort.low");
+  await menuOf(page).getByRole("radio", { name: low }).click();
+  const label = pickerOf(page).getByText(low, { exact: true });
+  await shown(label);
+  await page.screenshot({ path: join(shots, `${name}-low.png`) });
+  assert.equal(await label.evaluate((part) => part.clientWidth >= part.scrollWidth), true);
+  assert.equal(await label.getAttribute("title"), low);
 }
 
 /** Kestrel's turn on the agent Maya picked: the line, the picker's menu, and the picks in it. */
@@ -245,6 +261,13 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await shown(lineOf(page).getByText(say("feed.agentChanged")));
   await shown(lineOf(page).getByText(say("composer.ownCodex")));
   await shown(pickerOf(page).getByText("gpt-6.2-astra"));
+  const names = pickerOf(page).locator(".truncate");
+  assert.deepEqual(
+    await names.evaluateAll((parts) =>
+      parts.filter((part) => part.scrollWidth > part.clientWidth).map((part) => part.textContent),
+    ),
+    [],
+  );
   // Fast shows on the button as a bolt, with its words for a screen reader, and not as a word.
   await shown(pickerOf(page).getByText(say("composer.fastOn"), { exact: true }));
   const fast = say("settings.providers.speed.fast");
@@ -367,7 +390,7 @@ for (const language of ["en", "ar"] as const) {
         // The turn at work keeps the agent it started with.
         assert.equal(await lineOf(page).count(), 0);
         await stop.click();
-        await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+        await shown(stopNote(page, say), { timeout: STEP_MS });
         await send(page, say, say("composer.ownCodex"));
         await shown(lineOf(page).getByText(WORK.name, { exact: true }), { timeout: STEP_MS });
         await page.screenshot({ path: join(shots, `live-${language}-line.png`) });
@@ -387,7 +410,7 @@ for (const language of ["en", "ar"] as const) {
         await closePicker(page);
         await box.fill("");
         writeFileSync(lands, "");
-        await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+        await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
       } finally {
         // A test that failed before its cue leaves no stop held.
         writeFileSync(lands, "");
@@ -396,5 +419,31 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+for (const language of ["en", "ar"] as const)
+  void test(`in ${language}, a Codex account named Codex is announced once`, LIMIT, async () => {
+    if (WORK === undefined) throw new Error("The preview has no Work account");
+    const say = messagesOf(language);
+    const name = say("settings.providers.names.codex");
+    const userData = freshFolder(`agent-same-name-${language}`);
+    const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
+    writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns: [{ calls, waits: true }] }));
+    const app = await startApp(userData, {
+      language,
+      appearance: "light",
+      codexAccounts: [{ id: WORK.id, name }],
+      codexAccount: WORK.id,
+    });
+    try {
+      await send(app.page, say, forms.pageUrl("employer"));
+      const button = pickerOf(app.page);
+      await shown(button.locator("bdi").filter({ hasText: name }));
+      assert.equal(await button.locator("bdi").first().textContent(), name);
+      const label = (await button.ariaSnapshot()).split("\n")[0] ?? "";
+      assert.equal(label.split(name).length - 1, 1, label);
+    } finally {
+      await app.close();
+    }
+  });
 
 void test("the app never came to the front while the tests ran", neverInFront);

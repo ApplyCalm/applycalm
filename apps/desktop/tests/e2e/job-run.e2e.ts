@@ -25,6 +25,7 @@ import {
   JOB,
   runsShown,
   send,
+  stopNote,
   shownId,
   siteCard,
 } from "./job-steps.ts";
@@ -109,7 +110,7 @@ void test(
       await send(page, say, LINK);
       const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await stop.click({ timeout: STEP_MS });
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: byPerson"]);
       // Two presses of Try again: the second turn stops the first, and works on.
       await page.evaluate(async (id) => {
@@ -119,7 +120,7 @@ void test(
       await shown(stop, { timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: byPerson", "failed: stopped", "working"]);
       await stop.click();
-      await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+      await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
     } finally {
       await app.close();
     }
@@ -148,7 +149,7 @@ void test(
       assert.ok(await stop.isVisible());
       assert.deepEqual(await endings(page), ["working"]);
       await stop.click();
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
     } finally {
       await app.close();
     }
@@ -181,7 +182,7 @@ void test(
       assert.match(JSON.stringify(read), /Opening hours at Orchard Lane/);
       assert.match(JSON.stringify(read), /Schemes told: dark\./);
       await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
     } finally {
       await app.close();
     }
@@ -211,7 +212,7 @@ void test(
       const more = page.getByRole("combobox", { name: say("browser.more"), exact: true });
       assert.equal(await more.isDisabled(), true);
       await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
     } finally {
       await app.close();
     }

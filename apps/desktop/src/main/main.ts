@@ -240,6 +240,7 @@ async function runSetup(
     settings: currentSettings,
     playbooks,
     ownSetup: () => currentSettings().ownSetup === true,
+    appLanguage: () => currentSettings().language,
   };
 }
 
@@ -348,7 +349,7 @@ async function start(): Promise<void> {
     toPerson: (application: number) => runs?.givePersonTab(application),
     changed: changedIn(window),
   });
-  const browser = serveBrowser(window, {
+  const browser = serveBrowser(window, workspace, {
     downloads,
     forms: held.watch,
     ...askedByBrowser(settings, () => runs),

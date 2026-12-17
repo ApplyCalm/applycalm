@@ -17,12 +17,14 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
+import { LONG_MODEL_ID } from "../../src/renderer/preview/data/kestrel-fill.ts";
 import { fieldOf } from "./find-steps.ts";
 import { messagesOf } from "./messages.ts";
 import {
   atEnd,
   copiedLine,
   detailFacts,
+  dotsOffFirstLine,
   growNewest,
   lineFacts,
   pressToEnd,
@@ -34,6 +36,8 @@ import {
   wheelNearEnd,
   standsStill,
   titleFacts,
+  toFeedTop,
+  wrapGaps,
   wheelAsItGrows,
 } from "./thread-steps.ts";
 
@@ -341,11 +345,30 @@ for (const language of ["en", "ar"] as const)
     },
   );
 
-// T3 Code draws a handoff as a divider in the timeline's middle, and a switch inside one harness
-// as what changed and no more (V2LifecycleRow.tsx, `HandoffRow` and `ModelSwitchRow`).
+async function checkAgentColumns(page: Page) {
+  const { lines: drawn, step } = await page.evaluate(lineFacts);
+  const [first, second] = drawn;
+  assert.ok(first !== undefined && second !== undefined);
+  assert.equal(first.switchAt, step.slot);
+  assert.equal(second.switchAt, null);
+  for (const facts of [first, second]) {
+    assert.equal(facts.slot, step.slot);
+    // Its time and its words start where a step's do, and no rule runs beside it.
+    const off = { time: facts.time - step.time, words: facts.words - step.words };
+    assert.ok(Math.abs(off.time) <= 1 && Math.abs(off.words) <= 1, JSON.stringify(off));
+    assert.equal(facts.rules, 0);
+  }
+  // What the line is, "Agent changed", is drawn on the first and only read out on the second.
+  assert.ok(first.label > 16, JSON.stringify(first));
+  assert.ok(second.label <= 1, JSON.stringify(second));
+}
+
+// T3 Code draws a handoff as a row of the timeline's work since 2026-12-13, with no rule
+// (TimelineSystemDivider.tsx, WorkLog.tsx), and a switch inside one harness as what changed and
+// no more (V2LifecycleRow.tsx, `HandoffRow` and `ModelSwitchRow`; Questions 69 and 89).
 for (const language of ["en", "ar"] as const)
   void test(
-    `in ${language}, a change of agent is a line in the feed's middle, and a change inside one account names what changed alone`,
+    `in ${language}, a change of agent is a row of the feed's work, and a change inside one account names what changed alone`,
     LIMIT,
     async () => {
       await inApp(`thread-agent-${language}`, language, async (page) => {
@@ -367,21 +390,72 @@ for (const language of ["en", "ar"] as const)
           await inside.locator("p").textContent(),
           `${say("feed.agentChanged")}${high}${fast}${to}${low}${standard}`,
         );
-        // A copy of the line takes the words the person sees, and not the two only read out.
-        assert.equal(await page.evaluate(copiedLine, 1), `${high}${fast}${low}${standard}`);
+        // A copy of the line takes its time and the words the person sees, and not the two only
+        // read out.
+        const time = await inside.evaluate((row) =>
+          row.querySelector("time")?.textContent?.replaceAll(/\s/gu, ""),
+        );
+        assert.ok(time !== undefined && time.length > 0);
+        assert.equal(await page.evaluate(copiedLine, 1), `${time}${high}${fast}${low}${standard}`);
         await shown(account.getByText(to));
-        const [first, second] = await page.evaluate(lineFacts);
-        assert.ok(first !== undefined && second !== undefined);
-        for (const facts of [first, second]) {
-          assert.ok(Math.abs(facts.before - facts.after) <= 1, JSON.stringify(facts));
-          assert.ok(facts.before >= 16, JSON.stringify(facts));
-          // The words stand on the feed's middle, with a rule of one length each side.
-          assert.ok(Math.abs(facts.offMiddle) <= 1, JSON.stringify(facts));
-        }
-        // What the line is, "Agent changed", is drawn on the first and only read out on the second.
-        assert.ok(first.label > 16, JSON.stringify(first));
-        assert.ok(second.label <= 1, JSON.stringify(second));
+        // The run before the first line is folded, as it is done: open it, so its steps show by the
+        // lines (councils of agent-row).
+        const run = account.locator("xpath=preceding::*[@data-part='run'][1]");
+        await run.getByRole("button").first().click();
+        await shown(run.locator("[data-part=step]").first());
+        await checkAgentColumns(page);
+        // The picture shows the open run's steps over both lines, to read their columns.
+        await run.locator("[data-part=step]").first().evaluate(toFeedTop);
         await page.screenshot({ path: join(shots, `${language}-agent-lines.png`) });
+        // At the smallest window the parts after a name wrap, so no name is cut to a letter.
+        await setPageSize(page, SMALLEST);
+        await shown(account);
+        const cut = await account
+          .locator("bdi")
+          .evaluateAll((cells) =>
+            cells
+              .filter((cell) => cell.scrollWidth > cell.clientWidth)
+              .map((cell) => cell.textContent),
+          );
+        assert.deepEqual(cut, []);
+        // The arrow keeps to the first line of the agent after it, as the row's icon does.
+        const arrow = await account.locator("svg.lucide-arrow-right").boundingBox();
+        const name = await account.locator("bdi", { hasText: "Work" }).boundingBox();
+        assert.ok(arrow !== null && name !== null);
+        const off = arrow.y + arrow.height / 2 - (name.y + name.height / 2);
+        assert.ok(Math.abs(off) <= 2, String(off));
+        assert.equal(language === "ar" ? arrow.x > name.x : arrow.x < name.x, true);
+      });
+    },
+  );
+
+// A model's id has no space to wrap at, so a long one breaks anywhere and the feed keeps its
+// width, as T3 Code's wrapped work row does (WorkLog.tsx, `wrap-anywhere`; council of agent-row).
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a long model id on a change of agent breaks, and the feed keeps its width`,
+    LIMIT,
+    async () => {
+      await inApp(`thread-agent-long-${language}`, language, async (page) => {
+        await openScreen(page, "workspace/kestrel/longModel");
+        await setPageSize(page, SMALLEST);
+        const lines = page.locator("[data-part=agent-changed]");
+        await shown(lines.nth(1));
+        for (const line of [lines.nth(0), lines.nth(1)]) await shown(line.getByText(LONG_MODEL_ID));
+        const feed = page.locator("[data-part=feed]");
+        const wide = await feed.evaluate((element) => [element.scrollWidth, element.clientWidth]);
+        assert.ok(
+          wide[0] !== undefined && wide[1] !== undefined && wide[0] <= wide[1],
+          String(wide),
+        );
+        // A dot stands on the first line of the part after it, as the row's icon does.
+        const off = await page.evaluate(dotsOffFirstLine);
+        assert.ok(off.length > 0 && off.every((one) => Math.abs(one) <= 1), String(off));
+        // A side that wraps keeps its lines as near as the row's own, so no line looks the other
+        // side's (council of agent-row).
+        assert.deepEqual(await page.evaluate(wrapGaps), ["4px"]);
+        await lines.nth(0).evaluate(toFeedTop);
+        await page.screenshot({ path: join(shots, `${language}-agent-long.png`) });
       });
     },
   );
