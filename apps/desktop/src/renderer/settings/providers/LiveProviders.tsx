@@ -85,17 +85,28 @@ async function install(id: ProviderId): Promise<ProviderNotice> {
   }
 }
 
+function visibleNotices(
+  notices: Partial<Record<string, ProviderNotice>>,
+  installing: ReadonlySet<ProviderId>,
+) {
+  const visible = { ...notices };
+  for (const id of installing) visible[id] = "installingHint";
+  return visible;
+}
+
 /** Install, through the vendor's own script, its Cancel, and the vendor's guide. */
 function useInstall(checks: Checks, notify: Notify) {
   const [runs, setRuns] = useState(() => new Map(pendingInstalls));
+  const [handled] = useState(() => new WeakSet<Promise<ProviderNotice>>());
   const { checkProviders, checkCodex } = checks;
   useEffect(() => {
     let listening = true;
     for (const [id, answer] of runs) {
-      notify(id, "installingHint");
       const finish = async () => {
         const notice = await answer;
-        if (!listening) return;
+        // Two renders can observe the same reply before React removes its row from runs.
+        if (!listening || handled.has(answer)) return;
+        handled.add(answer);
         notify(id, notice);
         setRuns((current) => {
           const next = new Map(current);
@@ -110,7 +121,7 @@ function useInstall(checks: Checks, notify: Notify) {
     return () => {
       listening = false;
     };
-  }, [runs, checkProviders, checkCodex, notify]);
+  }, [runs, handled, checkProviders, checkCodex, notify]);
   const onInstall = useCallback((id: ProviderId) => {
     if (pendingInstalls.has(id)) return;
     const answer = install(id);
@@ -266,7 +277,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
       signingIn={signIns.signingIn}
       signInPage={signIns.signInPage}
       installing={installs.installing}
-      notices={notices}
+      notices={visibleNotices(notices, installs.installing)}
       actions={{
         onRefresh: () => {
           checks.checkProviders();

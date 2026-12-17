@@ -97,6 +97,45 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+void test("the first Cancel on retry replaces the previous failure", LIMIT, async () => {
+  const folder = freshFolder("install-retry");
+  plantCurl(folder, "exit 1\n");
+  const say = messagesOf("en");
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  try {
+    const { page } = app;
+    await page.goto("applycalm://app/index.html#settings/claude");
+    const install = buttonOf(page, say("settings.providers.install"));
+    await install.click();
+    await shown(
+      statusOf(page).getByRole("alert").getByText(say("settings.providers.installFailed")),
+    );
+    await shown(install);
+    plantCurl(folder, ENDLESS);
+    const cancel = say("settings.providers.cancelInstall");
+    // A later read could miss the old alert alongside the new Cancel button.
+    const first = await install.evaluate((button, label) => {
+      const row = button.closest("[data-part=status]");
+      if (!row || !(button instanceof HTMLButtonElement)) throw new Error("No Install row");
+      return new Promise<string | null>((resolve) => {
+        const watch = new MutationObserver(() => {
+          if (!row.textContent.includes(label)) return;
+          watch.disconnect();
+          resolve(row.querySelector("[role=status]")?.textContent ?? null);
+        });
+        watch.observe(row, { subtree: true, childList: true, characterData: true });
+        button.click();
+      });
+    }, cancel);
+    const name = say("settings.providers.names.claude");
+    assert.equal(first, say("settings.providers.installingHint", { name }));
+    await buttonOf(page, cancel).click();
+    await shown(statusOf(page).getByText(say("settings.providers.installCancelled")));
+  } finally {
+    await app.close();
+  }
+});
+
 async function reopenProviders(page: Page, say: Say): Promise<void> {
   await page.keyboard.press("Escape");
   await shown(page.getByRole("dialog", { name: say("frame.settings") }), { state: "hidden" });
