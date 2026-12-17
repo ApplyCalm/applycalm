@@ -1,7 +1,8 @@
+import { PHOTO_PIXELS } from "./photo-size.ts";
+
 // The same limits as T3 Code's imageCompression.ts keep a small file from asking
 // the decoder for an enormous bitmap.
 const METADATA = 1024 * 1024;
-const PIXELS = 64_000_000;
 interface Box {
   readonly start: number;
   readonly end: number;
@@ -100,7 +101,7 @@ function dimensionsFit(view: DataView, region: Box) {
     if (size.start + 12 > size.end) return false;
     const width = view.getUint32(size.start + 4);
     const height = view.getUint32(size.start + 8);
-    if (!width || !height || width * height > PIXELS) return false;
+    if (!width || !height || width * height > PHOTO_PIXELS) return false;
     size = find(view, { start: size.end, end: region.end }, "ispe");
   }
   return true;

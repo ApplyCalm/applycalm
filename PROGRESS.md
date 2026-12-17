@@ -2,13 +2,9 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. See Next 1 and the [roadmap](./docs/ROADMAP.md).
+PR 258. Photo tests passed. Finish review, then Next 138 (64).
 
-See `docs/log/` for `main`.
-
-[Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
-
-PR 258. Checks passed. Finish review, then 138 (64).
+See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
 ## Next
 
@@ -264,6 +260,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 258. Check dimensions before decoding. Explain both sizes.
 - 2026-12-17 PR 258. Read photo types from bytes. Explain failures.
 - 2026-12-17 PR 258. Recover workers. Keep frames and colours.
 - 2026-12-17 Next 155. Convert and resize photos locally.

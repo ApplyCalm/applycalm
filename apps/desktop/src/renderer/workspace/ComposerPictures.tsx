@@ -14,6 +14,8 @@ import type { Language } from "../../shared/settings.ts";
 import { count, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { DraftPicture } from "./picture-draft.ts";
+import { SOURCE_BYTES } from "./photo.ts";
+import { PHOTO_PIXELS } from "./photo-size.ts";
 import type { Refused } from "./use-picture-draft.ts";
 
 const KINDS =
@@ -100,10 +102,15 @@ function refusedWords(t: TFunction, language: Language, refused: Refused): strin
   const words: Record<Refused["reason"], string> = {
     kind: name === undefined ? t("composer.refused.kindOf") : t("composer.refused.kind", { name }),
     conversion: t("composer.refused.conversion", { name }),
+    pixels: t("composer.refused.pixels", { name, max: count(PHOTO_PIXELS / 1_000_000, language) }),
     size:
       name === undefined
         ? t("composer.refused.sizeOf", { size })
-        : t("composer.refused.size", { name, size }),
+        : t("composer.refused.size", {
+            name,
+            size,
+            source: megabytes(SOURCE_BYTES / 1024 / 1024, language),
+          }),
     name: t("composer.refused.name", { max: count(PICTURE_NAME_MAX, language) }),
     count: t("composer.refused.count", { max: count(PICTURES_MAX, language) }),
     total: t("composer.refused.total", {

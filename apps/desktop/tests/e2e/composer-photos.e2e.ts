@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
+import { megabytes } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
@@ -46,6 +47,36 @@ async function checkBlocks(page: Page, name: string) {
 }
 
 for (const language of ["en", "ar"] as const) {
+  void test(`in ${language}, a photo over the source limit names both sizes`, LIMIT, async () => {
+    const app = await appWith(`photos-limit-${language}`, language, turns);
+    try {
+      const { page } = app;
+      const say = messagesOf(language);
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      await page.locator("[data-part=attach-input]").evaluate((input, header) => {
+        if (!(input instanceof HTMLInputElement)) throw new Error("Missing file input");
+        const data = new DataTransfer();
+        data.items.add(
+          new File([new Uint8Array(header), new Uint8Array(50 * 1024 * 1024)], "large.heic", {
+            type: "image/heic",
+          }),
+        );
+        input.files = data.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }, blocks);
+      const note = page.locator("[data-part=attach-refused]");
+      await shown(note.filter({ hasText: "large.heic" }));
+      const text = await note.innerText();
+      assert.ok(text.includes(megabytes(50, language)), text);
+      assert.ok(text.includes(megabytes(10, language)), text);
+      await page.screenshot({ path: join(shots, `${language}-limit.png`) });
+      await pick(page, [{ name: "small.heic", type: "image/heic", bytes: blocks }]);
+      await checkBlocks(page, "small.jpg");
+    } finally {
+      await app.close();
+    }
+  });
   void test(`in ${language}, a bad HEIC leaves room for the converted photos`, LIMIT, async () => {
     const app = await appWith(`photos-${language}`, language, turns);
     try {

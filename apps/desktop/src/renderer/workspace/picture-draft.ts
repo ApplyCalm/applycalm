@@ -35,7 +35,7 @@ interface DraftDocument {
 export type DraftAttachment = DraftPicture | DraftDocument;
 export type DraftRefusal =
   | PictureRefusal
-  | { readonly reason: "conversion"; readonly picture: string };
+  | { readonly reason: "conversion" | "pixels"; readonly picture: string };
 type ReadFile = Pick<ReadPicture, "name" | "bytes">;
 
 /** What is known of a file before it is read. */

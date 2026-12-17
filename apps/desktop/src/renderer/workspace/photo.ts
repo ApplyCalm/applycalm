@@ -2,8 +2,9 @@
 import { PICTURE_BYTES_MAX, PICTURE_NAME_MAX, pictureKind } from "@applycalm/core/picture-kind";
 import { Schema } from "effect";
 import { heicProfile, heifHeader } from "./heic.ts";
+import { PHOTO_PIXELS, photoPixels } from "./photo-size.ts";
 
-const SOURCE_BYTES = 50 * 1024 * 1024;
+export const SOURCE_BYTES = 50 * 1024 * 1024;
 const EDGE = 2000;
 interface Source {
   readonly name: string;
@@ -105,6 +106,11 @@ function animated(bytes: Uint8Array) {
 async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
   const kind = pictureKind(bytes);
   const original = { name: file.name, bytes };
+  if (kind === "png" || kind === "jpeg") {
+    const pixels = photoPixels(bytes, kind);
+    if (!pixels) throw new Error("Unreadable photo dimensions");
+    if (pixels > PHOTO_PIXELS) return { reason: "pixels" as const, picture: file.name };
+  }
   if (kind === "png" && animated(bytes)) return original;
   const converting = kind === null;
   if (!converting && kind !== "jpeg" && kind !== "png") return original;
