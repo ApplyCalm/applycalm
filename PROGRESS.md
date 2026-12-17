@@ -2,7 +2,7 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. See Next 1 and the [roadmap](./docs/ROADMAP.md).
+Next 138. Review sent document previews and Copy.
 
 See `docs/log/` for `main`.
 
@@ -264,8 +264,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-17 Next 147. A later move or job takes priority over a delayed CV choice.
-- 2026-12-17 Next 147. Read documents in order off the main thread. Keep the fit card in reach.
+- 2026-12-17 Next 138. Preview and copy a sent document’s extracted text.
+- 2026-12-17 Next 147. Read documents off the main thread in order. Keep the fit card in reach. A later move or job overrides a waiting CV choice.
 - 2026-12-17 Next 147. Read PDF and DOCX text locally. Limit unpacked DOCX to 10 MiB and all document text to 20,000 characters per application (Question 68). Recover missing PDF end markers.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.

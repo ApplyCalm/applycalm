@@ -401,6 +401,14 @@
     "cvVersion": "{{cv}}, v{{version}}"
   },
   "feed": {
+    "previewDocument": "Preview text from {{name}}",
+    "hideDocument": "Hide text from {{name}}",
+    "loadingDocument": "Opening text…",
+    "documentGone": "The saved text is no longer on this computer.",
+    "documentUnread": "Couldn’t open the saved text. Try opening it again.",
+    "copyDocument": "Copy text",
+    "copyDocumentFailed": "Couldn’t copy this text. Reopen the preview and try again.",
+    "fileSize": "{{extension}} · {{size}}",
     "yourMessage": "Your message",
     "showFull": "Show full message",
     "showLess": "Show less",

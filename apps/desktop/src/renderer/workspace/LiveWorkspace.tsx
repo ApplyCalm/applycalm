@@ -85,6 +85,12 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
   },
   showCvFile: () => window.applycalm.showCvFile(application),
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
+  documentText: (id, copy) =>
+    window.applycalm.jobDocument({
+      application,
+      document: id,
+      ...(copy === undefined ? {} : { copy }),
+    }),
   picture: (id) => window.applycalm.jobPicture({ application, picture: id }),
   formPicture: (run, handoff) => window.applycalm.formPicture({ application, run, handoff }),
 });

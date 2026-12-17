@@ -2,6 +2,7 @@
 // sends, and what it is given back. The main process checks each input with these schemas (rule
 // 26), and reads each file's kind from its bytes, never from what the page says of it.
 import {
+  DOCUMENT_TEXT_MAX,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
   PICTURES_BYTES_MAX,
@@ -86,6 +87,15 @@ const PictureAddressSchema = Schema.NullOr(
     Schema.isPattern(/^data:image\/(?:gif|jpeg|png|webp);base64,[A-Za-z0-9+/]*={0,2}$/),
   ),
 );
+
+const extracted = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(DOCUMENT_TEXT_MAX));
+export const DocumentAskSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  document: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  copy: Schema.optionalKey(extracted),
+});
+export type DocumentAsk = typeof DocumentAskSchema.Type;
+export const parseDocumentText = Schema.decodeUnknownSync(Schema.NullOr(extracted));
 
 export const parsePicturesAnswer = Schema.decodeUnknownSync(PicturesAnswerSchema);
 export const parsePictureAddress = Schema.decodeUnknownSync(PictureAddressSchema);

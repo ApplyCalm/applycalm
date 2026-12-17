@@ -401,6 +401,14 @@
     "cvVersion": "{{cv}}، النسخة {{version}}"
   },
   "feed": {
+    "previewDocument": "معاينة النص من {{name}}",
+    "hideDocument": "إخفاء النص من {{name}}",
+    "loadingDocument": "جارٍ فتح النص…",
+    "documentGone": "لم يعد النص المحفوظ موجودًا على هذا الحاسوب.",
+    "documentUnread": "تعذّر فتح النص المحفوظ. حاول فتحه مرة أخرى.",
+    "copyDocument": "نسخ النص",
+    "copyDocumentFailed": "تعذّر نسخ النص. افتح المعاينة من جديد وحاول مرة أخرى.",
+    "fileSize": "{{extension}} · {{size}}",
     "yourMessage": "رسالتك",
     "showFull": "عرض الرسالة كاملة",
     "showLess": "عرض أقل",

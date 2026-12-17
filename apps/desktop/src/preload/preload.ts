@@ -16,7 +16,11 @@ import {
   parseSaveTabJobResult,
   parseStartResult,
 } from "../shared/job.ts";
-import { parsePictureAddress, parsePicturesAnswer } from "../shared/job-pictures.ts";
+import {
+  parseDocumentText,
+  parsePictureAddress,
+  parsePicturesAnswer,
+} from "../shared/job-pictures.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
 import { parseCodexAccountAdded, parseLoadedSettings, parseSettings } from "../shared/settings.ts";
@@ -117,6 +121,8 @@ const bridge: ApplyCalmBridge = {
   sendJobMessage: (message) => done(CHANNELS.sendJobMessage, message),
   sendJobPictures: async (message) =>
     parsePicturesAnswer(await ipcRenderer.invoke(CHANNELS.sendJobPictures, message)),
+  jobDocument: async (ask) =>
+    parseDocumentText(await ipcRenderer.invoke(CHANNELS.jobDocument, ask)),
   jobPicture: async (ask) =>
     parsePictureAddress(await ipcRenderer.invoke(CHANNELS.jobPicture, ask)),
   formPicture: async (ask) =>

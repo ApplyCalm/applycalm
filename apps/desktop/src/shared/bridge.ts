@@ -21,6 +21,7 @@ import type {
   StartJobResult,
 } from "./job.ts";
 import type {
+  DocumentAsk,
   FormPictureAsk,
   PictureAsk,
   PicturedMessage,
@@ -135,6 +136,7 @@ export const CHANNELS = {
   answerQuestion: "job:answer-question",
   sendJobMessage: "job:message",
   sendJobPictures: "job:message-pictures",
+  jobDocument: "job:document",
   jobPicture: "job:picture",
   formPicture: "job:form-picture",
   moveApplication: "applications:move",
@@ -273,6 +275,8 @@ export interface ApplyCalmBridge {
    * message. Gives why when the pictures are refused.
    */
   readonly sendJobPictures: (message: PicturedMessage) => Promise<PicturesAnswer>;
+  /** Copy only if the text still matches the preview the person read. */
+  readonly jobDocument: (ask: DocumentAsk) => Promise<string | null>;
   /** One picture of an application's feed, as an address the page draws, or null when it is gone. */
   readonly jobPicture: (ask: PictureAsk) => Promise<string | null>;
   /** The picture of the form as it was handed over as ready, as an address the page draws, or null. */

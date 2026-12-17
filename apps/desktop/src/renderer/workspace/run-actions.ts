@@ -33,6 +33,7 @@ export interface RunActions {
   readonly showCvFile?: () => Promise<void>;
   /** Opens the saved email draft in the person's own mail app. */
   readonly openEmailDraft?: () => Promise<OpenEmailResult>;
+  readonly documentText?: (id: number, copy?: string) => Promise<string | null>;
   /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
   readonly picture?: (id: number) => Promise<string | null>;
   /** The picture of the form run `run` handed over at its handoff `handoff`, or null when none is kept. */

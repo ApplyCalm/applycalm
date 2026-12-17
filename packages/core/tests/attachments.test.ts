@@ -9,6 +9,7 @@ import { addApplication, applicationFolder, ApplicationNotFound } from "../src/a
 import {
   keepPictures,
   PictureRefused,
+  shownDocument,
   shownMessages,
   shownPicture,
   toldPictures,
@@ -421,13 +422,22 @@ void test("a picture is shown to the person with the kind its bytes had, the sit
     });
   }));
 
-void test("a picture of another application, one that was never kept and one whose file is gone are not shown", () =>
+void test("the feed shows only its own attachments of the requested kind while the files exist", () =>
   inFolder(async (folder) => {
     const mine = await approved(folder);
     const other = await atTime(folder, NOW, addApplication(NOT_STARTED));
     await atTime(folder, NOW, keepPictures(folder, mine, ASKS, one("question.png", 64)));
     assert.equal(await inStore(folder, shownPicture(folder, other, 1)), null);
     assert.equal(await inStore(folder, shownPicture(folder, mine, 2)), null);
+    const doc = { name: "example.pdf", size: 1234, text: "عمل\n  Example  <b>literal</b>\n" };
+    await atTime(folder, NOW, keepPictures(folder, mine, ASKS, [doc]));
+    const read = (app: number, id: number) => inStore(folder, shownDocument(folder, app, id));
+    assert.equal(await read(mine, 2), doc.text);
+    assert.equal(await read(other, 2), null);
+    assert.equal(await read(mine, 1), null);
+    assert.equal(await read(mine, 3), null);
+    rmSync(join(stored(folder, mine), "2.txt"));
+    assert.equal(await read(mine, 2), null);
     rmSync(join(stored(folder, mine), "1.png"));
     assert.equal(await inStore(folder, shownPicture(folder, mine, 1)), null);
   }));

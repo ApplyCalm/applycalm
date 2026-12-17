@@ -37,6 +37,7 @@ import {
   type StartJobResult,
 } from "../shared/job.ts";
 import {
+  DocumentAskSchema,
   FormPictureAskSchema,
   PictureAskSchema,
   PicturedMessageSchema,
@@ -49,6 +50,7 @@ import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
+import { jobDocument } from "./job-document.ts";
 import { messagesTo } from "./job-next.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
@@ -274,6 +276,11 @@ function serveMessages(
   );
   handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) =>
     ordered(choice.application, (current) => tailorAndFill(services, choice, current)),
+  );
+  handle(window, CHANNELS.jobDocument, DocumentAskSchema, (ask) =>
+    jobDocument(services.workspace, services.files.folder, ask, (text) =>
+      clipboard.writeText(text),
+    ),
   );
   // A picture goes to the app's own page alone, and only one of the application it names.
   handle(window, CHANNELS.jobPicture, PictureAskSchema, (ask) =>

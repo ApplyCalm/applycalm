@@ -290,6 +290,25 @@ export const shownMessages = (application: number) =>
     });
   });
 
+/** The extracted text of one sent file. A picture or another application's file has no preview here. */
+export const shownDocument = (workspace: string, application: number, id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ id: Schema.Int }),
+      execute: (key) => sql`
+        SELECT a.id FROM attachments a JOIN messages m ON m.id = a.message_id
+        WHERE a.id = ${key} AND m.application_id = ${application} AND a.kind = 'txt'
+      `,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return null;
+    const file = fileOf(folderOf(workspace, application), found.value.id, "txt");
+    const bytes = yield* Effect.promise(() => fileBytes(file));
+    return bytes === null ? null : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  });
+
 /**
  * Picture `id` for the person's own page, or null when it is no picture of `application` or its
  * file is gone. It is theirs to see whether or not a turn is told it.
