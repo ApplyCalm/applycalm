@@ -139,6 +139,7 @@ function approvedCv(items: readonly FeedItem[], at: Date, kept: readonly number[
 
 /** What the feed is built from: the view, the page's language and the latest event. */
 interface Feeding {
+  readonly ranPi: boolean;
   readonly retryRefusal: boolean;
   readonly unanswered: ReadonlySet<number>;
   readonly view: JobView;
@@ -147,7 +148,7 @@ interface Feeding {
 }
 
 /** What one event adds to the feed, besides the run's line. An answer changes its card instead. */
-function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
+function noteOf(event: FeedEvent, { view, language, ranPi }: Feeding): FeedItem[] {
   const at = date(event.at);
   if (event.kind === "fit") return [fitCard(event, view)];
   if (event.kind === "tailor")
@@ -160,6 +161,7 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   // A turn the posting watch stopped says nothing of its own: the feed ends with the closing.
   if (event.kind === "ended") {
     if (event.reason === "postingClosed") return [];
+    if (ranPi && event.reason === "stopped") return [{ kind: "ended", at, reason: "piStopped" }];
     const said = event.said === undefined ? {} : { said: event.said };
     return [{ kind: "ended", at, reason: event.reason, ...said }];
   }
@@ -343,10 +345,12 @@ function feedOf(
     closing === undefined &&
     unanswered.size === 0 &&
     siteOf(view).waiting === undefined;
-  const feeding = { view, language, last, unanswered, retryRefusal };
+
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
   const placed = view.runs.reduce<Placed>((kept, run, index) => {
+    const ranPi = run.events.some((event) => event.kind === "agentUsed" && event.pi);
+    const feeding = { view, language, last, unanswered, retryRefusal, ranPi };
     const before = withMessages(view, kept, upTo(run.startedAt));
     return run.events.reduce<Placed>(
       (withRun, event) => {
@@ -359,10 +363,30 @@ function feedOf(
       },
     );
   }, startOf(view));
-  if (closing === undefined) return withMessages(view, placed).items;
+  if (closing === undefined) {
+    const feed = withMessages(view, placed).items;
+    return view.agent.pi && view.application.sourceUrl === null ? piSearchHistory(feed) : feed;
+  }
   const before = withMessages(view, placed, closing);
   const after = withMessages(view, { items: [], shown: before.shown });
   return [...before.items, { kind: "closed", at: date(closing) }, ...after.items];
+}
+
+// Keep past attempts in the feed. Only the latest one needs directions for the next search.
+function piSearchHistory(feed: FeedItem[]): FeedItem[] {
+  const latest = feed.findLast((item) => item.kind === "ended");
+  if (!latest) return feed;
+  const history = feed.map((item): FeedItem => {
+    if (
+      item.kind !== "ended" ||
+      !["noPage", "noResults", "piLink", "providerChanged"].includes(item.reason)
+    )
+      return item;
+    return { ...item, reason: item === latest ? "piLink" : "searchEnded" };
+  });
+  return history.some((item) => item.kind === "ended" && item.reason === "piLink")
+    ? history
+    : [...history, { kind: "ended", at: latest.at, reason: "piLink" }];
 }
 
 /** Whether the latest fit card waits on the person's choice, as again once they moved a skipped one back. */

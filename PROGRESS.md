@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 73 on pi-provider from main 416293ab. PR 279 adds Pi for job links and CV import. The owner reserved the three direct provider keys for Pi. Review fixes passed 147 focused tests and the Pi 1.10.0 offline trial. Desktop tests passed 98 of 99 on the revised build (Next 117) and 104 of 105 on the earlier key change (Next 163). Finish council and CI before the owner’s manual merge. Claude Code needs Anthropic’s answer. Main has 169 of 190 Phase 1 rows built, five partial and 16 missing.
+Next 73 on pi-provider from main 416293ab. PR 279 adds Pi for job links and CV import. The owner reserved the three direct provider keys for Pi. The latest macOS build passed 117 desktop tests in 12 suites, 149 focused tests and 31 provider checks. An earlier build hit Next 117 in 12 of 85 tests. Verified the isolated Pi 1.10.0 version check and reviewed English and Arabic screenshots. Finish PR checks and council before the owner’s manual merge. Claude Code needs Anthropic’s answer. Main has 169 of 190 Phase 1 rows built, five partial and 16 missing.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -269,6 +269,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-18 Isolate the Pi version check and remove the keys before workers start. Explain missing models and picture retries, name Pi on interrupted turns and show search advice once. Keep paths out of the test launcher.
 
 - 2026-12-18 Reserve direct API environment keys for Pi. Stop on a Pi crash, keep partial replies out of the feed and report workspace errors. Keep the model picker open on activation and show the link notice once.
 

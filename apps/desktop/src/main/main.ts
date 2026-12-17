@@ -9,7 +9,7 @@ import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { endWorkingRuns } from "@applycalm/core/runs";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
-import { piKeys } from "@applycalm/harness-bridge/pi/harness";
+import { takePiKeys } from "@applycalm/harness-bridge/pi/harness";
 import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -60,6 +60,7 @@ import { windowPlace } from "./window-keep.ts";
 import { SMALLEST } from "./window-place.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
 
+const keys = takePiKeys(process.env);
 const here = dirname(fileURLToPath(import.meta.url));
 const RENDERER = join(here, "renderer");
 const CONTENT_SECURITY_POLICY = [
@@ -209,7 +210,6 @@ async function runSetup(
   const runs = join(data, "runs");
   await mkdir(runs, { recursive: true });
   const env = desktopCodexEnv(process.env);
-  const keys = piKeys(process.env);
   const roots = searchRoots({
     dataHome: dataHomeOf(env, process.platform),
     path: pathOf(env, process.platform),

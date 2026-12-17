@@ -257,6 +257,8 @@ export type RunEnd =
   | "openCodeCleanup"
   | "piFailed"
   | "piLink"
+  | "piStopped"
+  | "searchEnded"
   | "openCodeFailed"
   | "codexMissing"
   | "codexVersion"

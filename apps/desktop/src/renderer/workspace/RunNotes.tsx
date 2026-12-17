@@ -15,10 +15,13 @@ type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const { t } = useTranslation();
+  const pi = useRunActions()?.pi;
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<RunEnd, string> = {
     piFailed: t("run.ended.piFailed"),
     piLink: t("settings.providers.pi.link"),
+    piStopped: t("run.ended.piStopped"),
+    searchEnded: t("run.ended.searchEnded"),
     tinyfishKey: t("run.ended.tinyfishKey"),
     openCodeSearch: t("run.ended.openCodeSearch"),
     providerChanged: t("run.ended.providerChanged"),
@@ -30,7 +33,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     serverName: t("run.ended.serverName"),
     homeChanged: t("run.ended.homeChanged"),
     modelNotListed: t("run.ended.modelNotListed"),
-    picturesUnsupported: t("run.ended.picturesUnsupported"),
+    picturesUnsupported: pi ? t("run.ended.piPictures") : t("run.ended.picturesUnsupported"),
     stopped: t("run.ended.stopped"),
     codexError: t("run.ended.codexError"),
     byPerson: t("run.ended.byPerson"),
@@ -64,19 +67,16 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
       )}
       {/* Hand back and the question card each resume work themselves. A closed posting stays closed. */}
       {["tookControl", "notPublicQuestion", "notPublicSaved"].includes(item.reason) ? null : (
-        <Retry reason={item.reason} />
+        <Retry />
       )}
     </div>
   );
 }
 
-function Retry({ reason }: { readonly reason: RunEnd }) {
+function Retry() {
   const { t } = useTranslation();
   const actions = useRunActions();
-  if (actions?.piNeedsLink)
-    return reason === "piLink" ? null : (
-      <p className="text-small text-ink-muted">{t("settings.providers.pi.link")}</p>
-    );
+  if (actions?.piNeedsLink) return null;
   return (
     <>
       {actions?.searchModel ? (

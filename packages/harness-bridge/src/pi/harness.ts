@@ -29,14 +29,17 @@ export function selectedKey(provider: string, env: Env) {
   return value ? { [name]: value } : undefined;
 }
 
-export function piKeys(
-  env: Env,
+// Remove the keys from this app process before it starts workers or other providers.
+export function takePiKeys(
+  env: Record<string, string | undefined>,
   platform: NodeJS.Platform = process.platform,
 ): Record<string, string> {
   const keys: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     const key = platform === "win32" ? name.toUpperCase() : name;
-    if (keyNames.has(key) && value?.trim()) keys[key] = value.trim();
+    if (!keyNames.has(key)) continue;
+    delete env[name];
+    if (value?.trim()) keys[key] = value.trim();
   }
   return keys;
 }

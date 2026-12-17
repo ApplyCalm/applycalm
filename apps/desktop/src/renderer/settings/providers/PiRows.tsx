@@ -45,25 +45,23 @@ export function PiRows({ piModel, onPi }: PiProps) {
   const title = t("settings.providers.modelRow");
   if (models === "checking")
     return <SettingsRow title={title} description={t("settings.providers.checking")} />;
-  const why =
-    models === "failed" ? t("settings.providers.pi.failed") : t("settings.providers.pi.signIn");
-  if (models === "failed" || !models.length)
-    return (
-      <SettingsRow
-        title={title}
-        description={why}
-        control={
-          <Button size="small" onClick={retry}>
-            {t("settings.providers.openCode.retry")}
-          </Button>
-        }
-      />
+  if (models === "failed" || !models.length) {
+    const why =
+      models === "failed" ? t("settings.providers.pi.failed") : t("settings.providers.pi.signIn");
+    const control = (
+      <Button size="small" onClick={retry}>
+        {t("settings.providers.openCode.retry")}
+      </Button>
     );
+    return <SettingsRow title={title} description={why} control={control} />;
+  }
   const model = models.find((m) => m.id === choice)?.id;
   const modelId = model ? (
     <bdi dir="ltr" className="wrap-anywhere">
       {model}
     </bdi>
+  ) : piModel ? (
+    t("settings.providers.pi.unavailable", { model: piModel })
   ) : undefined;
   const active = model && model === piModel;
   const picker = (

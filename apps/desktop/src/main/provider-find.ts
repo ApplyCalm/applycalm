@@ -180,10 +180,12 @@ export async function readToolVersion(
   path: string,
   env: Readonly<Record<string, string>>,
   cli?: string,
+  cwd?: string,
 ): Promise<VersionRead> {
   try {
     const { stdout } = await runFile(path, cli ? [cli, "--version"] : ["--version"], {
       env,
+      cwd,
       timeout: VERSION_TIMEOUT_MS,
     });
     return { kind: "ok", version: parseToolVersion(stdout) };
