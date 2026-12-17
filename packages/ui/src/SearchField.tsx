@@ -52,7 +52,7 @@ export function SearchField(props: SearchFieldProps) {
         ref={input}
         type="text"
         role="searchbox"
-        dir="auto"
+        dir={value === "" ? undefined : "auto"}
         aria-label={label}
         placeholder={placeholder}
         maxLength={props.maxLength}

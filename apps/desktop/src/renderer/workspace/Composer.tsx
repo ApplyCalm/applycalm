@@ -21,7 +21,7 @@ import { usePictureIntake } from "./use-picture-intake.ts";
 
 /**
  * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
- * with its lines, over a foot that ends with the agent picker and a round send button. While the
+ * with its lines, over a foot with the agent picker and a round send button. While the
  * agent works and the box is empty, the button reads Stop. A line under the box says that what is
  * written goes to the AI provider (owner, 2026-12-07). With `attach`, the box takes files by
  * its paperclip, a paste and a drop, and shows them over the field until they go with the message.
@@ -232,7 +232,7 @@ export function Composer(props: ComposerProps) {
         <textarea
           ref={files.field}
           id={COMPOSER_FIELD}
-          dir="auto"
+          dir={text === "" ? undefined : "auto"}
           aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
           placeholder={files.asks ?? placeholder ?? t("composer.placeholder")}
           value={text}
@@ -243,7 +243,7 @@ export function Composer(props: ComposerProps) {
         />
         <div className="flex items-center gap-2 px-2 pb-2">
           {takes ? <AttachButton {...files.chooser} /> : null}
-          <div className="flex min-w-0 flex-1 justify-end">{tools}</div>
+          <div className="flex min-w-0 flex-1 justify-end rtl:justify-start">{tools}</div>
           <ComposerButtons {...shows} {...{ working, busy, run, max, onStop }} />
         </div>
       </form>

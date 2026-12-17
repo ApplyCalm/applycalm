@@ -121,7 +121,7 @@ function Trigger({ props, onLetter, onEscape }: TriggerProps) {
 
 interface PopupProps {
   readonly props: SearchPickerProps;
-  readonly search: Pick<ReturnType<typeof useSearch>, "takeTyped" | "catchTyped">;
+  readonly search: Pick<ReturnType<typeof useSearch>, "query" | "takeTyped" | "catchTyped">;
 }
 
 function Popup({ props, search }: PopupProps) {
@@ -160,7 +160,7 @@ function Popup({ props, search }: PopupProps) {
           }}
           className={`${props.popupClass} flex max-h-96 flex-col rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none`}
         >
-          <SearchBox words={props.words} takeTyped={search.takeTyped} />
+          <SearchBox words={props.words} query={search.query} takeTyped={search.takeTyped} />
           <Combobox.Empty className="px-2 py-2 text-small text-ink-muted empty:hidden">
             {props.words.none}
           </Combobox.Empty>

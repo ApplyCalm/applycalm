@@ -57,7 +57,8 @@ const fieldFacts = () => {
     autocomplete: field.autocomplete,
     spellcheck: field.spellcheck,
     most: field.maxLength,
-    dir: field.dir,
+    dir: getComputedStyle(field).direction,
+    caret: field.matches(":dir(rtl)") ? "rtl" : "ltr",
   };
 };
 
@@ -67,6 +68,7 @@ const WANTED = {
   spellcheck: false,
   most: 16_384,
   dir: "ltr",
+  caret: "ltr",
 };
 
 /** The sign-in method picker offers ChatGPT first, as T3 Code's Codex does, then the API key. */
@@ -85,12 +87,14 @@ async function opensAndCancels(page: Page, say: Say, start: string): Promise<voi
   await buttonOf(page, say, start).click();
   const field = keyFieldOf(page, say);
   await shown(field);
-  assert.deepEqual(await page.evaluate(fieldFacts), WANTED);
+  const dir = await page.evaluate(() => document.documentElement.dir);
+  assert.deepEqual(await page.evaluate(fieldFacts), { ...WANTED, dir, caret: dir });
   const connect = buttonOf(page, say, "settings.providers.connect");
   assert.equal(await connect.isDisabled(), true);
   await field.fill(" ");
   assert.equal(await connect.isDisabled(), true);
   await field.fill(MADE_UP_KEY);
+  assert.deepEqual(await page.evaluate(fieldFacts), WANTED);
   assert.equal(await connect.isDisabled(), false);
   // While the field shows, its row offers only its Cancel.
   assert.equal(await buttonOf(page, say, start).count(), 0);
@@ -383,6 +387,7 @@ for (const language of ["en", "ar"] as const) {
         };
         await paste(" " + key);
         assert.ok((await field.inputValue()) === key);
+        assert.deepEqual(await app.page.evaluate(fieldFacts), WANTED);
         assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);
         await field.selectText();
         await paste(key + "x");
@@ -395,6 +400,8 @@ for (const language of ["en", "ar"] as const) {
         await shown(error);
         assert.ok((await error.innerText()).includes(limit));
         assert.equal(await field.inputValue(), "");
+        const dir = language === "ar" ? "rtl" : "ltr";
+        assert.deepEqual(await app.page.evaluate(fieldFacts), { ...WANTED, dir, caret: dir });
         await statusOf(app.page).screenshot({ path: join(shots, `${language}-too-long.png`) });
         await field.fill(MADE_UP_KEY);
         assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);

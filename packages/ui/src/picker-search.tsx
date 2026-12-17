@@ -58,6 +58,7 @@ function typeInto(field: HTMLInputElement, letters: string): void {
 }
 
 interface SearchBoxProps {
+  readonly query: string;
   readonly words: PickerWords;
   /** Hands over, once, the letters typed on the closed button, as the box gets the keys. */
   readonly takeTyped: () => string;
@@ -66,7 +67,7 @@ interface SearchBoxProps {
 }
 
 /** The search box at the top of the popup, as T3 Code's pickers have it. */
-export function SearchBox({ words, takeTyped, inputRef, onKeyDown }: SearchBoxProps) {
+export function SearchBox({ words, query, takeTyped, inputRef, onKeyDown }: SearchBoxProps) {
   return (
     <label className="relative mb-1 flex cursor-text items-center px-2">
       <Icon icon={Search} className="pointer-events-none absolute start-2 text-ink-muted" />
@@ -79,10 +80,10 @@ export function SearchBox({ words, takeTyped, inputRef, onKeyDown }: SearchBoxPr
           if (letters !== "") typeInto(event.currentTarget, letters);
         }}
         onKeyDown={onKeyDown}
-        dir="auto"
+        dir={query === "" ? undefined : "auto"}
         aria-label={words.search}
         placeholder={words.search}
-        className="h-9 w-full border-b border-line-strong bg-transparent px-6 text-body outline-none placeholder:text-ink-muted placeholder-shown:[direction:inherit] focus:border-accent"
+        className="h-9 w-full border-b border-line-strong bg-transparent px-6 text-body outline-none placeholder:text-ink-muted focus:border-accent"
       />
     </label>
   );

@@ -133,7 +133,7 @@ function FileList({
       ) : null}
       <ul
         key={page}
-        className="flex max-h-80 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-1 pe-4 text-start [overflow-wrap:anywhere] [&_label]:[direction:ltr] [&_label]:[text-align:-webkit-match-parent] [&_[role=checkbox]]:focus-visible:-outline-offset-2"
+        className="flex max-h-80 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-1 pe-4 text-start [overflow-wrap:anywhere] [&_[role=checkbox]]:focus-visible:-outline-offset-2"
       >
         {files.slice(start, start + PAGE_SIZE).map(({ file, path }, index) => (
           <li key={index}>

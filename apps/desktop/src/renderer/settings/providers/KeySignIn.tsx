@@ -133,7 +133,7 @@ export function KeyForm({
             : undefined
         }
         defaultValue=""
-        secret
+        secret={apiKey === null || apiKey === "" ? "empty" : "filled"}
         maxLength={API_KEY_MOST}
         onChange={setApiKey}
         disabled={disabled}
