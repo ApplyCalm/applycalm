@@ -17,6 +17,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const { t } = useTranslation();
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<RunEnd, string> = {
+    tinyfishKey: t("run.ended.tinyfishKey"),
     openCodeSearch: t("run.ended.openCodeSearch"),
     openCodeFailed: t("run.ended.openCodeFailed"),
     codexMissing: t("run.ended.codexMissing"),

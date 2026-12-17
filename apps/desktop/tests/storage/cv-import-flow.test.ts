@@ -202,6 +202,19 @@ void test("a question about the provider from a run left behind confirms nothing
   assert.equal(await providerOf(WORK.id), undefined);
 });
 
+void test("a Codex confirmation cannot send a CV to OpenCode after a settings change", async () => {
+  let calls = 0;
+  const { flow, use, providerOf } = flowOn(() => {
+    calls += 1;
+    return calls === 1 ? asks() : fakeHarness(PROPOSE);
+  });
+  assert.equal((await flow.find(FILES)).kind, "provider");
+  use({ ...SETTINGS, openCode: { source: "direct", model: "openai/sample" } });
+  assert.deepEqual(await flow.confirmProvider(FILES), { kind: "cancelled" });
+  assert.equal(calls, 1);
+  assert.equal(await providerOf(WORK.id), undefined);
+});
+
 void test("a provider confirmed after Settings moved runs to another account goes to the one that asked", async () => {
   const { flow, use, providerOf } = flowOn(asks);
   assert.equal((await flow.find(FILES)).kind, "provider");

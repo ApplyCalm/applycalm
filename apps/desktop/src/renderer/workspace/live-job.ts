@@ -243,7 +243,8 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
   if (event.kind === "tailorApproved") return approvedCv(items, date(event.at), event.kept);
   if (event.kind === "answer") return answeredCard(items, event);
   // The question about a provider stays only while nothing came after it.
-  if (event.kind === "provider" && event !== feeding.last) return items;
+  if (event.kind === "provider" && (event !== feeding.last || feeding.view.agent.openCode))
+    return items;
   return [...items, ...noteOf(event, feeding)];
 }
 

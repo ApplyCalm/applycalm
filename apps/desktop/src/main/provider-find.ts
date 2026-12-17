@@ -12,6 +12,7 @@ const VERSION_TIMEOUT_MS = 5000;
 
 /** Where to look. Tests pass temporary folders, so they never see the person's own tools. */
 export interface SearchRoots {
+  readonly dataHome?: string;
   readonly pathDirs: readonly string[];
   readonly home: string;
   /** The folders that hold desktop apps, such as /Applications and ~/Applications. */
@@ -24,6 +25,7 @@ export interface SearchRoots {
  * application folders. A test build that names a provider root looks only inside it.
  */
 export function searchRoots(input: {
+  readonly dataHome?: string | undefined;
   readonly path: string;
   readonly home: string;
   readonly providerRoot: string | undefined;
@@ -38,7 +40,14 @@ export function searchRoots(input: {
   // A folder that is not absolute names one place here and another in the folder a run starts in.
   const pathDirs = input.path.split(sep).filter((dir) => isAbsoluteOn(platform, dir));
   const appDirs = platform === "darwin" ? ["/Applications", join(input.home, "Applications")] : [];
-  return { pathDirs, home: input.home, appDirs, platform };
+  const dataHome = input.dataHome;
+  return {
+    pathDirs,
+    home: input.home,
+    appDirs,
+    platform,
+    ...(dataHome && isAbsoluteOn(platform, dataHome) ? { dataHome } : {}),
+  };
 }
 
 function isAbsoluteOn(platform: NodeJS.Platform, path: string): boolean {

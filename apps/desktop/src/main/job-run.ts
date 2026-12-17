@@ -25,7 +25,7 @@ import { providerStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
-import { goOn, type NextTurns, turnThenFit } from "./job-next.ts";
+import { confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startJob, startSent } from "./job-start.ts";
 import { readerManager } from "./job-readers.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
@@ -108,7 +108,7 @@ export interface TurnScope {
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
-export type AnyScope = TurnScope | SearchScope;
+export type AnyScope = (TurnScope | SearchScope) & { readonly confirmedFile?: string };
 
 /**
  * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
@@ -147,7 +147,11 @@ export interface JobRuns {
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string) => Promise<StartResult>;
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
-  readonly goOn: (application: number, link: string | null) => Promise<void>;
+  readonly goOn: (
+    application: number,
+    link: string | null,
+    confirmedFile?: string,
+  ) => Promise<void>;
   /**
    * Runs the turn the application is due, as `goOn` does, unless a turn of it is at work as the
    * turn would start: two messages or answers sent at once start one turn, and the next reads both.
@@ -231,7 +235,7 @@ function stopDriving(runs: Runs, application: number, driven: Driven | undefined
 }
 
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
-async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
+async function begin(runs: Runs, scope: AnyScope): Promise<Begun | undefined> {
   const { options, working } = runs;
   const { workspace, changed } = options;
   // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
@@ -241,6 +245,8 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
   await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
   // Read once: a pick made while the turn works waits for the next turn, as in T3 Code.
   const agent = options.agentOf(await workspace(agentChoiceOf(scope.application)));
+  if (scope.confirmedFile && (agent.openCode || agent.providerFile !== scope.confirmedFile))
+    return undefined;
   const run = await workspace(startRun(scope.application, agent.openCode ? "opencode" : "codex"));
   changed(scope.application);
   const made: Made = {};
@@ -509,7 +515,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   return {
     start: (sent, roleTitle) => startJob(next, sent, roleTitle),
     send: (sent) => startSent(next, sent),
-    goOn: (application, link) => goOn(next, application, link),
+    goOn: (application, link, confirmedFile) =>
+      goOn(confirmedFile ? confirmedTurns(next, confirmedFile) : next, application, link),
     goOnUnlessAtWork: (application, link, current) =>
       goOn(unlessAtWork(current), application, link),
     stillCurrent,

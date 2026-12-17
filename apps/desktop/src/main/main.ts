@@ -209,6 +209,7 @@ async function runSetup(
   await mkdir(runs, { recursive: true });
   const env = desktopCodexEnv(process.env);
   const roots = searchRoots({
+    dataHome: env["XDG_DATA_HOME"],
     path: pathOf(env, process.platform),
     home: env["HOME"] ?? homedir(),
     providerRoot,

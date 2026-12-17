@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { access } from "node:fs/promises";
 import { Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
-import { Data, Effect } from "effect";
+import { Data, Effect, Exit } from "effect";
 import { searchResults } from "./search.ts";
 import type { HarnessTurn, SearchTurn } from "../harness.ts";
 
@@ -53,20 +53,33 @@ function start(command: AcpCommand, update: (notification: acp.SessionNotificati
   const child = spawn(command.program, command.args, {
     env: command.env,
     cwd: command.cwd,
+    windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
   });
-  const closed = new Promise<void>((done) => child.once("close", () => done()));
+  const exited = new Promise<void>((done) => {
+    if (child.pid === undefined) done();
+    else child.once("exit", () => done());
+  });
   const connection = connect(child, update);
   return {
     agent: connection.agent,
     async stop() {
       connection.close();
       child.stdin.end();
-      const timer = setTimeout(() => child.kill("SIGKILL"), 3000);
+      if (child.pid === undefined) return;
+      const force = setTimeout(() => child.kill("SIGKILL"), 2000);
       try {
-        await closed;
+        await Promise.race([
+          exited,
+          new Promise<void>((done) => {
+            const deadline = setTimeout(done, 3000);
+            void exited.then(() => clearTimeout(deadline));
+          }),
+        ]);
       } finally {
-        clearTimeout(timer);
+        clearTimeout(force);
+        child.stdout.destroy();
+        child.stderr.destroy();
       }
     },
   };
@@ -101,6 +114,10 @@ const open = (agent: acp.ClientContext, cwd: string) =>
     );
   });
 
+function choices(options: acp.SessionConfigSelectOptions) {
+  return options.flatMap((item) => ("value" in item ? [item] : item.options));
+}
+
 export function acceptsSelection(response: acp.NewSessionResponse, model: string) {
   const options = response.configOptions ?? [];
   return [
@@ -113,7 +130,7 @@ export function acceptsSelection(response: acp.NewSessionResponse, model: string
       matches.length === 1 &&
       only?.type === "select" &&
       only.currentValue === value &&
-      only.options.some((choice) => "value" in choice && choice.value === value)
+      choices(only.options).some((choice) => choice.value === value)
     );
   });
 }
@@ -129,73 +146,125 @@ function content(turn: HarnessTurn | SearchTurn): acp.ContentBlock[] {
   return prompt;
 }
 
-const openAcp = (command: AcpCommand, update: (event: acp.SessionNotification) => void) =>
-  Effect.gen(function* () {
-    const { agent } = yield* Effect.acquireRelease(
-      Effect.sync(() => start(command, update)),
-      (process) => Effect.promise(() => process.stop()),
-    );
-    const opened = yield* Effect.acquireRelease(open(agent, command.cwd), ({ sessionId }) =>
-      call("cleanup", () =>
-        agent.request(
-          session.delete,
-          { sessionId },
-          { ...bounded, cancellationSignal: AbortSignal.timeout(5000) },
-        ),
-      ).pipe(Effect.orDie),
-    );
-    return { agent, opened };
-  });
+interface Session {
+  readonly agent: acp.ClientContext;
+  readonly opened: acp.NewSessionResponse;
+}
+
+function withSession<A>(
+  command: AcpCommand,
+  update: (event: acp.SessionNotification) => void,
+  work: (session: Session) => Effect.Effect<A, AcpFailure>,
+) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const { agent } = yield* Effect.acquireRelease(
+        Effect.sync(() => start(command, update)),
+        (process) => Effect.promise(() => process.stop()),
+      );
+      return yield* Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const opened = yield* restore(open(agent, command.cwd));
+          // Keep deletion failures in the typed error channel so an accepted CV survives cleanup.
+          const result = yield* Effect.exit(restore(work({ agent, opened })));
+          const removed = yield* Effect.exit(
+            call("cleanup", () =>
+              agent.request(
+                session.delete,
+                { sessionId: opened.sessionId },
+                { ...bounded, cancellationSignal: AbortSignal.timeout(5000) },
+              ),
+            ),
+          );
+          if (Exit.isFailure(result)) return yield* result;
+          yield* removed;
+          return result.value;
+        }),
+      );
+    }),
+  );
+}
 
 export const acpModels = (command: AcpCommand) =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const { opened } = yield* openAcp(command, () => undefined);
-      const model = opened.configOptions?.find((o) => o.id === "model");
-      if (model?.type !== "select") return yield* Effect.fail(new AcpFailure({ step: "models" }));
-      return model.options.flatMap((item) =>
-        "value" in item ? [{ id: item.value, name: item.name }] : [],
-      );
-    }),
+  withSession(
+    command,
+    () => undefined,
+    ({ opened }) =>
+      Effect.gen(function* () {
+        const model = opened.configOptions?.find((o) => o.id === "model");
+        if (model?.type !== "select") return yield* Effect.fail(new AcpFailure({ step: "models" }));
+        return choices(model.options).map((item) => ({ id: item.value, name: item.name }));
+      }),
   );
 
-export const runAcp = (command: AcpCommand, turn: HarnessTurn | SearchTurn, model: string) =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      let active: string | undefined;
-      let words = "";
-      const found = searchResults();
-      const addresses: string[] = [];
-      const { opened, agent } = yield* openAcp(command, ({ sessionId, update }) => {
-        if (sessionId !== active) return;
-        if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text")
-          words += update.content.text;
-        if ("found" in turn) {
-          if (update.sessionUpdate === "tool_call") words = "";
-          addresses.push(...found(update));
-        }
+function replies(turn: HarnessTurn | SearchTurn) {
+  let message: string | null | undefined;
+  let words = "";
+  const found = searchResults();
+  const addresses: string[] = [];
+  let pending = Promise.resolve();
+  let failure: { error: unknown } | undefined;
+  const flush = () => {
+    const text = words;
+    words = "";
+    const said = turn.said;
+    if (!said || !text.trim()) return;
+    pending = pending
+      .then(() => said(text))
+      .catch((error: unknown) => {
+        failure ??= { error };
       });
-      if (!acceptsSelection(opened, model))
-        return yield* Effect.fail(new AcpFailure({ step: "selection" }));
-      if (command.searchReady) {
-        const ready = command.searchReady;
-        yield* call("search", () => access(ready));
-      }
-      active = opened.sessionId;
-      const result = yield* call("prompt", (signal) =>
-        agent.request(
-          session.prompt,
-          {
-            sessionId: opened.sessionId,
-            prompt: content(turn),
-          },
-          { ...bounded, cancellationSignal: signal },
-        ),
-      );
-      if ("found" in turn && addresses.length > 0)
-        yield* Effect.promise(() => turn.found(addresses));
-      const said = turn.said;
-      if (words && said) yield* Effect.promise(() => said(words));
-      return result.stopReason === "end_turn" ? "completed" : result.stopReason;
-    }),
-  );
+  };
+  return {
+    receive(update: acp.SessionUpdate) {
+      if ("found" in turn) addresses.push(...found(update));
+      if (update.sessionUpdate === "tool_call" && "found" in turn) words = "";
+      else if (update.sessionUpdate === "tool_call") flush();
+      if (update.sessionUpdate !== "agent_message_chunk" || update.content.type !== "text") return;
+      if (update.messageId !== message) flush();
+      message = update.messageId;
+      words += update.content.text;
+    },
+    async finish() {
+      flush();
+      await pending;
+      if (failure) throw failure.error;
+      if ("found" in turn && addresses.length > 0) await turn.found(addresses);
+    },
+  };
+}
+
+export const runAcp = (command: AcpCommand, turn: HarnessTurn | SearchTurn, model: string) =>
+  Effect.suspend(() => {
+    let active: string | undefined;
+    const answers = replies(turn);
+    const receive = ({ sessionId, update }: acp.SessionNotification) => {
+      if (sessionId === active) answers.receive(update);
+    };
+    return withSession(command, receive, ({ opened, agent }) =>
+      Effect.gen(function* () {
+        if (!acceptsSelection(opened, model))
+          return yield* Effect.fail(new AcpFailure({ step: "selection" }));
+        if (command.searchReady) {
+          const ready = command.searchReady;
+          yield* call("search", () => access(ready));
+        }
+        active = opened.sessionId;
+        const result = yield* call("prompt", (signal) =>
+          agent.request(
+            session.prompt,
+            { sessionId: opened.sessionId, prompt: content(turn) },
+            { ...bounded, cancellationSignal: signal },
+          ),
+        ).pipe(
+          Effect.ensuring(
+            Effect.promise(() => {
+              active = undefined;
+              return answers.finish();
+            }),
+          ),
+        );
+        return result.stopReason === "end_turn" ? "completed" : result.stopReason;
+      }),
+    );
+  });

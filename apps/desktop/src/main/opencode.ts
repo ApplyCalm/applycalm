@@ -36,6 +36,11 @@ export function openCodeInstallation(roots: SearchRoots, sources = managedFiles(
   if (sources.some(managed)) return undefined;
   const found = findTool(PROVIDERS.opencode, roots, null);
   return found
-    ? { program: found.path, path: roots.pathDirs.join(delimiter), home: roots.home }
+    ? {
+        program: found.path,
+        path: roots.pathDirs.join(delimiter),
+        home: roots.home,
+        ...(roots.dataHome ? { dataHome: roots.dataHome } : {}),
+      }
     : undefined;
 }

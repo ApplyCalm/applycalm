@@ -250,6 +250,7 @@ export type FeedItem =
  * words ended with no page a result listed. "noResults": its searches listed no page at all.
  */
 export type RunEnd =
+  | "tinyfishKey"
   | "openCodeSearch"
   | "openCodeFailed"
   | "codexMissing"

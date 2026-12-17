@@ -31,7 +31,6 @@ import type { Workspace } from "./workspace.ts";
 
 const HELPER_TIMEOUT_SEC = 120;
 const HELPER_TURN_DEADLINE_MS = 180_000;
-const SUPPORTED_HARNESS = "codex";
 
 const HELPER_PROMPT = [
   "You are a read-only helper agent for ApplyCalm.",
@@ -48,6 +47,7 @@ export interface HelperRunnerOptions {
   readonly workspace: Workspace;
   readonly folder: string;
   readonly runs: string;
+  readonly harnessId: "codex" | "opencode";
   readonly harness: (confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
   readonly providers: ProviderStore | undefined;
   readonly application: number;
@@ -190,10 +190,13 @@ async function runHelperSession({
   }
 }
 
-function validateDelegateInput(ended: AbortSignal, input: DelegateInput): string | undefined {
+function validateDelegateInput(
+  { ended, harnessId }: HelperRunnerOptions,
+  input: DelegateInput,
+): string | undefined {
   if (ended.aborted) return "The parent run has already stopped.";
-  const requested = input.harness ?? SUPPORTED_HARNESS;
-  if (requested !== SUPPORTED_HARNESS) {
+  const requested = input.harness ?? harnessId;
+  if (requested !== harnessId) {
     return `Harness ${JSON.stringify(requested)} is not configured.`;
   }
   if (input.model !== undefined) {
@@ -220,12 +223,12 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
   };
 
   const delegate = async (input: DelegateInput): Promise<DelegateReply> => {
-    const refused = validateDelegateInput(options.ended, input);
+    const refused = validateDelegateInput(options, input);
     if (refused !== undefined) return { ok: false, message: refused };
     let childId: number;
     try {
       const started = await options.workspace(
-        startHelperRun(options.parentRun, { harness: SUPPORTED_HARNESS }),
+        startHelperRun(options.parentRun, { harness: options.harnessId }),
       );
       childId = started.id;
     } catch (error) {

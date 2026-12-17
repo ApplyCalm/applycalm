@@ -11,6 +11,15 @@ import { stoppedFor, turnEnd } from "../../src/main/job-turn-end.ts";
 // Made-up data only (AGENTS.md, rule 8).
 const ended = (turn: Effect.Effect<string, unknown>) => Effect.runPromiseExit(turn);
 
+void test("a saved TinyFish key has a separate explanation from a missing API key", async () => {
+  const { AcpFailure } = await import("@applycalm/harness-bridge/opencode/harness");
+  const exit = await ended(Effect.fail(new AcpFailure({ step: "tinyfish" })));
+  assert.deepEqual(turnEnd(exit), {
+    state: "failed",
+    note: { kind: "ended", reason: "tinyfishKey" },
+  });
+});
+
 void test("a turn that completes ends the run with no note", async () => {
   assert.deepEqual(turnEnd(await ended(Effect.succeed("completed"))), { state: "ended" });
 });

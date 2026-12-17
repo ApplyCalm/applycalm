@@ -176,11 +176,14 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
   const closed = new AbortController();
   window.once("closed", () => closed.abort());
   const installs = providerInstalls(searchRoots, codexEnv, closed.signal);
+  let catalog: AbortController | undefined;
   handle(window, CHANNELS.getOpenCodeModels, ModelSourceSchema, async (source) => {
+    catalog?.abort();
+    catalog = new AbortController();
     const setup = openCodeInstallation(searchRoots);
     if (!setup) throw new Error("OpenCode is missing");
     return Effect.runPromise(inspectOpenCode(setup, services.runsDir, source), {
-      signal: closed.signal,
+      signal: AbortSignal.any([closed.signal, catalog.signal]),
     });
   });
   handle(window, CHANNELS.getProviders, Schema.Undefined, () =>

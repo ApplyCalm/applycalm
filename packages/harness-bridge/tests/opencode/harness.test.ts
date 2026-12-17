@@ -59,19 +59,80 @@ await test("a direct run rechecks its key, removes the session, and stops if sig
   }
 });
 
-async function waitForDenial(root: string) {
+await test("deletion failure stays typed and the completed replies stay separate", async () => {
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { plantOpenCode } = await import("./installation.ts");
+  const root = await mkdtemp(join(tmpdir(), "oc-cleanup-"));
+  try {
+    const program = plantOpenCode(root);
+    const harness = openCodeHarness(
+      { program, home: root, path: root },
+      { source: "direct", model: "openai/sample" },
+    );
+    const words: string[] = [];
+    const server = {
+      url: "http://127.0.0.1:1234/mcp",
+      authorization: "Bearer synthetic",
+      toolTimeoutSec: 60,
+    };
+    for (const file of ["connected", "reject-delete"]) await writeFile(join(root, file), "");
+    const turn = harness.runTurn({
+      cwd: root,
+      task: "Read",
+      prompt: "Sample",
+      compactPrompt: "",
+      server,
+      said: async (text) => {
+        words.push(text);
+      },
+    });
+    const result = await Effect.runPromise(Effect.result(turn));
+    assert.ok(Result.isFailure(result));
+    assert.equal(result.failure.step, "cleanup");
+    assert.deepEqual(words, ["First reply", "Second reply"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+async function waitForCall(root: string, name: string) {
   const { watch, readFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const updates = watch(root, { signal: AbortSignal.timeout(6500) });
   for await (const update of updates) {
-    if (
-      update.filename === "calls" &&
-      (await readFile(join(root, "calls"), "utf8")).includes("denied")
-    )
+    if (update.filename === "calls" && (await readFile(join(root, "calls"), "utf8")).includes(name))
       return;
   }
-  assert.fail("The harness never received a permission denial");
+  assert.fail("Missing call: " + name);
 }
+
+await test("Stop reaches a stalled ACP handshake", async () => {
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { plantOpenCode } = await import("./installation.ts");
+  const { acpModels } = await import("../../src/acp/client.ts");
+  const { Fiber, Exit, Cause } = await import("effect");
+  const root = await mkdtemp(join(tmpdir(), "oc-init-"));
+  try {
+    const program = plantOpenCode(root);
+    for (const name of ["stall", "calls"]) await writeFile(join(root, name), "");
+    const fiber = Effect.runFork(
+      acpModels({ program, cwd: root, args: ["acp"], env: { PATH: root } }),
+    );
+    try {
+      await waitForCall(root, "initialize");
+    } finally {
+      await Effect.runPromise(Fiber.interrupt(fiber).pipe(Effect.timeout("4 seconds")));
+    }
+    const result = await Effect.runPromise(Fiber.await(fiber));
+    assert.ok(Exit.isFailure(result) && Cause.hasInterruptsOnly(result.cause));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 await test("Stop rejects permission, cancels the active ACP request and deletes the session", async () => {
   const { mkdtemp, rm, readFile, writeFile } = await import("node:fs/promises");
@@ -93,14 +154,25 @@ await test("Stop rejects permission, cancels the active ACP request and deletes 
     };
     const calls = join(root, "calls");
     for (const file of ["connected", "wait", "calls"]) await writeFile(join(root, file), "");
+    const replies: string[] = [];
     const fiber = Effect.runFork(
-      harness.runTurn({ cwd: root, task: "/init", prompt: "Sample", compactPrompt: "", server }),
+      harness.runTurn({
+        cwd: root,
+        task: "/init",
+        prompt: "Sample",
+        compactPrompt: "",
+        server,
+        said: async (text) => {
+          replies.push(text);
+        },
+      }),
     );
     try {
-      await waitForDenial(root);
+      await waitForCall(root, "denied");
     } finally {
       await Effect.runPromise(Fiber.interrupt(fiber));
     }
+    assert.deepEqual(replies, ["First reply", "Second reply"]);
     assert.match(
       await readFile(calls, "utf8"),
       /session\/prompt\ndenied\n\$\/cancel_request\nsession\/delete\n$/u,

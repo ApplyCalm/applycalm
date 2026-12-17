@@ -74,7 +74,9 @@ function StepBody({ view, actions, editing, fields, openCodeModel }: StepProps) 
   // The note stands above the files, so a long list cannot push it out of sight.
   return (
     <div className="flex flex-col gap-6">
-      {view.step === "ready" ? null : <RunNotice view={view} actions={actions} />}
+      {view.step === "ready" || (view.step === "provider" && openCodeModel) ? null : (
+        <RunNotice view={view} actions={actions} />
+      )}
       {openCodeModel ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}

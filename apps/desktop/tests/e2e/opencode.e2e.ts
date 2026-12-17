@@ -97,6 +97,20 @@ for (const language of ["en", "ar"] as const) {
           page.locator('a[href="#settings/opencode"]').filter({ hasText: openCode.model }),
         );
         await page.screenshot({ path: join(shots, language + "-job.png") });
+        await page
+          .locator('a[href="#settings/opencode"]')
+          .filter({ hasText: openCode.model })
+          .click();
+        await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
+        assert.equal(
+          await page.getByText(say("settings.providers.runsNotYet", { name: "OpenCode" })).count(),
+          0,
+        );
+        await page.locator('[data-part=providers] a[href$="settings/codex"]').first().click();
+        await page.locator("[data-part=account-use] button").click();
+        await shown(page.getByText(say("settings.providers.runsYes")));
+        await page.keyboard.press("Escape");
+        await shown(page.locator("[data-part=agent-picker]"), { timeout: 3000 });
       } finally {
         await app.close();
       }
@@ -138,6 +152,9 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   await option("OpenAI / Sample").click();
   await shown(page.getByText(say("settings.providers.openCode.search")));
   await page.screenshot({ path: join(shots, shot + "-direct.png") });
+  await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+  await shown(model);
+  assert.ok((await model.textContent())?.includes("OpenAI / Sample"));
   await use.click();
   await shown(page.getByText(say("settings.providers.openCode.active")));
 }

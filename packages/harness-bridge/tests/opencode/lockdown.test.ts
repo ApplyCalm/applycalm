@@ -88,6 +88,13 @@ await test("the search has only websearch and no ApplyCalm server, pictures or t
   }
 });
 
+await test("the direct sign-in uses OpenCode’s data directory but the free catalog never sees it", async () => {
+  const { launchFor } = await import("../../src/opencode/probe.ts");
+  const setup = { program: "opencode", home: "/example", path: "", dataHome: "/sample/data" };
+  assert.equal(launchFor(setup, "run", "direct").dataHome, "/sample/data");
+  assert.equal(launchFor(setup, "run", "free").dataHome, undefined);
+});
+
 await test("OpenCode managed settings on Windows include its Group Policy key on the system drive", async () => {
   const { windowsPolicy } = await import("../../src/opencode/lockdown.ts");
   const key = "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies";

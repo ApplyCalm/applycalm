@@ -53,6 +53,7 @@ export type RunEventInput = typeof RunEventInput.Type;
  * one of its searches listed, or when its searches listed no page at all (§5).
  */
 export const RunEndReason = Schema.Literals([
+  "tinyfishKey",
   "openCodeSearch",
   "openCodeFailed",
   "codexMissing",

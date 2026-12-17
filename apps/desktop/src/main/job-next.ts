@@ -39,6 +39,15 @@ export interface NextTurns {
   readonly runIfIdle: (scope: AnyScope) => Promise<boolean>;
 }
 
+// A queued retry still belongs to the Codex provider the person saw when they agreed.
+export function confirmedTurns(next: NextTurns, confirmedFile: string): NextTurns {
+  return {
+    ...next,
+    runTurn: (scope) => next.runTurn({ ...scope, confirmedFile }),
+    runIfIdle: (scope) => next.runIfIdle({ ...scope, confirmedFile }),
+  };
+}
+
 /**
  * The job turn on `link`, which reads the person's messages once its run is at work, so one kept
  * while it waited to start is in it (council on #215).

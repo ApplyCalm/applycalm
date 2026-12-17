@@ -11,26 +11,31 @@ export interface OpenCodeProps {
 }
 
 type Catalog = OpenCodeModels | "failed" | "checking";
-type ModelProps = OpenCodeProps & { readonly source: ModelSource };
+type ModelProps = OpenCodeProps & {
+  readonly source: ModelSource;
+  readonly selected: string | undefined;
+  readonly select: (id: string) => void;
+};
 
 function useModels(source: ModelSource) {
   const [catalog, setCatalog] = useState<Catalog>("checking");
+  const [request, setRequest] = useState({ source });
 
   useEffect(() => {
     let active = true;
     const show = (value: Catalog) => {
       if (active) setCatalog(value);
     };
-    void window.applycalm.getOpenCodeModels(source).then(show, () => show("failed"));
+    void window.applycalm.getOpenCodeModels(request.source).then(show, () => show("failed"));
     return () => {
       active = false;
     };
-  }, [source]);
+  }, [request]);
   return {
     catalog,
     retry: () => {
       setCatalog("checking");
-      void window.applycalm.getOpenCodeModels(source).then(setCatalog, () => setCatalog("failed"));
+      setRequest({ source });
     },
   };
 }
@@ -68,8 +73,7 @@ function UseModel({
 
 function Models(props: ModelProps) {
   const { t } = useTranslation();
-  const { source, openCode } = props;
-  const [selected, select] = useState(openCode?.source === source ? openCode.model : undefined);
+  const { source, selected, select } = props;
   const { catalog, retry } = useModels(source);
   const title = t("settings.providers.modelRow");
   if (catalog === "checking")
@@ -127,9 +131,11 @@ function Models(props: ModelProps) {
   );
 }
 
-export function OpenCodeRows(props: OpenCodeProps) {
+export function OpenCodeRows(props: OpenCodeProps & { readonly available: boolean }) {
   const { t } = useTranslation();
   const [source, setSource] = useState(props.openCode?.source);
+  const [selected, select] = useState(props.openCode?.model);
+  if (!props.available) return null;
   const title = t("settings.providers.openCode.source");
   const description =
     source === undefined
@@ -149,14 +155,19 @@ export function OpenCodeRows(props: OpenCodeProps) {
       selected={source ?? null}
       {...(source ? {} : { shown: { value: "", label: t("settings.providers.openCode.choose") } })}
       onPick={(value) => {
-        if (value === "free" || value === "direct") setSource(value);
+        if ((value === "free" || value === "direct") && value !== source) {
+          setSource(value);
+          select(props.openCode?.source === value ? props.openCode.model : undefined);
+        }
       }}
     />
   );
   return (
     <>
       <SettingsRow title={title} description={description} control={control} />
-      {source ? <Models key={source} {...props} source={source} /> : null}
+      {source ? (
+        <Models key={source} {...props} source={source} selected={selected} select={select} />
+      ) : null}
     </>
   );
 }

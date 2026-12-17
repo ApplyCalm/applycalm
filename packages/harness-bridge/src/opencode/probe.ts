@@ -8,15 +8,18 @@ import { windowsPolicy, openCodeEnvironment, type OpenCodeLaunch } from "./lockd
 import { directProviders, eligibleModels, keylessSearch, type ModelSource } from "./models.ts";
 
 const exec = promisify(execFile);
-export type Installation = Omit<OpenCodeLaunch, "configDir" | "dataHome">;
+export type Installation = Omit<OpenCodeLaunch, "configDir">;
 
 export function launchFor(setup: Installation, cwd: string, source: ModelSource): OpenCodeLaunch {
   // A public catalog must never inherit a Console sign-in, even if the user has credits.
   return {
-    ...setup,
+    program: setup.program,
+    path: setup.path,
     configDir: join(cwd, "config"),
     home: join(cwd, "home"),
-    ...(source === "direct" ? { dataHome: join(setup.home, ".local", "share") } : {}),
+    ...(source === "direct"
+      ? { dataHome: setup.dataHome ?? join(setup.home, ".local", "share") }
+      : {}),
   };
 }
 
