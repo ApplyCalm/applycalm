@@ -1,0 +1,189 @@
+import { Button, CheckboxField, ContentText, FOCUS, Icon, TextField } from "@applycalm/ui";
+import { Bookmark, ChevronDown, ChevronUp, Send } from "lucide-react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { clock } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import type { FeedItem } from "../preview/model.ts";
+import { useAnswerDraft } from "./answer-draft.ts";
+import { CARD, HEADING } from "./Cards.tsx";
+import { pressOnce } from "./choice-press.ts";
+import { KeepPlace } from "./feed-follow.ts";
+import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
+import { useRunActions } from "./run-actions.ts";
+
+interface QuestionProps {
+  readonly item: Extract<FeedItem, { kind: "question" }>;
+}
+
+export function focusAnswer() {
+  const form = document.querySelector('[data-part="answer"]');
+  const fold = form?.closest("article")?.querySelector(`[${FIND_FOLD}]`);
+  // The field must be visible before the browser will focus it.
+  if (fold) flushSync(() => fold.dispatchEvent(new Event(FIND_OPENS)));
+  form?.querySelector<HTMLElement>("textarea, [data-choice]")?.focus();
+}
+
+function Answered({ item }: QuestionProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  return (
+    <>
+      <div className="mt-3 border-s-2 border-line-strong ps-3">
+        <ContentText className="text-body">{item.draft}</ContentText>
+      </div>
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 text-small text-ink-muted">
+        {item.sentAt === undefined
+          ? null
+          : t("question.sentAt", { time: clock(item.sentAt, language) })}
+        {item.saved ? (
+          <span className="flex items-center gap-1">
+            <Icon icon={Bookmark} />
+            {t("question.saved")}
+          </span>
+        ) : null}
+      </p>
+    </>
+  );
+}
+
+/**
+ * The person's answer, the agent's draft at first, and whether to save it for later applications,
+ * which a question about this job only does not offer. The header's Go to question finds it. Both
+ * stay as the person left them when they open another application and come back.
+ */
+function AnswerForm({ item }: QuestionProps) {
+  const { t } = useTranslation();
+  const actions = useRunActions();
+  const { number } = item;
+  const { text, save, write, tick, sent } = useAnswerDraft(number, item.draft);
+  const send = () => {
+    if (actions === undefined || number === undefined) return;
+    // The draft goes once the answer is kept: one not kept stays, as the field still shows it.
+    void actions.answerQuestion(number, text.trim(), save).then(sent);
+  };
+  return (
+    <form
+      data-part="answer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+      className="mt-3 flex flex-col gap-3"
+    >
+      <TextField
+        label={t("question.answer")}
+        defaultValue={text}
+        multiline
+        rows={5}
+        onChange={write}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {item.saveable === false ? null : (
+          <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
+        )}
+        <Button type="submit" kind="main" icon={Send} pointing disabled={text.trim() === ""}>
+          {t("question.send")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * A held question's answer, Yes or No alone, which sends at once as a single choice in T3 Code's
+ * question panel does. No words of an answer could give the field it holds (Question 79). Save
+ * stays as the person left it when they open another application and come back.
+ */
+function ChoiceForm({ item }: QuestionProps) {
+  const { t } = useTranslation();
+  const actions = useRunActions();
+  const { number } = item;
+  const { save, tick, sent: answered } = useAnswerDraft(number, "");
+  const [sent, setSent] = useState(false);
+  const pressed = useRef(false);
+  const send = (choice: "yes" | "no") => {
+    if (actions === undefined || number === undefined) return;
+    void pressOnce(pressed, setSent, () =>
+      actions.answerChoice(number, choice, save).then(answered),
+    );
+  };
+  return (
+    <div data-part="answer" className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      {item.saveable === false ? null : (
+        <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
+      )}
+      <div className="flex gap-2">
+        <Button data-choice disabled={sent} onClick={() => send("yes")}>
+          {t("question.yes")}
+        </Button>
+        <Button disabled={sent} onClick={() => send("no")}>
+          {t("question.no")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function PendingQuestion({ item }: QuestionProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(true);
+  const body = useId();
+  const words = useRef<HTMLParagraphElement>(null);
+  const keepPlace = useContext(KeepPlace);
+  useEffect(() => {
+    const line = words.current;
+    if (!line) return undefined;
+    const expand = () => setOpen(true);
+    line.addEventListener(FIND_OPENS, expand);
+    return () => line.removeEventListener(FIND_OPENS, expand);
+  }, []);
+  return (
+    <>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={body}
+          title={open ? t("question.fold") : t("question.expand")}
+          className={`flex w-full items-center justify-between gap-2 rounded-control text-start ${HEADING} hover:bg-sunken ${FOCUS}`}
+          onClick={() => {
+            keepPlace("message");
+            setOpen(!open);
+          }}
+        >
+          {t("question.title")}
+          <Icon icon={open ? ChevronUp : ChevronDown} className="text-ink-muted" />
+        </button>
+      </h2>
+      <ContentText
+        ref={words}
+        {...(open ? {} : { [FIND_FOLD]: "" })}
+        className={open ? "mt-2 text-body" : "mt-1 line-clamp-1 text-body text-ink-muted"}
+      >
+        {item.question}
+      </ContentText>
+      <div id={body} hidden={!open}>
+        {item.yesNo === true ? <ChoiceForm item={item} /> : <AnswerForm item={item} />}
+      </div>
+    </>
+  );
+}
+
+export function QuestionCard({ item }: QuestionProps) {
+  const { t } = useTranslation();
+  return (
+    <article className={CARD}>
+      {item.sentAt === undefined ? (
+        <PendingQuestion item={item} />
+      ) : (
+        <>
+          <h2 className={HEADING}>{t("question.title")}</h2>
+          <ContentText className="mt-2 text-body">{item.question}</ContentText>
+          <Answered item={item} />
+        </>
+      )}
+    </article>
+  );
+}

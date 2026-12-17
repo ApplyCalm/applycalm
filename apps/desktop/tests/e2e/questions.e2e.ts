@@ -8,8 +8,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, shown, STEP_MS, watchFront, shownWhen } from "./app.ts";
-import { appWith } from "./fit-steps.ts";
+import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront, shownWhen } from "./app.ts";
+import { appWith, attachmentShot } from "./fit-steps.ts";
+import { counted, fieldOf, openFind } from "./find-steps.ts";
 import { browserBar, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { endings, follows, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -34,6 +35,87 @@ const FORM = forms.pageUrl("greenhouse");
 const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "questions");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
+
+for (const language of ["en", "ar"] as const) {
+  const [question, match]: [string, string] =
+    language === "en"
+      ? [
+          "How would you help a new volunteer plan their first week at the community garden and choose the tools they need for planting?",
+          "planting",
+        ]
+      : [
+          "كيف تساعد متطوعًا جديدًا في التخطيط لأسبوعه الأول في الحديقة واختيار الأدوات التي يحتاج إليها لزراعة الخضروات؟",
+          "الخضروات",
+        ];
+  const ask = {
+    calls: [
+      ...ASK_TURN.calls.slice(0, -2),
+      { name: "ac_qa_lookup", arguments: { question } },
+      { name: "ac_ask_user", arguments: { question, draft: DRAFT } },
+    ],
+  };
+  void test(
+    `in ${language}, folding keeps the draft and Save, and both Find and Answer reopen the question`,
+    LIMIT,
+    async () => {
+      const app = await appWith(
+        `question-fold-${language}`,
+        language,
+        turnsIn(language, FORM, [ask]),
+        language === "en" ? "light" : "dark",
+      );
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await toFill(page, say, FORM);
+        const card = page.locator("article").filter({ hasText: say("question.title") });
+        const words = card.getByText(question);
+        await shown(words, { timeout: STEP_MS });
+        await untilEnded(page, "ended");
+        const toggle = card.getByRole("heading").getByRole("button");
+        assert.equal(await toggle.count(), 1);
+        assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+        const answer = card.getByRole("textbox");
+        const save = card.getByRole("checkbox");
+        await answer.fill(ANSWER);
+        await save.click();
+        await setPageSize(page, { width: 960, height: 640 });
+        await toggle.press("Space");
+        await shown(words);
+        assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+        assert.equal(await answer.count(), 0);
+        assert.equal(await save.count(), 0);
+        assert.ok(
+          await words.evaluate(
+            (node) =>
+              node.clientHeight <= Math.ceil(Number.parseFloat(getComputedStyle(node).lineHeight)),
+          ),
+        );
+        await attachmentShot(page, join(shots, `${language}-folded.png`));
+        await toggle.press("Enter");
+        await shown(answer);
+        await toggle.click();
+        await shown(answer, { state: "hidden" });
+        await openFind(page, say);
+        await fieldOf(page, say).fill(match);
+        await counted(page, 1);
+        await shown(answer);
+        await page.keyboard.press("Escape");
+        await toggle.click();
+        await page
+          .locator("header")
+          .getByRole("button", { name: say("workspace.goToQuestion") })
+          .click();
+        await shownWhen(page, () => document.activeElement instanceof HTMLTextAreaElement);
+        assert.equal(await answer.inputValue(), ANSWER);
+        assert.equal(await save.isChecked(), true);
+        await attachmentShot(page, join(shots, `${language}-reopened.png`));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 for (const language of ["en", "ar"] as const) {
   void test(
@@ -68,6 +150,7 @@ for (const language of ["en", "ar"] as const) {
         const figure = (value: number) => new Intl.NumberFormat(language).format(value);
         assert.deepEqual(await ready.locator("dd").allTextContents(), [4, 3, 0, 1].map(figure));
         await shown(card.getByText(ANSWER));
+        assert.equal(await card.getByRole("heading").getByRole("button").count(), 0);
         await shown(card.getByText(say("question.saved")));
         await untilEnded(page, "ended");
         // The application's folder keeps the answer given (ARCHITECTURE §6.1).
@@ -177,12 +260,19 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(await card.getByText("issued in 2030").count(), 0);
         const yes = card.getByRole("button", { name: say("question.yes"), exact: true });
         await shown(card.getByRole("button", { name: say("question.no"), exact: true }));
+        const toggle = card.getByRole("heading").getByRole("button");
+        assert.equal(await toggle.count(), 1);
+        const save = card.getByRole("checkbox", { name: say("question.save") });
+        await save.click();
+        await toggle.click();
+        await shown(yes, { state: "hidden" });
+        await shown(card.getByText(HELD));
         await page
           .locator("header")
           .getByRole("button", { name: say("workspace.goToQuestion") })
           .click();
         await shownWhen(page, () => document.activeElement?.hasAttribute("data-choice") === true);
-        await card.getByRole("checkbox", { name: say("question.save") }).click();
+        assert.equal(await save.isChecked(), true);
         await page.screenshot({ path: join(shots, `${language}-held.png`) });
         await yes.click();
         await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {

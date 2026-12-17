@@ -3,7 +3,6 @@ import { RadioGroup } from "@base-ui/react/radio-group";
 import {
   Archive,
   ArchiveRestore,
-  Bookmark,
   Check,
   ClipboardCheck,
   FilePen,
@@ -11,27 +10,15 @@ import {
   Minus,
   Plus,
   ScanSearch,
-  Send,
   ShieldCheck,
   X,
 } from "lucide-react";
-import { Fragment, useId, useRef, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { clock, count } from "../format.ts";
+import { count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
-import {
-  Button,
-  CheckboxField,
-  ContentText,
-  CutText,
-  Dot,
-  FOCUS,
-  Icon,
-  TextField,
-} from "@applycalm/ui";
-import { useAnswerDraft } from "./answer-draft.ts";
-import { pressOnce } from "./choice-press.ts";
+import { Button, CutText, Dot, FOCUS, Icon } from "@applycalm/ui";
 import { FormPicture } from "./FormPicture.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
@@ -264,120 +251,6 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
       ) : item.closed === true ? null : (
         <FitButtons chosen={chosen} />
       )}
-    </article>
-  );
-}
-
-function Answered({ item }: { readonly item: Item<"question"> }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  return (
-    <>
-      <div className="mt-3 border-s-2 border-line-strong ps-3">
-        <ContentText className="text-body">{item.draft}</ContentText>
-      </div>
-      <p className="mt-2 flex flex-wrap items-center gap-x-3 text-small text-ink-muted">
-        {item.sentAt === undefined
-          ? null
-          : t("question.sentAt", { time: clock(item.sentAt, language) })}
-        {item.saved ? (
-          <span className="flex items-center gap-1">
-            <Icon icon={Bookmark} />
-            {t("question.saved")}
-          </span>
-        ) : null}
-      </p>
-    </>
-  );
-}
-
-/**
- * The person's answer, the agent's draft at first, and whether to save it for later applications,
- * which a question about this job only does not offer. The header's Go to question finds it. Both
- * stay as the person left them when they open another application and come back.
- */
-function AnswerForm({ item }: { readonly item: Item<"question"> }) {
-  const { t } = useTranslation();
-  const actions = useRunActions();
-  const { number } = item;
-  const { text, save, write, tick, sent } = useAnswerDraft(number, item.draft);
-  const send = () => {
-    if (actions === undefined || number === undefined) return;
-    // The draft goes once the answer is kept: one not kept stays, as the field still shows it.
-    void actions.answerQuestion(number, text.trim(), save).then(sent);
-  };
-  return (
-    <form
-      data-part="answer"
-      onSubmit={(event) => {
-        event.preventDefault();
-        send();
-      }}
-      className="mt-3 flex flex-col gap-3"
-    >
-      <TextField
-        label={t("question.answer")}
-        defaultValue={text}
-        multiline
-        rows={5}
-        onChange={write}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {item.saveable === false ? null : (
-          <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
-        )}
-        <Button type="submit" kind="main" icon={Send} pointing disabled={text.trim() === ""}>
-          {t("question.send")}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-/**
- * A held question's answer, Yes or No alone, which sends at once as a single choice in T3 Code's
- * question panel does. No words of an answer could give the field it holds (Question 79). Save
- * stays as the person left it when they open another application and come back.
- */
-function ChoiceForm({ item }: { readonly item: Item<"question"> }) {
-  const { t } = useTranslation();
-  const actions = useRunActions();
-  const { number } = item;
-  const { save, tick, sent: answered } = useAnswerDraft(number, "");
-  const [sent, setSent] = useState(false);
-  const pressed = useRef(false);
-  const send = (choice: "yes" | "no") => {
-    if (actions === undefined || number === undefined) return;
-    void pressOnce(pressed, setSent, () =>
-      actions.answerChoice(number, choice, save).then(answered),
-    );
-  };
-  return (
-    <div data-part="answer" className="mt-3 flex flex-wrap items-center justify-between gap-3">
-      {item.saveable === false ? null : (
-        <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
-      )}
-      <div className="flex gap-2">
-        <Button data-choice disabled={sent} onClick={() => send("yes")}>
-          {t("question.yes")}
-        </Button>
-        <Button disabled={sent} onClick={() => send("no")}>
-          {t("question.no")}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** A question the agent could not answer from the profile, with a draft to edit. */
-export function QuestionCard({ item }: { readonly item: Item<"question"> }) {
-  const { t } = useTranslation();
-  const form = item.yesNo === true ? <ChoiceForm item={item} /> : <AnswerForm item={item} />;
-  return (
-    <article className={CARD}>
-      <h2 className={HEADING}>{t("question.title")}</h2>
-      <ContentText className="mt-2 text-body">{item.question}</ContentText>
-      {item.sentAt === undefined ? form : <Answered item={item} />}
     </article>
   );
 }
