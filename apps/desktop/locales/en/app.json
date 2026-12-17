@@ -239,6 +239,17 @@
       "front": "Bring All to Front"
     }
   },
+  "commands": {
+    "title": "Command palette",
+    "search": "Search commands and applications",
+    "open": "Open application",
+    "recent": "Recent applications",
+    "actions": "Actions",
+    "findTerms": "Search messages",
+    "navigate": "↑↓ Navigate",
+    "choose": "↵ Choose",
+    "close": "Esc Close"
+  },
   "frame": {
     "navigation": "Pages",
     "applications": "Applications",

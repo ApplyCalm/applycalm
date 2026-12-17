@@ -17,6 +17,7 @@ export interface Chord {
   readonly shift: boolean;
 }
 
+export const PALETTE: Chord = { letter: "k", shift: false };
 /** T3 Code's `mod+f`, find in thread. */
 export const FIND: Chord = { letter: "f", shift: false };
 /** T3 Code's `mod+n`, a new thread, here a new application. The sidebar's button shows it. */

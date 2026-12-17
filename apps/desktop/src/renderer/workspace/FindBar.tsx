@@ -56,25 +56,19 @@ export function useFindKeys(feed: RefObject<HTMLElement | null>, keys: FindKeys)
 }
 
 interface FindBarProps {
+  readonly asked: number;
   /** The feed to look through. */
   readonly feed: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
 }
 
 /** The field has the focus from the bar's start, and each press of the shortcut selects its phrase. */
-function useAsked(field: RefObject<HTMLInputElement | null>): void {
+function useAsked(field: RefObject<HTMLInputElement | null>, asked: number): void {
   useEffect(() => {
-    const take = (): void => {
-      field.current?.focus({ preventScroll: true });
-      field.current?.select();
-    };
-    take();
-    const press = (event: globalThis.KeyboardEvent): void => {
-      if (asks(event)) take();
-    };
-    addEventListener("keydown", press);
-    return () => removeEventListener("keydown", press);
-  }, [field]);
+    if (asked === 0) return;
+    field.current?.focus({ preventScroll: true });
+    field.current?.select();
+  }, [field, asked]);
 }
 
 /** What a screen reader hears of find: an outcome, or nothing while a phrase is being typed. */
@@ -166,12 +160,12 @@ function Steps({ has, found, said, onStep, onClose }: StepsProps) {
  * of how many, a step each way and Close. A screen reader hears the outcome of each search and
  * step the person makes, and nothing when the feed's words change by themselves.
  */
-export function FindBar({ feed, onClose }: FindBarProps) {
+export function FindBar({ feed, asked, onClose }: FindBarProps) {
   const { t } = useTranslation();
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const { finder, found, said } = useFinder(feed);
-  useAsked(field);
+  useAsked(field, asked);
   // Enter goes to the next match and with Shift to the one before. An input method keeps its own.
   const step = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;

@@ -41,6 +41,11 @@ interface SidebarProps {
     /** The application open in the Workspace. */
     readonly openId: string | undefined;
     readonly drop?: RowDrop | undefined;
+    readonly menu?: (
+      id: string,
+      anchor: HTMLAnchorElement,
+      picked: (() => void) | undefined,
+    ) => void;
   };
   /** The button that starts a new application, as T3 Code's New thread. */
   readonly newApplication: {
@@ -121,6 +126,21 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
           <li key={row.id} className={`py-0.5 ${NO_LINE_BY_OPEN_ROW}`}>
             <a
               href={row.href}
+              aria-haspopup={workingOn.menu ? "dialog" : undefined}
+              onContextMenu={(event) => {
+                if (!workingOn.menu) return;
+                event.preventDefault();
+                workingOn.menu(row.id, event.currentTarget, onPick);
+              }}
+              onKeyDown={(event) => {
+                if (
+                  !workingOn.menu ||
+                  !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
+                )
+                  return;
+                event.preventDefault();
+                workingOn.menu(row.id, event.currentTarget, onPick);
+              }}
               onClick={onPick}
               aria-current={row.id === workingOn.openId ? "page" : undefined}
               data-over={workingOn.drop?.over === row.id ? "" : undefined}

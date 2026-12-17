@@ -18,6 +18,7 @@ export {
   type SidebarNames,
   SidebarButton,
   useHideSidebar,
+  useFrame,
 } from "./frame/Frame.tsx";
 export { PageHeader } from "./frame/PageHeader.tsx";
 export { PersonMenu } from "./frame/PersonMenu.tsx";

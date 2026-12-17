@@ -290,6 +290,10 @@ How ARCHITECTURE §4.6 reads, where "not techniques for avoiding detection" stoo
 
 Answer, on 2026-12-08: Say both plainly. The rules are "rules about how ApplyCalm behaves". What the tab says is true of it, and the one thing it leaves out is the names ApplyCalm and Electron, because sites refuse a browser that gives them.
 
+## Next 138
+
+On 2026-12-17 the owner chose “Build both with Phase 1 actions” for the application menu and command palette. Both offer Find in activity.
+
 ## Next 98
 
 What happens to a saved CV that shows an entry when the person keeps that entry out of CVs.

@@ -28,6 +28,7 @@ import {
 } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { CoveredContext } from "./covered.ts";
+import { Commands, useCommands } from "./Commands.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
 import { PaneDragContext } from "./pane-drag.ts";
@@ -146,6 +147,19 @@ function useDock(): Dock {
   };
 }
 
+function useRows() {
+  const { workingOn, base, now } = useFrameData();
+  const language = useLanguage();
+  return workingOn.map((application) => ({
+    id: application.id,
+    href: `${base}workspace/${application.id}`,
+    role: application.role,
+    when: sinceShort(application.changed, now, language),
+    company: application.company,
+    step: <NextStep application={application} />,
+  }));
+}
+
 interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
@@ -160,7 +174,7 @@ interface AppFrameProps {
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { workingOn, base, now, errors } = useFrameData();
+  const { workingOn, base, errors } = useFrameData();
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
   const openNew = useCallback(() => {
@@ -168,29 +182,25 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   }, [base]);
   useNewApplicationKeys(openNew);
   const drop = useRowDrop(base);
+  const commands = useCommands();
+  const pages = destinations(t, base);
   const newName = t("start.newApplication");
   const newApplication = {
     name: newName,
     hint: withShortcut(t, newName, NEW_APPLICATION),
     onOpen: openNew,
   };
-  const rows = workingOn.map((application) => ({
-    id: application.id,
-    href: `${base}workspace/${application.id}`,
-    role: application.role,
-    when: sinceShort(application.changed, now, language),
-    company: application.company,
-    step: <NextStep application={application} />,
-  }));
+  const rows = useRows();
   const sidebar = (onPick?: () => void) => (
     <Sidebar
       product={t("product")}
-      navigation={{ name: t("frame.navigation"), items: destinations(t, base), current }}
+      navigation={{ name: t("frame.navigation"), items: pages, current }}
       workingOn={{
         title: t("frame.workingOn"),
         count: count(workingOn.length, language),
         empty: t("frame.nothingInProgress"),
         rows,
+        menu: commands.onRow,
         openId,
         drop,
       }}
@@ -213,7 +223,10 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
         isToggle={isToggle}
         notice={errors === undefined || covered ? undefined : <ErrorNotice {...errors} />}
       >
-        {children}
+        <CoveredContext value={covered || commands.menu !== undefined}>{children}</CoveredContext>
+        {commands.menu === undefined ? null : (
+          <Commands menu={commands.menu} current={openId} pages={pages} close={commands.close} />
+        )}
       </Frame>
     </PaneDragContext>
   );
