@@ -2,7 +2,7 @@
 
 ## Now
 
-Question cards passed 111 Electron tests. Review CI and council findings before the owner merges.
+Question fixes passed 54 Electron tests. Next, fix empty inputs in Arabic.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -269,6 +269,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Keep answers visible and find question titles and words under the ellipsis.
 - 2026-12-17 Fold questions to a one-line preview. Keep edits and Save. Reopen from Answer or Find.
 - 2026-12-17 Keep sidebar save failures visible after switching jobs. Test a refused Snooze in English and Arabic and confirm the archived record opens behind Settings before Close.
 - 2026-12-17 Keep focus on the row after Pin or Snooze, support Shift+Tab to the menu button and close an unanswered Archive question when the page changes.

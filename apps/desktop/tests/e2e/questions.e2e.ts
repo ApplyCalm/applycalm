@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront, shownWhen } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
-import { counted, fieldOf, openFind } from "./find-steps.ts";
+import { counted, countOf, drawn, fieldOf, openFind } from "./find-steps.ts";
 import { browserBar, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { endings, follows, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -20,8 +20,11 @@ import {
   ANSWERED_TURN,
   ASK_TURN,
   DRAFT,
+  fieldInView,
+  firstLineOf,
   HELD,
   HELD_TURN,
+  longQuestion,
   WHY,
 } from "./question-steps.ts";
 
@@ -36,24 +39,96 @@ const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", 
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
-for (const language of ["en", "ar"] as const) {
-  const [question, match]: [string, string] =
-    language === "en"
-      ? [
-          "How would you help a new volunteer plan their first week at the community garden and choose the tools they need for planting?",
-          "planting",
-        ]
-      : [
-          "كيف تساعد متطوعًا جديدًا في التخطيط لأسبوعه الأول في الحديقة واختيار الأدوات التي يحتاج إليها لزراعة الخضروات؟",
-          "الخضروات",
-        ];
+void test(
+  "Answer keeps the first question in view when another question follows it",
+  LIMIT,
+  async () => {
+    const ask = {
+      calls: [
+        ...ASK_TURN.calls,
+        { name: "ac_ask_user", arguments: { question: "When could you start?" } },
+      ],
+    };
+    const app = await appWith("questions-first", "en", turnsIn("en", FORM, [ask]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFill(page, say, FORM);
+      await shown(page.getByText("When could you start?"), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      await setPageSize(page, { width: 1280, height: 800 });
+      const card = page.locator("article").filter({ hasText: WHY });
+      await card.getByRole("heading").getByRole("button").click();
+      const feed = page.locator("[data-part=feed]");
+      await feed.evaluate((box) => {
+        box.scrollTop = box.scrollHeight;
+      });
+      await drawn(page);
+      await page
+        .locator("header")
+        .getByRole("button", { name: say("workspace.goToQuestion") })
+        .click();
+      await drawn(page);
+      assert.ok(
+        await card.getByRole("textbox").evaluate((field) => {
+          const view = field.closest("[data-part=feed]")?.getBoundingClientRect();
+          const rect = field.getBoundingClientRect();
+          return (
+            field === document.activeElement &&
+            view &&
+            rect.top >= view.top &&
+            rect.bottom <= view.bottom
+          );
+        }),
+      );
+      await openFind(page, say);
+      await fieldOf(page, say).fill(say("question.title"));
+      await drawn(page);
+      assert.equal((await countOf(page)).of, 2);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("Find reveals the end of a word wider than the folded question", LIMIT, async () => {
+  const question = "OrchardLane" + "CommunityGarden".repeat(8) + "Planting?";
   const ask = {
-    calls: [
-      ...ASK_TURN.calls.slice(0, -2),
-      { name: "ac_qa_lookup", arguments: { question } },
-      { name: "ac_ask_user", arguments: { question, draft: DRAFT } },
-    ],
+    calls: [...ASK_TURN.calls.slice(0, -2), { name: "ac_ask_user", arguments: { question } }],
   };
+  const app = await appWith("questions-long", "en", turnsIn("en", FORM, [ask]));
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await toFill(page, say, FORM);
+    const card = page.locator("article").filter({ hasText: question });
+    await shown(card, { timeout: STEP_MS });
+    await untilEnded(page, "ended");
+    const toggle = card.getByRole("heading").getByRole("button");
+    await toggle.click();
+    await openFind(page, say);
+    await fieldOf(page, say).fill("Planting");
+    await counted(page, 1);
+    await drawn(page);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    assert.ok(
+      await card.getByText(question).evaluate((words) => words.scrollWidth <= words.clientWidth),
+    );
+    await page.keyboard.press("Escape");
+    const firstLine = await card.getByText(question).evaluate(firstLineOf);
+    await toggle.click();
+    await openFind(page, say);
+    await fieldOf(page, say).fill(firstLine);
+    await counted(page, 1);
+    await drawn(page);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  } finally {
+    await app.close();
+  }
+});
+
+for (const language of ["en", "ar"] as const) {
+  const { question, match, ask } = longQuestion(language);
   void test(
     `in ${language}, folding keeps the draft and Save, and both Find and Answer reopen the question`,
     LIMIT,
@@ -94,6 +169,8 @@ for (const language of ["en", "ar"] as const) {
         await attachmentShot(page, join(shots, `${language}-folded.png`));
         await toggle.press("Enter");
         await shown(answer);
+        await drawn(page);
+        assert.ok(await answer.evaluate(fieldInView));
         await toggle.click();
         await shown(answer, { state: "hidden" });
         await openFind(page, say);

@@ -130,37 +130,44 @@ function PendingQuestion({ item }: QuestionProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   const body = useId();
+  const title = useId();
   const words = useRef<HTMLParagraphElement>(null);
   const keepPlace = useContext(KeepPlace);
   useEffect(() => {
     const line = words.current;
     if (!line) return undefined;
-    const expand = () => setOpen(true);
+    const expand = () => {
+      // Following the end would pull the first answer out of view when more cards follow.
+      keepPlace("message");
+      setOpen(true);
+    };
     line.addEventListener(FIND_OPENS, expand);
     return () => line.removeEventListener(FIND_OPENS, expand);
-  }, []);
+  }, [keepPlace]);
   return (
     <>
-      <h2>
+      <h2 className={`relative pe-6 ${HEADING}`} aria-labelledby={title}>
+        <span id={title}>{t("question.title")}</span>
         <button
           type="button"
+          aria-labelledby={title}
           aria-expanded={open}
           aria-controls={body}
           title={open ? t("question.fold") : t("question.expand")}
-          className={`flex w-full items-center justify-between gap-2 rounded-control text-start ${HEADING} hover:bg-sunken ${FOCUS}`}
-          onClick={() => {
+          className={`absolute inset-0 flex items-center justify-end rounded-control text-ink-muted hover:text-ink ${FOCUS}`}
+          onClick={(event) => {
             keepPlace("message");
-            setOpen(!open);
+            flushSync(() => setOpen(!open));
+            if (!open) event.currentTarget.closest("article")?.scrollIntoView({ block: "nearest" });
           }}
         >
-          {t("question.title")}
-          <Icon icon={open ? ChevronUp : ChevronDown} className="text-ink-muted" />
+          <Icon icon={open ? ChevronUp : ChevronDown} />
         </button>
       </h2>
       <ContentText
         ref={words}
-        {...(open ? {} : { [FIND_FOLD]: "" })}
-        className={open ? "mt-2 text-body" : "mt-1 line-clamp-1 text-body text-ink-muted"}
+        {...(open ? {} : { [FIND_FOLD]: "question" })}
+        className={`text-body wrap-anywhere ${open ? "mt-2" : "mt-1 line-clamp-1 text-ink-muted"}`}
       >
         {item.question}
       </ContentText>
