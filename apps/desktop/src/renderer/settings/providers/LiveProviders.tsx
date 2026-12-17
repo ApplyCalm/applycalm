@@ -73,38 +73,58 @@ const INSTALL_NOTICES: Record<ProviderInstallResult["kind"], ProviderNotice> = {
   failed: "installFailed",
 };
 
-async function install(id: ProviderId, notify: Notify): Promise<void> {
-  notify(id, "installingHint");
+// The window owns the installs. Settings can close and reopen before a script gets its turn.
+const pendingInstalls = new Map<ProviderId, Promise<ProviderNotice>>();
+
+async function install(id: ProviderId): Promise<ProviderNotice> {
   try {
     const result = await window.applycalm.installProvider(id);
-    notify(id, INSTALL_NOTICES[result.kind]);
+    return INSTALL_NOTICES[result.kind];
   } catch {
-    notify(id, "installFailed");
+    return "installFailed";
   }
 }
 
 /** Install, through the vendor's own script, its Cancel, and the vendor's guide. */
 function useInstall(checks: Checks, notify: Notify) {
-  const [installing, setInstalling] = useState<ReadonlySet<ProviderId>>(new Set());
+  const [runs, setRuns] = useState(() => new Map(pendingInstalls));
   const { checkProviders, checkCodex } = checks;
-  const onInstall = useCallback(
-    (id: ProviderId) => {
-      setInstalling((current) => new Set([...current, id]));
-      void install(id, notify).finally(() => {
-        setInstalling((current) => new Set([...current].filter((other) => other !== id)));
+  useEffect(() => {
+    let listening = true;
+    for (const [id, answer] of runs) {
+      notify(id, "installingHint");
+      const finish = async () => {
+        const notice = await answer;
+        if (!listening) return;
+        notify(id, notice);
+        setRuns((current) => {
+          const next = new Map(current);
+          next.delete(id);
+          return next;
+        });
         checkProviders();
         if (id === "codex") checkCodex();
-      });
-    },
-    [checkProviders, checkCodex, notify],
-  );
+      };
+      void finish();
+    }
+    return () => {
+      listening = false;
+    };
+  }, [runs, checkProviders, checkCodex, notify]);
+  const onInstall = useCallback((id: ProviderId) => {
+    if (pendingInstalls.has(id)) return;
+    const answer = install(id);
+    pendingInstalls.set(id, answer);
+    void answer.finally(() => pendingInstalls.delete(id));
+    setRuns((current) => new Map(current).set(id, answer));
+  }, []);
   // The install's own answer says it was cancelled, and ends its Installing.
   const onCancelInstall = useCallback(
     (id: ProviderId) => void window.applycalm.cancelProviderInstall(id),
     [],
   );
   const onGuide = useCallback((id: ProviderId) => void window.applycalm.openProviderGuide(id), []);
-  return { installing, onInstall, onCancelInstall, onGuide };
+  return { installing: new Set(runs.keys()), onInstall, onCancelInstall, onGuide };
 }
 
 const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
