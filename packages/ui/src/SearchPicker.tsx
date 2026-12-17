@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check } from "lucide-react";
-import { type ReactElement, type ReactNode, useCallback } from "react";
+import { type ReactElement, type ReactNode, useCallback, useRef } from "react";
 import { FOCUS } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import { useInertBehind } from "./inert-behind.ts";
@@ -190,6 +190,7 @@ function Popup({ props, search }: PopupProps) {
  */
 function useOpen(props: SearchPickerProps) {
   const search = useSearch();
+  const actionsRef = useRef<Combobox.Root.Actions>(null);
   const setOpen: OpenChange = (next, details) => {
     search.setOpen(next);
     props.onOpenChange?.(next, details);
@@ -198,6 +199,15 @@ function useOpen(props: SearchPickerProps) {
     search,
     open: props.open ?? search.open,
     setOpen,
+    actionsRef,
+    onOpenChange: (next: boolean, details: Combobox.Root.OpenChangeEventDetails) => {
+      setOpen(next, details);
+      // Finish Base UI's cleanup before a second Escape reaches the still inert sidebar.
+      if (details.reason === "escape-key" && actionsRef.current !== null) {
+        details.preventUnmountOnClose();
+        actionsRef.current.unmount();
+      }
+    },
     onLetter: (letter: string) => {
       if (props.open === undefined) {
         search.openWith(letter);
@@ -219,7 +229,7 @@ function useOpen(props: SearchPickerProps) {
  * or the key that picked.
  */
 export function SearchPicker(props: SearchPickerProps) {
-  const { search, open, setOpen, onLetter, onEscape } = useOpen(props);
+  const { search, open, setOpen, actionsRef, onOpenChange, onLetter, onEscape } = useOpen(props);
   const { contains } = Combobox.useFilter();
   const groups = itemGroups(props.groups);
   const chosen = groups.flatMap((group) =>
@@ -232,7 +242,8 @@ export function SearchPicker(props: SearchPickerProps) {
   const shared = {
     items: groups,
     open,
-    onOpenChange: setOpen,
+    actionsRef,
+    onOpenChange,
     inputValue: search.query,
     onInputValueChange: search.setQuery,
     autoHighlight: true,

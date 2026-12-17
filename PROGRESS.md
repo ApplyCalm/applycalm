@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 276. Check the inline screenshots and CI. The owner accepted three picture failures, the Arabic sidebar timeout and 11 shutdown timeouts for this PR only, after visual review and fresh CI. Verify on main after merge, fix the sidebar (211), then start providers (73).
+Next 211. All 157 focused tests passed. All 840 fresh previews matched main 583ce6f4 within tolerance. The owner accepted three existing screenshot failures for this PR only after visual review and green CI. Verify on main before providers (73).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -218,7 +218,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 208. Done. Settings keeps sign-in and install progress.
 209. Let mod+B and mod+N work while the tab's page has the focus.
 210. 105, for the search field's placeholder too.
-211. Keep Settings inert behind a nested dialog. Try لا on a closed picker on a real Arabic keyboard. Find why Escape with frames held left the page inert (PR 206). After two quick Escapes from the person menu, the Arabic sidebar blocked Status at 960 × 640 in the measured runs for Next 257 and 252.
+211. Keep Settings inert behind a nested dialog. Try لا on a closed picker on a real Arabic keyboard. Escape now releases the page before the next frame.
 212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
 213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back; keep no pack or draft with no file (PR 211).
 214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
@@ -270,6 +270,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Verify PR 276 on main 583ce6f4 with 167 tests. Close the person menu and the narrow sidebar with two quick Escapes so Status takes clicks in English and Arabic.
 - 2026-12-17 Require screenshots in pull request descriptions. Show the Activity fixes before and after in English and Arabic. Move providers up after the sidebar fix.
 - 2026-12-17 Verify PR 275 on main. Keep the label of an earlier step visible above a tall draft and leave room for the next question heading after a saved answer.
 - 2026-12-17 Check 90 Phase 1 rows on main. Keep Scroll to end clear of focused search results. Test smooth scrolling and reopening live work.
