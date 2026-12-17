@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 274. All three reviewers finished. Check CI. Screenshot comparisons still need review.
+Next 257. All 137 Activity and navigation tests passed. Finish reviews and check CI.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -145,7 +145,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 135. Done.
 136. Done.
 137. Done.
-138. Verify the 90 Phase 1 items together on main. Keep Find on the sidebar menu. The owner also chose compact rows and Open, View record, Pin, Snooze and Archive with confirmation.
+138. Done on main at 9142e4d4. See [Phase 1](./docs/t3/README.md#phase-1-sorted).
 139. Ask the owner for a phase for the 598 rows of docs/t3 marked `Build` that are not built, and a yes or no for the 211 marked `Ask`, an area at a time as its turn comes.
 140. Done.
 141. In the mirror measure (`measure.ts`, a judge path), pair the parts of one name by their order, so that a name's second part meets its second in Arabic, and read a part's edges in the page's direction, not its own (council of `mirror-edge`).
@@ -218,7 +218,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 208. Done. Settings keeps sign-in and install progress.
 209. Let mod+B and mod+N work while the tab's page has the focus.
 210. 105, for the search field's placeholder too.
-211. Keep Settings inert behind a Dialog nested in it; try لا on a closed picker on a real Arabic keyboard; find why Escape in a list's first frame left the page inert, frames held (PR 206).
+211. Keep Settings inert behind a nested dialog. Try لا on a closed picker on a real Arabic keyboard. Find why Escape with frames held left the page inert (PR 206). After two quick Escapes from the person menu, the Arabic sidebar blocked Status in one measured run at 960 × 640.
 212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
 213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back; keep no pack or draft with no file (PR 211).
 214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
@@ -250,12 +250,12 @@ The stack holds 235 to 246.
 249. Let people cancel the remaining files in a batch that has started (PR 261).
 250. Review whether Add account should allow two names for the same Codex folder. They share credentials today (PR 244).
 251. Show the catalog speed name on the picker button when it differs from the ID (PR 257).
-252. Keep a long step in place as its detail opens (PR 253).
+252. Keep a long step in place when it opens (PR 253). Check the heading after a step without links.
 253. Bring a message just sent into view after reading back (PR 253, `timeline.md` row 34).
 254. Provide recovery when a saved attachment becomes unreadable or corrupt. A turn must not silently omit the file (PR 272).
 255. Check folder link handling on Windows. On macOS, Electron omitted file and directory links through both the picker and drop (PR 272).
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
-257. Keep the floating Scroll to end button clear of the next step in a short Activity pane. The English and Arabic search result pictures show it covering part of the row below the links (PR 272).
+257. Verify Scroll to end below open search results in both languages after merge.
 
 ## Questions
 
@@ -269,6 +269,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Check 90 Phase 1 rows on main. Keep Scroll to end clear of focused search results. Test smooth scrolling and reopening live work.
 - 2026-12-17 Keep long questions inside their cards after answering. Check both languages.
 - 2026-12-17 Keep digits and punctuation on the page’s side. Name each fold button by its question and keep visible Find matches folded.
 - 2026-12-17 Check each empty caret, prompt and label against the page direction. Measure both edges of the picker’s space and its placement in each language.
