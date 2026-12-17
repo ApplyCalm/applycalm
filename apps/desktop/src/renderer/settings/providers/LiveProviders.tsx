@@ -9,6 +9,7 @@ import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
+import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
 import { readCodex, useAccountActions, useAccountViews } from "./use-codex-accounts.ts";
 
@@ -123,10 +124,11 @@ interface SignInAnswer {
   readonly notice: ProviderNotice;
 }
 
-// Settings can close while Codex saves the account. Keep only the pending reply across openings.
+// Closing Settings leaves the sign-in running. No key or browser address belongs here.
 interface PendingSignIn {
   readonly account: string | null;
   readonly answer: Promise<SignInAnswer>;
+  readonly progress: ReturnType<typeof signInProgress>;
 }
 let pending: PendingSignIn | undefined;
 
@@ -158,31 +160,16 @@ async function signIn(
   return result.kind === "failed" ? { view: await readCodex(account), notice } : { notice };
 }
 
-// A sign-in that ended has no page left. Its own end says how it ended.
-const LINK_NOTICES: Record<Exclude<CodexSignInLinkResult, "ended">, ProviderNotice> = {
-  opened: "signingInHint",
-  notOpened: "signInPageNotOpened",
-  copied: "signInLinkCopied",
-  notCopied: "signInLinkNotCopied",
-};
-
 /** Opening the running sign-in's page again, or copying its link. */
-function useSignInLink(
-  turns: ReturnType<typeof signInTurns>,
-  notify: Notify,
-  setSignInPage: (page: string | undefined) => void,
-) {
+function useSignInLink(turns: ReturnType<typeof signInTurns>, active: PendingSignIn | undefined) {
   // Only the person's latest press answers, on the sign-in it was made in.
   const answer = useCallback(
     async (asked: Promise<CodexSignInLinkResult>, failed: "notOpened" | "notCopied") => {
       const heard = turns.press();
       const result = await asked.catch(() => failed);
-      const key = heard();
-      if (key === undefined) return;
-      if (result === "ended") setSignInPage(undefined);
-      else notify(key, LINK_NOTICES[result]);
+      if (heard() !== undefined) active?.progress.answer(result);
     },
-    [turns, notify, setSignInPage],
+    [turns, active],
   );
   const onOpenSignIn = useCallback(
     () => void answer(window.applycalm.openCodexSignIn(), "notOpened"),
@@ -202,19 +189,13 @@ function useSignIn(show: ShowCodex, notify: Notify) {
   const [signInPage, setSignInPage] = useState<string | undefined>(undefined);
   // A sign-in main cancelled for a newer one ends after that one starts, and leaves it shown.
   const [turns] = useState(signInTurns);
-  useEffect(
-    () =>
-      window.applycalm.onCodexSignInPage((page) => {
-        const key = page.account ?? "codex";
-        if (key !== turns.running()) return;
-        setSignInPage(key);
-        notify(key, page.opened ? "signingInHint" : "signInPageNotOpened");
-      }),
-    [turns, notify],
-  );
   useEffect(() => {
     if (active === undefined || signingIn === undefined) return undefined;
     const turn = turns.begin(signingIn);
+    const stop = active.progress.watch((notice, hasPage) => {
+      setSignInPage(hasPage ? signingIn : undefined);
+      notify(signingIn, notice);
+    });
     const finish = async () => {
       const { view, notice } = await active.answer;
       if (!turn.end()) return;
@@ -225,14 +206,19 @@ function useSignIn(show: ShowCodex, notify: Notify) {
     };
     void finish();
     return () => {
+      stop();
       turn.end();
     };
   }, [active, signingIn, turns, show, notify]);
   const begin = useCallback(
     (account: string | null, method: "chatgpt" | "apiKey", asked: Promise<CodexSignInResult>) => {
-      const next = { account, answer: signIn(account, method, asked) };
+      const progress = signInProgress(account, method);
+      const stop =
+        method === "chatgpt" ? window.applycalm.onCodexSignInPage(progress.page) : undefined;
+      const next = { account, answer: signIn(account, method, asked), progress };
       pending = next;
       void next.answer.finally(() => {
+        stop?.();
         if (pending === next) pending = undefined;
       });
       setActive(next);
@@ -250,12 +236,12 @@ function useSignIn(show: ShowCodex, notify: Notify) {
       begin(account, "apiKey", window.applycalm.signInCodexKey(account, apiKey)),
     [begin],
   );
-  const links = useSignInLink(turns, notify, setSignInPage);
+  const links = useSignInLink(turns, active);
   // A cancelled sign-in's page is of no more use, though Codex may take a while to stop.
   const onCancelSignIn = useCallback(() => {
-    setSignInPage(undefined);
+    active?.progress.closePage();
     void window.applycalm.cancelCodexSignIn();
-  }, []);
+  }, [active]);
   return { signingIn, signInPage, actions: { onSignIn, onSignInKey, onCancelSignIn, ...links } };
 }
 

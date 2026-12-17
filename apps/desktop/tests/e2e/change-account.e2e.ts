@@ -2,7 +2,7 @@
 // runs, and replaced by the sign-in's own buttons while a change runs, in English and Arabic.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts change-account
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -72,6 +72,53 @@ for (const language of ["en", "ar"] as const) {
         await otherSignIn(app.page, say);
         await app.page.screenshot({ path: join(shots, `${language}-work-signing-in.png`) });
         await changing(app.page, say);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `reopening Settings keeps the sign-in on the right account in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`reopen-sign-in-${language}`);
+      const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+      const home = join(folder, "codex-accounts", id, "home");
+      mkdirSync(home, { recursive: true, mode: 0o700 });
+      // Codex waits before giving a browser address, so the test opens no external page.
+      writeFileSync(join(home, "hold-reply"), "");
+      const say = messagesOf(language);
+      const app = await startApp(folder, {
+        language,
+        appearance: language === "en" ? "light" : "dark",
+        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexAccounts: [{ id, name: "Work" }],
+      });
+      try {
+        const { page } = app;
+        const hint = statusOf(page).getByText(say("settings.providers.signingInHint"));
+        const cancel = buttonOf(page, say, "settings.providers.cancelSignIn");
+        await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+        await buttonOf(page, say, "settings.providers.signIn").click();
+        await shown(hint);
+        await page.keyboard.press("Escape");
+        await shown(page.getByRole("dialog", { name: say("frame.settings") }), { state: "hidden" });
+        await page.getByRole("link", { name: say("frame.settings"), exact: true }).click();
+        const work = page.locator(`a[href$="settings/codex/${id}"]`);
+        await shown(work);
+        assert.equal(await cancel.count(), 0);
+        await work.click();
+        await shown(cancel);
+        assert.equal(await hint.count(), 1);
+        assert.equal(await buttonOf(page, say, "settings.providers.copySignInLink").count(), 0);
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: join(shots, `${language}-reopened.png`) });
+        await cancel.click();
+        await shown(statusOf(page).getByText(say("settings.providers.signInCancelled")));
+        assert.equal(await hint.count(), 0);
       } finally {
         await app.close();
       }
