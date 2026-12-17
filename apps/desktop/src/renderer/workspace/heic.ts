@@ -94,14 +94,15 @@ function associated(view: DataView, box: Box, primary: number) {
   return undefined;
 }
 
-function dimensionsFit(view: DataView, region: Box) {
+function dimensionsFit(view: DataView, region: Box): boolean | "pixels" {
   let size = find(view, region, "ispe");
   if (!size) return false;
   while (size) {
     if (size.start + 12 > size.end) return false;
     const width = view.getUint32(size.start + 4);
     const height = view.getUint32(size.start + 8);
-    if (!width || !height || width * height > PHOTO_PIXELS) return false;
+    if (!width || !height) return false;
+    if (width * height > PHOTO_PIXELS) return "pixels";
     size = find(view, { start: size.end, end: region.end }, "ispe");
   }
   return true;
@@ -140,7 +141,7 @@ function wide(view: DataView, { start, end }: Box) {
   return (type === code("prof") || type === code("rICC")) && wideProfile(view, start + 4, end);
 }
 
-export function heicProfile(bytes: Uint8Array): PredefinedColorSpace | undefined {
+export function heicProfile(bytes: Uint8Array): PredefinedColorSpace | "pixels" | undefined {
   if (!heifHeader(bytes)) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const meta = find(view, { start: 0, end: view.byteLength }, "meta", 64);
@@ -149,7 +150,10 @@ export function heicProfile(bytes: Uint8Array): PredefinedColorSpace | undefined
   const group = find(view, children, "iprp");
   if (!group) return undefined;
   const region = find(view, group, "ipco");
-  if (!region || !dimensionsFit(view, region)) return undefined;
+  if (!region) return undefined;
+  const fits = dimensionsFit(view, region);
+  if (fits === "pixels") return fits;
+  if (!fits) return undefined;
   const primary = primaryId(view, children);
   if (primary === undefined) return "srgb";
   const indexes = new Set<number>();

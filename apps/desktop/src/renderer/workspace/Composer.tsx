@@ -1,8 +1,8 @@
 import { type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { boxes } from "./box-draft.ts";
+import { boxes, waiting } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
-import { AttachButton, PictureStrip, RefusedNote } from "./ComposerPictures.tsx";
+import { AttachButton, CancelWaiting, PictureStrip, RefusedNote } from "./ComposerPictures.tsx";
 import { DocumentList } from "./DocumentList.tsx";
 import { COMPOSER_FIELD, enterDoes, offReasonOf, sendStateOf, writtenIn } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
@@ -76,9 +76,12 @@ function usePictures(
   const { t } = useTranslation();
   const draft = usePictureDraft(attach === "early", draftKey);
   const takes = attach !== undefined;
+  const [queued] = useKept(waiting, draftKey);
   const intake = usePictureIntake(draft, takes ? dropsOf : undefined);
   return {
     draft,
+    waiting: takes && queued > 0,
+    warning: takes && (queued > 0 || draft.refused !== undefined),
     pictures: draft.pictures.filter((file) => "address" in file),
     documents: draft.pictures
       .filter((file) => !("address" in file))
@@ -135,14 +138,14 @@ export function Composer(props: ComposerProps) {
   const { draft, pictures, documents, takes, remove, over } = files;
   const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
-  const warning = unsent || (takes && draft.refused !== undefined);
-  const height = fieldHeight(documents.length, pictures.length, warning);
+  const height = fieldHeight(documents.length, pictures.length, unsent || files.warning);
   return (
     <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
           that holds more than its field and buttons as a panel, whose field needs its own edge. */}
       <PictureStrip pictures={pictures} onRemove={remove} />
       <DocumentList files={documents} onRemove={remove} />
+      {files.waiting ? <CancelWaiting draftKey={key} /> : null}
       {takes ? <RefusedNote refused={draft.refused} /> : null}
       <UnsentNote unsent={unsent} />
       <form

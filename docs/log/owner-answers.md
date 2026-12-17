@@ -6,6 +6,8 @@ The questions that waited in [PROGRESS.md](../../PROGRESS.md), each as it stood,
 
 On 2026-12-17 the owner approved adding `heic-to` to convert HEIC and HEIF photos to JPEG on the person’s computer in Phase 1.
 
+On 2026-12-17 the owner chose to prepare one attachment at a time in each of two drafts. Any other batch waits before the app reads its files. “Cancel waiting attachments” drops only the batches still waiting in that draft. The owner chose the same pixel limit warning for HEIF as for JPEG and PNG. A missing or invalid HEIF dimension still gives the format warning.
+
 ## Question 1
 
 Keep or change five choices Claude made on 2026-12-01 and 2026-12-02 while building the tab. The tab keeps Electron's own user agent, as "does not disguise itself" reads, where T3 Code gives Chrome's. An address with no scheme opens over https, and words that are not an address open nothing, since the app has no search. A page that does not open says "This page did not open" in the page area, and a bridge that fails says "The browser did not answer", in the style of the approved "No page open". Closing or adding a tab is off until something answers it, as "Save this job" is, and an off button loses its accent. The tab keeps its page while the person visits Settings or another page of the app, and the pane asks the main process for it when it comes back.

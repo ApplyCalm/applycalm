@@ -541,10 +541,12 @@
     "toProviderWithPictures": "ما تكتبه وترفقه هنا يُرسَل إلى مزوّد الذكاء الاصطناعي الذي تستخدمه",
     "placeholderPictures": "اكتب الغرض من الملفات",
     "attach": "إرفاق ملفات",
+    "cancelWaiting": "إلغاء المرفقات قيد الانتظار",
     "documents": "المستندات المرفقة",
     "pictures": "الصور المرفقة",
     "removePicture": "إزالة {{name}}",
     "refused": {
+      "header": "تعذّرت قراءة الملف لتصغيره. {{limit}}",
       "kind": "تعذّرت قراءة «{{name}}». اختر ملفاً بصيغة PDF أو DOCX أو PNG أو JPEG أو HEIC أو HEIF أو GIF أو WebP.",
       "conversion": "تعذّر تجهيز «{{name}}». حاول إرفاقها مجددًا أو اختر صورة أخرى.",
       "kindOf": "اختر ملفاً بصيغة PDF أو DOCX أو PNG أو JPEG أو HEIC أو HEIF أو GIF أو WebP.",

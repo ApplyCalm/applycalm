@@ -71,6 +71,55 @@ void test("the development app loads its HEIC worker from Vite", LIMIT, async ()
 
 for (const language of ["en", "ar"] as const) {
   void test(
+    `in ${language}, cancel waiting files while keeping the photo already converting`,
+    LIMIT,
+    async () => {
+      const app = await open(`photo-wait-${language}`, language);
+      const say = messagesOf(language);
+      const started = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      try {
+        const { page } = app;
+        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        const later = png("later.png", await drawnPng(page, "Later"));
+        await page.context().route(
+          /worker_file/u,
+          async (route) => {
+            started.resolve();
+            await release.promise;
+            await route.continue();
+          },
+          { times: 1 },
+        );
+        await pick(page, [blocks]);
+        await started.promise;
+        await pick(page, [later]);
+        const cancel = page.locator("[data-part=cancel-waiting]");
+        assert.equal(await cancel.count(), 1);
+        await shown(cancel);
+        await page.screenshot({
+          path: join(desktop, "dist/e2e/composer-photos", language + "-waiting.png"),
+        });
+        await cancel.click();
+        await shown(cancel, { state: "hidden" });
+        const field = page.getByRole("textbox", { name: say("composer.label") });
+        assert.equal(await field.evaluate((el) => el === document.activeElement), true);
+        await field.fill("Please check the photo.");
+        const send = page.getByRole("button", { name: say("composer.send") });
+        assert.equal(await send.isEnabled(), false);
+        release.resolve();
+        await holds(page, say, 1);
+        assert.deepEqual(await held(page, say), ["blocks.jpg"]);
+        assert.ok(await send.isEnabled());
+      } finally {
+        release.resolve();
+        await app.close();
+      }
+    },
+  );
+  void test(
     `in ${language}, a worker that fails to start cannot block later attachments`,
     LIMIT,
     async () => {

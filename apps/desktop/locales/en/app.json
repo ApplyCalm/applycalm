@@ -541,10 +541,12 @@
     "toProviderWithPictures": "What you write and attach here goes to your AI provider",
     "placeholderPictures": "Write what the files are for",
     "attach": "Attach files",
+    "cancelWaiting": "Cancel waiting attachments",
     "documents": "Attached documents",
     "pictures": "Attached pictures",
     "removePicture": "Remove {{name}}",
     "refused": {
+      "header": "Couldn’t read the file to resize it. {{limit}}",
       "kind": "Can’t read “{{name}}”. Choose a PDF, DOCX, PNG, JPEG, HEIC, HEIF, GIF or WebP file.",
       "conversion": "Couldn’t prepare “{{name}}”. Try attaching it again or choose another photo.",
       "kindOf": "Choose a PDF, DOCX, PNG, JPEG, HEIC, HEIF, GIF or WebP file.",

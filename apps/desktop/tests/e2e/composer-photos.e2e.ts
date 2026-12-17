@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { megabytes } from "../../src/renderer/format.ts";
+import { count, megabytes } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
@@ -71,6 +71,17 @@ for (const language of ["en", "ar"] as const) {
       assert.ok(text.includes(megabytes(50, language)), text);
       assert.ok(text.includes(megabytes(10, language)), text);
       await page.screenshot({ path: join(shots, `${language}-limit.png`) });
+      const wide = Buffer.from(blocks);
+      const offset = wide.indexOf("ispe") + 8;
+      wide.writeUInt32BE(8001, offset);
+      wide.writeUInt32BE(8000, offset + 4);
+      await pick(page, [{ name: "wide.heif", type: "image/heif", bytes: [...wide] }]);
+      await shown(note.filter({ hasText: "wide.heif" }));
+      await refusal(
+        page,
+        say("composer.refused.pixels", { name: "wide.heif", max: count(64, language) }),
+      );
+      await page.screenshot({ path: join(shots, `${language}-pixels.png`) });
       await pick(page, [{ name: "small.heic", type: "image/heic", bytes: blocks }]);
       await checkBlocks(page, "small.jpg");
     } finally {

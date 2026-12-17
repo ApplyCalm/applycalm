@@ -20,7 +20,12 @@ export async function canShrink(file: Source & { readonly size: number }) {
   )
     return true;
   if (!(file instanceof Blob)) return false;
-  const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+  const bytes = await file
+    .slice(0, 4096)
+    .arrayBuffer()
+    .catch(() => "unreadable" as const);
+  if (bytes === "unreadable") return bytes;
+  const head = new Uint8Array(bytes);
   const kind = pictureKind(head);
   return kind === "png" || kind === "jpeg" || heifHeader(head);
 }
@@ -115,6 +120,7 @@ async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
   const converting = kind === null;
   if (!converting && kind !== "jpeg" && kind !== "png") return original;
   const profile = converting ? heicProfile(bytes) : undefined;
+  if (profile === "pixels") return { reason: "pixels" as const, picture: file.name };
   if (converting && profile === undefined) return undefined;
   const type = kind === "png" ? "image/png" : "image/jpeg";
   const blob = new Blob([bytes], { type: converting ? "image/heic" : type });
@@ -141,15 +147,9 @@ async function fit(file: Source, bytes: Uint8Array<ArrayBuffer>) {
   }
 }
 
-// A drop and a paste can overlap. Only one full-size bitmap should be alive at once.
-let ready = Promise.resolve();
 export function preparePhoto(file: Source, bytes: Uint8Array<ArrayBuffer>) {
-  const next = ready
-    .then(() => fit(file, bytes))
-    .catch(() => ({
-      reason: "conversion" as const,
-      picture: file.name,
-    }));
-  ready = next.then(() => undefined);
-  return next;
+  return fit(file, bytes).catch(() => ({
+    reason: "conversion" as const,
+    picture: file.name,
+  }));
 }

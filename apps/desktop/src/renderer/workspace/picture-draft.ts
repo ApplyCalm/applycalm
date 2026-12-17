@@ -35,6 +35,7 @@ interface DraftDocument {
 export type DraftAttachment = DraftPicture | DraftDocument;
 export type DraftRefusal =
   | PictureRefusal
+  | { readonly reason: "size" | "total"; readonly picture: string; readonly readFailed: true }
   | { readonly reason: "conversion" | "pixels"; readonly picture: string };
 type ReadFile = Pick<ReadPicture, "name" | "bytes">;
 
@@ -113,9 +114,12 @@ export async function joinEach<F extends Unread, P extends ReadFile>(
 ): Promise<DraftRefusal | undefined> {
   let refused: DraftRefusal | undefined;
   for (const file of files) {
-    let unread = fitting(draft.held(), [file]).refused;
-    if ((unread?.reason === "size" || unread?.reason === "total") && (await canShrink(file))) {
-      unread = fitting(draft.held(), [{ name: file.name, size: 0 }]).refused;
+    let unread: DraftRefusal | undefined = fitting(draft.held(), [file]).refused;
+    if (unread?.reason === "size" || unread?.reason === "total") {
+      const shrink = await canShrink(file);
+      if (shrink === "unreadable")
+        unread = { reason: unread.reason, picture: file.name, readFailed: true };
+      else if (shrink) unread = fitting(draft.held(), [{ name: file.name, size: 0 }]).refused;
     }
     // One read at a time: each file is fitted to the pictures read before it.
     const why = unread ?? (await joined(file, draft, read));

@@ -1,7 +1,15 @@
 // What joins the pictures of a message not sent yet, and what comes back into the box when the
 // main process refuses the message (PROGRESS, Questions 68).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  openAsBlob,
+  readFileSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -80,6 +88,28 @@ void test("photo sources may shrink, but the converted files must fit both limit
       await joinEach([input], other.draft, () => assert.fail("read an oversized file")),
       { reason: "size", picture: input.name },
     );
+  }
+});
+
+void test("an oversized file that moved keeps its size warning and the next file joins", async () => {
+  const root = join(import.meta.dirname, "../../../dist");
+  mkdirSync(root, { recursive: true });
+  const folder = mkdtempSync(join(root, "moved-photo-"));
+  try {
+    const path = join(folder, "unknown");
+    writeFileSync(path, PNG);
+    truncateSync(path, PICTURE_BYTES_MAX + 1);
+    const moved = Object.assign(await openAsBlob(path), { name: "unknown" });
+    rmSync(path);
+    const { draft, joined, read } = draftOf();
+    const why = await joinEach([moved, file("later.png")], draft, read);
+    assert.deepEqual(why, { reason: "size", picture: "unknown", readFailed: true });
+    assert.deepEqual(
+      joined.map((item) => item.name),
+      ["later.png"],
+    );
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
   }
 });
 

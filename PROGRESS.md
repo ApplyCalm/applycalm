@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 258. Photo tests passed. Finish review, then Next 138 (64).
+PR 258 passed.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -260,6 +260,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 258. Cancel queued files. Explain photo limits.
 - 2026-12-17 PR 258. Check dimensions before decoding. Explain both sizes.
 - 2026-12-17 PR 258. Read photo types from bytes. Explain failures.
 - 2026-12-17 PR 258. Recover workers. Keep frames and colours.

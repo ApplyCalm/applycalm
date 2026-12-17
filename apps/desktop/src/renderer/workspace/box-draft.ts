@@ -23,16 +23,62 @@ export const boxes = keptStore(
 
 /** How many reads of files attached to each box are under way. */
 export const reads = keptStore<number>(0, (count) => count === 0);
+export const waiting = keptStore<number>(0, (count) => count === 0);
+
+// Each batch reads one file at a time. Reserve its place before reading even the header,
+// so at most two drafts hold a source of up to 50 MiB each.
+const active = new Set<string>();
+const MAX_ACTIVE = 2;
+const queue = new Set<{ key: string; finish: (start: boolean) => void }>();
+
+function admitNext() {
+  if (active.size >= MAX_ACTIVE) return;
+  for (const entry of queue) {
+    if (active.has(entry.key)) continue;
+    active.add(entry.key);
+    entry.finish(true);
+    return;
+  }
+}
+
+function reserve(key: string) {
+  if (active.size < MAX_ACTIVE && !active.has(key)) {
+    active.add(key);
+    return Promise.resolve(true);
+  }
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const entry = {
+    key,
+    finish: (start: boolean) => {
+      queue.delete(entry);
+      waiting.change(key, (count) => count - 1);
+      resolve(start);
+    },
+  };
+  queue.add(entry);
+  waiting.change(key, (count) => count + 1);
+  return promise;
+}
+
+export function cancelWaiting(key: string) {
+  for (const entry of queue) if (entry.key === key) entry.finish(false);
+}
 
 /**
  * Counts a read of files attached to the box `key` for as long as `step` runs, so the box drawn
  * again after a switch knows of a read begun before it, and its Send waits for the picture.
  */
-export async function whileRead<T>(key: string, step: () => Promise<T>): Promise<T> {
+export async function whileRead<T>(key: string, step: () => Promise<T>): Promise<T | undefined> {
   reads.change(key, (count) => count + 1);
+  const admitted = await reserve(key);
   try {
+    if (!admitted) return undefined;
     return await step();
   } finally {
+    if (admitted) {
+      active.delete(key);
+      admitNext();
+    }
     reads.change(key, (count) => count - 1);
   }
 }

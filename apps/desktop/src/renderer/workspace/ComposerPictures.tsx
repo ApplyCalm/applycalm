@@ -9,7 +9,9 @@ import type { TFunction } from "i18next";
 import { Paperclip, X } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { FOCUS, IconButton } from "@applycalm/ui";
+import { Button, FOCUS, IconButton } from "@applycalm/ui";
+import { cancelWaiting } from "./box-draft.ts";
+import { COMPOSER_FIELD } from "./composer-send.ts";
 import type { Language } from "../../shared/settings.ts";
 import { count, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -124,7 +126,26 @@ function refusedWords(t: TFunction, language: Language, refused: Refused): strin
     textTotal: t("composer.refused.textTotal", { max: count(DOCUMENT_TEXT_MAX, language) }),
     notReady: t("composer.refused.notReady"),
   };
+  if ("readFailed" in refused)
+    return t("composer.refused.header", { limit: words[refused.reason] });
   return words[refused.reason];
+}
+
+export function CancelWaiting({ draftKey }: { readonly draftKey: string }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      size="small"
+      className="self-start"
+      data-part="cancel-waiting"
+      onClick={() => {
+        cancelWaiting(draftKey);
+        document.getElementById(COMPOSER_FIELD)?.focus();
+      }}
+    >
+      {t("composer.cancelWaiting")}
+    </Button>
+  );
 }
 
 export function RefusedNote({ refused }: { readonly refused: Refused | undefined }) {

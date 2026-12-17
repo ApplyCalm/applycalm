@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { heicProfile } from "../../../src/renderer/workspace/heic.ts";
+import { preparePhoto } from "../../../src/renderer/workspace/photo.ts";
 
 const blocks = readFileSync(join(import.meta.dirname, "../../fixtures/blocks.heic"));
 
@@ -11,13 +12,24 @@ void test("the decoder only sees complete metadata with bounded image dimensions
   assert.equal(heicProfile(blocks.subarray(0, 120)), undefined);
   const large = Buffer.from(blocks);
   large.writeUInt32BE(64_000_001, large.indexOf("ispe") + 8);
-  assert.equal(heicProfile(large), undefined);
+  assert.equal(heicProfile(large), "pixels");
   const empty = Buffer.from(blocks);
   empty.writeUInt32BE(0, empty.indexOf("ispe") + 12);
   assert.equal(heicProfile(empty), undefined);
   const broken = Buffer.from(blocks);
   broken.writeUInt32BE(3, broken.indexOf("iprp") - 4);
   assert.equal(heicProfile(broken), undefined);
+});
+
+void test("HEIF reports the same pixel limit as JPEG while a missing dimension is malformed", async () => {
+  const bytes = Buffer.from(blocks);
+  const offset = bytes.indexOf("ispe") + 8;
+  bytes.writeUInt32BE(8001, offset);
+  bytes.writeUInt32BE(8000, offset + 4);
+  const file = { name: "wide.heif" };
+  assert.deepEqual(await preparePhoto(file, bytes), { reason: "pixels", picture: file.name });
+  bytes.writeUInt32BE(0, offset);
+  assert.equal(await preparePhoto(file, bytes), undefined);
 });
 
 void test("AVIF and unrelated containers cannot pass as HEIF", () => {
