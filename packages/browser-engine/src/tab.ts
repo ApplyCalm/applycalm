@@ -17,7 +17,7 @@ import {
   webContents as contents,
 } from "electron";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
-import { registerChildTab } from "./child-tabs.ts";
+import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { frameWatchOf } from "./frames.ts";
@@ -75,6 +75,7 @@ export interface BrowserTab {
   /** Opens `address` in the tab on show, as back, forward and reload act on it. */
   readonly open: (address: URL) => void;
   readonly openSource: (address: URL, application: number) => boolean;
+  readonly closeOtherSources: (application: number | undefined) => void;
   readonly back: () => void;
   readonly forward: () => void;
   readonly reload: () => void;
@@ -315,6 +316,7 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
  * more before the page says it is gone (probed on Electron 45.4.1), whatever Electron's types say.
  */
 const pageOf = (view: WebContentsView): WebContents | undefined => view.webContents;
+const pagesOf = (tabs: Tabs) => tabs.views.flatMap((view) => pageOf(view) ?? []);
 
 function report(tabs: Tabs): void {
   // A view that lost its page is no tab any more. It is dropped, and the drop reports the rest.
@@ -383,11 +385,11 @@ function adopt(
   tabs.window.contentView.addChildView(view);
   tabs.views.push(view);
   const page = view.webContents;
-  if (typeof opener === "number") tabOwners.bindChild(page.id, opener);
+  if (typeof opener === "number") tabOwners.bindSource(page.id, opener);
   else tabOwners.inheritChild(opener.id, page.id);
   const first = tabs.views[0]?.webContents;
   const unregisterChild =
-    first === undefined || typeof opener === "number" ? undefined : registerChildTab(first, page);
+    first && tabOwners.sourceOf(page.id) === undefined ? registerChildTab(first, page) : undefined;
   // A tab a page opens looks as the tab that opened it does.
   const parent = typeof opener === "number" ? first : opener;
   if (parent && lookOf(parent) !== "system") void setLook(page, lookOf(parent));
@@ -420,8 +422,7 @@ function lookCalls(tabs: Tabs): Pick<BrowserTab, "look" | "lookAll" | "picture">
     },
     lookAll: async (look) => {
       // A closing tab's view has no page to tell, and the report drops it.
-      const pages = tabs.views.flatMap((view) => pageOf(view) ?? []);
-      const told = pages.map((one) => setLook(one, look));
+      const told = pagesOf(tabs).map((one) => setLook(one, look));
       report(tabs);
       await Promise.all(told);
     },
@@ -522,6 +523,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       child.loadURL(address.href).catch(() => report(tabs));
       return true;
     },
+    closeOtherSources: (application) => closeOtherSources(pagesOf(tabs), application),
     back: onShown((shown) => shown.navigationHistory.goBack()),
     forward: onShown((shown) => shown.navigationHistory.goForward()),
     reload: onShown((shown) => shown.reload()),

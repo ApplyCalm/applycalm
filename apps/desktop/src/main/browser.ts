@@ -49,7 +49,20 @@ function serveNavigation(
           event.kind === "step" && event.step === "foundJob" && event.links?.includes(link),
       ),
     );
-    return found && made().openSource(address, Number(application));
+    // The person may have left this application or quit while the search history loaded.
+    if (!found || window.isDestroyed()) return false;
+    if (new URL(window.webContents.getURL()).hash !== `#workspace/${application}`) return false;
+    return made().openSource(address, Number(application));
+  });
+}
+
+function followApplication(window: BrowserWindow, tab: BrowserTab) {
+  window.webContents.on("did-navigate-in-page", (_event, url, mainFrame) => {
+    if (!mainFrame) return;
+    const { hash } = new URL(url);
+    if (hash === "#settings" || hash.startsWith("#settings/")) return;
+    const id = /^#workspace\/(\d{1,9})$/.exec(hash)?.[1];
+    tab.closeOtherSources(id === undefined ? undefined : Number(id));
   });
 }
 
@@ -102,6 +115,7 @@ export function serveBrowser(
   const made = () => {
     if (tab !== undefined) return tab;
     const opened = openTab(window, { onState: send, ...options });
+    followApplication(window, opened);
     opened.place(placed());
     // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default. The
     // tabs report nothing for it: no page has opened, and the pane says so until one does.

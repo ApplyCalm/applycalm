@@ -320,7 +320,10 @@ export function LiveBrowserPane({
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
   const onAnswer = useCallback(() => setTrouble(false), []);
-  const state = useTabState(onTrouble);
+  const tabs = useTabState(onTrouble);
+  // A result opened after launch can leave the first tab waiting for its first page.
+  const state =
+    tabs?.address === "" && !tabs.loading && tabs.failed === undefined ? undefined : tabs;
   const open = state !== undefined;
   const tab = `${state?.shown ?? 0} ${state?.address ?? ""}`;
   const more = useMore(hasPlace(state, trouble), tab, onTrouble);
@@ -330,7 +333,7 @@ export function LiveBrowserPane({
       aria-label={t("browser.label")}
       className="flex min-w-0 flex-1 flex-col"
     >
-      <LiveTabs state={state} onTrouble={onTrouble} />
+      <LiveTabs state={tabs} onTrouble={onTrouble} />
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
         <IconButton
           icon={ArrowLeft}

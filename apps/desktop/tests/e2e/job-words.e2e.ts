@@ -32,6 +32,43 @@ import {
 } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
+void test("closing the first result after restarting returns to No page open", LIMIT, async () => {
+  const app = await appWith("source-restart", "en", [FOUND, READS]);
+  const say = messagesOf("en");
+  let application: string;
+  try {
+    await send(app.page, say, WORDS.en);
+    await siteCard(app.page, say, FORM);
+    application = shownId(app.page);
+  } finally {
+    await app.close();
+  }
+  const again = await startApp(app.userData, { language: "en", appearance: "light" });
+  try {
+    const { page } = again;
+    await page.evaluate((id) => {
+      location.hash = `#workspace/${id}`;
+    }, application);
+    await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
+    const empty = page.getByText(say("browser.noPage"), { exact: true });
+    await shown(empty);
+    const ask = { application, link: LINK };
+    assert.equal(await page.evaluate((input) => window.applycalm.openSearchLink(input), ask), true);
+    const tabs = page.getByRole("list", { name: say("browser.tabs") });
+    await shown(tabs.getByText("Careers at Orchard Lane"), { timeout: STEP_MS });
+    const close = { name: say("browser.closeTab") };
+    const items = tabs.getByRole("listitem");
+    assert.ok(await items.first().getByRole("button", close).isDisabled());
+    await items.nth(1).getByRole("button", close).click();
+    await shown(tabs.getByRole("listitem").nth(1), { state: "hidden" });
+    assert.equal(await empty.count(), 1);
+    assert.ok(await page.getByRole("button", { name: say("browser.reload") }).isDisabled());
+    await page.screenshot({ path: join(shots, "source-restart.png") });
+  } finally {
+    await again.close();
+  }
+});
+
 const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {

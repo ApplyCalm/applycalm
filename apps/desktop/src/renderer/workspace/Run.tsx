@@ -68,7 +68,9 @@ function useCut(open: boolean, text: string | undefined) {
   // The focused step can grow past the bottom of the feed when the person opens it.
   useLayoutEffect(() => {
     const button = detail.current?.parentElement;
-    if (open && button && button === document.activeElement) feed?.current?.revealStep(button);
+    // The links belong to the step, outside its toggle.
+    if (open && button && button === document.activeElement)
+      feed?.current?.revealStep(button.parentElement ?? button);
   }, [open, feed]);
   // The first named field can arrive after the step, when there was no detail to observe.
   useLayoutEffect(() => {
