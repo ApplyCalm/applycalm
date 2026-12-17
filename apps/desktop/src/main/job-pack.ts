@@ -10,6 +10,7 @@ import { emailTurn, packTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startEmailTools, startPackTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
+import { jobCopies } from "./one-at-a-time.ts";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -105,11 +106,13 @@ export async function openEmailDraft(
   openExternal: (url: string) => Promise<void>,
   copyText?: (text: string) => void | Promise<void>,
 ): Promise<OpenEmailResult> {
-  const draft = await workspace(latestEmailDraft(id));
-  if (draft === undefined) throw new Error(`Application ${id} has no saved email draft.`);
-  const { url, bodyOmitted } = mailtoUrl(draft);
-  const bodyCopied = bodyOmitted && copyText !== undefined;
-  if (bodyCopied) await copyText(draft.body);
-  await openExternal(url);
-  return { bodyCopied };
+  return jobCopies.inTurn(async () => {
+    const draft = await workspace(latestEmailDraft(id));
+    if (draft === undefined) throw new Error(`Application ${id} has no saved email draft.`);
+    const { url, bodyOmitted } = mailtoUrl(draft);
+    const bodyCopied = bodyOmitted && copyText !== undefined;
+    if (bodyCopied) await copyText(draft.body);
+    await openExternal(url);
+    return { bodyCopied };
+  });
 }

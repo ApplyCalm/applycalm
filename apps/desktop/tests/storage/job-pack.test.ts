@@ -3,12 +3,14 @@
 // that the pack turn reads the saved answers once its run is at work.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Layer, ManagedRuntime } from "effect";
 import { TestClock } from "effect/testing";
 import { addApplication, recordJob } from "@applycalm/core/applications";
+import { keepPictures } from "@applycalm/core/attachments";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { keepMessage } from "@applycalm/core/messages";
@@ -25,6 +27,8 @@ import { storageLayer } from "@applycalm/core/storage";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { refusalOf } from "@applycalm/harness-bridge/tools/person-reader";
 import type { NextTurns } from "../../src/main/job-next.ts";
+import { jobDocument } from "../../src/main/job-document.ts";
+import { testFolder } from "./folder.ts";
 import { openEmailDraft, packTurnScope } from "../../src/main/job-pack.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 
@@ -86,6 +90,58 @@ async function setupApp(
   await workspace(endRun(first, "ended"));
   return application;
 }
+
+void test("a new email handoff waits for an earlier document copy from another job", async () => {
+  const folder = testFolder("mail-copy");
+  const workspace = openWorkspace(folder);
+  const application = await setupApp(folder, workspace, BY_EMAIL);
+  const emailRun = await workspace(startRun(application, "codex"));
+  const body = "Example application. ".repeat(120);
+  await workspace(
+    keepEmailDraft(folder, emailRun, {
+      to: "careers@cedarloom.example",
+      subject: "Application",
+      body,
+    }),
+  );
+  const other = testFolder("earlier-document");
+  const read = openWorkspace(other);
+  const id = await setupApp(other, read, ON_BOARD);
+  const text = "Sample document";
+  await read(keepPictures(other, id, "Read.", [{ name: "example.pdf", size: 521, text }]));
+  const destination = join(folder, "paste.txt");
+  const write = (value: string) => writeFile(destination, value);
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let pending = true;
+  const first = jobDocument(
+    read,
+    other,
+    { application: String(id), document: 1, copy: text },
+    async (value) => {
+      started.resolve();
+      await release.promise;
+      await write(value);
+      pending = false;
+    },
+  );
+  await Promise.race([started.promise, first.then(() => assert.fail("Missing document copy"))]);
+  const email = openEmailDraft(
+    (query) => {
+      assert.equal(pending, false, "The document could overwrite the email");
+      return workspace(query);
+    },
+    application,
+    async (url) => {
+      assert.equal(new URL(url).searchParams.has("body"), false);
+      assert.equal(await readFile(destination, "utf8"), body);
+    },
+    write,
+  );
+  release.resolve();
+  assert.deepEqual(await Promise.all([first, email]), [text, { bodyCopied: true }]);
+  assert.equal(await readFile(destination, "utf8"), body);
+});
 
 void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missing drafts", async () => {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));

@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 263. Check CodeQL on GitHub.
+PR 263. Copy order verified. Check GitHub.
 
 See `docs/log/` for `main`.
 
@@ -264,8 +264,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-17 PR 263. Verify the open file before reading it.
-- 2026-12-17 PR 263. Check saved files, order copies and keep Find and scroll position.
+- 2026-12-17 PR 263. Order email and document copies together.
+- 2026-12-17 PR 263. Verify open files, order copies and keep Find and scroll position.
 - 2026-12-17 Next 138. Preview and copy a sent document’s extracted text.
 - 2026-12-17 Next 147. Read PDFs and DOCX in order off the main thread. Recover missing PDF ends. Cap expanded DOCX at 10 MiB and text at 20,000 characters per job. Keep fit in reach. Later moves or jobs override a CV choice.
 - 2026-12-16 Next 219. Hide retries during site confirmation or a turn.
