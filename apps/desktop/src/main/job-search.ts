@@ -99,8 +99,15 @@ export function searchScope(
 }
 
 /** How a search turn's run ends: as `ended` says, or, for one that ended well, by what it named. */
-export async function searchEnd(scope: SearchScope, run: number, ended: TurnEnd): Promise<TurnEnd> {
+export async function searchEnd(
+  scope: SearchScope,
+  run: number,
+  ended: TurnEnd,
+  openCode = false,
+): Promise<TurnEnd> {
   if (ended.state !== "ended" || ended.note !== undefined) return ended;
   const note = await scope.search.settle(run);
+  if (openCode && note?.kind === "ended" && note.reason === "noResults")
+    return { state: "failed", note: { kind: "ended", reason: "openCodeSearch" } };
   return note === undefined ? ended : { state: "failed", note };
 }

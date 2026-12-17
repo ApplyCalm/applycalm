@@ -152,3 +152,14 @@ void test("a provider confirmed for an account removed since its turn asked is k
   assert.equal(existsSync(asking.providerFile), false);
   assert.equal(existsSync(ownFile), false);
 });
+
+void test("OpenCode runs locked with its selected model unless this application picked Codex", () => {
+  const openCode = { source: "direct", model: "openai/sample" } as const;
+  const current = { ...SETTINGS, openCode, ownSetup: true };
+  const agent = runAgent(data, current, undefined);
+  assert.deepEqual(setupOf(agent), { openCode });
+  assert.equal(agentUsed(agent).model, "openai/sample");
+  assert.equal(agent.home, undefined);
+  assert.equal(agent.account, null);
+  assert.deepEqual(runAgent(data, current, OWN), runAgent(data, SETTINGS, OWN));
+});

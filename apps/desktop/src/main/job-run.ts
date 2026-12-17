@@ -241,7 +241,7 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
   await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
   // Read once: a pick made while the turn works waits for the next turn, as in T3 Code.
   const agent = options.agentOf(await workspace(agentChoiceOf(scope.application)));
-  const run = await workspace(startRun(scope.application, "codex"));
+  const run = await workspace(startRun(scope.application, agent.openCode ? "opencode" : "codex"));
   changed(scope.application);
   const made: Made = {};
   const turnOver = new AbortController();
@@ -251,13 +251,14 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
     // A locked turn runs so for everyone, so it never carries the mark (owner, 2026-12-08, and
     // Questions 72 and 104).
     const onSite = await workspace(onEmployerSite(scope.application));
-    const useOwnSetup = !runsLocked(scope, onSite) && options.ownSetup?.() === true;
+    const useOwnSetup =
+      !agent.openCode && !runsLocked(scope, onSite) && options.ownSetup?.() === true;
     if (useOwnSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
     const work = await turnWork(runs, turnRun, made);
-    const confirmed = await providerStore(agent.providerFile).read();
+    const confirmed = agent.openCode ? undefined : await providerStore(agent.providerFile).read();
     const harness = options.harness(confirmed, useOwnSetup, setupOf(agent));
     const fiber = Effect.runFork(work(harness));
     const { tools, owner, helpers } = made;
@@ -294,7 +295,9 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     const ended = await ending(
       async () => {
         const end = turnEnd(exit, runs.stoppedBy.get(fiber));
-        return "search" in scope ? searchEnd(scope, run, end) : end;
+        return "search" in scope
+          ? searchEnd(scope, run, end, begun.agent.openCode !== undefined)
+          : end;
       },
       () => workspace(endRun(run, "failed")),
     );

@@ -1,0 +1,122 @@
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { HarnessTurn, SearchTurn } from "../harness.ts";
+
+export interface OpenCodeLaunch {
+  readonly program: string;
+  readonly home: string;
+  readonly path: string;
+  readonly configDir: string;
+  readonly dataHome?: string;
+}
+
+export function windowsPolicy(list: string) {
+  return list
+    .split(/\r?\n/u)
+    .some(
+      (line) => line.trim().toLowerCase() === "hkey_local_machine\\software\\policies\\opencode",
+    );
+}
+
+const deny = { action: "*", resource: "*", effect: "deny" };
+const disabled = { disabled: true };
+
+function profile(prompt: string, action: string) {
+  return {
+    update: "disable",
+    default_agent: "applycalm",
+    permissions: [deny],
+    agents: {
+      applycalm: {
+        mode: "primary",
+        system: prompt,
+        permissions: [deny, { action, resource: "*", effect: "allow" }],
+      },
+      // A title otherwise sends the first user message to a second model.
+      title: disabled,
+      summary: disabled,
+      build: disabled,
+      plan: disabled,
+      general: disabled,
+      explore: disabled,
+    },
+  };
+}
+
+export function lockedConfig(prompt: string, server: HarnessTurn["server"], model: string) {
+  return {
+    ...profile(prompt, "applycalm_ac_*"),
+    model,
+    websearch: false,
+    mcp: {
+      servers: {
+        applycalm: {
+          type: "remote",
+          url: server.url,
+          protocol: "legacy",
+          codemode: false,
+          oauth: false,
+          headers: { Authorization: "{env:APPLYCALM_MCP_AUTH}" },
+          timeout: { execution: server.toolTimeoutSec * 1000 },
+        },
+      },
+    },
+  };
+}
+
+export function openCodeEnvironment(launch: OpenCodeLaunch) {
+  return {
+    ...(launch.dataHome ? { XDG_DATA_HOME: launch.dataHome } : {}),
+    PATH: launch.path,
+    HOME: launch.home,
+    USERPROFILE: launch.home,
+    LANG: "en_US.UTF-8",
+    OPENCODE_CONFIG_DIR: launch.configDir,
+    OPENCODE_DISABLE_PROJECT_CONFIG: "1",
+    OPENCODE_DISABLE_CLAUDE_CODE: "1",
+    OPENCODE_DISABLE_AUTOUPDATE: "1",
+  };
+}
+
+async function searchPlugin(configDir: string) {
+  const folder = join(configDir, "plugins", "applycalm-search");
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  const source = new URL(
+    import.meta.url.endsWith(".ts") ? "./search-plugin.ts" : "./search-plugin.js",
+    import.meta.url,
+  );
+  await copyFile(source, join(folder, "index.ts"));
+  return join(folder, "active");
+}
+
+export async function openCodeCommand(
+  launch: OpenCodeLaunch,
+  turn: HarnessTurn | SearchTurn,
+  model: string,
+) {
+  await mkdir(launch.configDir, { mode: 0o700, recursive: true });
+  const config =
+    "server" in turn
+      ? lockedConfig(turn.prompt, turn.server, model)
+      : { ...profile(turn.prompt, "websearch"), model, websearch: { provider: "tinyfish" } };
+  // OpenCode expands file and environment references before parsing JSON.
+  const json = JSON.stringify(config)
+    .replaceAll("{file:", "\\u007bfile:")
+    .replaceAll("{env:", "\\u007benv:")
+    .replace(
+      '"Authorization":"\\u007benv:APPLYCALM_MCP_AUTH}"',
+      '"Authorization":"{env:APPLYCALM_MCP_AUTH}"',
+    );
+  await writeFile(join(launch.configDir, "opencode.json"), json, { flag: "wx", mode: 0o600 });
+  const auth =
+    "server" in turn
+      ? { APPLYCALM_MCP_AUTH: turn.server.authorization }
+      : { APPLYCALM_SEARCH_INSTRUCTIONS: turn.prompt };
+  return {
+    ...("server" in turn ? {} : { searchReady: await searchPlugin(launch.configDir) }),
+    program: launch.program,
+    args: ["acp"],
+    cwd: turn.cwd,
+    env: { ...openCodeEnvironment(launch), ...auth },
+  };
+}

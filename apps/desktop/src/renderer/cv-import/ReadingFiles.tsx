@@ -134,6 +134,7 @@ function FileRow({ file, ready, remove }: FileRowProps) {
 }
 
 interface ReadingFilesProps {
+  readonly openCodeModel?: string | undefined;
   readonly files: readonly ImportFile[];
   /** The files are read and the agent waits for Find entries. */
   readonly ready?: boolean;
@@ -141,7 +142,7 @@ interface ReadingFilesProps {
 }
 
 /** The files the person chose, each with how far ApplyCalm and the agent have come with it. */
-export function ReadingFiles({ files, ready = false, actions }: ReadingFilesProps) {
+export function ReadingFiles({ files, ready = false, actions, openCodeModel }: ReadingFilesProps) {
   const { t } = useTranslation();
   return (
     <section className="flex flex-col gap-3">
@@ -158,7 +159,11 @@ export function ReadingFiles({ files, ready = false, actions }: ReadingFilesProp
       </ul>
       {ready ? (
         <div className="flex items-start gap-3">
-          <p className="flex-1 text-small text-ink-muted">{t("import.readyNote")}</p>
+          <p className="min-w-0 flex-1 text-small wrap-anywhere text-ink-muted">
+            {openCodeModel
+              ? t("import.openCodeNote", { model: openCodeModel })
+              : t("import.readyNote")}
+          </p>
           <Button kind="quiet" icon={FilePlus} onClick={actions?.choose}>
             {t("import.addFiles")}
           </Button>

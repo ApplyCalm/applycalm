@@ -114,7 +114,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
       runs: options.runs,
       // A helper sends the application's text through the account its turn runs with.
       harness: (confirmed) => options.harness(confirmed, false, setupOf(scope.agent)),
-      providers: providerStore(scope.agent.providerFile),
+      providers: scope.agent.openCode ? undefined : providerStore(scope.agent.providerFile),
       application,
       parentRun: run,
       ended: scope.ended,

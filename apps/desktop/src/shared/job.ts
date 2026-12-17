@@ -81,6 +81,7 @@ export type CvChoice = typeof CvChoiceSchema.Type;
  * the person's own, and its model, effort and speed, each null for Codex's own.
  */
 export const AgentSchema = Schema.Struct({
+  openCode: Schema.optionalKey(Schema.Literal(true)),
   account: Schema.NullOr(CodexAccountIdSchema),
   model: Schema.NullOr(SafeSingleLine(200)),
   effort: Schema.NullOr(SafeSingleLine(40)),
@@ -168,6 +169,7 @@ export const FeedEventSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("ownSetup"), ...at }),
   Schema.Struct({
     kind: Schema.Literal("agentUsed"),
+    openCode: Schema.optionalKey(Schema.Literal(true)),
     account: Schema.NullOr(Schema.String),
     accountName: Schema.NullOr(Schema.String),
     model: Schema.NullOr(Schema.String),
@@ -252,6 +254,8 @@ export const FeedEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("ended"),
     reason: Schema.Literals([
+      "openCodeSearch",
+      "openCodeFailed",
       "codexMissing",
       "codexVersion",
       "signedOut",

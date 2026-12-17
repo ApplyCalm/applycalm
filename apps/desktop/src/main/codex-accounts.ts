@@ -220,7 +220,7 @@ export function renameAccount(settings: Settings, id: string, name: string): Set
 
 /** The settings with runs on `id`, or on the person's own Codex when `id` is null. */
 export function chooseAccount(settings: Settings, id: string | null): Settings {
-  const { codexAccount: _left, ...rest } = settings;
+  const { codexAccount: _left, openCode: _previous, ...rest } = settings;
   if (id === null) return rest;
   accountIn(settings, id);
   return { ...rest, codexAccount: id };
@@ -234,7 +234,8 @@ export async function deleteAccountFolder(data: string, id: string): Promise<voi
 /** The settings without `id`. Runs that used it go back to the person's own Codex. */
 export function withoutAccount(settings: Settings, id: string): Settings {
   accountIn(settings, id);
-  const kept = settings.codexAccount === id ? chooseAccount(settings, null) : settings;
+  const { codexAccount: _previous, ...rest } = settings;
+  const kept = settings.codexAccount === id ? rest : settings;
   return { ...kept, codexAccounts: accountsOf(kept).filter((account) => account.id !== id) };
 }
 

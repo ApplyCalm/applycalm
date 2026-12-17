@@ -44,6 +44,8 @@ import type {
   CodexAccountRef,
   CodexAccountRename,
   LoadedSettings,
+  ModelSource,
+  OpenCodeModels,
   Settings,
   SettingsChange,
 } from "./settings.ts";
@@ -66,6 +68,7 @@ export const CHANNELS = {
   getCodexStatus: "settings:codex-status",
   getCodexOverview: "settings:codex-overview",
   chooseCodexBinary: "settings:choose-codex-binary",
+  getOpenCodeModels: "settings:opencode-models",
   getProviders: "settings:providers",
   installProvider: "settings:provider-install",
   cancelProviderInstall: "settings:provider-install-cancel",
@@ -313,6 +316,7 @@ export interface ApplyCalmBridge {
   /** Opens a file picker to select a custom Codex executable path. */
   readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
   /** Every provider Settings lists: where its tool was found, its version and its desktop app. */
+  readonly getOpenCodeModels: (source: ModelSource) => Promise<OpenCodeModels>;
   readonly getProviders: () => Promise<ProvidersOverview>;
   /** Runs the vendor's own install script for provider `id`, then finds its tool again. */
   readonly installProvider: (id: ProviderId) => Promise<ProviderInstallResult>;

@@ -7,7 +7,12 @@ import {
   type ProviderOverview,
   type ProvidersOverview,
 } from "../../../shared/providers.ts";
-import type { CodexAccount, CodexAccountAdd, Language } from "../../../shared/settings.ts";
+import type {
+  OpenCodeChoice,
+  CodexAccount,
+  CodexAccountAdd,
+  Language,
+} from "../../../shared/settings.ts";
 import { elapsedShort } from "../../format.ts";
 import { useLanguage } from "../../i18n.ts";
 import { type AddStage, type AddStep, addStep, CLOSED, opened, shut } from "./add-account-step.ts";
@@ -71,6 +76,8 @@ export interface ProvidersSectionProps {
   /** The Codex in the person's own home. */
   readonly codex: CodexView;
   readonly accounts: AccountsView;
+  readonly openCode?: OpenCodeChoice | undefined;
+  readonly onOpenCode?: (choice: OpenCodeChoice) => void;
   readonly savedPath: string;
   readonly savedModel: string;
   readonly savedEffort: string;
@@ -186,9 +193,11 @@ function codexPageProps(
     notice: props.notices[key],
     place: {
       account,
-      anyAccount: accounts.list.length > 0,
-      inUse: (inUse?.id ?? null) === ref,
-      inUseName: inUse?.name ?? t("settings.providers.ownCodex"),
+      anyAccount: accounts.list.length > 0 || props.openCode !== undefined,
+      inUse: !props.openCode && (inUse?.id ?? null) === ref,
+      inUseName: props.openCode
+        ? t("settings.providers.names.opencode")
+        : (inUse?.name ?? t("settings.providers.ownCodex")),
     },
     actions: {
       ...actions,
@@ -285,6 +294,8 @@ export function ProvidersSection(props: ProvidersSectionProps) {
           <CodexDetail {...codexPageProps(props, account, t, onStartAdd)} headingRef={headingRef} />
         ) : (
           <ProviderDetail
+            openCode={props.openCode}
+            onOpenCode={props.onOpenCode}
             provider={overviewOf(read, props.selected)}
             phase={phaseOf(read)}
             installing={props.installing.has(props.selected)}

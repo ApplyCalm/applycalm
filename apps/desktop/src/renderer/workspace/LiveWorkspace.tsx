@@ -13,6 +13,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { readCodex } from "../settings/providers/use-codex-accounts.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
+import { AgentName } from "./AgentName.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
 import { PicturePreview } from "./ComposerPictures.tsx";
@@ -159,6 +160,16 @@ function LiveAgentPicker({
   readonly view: JobView;
   readonly state: SettingsState;
 }) {
+  const { t } = useTranslation();
+  if (view.agent.openCode)
+    return (
+      <a
+        href="#settings/opencode"
+        className="inline-flex min-w-0 max-w-full items-center gap-2 text-small text-ink-muted hover:text-ink"
+      >
+        <AgentName picker agent={{ ...view.agent, name: t("settings.providers.names.opencode") }} />
+      </a>
+    );
   return (
     <AgentPicker
       agent={view.agent}

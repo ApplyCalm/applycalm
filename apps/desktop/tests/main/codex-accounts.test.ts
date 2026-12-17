@@ -316,3 +316,12 @@ void test("an account's home wins over a CODEX_HOME the shell set, and the perso
   });
   assert.deepEqual(envFor(env, undefined), env);
 });
+
+void test("only an explicit Codex choice switches away from OpenCode", async () => {
+  const { settings, id } = await added(freshData(), BASE, "Work");
+  const openCode = { source: "direct", model: "openai/sample" } as const;
+  const selected = { ...settings, codexAccount: id, openCode };
+  assert.equal(chooseAccount(selected, null).openCode, undefined);
+  assert.equal(chooseAccount(selected, id).openCode, undefined);
+  assert.deepEqual(withoutAccount(selected, id).openCode, openCode);
+});

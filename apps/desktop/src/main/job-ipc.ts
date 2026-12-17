@@ -111,7 +111,7 @@ const storedJob = (id: number) =>
 async function jobView(services: JobServices, id: number): Promise<JobView> {
   const { runs, workspace, files, held } = services;
   const stored = await workspace(storedJob(id));
-  const { account, model, effort, serviceTier } = services.agentOf(stored.picked);
+  const { account, model, effort, serviceTier, openCode } = services.agentOf(stored.picked);
   return {
     application: listedOf(stored.application),
     runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events }) => ({
@@ -136,7 +136,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     takesPictures: stored.takesPictures,
     formPictures: await keptFormPictures(files.folder, id),
     heldOpen: held.open(id),
-    agent: { account, model, effort, serviceTier },
+    agent: { account, model, effort, serviceTier, ...(openCode ? { openCode: true } : {}) },
   };
 }
 
@@ -163,12 +163,9 @@ async function pickAgent(services: JobServices, { application, ...change }: Agen
       throw new Error(`Codex account ${account} is not in the settings.`);
   const shown = (stored: AgentChoice | undefined): AgentChoice => {
     const agent = services.agentOf(stored);
-    return {
-      account: agent.account,
-      model: agent.model,
-      effort: agent.effort,
-      serviceTier: agent.serviceTier,
-    };
+    if (agent.openCode) throw new Error("Select Codex before changing its account or model.");
+    const { account: selected, model, effort, serviceTier } = agent;
+    return { account: selected, model, effort, serviceTier };
   };
   await services.workspace(changeAgent(Number(application), change, shown));
   services.changed(Number(application));

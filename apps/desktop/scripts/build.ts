@@ -53,6 +53,13 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
       external: ["electron"],
       define: { APPLYCALM_TEST_BUILD: String(forTests), APPLYCALM_DEV_BUILD: String(devBuild) },
     }),
+    Bun.build({
+      entrypoints: [join(desktop, "../../packages/harness-bridge/src/opencode/search-plugin.ts")],
+      outdir,
+      naming: "search-plugin.js",
+      target: "node",
+      format: "esm",
+    }),
     // The worker that reads each question off the main thread (person-reader.ts), beside main.js.
     Bun.build({
       entrypoints: [PERSON_READ],

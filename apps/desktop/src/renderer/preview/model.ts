@@ -48,6 +48,7 @@ export type Step =
  * own, and the model, effort and speed asked for, each null for Codex's own.
  */
 export interface AgentWords {
+  readonly openCode?: true;
   readonly name: string | null;
   readonly model: string | null;
   readonly effort: string | null;
@@ -249,6 +250,8 @@ export type FeedItem =
  * words ended with no page a result listed. "noResults": its searches listed no page at all.
  */
 export type RunEnd =
+  | "openCodeSearch"
+  | "openCodeFailed"
   | "codexMissing"
   | "codexVersion"
   | "signedOut"

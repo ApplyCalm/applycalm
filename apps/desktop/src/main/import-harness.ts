@@ -1,5 +1,4 @@
-// The harness a CV import runs: the person's own Codex (ARCHITECTURE §3.4), or in a test build the
-// fake harness the end-to-end tests name, so a test never starts a real model (ENGINEERING §2.2).
+// Only the test build can replace the selected harness with a script (ENGINEERING §2.2).
 import { existsSync } from "node:fs";
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -13,8 +12,11 @@ import {
   fakeHarness,
   type FakeReply,
 } from "@applycalm/harness-bridge/fake-harness";
+import { openCodeHarness } from "@applycalm/harness-bridge/opencode/harness";
+import type { Installation } from "@applycalm/harness-bridge/opencode/probe";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Effect, Schema } from "effect";
+import type { OpenCodeChoice } from "../shared/settings.ts";
 import { CodexHomeChanged, envFor } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 
@@ -181,13 +183,14 @@ export function chosenSetup(choice: CodexChoice) {
 }
 
 /** The account and traits an application picked, which a run uses in place of Settings'. */
-export type PickedCodex = Omit<CodexChoice, "program">;
+export type PickedCodex = Omit<CodexChoice, "program"> & { readonly openCode?: OpenCodeChoice };
 
 export interface HarnessCallbacks {
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
   /** Aborts as the app quits, which ends a stop the fake holds. */
   readonly quitting?: AbortSignal | undefined;
+  readonly openCode?: () => Installation | undefined;
   /** Reads Settings' Codex choice for each run. */
   readonly codex?: (() => CodexChoice) | undefined;
   /** Whether Codex may start in an account's home now, asked before each turn (§3.4). */
@@ -236,9 +239,8 @@ function codexOf(
 
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
- * `told` and each call's reply to `heard`, otherwise the Codex Settings finds, and none when it
- * finds none, with the home and traits `picked` names when given, and none in a home that no
- * longer holds. `ownSetup` defaults to false so callers such as CV import always stay locked down.
+ * `told` and each call's reply to `heard`, otherwise the selected OpenCode or Codex installation. A missing
+ * program or a changed account home stops the run. `ownSetup` defaults to false so callers such as CV import always stay locked down.
  */
 export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
@@ -273,6 +275,8 @@ export function importHarness(
     );
   };
   return (confirmed, ownSetup = false, picked) => {
+    if (picked?.openCode)
+      return turns ? nextFake(turns) : openCodeHarness(callbacks.openCode?.(), picked.openCode);
     const settings = callbacks.codex?.();
     // An application's pick names its own home, undefined for the person's own, and its traits.
     const choice =
