@@ -32,13 +32,15 @@ import { type RunActions, RunActionsContext } from "./run-actions.ts";
  * Application `id` and its runs, read again each time the main process says its feed changed. As it
  * opens, the main process asks whether its posting is still open (ARCHITECTURE §6.3).
  */
-function useJob(id: string): JobView | undefined {
-  const [view, setView] = useState<JobView>();
+function useJob(id: string, openCodeModel: string | undefined): JobView | undefined {
+  const [current, setCurrent] = useState<{ view: JobView; model: string | undefined }>();
   useEffect(() => {
-    const reads = latestReads(setView);
+    void window.applycalm.checkPosting(id);
+  }, [id]);
+  useEffect(() => {
+    const reads = latestReads<JobView>((view) => setCurrent({ view, model: openCodeModel }));
     const read = () => reads.read(() => window.applycalm.getJob(id));
     void read();
-    void window.applycalm.checkPosting(id);
     const stop = window.applycalm.onJobChanged((changed) => {
       if (changed === id) void read();
     });
@@ -46,8 +48,8 @@ function useJob(id: string): JobView | undefined {
       reads.stop();
       stop();
     };
-  }, [id]);
-  return view;
+  }, [id, openCodeModel]);
+  return current?.model === openCodeModel ? current?.view : undefined;
 }
 
 // While a turn works, its line counts the seconds, as the approved run shows them.
@@ -226,7 +228,7 @@ function useLiveApplication(view: JobView | undefined) {
 
 /** The Workspace of an application a job link started: its run's feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const view = useJob(id);
+  const view = useJob(id, state.settings.openCode?.model);
   const application = useLiveApplication(view);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();

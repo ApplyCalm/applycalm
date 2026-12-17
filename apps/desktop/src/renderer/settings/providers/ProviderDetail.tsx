@@ -253,8 +253,12 @@ export function ProviderDetail(props: ProviderDetailProps) {
           part="status"
         />
         <LocationRow provider={provider} />
-        {provider.id === "opencode" && provider.state === "found" ? (
-          <OpenCodeRows openCode={props.openCode} onOpenCode={props.onOpenCode} />
+        {provider.id === "opencode" ? (
+          <OpenCodeRows
+            available={provider.state === "found"}
+            openCode={props.openCode}
+            onOpenCode={props.onOpenCode}
+          />
         ) : (
           <RunsRow id={provider.id} />
         )}

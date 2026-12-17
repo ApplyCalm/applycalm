@@ -88,6 +88,20 @@ function importRuns() {
   };
 }
 
+async function readEntries(
+  options: ImportFlowOptions,
+  agent: RunAgent,
+  files: readonly ImportFileText[],
+  stop: AbortSignal,
+) {
+  const confirmed = agent.openCode ? undefined : await providerStore(agent.providerFile).read();
+  const harness = options.harness(confirmed, false, setupOf(agent));
+  const outcome = await findEntries(files, harness, options.runs, stop);
+  return outcome.kind === "found"
+    ? { ...outcome, review: await reviewFor(options.workspace, outcome.proposal) }
+    : outcome;
+}
+
 export function importFlow(options: ImportFlowOptions): ImportFlow {
   const { workspace } = options;
   let proposal: ImportProposal | undefined;
@@ -108,16 +122,15 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     return runs.next();
   };
 
-  const look = async (files: readonly ImportFileText[], stop: AbortSignal): Promise<FindResult> => {
+  const look = async (
+    files: readonly ImportFileText[],
+    stop: AbortSignal,
+    file?: string,
+  ): Promise<FindResult> => {
     if (files.length === 0) return { kind: "nothing" };
     const agent = options.agentOf(undefined);
-    const confirmed = agent.openCode ? undefined : await providerStore(agent.providerFile).read();
-    const harness = options.harness(confirmed, false, setupOf(agent));
-    const outcome = await findEntries(files, harness, options.runs, stop);
-    const answer =
-      outcome.kind === "found"
-        ? { ...outcome, review: await reviewFor(workspace, outcome.proposal) }
-        : outcome;
+    if (file && (agent.openCode || agent.providerFile !== file)) return { kind: "cancelled" };
+    const answer = await readEntries(options, agent, files, stop);
     // A Stop pressed as the run ended keeps nothing either (owner, 2026-12-07).
     if (answer.kind === "cancelled" || stop.aborted) return { kind: "cancelled" };
     if (answer.kind === "provider") {
@@ -132,9 +145,10 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   const confirmProvider = (files: readonly ImportFileText[]): Promise<FindResult> => {
     const ask = asked;
     const stop = begin();
+    if (!ask || options.agentOf(undefined).openCode) return Promise.resolve({ kind: "cancelled" });
     // Once the app quits, a run's signal is stopped from the start, and a quit waits for no write.
     const kept = stop.aborted ? Promise.resolve() : confirmAsk(ask, options.settings());
-    return runs.track(kept.then(() => look(files, stop)));
+    return runs.track(kept.then(() => look(files, stop, ask.file)));
   };
 
   const save = async (input: ImportSave): Promise<SaveResult> => {

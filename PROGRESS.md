@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 73 on opencode-provider. OpenCode 2.6.1 passed the synthetic CV and isolated search probes. The installed catalog returned three eligible free models out of 11. The owner chose to show them and hold free runs for OpenCode’s confirmation. English and Arabic desktop tests passed for the model filters, direct sign-in check, switching back to Codex, CV import and search notices. Cancellation denied permission and deleted the session. All seven OpenCode desktop tests passed with the complete catalog. The full checks passed once, then the Codex overview test timed out (Next 164). The wider desktop run passed 92 of 93 tests and reproduced Next 163. The council is reviewing the diff. Finish the checks and open the PR. Main still has 169 of 189 mapped Phase 1 features. Claude Code still needs Anthropic’s reply.
+Next 73 on opencode-provider. OpenCode 2.6.1 passed the synthetic CV and search isolation probes. Three free models are visible. Free runs await confirmation. All 66 desktop tests passed after review fixes. Post the PR and recheck the lockdown. Main has 169 of 189 Phase 1 features. Claude Code awaits Anthropic.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -270,6 +270,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Keep provider confirmations and helpers with the chosen account, preserve replies and model picks, and stop stalled ACP sessions. The owner approved Zod 4.6.7 for the ACP SDK only.
 - 2026-12-17 Add OpenCode over ACP with isolated search, direct API model selection and a read-only free catalog. Keep free runs off pending confirmation of hosted terms.
 
 - 2026-12-17 Ask agents to suggest a fresh thread when the conversation gets long or noisy and carry the work over when the owner agrees.

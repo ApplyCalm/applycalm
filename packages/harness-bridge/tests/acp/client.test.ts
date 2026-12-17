@@ -21,6 +21,22 @@ await test("no prompt on a missing, substituted or unlisted model or a different
   assert.ok(!accepted(chosen, locked, option("model", "sample/paid")));
 });
 
+await test("a listed model can be inside an ACP provider group", () => {
+  const model = option("model", "openai/sample");
+  const grouped = {
+    ...model,
+    options: [
+      { group: "openai", name: "OpenAI", options: [{ value: "openai/sample", name: "Sample" }] },
+    ],
+  };
+  assert.ok(
+    acceptsSelection(
+      { sessionId: "sample", configOptions: [grouped, option("mode", "applycalm")] },
+      "openai/sample",
+    ),
+  );
+});
+
 await test("search addresses come only from completed search calls, never from assistant text", async () => {
   const { searchResults } = await import("../../src/acp/search.ts");
   const receive = searchResults();

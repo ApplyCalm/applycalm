@@ -11,6 +11,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { Schema } from "effect";
+import { SettingsChangeSchema } from "../../src/shared/settings.ts";
 import { readSettings, settingsKeeper, writeSettings } from "../../src/main/settings-store.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-settings-"));
@@ -193,4 +195,11 @@ void test("OpenCode keeps the source and exact model across edits and restarts",
   const saved = await readSettings(file, ["en"]);
   assert.deepEqual(saved.settings.openCode, openCode);
   assert.equal(saved.settings.codexModel, "saved");
+});
+
+void test("Settings cannot activate a held free model or an unreviewed direct provider", () => {
+  const accepts = Schema.is(SettingsChangeSchema);
+  assert.ok(accepts({ openCode: { source: "direct", model: "openai/sample" } }));
+  assert.ok(!accepts({ openCode: { source: "free", model: "opencode/hy4-flash-free" } }));
+  assert.ok(!accepts({ openCode: { source: "direct", model: "unknown/sample" } }));
 });

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { readHandoverBrief, stopChildRuns } from "@applycalm/core/helpers";
+import { helperRunStatus, readHandoverBrief, stopChildRuns } from "@applycalm/core/helpers";
 import { startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { createHelperRunner } from "../../src/main/job-helpers.ts";
@@ -29,19 +29,50 @@ async function withHelperWorkspace(
     app: number;
     parentRun: number;
   }) => Promise<void>,
+  harness = "codex",
 ) {
   const root = mkdtempSync(join(tmpdir(), `${prefix}-`));
   const runsDir = mkdtempSync(join(tmpdir(), `${prefix}-runs-`));
   const workspace = openWorkspace(root);
   try {
     const app = await workspace(addApplication(APP));
-    const parentRun = await workspace(startRun(app, "codex"));
+    const parentRun = await workspace(startRun(app, harness));
     await body({ root, runsDir, workspace, app, parentRun });
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(runsDir, { recursive: true, force: true });
   }
 }
+
+void test("OpenCode helpers stay with the parent harness and record its name", () =>
+  withHelperWorkspace(
+    "applycalm-opencode-helpers",
+    async ({ root, runsDir, workspace, app, parentRun }) => {
+      const runner = createHelperRunner({
+        workspace,
+        folder: root,
+        runs: runsDir,
+        harness: () => fakeHarness([], { says: "Reviewed" }),
+        harnessId: "opencode",
+        providers: undefined,
+        application: app,
+        parentRun,
+        ended: new AbortController().signal,
+      });
+      try {
+        for (const input of [{ task: "Review" }, { task: "Check", harness: "opencode" }]) {
+          const started = await runner.delegate(input);
+          assert.ok(started.ok);
+          const recorded = await workspace(helperRunStatus(parentRun, started.taskId));
+          assert.equal(recorded.harness, "opencode");
+        }
+        assert.equal((await runner.delegate({ task: "Review", harness: "codex" })).ok, false);
+      } finally {
+        await runner.stop();
+      }
+    },
+    "opencode",
+  ));
 
 void test("createHelperRunner runs a read-only helper, refuses unsupported harness/model, and saves brief", () =>
   withHelperWorkspace(
@@ -57,6 +88,7 @@ void test("createHelperRunner runs a read-only helper, refuses unsupported harne
         workspace,
         folder: root,
         runs: runsDir,
+        harnessId: "codex",
         harness: () =>
           fakeHarness(
             [{ name: "ac_profile_get", arguments: {} }],
@@ -106,6 +138,7 @@ void test("non-completed helper turn status is stored as failed without partial 
         workspace,
         folder: root,
         runs: runsDir,
+        harnessId: "codex",
         harness: () => fakeHarness([], { says: "partial output", ended: "failed" }),
         providers: NO_PROVIDERS,
         application: app,
@@ -134,6 +167,7 @@ void test("aborting the parent turn and calling stop drains in-flight helpers cl
         workspace,
         folder: root,
         runs: runsDir,
+        harnessId: "codex",
         harness: () => fakeHarness([], { waits: true }),
         providers: NO_PROVIDERS,
         application: app,

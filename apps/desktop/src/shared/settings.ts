@@ -97,7 +97,14 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
-  openCode: Schema.optionalKey(OpenCodeChoiceSchema),
+  openCode: Schema.optionalKey(
+    OpenCodeChoiceSchema.check(
+      Schema.makeFilter(
+        ({ source, model }) =>
+          source === "direct" && /^(?:openai|anthropic|mistral)\//u.test(model),
+      ),
+    ),
+  ),
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
   browserLook: Schema.optionalKey(LookSchema),

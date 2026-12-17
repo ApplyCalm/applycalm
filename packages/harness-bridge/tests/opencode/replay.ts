@@ -67,6 +67,21 @@ function answer(method: string) {
   return { ...opened, configOptions };
 }
 
+function speak(messageId: string, text: string) {
+  const update = {
+    sessionUpdate: "agent_message_chunk",
+    content: { type: "text", text },
+    messageId,
+  };
+  console.log(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      method: "session/update",
+      params: { sessionId: opened.sessionId, update },
+    }),
+  );
+}
+
 if (process.argv[3] === "auth") {
   log("auth");
   console.log(JSON.stringify(existsSync(join(root, "connected")) ? [direct] : []));
@@ -80,6 +95,7 @@ if (process.argv[3] === "auth") {
     }
     assert.ok(method);
     log(method);
+    if (method === "initialize" && existsSync(join(root, "stall"))) continue;
     if (method === "initialize")
       assert.ok(
         Schema.is(
@@ -94,6 +110,18 @@ if (process.argv[3] === "auth") {
           }),
         )(params),
       );
+    if (method === "session/delete" && existsSync(join(root, "reject-delete"))) {
+      console.log(
+        JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message: "Delete failed" } }),
+      );
+      continue;
+    }
+    if (method === "session/prompt") {
+      speak("space", "  ");
+      speak("a", "First ");
+      speak("a", "reply");
+      speak("b", "Second reply");
+    }
     if (method === "session/prompt" && existsSync(join(root, "wait"))) {
       console.log(
         JSON.stringify({

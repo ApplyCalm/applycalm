@@ -454,8 +454,11 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, (id) => {
     const ask = runs.asked(Number(id));
     return ordered(id, async (current) => {
+      const job = await services.workspace(storedJob(Number(id)));
+      const agent = services.agentOf(job.picked);
+      if (agent.openCode || (ask && agent.providerFile !== ask.file)) return;
       await confirmAsk(ask, services.settings());
-      await again(services, Number(id), current);
+      if (current()) void runs.goOn(Number(id), job.application.sourceUrl, agent.providerFile);
     });
   });
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) => pickAgent(services, pick));

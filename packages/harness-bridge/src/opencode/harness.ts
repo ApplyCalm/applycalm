@@ -22,8 +22,9 @@ export function openCodeHarness(
       yield* checkPolicy;
       const launch = launchFor(setup, turn.cwd, source);
       const { keys, keyless } = yield* connections(launch, turn.cwd);
-      if (!keys.includes(provider) || ("found" in turn && !keyless))
-        return yield* Effect.fail(new AcpFailure({ step: "sign-in" }));
+      if ("found" in turn && !keyless)
+        return yield* Effect.fail(new AcpFailure({ step: "tinyfish" }));
+      if (!keys.includes(provider)) return yield* Effect.fail(new AcpFailure({ step: "sign-in" }));
       const command = yield* Effect.tryPromise({
         try: () => openCodeCommand(launch, turn, model),
         catch: () => new AcpFailure({ step: "config" }),

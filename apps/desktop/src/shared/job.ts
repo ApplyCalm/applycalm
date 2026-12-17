@@ -254,6 +254,7 @@ export const FeedEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("ended"),
     reason: Schema.Literals([
+      "tinyfishKey",
       "openCodeSearch",
       "openCodeFailed",
       "codexMissing",
