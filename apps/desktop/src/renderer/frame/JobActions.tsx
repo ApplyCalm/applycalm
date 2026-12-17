@@ -3,6 +3,7 @@ import { AppWindow, Archive, Bell, Clock, FileText, Pin, PinOff } from "lucide-r
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
+import { isolated } from "../format.ts";
 import { CommandDismissed } from "./covered.ts";
 import { PageAddressContext, type PageAddress } from "./page-address.ts";
 import { useFrameData } from "./frame-data.ts";
@@ -38,14 +39,14 @@ function useArchiveTarget() {
 
 export function useJobActions() {
   const { job, ask } = useArchiveTarget();
-  const [failed, setFailed] = useState(false);
+  const { jobFailure } = useFrameData();
   const address = use(PageAddressContext);
-  const save = async (operation: Promise<unknown>) => {
-    setFailed(false);
+  const save = async (role: string, operation: Promise<unknown>) => {
     try {
       await operation;
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      if (!jobFailure) throw error;
+      jobFailure.setRole(role);
     }
   };
   const dismissed = use(CommandDismissed);
@@ -66,7 +67,7 @@ export function useJobActions() {
       }}
       onConfirm={(event) => {
         close(event);
-        void save(archive(job.id, address));
+        void save(job.role, archive(job.id, address));
       }}
     >
       <p className="break-words font-medium">
@@ -80,17 +81,20 @@ export function useJobActions() {
       <p>{t("commands.archiveReason")}</p>
     </ConfirmDialog>
   ) : null;
-  const notice = failed ? (
-    <div
-      role="alert"
-      className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2 text-body text-danger"
-    >
-      {t("commands.jobFailed")}
-      <Button size="small" onClick={() => setFailed(false)}>
-        {t("errors.dismiss")}
-      </Button>
-    </div>
-  ) : null;
+  const notice =
+    jobFailure?.role !== undefined ? (
+      <div
+        role="alert"
+        className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2 text-body text-danger"
+      >
+        <span className="min-w-0 break-words">
+          {t("commands.jobFailed", { role: isolated(jobFailure.role) })}
+        </span>
+        <Button size="small" onClick={() => jobFailure.setRole(undefined)}>
+          {t("errors.dismiss")}
+        </Button>
+      </div>
+    ) : null;
   return { ask, dialog, save, notice };
 }
 
@@ -145,7 +149,7 @@ export function useJobGroup(
       icon: pinned ? PinOff : Pin,
       keepRow: true,
       run: () => {
-        void save(window.applycalm.setPinned({ application, pinned: !pinned }));
+        void save(job.role, window.applycalm.setPinned({ application, pinned: !pinned }));
       },
     },
     {
@@ -154,7 +158,7 @@ export function useJobGroup(
       keepRow: true,
       run: () => {
         const until = snoozed ? null : new Date(Date.now() + 86400000).toISOString();
-        void save(window.applycalm.setSnoozed({ application, until }));
+        void save(job.role, window.applycalm.setSnoozed({ application, until }));
       },
     },
   );

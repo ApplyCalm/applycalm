@@ -9,6 +9,11 @@ import type { FrameSearch } from "./use-sidebar-search.ts";
 export interface FrameData {
   readonly workingOn: readonly Application[];
   readonly threads?: readonly ThreadState[];
+  /** A save can fail after the workspace that started it has closed. */
+  readonly jobFailure?: {
+    readonly role: string | undefined;
+    readonly setRole: (role: string | undefined) => void;
+  };
   /** Undefined until the person has a profile. */
   readonly person: { readonly first: string; readonly initial: string } | undefined;
   /** What starts each address in the frame: "#" in the app, "#preview/" on a preview page. */
