@@ -261,6 +261,13 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await shown(lineOf(page).getByText(say("feed.agentChanged")));
   await shown(lineOf(page).getByText(say("composer.ownCodex")));
   await shown(pickerOf(page).getByText("gpt-6.2-astra"));
+  const names = pickerOf(page).locator(".truncate");
+  assert.deepEqual(
+    await names.evaluateAll((parts) =>
+      parts.filter((part) => part.scrollWidth > part.clientWidth).map((part) => part.textContent),
+    ),
+    [],
+  );
   // Fast shows on the button as a bolt, with its words for a screen reader, and not as a word.
   await shown(pickerOf(page).getByText(say("composer.fastOn"), { exact: true }));
   const fast = say("settings.providers.speed.fast");

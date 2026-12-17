@@ -8,7 +8,16 @@ import { isFast } from "./agent-pick.ts";
 import { sideOf, wordOf } from "./live-agent.ts";
 
 /** A part as ApplyCalm's word for it, or else Codex's own id, which reads left to right. */
-function Part({ word, id }: { readonly word: string | undefined; readonly id: string }) {
+function Part({
+  word,
+  id,
+  picker = false,
+}: {
+  readonly word: string | undefined;
+  readonly id: string;
+  readonly picker?: boolean;
+}) {
+  if (!picker) return <span>{word ?? <bdi dir="ltr">{id}</bdi>}</span>;
   return word === undefined ? (
     <bdi className="truncate" dir="ltr" title={id}>
       {id}
@@ -56,7 +65,7 @@ export function AgentName({ agent, picker = false }: NameProps) {
           className={`inline-flex items-center gap-2 whitespace-nowrap ${picker ? "min-w-0 max-w-max flex-2" : "shrink-0"}`}
         >
           <Dot />
-          <Part word={word} id={id} />
+          <Part word={word} id={id} picker={picker} />
         </span>
       ))}
       {drawn ? (
