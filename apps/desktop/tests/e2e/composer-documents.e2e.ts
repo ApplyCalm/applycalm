@@ -147,6 +147,51 @@ void test("a document reaches tailoring before the next action, in send order", 
   }
 });
 
+for (const later of ["archive", "another job"] as const)
+  void test(`a CV choice waiting on a document gives way to ${later}`, LIMIT, async () => {
+    const work = { calls: firstTurnCalls(form).slice(0, 1), waits: true };
+    const app = await appWith(`document-later-${later}`, "en", [...turns.slice(0, 3), work]);
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await toFitCard(page, messagesOf("en"), { link, form });
+      const result = await page.evaluate(
+        async ({ application, bytes, action, secondLink }) => {
+          const api = window.applycalm;
+          const pictures = [{ name: "Proof.docx", bytes: new Uint8Array(bytes) }];
+          const sent = api.sendJobPictures({ application, pictures, text: "Review this." });
+          const choice = api.chooseCv({ application, cv: "2" });
+          const other =
+            action === "archive"
+              ? await api.moveApplication({ application, status: "archived" })
+              : await api.startJob(secondLink);
+          const [saved] = await Promise.all([sent, choice]);
+          const view = await api.getJob(application);
+          const chosen = view.runs.some((run) => run.events.some((e) => e.kind === "cvChoice"));
+          const working =
+            typeof other === "object" && other.kind === "started"
+              ? (await api.getJob(other.application)).working
+              : false;
+          return { saved, chosen, status: view.application.status, working };
+        },
+        {
+          application: shownId(page),
+          bytes: [...report],
+          action: later,
+          secondLink: `${link}?second`,
+        },
+      );
+      assert.deepEqual(result, {
+        saved: { kept: true },
+        chosen: false,
+        status: later === "archive" ? "archived" : "needsYou",
+        working: later === "another job",
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
 for (const language of ["en", "ar"] as const) {
   void test(
     `in ${language}, a full mixed draft leaves Tailor and fill in reach`,

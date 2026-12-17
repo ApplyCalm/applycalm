@@ -8,7 +8,7 @@ See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
-PR 249. Review send order and the attachment reader. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then Next 121 (Question 64).
+PR 249. Both ordering tests pass. Finish the 96 Phase 1 [T3 Code rows](./docs/t3/README.md) before Next 130, then 121 (64).
 
 ## Next
 
@@ -174,7 +174,7 @@ PR 249. Review send order and the attachment reader. Finish the 96 Phase 1 [T3 C
 160. Read the trait pickers' words through `wordOf`, as the feed's line does: an id of Codex's such as `constructor` reads what every object answers to (`TraitPickers.tsx`, from before 135).
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
-163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
+163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, though the reader should leave it alone. Seen again on 2026-12-17 (#249). The relay is the owner's to read (ARCHITECTURE §4.5).
 164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
@@ -264,6 +264,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 147. A later move or job takes priority over a delayed CV choice.
 - 2026-12-17 Next 147. Read documents in order off the main thread. Keep the fit card in reach.
 - 2026-12-17 Next 147. Read PDF and DOCX text locally. Limit unpacked DOCX to 10 MiB and all document text to 20,000 characters per application (Question 68). Recover missing PDF end markers.
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
