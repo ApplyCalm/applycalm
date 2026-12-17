@@ -22,7 +22,28 @@ export async function interrupt(page: Page, folder: string) {
   copyFileSync(pdf, first);
   writeFileSync(second, Uint8Array.from(await drawnPng(page, "Sample")));
   copyFileSync(pdf, last);
-  const input = page.locator("[data-part=attach-input]");
+  const input = await chooseOnDisk(page, "[data-part=attach-input]", [first, second, last]);
+  unlinkSync(first);
+  unlinkSync(second);
+  const reads = await input.evaluate(async (element) => {
+    if (!(element instanceof HTMLInputElement) || !element.files) throw new Error("Missing files");
+    const results = await Promise.allSettled([...element.files].map((file) => file.arrayBuffer()));
+    return results.map((result) => result.status);
+  });
+  assert.deepEqual(reads, ["rejected", "rejected", "fulfilled"]);
+  await input.dispatchEvent("change", { bubbles: true });
+}
+
+export async function interruptReplacement(page: Page, folder: string, name: string) {
+  const file = join(folder, name);
+  copyFileSync(pdf, file);
+  const input = await chooseOnDisk(page, "[data-part=reattach-input]", [file]);
+  unlinkSync(file);
+  await input.dispatchEvent("change", { bubbles: true });
+}
+
+async function chooseOnDisk(page: Page, selector: string, files: string[]) {
+  const input = page.locator(selector);
   // Hold the change until the files have gone, so the first read always sees the same failure.
   await input.evaluate((element) => {
     element.addEventListener("change", (event) => event.stopPropagation(), { once: true });
@@ -33,21 +54,13 @@ export async function interrupt(page: Page, folder: string) {
     const { root } = await session.send("DOM.getDocument");
     const { nodeId } = await session.send("DOM.querySelector", {
       nodeId: root.nodeId,
-      selector: "[data-part=attach-input]",
+      selector,
     });
-    await session.send("DOM.setFileInputFiles", { nodeId, files: [first, second, last] });
+    await session.send("DOM.setFileInputFiles", { nodeId, files });
   } finally {
     await session.detach();
   }
-  unlinkSync(first);
-  unlinkSync(second);
-  const reads = await input.evaluate(async (element) => {
-    if (!(element instanceof HTMLInputElement) || !element.files) throw new Error("Missing files");
-    const results = await Promise.allSettled([...element.files].map((file) => file.arrayBuffer()));
-    return results.map((result) => result.status);
-  });
-  assert.deepEqual(reads, ["rejected", "rejected", "fulfilled"]);
-  await input.dispatchEvent("change", { bubbles: true });
+  return input;
 }
 
 export async function checkReplacement(

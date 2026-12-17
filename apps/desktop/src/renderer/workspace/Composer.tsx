@@ -90,6 +90,10 @@ function usePictures(
   const intake = usePictureIntake(draft, takes ? dropsOf : undefined);
   return {
     draft,
+    chooser: {
+      early: attach === "early",
+      onEarly: () => draft.refuse({ reason: "early" }),
+    },
     waiting: takes && queued > 0,
     warning: takes && (queued > 0 || draft.refused !== undefined || draft.interrupted.length > 0),
     pictures: preparing ? [...ready, preparing] : ready,
@@ -131,7 +135,7 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
   const { off = false, onSend, canSend, max } = props;
   const sends = onSend !== undefined;
   const interrupted = draft.interrupted.length > 0;
-  const pictured = draft.pictures.length > 0 || interrupted;
+  const pictured = draft.pictures.length > 0;
   const { reading } = draft;
   return {
     ...sendStateOf({ off: off || busy || reading || interrupted, sends, canSend }, text),
@@ -156,17 +160,19 @@ function DraftFiles({
         {draft.interrupted.map(({ key: id, name }) => (
           <InterruptedFile
             key={id}
+            {...files.chooser}
             name={name}
             replace={(file) => draft.replace(id, file)}
             remove={() => remove(id)}
           />
         ))}
       </DocumentList>
-      {draft.interrupted.length > 0 ? (
-        <p role="alert" className="text-small text-danger">
-          {t("composer.off.interrupted")}
-        </p>
-      ) : null}
+      <p
+        role="alert"
+        className={draft.interrupted.length > 0 ? "text-small text-danger" : "sr-only"}
+      >
+        {draft.interrupted.length > 0 ? t("composer.off.interrupted") : null}
+      </p>
     </>
   );
 }
@@ -215,11 +221,7 @@ export function Composer(props: ComposerProps) {
         />
         <div className="flex items-center gap-2 px-2 pb-2">
           {takes ? (
-            <AttachButton
-              early={props.attach === "early"}
-              onEarly={() => draft.refuse({ reason: "early" })}
-              onFiles={(picked) => void draft.add(picked)}
-            />
+            <AttachButton {...files.chooser} onFiles={(picked) => void draft.add(picked)} />
           ) : null}
           <div className="ms-auto flex min-w-0 justify-end">{tools}</div>
           <ComposerButtons {...shows} {...{ working, busy, run, max, onStop }} />

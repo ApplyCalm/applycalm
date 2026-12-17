@@ -37,6 +37,18 @@ const picture = (name: string, size = 64) => ({
   bytes: new Uint8Array(size),
 });
 type Picture = ReturnType<typeof picture>;
+
+void test("a missing file reserves one place but no bytes", () => {
+  const missing = { key: "missing", name: "lost.pdf" };
+  const full = Array.from({ length: PICTURES_MAX - 1 }, () => held(1));
+  assert.deepEqual(fitting([...full, missing], [file("extra.png")]), {
+    taken: [],
+    refused: { reason: "count" },
+  });
+  const last = file("last.png", PICTURE_BYTES_MAX);
+  assert.deepEqual(fitting([missing, held(PICTURE_BYTES_MAX)], [last]), { taken: [last] });
+});
+
 /** A draft the files of a test join, and a read that takes a ".pdf" for no picture. */
 function draftOf(start: readonly Picture[] = []) {
   const joined = [...start];

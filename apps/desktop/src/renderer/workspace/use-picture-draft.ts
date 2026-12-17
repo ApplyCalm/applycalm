@@ -111,7 +111,7 @@ async function read(
           replacing === undefined
             ? [...now.interrupted, { key, name: file.name }]
             : now.interrupted.map((item) =>
-                item.key === replacing.key ? { key, name: file.name } : item,
+                item.key === replacing.key ? { key: item.key, name: file.name } : item,
               ),
       }));
     return undefined;
@@ -138,7 +138,11 @@ async function read(
 
 function readInto(key: string, files: readonly File[], replacing?: Replacement) {
   const draft = {
-    held: () => boxes.get(key).pictures,
+    held: () => {
+      const { pictures, interrupted } = boxes.get(key);
+      // A replacement uses the place already reserved for its missing file.
+      return [...pictures, ...interrupted.filter((item) => item.key !== replacing?.key)];
+    },
     join: (picture: DraftAttachment) =>
       boxes.change(key, (now) => {
         if (replacing?.stop.signal.aborted) return now;
@@ -228,7 +232,7 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
       preparing: box.preparing,
       interrupted: box.interrupted,
       replace: async (id, file) => {
-        if (early) return;
+        if (early) return setRefused({ reason: "early" });
         const replacement = replacementFor(key, id);
         if (replacement) await add([file], [], replacement);
       },

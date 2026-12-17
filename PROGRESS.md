@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 267. 37 cases passed. Apply the remaining council fixes after sync.
+PR 267. Check CI. Next, local folder selection.
 
 See [owner answers](./docs/log/owner-answers.md) and [owner review](./docs/log/owner-read.md).
 
@@ -261,6 +261,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 267. Keep Stop and retry rows. Check site approval, alert text and the file limit.
 - 2026-12-17 PR 267. Sync photo fixes. Block Send until missing files are replaced or removed. Cancel superseded reads.
 - 2026-12-17 PR 265. Match the limits in both lists.
 - 2026-12-17 PR 262. Warn that quitting clears drafts. Keep Find and fit visible.

@@ -23,10 +23,13 @@ import type { Refused } from "./use-picture-draft.ts";
 const KINDS =
   "image/gif,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.pdf,.docx";
 
-interface AttachProps {
+interface Chooser {
   /** While the application takes no files yet, a press says so and opens no chooser. */
   readonly early: boolean;
   readonly onEarly: () => void;
+}
+
+interface AttachProps extends Chooser {
   readonly onFiles: (files: readonly File[]) => void;
 }
 
@@ -61,13 +64,13 @@ export function AttachButton({ early, onEarly, onFiles }: AttachProps) {
   );
 }
 
-interface InterruptedProps {
+interface InterruptedProps extends Chooser {
   readonly name: string;
   readonly replace: (file: File) => Promise<void>;
   readonly remove: () => void;
 }
 
-export function InterruptedFile({ name, replace, remove }: InterruptedProps) {
+export function InterruptedFile({ name, replace, remove, early, onEarly }: InterruptedProps) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -93,7 +96,7 @@ export function InterruptedFile({ name, replace, remove }: InterruptedProps) {
         size="small"
         kind="plain"
         aria-label={t("composer.reattachNamed", { name })}
-        onClick={() => input.current?.click()}
+        onClick={() => (early ? onEarly() : input.current?.click())}
       >
         {t("composer.reattach")}
       </Button>

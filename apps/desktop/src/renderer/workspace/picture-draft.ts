@@ -38,6 +38,7 @@ export type DraftRefusal =
   | { readonly reason: "size" | "total"; readonly picture: string; readonly readFailed: true }
   | { readonly reason: "conversion" | "pixels"; readonly picture: string };
 type ReadFile = Pick<ReadPicture, "name" | "bytes">;
+type HeldFile = { readonly bytes: Uint8Array } | { readonly key: string; readonly name: string };
 
 /** What is known of a file before it is read. */
 interface Unread {
@@ -60,11 +61,11 @@ function refusalOf(file: Unread, count: number, bytes: number): PictureRefusal |
  * out was. It reads no file: a file too large is refused by its size alone.
  */
 export function fitting<F extends Unread>(
-  held: readonly { readonly bytes: Uint8Array }[],
+  held: readonly HeldFile[],
   files: readonly F[],
 ): { readonly taken: F[]; readonly refused?: PictureRefusal } {
   const taken: F[] = [];
-  let bytes = held.reduce((sum, picture) => sum + picture.bytes.length, 0);
+  let bytes = held.reduce((sum, item) => sum + ("bytes" in item ? item.bytes.length : 0), 0);
   let refused: PictureRefusal | undefined;
   for (const file of files) {
     const why = refusalOf(file, held.length + taken.length, bytes);
@@ -85,7 +86,7 @@ export function pictureOf(name: string, bytes: Uint8Array): ReadPicture | Pictur
 /** A draft as files join it one at a time. */
 interface Joining<P> {
   readonly finished?: () => void;
-  readonly held: () => readonly { readonly bytes: Uint8Array }[];
+  readonly held: () => readonly HeldFile[];
   readonly join: (picture: P) => void;
 }
 
