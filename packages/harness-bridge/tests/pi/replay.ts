@@ -48,6 +48,10 @@ for await (const line of createInterface({ input: process.stdin })) {
     answer({ ...response, data });
   } else if (type === "prompt") {
     assert.equal(message, "ApplyCalm task:\n/mcp");
+    if (scenario === "refused") {
+      answer({ ...response, success: false });
+      continue;
+    }
     if (scenario === "early") reply("Early", "toolUse");
     answer({ ...response, data: { disposition: "started" } });
     answer({ type: "message_end", message: { role: "user", content: "Sample" } });
@@ -57,8 +61,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.equal(id, "permission");
     assert.equal(cancelled, true);
     answer({ type: "agent_end" });
-    reply("Finished", scenario === "failure" ? "error" : "stop");
-    if (scenario === "pipe") {
+    reply(
+      "Finished",
+      scenario === "failure" ? "error" : scenario === "aborted" ? "aborted" : "stop",
+    );
+    if (scenario === "pipe" || scenario === "crash") {
       const child = spawn(process.execPath, [join(import.meta.dirname, "pipe.ts")], {
         stdio: ["ignore", "inherit", "inherit", "ipc"],
       });
@@ -66,6 +73,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       child.disconnect();
       child.unref();
     }
+    if (scenario === "crash") process.exit(1);
     answer({ type: "agent_settled", aborted: false });
-  } else throw new Error("Unexpected RPC command");
+  } else if (scenario !== "refused") throw new Error("Unexpected RPC command");
 }

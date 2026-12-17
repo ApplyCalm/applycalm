@@ -64,17 +64,19 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
       )}
       {/* Hand back and the question card each resume work themselves. A closed posting stays closed. */}
       {["tookControl", "notPublicQuestion", "notPublicSaved"].includes(item.reason) ? null : (
-        <Retry />
+        <Retry reason={item.reason} />
       )}
     </div>
   );
 }
 
-function Retry() {
+function Retry({ reason }: { readonly reason: RunEnd }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   if (actions?.piNeedsLink)
-    return <p className="text-small text-ink-muted">{t("settings.providers.pi.link")}</p>;
+    return reason === "piLink" ? null : (
+      <p className="text-small text-ink-muted">{t("settings.providers.pi.link")}</p>
+    );
   return (
     <>
       {actions?.searchModel ? (

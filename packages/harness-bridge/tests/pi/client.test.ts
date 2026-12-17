@@ -28,6 +28,7 @@ async function run(scenario: string) {
       toolTimeoutSec: 60,
     },
     said: async (text: string) => {
+      if (scenario === "storage") throw new Error("Sample workspace write failed");
       words.push(text);
     },
   };
@@ -78,6 +79,27 @@ await test("Pi keeps an answer received before the prompt acknowledgment", async
 
 await test("an inherited stderr pipe cannot keep a finished Pi run alive", async () => {
   assert.equal((await run("pipe")).end, "completed");
+});
+
+await test("a crash before settlement fails the turn even when a descendant holds stdout", async () => {
+  assert.notEqual((await run("crash")).end, "completed");
+});
+
+await test("a rejected prompt closes stdin without waiting for a run to settle", async () => {
+  assert.deepEqual(await run("refused"), {
+    end: "prompt",
+    calls: "get_state\nprompt\n",
+    words: [],
+  });
+});
+
+await test("an error saving Pi's words reaches the workspace", async () => {
+  await assert.rejects(run("storage"), /Sample workspace write failed/);
+});
+
+await test("Pi omits partial text from errors and aborted messages", async () => {
+  for (const scenario of ["failure", "aborted"])
+    assert.deepEqual((await run(scenario)).words, ["First\u2028line\u2029second"]);
 });
 
 await test("Pi settling after a model error does not complete the turn", async () => {

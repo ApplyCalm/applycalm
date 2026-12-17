@@ -29,6 +29,18 @@ export function selectedKey(provider: string, env: Env) {
   return value ? { [name]: value } : undefined;
 }
 
+export function piKeys(
+  env: Env,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
+  const keys: Record<string, string> = {};
+  for (const [name, value] of Object.entries(env)) {
+    const key = platform === "win32" ? name.toUpperCase() : name;
+    if (keyNames.has(key) && value?.trim()) keys[key] = value.trim();
+  }
+  return keys;
+}
+
 export const inspectPi = (setup: PiSetup, env: Env, runs: string) =>
   Effect.scoped(
     Effect.gen(function* () {

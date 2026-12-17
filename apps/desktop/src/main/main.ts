@@ -9,6 +9,7 @@ import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { endWorkingRuns } from "@applycalm/core/runs";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
+import { piKeys } from "@applycalm/harness-bridge/pi/harness";
 import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -208,6 +209,7 @@ async function runSetup(
   const runs = join(data, "runs");
   await mkdir(runs, { recursive: true });
   const env = desktopCodexEnv(process.env);
+  const keys = piKeys(process.env);
   const roots = searchRoots({
     dataHome: dataHomeOf(env, process.platform),
     path: pathOf(env, process.platform),
@@ -223,7 +225,7 @@ async function runSetup(
       quitting: quitting.signal,
       homeHolds: (home) => homeHolds(data, currentSettings(), home),
       // The runs use the Codex Settings finds, so Settings never says ready for another one.
-      pi: () => piInstallation(PROVIDERS.pi, roots),
+      pi: () => ({ setup: piInstallation(PROVIDERS.pi, roots), keys }),
       openCode: () => openCodeInstallation(roots),
       deletionFailed: caught.deletionFailed,
       codex: () => {
@@ -239,8 +241,7 @@ async function runSetup(
       },
     }),
     runs,
-    codexEnv: env,
-    searchRoots: roots,
+    providers: { codexEnv: env, piKeys: keys, searchRoots: roots },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
     settings: currentSettings,
     recipientRevision,
@@ -381,8 +382,7 @@ async function start(): Promise<void> {
     folder,
     data: app.getPath("userData"),
     runsDir: setup.runs,
-    codexEnv: setup.codexEnv,
-    searchRoots: setup.searchRoots,
+    ...setup.providers,
     settings: () => settings.current(),
     signIns,
   });

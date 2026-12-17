@@ -88,11 +88,13 @@ void test("a file that holds something else is an error, not a harness", async (
   await assert.rejects(fakeTurns(noTurn, true));
 });
 
-void test("Codex gets the app's whole environment, as T3 Code gives it", () => {
-  assert.deepEqual(codexEnv({ PATH: "/usr/bin", HOME: "/home/rana", UNSET: undefined }), {
-    PATH: "/usr/bin",
-    HOME: "/home/rana",
-  });
+const PI = { OPENAI_API_KEY: "sample", ANTHROPIC_API_KEY: "second", MISTRAL_API_KEY: "third" };
+void test("Codex keeps the launch environment apart from the keys reserved for Pi", () => {
+  const kept = { PATH: "/usr/bin", HOME: "/home/rana", CODEX_HOME: "/home/rana/account" };
+  const env = { ...kept, ...PI, UNSET: undefined };
+  assert.deepEqual(codexEnv(env), kept);
+  assert.deepEqual(desktopCodexEnv({ ...env, OpenAI_Api_Key: "mixed case" }, "win32"), kept);
+  assert.equal(env.OPENAI_API_KEY, "sample");
 });
 
 void test("desktopCodexEnv adds the usual user CLI folders without duplicates", () => {
@@ -211,13 +213,10 @@ async function codexHomeOfRun(
   const firstLine = `if [ "$1" = "app-server" ]; then read -r _; fi`;
   writeFileSync(
     program,
-    `#!/bin/sh\nprintf '%s' "$CODEX_HOME" > ${JSON.stringify(noted)}\n${firstLine}\n`,
+    `#!/bin/sh\ntest -z "$OPENAI_API_KEY$ANTHROPIC_API_KEY$MISTRAL_API_KEY" || CODEX_HOME=unexpected-key\nprintf '%s' "$CODEX_HOME" > ${JSON.stringify(noted)}\n${firstLine}\n`,
   );
   chmodSync(program, 0o755);
-  const env = {
-    PATH: "/usr/bin:/bin",
-    ...(shellHome === undefined ? {} : { CODEX_HOME: shellHome }),
-  };
+  const env = desktopCodexEnv({ ...PI, PATH: "/usr/bin:/bin", CODEX_HOME: shellHome });
   const harness = importHarness(undefined, env, {
     codex: () => ({ program, ...(home === undefined ? {} : { home }) }),
   })(undefined, false, picked);

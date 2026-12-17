@@ -40,7 +40,8 @@ function usePiModels() {
 export function PiRows({ piModel, onPi }: PiProps) {
   const { t } = useTranslation();
   const { models, retry } = usePiModels();
-  const [choice, select] = useState(piModel);
+  const [draft, setDraft] = useState<{ saved: string | undefined; choice: string }>();
+  const choice = draft && draft.saved === piModel ? draft.choice : piModel;
   const title = t("settings.providers.modelRow");
   if (models === "checking")
     return <SettingsRow title={title} description={t("settings.providers.checking")} />;
@@ -71,7 +72,7 @@ export function PiRows({ piModel, onPi }: PiProps) {
       part="pi-model"
       disabled={!onPi}
       selected={model ?? null}
-      onPick={select}
+      onPick={(value) => setDraft({ saved: piModel, choice: value })}
       choices={models.map(({ id, name }) => ({ value: id, label: name, fromCodex: true }))}
       {...(model
         ? {}

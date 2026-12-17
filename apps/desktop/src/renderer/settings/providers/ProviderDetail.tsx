@@ -259,7 +259,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
         <LocationRow provider={provider} />
         {provider.id === "pi" ? (
           provider.state === "found" ? (
-            <PiRows key={props.piModel} piModel={props.piModel} onPi={props.onPi} />
+            <PiRows piModel={props.piModel} onPi={props.onPi} />
           ) : null
         ) : provider.id === "opencode" ? (
           <OpenCodeRows
