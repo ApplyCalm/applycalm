@@ -15,7 +15,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { counted, fieldOf, findFacts, openFind } from "./find-steps.ts";
-import { firstTurnCalls, send } from "./job-steps.ts";
+import { endings, firstTurnCalls, send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -53,5 +53,44 @@ void test(
     }
   },
 );
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, finding the whole Stop note distinguishes it from a Codex error`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`find-stop-${language}`);
+      const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
+      const turns = [
+        { calls, failsWith: "Model at capacity." },
+        { calls, waits: true },
+      ];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, forms.pageUrl("employer"));
+        await shown(page.getByText(say("run.ended.codexError"), { exact: true }), {
+          timeout: STEP_MS,
+        });
+        await page.getByRole("button", { name: say("run.tryAgain"), exact: true }).click();
+        await page
+          .getByRole("button", { name: say("composer.stop"), exact: true })
+          .click({ timeout: STEP_MS });
+        const note = say("run.ended.byPerson");
+        await shown(page.getByText(note, { exact: true }), { timeout: STEP_MS });
+        assert.deepEqual(await endings(page), ["failed: codexError", "ended: byPerson"]);
+        await openFind(page, say);
+        await fieldOf(page, say).fill(note);
+        await shown(page.locator("[data-part=feed][data-find-marks]"));
+        const marks = await findFacts(page);
+        assert.deepEqual(marks.inHand, [note]);
+        assert.equal(marks.others, 0);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);
