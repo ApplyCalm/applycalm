@@ -6,7 +6,8 @@ import {
   PICTURES_MAX,
 } from "@applycalm/core/picture-kind";
 import type { TFunction } from "i18next";
-import { CircleAlert, ImageIcon, Paperclip, X } from "lucide-react";
+import { Menu } from "@base-ui/react/menu";
+import { CircleAlert, FileText, Folder, ImageIcon, Paperclip, X } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, CutText, FOCUS, Icon, IconButton } from "@applycalm/ui";
@@ -31,12 +32,17 @@ interface Chooser {
 
 interface AttachProps extends Chooser {
   readonly onFiles: (files: readonly File[]) => void;
+  readonly onFolder: (files: readonly File[]) => void;
 }
 
-/** T3 Code's paperclip, at the start of the box's foot. It opens the file chooser. */
-export function AttachButton({ early, onEarly, onFiles }: AttachProps) {
+const ITEM =
+  "flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-accent-soft data-highlighted:text-accent-ink";
+
+export function AttachButton({ early, onEarly, onFiles, onFolder }: AttachProps) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
+  const trigger = <IconButton icon={Paperclip} name={t("composer.attach")} />;
   return (
     <>
       <input
@@ -53,13 +59,39 @@ export function AttachButton({ early, onEarly, onFiles }: AttachProps) {
           if (files.length > 0) onFiles(files);
         }}
       />
-      <IconButton
-        icon={Paperclip}
-        name={t("composer.attach")}
-        // A press with the pointer leaves the focus in the field, as T3 Code's does.
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={() => (early ? onEarly() : input.current?.click())}
+      <input
+        ref={folder}
+        type="file"
+        hidden
+        webkitdirectory=""
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          if (early) onEarly();
+          else onFolder(files);
+        }}
       />
+      {early ? (
+        <IconButton icon={Paperclip} name={t("composer.attach")} onClick={onEarly} />
+      ) : (
+        <Menu.Root>
+          <Menu.Trigger render={trigger} />
+          <Menu.Portal>
+            <Menu.Positioner side="top" align="start" sideOffset={4} className="z-40">
+              <Menu.Popup className="w-44 rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
+                <Menu.Item className={ITEM} onClick={() => input.current?.click()}>
+                  <Icon icon={FileText} />
+                  {t("composer.files")}
+                </Menu.Item>
+                <Menu.Item className={ITEM} onClick={() => folder.current?.click()}>
+                  <Icon icon={Folder} />
+                  {t("composer.folder")}
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
     </>
   );
 }

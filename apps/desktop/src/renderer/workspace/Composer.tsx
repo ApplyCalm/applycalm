@@ -1,4 +1,5 @@
-import { type KeyboardEvent, type ReactNode } from "react";
+import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
 import { boxes, waiting } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
@@ -40,6 +41,7 @@ interface ComposerProps {
   readonly run?: string | undefined;
   /** The box takes files: "early" while the application takes none yet, and the box says so. */
   readonly attach?: "on" | "early";
+  readonly picker?: FolderPicker;
   /** The application whose row in the sidebar hands the box the files dropped on it. */
   readonly dropsOf?: string | undefined;
   /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
@@ -78,7 +80,7 @@ function fieldHeight(documents: number, pictures: number, warning: boolean) {
 
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
 function usePictures(
-  { attach, dropsOf }: Pick<ComposerProps, "attach" | "dropsOf">,
+  { attach, dropsOf, picker }: Pick<ComposerProps, "attach" | "dropsOf" | "picker">,
   draftKey: string,
 ) {
   const { t } = useTranslation();
@@ -87,10 +89,18 @@ function usePictures(
   const [queued] = useKept(waiting, draftKey);
   const { preparing } = draft;
   const ready = draft.pictures.filter((file) => "address" in file);
-  const intake = usePictureIntake(draft, takes ? dropsOf : undefined);
+  const intake = usePictureIntake(
+    draft,
+    takes ? dropsOf : undefined,
+    attach === "on" ? picker?.choose : undefined,
+  );
   return {
     draft,
+    field: useRef<HTMLTextAreaElement>(null),
+    picker,
     chooser: {
+      onFiles: (picked: readonly File[]) => void draft.add(picked),
+      onFolder: (picked: readonly File[]) => picker?.choose({ picked }),
       early: attach === "early",
       onEarly: () => draft.refuse({ reason: "early" }),
     },
@@ -156,6 +166,9 @@ function DraftFiles({
   return (
     <>
       <PictureStrip pictures={pictures} onRemove={remove} />
+      {files.picker ? (
+        <FolderDialog picker={files.picker} field={files.field} attach={files.chooser.onFiles} />
+      ) : null}
       <DocumentList files={documents} onRemove={remove} compact={warning && pictures.length > 0}>
         {draft.interrupted.map(({ key: id, name }) => (
           <InterruptedFile
@@ -209,6 +222,7 @@ export function Composer(props: ComposerProps) {
           {t("composer.label")}
         </label>
         <textarea
+          ref={files.field}
           id={COMPOSER_FIELD}
           dir="auto"
           aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
@@ -220,9 +234,7 @@ export function Composer(props: ComposerProps) {
           className={`${FIELD} ${height}`}
         />
         <div className="flex items-center gap-2 px-2 pb-2">
-          {takes ? (
-            <AttachButton {...files.chooser} onFiles={(picked) => void draft.add(picked)} />
-          ) : null}
+          {takes ? <AttachButton {...files.chooser} /> : null}
           <div className="ms-auto flex min-w-0 justify-end">{tools}</div>
           <ComposerButtons {...shows} {...{ working, busy, run, max, onStop }} />
         </div>

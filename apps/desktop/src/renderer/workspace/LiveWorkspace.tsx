@@ -4,6 +4,8 @@ import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { CoveredContext } from "../frame/covered.ts";
+import type { FolderSource } from "./folder-files.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
@@ -176,6 +178,8 @@ const offeredBy = (view: JobView | undefined): number[] =>
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const { t } = useTranslation();
   const view = useJob(id);
+  const [folder, choose] = useState<FolderSource>();
+  const covered = useContext(CoveredContext) || folder !== undefined;
   const now = useNow(view?.working === true);
   const address = useContext(PageAddressContext);
   const actions = useMemo(() => actionsFor(id, address), [id, address]);
@@ -206,6 +210,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 run={runOf(view)}
                 onSend={(text, pictures) => sent(id, text, pictures)}
                 attach={view?.takesPictures === true ? "on" : "early"}
+                picker={{ source: folder, choose }}
                 dropsOf={view === undefined ? undefined : id}
                 onStop={() => window.applycalm.stopJob(id)}
                 tools={
@@ -213,12 +218,14 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 }
               />
             </AgentPane>
-            <LiveBrowserPane
-              agent={application?.agentDriving === true}
-              reads={application?.agentReads === true}
-              busy={view?.working === true}
-              control={controlOf(application, id)}
-            />
+            <CoveredContext value={covered}>
+              <LiveBrowserPane
+                agent={application?.agentDriving === true}
+                reads={application?.agentReads === true}
+                busy={view?.working === true}
+                control={controlOf(application, id)}
+              />
+            </CoveredContext>
           </AppFrame>
         </DraftOwnerContext>
       </CvKeepContext>
