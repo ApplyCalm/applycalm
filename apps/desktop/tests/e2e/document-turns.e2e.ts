@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
-import { handoff, read, SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
+import { choose, handoff, read, SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import { pdf } from "./interrupted-steps.ts";
-import { endings, shownId, toldData } from "./job-steps.ts";
+import { endings, firstTurnCalls, shownId, toldData } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { ASK_TURN, ANSWER } from "./question-steps.ts";
 
@@ -59,6 +59,110 @@ for (const action of ["approval", "answer", "hand back"]) {
     }
   });
 }
+
+for (const action of ["approval", "answer"]) {
+  void test(
+    action + " leaves the fill ready for Hand back when another job starts",
+    LIMIT,
+    async () => {
+      const work = { calls: firstTurnCalls(form).slice(0, 1), waits: true };
+      const turns = turnsIn("en", form, action === "approval" ? [work] : [ASK_TURN, work]);
+      const app = await appWith("document-other-" + action, "en", turns);
+      const { page } = app;
+      try {
+        if (action === "approval") {
+          await importCvs(page);
+          const fit = await toFitCard(page, say, { link: form, form });
+          await fit.getByRole("button", { name: say("fit.tailor") }).click();
+          await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+        } else await toFill(page, say, form, "question");
+        await untilEnded(page, "ended");
+        const result = await page.evaluate(
+          async ({ application, file, step, text, link }) => {
+            const api = window.applycalm;
+            const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
+            const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
+            const actionTaken =
+              step === "approval"
+                ? api.approveCv({ application, kept: [0] })
+                : api.answerQuestion({ application, number: 1, text, save: false });
+            const other = await api.startJob(link);
+            const [saved] = await Promise.all([sending, actionTaken]);
+            const original = await api.getJob(application);
+            const working =
+              other.kind === "started" && (await api.getJob(other.application)).working;
+            return { saved, working, ready: original.fillDue && !original.working };
+          },
+          {
+            application: shownId(page),
+            file: bytes,
+            step: action,
+            text: ANSWER,
+            link: form + "?second",
+          },
+        );
+        assert.deepEqual(result, { saved: { kept: true }, working: true, ready: true });
+        await shown(page.getByRole("button", { name: say("browser.handBack") }));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test(
+  "Hand back drops the held form before a pending document and a later Stop prevents the fill",
+  LIMIT,
+  async () => {
+    const url = forms.pageUrl("choice-posts-here");
+    const pause = {
+      calls: [
+        read,
+        choose("Start date", "March"),
+        handoff("button_needs_human", "Check the form."),
+      ],
+    };
+    const app = await appWith("held-document", "en", turnsIn("en", url, [pause, finish]));
+    const { page } = app;
+    const submitted = () => forms.requests.filter((request) => request.submit).length;
+    const before = submitted();
+    try {
+      await toFill(page, say, url, "handoff");
+      await untilEnded(page, "ended");
+      await shown(page.getByRole("button", { name: say("feed.sendIt") }));
+      const result = await page.evaluate(
+        async ({ application, file }) => {
+          const api = window.applycalm;
+          const initial = await api.getJob(application);
+          const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
+          const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
+          const returning = api.handBack(application);
+          await api.stopJob(application);
+          const during = await api.getJob(application);
+          const [saved] = await Promise.all([sending, returning]);
+          const settled = await api.getJob(application);
+          return {
+            held: initial.heldOpen.length,
+            during: during.heldOpen,
+            saved,
+            status: settled.application.status,
+            turns: settled.runs.length - initial.runs.length,
+          };
+        },
+        { application: shownId(page), file: bytes },
+      );
+      assert.equal(result.held, 1);
+      assert.deepEqual(result.during, []);
+      assert.deepEqual(result.saved, { kept: true });
+      assert.equal(result.status, "inProgress");
+      assert.equal(result.turns, 0);
+      await shown(page.getByText(say("feed.heldNotSent", { site: new URL(url).host })));
+      assert.equal(submitted(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("Stop prevents a queued document from restarting tailoring", LIMIT, async () => {
   const wait = { calls: [{ name: "ac_profile_get", arguments: {} }], waits: true };
