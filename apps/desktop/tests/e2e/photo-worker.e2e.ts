@@ -225,11 +225,14 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(await preparing.count(), 1);
         await shown(preparing.getByText(say("composer.preparing"), { exact: true }));
         assert.equal(await preparing.locator("bdi").textContent(), blocks.name);
+        const notice = page.locator("#draft-files-note");
+        assert.equal(await notice.textContent({ timeout: STEP_MS }), say("composer.draftFiles"));
         assert.deepEqual(await held(page, say), []);
         await pick(page, [later]);
         const cancel = page.locator("[data-part=cancel-waiting]");
         assert.equal(await cancel.count(), 1);
         await shown(cancel);
+        assert.equal(await notice.count(), 1);
         await page.screenshot({
           path: join(desktop, "dist/e2e/composer-photos", language + "-waiting.png"),
         });
@@ -273,16 +276,21 @@ for (const language of ["en", "ar"] as const) {
         await started();
         const preparing = page.locator("[data-part=preparing-photo]");
         assert.equal(await preparing.count(), 1);
+        const notice = page.locator("#draft-files-note");
+        assert.equal(await notice.count(), 1);
         await openNew(page, say);
         await shown(preparing, { state: "hidden" });
+        assert.equal(await notice.count(), 0);
         await openRow(page, id);
         await shown(preparing.getByText(name, { exact: true }));
+        assert.equal(await notice.count(), 1);
         await page.screenshot({
           path: join(desktop, "dist/e2e/composer-photos", language + "-preparing.png"),
         });
         await page.getByRole("button", { name: say("composer.removePicture", { name }) }).click();
         await holds(page, say, 1);
         assert.deepEqual(await held(page, say), ["later.png"]);
+        assert.equal(await notice.count(), 1);
         assert.equal(await preparing.count(), 0);
         assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
         const field = page.getByRole("textbox", { name: say("composer.label") });

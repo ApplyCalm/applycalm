@@ -67,11 +67,12 @@ const BOX_UNDER_FILES = "border-accent bg-sunken";
 const FIELD =
   "field-sizing-content min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
 
-// Leave the feed's action reachable when the document list and a refusal share the draft.
+// Leave space for a whole action or a match below Find in a short window.
 function fieldHeight(documents: number, pictures: number, warning: boolean) {
-  if (documents && pictures) return warning ? "max-h-16" : "max-h-26";
-  if (documents) return warning ? "max-h-32" : "max-h-44";
-  return warning && pictures ? "max-h-40" : "max-h-52";
+  if (documents && pictures) return "max-h-16";
+  if (documents) return warning ? "max-h-16" : "max-h-28";
+  if (pictures) return warning ? "max-h-24" : "max-h-36";
+  return "max-h-52";
 }
 
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
@@ -144,7 +145,7 @@ export function Composer(props: ComposerProps) {
   const [{ text, unsent }, change] = useKept(boxes, key);
   const files = usePictures(props, key);
   const { draft, pictures, documents, takes, remove, over } = files;
-  const attached = draft.pictures.length > 0;
+  const attached = files.waiting || pictures.length > 0 || documents.length > 0;
   const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   const warning = unsent || files.warning;
