@@ -2,13 +2,13 @@
 
 ## Now
 
-Phase 1 began on 2026-12-01. See Next 1 for the three Phase 0 items and the [roadmap](./docs/ROADMAP.md).
+Phase 1 began on 2026-12-01. See Next 1 and the [roadmap](./docs/ROADMAP.md).
 
 See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 256. All 67 Settings tests passed. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130 and 121 (64).
+PR 256. Review sign-in. Finish the 96 [T3 Code rows](./docs/t3/README.md) before Next 130 and 121 (64).
 
 ## Next
 
@@ -166,7 +166,7 @@ PR 256. All 67 Settings tests passed. Finish the 96 [T3 Code rows](./docs/t3/REA
 152. Open a picture large on a press and fold a long row into "+3", as T3 Code does.
 153. Ask the owner whether a picture may go with no words, as in T3 Code.
 154. Ask the owner whether the design review may let pictures stand inside the box, as T3 Code's do.
-155. Convert HEIC and HEIF to JPEG locally with `heic-to` (approved 2026-12-17). Resize large photos.
+155. Ask the owner for `heic-to`, T3 Code's package for a HEIC photo, and make a large photo smaller.
 156. Log the page's failed promises: they reach its console alone (council on 134).
 157. Ask the owner whether a run keeps what a tool gave back, for an open step to show as T3 Code's does: a new place for what the agent read (rule 28).
 158. Start the time on a run's line at its column's start, as every other line's. A button centres it.
@@ -264,6 +264,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 PR 256. Kept Next 155 with the photo work.
 - 2026-12-17 Next 208. Hide expired links and keep the latest Open or Copy result across Settings.
 
 - 2026-12-17 Next 208. Settings restores the sign-in status and browser controls on the right account.
