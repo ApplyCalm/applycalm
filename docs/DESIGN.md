@@ -185,7 +185,7 @@ The agent pane, from the top:
    - the site card: the address the agent is about to fill, "This is the employer's site" and "Not this site";
    - the fit card: the CV that best matches the job and why, with a way to pick another, then strengths that match, real gaps, "Tailor and fill" and "Skip";
    - the CV changes: a printed page, with each changed line marked in the margin, a switch for each change, and the profile entry the line comes from;
-   - a question card: the question, a suggested draft to edit, "Send answer", and "Save for later applications";
+   - a question card that opens with the full question and either an editable draft or Yes and No buttons. Pressing the heading folds the card to its title and one line of the question. The draft and “Save for later applications” keep their values. “Answer the question” reopens the card and focuses the answer. Find expands the card for a match beyond the preview. Sent answers stay open;
    - the Ready-to-submit card: what was filled, a picture of the form, and "Review the form".
 
    When the agent changes, the feed shows the run's start time, a switch icon, “Agent changed” and the two agents with an arrow between them. The new agent's name uses `ink`. The time, icon and text align with the steps in the run (Question 89). A change within one account shows only what changed, such as “High → Low”. The icon space stays empty and screen readers still announce “Agent changed” and “to”. When details wrap, the icon and arrow stay on the first line of the text they introduce. Model names and settings wrap before the account name gets cut. Long model IDs can break anywhere to fit the feed.

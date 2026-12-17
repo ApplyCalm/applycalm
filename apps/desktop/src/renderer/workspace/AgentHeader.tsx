@@ -6,6 +6,7 @@ import { pickerWords } from "../picker-words.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { PostingMark } from "../applications/PostingMark.tsx";
 import { Facts } from "./Facts.tsx";
+import { focusAnswer } from "./QuestionCard.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 
@@ -63,15 +64,7 @@ function MainAction({ application }: { readonly application: Application }) {
     return <Button onClick={() => actions?.move("applied")}>{t("workspace.markApplied")}</Button>;
   if (application.waiting === "question")
     return (
-      <Button
-        kind="main"
-        icon={MessageCircleQuestion}
-        onClick={() =>
-          document
-            .querySelector<HTMLElement>('[data-part="answer"] :is(textarea, [data-choice])')
-            ?.focus()
-        }
-      >
+      <Button kind="main" icon={MessageCircleQuestion} onClick={focusAnswer}>
         {t("workspace.goToQuestion")}
       </Button>
     );
