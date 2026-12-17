@@ -48,3 +48,42 @@ export const ANSWERED_TURN = {
     handoff("ready_to_submit", READY),
   ],
 };
+
+export function fieldInView(field: Element) {
+  const view = field.closest("[data-part=feed]")?.getBoundingClientRect();
+  const rect = field.getBoundingClientRect();
+  return view && rect.top < view.bottom && rect.bottom > view.top;
+}
+
+export function firstLineOf(words: Element) {
+  const text = words.firstChild;
+  if (!(text instanceof Text)) throw new Error("Question text missing");
+  const range = new Range();
+  range.setStart(text, 0);
+  for (let end = 1; end <= text.length; end += 1) {
+    range.setEnd(text, end);
+    if (range.getClientRects().length > 1) return text.data.slice(0, end - 1);
+  }
+  throw new Error("Question fits on one line");
+}
+
+export function longQuestion(language: "en" | "ar") {
+  const [question, match]: [string, string] =
+    language === "en"
+      ? [
+          "How would you help a new volunteer plan their first week at the community garden and choose the tools they need for planting?",
+          "planting",
+        ]
+      : [
+          "كيف تساعد متطوعًا جديدًا في التخطيط لأسبوعه الأول في الحديقة واختيار الأدوات التي يحتاج إليها لزراعة الخضروات؟",
+          "الخضروات",
+        ];
+  const ask = {
+    calls: [
+      ...ASK_TURN.calls.slice(0, -2),
+      { name: "ac_qa_lookup", arguments: { question } },
+      { name: "ac_ask_user", arguments: { question, draft: DRAFT } },
+    ],
+  };
+  return { question, match, ask };
+}

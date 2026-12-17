@@ -181,6 +181,9 @@ interface Finding {
 function foldOver(mark: StaticRange, rect: DOMRect): Element | undefined {
   const fold = mark.startContainer.parentElement?.closest(`[${FIND_FOLD}]`);
   if (fold === null || fold === undefined) return undefined;
+  // Chromium measures the last letters under a preview's ellipsis on the visible line.
+  if (fold.getAttribute(FIND_FOLD) === "question" && fold.scrollHeight > fold.clientHeight)
+    return fold;
   return rect.bottom > fold.getBoundingClientRect().bottom ? fold : undefined;
 }
 
