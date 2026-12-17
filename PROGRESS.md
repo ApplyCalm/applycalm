@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 211. All 157 focused tests passed. All 840 fresh previews matched main 583ce6f4 within tolerance. The owner accepted three existing screenshot failures for this PR only after visual review and green CI. Verify on main before providers (73).
+Next 73. On 2026-12-17 the owner asked for a choice between free models and direct API providers in OpenCode. Filter the model list by that choice. Check eligibility and data use before sending a CV. Test OpenCode 2.6.1 with a scripted model and ApplyCalm’s loopback server. The earlier probe used 2.4.3. Claude Code still needs Anthropic’s reply.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -270,16 +270,11 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Ask agents to suggest a fresh thread when the conversation gets long or noisy and carry the work over when the owner agrees.
+- 2026-12-17 Verify PR 277 on main e97a023d. All 157 focused tests passed. Status was visible after two quick Escapes in English and Arabic.
 - 2026-12-17 Verify PR 276 on main 583ce6f4 with 167 tests. Close the person menu and the narrow sidebar with two quick Escapes so Status takes clicks in English and Arabic.
 - 2026-12-17 Require screenshots in pull request descriptions. Show the Activity fixes before and after in English and Arabic. Move providers up after the sidebar fix.
 - 2026-12-17 Verify PR 275 on main. Keep the label of an earlier step visible above a tall draft and leave room for the next question heading after a saved answer.
 - 2026-12-17 Check 90 Phase 1 rows on main. Keep Scroll to end clear of focused search results. Test smooth scrolling and reopening live work.
 - 2026-12-17 Keep long questions inside their cards after answering. Check both languages.
 - 2026-12-17 Keep digits and punctuation on the page’s side. Name each fold button by its question and keep visible Find matches folded.
-- 2026-12-17 Check each empty caret, prompt and label against the page direction. Measure both edges of the picker’s space and its placement in each language.
-- 2026-12-17 Start empty fields, prompts and folder labels on the right in Arabic. Keep Send on the left and the agent picker beside the paperclip.
-- 2026-12-17 Keep answers visible and find question titles and words under the ellipsis.
-- 2026-12-17 Fold questions to a one-line preview. Keep edits and Save. Reopen from Answer or Find.
-- 2026-12-17 Keep sidebar save failures visible after switching jobs. Test a refused Snooze in English and Arabic and confirm the archived record opens behind Settings before Close.
-- 2026-12-17 Keep focus on the row after Pin or Snooze, support Shift+Tab to the menu button and close an unanswered Archive question when the page changes.
-- 2026-12-17 Add a keyboard and pointer menu to compact job rows in Working on and search. Pin, snooze, open the record or confirm Archive. Keep Find in activity for active jobs.
