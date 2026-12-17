@@ -54,6 +54,7 @@ function checkText(stored: string, preview: string | null) {
 function markOtherKind(userData: string, name: string) {
   const store = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
   try {
+    store.exec("PRAGMA busy_timeout = 5000");
     const change = store.prepare("UPDATE attachments SET kind = 'example' WHERE name = ?");
     assert.equal(change.run(name).changes, 1);
   } finally {
@@ -62,6 +63,54 @@ function markOtherKind(userData: string, name: string) {
 }
 
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, keyboard users can tell two long unfamiliar names apart`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`long-files-${language}`, language, turns);
+      const { page, userData } = app;
+      const say = messagesOf(language);
+      try {
+        await setPageSize(page, { width: 960, height: 640 });
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        const start = language === "ar" ? "المحفظة-" : "Portfolio-";
+        const common = start + "Example".repeat(9);
+        const names = [common + "-first.example", common + "-second.example"] as const;
+        await pick(
+          page,
+          names.map((name) => file(name, "cv.pdf")),
+        );
+        await shown(page.getByText(names[1], { exact: true }));
+        await send(page, say, "Compare the names.");
+        const feed = page.locator("[data-part=feed]");
+        await shown(feed.getByText("Compare the names.", { exact: true }), { timeout: STEP_MS });
+        const id = shownId(page);
+        await page.evaluate(() => {
+          location.hash = "#applications";
+        });
+        await shown(page.locator("main li").first());
+        for (const name of names) markOtherKind(userData, name);
+        await page.evaluate((key) => {
+          location.hash = `#workspace/${key}`;
+        }, id);
+        const list = feed.getByRole("list", { name: say("feed.otherFiles") });
+        await shown(list, { timeout: STEP_MS });
+        for (const name of names) {
+          const label = list.getByText(name, { exact: true });
+          assert.ok(await label.evaluate((row) => row.scrollWidth <= row.clientWidth), name);
+        }
+        await attachmentShot(page, join(shots, `long-${language}.png`));
+        await openFind(page, say);
+        await fieldOf(page, say).fill("second.example");
+        await counted(page, 1);
+        assert.ok((await findFacts(page)).inView);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   for (const appearance of ["light", "dark"] as const) {
     void test(
       `in ${language} and ${appearance}, an unfamiliar attachment shows only its name`,
@@ -108,6 +157,7 @@ for (const language of ["en", "ar"] as const) {
             feed.getByRole("button", { name: say("feed.previewDocument", { name: known.name }) }),
           );
           await previewShots(page, name, `other-${label}`);
+          await shown(feed.getByText(say("feed.otherFilesNote"), { exact: true }));
         } finally {
           await app.close();
         }

@@ -410,6 +410,7 @@
     "copyDocumentFailed": "Copy failed. Reopen the preview.",
     "fileSize": "{{extension}} · {{size}}",
     "otherFiles": "Attachments in an unknown format",
+    "otherFilesNote": "The agent can’t read this format.",
     "yourMessage": "Your message",
     "showFull": "Show full message",
     "showLess": "Show less",

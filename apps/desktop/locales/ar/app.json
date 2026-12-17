@@ -410,6 +410,7 @@
     "copyDocumentFailed": "تعذّر النسخ. أعد فتح المعاينة.",
     "fileSize": "{{extension}} · {{size}}",
     "otherFiles": "مرفقات بتنسيق غير معروف",
+    "otherFilesNote": "لا يستطيع الوكيل قراءة هذا التنسيق.",
     "yourMessage": "رسالتك",
     "showFull": "عرض الرسالة كاملة",
     "showLess": "عرض أقل",
