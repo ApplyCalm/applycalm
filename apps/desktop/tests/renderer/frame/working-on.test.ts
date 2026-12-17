@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ListedApplication, Status } from "../../../src/shared/applications.ts";
-import { workingOnIds } from "../../../src/renderer/frame/working-on.ts";
+import { workingOnIds, commandOrder } from "../../../src/renderer/frame/working-on.ts";
+
+void test("recent jobs keep their shortcut while the palette is open and refresh on reopen", () => {
+  const first = { id: "1", changed: new Date(10) };
+  const second = { id: "2", changed: new Date(20) };
+  const opened = commandOrder([first, second]);
+  assert.deepEqual(opened, [second, first]);
+  const newer = { ...first, changed: new Date(30) };
+  assert.deepEqual(commandOrder([newer, second], opened), [second, newer]);
+  assert.deepEqual(commandOrder([newer], opened), [newer]);
+  assert.deepEqual(commandOrder([newer, second]), [newer, second]);
+});
 
 // Made-up data only (AGENTS.md, rule 8).
 const row = (

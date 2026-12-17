@@ -16,6 +16,7 @@ import { NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { pickerWords } from "../picker-words.ts";
+import { isSettings } from "../settings/sections.ts";
 import {
   asksNewApplication,
   heldOrComposing,
@@ -183,6 +184,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   useNewApplicationKeys(openNew);
   const drop = useRowDrop(base);
   const commands = useCommands();
+  const active = isSettings(location.hash.slice(1)) ? undefined : openId;
   const pages = destinations(t, base);
   const newName = t("start.newApplication");
   const newApplication = {
@@ -225,7 +227,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       >
         <CoveredContext value={covered || commands.menu !== undefined}>{children}</CoveredContext>
         {commands.menu === undefined ? null : (
-          <Commands menu={commands.menu} current={openId} pages={pages} close={commands.close} />
+          <Commands menu={commands.menu} current={active} pages={pages} close={commands.close} />
         )}
       </Frame>
     </PaneDragContext>

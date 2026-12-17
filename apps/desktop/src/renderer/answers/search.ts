@@ -3,7 +3,7 @@
 // answer. Claude chose it while the owner was away (PROGRESS, Questions 17).
 
 /** Text as the search compares it: without marks such as Arabic vowels, in lower case. */
-function plainText(text: string): string {
+export function plainText(text: string): string {
   return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
