@@ -76,7 +76,9 @@ No scheduled tasks beyond the daily posting watch, no usage tracking, no speech,
 
 ## Phase 1, sorted
 
-On 2026-12-17 the owner moved three sign-in items to Phase 2. That leaves **93 of the original 96 items** in Phase 1, including 12 of the 15 provider items. The tables below preserve the original scan.
+On 2026-12-17 the owner moved three sign-in items and three playback items to Phase 2. That leaves **90 of the original 96 items** in Phase 1, including 12 of the 15 provider items and 25 of the 28 attachment items. The tables below preserve the original scan.
+
+The Play button on a video draft and playback of sent audio and video wait for a provider that accepts recordings. See [Messages and composer](../T3_FEATURES.md#3-messages-and-composer).
 
 Installed Codex handles the browser response itself. ApplyCalm keeps the controls to open the sign-in page and copy its link. The field for pasting a return address and the help for that step belong with managed sign-in. “Continue authentication” and its expiry message belong with providers that use the Agent Client Protocol. See [Settings and providers](./settings-providers.md#85-sign-in-and-sign-out).
 

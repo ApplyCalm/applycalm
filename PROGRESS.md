@@ -2,13 +2,13 @@
 
 ## Now
 
-Next 138. The owner moved three sign-in items to Phase 2. Of 93 Phase 1 items, 89 are built across branches. Next, show the preview icon on attached documents in Activity. Next 1 still needs the owner for three Phase 0 checks.
+Next 138. Six items moved to Phase 2. Of 90 Phase 1 items, 89 are built across branches. Next, add the document preview icon in Activity.
 
 See `docs/log/` for `main`.
 
 [Owner answers](./docs/log/owner-answers.md) include Claude's choices since 2026-12-02. Add new ones under Questions. [Owner review](./docs/log/owner-read.md) lists the code to read line by line and the pictures that wait.
 
-PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 93 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
+PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 90 Phase 1 [T3 Code rows](./docs/t3/README.md) (63, 64) and security findings, promises first (130).
 
 ## Next
 
@@ -149,7 +149,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 93 Phase 
 135. Done.
 136. Done.
 137. Done.
-138. Build the 93 [Phase 1 items](./docs/t3/README.md#phase-1-sorted) in the order the owner chooses, including Find in the thread menu and command palette.
+138. Build the 90 [Phase 1 items](./docs/t3/README.md#phase-1-sorted) in the order the owner chooses, including Find in the thread menu and command palette.
 139. Ask the owner for a phase for the 598 rows of docs/t3 marked `Build` that are not built, and a yes or no for the 211 marked `Ask`, an area at a time as its turn comes.
 140. Done.
 141. In the mirror measure (`measure.ts`, a judge path), pair the parts of one name by their order, so that a name's second part meets its second in Arabic, and read a part's edges in the page's direction, not its own (council of `mirror-edge`).
@@ -175,7 +175,7 @@ PR 238, Next 219. Round 12. Next 220 (78). Before Next 121, finish the 93 Phase 
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
-164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
+164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Both passed in under 3 s alone. The 10 s probe timed out again on 2026-12-17 during full checks for documentation only.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
@@ -263,8 +263,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-17 Next 138. Move playback to Phase 2. Keep recordings out of Phase 1.
 - 2026-12-17 Next 138. Move three sign-in items to Phase 2. Keep Open and Copy for installed Codex.
-
 - 2026-12-16 Next 219. Hide the browser retry while a site card waits.
 - 2026-12-16 Next 219. Hide retries once a turn starts.
 - 2026-12-16 Next 219. Keep DNS refusals. Hide retries for closed jobs and open questions.

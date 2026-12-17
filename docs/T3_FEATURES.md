@@ -74,6 +74,8 @@ ApplyCalm has less to carry. Each turn starts a new harness thread from the appl
 
 ## 3. Messages and composer
 
+On 2026-12-17 the owner moved audio and video playback to Phase 2 with a provider that can accept recordings. This covers the video Play button in the message box and playback of audio and video in Activity. Phase 1 keeps recordings out of the workspace. Its locked Codex receives text and pictures and cannot read a local file path.
+
 | T3 Code                                                                                                                                                                       | ApplyCalm                                                                                                                                                                                                       | Decision                           |
 | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------- |
 | Message the agent in a thread                                                                                                                                                 | Same                                                                                                                                                                                                            | **P1**                             |
