@@ -13,6 +13,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
+import { latestMoves } from "../latest.ts";
 import type { FeedItem, StepRow } from "../preview/model.ts";
 import { FOCUS, Icon } from "@applycalm/ui";
 import { When } from "./When.tsx";
@@ -25,12 +26,16 @@ import { useRunActions } from "./run-actions.ts";
 function SearchLinks({ links }: { readonly links: readonly string[] }) {
   const { t } = useTranslation();
   const open = useRunActions()?.openSearchLink;
+  const [visits] = useState(latestMoves);
   const [failed, setFailed] = useState(false);
   async function visit(link: string) {
+    // The last free tab can still be starting when the next result is refused.
+    const latest = visits.begin();
     try {
-      setFailed(!(await open?.(link)));
+      const opened = await open?.(link);
+      if (latest()) setFailed(!opened);
     } catch {
-      setFailed(true);
+      if (latest()) setFailed(true);
     }
   }
   return (

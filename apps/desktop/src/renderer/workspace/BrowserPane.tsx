@@ -11,7 +11,7 @@ import {
   RotateCw,
   X,
 } from "lucide-react";
-import { use, useState } from "react";
+import { use, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Application, Tab } from "../preview/model.ts";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
@@ -30,16 +30,37 @@ interface TabsProps {
   readonly onClose?: (index: number) => void;
 }
 
+// Watch the strip. A new address replaces the tab element and must not move Close under the pointer.
+function revealTab(strip: HTMLUListElement | null, shown: number) {
+  if (!strip) return undefined;
+  const reveal = () => {
+    if (strip.scrollWidth <= strip.clientWidth) return;
+    // Resizing must not scroll a keyboard user's next action out of sight.
+    const target = strip.querySelector("li:focus-within") ?? strip.children.item(shown);
+    target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  const sizes = new ResizeObserver(reveal);
+  sizes.observe(strip);
+  return () => sizes.disconnect();
+}
+
 export function Tabs({ tabs, shown = 0, off = false, canClose, onShow, onClose }: TabsProps) {
   const { t } = useTranslation();
+  // Three tabs fit at the minimum pane width. Keep their outlines outside the buttons.
+  const scroll = tabs.length > 3;
+  const reveal = useCallback((strip: HTMLUListElement | null) => revealTab(strip, shown), [shown]);
   return (
     <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line bg-sunken px-2">
-      <ul aria-label={t("browser.tabs")} className="flex min-w-0 gap-1">
+      <ul
+        ref={scroll ? reveal : undefined}
+        aria-label={t("browser.tabs")}
+        className={`flex min-w-0 gap-1 ${scroll ? "overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&_button]:focus-visible:-outline-offset-2" : ""}`}
+      >
         {tabs.map((tab, index) => (
           <li
             // Two tabs can show one address, so a tab is known by its place too.
             key={`${String(index)} ${tab.host}${tab.path}`}
-            className={`flex h-8 min-w-0 max-w-56 items-center gap-1 rounded-t-control ps-3 pe-1 ${
+            className={`flex h-8 max-w-56 items-center gap-1 rounded-t-control ps-3 pe-1 ${scroll ? "min-w-28" : "min-w-0"} ${
               index === shown ? "border border-b-0 border-line bg-surface" : "hover:bg-line"
             }`}
           >
@@ -48,7 +69,7 @@ export function Tabs({ tabs, shown = 0, off = false, canClose, onShow, onClose }
               type="button"
               dir="auto"
               aria-current={index === shown ? "true" : undefined}
-              className={`min-w-0 flex-1 self-stretch truncate text-start text-small ${FOCUS}`}
+              className={`min-w-0 flex-1 self-stretch truncate text-start text-small ${scroll ? "-mx-1 px-1" : ""} ${FOCUS}`}
               onClick={() => onShow?.(index)}
             >
               {tab.name}
