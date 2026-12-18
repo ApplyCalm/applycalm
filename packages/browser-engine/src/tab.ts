@@ -474,6 +474,8 @@ function lockPage(tabs: Tabs, page: WebContents): void {
 }
 
 async function openIn(tabs: Tabs, page: WebContents, address: URL | undefined): Promise<void> {
+  // Reloading the temporary blank page would cancel the requested site.
+  if (address === undefined && preparing(page)) return;
   if (address === undefined) return page.reload();
   return openAddress(page, address, { window: tabs.window, limit: LOAD_LIMIT_MS }, (reason) => {
     if (reason) tabs.failed.set(page, { reason, retry: address });
