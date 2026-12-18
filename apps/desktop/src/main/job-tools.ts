@@ -5,6 +5,7 @@ import { dropForms } from "@applycalm/browser-engine/held";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { handedOver } from "@applycalm/core/fill";
+import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent } from "@applycalm/core/runs";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
@@ -17,7 +18,7 @@ import type { JobRunOptions } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf, harnessOf } from "./run-agent.ts";
-import type { TurnEnds, TurnTools } from "./turn-ends.ts";
+import type { TurnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
@@ -27,8 +28,6 @@ const TOOL_TIMEOUT_SEC = 120;
 export interface Driven {
   readonly run: number;
   readonly owner: TabOwner;
-  // A held form also transfers ownership, but only the person's input cancels startup.
-  taken?: true;
 }
 
 /** What every turn of the runs shares. */
@@ -44,6 +43,8 @@ export interface Runs {
   readonly ends: TurnEnds;
   /** Who drives the tab, for each application whose turn at work drives it. */
   readonly driven: Map<number, Driven>;
+  /** The last run taken by the person on each job. A held form alone cancels no requests. */
+  readonly taken: Map<number, number>;
   readonly readerFor: (application: number) => Promise<PageReader>;
   /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
   readonly quitting: { now: boolean; readonly turns: Set<Promise<boolean>> };
@@ -114,14 +115,15 @@ export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type)
  * browser bar or by Take control, so the turn ends. A turn that handed the tab over ends by itself.
  */
 export async function tookControl(
-  runs: Stops & { readonly options: Pick<JobRunOptions, "workspace" | "changed"> },
+  runs: Stops &
+    Pick<Runs, "taken"> & { readonly options: Pick<JobRunOptions, "workspace" | "changed"> },
   application: number,
   driven: Driven,
 ): Promise<void> {
   // Before the turn has ended, the tab is already the person's: a form they send opens.
   driven.owner.toPerson();
   if (runs.driven.get(application) !== driven) return;
-  driven.taken = true;
+  runs.taken.set(application, driven.run);
   runs.options.changed(application);
   // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
@@ -214,32 +216,44 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
 }
 
 /** A press can reach the tab while its tools or provider settings are still loading. */
-export function launchTurn(
+export async function launchTurn(
   runs: Runs,
-  application: number,
-  turn: TurnTools & Pick<Made, "owner">,
-  work: () => Effect.Effect<string, unknown>,
+  scope: TurnRun | SearchRun,
+  made: Made,
+  setup: { readonly over: AbortController; readonly useOwnSetup: boolean },
 ) {
-  const taken = turn.owner?.taken === true;
-  // Use the usual interrupted exit so finish saves the reason and closes the tools.
-  const fiber = Effect.runFork(taken ? Effect.interrupt : work());
-  runs.ends.keep(fiber, turn);
-  if (taken) runs.stoppedBy.set(fiber, "tookControl");
-  else {
-    runs.working.set(application, fiber);
-    runs.options.changed(application);
+  const { agent, application, run } = scope;
+  const { options } = runs;
+  const work = await turnWork(runs, scope, made);
+  const confirmed =
+    runs.taken.get(application) === run || harnessOf(agent) !== "codex"
+      ? undefined
+      : await providerStore(agent.providerFile).read();
+  const turn = { over: setup.over, tools: made.tools };
+  if (runs.taken.get(application) === run) {
+    // The posting watch can settle a closed job before there's a fiber for it to stop.
+    const closed = await options.workspace(closedBeforeApplying(application));
+    const fiber = Effect.runFork(Effect.interrupt);
+    runs.ends.keep(fiber, turn);
+    runs.stoppedBy.set(fiber, closed ? "postingClosed" : "tookControl");
+    return fiber;
   }
+  const harness = options.harness(confirmed, setup.useOwnSetup, setupOf(agent));
+  const fiber = Effect.runFork(work(harness));
+  runs.ends.keep(fiber, turn);
+  runs.working.set(application, fiber);
+  options.changed(application);
   return fiber;
 }
 
 /** A search turn at work: its scope and the folder made for it. */
-export type SearchRun = SearchScope & Pick<TurnRun, "cwd">;
+export type SearchRun = SearchScope & Pick<TurnRun, "cwd" | "agent" | "run">;
 
 /**
  * Starts what the turn of `scope` works with, and gives the work a harness runs for it: a search,
  * which has none of ApplyCalm's tools, or a turn with its tools, kept in `made`.
  */
-export async function turnWork(
+async function turnWork(
   runs: Runs,
   scope: TurnRun | SearchRun,
   made: Made,

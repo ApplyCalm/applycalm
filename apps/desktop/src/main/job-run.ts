@@ -22,7 +22,6 @@ import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
 import type { FillTurnSchema } from "../shared/job.ts";
-import { providerStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
@@ -40,7 +39,6 @@ import {
   stopDriving,
   stopPrevious,
   takeControl,
-  turnWork,
 } from "./job-tools.ts";
 import { type StoppedBy, stoppedFor, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -52,7 +50,6 @@ import {
   type ProviderAsk,
   type Recipient,
   type RunAgent,
-  setupOf,
 } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
@@ -260,11 +257,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
-    const work = await turnWork(runs, turnRun, made);
-    const confirmed =
-      harnessId !== "codex" ? undefined : await providerStore(agent.providerFile).read();
-    const start = () => work(options.harness(confirmed, useOwnSetup, setupOf(agent)));
-    const fiber = launchTurn(runs, scope.application, { ...made, over: turnOver }, start);
+    const fiber = await launchTurn(runs, turnRun, made, { over: turnOver, useOwnSetup });
     const { owner, helpers } = made;
     return { run, cwd, fiber, turnOver, owner, helpers, agent };
   } catch (error) {
@@ -430,7 +423,12 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, wh
       () => stopPrevious(runs, scope.application),
       when,
     );
-    return agent && !runs.quitting.now ? begin(runs, scope, agent) : undefined;
+    if (!agent || runs.quitting.now) return undefined;
+    const begun = await begin(runs, scope, agent);
+    if (runs.working.get(scope.application) === begun.fiber) return begun;
+    // Queued moves cannot see a cancelled start in working. Finish its cleanup here.
+    await finish(runs, scope, begun);
+    return undefined;
   });
   if (started === undefined) return false;
   return finish(runs, scope, started);
@@ -455,7 +453,10 @@ function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   let latest: { application: number } | undefined;
   const stillCurrent = (application: number) => {
     const before = latest;
-    return () => latest === before || latest?.application === application;
+    const taken = runs.taken.get(application);
+    return () =>
+      runs.taken.get(application) === taken &&
+      (latest === before || latest?.application === application);
   };
   const queued = (scope: AnyScope, when: () => boolean) =>
     queuedTurn(runs, starting, scope, () => {
@@ -492,6 +493,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     stoppedBy: new WeakMap(),
     ends: turnEnds(),
     driven: new Map(),
+    taken: new Map(),
     readerFor: readers.readerFor,
     quitting: { now: false, turns: new Set() },
   };
@@ -506,7 +508,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     send: (sent) => startSent(next, sent),
     goOn: (application, link, recipient) =>
       goOn(recipient ? confirmedTurns(next, recipient) : next, application, link),
-    goOnUnlessAtWork: (application, link, current) =>
+    goOnUnlessAtWork: (application, link, current = stillCurrent(application)) =>
       goOn(unlessAtWork(current), application, link),
     stillCurrent,
     turnThenFit: (scope) => turnThenFit(next, scope),

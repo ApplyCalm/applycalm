@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 285 on take-control-at-start. Both languages stopped the fill before launch. Finish council review and CI, merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+Next 285 on take-control-at-start. The packaged app kept the person's input in English and Arabic. All 135 tests in 15 macOS suites passed. Finish CI, merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -285,7 +285,8 @@ The stack holds 235 to 246.
 284. Done on main 0bb39a2f (PR 300).
 285. Check taking control before the fill harness starts (Gemini, PR 299).
 286. Check a slow harness exit when the tool server fails to close (Gemini, PR 299).
-287. Check how the toolbar reports a failed Take control call or a prolonged activity outage (Gemini, PRs 299 and 300).
+287. Check how the app reports a failed Take control call from the tab or toolbar and a prolonged activity outage (Gemini, PRs 299 and 300).
+288. Check input before the fill watches the tab, including during a document save. Check Stop, toolbar status and when browser moves finish during startup (council, Next 285).
 
 ## Questions
 
@@ -299,6 +300,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-18 Next 285. Taking control during startup stops the fill before it reaches the harness. Hand back started one new turn in English and Arabic. All 129 tests in 14 macOS suites passed.
-- 2026-12-18 Verified PR 300 on main 0bb39a2f. All 125 tests in 14 macOS suites passed. Both languages recovered Take control without another job change.
-- 2026-12-18 PR 300. Take control keeps the last known turn during a failed read. Job changes no longer postpone the next retry. Only test builds with their own data folder can trigger the failure.
+- 2026-12-19 Next 285. A click in the form cancels both queued Hand back requests. The run records a closed posting. The app closes the tools and removes the turn folder before archiving.
