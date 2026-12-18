@@ -10,10 +10,16 @@ import { addEntry, listEntries, updateEntry } from "@applycalm/core/profile";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import { waitingTailoring } from "@applycalm/core/tailor";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect, Schema } from "effect";
 import { Statement } from "effect/sql";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
-import type { TurnScope } from "../../src/main/job-run.ts";
+import { goOn, type NextTurns } from "../../src/main/job-next.ts";
+import { nextTurnsOf, type TurnScope } from "../../src/main/job-run.ts";
+import { sharedRuns } from "../../src/main/job-tools.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
+import { failingServer } from "../failing-server.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
@@ -128,6 +134,75 @@ void test("an excluded entry still listed in the CV blocks the task before it re
 });
 
 const unused = () => assert.fail("Tailoring reached outside its CV tool");
+
+function failingClose(run: NextTurns["runTurn"]) {
+  const closing = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const runTurn: typeof run = (scope) => {
+    assert.ok("tools" in scope && scope.tools);
+    const tools = scope.tools;
+    return run({
+      ...scope,
+      tools: async (made) => {
+        const server = await tools(made);
+        const stop = async () => {
+          await server.stop();
+          closing.resolve();
+          await release.promise;
+          await (await failingServer()).stop();
+        };
+        return { ...server, stop };
+      },
+    });
+  };
+  return { runTurn, closing, release };
+}
+
+void test("Try again and a message during failed shutdown keep one CV proposal without a second run", async () => {
+  const folder = testFolder("job-tailor");
+  const workspace = openWorkspace(folder);
+  const application = await choose(folder, workspace);
+  const [entry] = await workspace(listEntries);
+  assert.ok(entry);
+  const patch = { kind: "replace_summary", text: "Map editor", cites: [entry.id] };
+  const call = { name: "ac_resume_propose_diff", arguments: { patches: [patch] } };
+  let starts = 0;
+  const runs = sharedRuns(
+    {
+      folder,
+      workspace,
+      runs: folder,
+      harness: () => {
+        starts += 1;
+        return fakeHarness([call]);
+      },
+      agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+      tab: unused,
+      takeFailed: unused,
+      cleanupFailed: unused,
+      changed: (id) => assert.equal(id, application),
+      playbooks: [],
+      appLanguage: () => "en",
+    },
+    unused,
+  );
+  const { next, retry, unlessAtWork, stillCurrent } = nextTurnsOf(runs, oneAtATime());
+  const { runTurn, closing, release } = failingClose(next.runTurn);
+  const done = assert.rejects(
+    goOn({ ...next, runTurn }, application, link),
+    /Failed to close tools/,
+  );
+  await Promise.race([closing.promise, done]);
+  try {
+    await goOn(retry(stillCurrent(application)), application, link);
+    await goOn(unlessAtWork(stillCurrent(application)), application, link);
+  } finally {
+    release.resolve();
+    await done;
+  }
+  assert.equal(starts, 1);
+  assert.deepEqual((await workspace(waitingTailoring(application)))?.patches, [patch]);
+});
 
 async function startTools(scope: TurnScope, run: number) {
   assert.ok(scope.tools);

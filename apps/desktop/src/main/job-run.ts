@@ -9,7 +9,7 @@ import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
-import { chooseCv, skipFit } from "@applycalm/core/fit";
+import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent, answerSite, employerRoute, endRun, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
@@ -125,6 +125,8 @@ export interface TurnScope {
    */
   readonly turn: TurnWords | ((signal: AbortSignal) => Promise<TurnWords>);
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
+  /** Quit must wait for proposed changes even when closing the tool server fails. */
+  readonly keepTailoring?: (endedWell: boolean) => Promise<void>;
   /**
    * A fill turn's site, read at each of its moves: the turn holds the profile, so its tab opens the
    * job link, the form the person confirmed and pages on the sites they confirmed (ARCHITECTURE §4.4).
@@ -254,10 +256,10 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
   const { workspace, changed } = options;
   const harnessId = harnessOf(agent);
   const run = await workspace(startRun(scope.application, harnessId));
-  changed(scope.application);
   const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
   const turnOver = new AbortController();
   try {
+    changed(scope.application);
     await workspace(addRunEvent(run, agentUsed(agent)));
     // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.
     // A locked turn runs so for everyone, so it never carries the mark (owner, 2026-12-08, and
@@ -275,9 +277,12 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
   } catch (error) {
     turnOver.abort();
     stopDriving(runs, scope.application, made.owner);
+    const { fiber } = made;
+    if (fiber && runs.working.get(scope.application) === fiber)
+      runs.working.delete(scope.application);
     return cleanup(
       [
-        () => made.tools?.stop(),
+        () => (fiber ? runs.ends.stop(fiber) : made.tools?.stop()),
         () => made.helpers?.stop(),
         () => workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" })),
         ...lastSteps(options, scope.application, run, made.cwd),
@@ -320,15 +325,20 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     // A newer turn of the application may have started since, and it stays at work.
     if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
   };
+  const completed = () => ended?.state === "ended" && ended.note === undefined;
   await cleanup([
     readEnd,
     () => workspace(endRun(run, ended?.state ?? "failed", ended?.note)),
     release,
     () => runs.ends.close(fiber),
+    () => ("keepTailoring" in scope ? scope.keepTailoring?.(completed()) : undefined),
+    () => {
+      if ("keepTailoring" in scope) runs.tailoring.delete(scope.application);
+    },
     () => helpers?.stop(),
     ...lastSteps(runs.options, scope.application, run, cwd),
   ]);
-  return ended?.state === "ended" && ended.note === undefined;
+  return completed();
 }
 
 /**
@@ -352,10 +362,15 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, wh
   const { workspace } = runs.options;
   const started = await starting.inTurn(async () => {
     if (runs.quitting.now) return undefined;
+    if ("keepTailoring" in scope) {
+      if (runs.tailoring.has(scope.application)) return undefined;
+      if ((await workspace(dueTurn(scope.application))) !== "tailor") return undefined;
+    }
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
     const begun = await startAfterHandover(runs, scope, when, begin);
     if (!begun) return undefined;
+    if ("keepTailoring" in scope) runs.tailoring.add(scope.application);
     if (runs.working.get(scope.application) === begun.fiber) return begun;
     // Queued moves cannot see a cancelled start in working. Finish its cleanup here.
     await finish(runs, scope, begun);

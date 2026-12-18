@@ -14,7 +14,7 @@ import { after, test } from "node:test";
 import { inspect } from "node:util";
 import { Effect } from "effect";
 import { errorLog } from "../../src/main/error-log.ts";
-import { turnEnds } from "../../src/main/turn-ends.ts";
+import { turnEnds, turnFailure } from "../../src/main/turn-ends.ts";
 import { failingServer } from "../failing-server.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-errors-"));
@@ -23,6 +23,24 @@ let made = 0;
 const freshFile = (): string => join(folder, `data-${(made += 1)}`, "logs", "errors.log");
 const AT = new Date("2026-12-04T11:14:03.120Z");
 const LATER = new Date("2026-12-04T11:18:41.007Z");
+
+void test("a posting sweep and the stopped turn report each nested failure once", async () => {
+  const ends = turnEnds();
+  const fiber = Effect.runFork(Effect.never);
+  ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
+  const [stop] = await Promise.allSettled([ends.stop(fiber)]);
+  assert.equal(stop.status, "rejected");
+  const settled = turnFailure([stop.reason, new Error("Failed to release the form")]);
+  const sweep = turnFailure([settled, new Error("Failed to save the next posting")]);
+  const log = errorLog(freshFile());
+  log.write(sweep, "unhandledRejection", AT);
+  log.write(stop.reason, "unhandledRejection", LATER);
+  const text = readFileSync(log.file, "utf8");
+  assert.equal(text.match(/Failed to close tools/g)?.length, 1);
+  assert.match(text, /Failed to release the form/);
+  assert.match(text, /Failed to save the next posting/);
+  assert.equal(log.seen()?.count, 3);
+});
 
 void test("a late Take control report cannot reopen a dismissed shutdown failure", async () => {
   const ends = turnEnds();

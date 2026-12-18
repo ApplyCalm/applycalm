@@ -86,7 +86,6 @@ export async function tailoringTurn(
     // Each change keeps the words of its line as the agent read the CV, so one whose line the
     // person edits or moves later is dropped (the owner, 2026-12-08).
     await next.workspace(keepTailoring(turn.run, bound(sent().cv, patches)));
-    next.changed(application);
   };
   return { scope: { application, link, turn: words, tools }, keep };
 }
