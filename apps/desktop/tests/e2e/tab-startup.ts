@@ -8,9 +8,19 @@ import { moveApplication } from "@applycalm/core/tracking";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
-import { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import type { WebContents } from "electron";
-import { type JobRuns, jobRuns } from "../../src/main/job-run.ts";
+import { type JobRuns, jobRuns, nextTurnsOf, type TurnScope } from "../../src/main/job-run.ts";
+import { readerManager } from "../../src/main/job-readers.ts";
+import {
+  activityOf,
+  browserActivityOf,
+  type Runs,
+  sharedRuns,
+  takeControl,
+  watchHandBack,
+} from "../../src/main/job-tools.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 
@@ -187,6 +197,80 @@ async function cancelledBeforeSave(jobs: JobRuns, application: number) {
   }
 }
 
+function startupFill(application: number): TurnScope {
+  const link = startupJob.sourceUrl;
+  return {
+    application,
+    link,
+    turn: jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" }),
+    fillSite: async () => ({ sites: [link], form: link }),
+    tools: async ({ drive }) => {
+      drive();
+      return serveTools(Layer.empty);
+    },
+  };
+}
+
+async function pendingTurns(page: WebContents, folder: string, workspace: Workspace) {
+  const application = await workspace(addApplication(startupJob));
+  const other = await workspace(addApplication(startupJob));
+  const tab = () => page;
+  const readers = readerManager(tab);
+  const idleFolders: string[] = [];
+  let taking: Promise<void> | undefined;
+  let cancel = false;
+  const runs: Runs = sharedRuns(
+    {
+      workspace,
+      folder,
+      tab,
+      runs: folder,
+      harness: () => fakeHarness([]),
+      agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+      playbooks: [],
+      appLanguage: () => "en",
+      changed: (id) => {
+        if (!cancel || id !== application) return;
+        if (!activityOf(runs, id).working) idleFolders.push(...foldersOf(folder));
+        if (runs.driven.get(id)?.run === "starting" && !runs.driven.get(id)?.stopped)
+          taking = takeControl(runs);
+      },
+    },
+    readers.readerFor,
+  );
+  const { next, unlessAtWork, retry, stillCurrent } = nextTurnsOf(runs, oneAtATime());
+  const scope = startupFill(application);
+  const ready = Promise.withResolvers<undefined>();
+  const waiting = watchHandBack(runs, other, () => ready.promise, unlessAtWork);
+  const before = browserActivityOf(runs);
+  const automatic = await next.runIfIdle(scope);
+  const preserved = browserActivityOf(runs);
+  ready.resolve(undefined);
+  await waiting;
+  const ended = Effect.runFork(Effect.succeed("done"));
+  runs.working.set(application, ended);
+  const restarted = await retry(stillCurrent(application)).runTurn(scope);
+  runs.working.delete(application);
+  const save = Promise.withResolvers<undefined>();
+  const queued = watchHandBack(runs, application, () => save.promise, unlessAtWork);
+  await takeControl(runs);
+  const fresh = await retry(stillCurrent(application)).runTurn(scope);
+  save.resolve(undefined);
+  await queued;
+  cancel = true;
+  await next.runTurn(scope);
+  await taking;
+  assert.ok(taking);
+  const expected = {
+    automatic: false,
+    preserved: before,
+    restarted: false,
+    fresh: true,
+    idleFolders: [],
+  };
+  assert.deepEqual({ automatic, preserved, restarted, fresh, idleFolders }, expected);
+}
+
 export async function takeAtStart(page: WebContents, folder: string) {
   const workspace = openWorkspace(folder);
   const link = startupJob.sourceUrl;
@@ -213,6 +297,7 @@ export async function takeAtStart(page: WebContents, folder: string) {
   assert.equal(jobs.browserActivity(), "idle");
   assert.deepEqual(changes, []);
   await page.loadURL("about:blank");
+  await pendingTurns(page, folder, workspace);
   await cancelledBeforeSave(jobs, application);
   await beforeSave(page, jobs, application);
   await beforeSave(page, jobs, application, () => leaveAtStart(page, jobs, workspace, folder));
