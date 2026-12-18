@@ -8,9 +8,18 @@ import { DATABASE_FILE } from "@applycalm/core/storage";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import type { Page } from "playwright-core";
-import { browserBar, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
-import { appWith, attachmentShot } from "./fit-steps.ts";
-import { shownId } from "./job-steps.ts";
+import {
+  browserBar,
+  handoff,
+  read,
+  SUMMARY,
+  tabPage,
+  toFill,
+  turnsIn,
+  type,
+} from "./fill-steps.ts";
+import { appWith, attachmentShot, fitCard, importCvs, toFitCard } from "./fit-steps.ts";
+import { send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const background = watchFront();
@@ -127,5 +136,258 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `Reload keeps the page after a failed handoff lookup in ${language}`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const folder = freshFolder("reload-cues-" + language);
+      const stopAsked = join(folder, "asked");
+      const stopsWhen = join(folder, "release");
+      const fill = {
+        calls: [read, type("First name *", "Rana")],
+        waits: true,
+        stopAsked,
+        stopsWhen,
+      };
+      const app = await appWith(
+        "reload-error-" + language,
+        language,
+        turnsIn(language, form, [fill]),
+      );
+      const { page } = app;
+      try {
+        await toFill(page, say, form);
+        const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
+        await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+        const bar = browserBar(page);
+        await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+        await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
+        const loaded = tabPage(app, form).waitForEvent("load");
+        await failLookup(app.userData, stopAsked, () =>
+          bar.getByRole("button", { name: say("browser.reload") }).click(),
+        );
+        writeFileSync(stopsWhen, "");
+        await loaded;
+        await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
+        await attachmentShot(page, join(shots, language + "-reload.png"));
+        assert.equal(await bar.getByText(say("browser.trouble")).count(), 0);
+        await shown(page.locator('[data-part="error-notice"]'));
+        const log = join(folder, "expected.log");
+        renameSync(join(app.userData, "logs", "errors.log"), log);
+        assert.match(readFileSync(log, "utf8"), / takeControl\n.*no such table: agent_runs/s);
+        assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+        await shown(bar.getByText(say("browser.personDriving")));
+        assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "");
+      } finally {
+        writeFileSync(stopsWhen, "");
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `Hand back shows a failed save and can be tried again in ${language}`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const paused = { calls: [read, handoff("button_needs_human", "Review the form.")] };
+      const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+      const app = await appWith(
+        "back-error-" + language,
+        language,
+        turnsIn(language, form, [paused, fill]),
+      );
+      const { page } = app;
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      const db = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
+      try {
+        await toFill(page, say, form, "handoff");
+        const bar = browserBar(page);
+        const back = bar.getByRole("button", { name: say("browser.handBack") });
+        await shown(back);
+        db.exec("PRAGMA busy_timeout = 5000");
+        db.exec(`CREATE TRIGGER refuse_hand_back BEFORE UPDATE OF status ON applications
+        WHEN NEW.status = 'in_progress' BEGIN SELECT RAISE(ABORT, 'Hand back refused'); END`);
+        const notice = page.locator('[data-part="error-notice"]');
+        await back.click();
+        await shown(notice, { timeout: STEP_MS });
+        await shown(back);
+        await attachmentShot(page, join(shots, language + "-back.png"));
+        assert.deepEqual(errors, []);
+        const log = join(freshFolder("back-log-" + language), "expected.log");
+        renameSync(join(app.userData, "logs", "errors.log"), log);
+        assert.match(readFileSync(log, "utf8"), / jobAction\n.*Hand back refused/s);
+        assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+        await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+        db.exec("DROP TRIGGER refuse_hand_back");
+        await back.click();
+        const take = bar.getByRole("button", { name: say("browser.takeControl") });
+        await shown(take, { timeout: STEP_MS });
+        await take.click();
+        assert.deepEqual(
+          forms.requests.filter((request) => request.submit),
+          [],
+        );
+      } finally {
+        db.close();
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("a failed click takeover reaches the same notice as Take control", LIMIT, async () => {
+  const say = messagesOf("en");
+  const folder = freshFolder("click-cues");
+  const stopAsked = join(folder, "asked");
+  const stopsWhen = join(folder, "release");
+  const fill = { calls: [read, type("First name *", "Rana")], waits: true, stopAsked, stopsWhen };
+  const app = await appWith("click-error", "en", turnsIn("en", form, [fill]));
+  const { page } = app;
+  try {
+    await toFill(page, say, form);
+    const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
+    await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+    await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+    const bar = browserBar(page);
+    await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
+    await failLookup(app.userData, stopAsked, () =>
+      tabPage(app, form).locator("#first_name").click(),
+    );
+    writeFileSync(stopsWhen, "");
+    await shown(page.locator('[data-part="error-notice"]'));
+    const log = join(folder, "expected.log");
+    renameSync(join(app.userData, "logs", "errors.log"), log);
+    assert.match(readFileSync(log, "utf8"), / takeControl\n.*no such table: agent_runs/s);
+    assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+    await shown(bar.getByText(say("browser.personDriving")));
+  } finally {
+    writeFileSync(stopsWhen, "");
+    await app.close();
+  }
+});
+
+for (const language of ["en", "ar"] as const) {
+  void test(`the fit card reports a failed CV choice in ${language}`, LIMIT, async () => {
+    const say = messagesOf(language);
+    const app = await appWith("choice-error-" + language, language, turnsIn(language, form, []));
+    const { page } = app;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const db = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
+    try {
+      await importCvs(page);
+      const card = await toFitCard(page, say, { link: form, form });
+      db.exec("PRAGMA busy_timeout = 5000");
+      db.exec(`CREATE TRIGGER refuse_choice BEFORE UPDATE OF cv_id ON applications
+        BEGIN SELECT RAISE(ABORT, 'CV choice refused'); END`);
+      const notice = page.locator('[data-part="error-notice"]');
+      await card.getByRole("button", { name: say("fit.tailor") }).click();
+      await shown(notice, { timeout: STEP_MS });
+      await attachmentShot(page, join(shots, language + "-choice.png"));
+      assert.deepEqual(errors, []);
+      const log = join(freshFolder("choice-log-" + language), "expected.log");
+      renameSync(join(app.userData, "logs", "errors.log"), log);
+      assert.match(readFileSync(log, "utf8"), / jobAction\n.*CV choice refused/s);
+      assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+      const retry = card.getByRole("button", { name: say("fit.tailor"), disabled: false });
+      await shown(retry);
+      await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+      db.exec("DROP TRIGGER refuse_choice");
+      await retry.click();
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+    } finally {
+      db.close();
+      await app.close();
+    }
+  });
+}
+
+// Both presses reach the same card before its saved answer can replace it.
+const pressTwice = (button: HTMLElement | SVGElement) => {
+  if (!(button instanceof HTMLButtonElement)) throw new Error("Expected a button");
+  button.click();
+  button.click();
+};
+
+for (const twice of ["site", "choice", "skip"]) {
+  void test(`two presses on the ${twice} card save once without an error`, LIMIT, async () => {
+    const say = messagesOf("en");
+    const app = await appWith("twice-" + twice, "en", turnsIn("en", form, []));
+    const { page } = app;
+    try {
+      await importCvs(page);
+      await send(page, say, form);
+      const site = await siteCard(page, say, form);
+      const confirm = site.getByRole("button", { name: say("site.confirm") });
+      if (twice === "site") await confirm.evaluate(pressTwice);
+      else await confirm.click();
+      const fit = await fitCard(page, say);
+      if (twice === "skip") {
+        await fit.getByRole("button", { name: say("fit.skip") }).evaluate(pressTwice);
+        await shown(fit.getByText(say("fit.skipped"), { exact: true }), { timeout: STEP_MS });
+      } else {
+        const tailor = fit.getByRole("button", { name: say("fit.tailor") });
+        if (twice === "choice") await tailor.evaluate(pressTwice);
+        else await tailor.click();
+        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+      }
+      assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+void test("an old site answer leaves the current site waiting", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await appWith("changed-site", "en", turnsIn("en", form, []));
+  const { page } = app;
+  try {
+    await importCvs(page);
+    await send(page, say, form);
+    await siteCard(page, say, form);
+    await page.evaluate(
+      (application) =>
+        window.applycalm.answerSite({
+          application,
+          domain: "previous.example",
+          confirmed: true,
+        }),
+      shownId(page),
+    );
+    assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
+    const site = await siteCard(page, say, form);
+    await site.getByRole("button", { name: say("site.confirm") }).click();
+    await fitCard(page, say);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a late Codex effort pick leaves Pi selected without an error", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await appWith("changed-agent", "en", turnsIn("en", form, []));
+  const { page } = app;
+  try {
+    await importCvs(page);
+    await toFitCard(page, say, { link: form, form });
+    const agent = await page.evaluate(async (application) => {
+      await window.applycalm.changeSettings({ piModel: "openai/sample" });
+      await window.applycalm.pickJobAgent({ application, pi: true, model: "openai/sample" });
+      await window.applycalm.pickJobAgent({ application, effort: "high" });
+      return (await window.applycalm.getJob(application)).agent;
+    }, shownId(page));
+    assert.equal(agent.pi, true);
+    assert.equal(agent.model, "openai/sample");
+    assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front", background);

@@ -7,6 +7,7 @@ import { described, type ErrorKind, type ErrorLog } from "./error-log.ts";
 import { handle } from "./ipc.ts";
 
 export interface CaughtErrors {
+  readonly actionFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly takeFailed: (error: unknown) => void;
   readonly deletionFailed: () => void;
@@ -34,6 +35,7 @@ export function catchUncaught(log: ErrorLog): CaughtErrors {
   process.on("uncaughtException", (error) => record(error, "uncaughtException"));
   process.on("unhandledRejection", (reason) => record(reason, "unhandledRejection"));
   return {
+    actionFailed: (error) => record(error, "jobAction"),
     cleanupFailed: (error) => record(error, "jobCleanup"),
     takeFailed: (error) => record(error, "takeControl"),
     deletionFailed: () => {

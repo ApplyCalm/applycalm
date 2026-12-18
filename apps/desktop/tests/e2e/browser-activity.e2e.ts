@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { agentEdge, drag, middle, out, wide } from "./frame-steps.ts";
-import { browserBar, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
-import { appWith, attachmentShot } from "./fit-steps.ts";
-import { shownId } from "./job-steps.ts";
+import { browserBar, read, SUMMARY, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
+import { appWith, attachmentShot, importCvs, toFitCard } from "./fit-steps.ts";
+import { shownId, untilKind } from "./job-steps.ts";
+import { ANSWER, WHY } from "./question-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const background = watchFront();
@@ -27,6 +28,13 @@ async function pinDuringOutage(page: Page, application: string) {
     await page.evaluate((input) => window.applycalm.setPinned(input), { application, pinned });
     await shown(icon, { state: pinned ? "visible" : "detached" });
   }
+}
+
+async function newWorkspace(page: Page, say: Say) {
+  const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
+  await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+  await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+  return rows;
 }
 
 async function checkOutage(page: Page, say: Say) {
@@ -67,13 +75,15 @@ for (const language of ["en", "ar"] as const) {
       const take = bar.getByRole("button", { name: say("browser.takeControl") });
       const save = bar.getByRole("button", { name: say("browser.saveJob") });
       await shown(take);
+      const rows = await newWorkspace(page, say);
+      await shown(take);
       const marker = join(app.userData, "workspace", "fail-browser-activity");
       const reports: string[] = [];
       page.on("pageerror", (error) => reports.push(error.message));
       const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
       writeFileSync(marker, "", { flag: "wx" });
-      const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
-      await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+      // A fresh renderer has never seen a turn id. It must wait for a successful read.
+      await page.reload();
       assert.match((await failed).message, /Browser activity unavailable/);
       await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
       await shown(bar.getByRole("status"), { state: "detached" });
@@ -117,6 +127,42 @@ for (const language of ["en", "ar"] as const) {
 }
 
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `a known fill stays reachable across a workspace switch in ${language}`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+      const app = await appWith("switch-" + language, language, turnsIn(language, form, [fill]));
+      const { page } = app;
+      try {
+        await toFill(page, say, form);
+        const owner = shownId(page);
+        const bar = browserBar(page);
+        const take = bar.getByRole("button", { name: say("browser.takeControl") });
+        await shown(take);
+        const marker = join(app.userData, "workspace", "fail-browser-activity");
+        writeFileSync(marker, "", { flag: "wx" });
+        const rows = await newWorkspace(page, say);
+        await checkOutage(page, say);
+        await attachmentShot(page, join(shots, language + "-switch.png"));
+        assert.equal(await take.count(), 1);
+        await take.click();
+        await shown(take, { state: "detached" });
+        await rows.locator(`a[href$="workspace/${owner}"]`).click();
+        await untilEnded(page, "ended: tookControl");
+        await checkOutage(page, say);
+        assert.equal(await take.count(), 0);
+        const back = bar.getByRole("button", { name: say("browser.handBack") });
+        assert.equal(await back.count(), 0);
+        unlinkSync(marker);
+        await shown(back, { timeout: STEP_MS });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `Take control reaches the last known fill in the narrowest pane in ${language}`,
     LIMIT,
@@ -166,12 +212,69 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(await area.boundingBox(), before, "The notice moved the live form");
         await take.click();
         await untilEnded(page, "ended: tookControl");
+        await shown(take, { state: "detached", timeout: STEP_MS });
         unlinkSync(marker);
         await shown(bar.getByRole("button", { name: say("browser.handBack") }), {
           timeout: STEP_MS,
         });
         assert.equal(await take.count(), 0);
       } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const start of ["approval", "answer"]) {
+  void test(
+    `Take control follows a fill started by an ${start} during an outage`,
+    LIMIT,
+    async () => {
+      const say = messagesOf("en");
+      const endsWhen = join(freshFolder("ask-" + start), "finish");
+      const ask = {
+        calls: [read, { name: "ac_ask_user", arguments: { question: WHY } }],
+        endsWhen,
+      };
+      const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+      const turns = start === "answer" ? [ask, fill] : [fill];
+      const app = await appWith("outage-" + start, "en", turnsIn("en", form, turns));
+      const { page } = app;
+      const marker = join(app.userData, "workspace", "fail-browser-activity");
+      const bar = browserBar(page);
+      const take = bar.getByRole("button", { name: say("browser.takeControl") });
+      try {
+        if (start === "answer") {
+          await toFill(page, say, form, "question");
+          await shown(take);
+          const application = shownId(page);
+          writeFileSync(marker, "");
+          await pinDuringOutage(page, application);
+          await checkOutage(page, say);
+          // The asking turn still works, so its card has not appeared yet.
+          await page.evaluate((answer) => window.applycalm.answerQuestion(answer), {
+            application,
+            number: 1,
+            text: ANSWER,
+            save: false,
+          });
+          writeFileSync(endsWhen, "");
+        } else {
+          await importCvs(page);
+          const fit = await toFitCard(page, say, { link: form, form });
+          await fit.getByRole("button", { name: say("fit.tailor") }).click();
+          await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+          writeFileSync(marker, "");
+          await page.getByRole("button", { name: say("workspace.approveCv") }).click();
+        }
+        await untilKind(page, "filled");
+        await checkOutage(page, say);
+        await shown(take);
+        await take.click();
+        await untilEnded(page, "ended: tookControl");
+        await shown(take, { state: "detached" });
+      } finally {
+        writeFileSync(endsWhen, "");
         await app.close();
       }
     },

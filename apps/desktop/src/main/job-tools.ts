@@ -256,7 +256,7 @@ let nextFill = 0;
 
 function watchFill(runs: Runs, application: number): Driven {
   const owner = agentDrives(runs.options.tab(), () => {
-    void tookControl(runs, application, driven);
+    void tookControl(runs, application, driven).catch(runs.options.takeFailed);
   });
   nextFill -= 1;
   const driven: Driven = { turnId: nextFill, owner, run: "waiting" };

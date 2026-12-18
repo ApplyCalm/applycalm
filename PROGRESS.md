@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 290 on cleanup-after-tool-failure. All 210 macOS Electron tests passed. Finish PR checks and verify on main. The owner delegated merges and backup reviewers on 2026-12-18.
+Next 291 on browser-control-errors. All 269 macOS Electron tests passed after review. Finish PR checks and verify on main. The owner delegated merges and backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -288,10 +288,11 @@ The stack holds 235 to 246.
 287. Done on main 36431b66 (PR 303).
 288. Done on main 5eda673f (PR 304).
 289. Done on main f1a655d3 (PR 305).
-290. Check failed tool shutdown at startup, during a harness or SQLite failure, posting closure, status moves and Quit (council, Next 286 and 289).
+290. Done on main 3df188bb (PR 306).
 291. Check errors from job buttons, navigation and tab clicks, plus stale or missing Take control after a switch during an outage (council, Next 287).
 292. Done on main 5eda673f (PR 304).
 293. Check new jobs, posting sweeps and CV patches after failed shutdown, later choices during Archive and a throwing change callback (Next 290).
+294. Check failed moves, posting reads and form reviews, and held forms on a failed Hand back (Next 291).
 
 ## Questions
 
@@ -305,4 +306,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 290. A tool shutdown failure no longer skips cleanup or blocks Archive. The log keeps concurrent errors and counts a shared stop failure once.
+- 2026-12-19 Next 291. Take control follows fills across workspace switches and outages. Failed job actions raise a notice. Late presses refresh the card.
+- 2026-12-19 Verified PR 306 on main 3df188bb. All 210 tests in 22 macOS Electron suites passed.

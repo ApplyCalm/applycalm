@@ -289,12 +289,13 @@ function serveJobRuns(
     changed,
     checkActivity,
     cleanupFailed: caught.cleanupFailed,
+    takeFailed: caught.takeFailed,
   });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
   const { agentOf, settings, tab, currentTab, held } = setup;
   const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
-  serveJobs(window, { ...served, held });
+  serveJobs(window, { ...served, held, actionFailed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     runs.takeControl(fill).catch(caught.takeFailed),
@@ -335,7 +336,7 @@ const askedByBrowser = (
 ) => ({
   look: () => settings.current().browserLook ?? "system",
   personDrives: () => runs()?.personDrives() ?? true,
-  personMoves: async () => runs()?.takeControl(),
+  personMoves: async () => runs()?.takeControl().catch(caught.takeFailed),
 });
 
 async function start(): Promise<void> {

@@ -110,6 +110,9 @@ async function quitAfterFailedStop(page: WebContents, folder: string) {
   );
   const running = Promise.withResolvers<void>();
   const jobs = jobRuns({
+    takeFailed: (error) => {
+      throw error;
+    },
     cleanupFailed: (error) => {
       throw error;
     },

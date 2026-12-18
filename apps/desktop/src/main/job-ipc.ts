@@ -1,5 +1,6 @@
 // The IPC handlers of the run a job link or a company and role starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
+import { requestOrder } from "./job-request-order.ts";
 import { pickAgent } from "./job-agent.ts";
 import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
@@ -7,10 +8,10 @@ import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { handBack } from "@applycalm/core/fill";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
 import { listCvs } from "@applycalm/core/cvs";
-import { dueTurn, jobFit } from "@applycalm/core/fit";
+import { dueTurn, jobFit, NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
-import { runsOf } from "@applycalm/core/runs";
+import { AskChanged, NoSiteAsked, runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
@@ -65,6 +66,8 @@ import { saveTabJob } from "./save-tab-job.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices {
+  /** Actions without a reply on the page report failures through the main window's notice. */
+  readonly actionFailed: (error: unknown) => void;
   readonly runs: JobRuns;
   /** Asks about the posting of an application the person opens (ARCHITECTURE §6.3). */
   readonly watch: PostingWatch;
@@ -231,38 +234,6 @@ async function messaged(
     void againUnlessAtWork(services, id, current);
 }
 
-// A slow read must precede the next turn. Stop takes effect immediately, even for
-// messages that are still saving and would otherwise start that turn.
-function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) {
-  const pending = new Map<number, OneAtATime>();
-  const stops = new Map<number, number>();
-  async function stop({ application, turnId }: typeof StopJobSchema.Type) {
-    const id = Number(application);
-    // A late click must also leave the next turn's queued messages alone.
-    if (turnId !== undefined && runs.activity(id).turnId !== turnId) return;
-    stops.set(id, (stops.get(id) ?? 0) + 1);
-    await runs.stop(id);
-  }
-  async function ordered<T>(application: string, step: (current: () => boolean) => Promise<T>) {
-    const id = Number(application);
-    const move = moves.get(id);
-    const stopped = stops.get(id);
-    const current = runs.stillCurrent(id);
-    const queue = pending.get(id) ?? oneAtATime();
-    pending.set(id, queue);
-    const result = queue.inTurn(() =>
-      step(() => stops.get(id) === stopped && moves.get(id) === move && current()),
-    );
-    const last = queue.idle();
-    try {
-      return await result;
-    } finally {
-      if (queue.idle() === last) pending.delete(id);
-    }
-  }
-  return { ordered, stop };
-}
-
 function serveMessages(window: BrowserWindow, services: JobServices, ordered: Ordered): void {
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
     ordered(message.application, (current) => messaged(services, message, current)),
@@ -274,9 +245,6 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
         afterMessage(services, id, current),
       ),
     ),
-  );
-  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) =>
-    ordered(choice.application, (current) => tailorAndFill(services, choice, current)),
   );
   handle(window, CHANNELS.jobDocument, DocumentAskSchema, (ask) =>
     jobDocument(services.workspace, services.files.folder, ask, (text) =>
@@ -416,6 +384,55 @@ function serveRecord(
   );
 }
 
+function serveJobActions(window: BrowserWindow, services: JobServices, ordered: Ordered): void {
+  const { runs } = services;
+  // A press can reach main after an earlier answer closed or replaced the card.
+  const cardFailed = (application: string) => (error: unknown) => {
+    if (
+      error instanceof NoFitProposed ||
+      error instanceof NoSiteAsked ||
+      error instanceof AskChanged
+    )
+      services.changed(Number(application));
+    else services.actionFailed(error);
+  };
+  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) =>
+    ordered(choice.application, (current) => tailorAndFill(services, choice, current)).catch(
+      cardFailed(choice.application),
+    ),
+  );
+  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) =>
+    handedBack(services, id, ordered).catch(services.actionFailed),
+  );
+  handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) =>
+    services.held.send(Number(application), form).catch(services.actionFailed),
+  );
+  handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry) =>
+    ordered(retry.application, (current) => again(services, retry, current)).catch(
+      services.actionFailed,
+    ),
+  );
+  handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, (id) => {
+    const ask = runs.asked(Number(id));
+    return ordered(id, async (current) => {
+      const job = await services.workspace(storedJob(Number(id)));
+      const agent = services.agentOf(job.picked);
+      if (agent.piModel || agent.openCode || (ask && agent.providerFile !== ask.file)) return;
+      await confirmAsk(ask, services.settings());
+      if (current()) void runs.goOn(Number(id), job.application.sourceUrl, agent.providerFile);
+    }).catch(services.actionFailed);
+  });
+  handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) =>
+    pickAgent(services, pick).catch(services.actionFailed),
+  );
+  handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) =>
+    answer(services, given).catch(cardFailed(given.application)),
+  );
+  handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) =>
+    runs.skip(Number(id)).catch(cardFailed(id)),
+  );
+}
+
 /** Serves the runs of every application, each turn of which tells the page when its feed changes. */
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs } = services;
@@ -435,22 +452,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     ),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
-  handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry) =>
-    ordered(retry.application, (current) => again(services, retry, current)),
-  );
-  handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, (id) => {
-    const ask = runs.asked(Number(id));
-    return ordered(id, async (current) => {
-      const job = await services.workspace(storedJob(Number(id)));
-      const agent = services.agentOf(job.picked);
-      if (agent.piModel || agent.openCode || (ask && agent.providerFile !== ask.file)) return;
-      await confirmAsk(ask, services.settings());
-      if (current()) void runs.goOn(Number(id), job.application.sourceUrl, agent.providerFile);
-    });
-  });
-  handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) => pickAgent(services, pick));
-  handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
-  handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));
+  serveJobActions(window, services, ordered);
   // After a failed save the page reads the card again, which drops a change that no longer fits.
   // A saved CV goes on to the fill turn, which is due on the site the person confirmed. Approvals
   // go one at a time, so a second finds the first kept and writes no file over its CV.
@@ -469,10 +471,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
       return true;
     });
   });
-  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, id, ordered));
-  handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) =>
-    services.held.send(Number(application), form),
-  );
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
     ordered(given.application, (current) => answeredQuestion(services, answering, given, current)),
   );
