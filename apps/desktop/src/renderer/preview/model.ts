@@ -21,7 +21,7 @@ export type Status =
 export type Route = "site" | "board" | "email";
 
 /** What a row that waits on the person names as the next step. */
-export type Waiting = "site" | "fit" | "question" | "cvChanges" | "form" | "ready";
+export type Waiting = "site" | "fit" | "question" | "cvChanges" | "form" | "ready" | "savedStatus";
 
 export type Step =
   | "foundJob"

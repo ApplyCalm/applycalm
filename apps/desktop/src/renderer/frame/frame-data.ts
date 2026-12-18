@@ -2,12 +2,12 @@ import { createContext, useContext } from "react";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { NOW } from "../preview/data/index.ts";
-import type { Application } from "../preview/model.ts";
+import type { Listed } from "../preview/model.ts";
 import type { FrameSearch } from "./use-sidebar-search.ts";
 
 /** What the frame shows of the person's own data: their applications in progress and name. */
 export interface FrameData {
-  readonly workingOn: readonly Application[];
+  readonly workingOn: readonly Listed[];
   readonly threads?: readonly ThreadState[];
   /** A save can fail after the workspace that started it has closed. */
   readonly jobFailure?: {

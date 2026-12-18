@@ -1,13 +1,15 @@
 // The live Applications page on the workspace's own applications (PRD, Screens; DESIGN.md, A row
 // of the Applications list). The preview's list is tested in applications.e2e.ts.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication, type NewApplication } from "@applycalm/core/applications";
+import { addApplication, type NewApplication, recordJob } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
+import { append, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import type { Page } from "playwright-core";
 import {
   freshFolder,
@@ -91,6 +93,84 @@ async function seed(folder: string, applications: readonly NewApplication[]) {
 /** The roles in the sidebar's Working on, in its order. */
 const workingOnRoles = (page: Page) =>
   page.locator("[data-part=sidebar] nav[aria-labelledby] li [data-role]").allTextContents();
+
+async function brokenCvs(folder: string) {
+  const [missing, damaged, healthy] = await seed(folder, [KESTREL, SETTLED, FILLING]);
+  if (missing === undefined || damaged === undefined || healthy === undefined)
+    throw new Error("Missing application");
+  const workspace = join(folder, "workspace");
+  const prepare = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const at = "2026-12-18T08:00:00.000Z";
+    const waiting = yield* startRun(missing, "codex");
+    yield* sql.withTransaction(append(waiting, [{ kind: "tailor", cv: 99, patches: [], at }]));
+    yield* endRun(waiting, "ended");
+    const dir = yield* recordJob(workspace, damaged, {
+      company: "Orchard Lane",
+      role: "Garden Planner",
+      description: "Plan gardens.",
+    });
+    const approved = yield* startRun(damaged, "codex");
+    yield* sql.withTransaction(
+      append(approved, [{ kind: "tailorApproved", kept: [], file: "resume.pdf", at }]),
+    );
+    yield* endRun(approved, "ended");
+    return dir;
+  });
+  const dir = await Effect.runPromise(Effect.provide(prepare, storageLayer(workspace)));
+  writeFileSync(join(workspace, dir, "resume.json"), "{");
+  return { missing, damaged, healthy };
+}
+
+for (const language of ["en", "ar"] as const) {
+  for (const appearance of ["light", "dark"] as const) {
+    void test(
+      `Working on still opens other jobs with unreadable CVs in ${language} ${appearance}`,
+      LIMIT,
+      async () => {
+        const folder = freshFolder(`unreadable-cvs-${language}-${appearance}`);
+        const { missing, damaged, healthy } = await brokenCvs(folder);
+        const app = await startApp(folder, { language, appearance });
+        try {
+          const { page } = app;
+          await setPageSize(page, { width: 1280, height: 800 });
+          for (const id of [missing, damaged])
+            await assert.rejects(page.evaluate((key) => window.applycalm.getJob(key), String(id)));
+          const job = (id: number) =>
+            page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`);
+          const row = job(healthy);
+          await shown(row, { timeout: STEP_MS });
+          await page.screenshot({
+            path: join(
+              import.meta.dirname,
+              `../../dist/e2e/working-cvs/${language}-${appearance}.png`,
+            ),
+          });
+          assert.deepEqual((await workingOnRoles(page)).toSorted(), [
+            "Frontend Engineer, Maps",
+            "Garden Planner",
+            "Support Engineer",
+          ]);
+          const say = messagesOf(language);
+          assert.deepEqual(await job(missing).locator("[data-next]").allTextContents(), [
+            say("status.needsYou"),
+          ]);
+          assert.equal(await job(damaged).locator("[data-next]").count(), 0);
+          await page.evaluate(
+            (application) => window.applycalm.moveApplication({ application, status: "ready" }),
+            String(damaged),
+          );
+          await shown(job(damaged).getByText(say("status.ready"), { exact: true }));
+          await row.click();
+          await shown(page.getByRole("heading", { name: "Support Engineer" }));
+          assert.equal((await workingOnRoles(page)).length, 3);
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
+}
 
 void test(
   "Working on lists the applications the agent works on, each linked to its Workspace, and one moved out leaves it",

@@ -18,11 +18,9 @@ export function commandOrder<A extends { readonly id: string; readonly changed: 
 }
 
 /**
- * The ids of the applications the agent works on, in the list's order. One whose posting closed
+ * The applications the agent works on, in the list's order. One whose posting closed
  * before it was sent is settled, and leaves Working on (DESIGN.md, The Workspace).
  */
-export function workingOnIds(rows: readonly ListedApplication[]): string[] {
-  return rows
-    .filter((row) => atWork(row.status) && row.postingClosedAt === null)
-    .map((row) => row.id);
+export function workingOnRows(rows: readonly ListedApplication[]): ListedApplication[] {
+  return rows.filter((row) => atWork(row.status) && row.postingClosedAt === null);
 }
