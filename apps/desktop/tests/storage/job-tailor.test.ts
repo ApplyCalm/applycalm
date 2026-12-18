@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
-import { addCv, listCvs } from "@applycalm/core/cvs";
+import { addCv, EntryKeptOut, listCvs } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { changeEntry } from "@applycalm/core/keep-out";
-import { addEntry, listEntries } from "@applycalm/core/profile";
+import { addEntry, listEntries, updateEntry } from "@applycalm/core/profile";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import { waitingTailoring } from "@applycalm/core/tailor";
@@ -119,6 +119,12 @@ void test("an entry excluded while tailoring waits never reaches the agent", asy
   const task = await taskOf(scope);
   assert.ok(task.includes("Draw maps."));
   assert.ok(!task.includes(shared) && !task.includes(privateLine));
+});
+
+void test("an excluded entry still listed in the CV blocks the task before it reaches the agent", async () => {
+  const { workspace, entry, scope } = await waiting();
+  await workspace(updateEntry(entry.id, { ...entry, useInCvs: false, bullets: [privateLine] }));
+  await assert.rejects(taskOf(scope), EntryKeptOut);
 });
 
 const unused = () => assert.fail("Tailoring reached outside its CV tool");

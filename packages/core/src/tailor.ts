@@ -3,7 +3,7 @@
 // Claude chose these shapes on 2026-12-03 while the owner was away (PROGRESS, Questions 13).
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { listCvs } from "./cvs.ts";
+import { EntryKeptOut, listCvs } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
 import type { KeptPatch } from "./run-events.ts";
 import { append, changeStatus, RunNotFound, runsOf } from "./runs.ts";
@@ -58,6 +58,22 @@ const chosenCv = (application: number) =>
     return found.value.cv;
   });
 
+// A stale CV can still list an excluded entry. Checking citations alone would leave its
+// original words in the task and the printed CV. Both callers read inside their transaction.
+export const cvForTailoring = (id: number) =>
+  Effect.gen(function* () {
+    const cv = (yield* listCvs).find((found) => found.id === id);
+    if (cv === undefined) return yield* Effect.die(new Error(`No CV ${id} to tailor.`));
+    const entries = yield* listEntries;
+    for (const entryId of cv.entryIds) {
+      const entry = entries.find((held) => held.id === entryId);
+      if (entry === undefined)
+        return yield* Effect.die(new Error(`CV ${id} lists entry ${entryId}, which is gone.`));
+      if (!entry.useInCvs) return yield* new EntryKeptOut({ id: entryId });
+    }
+    return { cv, entries };
+  });
+
 /**
  * The CV the person chose for `application` as tailoring changes it: its summary, the skills it
  * prints and each entry it shows with its bullets, and the entries a change may cite, those the
@@ -66,13 +82,7 @@ const chosenCv = (application: number) =>
 export const tailoringOf = (application: number) =>
   Effect.gen(function* () {
     const id = yield* chosenCv(application);
-    const cv = (yield* listCvs).find((found) => found.id === id);
-    if (cv === undefined) return yield* Effect.die(new Error(`No CV ${id} to tailor.`));
-    const entries = yield* listEntries;
-    // Removing an entry takes it out of every CV (remove.ts), so a CV lists no entry that is gone.
-    const missing = cv.entryIds.find((entry) => !entries.some((held) => held.id === entry));
-    if (missing !== undefined)
-      return yield* Effect.die(new Error(`CV ${id} lists entry ${missing}, which is gone.`));
+    const { cv, entries } = yield* cvForTailoring(id);
     const shown = cv.entryIds.flatMap((entry) => entries.filter((held) => held.id === entry));
     return {
       cv: id,

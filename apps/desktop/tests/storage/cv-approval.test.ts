@@ -3,9 +3,9 @@ import { mkdir, readFile, readdir, rename, rmdir, symlink, writeFile } from "nod
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
-import { addCv, listCvs } from "@applycalm/core/cvs";
+import { addCv, EntryKeptOut, listCvs } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
-import { addEntry } from "@applycalm/core/profile";
+import { addEntry, listEntries, updateEntry } from "@applycalm/core/profile";
 import { endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { keepTailoring, waitingTailoring } from "@applycalm/core/tailor";
 import { textOf } from "@applycalm/resume-engine/extract";
@@ -14,7 +14,13 @@ import { Statement } from "effect/sql";
 import { createInstance } from "i18next";
 import ar from "../../locales/ar/app.json" with { type: "json" };
 import en from "../../locales/en/app.json" with { type: "json" };
-import { approvalFiles, saveApproval, sourceOf, toApprove } from "../../src/main/cv-approval.ts";
+import {
+  approvalFiles,
+  saveApproval,
+  sourceOf,
+  toApprove,
+  waitingCard,
+} from "../../src/main/cv-approval.ts";
 import { folderOf } from "../../src/main/cv-saved.ts";
 import { tailoredCard } from "../../src/main/cv-tailored.ts";
 import { saveEntry } from "../../src/main/profile-store.ts";
@@ -105,6 +111,37 @@ async function waiting(language: "en" | "ar" = "en") {
   await workspace(endRun(run, "ended"));
   return { folder, workspace, application, messages, cv, role, exclude };
 }
+
+async function excludeProjectOnly(workspace: Workspace) {
+  const project = (await workspace(listEntries)).find((entry) => entry.type === "project");
+  assert.ok(project);
+  // Keep the CV and printed words identical so only the permission changes.
+  await workspace(updateEntry(project.id, { ...project, useInCvs: false }));
+}
+
+void test("a CV listing an excluded project cannot supply the waiting card or print", async () => {
+  const { workspace, application, messages, cv } = await waiting();
+  await excludeProjectOnly(workspace);
+  await assert.rejects(workspace(sourceOf(cv, messages)), EntryKeptOut);
+  await assert.rejects(workspace(toApprove(application, [], messages)), EntryKeptOut);
+});
+
+void test("an excluded project removes the waiting card without failing the job read", async () => {
+  const { workspace, messages, cv } = await waiting();
+  assert.ok(await workspace(waitingCard(cv, [], messages)));
+  await excludeProjectOnly(workspace);
+  assert.equal(await workspace(waitingCard(cv, [], messages)), null);
+});
+
+void test("an exclusion during printing blocks even an unchanged Arabic CV", async () => {
+  const { folder, workspace, application, messages } = await waiting("ar");
+  const approval = await workspace(toApprove(application, [], messages));
+  await excludeProjectOnly(workspace);
+  const pdf = await readFile(sample);
+  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)), EntryKeptOut);
+  assert.ok(await workspace(waitingTailoring(application)));
+  assert.deepEqual(await readdir(await workspace(folderOf(folder, application))), ["job.md"]);
+});
 
 void test("a profile save during the card read cannot put private wording on the waiting CV", async () => {
   const { folder, workspace, messages, cv, role, exclude } = await waiting();

@@ -6,7 +6,7 @@ import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
-import { addCv, type Cv } from "../src/cvs.ts";
+import { addCv, type Cv, EntryKeptOut } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { addEntry, type Entry, updateEntry } from "../src/profile.ts";
 import type { KeptPatch } from "../src/run-events.ts";
@@ -92,11 +92,8 @@ const proposed = async (folder: string) => {
   await atTime(folder, NOW, proposeRoute(runId, BOARD));
   const role = await atTime(folder, NOW, addEntry(ROLE));
   const other = await atTime(folder, NOW, addEntry(OTHER));
-  const keptOut = await atTime(folder, NOW, addEntry({ ...KEPT_OUT, useInCvs: true }));
-  const cv = await atTime(folder, NOW, addCv(cvOf([role, other, keptOut])));
-  // No CV may be saved with an entry kept out of CVs, so the entry is kept out after its CV is
-  // saved, as `updateEntry` alone still lets a caller do. The readers leave such an entry out.
-  await atTime(folder, NOW, updateEntry(keptOut, KEPT_OUT));
+  await atTime(folder, NOW, addEntry(KEPT_OUT));
+  const cv = await atTime(folder, NOW, addCv(cvOf([role, other])));
   await atTime(
     folder,
     NOW,
@@ -106,7 +103,7 @@ const proposed = async (folder: string) => {
       fit: { strengths: ["Five years of map front ends"], gaps: [] },
     }),
   );
-  return { application, runId, cv, role, other, keptOut };
+  return { application, runId, cv, role, other };
 };
 
 /** As `proposed`, with the person's Tailor and fill on that CV, and a tailoring run at work. */
@@ -178,20 +175,29 @@ void test("once the person chose a CV, tailoring is due until its changes are ke
 
 void test("tailoring changes the chosen CV as it prints, and cites only entries kept for CVs", () =>
   inFolder(async (folder) => {
-    const { application, cv, role, other, keptOut } = await chosen(folder);
+    const { application, cv, role, other } = await chosen(folder);
     assert.deepEqual(await inStore(folder, tailoringOf(application)), {
       cv,
       tailorable: {
         summary: "Frontend engineer who draws maps.",
-        skills: ["TypeScript", "WebGL", "SQL", "Driving"],
+        skills: ["TypeScript", "WebGL", "SQL"],
         entries: [
           { id: role, bullets: ROLE.bullets },
           { id: other, bullets: OTHER.bullets },
-          { id: keptOut, bullets: KEPT_OUT.bullets },
         ],
       },
       citable: [role, other],
     });
+  }));
+
+void test("tailoring refuses a chosen CV that still lists an excluded entry", () =>
+  inFolder(async (folder) => {
+    const { application, other } = await chosen(folder);
+    // A direct update reproduces a stale CV without removing the entry as My profile does.
+    await inStore(folder, updateEntry(other, { ...OTHER, useInCvs: false }));
+    const error = await failure(folder, tailoringOf(application));
+    assert.ok(error instanceof EntryKeptOut);
+    assert.equal(error.id, other);
   }));
 
 void test("with no CV chosen there is nothing to tailor, and no change is kept", () =>

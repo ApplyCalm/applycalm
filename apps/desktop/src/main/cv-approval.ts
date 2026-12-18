@@ -11,11 +11,16 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { listCvs } from "@applycalm/core/cvs";
 import { PRIVATE_FILE_MODE, removeFilesSync } from "@applycalm/core/private-file";
-import { listEntries, loadProfile } from "@applycalm/core/profile";
-import { approveTailoring, NoTailoringWaiting, waitingTailoring } from "@applycalm/core/tailor";
+import { loadProfile } from "@applycalm/core/profile";
+import {
+  approveTailoring,
+  cvForTailoring,
+  NoTailoringWaiting,
+  waitingTailoring,
+} from "@applycalm/core/tailor";
 import { cvDocx } from "@applycalm/resume-engine/docx";
+import type { BoundPatch } from "@applycalm/resume-engine/patches";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
@@ -36,9 +41,8 @@ interface Approval {
 
 const readSource = (id: number, messages: i18n) =>
   Effect.gen(function* () {
-    const cv = (yield* listCvs).find((found) => found.id === id);
-    if (cv === undefined) return yield* Effect.die(new Error(`No CV ${id} to tailor.`));
-    const [profile, entries] = [yield* loadProfile, yield* listEntries];
+    const { cv, entries } = yield* cvForTailoring(id);
+    const profile = yield* loadProfile;
     return { cv, profile, entries, words: cvWords(messages, cv.language) };
   });
 
@@ -51,6 +55,14 @@ export const sourceOf = (id: number, messages: i18n) =>
       .withTransaction(readSource(id, messages))
       .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
   });
+
+// The sidebar loads all active jobs together. Withhold only the invalid card so the other
+// jobs still load and a previous card cannot stay on screen after an exclusion.
+export const waitingCard = (cv: number, patches: readonly BoundPatch[], messages: i18n) =>
+  sourceOf(cv, messages).pipe(
+    Effect.map((source) => tailoredCard(source, patches)),
+    Effect.catchTag("EntryKeptOut", () => Effect.succeed(null)),
+  );
 
 export const toApprove = (application: number, kept: readonly number[], messages: i18n) =>
   Effect.gen(function* () {
