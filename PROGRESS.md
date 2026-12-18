@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 284 on browser-activity-recovery. All 108 tests in 13 macOS suites passed. Finish review and CI, merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+PR 300 on browser-activity-recovery. Both languages reported each outage once. Finish review and CI, merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -299,5 +299,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 PR 300. The test pins and unpins the job during an outage and checks for one error per outage. All 29 tests in three macOS suites passed.
 - 2026-12-18 Next 284. The toolbar checks again after a failed activity read. Take control returns even if the job sends no further updates.
 - 2026-12-18 Verified PR 299 on main 613abf65. All 105 tests in 12 macOS suites passed. During a database failure, typing stopped the fill and kept the word in English and Arabic.
