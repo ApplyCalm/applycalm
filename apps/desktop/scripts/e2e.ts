@@ -62,7 +62,9 @@ function orderSlowFirst(names: readonly string[]): string[] {
 }
 
 function e2eConcurrency(): number {
-  return Math.min(12, Math.max(2, availableParallelism() - 2));
+  // With twelve slots, an app stalled on exit even without shader writes. Four slots let the
+  // measured pass run both languages and themes together without competing with other suites.
+  return Math.min(4, Math.max(2, availableParallelism() - 2));
 }
 
 function fileWeight(name: string, maxSlots: number): number {
