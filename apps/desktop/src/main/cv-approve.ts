@@ -3,20 +3,15 @@
 // keeps the card as approved, so a later edit of My profile leaves that record (Questions 13).
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { listCvs } from "@applycalm/core/cvs";
-import { writePrivateFile } from "@applycalm/core/private-file";
-import { listEntries, loadProfile } from "@applycalm/core/profile";
 import type { RunEvent } from "@applycalm/core/run-events";
-import { approveTailoring, NoTailoringWaiting, waitingTailoring } from "@applycalm/core/tailor";
-import { cvDocx } from "@applycalm/resume-engine/docx";
 import type { BoundPatch } from "@applycalm/resume-engine/patches";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { Effect } from "effect";
 import type { i18n } from "i18next";
 import type { TailoredCv } from "../shared/job.ts";
-import { cvWords } from "./cv-printable.ts";
+import { saveApproval, sourceOf, toApprove } from "./cv-approval.ts";
 import { folderOf, parseSaved, SAVED } from "./cv-saved.ts";
-import { tailoredCard, tailoredPrint } from "./cv-tailored.ts";
+import { tailoredCard } from "./cv-tailored.ts";
 import { printCv } from "./print-cv.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -30,37 +25,15 @@ export interface TailoredFiles {
   readonly faces: () => Promise<FontFile[]>;
 }
 
-/** CV `id` and the profile it is built on, with its language's words. */
-const sourceOf = (id: number, messages: i18n) =>
-  Effect.gen(function* () {
-    const cv = (yield* listCvs).find((found) => found.id === id);
-    if (cv === undefined) return yield* Effect.die(new Error(`No CV ${id} to tailor.`));
-    const [profile, entries] = [yield* loadProfile, yield* listEntries];
-    return { cv, profile, entries, words: cvWords(messages, cv.language) };
-  });
-
-/** The tailoring of `application` that waits on the person, its CV and the application's folder. */
-const toApprove = (files: TailoredFiles, application: number) =>
-  Effect.gen(function* () {
-    const waiting = yield* waitingTailoring(application);
-    if (waiting === undefined) return yield* new NoTailoringWaiting({ id: application });
-    const source = yield* sourceOf(waiting.cv, files.messages);
-    return { waiting, source, at: yield* folderOf(files.folder, application) };
-  });
-
 /** Saves the CV with the changes `kept`, by their places, and keeps the approval. */
 export async function approveCv(
   files: TailoredFiles,
   application: number,
   kept: readonly number[],
 ): Promise<void> {
-  const { waiting, source, at } = await files.workspace(toApprove(files, application));
-  const printed = tailoredPrint(source, waiting.patches, kept);
-  const card = tailoredCard(source, waiting.patches);
-  await writePrivateFile(join(at, "resume.pdf"), await printCv(printed, await files.faces()));
-  if (printed.language === "ar") await writePrivateFile(join(at, "resume.docx"), cvDocx(printed));
-  await writePrivateFile(join(at, SAVED), `${JSON.stringify({ printed, card }, null, 2)}\n`);
-  await files.workspace(approveTailoring(application, kept, "resume.pdf"));
+  const approval = await files.workspace(toApprove(application, kept, files.messages));
+  const pdf = await printCv(approval.printed, await files.faces());
+  await files.workspace(saveApproval(files.folder, files.messages, approval, pdf));
 }
 
 type Tailored = Extract<RunEvent, { kind: "tailor" | "tailorApproved" }>;

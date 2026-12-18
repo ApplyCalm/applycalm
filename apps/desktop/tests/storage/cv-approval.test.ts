@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { mkdir, readFile, readdir, rmdir } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { addCv, listCvs } from "@applycalm/core/cvs";
+import { chooseCv, proposeCv } from "@applycalm/core/fit";
+import { addEntry } from "@applycalm/core/profile";
+import { endRun, proposeRoute, startRun } from "@applycalm/core/runs";
+import { keepTailoring, waitingTailoring } from "@applycalm/core/tailor";
+import { Effect } from "effect";
+import { Statement } from "effect/sql";
+import { createInstance } from "i18next";
+import en from "../../locales/en/app.json" with { type: "json" };
+import { saveApproval, sourceOf, toApprove } from "../../src/main/cv-approval.ts";
+import { folderOf } from "../../src/main/cv-saved.ts";
+import { tailoredCard } from "../../src/main/cv-tailored.ts";
+import { saveEntry } from "../../src/main/profile-store.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { testFolder } from "./folder.ts";
+
+const shared = "Measured distances";
+const before = "Drew train routes";
+const hidden = "Confidential railway survey";
+const sample = new URL("../../../../packages/resume-engine/tests/fixtures/cv.pdf", import.meta.url);
+
+async function profile(workspace: Workspace) {
+  const common = { org: "Sample Geo", startDate: null, endDate: null, skills: [], useInCvs: true };
+  const role = await workspace(
+    addEntry({
+      ...common,
+      type: "role",
+      roleId: null,
+      title: "Cartographer",
+      bullets: [shared],
+    }),
+  );
+  const project = await workspace(
+    addEntry({
+      ...common,
+      type: "project",
+      roleId: role,
+      title: "Railways",
+      bullets: [before],
+    }),
+  );
+  const cv = await workspace(
+    addCv({
+      name: "Maps",
+      language: "en",
+      title: "Cartographer",
+      summary: "",
+      entryIds: [role, project],
+      template: "clean-classic",
+    }),
+  );
+  const exclude = (editor: Workspace) =>
+    editor(
+      saveEntry({
+        jobId: String(role),
+        entryId: String(project),
+        name: "Railways",
+        text: hidden,
+        skills: [],
+        useInCvs: false,
+        losing: [String(cv)],
+      }),
+    );
+  return { cv, role, exclude };
+}
+
+async function waiting() {
+  const folder = testFolder("cv-approval");
+  const workspace = openWorkspace(folder);
+  const { cv, role, exclude } = await profile(workspace);
+  const messages = createInstance();
+  await messages.init({ resources: { en: { app: en } }, lng: "en", defaultNS: "app" });
+  const application = await workspace(
+    addApplication({
+      sourceUrl: "https://jobs.example.com/maps",
+      company: null,
+      roleTitle: null,
+      location: null,
+      status: "in_progress",
+    }),
+  );
+  await workspace(
+    recordJob(folder, application, {
+      company: "Sample Maps",
+      role: "Cartographer",
+      description: "Draw maps.",
+    }),
+  );
+  const run = await workspace(startRun(application, "codex"));
+  await workspace(proposeRoute(run, { kind: "board_only", evidence: "Only on the board." }));
+  await workspace(proposeCv(run, { cv, reasons: ["Maps"], fit: { strengths: [], gaps: [] } }));
+  await workspace(chooseCv(application, cv));
+  await workspace(keepTailoring(run, []));
+  await workspace(endRun(run, "ended"));
+  return { folder, workspace, application, messages, cv, role, exclude };
+}
+
+void test("a profile save during the card read cannot put private wording on the waiting CV", async () => {
+  const { folder, workspace, messages, cv, role, exclude } = await waiting();
+  const editor = openWorkspace(folder);
+  await editor(listCvs);
+  let saved = false;
+  const edit: Statement.Transformer = (statement) =>
+    Effect.promise(async () => {
+      if (!saved && statement.compile()[0].includes("FROM experience_items")) {
+        await exclude(editor);
+        saved = true;
+      }
+      return statement;
+    });
+  const source = await workspace(
+    sourceOf(cv, messages).pipe(Effect.provideService(Statement.CurrentTransformer, edit)),
+  );
+  assert.ok(saved);
+  assert.deepEqual((await workspace(listCvs))[0]?.entryIds, [role]);
+  const card = JSON.stringify(tailoredCard(source, []));
+  assert.ok(!card.includes(hidden), "The waiting card showed the excluded edit");
+  assert.ok(card.includes(shared) && card.includes(before));
+  const current = JSON.stringify(tailoredCard(await workspace(sourceOf(cv, messages)), []));
+  assert.ok(current.includes(shared) && !current.includes(before) && !current.includes(hidden));
+});
+
+void test("an exclusion while printing leaves approval pending and saves no outdated files", async () => {
+  const { folder, workspace, application, messages, exclude } = await waiting();
+  const approval = await workspace(toApprove(application, [], messages));
+  assert.ok(JSON.stringify(approval.printed).includes(before));
+  const pdf = await readFile(sample);
+  await exclude(workspace);
+  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)), /CV changed/);
+  assert.ok(await workspace(waitingTailoring(application)));
+  const at = await workspace(folderOf(folder, application));
+  assert.deepEqual(
+    (await readdir(at)).filter((name) => name.startsWith("resume.")),
+    [],
+  );
+  const fresh = await workspace(toApprove(application, [], messages));
+  for (const item of [fresh.card, fresh.printed]) {
+    const text = JSON.stringify(item);
+    assert.ok(text.includes(shared) && !text.includes(hidden) && !text.includes(before));
+  }
+});
+
+void test("a failed record write removes the unapproved PDF and leaves the CV ready for retry", async () => {
+  const { folder, workspace, application, messages } = await waiting();
+  const approval = await workspace(toApprove(application, [], messages));
+  const at = await workspace(folderOf(folder, application));
+  const blocked = join(at, "resume.json");
+  await mkdir(blocked);
+  const pdf = await readFile(sample);
+  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)));
+  assert.ok(await workspace(waitingTailoring(application)));
+  assert.deepEqual(
+    (await readdir(at)).filter((name) => name.startsWith("resume.")),
+    ["resume.json"],
+  );
+  await rmdir(blocked);
+  await workspace(saveApproval(folder, messages, approval, pdf));
+  assert.equal(await workspace(waitingTailoring(application)), undefined);
+  assert.deepEqual(await readFile(join(at, "resume.pdf")), pdf);
+});
