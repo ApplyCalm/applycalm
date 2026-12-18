@@ -1,4 +1,4 @@
-import type { WebContents } from "electron";
+import type { BrowserWindow, WebContents } from "electron";
 import { lookOf, setLook } from "./look.ts";
 
 type Failure = { readonly failed: "ERR_FAILED" | "ERR_TIMED_OUT" };
@@ -51,11 +51,11 @@ export function beforeFirstPage(page: WebContents, limit: number) {
   return ready;
 }
 
-/** The address bar waits for the colour, then starts the load without waiting for the site. */
+/** The address bar and search results wait for the colour, then start the load. */
 export async function openAddress(
   page: WebContents,
   address: URL,
-  limit: number,
+  { window, limit }: { window: BrowserWindow; limit: number },
   reportFailure: (reason?: string) => void,
 ): Promise<void> {
   const ready = beforeFirstPage(page, limit);
@@ -65,6 +65,8 @@ export async function openAddress(
     const failure = await ready;
     if (latest.get(page) !== request) return;
     latest.delete(page);
+    // A WebContentsView can outlive the window that opened it.
+    if (window.isDestroyed()) return;
     if (failure && !page.isDestroyed()) return reportFailure(failure.failed);
   }
   if (page.isDestroyed()) return;

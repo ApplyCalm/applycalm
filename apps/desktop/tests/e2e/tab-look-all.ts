@@ -7,7 +7,7 @@ import { type Look, lookOf, setLook } from "@applycalm/browser-engine/look";
 import { navigateTab, navigateWithin } from "@applycalm/browser-engine/navigate";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
-import { BrowserWindow, nativeTheme, type WebContents, webContents } from "electron";
+import { app, BrowserWindow, nativeTheme, type WebContents, webContents } from "electron";
 import { darkIn, lightIn, turn } from "./tab-look.ts";
 import { HIDDEN, NO_LINE, prefersDark, type Run, SIZE } from "./tab-scheme.ts";
 
@@ -255,6 +255,59 @@ async function detachedDuringStart(address: string) {
   return { beforeReload, started, schemes, back: tab.page.navigationHistory.canGoBack() };
 }
 
+async function searchResult(address: string, closeWindow = false) {
+  const reports = new Set<string>();
+  const loaded = Promise.withResolvers<WebContents | string>();
+  const window = new BrowserWindow(HIDDEN);
+  const tab = openTab(window, {
+    onState: (state) => {
+      if (state.shown !== 1) return;
+      reports.add(state.address);
+      if (state.failed) loaded.resolve(state.failed);
+    },
+    downloads: () => undefined,
+    personDrives: () => false,
+    forms: NO_LINE,
+  });
+  await tab.page.loadURL(address);
+  await tab.look("light");
+  let readyAtStart = false;
+  const started: string[] = [];
+  app.once("web-contents-created", (_event, source) => {
+    source.once("destroyed", () => loaded.resolve("Search tab closed"));
+    // Only a running renderer can acknowledge the inherited look before the site starts.
+    let ready = false;
+    source.once("dom-ready", () => {
+      ready = true;
+      if (closeWindow) window.destroy();
+    });
+    source.on("did-start-navigation", (details) => {
+      if (details.url.startsWith("http:")) started.push(details.url);
+      if (details.url === address) readyAtStart = ready;
+    });
+    source.on("did-finish-load", () => {
+      if (source.getURL() === address) loaded.resolve(source);
+    });
+  });
+  if (!(await tab.openSource(new URL(address), 1)))
+    throw new Error("Could not open the search result");
+  if (closeWindow) return { closed: window.isDestroyed(), started };
+  AbortSignal.timeout(5000).addEventListener("abort", () =>
+    loaded.resolve("Search result timed out"),
+  );
+  const source = await loaded.promise;
+  if (typeof source === "string") return { failure: source };
+  const schemes: unknown = await source.executeJavaScript(
+    'document.getElementById("told").textContent',
+  );
+  return {
+    readyAtStart,
+    schemes,
+    back: source.navigationHistory.canGoBack(),
+    reports: [...reports].filter(Boolean),
+  };
+}
+
 async function reloadFailed() {
   const tab = openTab(new BrowserWindow(HIDDEN), {
     onState: () => undefined,
@@ -333,8 +386,10 @@ export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
   const reloaded = await reloadFailed();
   const recovered = await afterCrash(page);
   const detached = await detachedDuringStart(page);
+  const source = await searchResult(page);
+  const closedSource = await searchResult(page, true);
   writeFileSync(
     result,
-    `${JSON.stringify({ first, interrupted, reloaded, recovered, detached, unplaced, own, followed, ownAgain, over, closing })}\n`,
+    `${JSON.stringify({ first, interrupted, reloaded, recovered, detached, source, closedSource, unplaced, own, followed, ownAgain, over, closing })}\n`,
   );
 }
