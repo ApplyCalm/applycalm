@@ -14,7 +14,8 @@ import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job
 import { providerStore } from "./codex-provider.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
-import type { JobRunOptions } from "./job-run.ts";
+import { goOn, type NextTurns } from "./job-next.ts";
+import type { JobRunOptions, JobRuns } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf, harnessOf } from "./run-agent.ts";
@@ -24,10 +25,12 @@ import { oneReach } from "./turn-reach.ts";
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
 
-/** The tab's owner for the run `run` of a turn that drives it. */
+/** Hand back can give the agent the tab before the workspace has a run for it. */
 export interface Driven {
-  readonly run: number;
+  run?: number;
+  readonly turnId: number;
   readonly owner: TabOwner;
+  stopped?: "byPerson" | "tookControl";
 }
 
 /** What every turn of the runs shares. */
@@ -43,7 +46,7 @@ export interface Runs {
   readonly ends: TurnEnds;
   /** Who drives the tab, for each application whose turn at work drives it. */
   readonly driven: Map<number, Driven>;
-  /** The last run taken by the person on each job. A held form alone cancels no requests. */
+  /** The last turn taken by the person on each job. A held form alone cancels no requests. */
   readonly taken: Map<number, number>;
   readonly readerFor: (application: number) => Promise<PageReader>;
   /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
@@ -52,20 +55,25 @@ export interface Runs {
 
 /** The first tab stays open when the person switches applications. Only one turn runs at a time. */
 export function browserActivityOf(runs: Pick<Runs, "working" | "driven">): BrowserActivity {
+  // Hand back can arrive while a different job still has to finish stopping.
+  for (const [application, driven] of runs.driven) {
+    if (!driven.owner.isPersons() && !runs.working.has(application))
+      return { application: String(application), turnId: driven.turnId };
+  }
   for (const [application, turn] of runs.working) {
     // An ended turn stays in working while its result is saved. It no longer has the tab.
     if (turn.pollUnsafe() !== undefined) continue;
     const driven = runs.driven.get(application);
     if (!driven) return "reading";
     if (driven.owner.isPersons()) return "person";
-    return { application: String(application), turnId: turn.id };
+    return { application: String(application), turnId: driven.turnId };
   }
-  return runs.working.size === 0 ? "idle" : "person";
+  return runs.working.size === 0 && runs.driven.size === 0 ? "idle" : "person";
 }
 
 export function activityOf(runs: Runs, application: number): JobActivity {
-  const turnId = runs.working.get(application)?.id;
   const driven = runs.driven.get(application);
+  const turnId = driven?.turnId ?? runs.working.get(application)?.id;
   return {
     ...(turnId === undefined ? {} : { turnId }),
     working: turnId !== undefined,
@@ -81,8 +89,14 @@ export function stopDriving(runs: Runs, application: number, driven: Driven | un
     runs.driven.delete(application);
 }
 
-export async function stopPrevious(runs: Runs, next: number): Promise<void> {
+export async function stopPrevious(runs: Runs, next: number, handBack?: Driven): Promise<void> {
   const { working } = runs;
+  // A queued Hand back may still be waiting for a document. It has no fiber to interrupt.
+  for (const [application, driven] of runs.driven) {
+    if (driven === handBack || working.has(application)) continue;
+    stopDriving(runs, application, driven);
+    runs.options.changed(application);
+  }
   // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
   const others = [...working].filter(([application]) => application !== next);
   for (const [, fiber] of others)
@@ -102,10 +116,10 @@ export interface Made {
 type Stops = Pick<Runs, "working" | "stoppedBy" | "ends" | "driven">;
 
 export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type): Promise<void> {
-  const turns = [...runs.driven].filter(([id, { owner }]) => {
+  const turns = [...runs.driven].filter(([id, { owner, turnId }]) => {
     if (owner.isPersons()) return false;
     if (fill === undefined) return true;
-    return id === Number(fill.application) && runs.working.get(id)?.id === fill.turnId;
+    return id === Number(fill.application) && turnId === fill.turnId;
   });
   await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));
 }
@@ -123,11 +137,12 @@ export async function tookControl(
   // Before the turn has ended, the tab is already the person's: a form they send opens.
   driven.owner.toPerson();
   if (runs.driven.get(application) !== driven) return;
-  runs.taken.set(application, driven.run);
+  driven.stopped = "tookControl";
+  runs.taken.set(application, driven.turnId);
   runs.options.changed(application);
   // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
-  if (fiber === undefined) return;
+  if (fiber === undefined || driven.run === undefined) return;
   const stop = async () => {
     if (runs.working.get(application) !== fiber) return;
     runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "tookControl"));
@@ -164,6 +179,80 @@ export function offTheWeb(runs: Stops, application: number, ended: AbortSignal):
   return true;
 }
 
+// Fill buttons need an identity before a fiber exists. Other turns use their positive fiber IDs.
+let nextFill = 0;
+
+function watchFill(runs: Runs, application: number): Driven {
+  const owner = agentDrives(runs.options.tab(), () => {
+    void tookControl(runs, application, driven);
+  });
+  nextFill -= 1;
+  const driven: Driven = { turnId: nextFill, owner };
+  runs.driven.set(application, driven);
+  runs.options.changed(application);
+  return driven;
+}
+
+/** Gives the person the tab `application`'s turn drives (or all when omitted), and tells the page. */
+export function givePersonTab(runs: Runs, application?: number): void {
+  if (application !== undefined) {
+    const driven = runs.driven.get(application);
+    if (driven === undefined) return;
+    driven.owner.toPerson();
+    runs.options.changed(application);
+    return;
+  }
+  for (const [id, driven] of runs.driven) {
+    driven.owner.toPerson();
+    runs.options.changed(id);
+  }
+}
+
+/** Whether no turn is at work, or the tab a turn drives is the person's, as its owner says. */
+export const personDrives = (runs: Runs): boolean =>
+  runs.driven.size === 0
+    ? runs.working.size === 0
+    : [...runs.driven.values()].every((driven) => driven.owner.isPersons());
+
+export function stopStarting(runs: Runs, application: number): boolean {
+  const driven = runs.driven.get(application);
+  if (!driven || runs.working.has(application)) return false;
+  driven.stopped = "byPerson";
+  driven.owner.toPerson();
+  runs.taken.set(application, driven.turnId);
+  runs.options.changed(application);
+  return true;
+}
+
+export async function watchHandBack(
+  runs: Runs,
+  application: number,
+  ready: Parameters<JobRuns["handBack"]>[1],
+  unlessAtWork: (current: () => boolean, driven: Driven) => NextTurns,
+) {
+  const watching =
+    !runs.working.has(application) &&
+    !runs.driven.has(application) &&
+    [...runs.driven.values()].every((other) => other.owner.isPersons());
+  const driven = watching ? watchFill(runs, application) : undefined;
+  const release = () => {
+    if (!driven || runs.driven.get(application) !== driven) return;
+    stopDriving(runs, application, driven);
+    runs.options.changed(application);
+  };
+  let queuedFill = false;
+  try {
+    const request = await ready;
+    if (!driven || !request) return;
+    const current = () => runs.driven.get(application) === driven && request.current();
+    if (!current()) return;
+    queuedFill = true;
+    void goOn(unlessAtWork(current, driven), application, request.link).finally(release);
+  } finally {
+    if (!queuedFill) release();
+  }
+}
+
 /** The turn's own tools, or every tool of the run, on the application's tab. */
 async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServer> {
   const { options } = runs;
@@ -198,13 +287,10 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     return runner;
   };
   const drive = () => {
-    const owner = agentDrives(options.tab(), () => {
-      void tookControl(runs, application, driven);
-    });
-    const driven: Driven = { run, owner };
-    runs.driven.set(application, driven);
+    const driven = made.owner ?? watchFill(runs, application);
+    driven.run = run;
     made.owner = driven;
-    return owner;
+    return driven.owner;
   };
   const reach = oneReach({ browser: openPages, drive, helpers: startHelpers, page: options.tab });
   if (scope.tools === undefined) {
@@ -222,20 +308,20 @@ export async function launchTurn(
   made: Made,
   setup: { readonly over: AbortController; readonly useOwnSetup: boolean },
 ) {
-  const { agent, application, run } = scope;
+  const { agent, application } = scope;
   const { options } = runs;
   const work = await turnWork(runs, scope, made);
   const confirmed =
-    runs.taken.get(application) === run || harnessOf(agent) !== "codex"
+    made.owner?.stopped !== undefined || harnessOf(agent) !== "codex"
       ? undefined
       : await providerStore(agent.providerFile).read();
   const turn = { over: setup.over, tools: made.tools };
-  if (runs.taken.get(application) === run) {
+  if (made.owner?.stopped !== undefined) {
     // The posting watch can settle a closed job before there's a fiber for it to stop.
     const closed = await options.workspace(closedBeforeApplying(application));
     const fiber = Effect.runFork(Effect.interrupt);
     runs.ends.keep(fiber, turn);
-    runs.stoppedBy.set(fiber, closed ? "postingClosed" : "tookControl");
+    runs.stoppedBy.set(fiber, closed ? "postingClosed" : made.owner.stopped);
     return fiber;
   }
   const harness = options.harness(confirmed, setup.useOwnSetup, setupOf(agent));
