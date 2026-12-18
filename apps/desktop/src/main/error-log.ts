@@ -21,6 +21,7 @@ export type ErrorKind =
   | "uncaughtException"
   | "unhandledRejection"
   | "start"
+  | "jobAction"
   | "jobCleanup"
   | "openCodeCleanup"
   | "takeControl";

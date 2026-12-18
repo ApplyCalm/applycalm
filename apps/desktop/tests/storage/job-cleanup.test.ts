@@ -37,6 +37,9 @@ async function setup(workspace: Workspace, folder: string, harness: JobRunOption
     }),
   );
   const options: JobRunOptions = {
+    takeFailed: (error) => {
+      throw error;
+    },
     cleanupFailed: (error) => {
       throw error;
     },

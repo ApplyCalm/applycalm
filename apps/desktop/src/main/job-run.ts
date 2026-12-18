@@ -59,6 +59,7 @@ import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
 export interface JobRunOptions {
+  readonly takeFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;
   readonly workspace: Workspace;

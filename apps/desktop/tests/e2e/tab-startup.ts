@@ -223,6 +223,9 @@ function startupOptions(
   workspace: Workspace,
 ): Omit<JobRunOptions, "changed" | "harness"> {
   return {
+    takeFailed: (error) => {
+      throw error;
+    },
     cleanupFailed: (error) => {
       throw error;
     },
