@@ -32,17 +32,9 @@ test("a stop ends the turn for its tools while its harness still lets go of Code
 
 test("a tool shutdown failure reaches Stop and cleanup only after the harness exits", async () => {
   const ends = turnEnds();
-  const failed = Promise.withResolvers<void>();
   const failure = new Error("Failed to close tools");
   const tools = await serveTools(
-    Layer.effectDiscard(
-      Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          failed.resolve();
-          throw failure;
-        }),
-      ),
-    ),
+    Layer.effectDiscard(Effect.addFinalizer(() => Effect.die(failure))),
   );
   const reply = await fetch(tools.url, {
     method: "POST",
@@ -54,12 +46,13 @@ test("a tool shutdown failure reaches Stop and cleanup only after the harness ex
     Effect.never.pipe(Effect.ensuring(Effect.promise(() => letGo.promise))),
   );
   const over = new AbortController();
-  ends.keep(fiber, { over, tools });
+  const closed = Promise.withResolvers<void>();
+  ends.keep(fiber, { over, tools: { ...tools, stop: () => tools.stop().finally(closed.resolve) } });
   const done: string[] = [];
   const stop = ends.stop(fiber).finally(() => done.push("stop"));
   const close = ends.close(fiber).finally(() => done.push("close"));
   const results = Promise.allSettled([stop, close]);
-  await failed.promise;
+  await closed.promise;
   // Let the rejection reach any callers that did not wait for the harness.
   await setImmediate();
   const early = [...done];
