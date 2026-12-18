@@ -12,6 +12,7 @@ import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
 import { useDragStill } from "./drag-still.ts";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
 import { canSavePage } from "./save-page.ts";
+import { type Control, useBrowserControl } from "./use-browser-control.ts";
 
 /**
  * The tab's latest state, from the main process, or undefined before a page opens. The pane asks
@@ -198,9 +199,6 @@ function Placed({ more, tab, onTrouble }: PlacedProps) {
   );
 }
 
-/** Take control while the agent fills, or Hand back once the person drives (ARCHITECTURE §4.3). */
-export type Control = { readonly take: () => void } | { readonly handBack: () => void };
-
 /** The button that gives the tab to the person, or back to the agent. */
 function ControlButton({ control }: { readonly control: Control }) {
   const { t } = useTranslation();
@@ -242,13 +240,8 @@ function LiveTabs({ state, onTrouble }: LiveTabsProps) {
 }
 
 interface PaneProps {
-  /** With no answer yet, the bar cannot promise the person control. */
-  readonly agent?: boolean | null;
-  /** It drives only to read, as before the person confirms a site. */
-  readonly reads?: boolean;
-  /** A turn of the open application is working, even if it does not drive the tab. */
-  readonly busy?: boolean;
-  readonly control?: Control | undefined;
+  /** Only a fresh view of the selected job can say its fill is due again. */
+  readonly handBack?: string | undefined;
 }
 
 /** Saves the current tab as a job, at most one save in flight, without overriding navigation. */
@@ -310,12 +303,8 @@ function SaveJobButton({
 }
 
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
-export function LiveBrowserPane({
-  agent = false,
-  reads = false,
-  busy = false,
-  control,
-}: PaneProps) {
+export function LiveBrowserPane({ handBack }: PaneProps) {
+  const { agent, reads, busy, control } = useBrowserControl(handBack);
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
@@ -364,7 +353,7 @@ export function LiveBrowserPane({
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
         {agent === null ? null : <DrivingMark agent={agent} reads={reads} />}
         {control === undefined ? null : <ControlButton control={control} />}
-        <SaveJobButton state={state} busy={agent || reads || busy} onTrouble={onTrouble} />
+        <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
         <MoreMenu look={state?.look} more={more} onTrouble={onTrouble} />
       </div>
       <PageArea state={state} trouble={trouble} more={more} tab={tab} onTrouble={onTrouble} />

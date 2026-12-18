@@ -8,6 +8,7 @@ import type { ErrorsSeen } from "./errors.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
 import type {
+  BrowserActivity,
   CvApproval,
   CvChoice,
   HeldSend,
@@ -131,6 +132,7 @@ export const CHANNELS = {
   saveTabJob: "job:save-tab",
   getJob: "job:get",
   getJobActivity: "job:activity",
+  getBrowserActivity: "browser:activity",
   stopJob: "job:stop",
   tryJobAgain: "job:try-again",
   confirmJobProvider: "job:provider",
@@ -268,8 +270,9 @@ export interface ApplyCalmBridge {
   readonly skipJob: (application: string) => Promise<void>;
   /** False means the CV changed and needs another review. */
   readonly approveCv: (approval: CvApproval) => Promise<boolean>;
-  /** The person's Take control: the tab is theirs, and the turn that fills it ends. */
-  readonly takeControl: (application: string) => Promise<void>;
+  readonly getBrowserActivity: () => Promise<BrowserActivity>;
+  /** A late press must leave a later fill alone, even on the same job. */
+  readonly takeControl: (application: string, turnId: number) => Promise<void>;
   /** The person's Hand back: the application is in progress again, and the fill goes on. */
   readonly handBack: (application: string) => Promise<void>;
   /** The person's Send it on the line of a form the guard held, which sends it once. */

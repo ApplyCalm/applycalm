@@ -20,6 +20,19 @@ export const StopJobSchema = Schema.Struct({
   turnId: Schema.UndefinedOr(Schema.Int),
 });
 
+export const FillTurnSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  turnId: Schema.Int,
+});
+
+// During a handoff the person has the tab, but the turn can still be working.
+const BrowserActivitySchema = Schema.Union([
+  Schema.Literals(["idle", "reading", "person"]),
+  FillTurnSchema,
+]);
+export type BrowserActivity = typeof BrowserActivitySchema.Type;
+export const parseBrowserActivity = Schema.decodeUnknownSync(BrowserActivitySchema);
+
 export const RetrySchema = Schema.Struct({
   application: ApplicationIdSchema,
   searchModel: Schema.NullOr(OpenCodeModelId),

@@ -21,6 +21,7 @@ import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
+import type { FillTurnSchema } from "../shared/job.ts";
 import { providerStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
@@ -31,12 +32,13 @@ import { readerManager } from "./job-readers.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
 import {
   activityOf,
+  browserActivityOf,
   type Driven,
   type Made,
   type Runs,
   stopDriving,
   stopPrevious,
-  tookControl,
+  takeControl,
   turnWork,
 } from "./job-tools.ts";
 import { type StoppedBy, stoppedFor, turnEnd } from "./job-turn-end.ts";
@@ -210,12 +212,10 @@ export interface JobRuns {
   readonly chooseCv: (application: number, cv: number) => Promise<void>;
   /** The person's Skip on the fit card. */
   readonly skip: (application: number) => Promise<void>;
-  /**
-   * The person's Take control: the tab is theirs, and the turn that drives it ends. With no
-   * application, whichever turn drives a tab not yet theirs, as the browser bar cannot tell.
-   */
-  readonly takeControl: (application?: number) => Promise<void>;
+  /** A button names its fill. Browser navigation takes the tab from its current driver. */
+  readonly takeControl: (fill?: typeof FillTurnSchema.Type) => Promise<void>;
   readonly activity: (application: number) => ReturnType<typeof activityOf>;
+  readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
   /** The application owning `tabId` (child tab or primary), or undefined when none did since start. */
   readonly tabUser: (tabId?: number) => number | undefined;
   /**
@@ -372,17 +372,6 @@ async function leaveWork(
   return true;
 }
 
-/**
- * The person's Take control on the turn of `application`, if it drives the tab. With none, the
- * browser bar's: on each turn whose tab is not the person's yet, as a click in the tab would be.
- */
-async function takeControl(runs: Runs, application?: number): Promise<void> {
-  const turns = [...runs.driven].filter(([id, { owner }]) =>
-    application === undefined ? !owner.isPersons() : id === application,
-  );
-  await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));
-}
-
 /** The application whose line shows a form held now on `tabId`, given the last primary-tab user. */
 function heldFor(runs: Runs, lastUser: number | undefined, tabId?: number): number | undefined {
   if (tabId !== undefined && tabOwners.isChild(tabId)) {
@@ -533,8 +522,9 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),
     skip: (application) => kept(application, skipFit(application)),
-    takeControl: (application) => takeControl(runs, application),
+    takeControl: (fill) => takeControl(runs, fill),
     activity: (application) => activityOf(runs, application),
+    browserActivity: () => browserActivityOf(runs),
     tabUser: (tabId) =>
       tabId !== undefined && tabOwners.isChild(tabId)
         ? tabOwners.ownerOf(tabId)
