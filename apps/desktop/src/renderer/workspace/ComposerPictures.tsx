@@ -167,6 +167,7 @@ function refusedWords(t: TFunction, language: Language, refused: Refused): strin
       size: megabytes(PICTURES_BYTES_MAX / 1024 / 1024, language),
     }),
     early: t("composer.refused.early"),
+    unopened: t("composer.refused.unopened"),
     noText: t("composer.refused.noText", { name }),
     unreadable: t("composer.refused.unreadable", { name }),
     expanded: t("composer.refused.expanded", { name, size }),

@@ -27,6 +27,7 @@ function useReason(why: OffReason | undefined, max: number | undefined): string 
   const { t } = useTranslation();
   const language = useLanguage();
   if (why === "loading") return t("composer.off.loading");
+  if (why === "unavailable") return t("composer.off.unavailable");
   if (why === "sending") return t("composer.sending");
   if (why === "reading") return t("composer.off.reading");
   if (why === "interrupted") return t("composer.off.interrupted");

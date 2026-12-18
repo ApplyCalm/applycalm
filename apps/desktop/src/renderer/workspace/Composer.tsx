@@ -13,9 +13,16 @@ import {
   RefusedNote,
 } from "./ComposerPictures.tsx";
 import { DocumentList } from "./DocumentList.tsx";
-import { COMPOSER_FIELD, enterDoes, offReasonOf, sendStateOf, writtenIn } from "./composer-send.ts";
+import {
+  COMPOSER_FIELD,
+  enterDoes,
+  type OffWith,
+  offReasonOf,
+  sendStateOf,
+  writtenIn,
+} from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
-import type { DraftPicture } from "./picture-draft.ts";
+import type { AttachmentBlock, DraftPicture } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
@@ -32,8 +39,7 @@ interface ComposerProps {
   readonly working: boolean;
   /** What the empty box asks for, when it is not a message to the agent at work. */
   readonly placeholder?: string;
-  /** Send is off, while no agent is there to read the message. */
-  readonly off?: boolean;
+  readonly off?: OffWith["off"];
   /** Sends the text written, which `canSend` allows, with the files attached to it. */
   readonly onSend?: Send;
   readonly canSend?: (text: string) => boolean;
@@ -41,8 +47,7 @@ interface ComposerProps {
   readonly max?: number;
   /** The run on screen, which a pressed Stop belongs to. */
   readonly run?: string | undefined;
-  /** The box takes files: "early" while the application takes none yet, and the box says so. */
-  readonly attach?: "on" | "early";
+  readonly attach?: "on" | AttachmentBlock;
   readonly picker?: FolderPicker;
   readonly onPreview?: (picture: DraftPicture) => void;
   /** The application whose row in the sidebar hands the box the files dropped on it. */
@@ -92,7 +97,8 @@ function usePictures(
   draftKey: string,
 ) {
   const { t } = useTranslation();
-  const draft = usePictureDraft(attach === "early", draftKey);
+  const block = attach === "on" ? undefined : attach;
+  const draft = usePictureDraft(block, draftKey);
   const takes = attach !== undefined;
   const [queued] = useKept(waiting, draftKey);
   const { preparing } = draft;
@@ -110,8 +116,8 @@ function usePictures(
     chooser: {
       onFiles: (picked: readonly File[]) => void draft.add(picked),
       onFolder: (picked: readonly File[]) => picker?.choose({ picked }),
-      early: attach === "early",
-      onEarly: () => draft.refuse({ reason: "early" }),
+      early: block !== undefined,
+      onEarly: () => block && draft.refuse({ reason: block }),
     },
     waiting: takes && queued > 0,
     warning: takes && (queued > 0 || draft.refused !== undefined || draft.interrupted.length > 0),
@@ -151,13 +157,16 @@ interface Held {
 
 /** What the box's buttons go by: whether it sends, what it holds and why its button is off. */
 function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
-  const { off = false, onSend, canSend, max } = props;
+  const { off, onSend, canSend, max } = props;
   const sends = onSend !== undefined;
   const interrupted = draft.interrupted.length > 0;
   const pictured = draft.pictures.length > 0;
   const { reading } = draft;
   return {
-    ...sendStateOf({ off: off || busy || reading || interrupted, sends, canSend }, text),
+    ...sendStateOf(
+      { off: off !== undefined || busy || reading || interrupted, sends, canSend },
+      text,
+    ),
     why: offReasonOf({ off, busy, reading, interrupted, pictured, max }, text),
     written: writtenIn({ sends, pictured }, text),
   };

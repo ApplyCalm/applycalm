@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 277 on retry-workspace-read. All three reviews are in. All 166 tests in 16 macOS suites and bun run check passed. Check CI, then verify recovery on main after the owner merges.
+Next 278 on explain-workspace-failure. All three reviews are in. All 242 tests in 24 macOS suites passed. Check CI and verify recovery on main after the owner merges.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -124,7 +124,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
-117. PR 287 merged. No shutdown timeouts in 12 suites on main 15d99e1f. The exact cause of the stall after Electron reported quit remains unknown.
+117. PR 287 merged. Three composer suites timed out on exit during concurrent checks for Next 278. All three passed separately. The cause remains unknown.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Hold a provider's address in the confirmation ApplyCalm asks for, on every locked thread. Today the check reads `model_provider` and `openai_base_url` alone: a `[model_providers.<name>]` whose `base_url` changes keeps its name and so its confirmation, and `chatgpt_base_url` and a changed `[model_providers.openai]` are not read at all. Read Codex's source for each first. A lockdown change, and its own task (rule 28; council of `search-turn`).
 120. Read Codex's source for the settings of a person's `config.toml` that the lockdown neither sets nor plants a canary for, and set or plant each one that can carry the person's text or reach another service: `personality`, `project_doc_fallback_filenames` in the Codex home, `features.remote_control`, `experimental_thread_store_endpoint`, `responses_api_metadata`, `features.network_proxy` and `otel.headers_helper`. Have the record scripts read each request's headers, not only its body (rule 28; council of `search-turn`).
@@ -275,9 +275,10 @@ The stack holds 235 to 246.
 274. Done on main 306f9561 (PR 290).
 275. Done on main 10345614 (PR 291).
 276. Done on main 8ded8a4e (PR 292).
-277. Show why a job could not open and offer recovery. On a first read failure the Workspace has an empty feed and disabled composer. Check files dropped on that row before leaving the job (council, PR 293).
+277. Done on main 7f176613 (PR 294).
 278. Explain why the message box cannot send or attach after a read failure. It still says the job is loading or the site needs confirmation. A failed refresh after Settings can also leave Send off with no retry (Claude, Next 277).
 279. Check who the browser says has control if a job fails to reopen while the agent works. Take control can disappear until the next good read (Gemini, Next 277).
+280. Show when a live job update failed to load. The last view may still show Stop after a run ends (council, Next 278).
 
 ## Questions
 
@@ -291,6 +292,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 278. Reload application restores Send and the agent picker after a failed Settings refresh. The draft survived. In both languages the attachment warning cleared when its cause changed.
+- 2026-12-18 Verified PR 294 on main 7f176613. All 166 tests across 16 macOS suites passed. In both languages retry kept the file and focus, and its button cleared both site choices.
 - 2026-12-18 Next 277. The Workspace now offers Try again when a job fails to open. Moving it to the header kept a second click off both site choices at 960 × 640. In English and Arabic the message box took focus and the waiting picture after retry.
-- 2026-12-18 Verified PR 293 on main 906fe7a7. All 133 tests across 12 macOS suites passed. Unreadable CVs left the other jobs on screen in both languages and themes.
-- 2026-12-18 Next 265. A missing CV and a damaged resume.json emptied Working on. The sidebar now keeps each row and its saved status when the person needs to act. I changed a status and opened the healthy job in English and Arabic in Light and Dark.

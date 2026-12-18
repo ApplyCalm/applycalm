@@ -1,4 +1,5 @@
 import { ChevronDown, MessageCircleQuestion } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
@@ -84,7 +85,13 @@ function CompanyLine({ company, site }: { readonly company: string; readonly sit
 }
 
 /** The open application's header: role, company and site, status, main action and facts. */
-export function AgentHeader({ application }: { readonly application: Application }) {
+export function AgentHeader({
+  application,
+  retry,
+}: {
+  readonly application: Application;
+  readonly retry?: ReactNode;
+}) {
   const { t } = useTranslation();
   const actions = useRunActions();
   return (
@@ -107,7 +114,13 @@ export function AgentHeader({ application }: { readonly application: Application
             company={application.company}
             {...(application.site === undefined ? {} : { site: application.site })}
           />
+          {retry ? (
+            <p role="alert" className="text-small text-danger">
+              {t("workspace.refreshFailed")}
+            </p>
+          ) : null}
         </div>
+        {retry}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">

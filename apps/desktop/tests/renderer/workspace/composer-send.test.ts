@@ -76,7 +76,7 @@ void test("a drawn box, which sends nothing, keeps Stop whatever is written in i
   assert.equal(writtenIn({ sends: false, pictured: false }, LINE), false);
 });
 
-const BOX = { off: false, busy: false, reading: false, pictured: false, max: 20 };
+const BOX = { off: undefined, busy: false, reading: false, pictured: false, max: 20 };
 
 void test("Send explains an interrupted attachment even when the message has words", () => {
   const interrupted = { ...BOX, interrupted: true };
@@ -85,7 +85,8 @@ void test("Send explains an interrupted attachment even when the message has wor
 });
 
 void test("an off Send says why: not loaded, a message on its way, a picture being read", () => {
-  assert.equal(offReasonOf({ ...BOX, off: true, busy: true, reading: true }, LINE), "loading");
+  assert.equal(offReasonOf({ ...BOX, off: "loading", busy: true, reading: true }, LINE), "loading");
+  assert.equal(offReasonOf({ ...BOX, off: "unavailable", reading: true }, LINE), "unavailable");
   assert.equal(offReasonOf({ ...BOX, busy: true, reading: true }, ""), "sending");
   assert.equal(offReasonOf({ ...BOX, reading: true }, ""), "reading");
 });

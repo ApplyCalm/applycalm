@@ -308,9 +308,10 @@ void test("the pictures of a message that was not kept come back first, and thos
 });
 
 void test("while the application takes no picture yet, that is the reason told before any other", () => {
-  assert.deepEqual(told(true, { reason: "notReady" }), { reason: "early" });
-  assert.deepEqual(told(false, { reason: "notReady" }), { reason: "notReady" });
-  assert.deepEqual(told(false, undefined), undefined);
+  assert.deepEqual(told("early", { reason: "notReady" }), { reason: "early" });
+  assert.deepEqual(told("unopened", { reason: "notReady" }), { reason: "unopened" });
+  assert.deepEqual(told(undefined, { reason: "notReady" }), { reason: "notReady" });
+  assert.deepEqual(told(undefined, undefined), undefined);
 });
 
 void test("the words of a message that was not kept come back after anything written since, as in T3 Code", () => {

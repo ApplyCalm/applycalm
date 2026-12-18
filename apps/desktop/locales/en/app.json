@@ -449,6 +449,8 @@
   },
   "workspace": {
     "readFailed": "Couldn’t open this application.",
+    "refreshFailed": "Couldn’t refresh this application.",
+    "reload": "Reload application",
     "pendingDrop": "Your files are waiting. If you leave this application, you’ll need to drop them again.",
     "status": "Status",
     "moveTo": "Move to",
@@ -672,6 +674,7 @@
       "count": "An application holds up to {{max}} attachments",
       "total": "Attachments for one application can total up to {{size}}",
       "early": "You can attach files once you confirm the employer's site",
+      "unopened": "No files added. Attach them again once the application opens.",
       "notReady": "The pasted picture has not finished copying. Paste again in a moment",
       "readFailed": "Couldn’t read “{{name}}”. Check that you can open it, then attach it again."
     },
@@ -683,6 +686,7 @@
     "sending": "Sending message",
     "off": {
       "loading": "The application is still loading",
+      "unavailable": "Choose “Reload application” before sending.",
       "reading": "A file is still being read",
       "interrupted": "Attach the missing files again or remove them to send",
       "long": "A message holds up to {{max}} characters"
