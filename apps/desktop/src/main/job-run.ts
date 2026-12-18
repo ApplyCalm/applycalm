@@ -8,7 +8,7 @@ import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { dropForms } from "@applycalm/browser-engine/held";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
+import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, skipFit } from "@applycalm/core/fit";
 import { stopChildRuns } from "@applycalm/core/helpers";
@@ -32,12 +32,15 @@ import { searchEnd, type SearchScope } from "./job-search.ts";
 import {
   activityOf,
   browserActivityOf,
+  cancelWaiting,
   type Driven,
   launchTurn,
   type Made,
   type Runs,
+  sharedRuns,
   stopDriving,
-  stopPrevious,
+  startAfterHandover,
+  heldFor,
   takeControl,
   givePersonTab,
   personDrives,
@@ -46,9 +49,7 @@ import {
 } from "./job-tools.ts";
 import { type StoppedBy, stoppedFor, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import { turnEnds } from "./turn-ends.ts";
 import {
-  agentAfterHandover,
   agentUsed,
   harnessOf,
   type ProviderAsk,
@@ -185,7 +186,7 @@ export interface JobRuns {
   /** Watch for input from Hand back until the fill takes over or the request falls through. */
   readonly handBack: (
     application: number,
-    ready: Promise<{ link: string | null; current: () => boolean } | undefined>,
+    ready: () => Promise<{ link: string | null; current: () => boolean } | undefined>,
   ) => Promise<void>;
   /** Runs a first or look-again turn, then the fit turn when it is due. */
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
@@ -360,6 +361,7 @@ async function leaveWork(
   latest: () => boolean,
 ): Promise<boolean> {
   if (!latest()) return false;
+  cancelWaiting(runs, application);
   await stopTurn(runs, application, "byPerson");
   if (!latest()) return false;
   // Out of work, as after a closed posting, no form held is the person's to send (§4.4). A move
@@ -371,18 +373,6 @@ async function leaveWork(
     tabOwners.forgetOwner(application);
   }
   return true;
-}
-
-/** The application whose line shows a form held now on `tabId`, given the last primary-tab user. */
-function heldFor(runs: Runs, lastUser: number | undefined, tabId?: number): number | undefined {
-  if (tabId !== undefined && tabOwners.isChild(tabId)) {
-    const owner = tabOwners.ownerOf(tabId);
-    if (owner === undefined) return undefined;
-    return !runs.working.has(owner) || runs.driven.has(owner) ? owner : undefined;
-  }
-  const [driving] = runs.driven.keys();
-  if (driving !== undefined) return driving;
-  return runs.working.size === 0 ? lastUser : undefined;
 }
 
 /**
@@ -408,14 +398,8 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, wh
     if (runs.quitting.now) return undefined;
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
-    const agent = await agentAfterHandover(
-      scope.recipient,
-      async () => runs.options.agentOf(await workspace(agentChoiceOf(scope.application))),
-      () => stopPrevious(runs, scope.application, "handBack" in scope ? scope.handBack : undefined),
-      when,
-    );
-    if (!agent || runs.quitting.now) return undefined;
-    const begun = await begin(runs, scope, agent);
+    const begun = await startAfterHandover(runs, scope, when, begin);
+    if (!begun) return undefined;
     if (runs.working.get(scope.application) === begun.fiber) return begun;
     // Queued moves cannot see a cancelled start in working. Finish its cleanup here.
     await finish(runs, scope, begun);
@@ -472,27 +456,24 @@ function nextTurnsOf(runs: Runs, starting: OneAtATime) {
         () => !working.has(scope.application) && current(),
       ),
   });
-  return { next, unlessAtWork, stillCurrent };
+  const retry = (current: () => boolean): NextTurns => ({
+    ...next,
+    runTurn: (scope) => {
+      const free = () => current() && !runs.driven.has(scope.application);
+      return queued(scope, () => !("fillSite" in scope) || free());
+    },
+  });
+  return { next, unlessAtWork, stillCurrent, retry };
 }
 
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
-  const working = new Map<number, Fiber.Fiber<string, unknown>>();
   const readers = readerManager(options.tab);
-  const runs: Runs = {
-    options,
-    working,
-    asked: new Map(),
-    stoppedBy: new WeakMap(),
-    ends: turnEnds(),
-    driven: new Map(),
-    taken: new Map(),
-    readerFor: readers.readerFor,
-    quitting: { now: false, turns: new Set() },
-  };
+  const runs = sharedRuns(options, readers.readerFor);
+  const { working } = runs;
   const starting = oneAtATime();
-  const { next, unlessAtWork, stillCurrent } = nextTurnsOf(runs, starting);
+  const { next, unlessAtWork, stillCurrent, retry } = nextTurnsOf(runs, starting);
   const kept = async (application: number, change: Parameters<Workspace>[0]) => {
     await workspace(change);
     changed(application);
@@ -500,8 +481,10 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   return {
     start: (sent, roleTitle) => startJob(next, sent, roleTitle),
     send: (sent) => startSent(next, sent),
-    goOn: (application, link, recipient) =>
-      goOn(recipient ? confirmedTurns(next, recipient) : next, application, link),
+    goOn: (application, link, recipient) => {
+      const turns = retry(stillCurrent(application));
+      return goOn(recipient ? confirmedTurns(turns, recipient) : turns, application, link);
+    },
     goOnUnlessAtWork: (application, link, current = stillCurrent(application)) =>
       goOn(unlessAtWork(current), application, link),
     stillCurrent,
@@ -512,9 +495,13 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     },
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
-    settle: (application) => settleClosed(runs, starting, application),
+    settle: (application) => {
+      cancelWaiting(runs, application);
+      return settleClosed(runs, starting, application);
+    },
     working: (application) => working.has(application),
-    anyWorking: () => working.size > 0 || runs.driven.size > 0,
+    anyWorking: () =>
+      working.size > 0 || [...runs.driven.keys()].some((id) => activityOf(runs, id).working),
     asked: (application) => runs.asked.get(application),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),

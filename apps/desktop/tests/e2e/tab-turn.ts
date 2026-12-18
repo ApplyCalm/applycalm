@@ -4,34 +4,31 @@
 // one lands while the tab is the agent's (Question 77). It writes how each turn was stopped, or
 // "none", and whether the tools ended it, to the file the test names.
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { readdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
-import { addApplication } from "@applycalm/core/applications";
-import { keepPostingAnswer } from "@applycalm/core/postings";
-import { runsOf } from "@applycalm/core/runs";
-import { moveApplication } from "@applycalm/core/tracking";
-import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
-import { type JobRuns, jobRuns, settleClosed } from "../../src/main/job-run.ts";
-import { runAgent } from "../../src/main/run-agent.ts";
+import { settleClosed } from "../../src/main/job-run.ts";
+import { takeAtStart } from "./tab-startup.ts";
 import {
+  activityOf,
   browserActivityOf,
   type Driven,
+  heldFor,
   offTheWeb,
+  personDrives,
+  stopDriving,
   tookControl,
 } from "../../src/main/job-tools.ts";
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
-import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
 
@@ -128,198 +125,6 @@ async function failedLookup(page: WebContents, folder: string) {
   }
 }
 
-async function pressIn(page: WebContents) {
-  const noted = once(page, "before-input-event");
-  page.sendInputEvent({ type: "keyDown", keyCode: "a" });
-  await noted;
-  page.sendInputEvent({ type: "keyUp", keyCode: "a" });
-}
-
-const startupJob = {
-  company: null,
-  roleTitle: null,
-  location: null,
-  sourceUrl: "https://orchard-lane.example/jobs/1",
-  status: "in_progress" as const,
-};
-
-const foldersOf = (folder: string) => readdirSync(folder).filter((name) => name.startsWith("job-"));
-
-async function leaveAtStart(
-  page: WebContents,
-  jobs: JobRuns,
-  workspace: Workspace,
-  folder: string,
-) {
-  const application = await workspace(addApplication(startupJob));
-  const link = startupJob.sourceUrl;
-  let leaving: Promise<boolean> | undefined;
-  let atMove: string[] | undefined;
-  let server: string | undefined;
-  await jobs.turnThenFit({
-    application,
-    link,
-    turn: jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" }),
-    tools: async ({ drive }) => {
-      drive();
-      await pressIn(page);
-      leaving = jobs.leaveWork(
-        application,
-        async () => {
-          atMove = foldersOf(folder);
-          await workspace(moveApplication(application, "archived"));
-        },
-        () => true,
-      );
-      const tools = await serveTools(Layer.empty);
-      server = tools.url;
-      return tools;
-    },
-  });
-  assert.equal(await leaving, true);
-  assert.deepEqual(atMove, []);
-  assert.ok(server);
-  await assert.rejects(fetch(server), /fetch failed/);
-}
-
-async function overlappingStarts(
-  page: WebContents,
-  jobs: JobRuns,
-  workspace: Workspace,
-  folder: string,
-) {
-  const application = await workspace(addApplication(startupJob));
-  const link = startupJob.sourceUrl;
-  const turn = jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" });
-  const current = jobs.stillCurrent(application);
-  let queued: Promise<void> | undefined;
-  let closing: Promise<string[]> | undefined;
-  const start = (close: boolean) =>
-    jobs.turnThenFit({
-      application,
-      link,
-      turn,
-      tools: async ({ drive }) => {
-        drive();
-        if (close) {
-          await workspace(keepPostingAnswer(application, "closed"));
-          closing = jobs.settle(application).then(() => foldersOf(folder));
-        } else queued = jobs.goOnUnlessAtWork(application, link, current);
-        await pressIn(page);
-        return serveTools(Layer.empty);
-      },
-    });
-  await start(false);
-  await queued;
-  await start(true);
-  const atClose = await closing;
-  const runs = await workspace(runsOf(application));
-  assert.deepEqual(
-    runs.map((run) => run.events.find((event) => event.kind === "ended")?.reason),
-    ["tookControl", "postingClosed"],
-  );
-  assert.equal(current(), false);
-  assert.deepEqual(atClose, []);
-}
-
-async function duringStart(jobs: JobRuns, application: number, page: WebContents, input: string) {
-  if (input === "stop") await jobs.stop(application);
-  if (input === "button") {
-    const activity = jobs.browserActivity();
-    assert.ok(typeof activity === "object", "Take control must reach the starting fill");
-    assert.equal(jobs.activity(application).turnId, activity.turnId);
-    await jobs.takeControl(activity);
-  }
-  if (input === "key") await pressIn(page);
-  if (input === "bar") await jobs.takeControl();
-  if (input === "held") jobs.givePersonTab(application);
-}
-
-async function beforeSave(
-  page: WebContents,
-  jobs: JobRuns,
-  application: number,
-  other?: () => Promise<void>,
-) {
-  const ready = Promise.withResolvers<{ link: string; current: () => boolean }>();
-  const current = jobs.stillCurrent(application);
-  const waiting = jobs.handBack(application, ready.promise);
-  const activity = jobs.browserActivity();
-  assert.ok(typeof activity === "object");
-  assert.equal(jobs.personDrives(), false);
-  if (other) {
-    await other();
-    assert.equal(jobs.activity(application).drives, false, "a later turn supersedes Hand back");
-  } else {
-    await pressIn(page);
-    assert.equal(jobs.personDrives(), true);
-    assert.equal(jobs.browserActivity(), "person");
-  }
-  assert.equal(current(), false);
-  ready.resolve({ link: startupJob.sourceUrl, current });
-  await waiting;
-  assert.equal(jobs.browserActivity(), "idle");
-}
-
-async function takeAtStart(page: WebContents, folder: string) {
-  const workspace = openWorkspace(folder);
-  const link = startupJob.sourceUrl;
-  const application = await workspace(addApplication(startupJob));
-  const tasks: string[] = [];
-  let launches = 0;
-  const changes: number[] = [];
-  const jobs = jobRuns({
-    workspace,
-    folder,
-    runs: folder,
-    harness: () => {
-      launches += 1;
-      return fakeHarness([], {}, async (task) => {
-        tasks.push(task);
-      });
-    },
-    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
-    tab: () => page,
-    changed: (id) => changes.push(id),
-    playbooks: [],
-    appLanguage: () => "en",
-  });
-  assert.equal(jobs.browserActivity(), "idle");
-  assert.deepEqual(changes, []);
-  await page.loadURL("about:blank");
-  await beforeSave(page, jobs, application);
-  await beforeSave(page, jobs, application, () => leaveAtStart(page, jobs, workspace, folder));
-  await overlappingStarts(page, jobs, workspace, folder);
-  assert.equal(launches, 0);
-  assert.equal(tasks.length, 0);
-  const turn = jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" });
-  for (const input of ["stop", "button", "key", "bar", "resume", "held"]) {
-    const before: number = tasks.length;
-    const taken = input === "key" || input === "bar" || input === "button";
-    await jobs.turnThenFit({
-      application,
-      link,
-      turn,
-      tools: async ({ drive }) => {
-        const owner = drive();
-        assert.equal(jobs.working(application), false);
-        await duringStart(jobs, application, page, input);
-        assert.equal(owner.isPersons(), input !== "resume");
-        return serveTools(Layer.empty);
-      },
-    });
-    assert.equal(tasks.length - before, taken || input === "stop" ? 0 : 1, input);
-    const run = (await workspace(runsOf(application))).at(-1);
-    assert.equal(run?.state, "ended");
-    const ending = run?.events.find((event) => event.kind === "ended");
-    assert.equal(ending?.reason, taken ? "tookControl" : input === "stop" ? "byPerson" : undefined);
-    assert.equal(jobs.browserActivity(), "idle");
-    assert.equal(jobs.activity(application).drives, false);
-    assert.equal(launches, tasks.length);
-    assert.deepEqual(foldersOf(folder), []);
-  }
-}
-
 function turnsOnPage(folder: string, changes: number[]) {
   return {
     options: {
@@ -334,28 +139,47 @@ function turnsOnPage(folder: string, changes: number[]) {
   };
 }
 
+async function readingDuringSave(page: WebContents, folder: string) {
+  const runs = turnsOnPage(folder, []);
+  const reading = Effect.runFork(Effect.never);
+  runs.working.set(2, reading);
+  const owner = agentDrives(page, () => undefined);
+  runs.driven.set(1, { turnId: -1, owner, run: "waiting" });
+  try {
+    assert.equal(browserActivityOf(runs), "reading");
+    assert.equal(heldFor(runs, 2, page.id), undefined);
+    owner.toPerson();
+    assert.equal(browserActivityOf(runs), "reading");
+    assert.equal(personDrives(runs), false);
+  } finally {
+    owner.stop();
+    await runs.ends.stop(reading);
+  }
+}
+
 /** Runs the turns in a hidden tab so they never take focus. */
 export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await closedWhileStopping();
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
   await takeAtStart(page, join(dirname(result), "startup"));
+  await readingDuringSave(page, dirname(result));
   await failedLookup(page, dirname(result));
   const changes: number[] = [];
   const runs = turnsOnPage(dirname(result), changes);
   const ongoing = new AbortController().signal;
   // The person takes the tab, and the read refused off the web lands before their take is kept.
   const taken = Effect.runFork(Effect.never);
-  const takenTab = { run: 1, turnId: taken.id, owner: agentDrives(page, () => undefined) };
+  const takenTab = { run: 1, turnId: -1, owner: agentDrives(page, () => undefined) };
   runs.working.set(1, taken);
   runs.driven.set(1, takenTab);
   const taking = tookControl(runs, 1, takenTab);
   assert.deepEqual(changes, [1]);
   const ended = [offTheWeb(runs, 1, ongoing)];
   await taking;
-  takenTab.owner.stop();
   // The old turn can still be saving its end after it released the tab.
-  runs.driven.delete(1);
+  stopDriving(runs, 1, takenTab);
+  assert.equal(activityOf(runs, 1).turnId, takenTab.turnId);
   assert.equal(browserActivityOf(runs), "person");
   // The agent handed the tab over, as ac_handoff does, and a read refused off the web lands after.
   const handed = Effect.runFork(Effect.never);
