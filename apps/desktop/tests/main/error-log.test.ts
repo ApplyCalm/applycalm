@@ -57,6 +57,19 @@ void test("Take control and turn cleanup count the same shutdown error once", ()
   }
 });
 
+void test("late cleanup leaves a dismissed takeover error closed", () => {
+  for (const close of [new Error("Close failed"), { code: "CLOSE" }]) {
+    const log = errorLog(freshFile());
+    log.write(close, "takeControl", AT);
+    const before = readFileSync(log.file, "utf8");
+    log.dismiss();
+    log.write(close, "unhandledRejection", LATER);
+    assert.equal(log.seen(), undefined);
+    assert.equal(readFileSync(log.file, "utf8"), before);
+    assert.equal(log.write(new Error("Next"), "unhandledRejection", LATER).count, 1);
+  }
+});
+
 void test("an error that comes again adds to the count and keeps the time of the first", () => {
   const file = freshFile();
   const log = errorLog(file);

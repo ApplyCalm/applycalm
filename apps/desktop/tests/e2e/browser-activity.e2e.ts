@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { agentEdge, drag, middle, out, wide } from "./frame-steps.ts";
 import { browserBar, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { shownId } from "./job-steps.ts";
@@ -37,6 +38,20 @@ async function checkOutage(page: Page, say: Say) {
   assert.equal(await outage.textContent(), say("browser.activityUnavailable"));
   assert.equal(await outage.locator('svg[aria-hidden="true"]').count(), 1);
   assert.equal(await save.isDisabled(), true);
+}
+
+async function checkAddress(page: Page, say: Say) {
+  const address = browserBar(page).getByRole("textbox", { name: say("browser.address") });
+  assert.ok(
+    await address.evaluate((input) => {
+      const style = getComputedStyle(input);
+      return (
+        input.clientWidth >
+        parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd)
+      );
+    }),
+    "The address field has no room for text",
+  );
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -101,49 +116,66 @@ for (const language of ["en", "ar"] as const) {
   });
 }
 
-void test("Take control still reaches the last known fill during an outage", LIMIT, async () => {
-  const say = messagesOf("en");
-  const fill = { calls: [read, type("First name *", "Rana")], waits: true };
-  const app = await appWith("known-fill", "en", turnsIn("en", form, [fill]));
-  const { page } = app;
-  try {
-    await toFill(page, say, form);
-    const bar = browserBar(page);
-    const take = bar.getByRole("button", { name: say("browser.takeControl") });
-    await shown(take);
-    const area = bar.locator('[data-part="page"]');
-    const before = await area.boundingBox();
-    assert.ok(before);
-    // Capture the first render without a driving mark, even if the retry runs before Playwright.
-    const first = await bar.evaluateHandle((node) => {
-      const result = Promise.withResolvers<boolean>();
-      const watch = new MutationObserver(() => {
-        if (node.querySelector('[role="status"]')) return;
-        watch.disconnect();
-        result.resolve(node.querySelector('[role="alert"]') !== null);
-      });
-      watch.observe(node, { childList: true, subtree: true });
-      return { alert: result.promise };
-    });
-    const marker = join(app.userData, "workspace", "fail-browser-activity");
-    const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
-    writeFileSync(marker, "", { flag: "wx" });
-    await pinDuringOutage(page, shownId(page));
-    assert.match((await failed).message, /Browser activity unavailable/);
-    await shown(bar.getByRole("status"), { state: "detached" });
-    assert.equal(await first.evaluate((render) => render.alert), false);
-    await first.dispose();
-    assert.equal(await take.count(), 1);
-    await checkOutage(page, say);
-    assert.deepEqual(await area.boundingBox(), before, "The notice moved the live form");
-    await take.click();
-    await untilEnded(page, "ended: tookControl");
-    unlinkSync(marker);
-    await shown(bar.getByRole("button", { name: say("browser.handBack") }), { timeout: STEP_MS });
-    assert.equal(await take.count(), 0);
-  } finally {
-    await app.close();
-  }
-});
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `Take control reaches the last known fill in the narrowest pane in ${language}`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+      const app = await appWith(
+        "known-fill-" + language,
+        language,
+        turnsIn(language, form, [fill]),
+      );
+      const { page } = app;
+      try {
+        await toFill(page, say, form);
+        const bar = browserBar(page);
+        const take = bar.getByRole("button", { name: say("browser.takeControl") });
+        await shown(take);
+        await setPageSize(page, { width: 1200, height: 800 });
+        await drag(page, await middle(agentEdge(page)), out(language, 150));
+        await wide(page, "browser", 480);
+        const area = bar.locator('[data-part="page"]');
+        const before = await area.boundingBox();
+        assert.ok(before);
+        // Capture the first render without a driving mark, even if the retry runs before Playwright.
+        const first = await bar.evaluateHandle((node) => {
+          const result = Promise.withResolvers<boolean>();
+          const watch = new MutationObserver(() => {
+            if (node.querySelector('[role="status"]')) return;
+            watch.disconnect();
+            result.resolve(node.querySelector('[role="alert"]') !== null);
+          });
+          watch.observe(node, { childList: true, subtree: true });
+          return { alert: result.promise };
+        });
+        const marker = join(app.userData, "workspace", "fail-browser-activity");
+        const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+        writeFileSync(marker, "", { flag: "wx" });
+        await pinDuringOutage(page, shownId(page));
+        assert.match((await failed).message, /Browser activity unavailable/);
+        await shown(bar.getByRole("status"), { state: "detached" });
+        assert.equal(await first.evaluate((render) => render.alert), false);
+        await first.dispose();
+        assert.equal(await take.count(), 1);
+        await checkOutage(page, say);
+        await attachmentShot(page, join(shots, language + "-narrow.png"));
+        await checkAddress(page, say);
+        assert.deepEqual(await area.boundingBox(), before, "The notice moved the live form");
+        await take.click();
+        await untilEnded(page, "ended: tookControl");
+        unlinkSync(marker);
+        await shown(bar.getByRole("button", { name: say("browser.handBack") }), {
+          timeout: STEP_MS,
+        });
+        assert.equal(await take.count(), 0);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front", background);

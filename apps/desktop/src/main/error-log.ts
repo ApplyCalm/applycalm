@@ -25,7 +25,7 @@ export type ErrorKind =
 
 export interface ErrorLog {
   readonly file: string;
-  /** Writes `error` to the file, and gives what the page shows of the errors since Dismiss. */
+  /** A repeated report returns the original notice without reopening it after Dismiss. */
   readonly write: (error: unknown, kind: ErrorKind, at: Date) => ErrorsSeen;
   /** What the page shows, or undefined when no error came since the start or Dismiss. */
   readonly seen: () => ErrorsSeen | undefined;
@@ -86,24 +86,16 @@ export function described(error: unknown): string {
 
 export function errorLog(file: string): ErrorLog {
   let seen: ErrorsSeen | undefined;
-  const reported = new WeakSet<object>();
+  const reported = new WeakMap<object, ErrorsSeen>();
   return {
     file,
     write: (error, kind, at) => {
       // Take control and the turn's cleanup await the same shutdown. Count its failure once.
-      if (
-        kind === "unhandledRejection" &&
-        typeof error === "object" &&
-        error !== null &&
-        reported.delete(error) &&
-        seen
-      )
-        return seen;
-      if (kind === "takeControl" && error instanceof Error) {
-        reported.add(error);
-        const failures: readonly unknown[] = error instanceof AggregateError ? error.errors : [];
-        for (const cause of failures) {
-          if (cause instanceof Error) reported.add(cause);
+      if (kind === "unhandledRejection" && typeof error === "object" && error !== null) {
+        const original = reported.get(error);
+        if (original !== undefined) {
+          reported.delete(error);
+          return original;
         }
       }
       const time = at.toISOString();
@@ -118,6 +110,13 @@ export function errorLog(file: string): ErrorLog {
         file,
         written,
       };
+      if (kind === "takeControl") {
+        const failures: readonly unknown[] =
+          error instanceof AggregateError ? [error, ...error.errors] : [error];
+        for (const cause of failures) {
+          if (typeof cause === "object" && cause !== null) reported.set(cause, seen);
+        }
+      }
       return seen;
     },
     seen: () => seen,
