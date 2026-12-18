@@ -9,22 +9,28 @@ import { tailorTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startTailorTools } from "@applycalm/harness-bridge/tools/server";
 import { bound, type Patch } from "@applycalm/resume-engine/patches";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { NextTurns } from "./job-next.ts";
 import { toldAfterSiteTo } from "./job-told.ts";
 
-/**
- * What the tailoring turn of `application` reads before it starts: the job, the chosen CV and its
- * entries. What the person wrote, with the pictures they attached, it reads once at work.
- */
-const tailoringData = (folder: string, application: number) =>
+// A profile edit can exclude an entry and change its words in the same save.
+// The CV and the entries it may cite must come from the same snapshot.
+const tailoringSource = (application: number) =>
   Effect.gen(function* () {
     const tailoring = yield* tailoringOf(application);
-    const job = yield* recordedJob(folder, application);
     const cv = (yield* listCvs).find((found) => found.id === tailoring.cv);
     if (cv === undefined) return yield* Effect.die(new Error(`No CV ${tailoring.cv} to tailor.`));
     const citable = (yield* listEntries).filter((entry) => tailoring.citable.includes(entry.id));
-    return { tailoring, job, cv, citable };
+    return { tailoring, cv, citable };
+  });
+
+const tailoringData = (folder: string, application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const job = yield* recordedJob(folder, application);
+    const source = yield* sql.withTransaction(tailoringSource(application));
+    return { ...source, job };
   });
 
 /** A tailoring turn, and what keeps its changes once it ended. */
