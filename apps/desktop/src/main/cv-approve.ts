@@ -6,8 +6,8 @@ import { join } from "node:path";
 import type { RunEvent } from "@applycalm/core/run-events";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import type { i18n } from "i18next";
-import type { TailoredCv } from "../shared/job.ts";
-import { saveApproval, toApprove, waitingCard } from "./cv-approval.ts";
+import type { CvApproval, JobView } from "../shared/job.ts";
+import { CvChanged, saveApproval, toApprove, waitingCard } from "./cv-approval.ts";
 import { folderOf, parseSaved, SAVED } from "./cv-saved.ts";
 import { printCv } from "./print-cv.ts";
 import type { Workspace } from "./workspace.ts";
@@ -22,15 +22,20 @@ export interface TailoredFiles {
   readonly faces: () => Promise<FontFile[]>;
 }
 
-/** Saves the CV with the changes `kept`, by their places, and keeps the approval. */
-export async function approveCv(
-  files: TailoredFiles,
-  application: number,
-  kept: readonly number[],
-): Promise<void> {
-  const approval = await files.workspace(toApprove(application, kept, files.messages));
-  const pdf = await printCv(approval.printed, await files.faces());
-  await files.workspace(saveApproval(files.folder, files.messages, approval, pdf));
+/** Report an edit separately so the page can explain it even before the card refreshes. */
+export async function approveCv(files: TailoredFiles, request: CvApproval): Promise<boolean> {
+  const { application, kept, revision } = request;
+  try {
+    const approval = await files.workspace(
+      toApprove(Number(application), kept, files.messages, revision),
+    );
+    const pdf = await printCv(approval.printed, await files.faces());
+    await files.workspace(saveApproval(files.folder, files.messages, approval, pdf));
+    return true;
+  } catch (error) {
+    if (error instanceof CvChanged) return false;
+    throw error;
+  }
 }
 
 type Tailored = Extract<RunEvent, { kind: "tailor" | "tailorApproved" }>;
@@ -43,7 +48,7 @@ export async function tailoredView(
   files: TailoredFiles,
   id: number,
   events: readonly RunEvent[],
-): Promise<TailoredCv | null> {
+): Promise<JobView["tailored"]> {
   const last = events.findLast(
     (event): event is Tailored => event.kind === "tailor" || event.kind === "tailorApproved",
   );

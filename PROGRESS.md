@@ -2,7 +2,7 @@
 
 ## Now
 
-On fit-card-settings-close (263), finish checks and review, then verify the fit card test on main after merge.
+On reviewed-cv-approval (264), finish checks after the council fixes. Verify the refreshed CV on main after merge.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -261,10 +261,12 @@ The stack holds 235 to 246.
 260. Done on main 00428678 (PR 283).
 261. Done on main da7831f7 (PR 281).
 262. Done on main 0b4e9b82 (PR 284).
-263. The fit card test now waits for Settings to close on fit-card-settings-close. The owner approved this separate change on 2026-12-18.
-264. Check recovery after power loss between saving the CV files and committing approval. Also check that a card left open across a profile edit shows what the person approves (Claude, consistent-cv-approval).
+263. Done on main 3e0ac01e (PR 285).
+264. Check recovery after power loss between saving the CV files and committing approval. The open card fix is on reviewed-cv-approval.
 265. Keep other jobs visible if one refers to a missing CV or entry, or has an unreadable saved CV (PR 284).
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
+267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
+268. Reject duplicate change numbers before printing a CV. Storage already refuses them before saving (Gemini, reviewed-cv-approval).
 
 ## Questions
 
@@ -278,10 +280,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Refuse approval after an unseen CV edit. All 67 desktop tests passed. English and Arabic showed one review notice. The next approval saved the revised text. I checked an email edit in English too.
+- 2026-12-18 Verified PR 285 on main 3e0ac01e. All 55 macOS desktop tests passed. The fit card kept the chosen CV in English and Arabic after the provider changed.
 - 2026-12-18 Wait for Settings to close before checking the exact model name. All 55 macOS desktop tests passed. The fit card kept the chosen CV in English and Arabic.
 - 2026-12-18 Verified PR 284 on main 0b4e9b82. All 58 storage tests and 39 macOS desktop tests passed. In English and Arabic, I corrected the CV and approved it after one or two excluded projects blocked it.
 - 2026-12-18 Fixed recovery when one CV still listed two excluded entries. All 58 storage and 39 desktop tests passed. One confirmation removed both projects in English and Arabic. I checked the dialog in both themes at both window sizes.
 - 2026-12-18 Explain how to correct a CV before retrying or approving. All 56 focused tests and 39 macOS desktop tests passed. I corrected the profile and approved the CV from both notices in English and Arabic.
 - 2026-12-18 Refuse a CV that lists an excluded entry. Withhold its card so other jobs still load. The owner approved splitting the core test. All 73 focused tests and probes passed. Four Chromium runs blocked approval and printed the corrected CV in English and Arabic.
-- 2026-12-18 Verified PR 283 on main 00428678. All 48 storage tests and probes and 56 macOS desktop tests passed. An exclusion saved while a picture loaded kept the entry out of the task in both languages.
-- 2026-12-18 Read the CV after the queued turn loads attachments. All 40 storage tests and 56 macOS desktop tests passed. Two profile saves kept excluded text out of English and Arabic tasks.

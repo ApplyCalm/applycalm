@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   type BigIntStats,
   closeSync,
@@ -26,13 +26,14 @@ import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import type { i18n } from "i18next";
 import type { TailoredCv } from "../shared/job.ts";
-import { cvWords } from "./cv-printable.ts";
+import { cvWords, printableCv } from "./cv-printable.ts";
 import { folderOf, SAVED, SAVED_PDF } from "./cv-saved.ts";
-import { tailoredCard, tailoredPrint } from "./cv-tailored.ts";
+import { type CvSource, tailoredCard, tailoredPrint } from "./cv-tailored.ts";
 import { isLoop, isMissing, isNotFolder } from "./file-errors.ts";
 
 interface Approval {
   readonly application: number;
+  readonly revision: string;
   readonly kept: readonly number[];
   readonly entryIds: readonly number[];
   readonly printed: PrintableCv;
@@ -56,22 +57,47 @@ export const sourceOf = (id: number, messages: i18n) =>
       .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
   });
 
+function reviewOf(source: CvSource, patches: readonly BoundPatch[]) {
+  const { cv, profile, entries, words } = source;
+  const card = tailoredCard(source, patches);
+  // The card omits contact details and the person can turn off any proposed change.
+  // Include the original print so the revision covers both.
+  const original = printableCv(cv, profile, entries, words);
+  const content = JSON.stringify([cv.id, cv.entryIds, original, patches, card]);
+  return { card, revision: createHash("sha256").update(content).digest("hex") };
+}
+
 // The sidebar loads all active jobs together. Withhold only the invalid card so the other
 // jobs still load and a previous card cannot stay on screen after an exclusion.
 export const waitingCard = (cv: number, patches: readonly BoundPatch[], messages: i18n) =>
   sourceOf(cv, messages).pipe(
-    Effect.map((source) => tailoredCard(source, patches)),
+    Effect.map((source) => {
+      const { card, revision } = reviewOf(source, patches);
+      return { ...card, revision };
+    }),
     Effect.catchTag("EntryKeptOut", () => Effect.succeed(null)),
   );
 
-export const toApprove = (application: number, kept: readonly number[], messages: i18n) =>
+export class CvChanged extends Error {
+  constructor() {
+    super("The CV changed since review.");
+  }
+}
+
+export const toApprove = (
+  application: number,
+  kept: readonly number[],
+  messages: i18n,
+  reviewed?: string,
+) =>
   Effect.gen(function* () {
     const waiting = yield* waitingTailoring(application);
     if (waiting === undefined) return yield* new NoTailoringWaiting({ id: application });
     const source = yield* sourceOf(waiting.cv, messages);
+    const { card, revision } = reviewOf(source, waiting.patches);
+    if (reviewed !== undefined && revision !== reviewed) return yield* Effect.fail(new CvChanged());
     const printed = tailoredPrint(source, waiting.patches, kept);
-    const card = tailoredCard(source, waiting.patches);
-    return { application, kept, entryIds: source.cv.entryIds, printed, card };
+    return { application, kept, entryIds: source.cv.entryIds, printed, card, revision };
   });
 
 function sameFile(file: string, opened: BigIntStats) {
@@ -166,9 +192,8 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
     const undo = Effect.sync(files.undo);
     const saving = Effect.gen(function* () {
       // A profile save can finish while Chromium prints. Reject the old copy before writing it.
-      const current = yield* toApprove(application, kept, messages);
-      if (!isDeepStrictEqual(current, approval))
-        yield* Effect.fail(new Error("The CV changed while printing."));
+      const current = yield* toApprove(application, kept, messages, approval.revision);
+      if (!isDeepStrictEqual(current, approval)) yield* Effect.fail(new CvChanged());
       const at = yield* folderOf(folder, application);
       const savePdf = files.prepare(join(at, SAVED_PDF));
       const saveDocx = docx && files.prepare(join(at, "resume.docx"));

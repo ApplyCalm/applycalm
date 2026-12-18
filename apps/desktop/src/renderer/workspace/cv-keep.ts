@@ -10,43 +10,50 @@ export interface CvKeep {
   readonly keep: (index: number, kept: boolean) => void;
   /** Saves the CV with the changes kept. */
   readonly approve: () => void;
-  /** Approve CV was pressed, and the PDF is being saved. */
+  /** Approval still waits for the save or the refreshed card. */
   readonly saving: boolean;
   /** The last Approve CV saved no PDF. */
-  readonly failed: boolean;
+  readonly failure: "changed" | "save" | null;
 }
 
 export const CvKeepContext = createContext<CvKeep | undefined>(undefined);
 
 export const useCvKeep = () => useContext(CvKeepContext);
 
+interface Review {
+  readonly offered: readonly number[];
+  readonly revision: string | undefined;
+}
+
 interface Keeping {
   readonly dropped: ReadonlySet<number>;
   readonly saving: boolean;
-  readonly failed: boolean;
+  readonly failure: "save" | Review | null;
 }
 
-const FRESH: Keeping = { dropped: new Set(), saving: false, failed: false };
+const FRESH: Keeping = { dropped: new Set(), saving: false, failure: null };
 
 const keeps = keptStore(
   FRESH,
-  (keeping) => keeping.dropped.size === 0 && !keeping.saving && !keeping.failed,
+  (keeping) => keeping.dropped.size === 0 && !keeping.saving && !keeping.failure,
 );
 
-/** What the card of application `id` keeps, of the changes at the places `offered`. */
-export function useCvKeepOf(id: string, offered: readonly number[]): CvKeep {
+/** What the card of application `id` keeps from the current review. */
+export function useCvKeepOf(id: string, review: Review): CvKeep {
   const [current, change] = useKept(keeps, id);
-  return useMemo(() => {
-    const ended = (failed: boolean) => change((now) => ({ ...now, saving: false, failed }));
+  return useMemo<CvKeep>(() => {
+    const { offered, revision } = review;
+    const ended = (failure: Keeping["failure"]) =>
+      change((now) => ({ ...now, saving: false, failure }));
     const approve = async () => {
-      change((now) => ({ ...now, saving: true, failed: false }));
+      change((now) => ({ ...now, saving: true, failure: null }));
       const kept = offered.filter((index) => !current.dropped.has(index));
+      if (!revision) return ended(review);
       try {
-        await window.applycalm.approveCv({ application: id, kept });
-        ended(false);
+        const saved = await window.applycalm.approveCv({ application: id, kept, revision });
+        ended(saved ? null : review);
       } catch {
-        // The card says the PDF was not saved, and Approve CV tries again.
-        ended(true);
+        ended("save");
       }
     };
     return {
@@ -61,8 +68,9 @@ export function useCvKeepOf(id: string, offered: readonly number[]): CvKeep {
       approve: () => {
         void approve();
       },
-      saving: current.saving,
-      failed: current.failed,
+      // Only the rejected card must wait. A fresh read may show the same wording after an undo.
+      saving: current.saving || current.failure === review,
+      failure: current.failure && current.failure !== "save" ? "changed" : current.failure,
     };
-  }, [current, change, id, offered]);
+  }, [current, change, id, review]);
 }

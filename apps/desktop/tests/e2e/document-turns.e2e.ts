@@ -6,7 +6,7 @@ import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { choose, handoff, read, SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import { pdf } from "./interrupted-steps.ts";
-import { endings, firstTurnCalls, shownId, toldData } from "./job-steps.ts";
+import { approvalOf, endings, firstTurnCalls, shownId, toldData } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { ASK_TURN, ANSWER } from "./question-steps.ts";
 
@@ -40,11 +40,11 @@ for (const action of ["approval", "answer", "hand back", "double hand back", "re
       await untilEnded(page, "ended");
       const previous = await endings(page);
       const saved = await page.evaluate(
-        async ({ application, file, step, text }) => {
+        async ({ application, file, step, text, approval }) => {
           const api = window.applycalm;
           const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
           const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
-          if (step === "approval") await api.approveCv({ application, kept: [0] });
+          if (approval) await api.approveCv(approval);
           else if (step === "answer")
             await api.answerQuestion({ application, number: 1, text, save: false });
           else if (step === "retry") await api.tryJobAgain(application);
@@ -54,7 +54,13 @@ for (const action of ["approval", "answer", "hand back", "double hand back", "re
           else await api.handBack(application);
           return sending;
         },
-        { application: shownId(page), file: bytes, step: action, text: ANSWER },
+        {
+          application: shownId(page),
+          file: bytes,
+          step: action,
+          text: ANSWER,
+          approval: action === "approval" ? await approvalOf(page, [0]) : null,
+        },
       );
       assert.deepEqual(saved, { kept: true });
       await shown(page.getByText(done), { timeout: STEP_MS });
@@ -85,14 +91,13 @@ for (const action of ["approval", "answer"]) {
         } else await toFill(page, say, form, "question");
         await untilEnded(page, "ended");
         const result = await page.evaluate(
-          async ({ application, file, step, text, link }) => {
+          async ({ application, file, approval, text, link }) => {
             const api = window.applycalm;
             const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
             const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
-            const actionTaken =
-              step === "approval"
-                ? api.approveCv({ application, kept: [0] })
-                : api.answerQuestion({ application, number: 1, text, save: false });
+            const actionTaken = approval
+              ? api.approveCv(approval)
+              : api.answerQuestion({ application, number: 1, text, save: false });
             const other = await api.startJob(link);
             const [saved] = await Promise.all([sending, actionTaken]);
             const original = await api.getJob(application);
@@ -103,7 +108,7 @@ for (const action of ["approval", "answer"]) {
           {
             application: shownId(page),
             file: bytes,
-            step: action,
+            approval: action === "approval" ? await approvalOf(page, [0]) : null,
             text: ANSWER,
             link: form + "?second",
           },

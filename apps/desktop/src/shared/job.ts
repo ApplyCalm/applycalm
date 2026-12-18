@@ -107,8 +107,11 @@ export const AgentPickSchema = Schema.Struct({
 });
 export type AgentPick = typeof AgentPickSchema.Type;
 
+const CvRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
+
 export const CvApprovalSchema = Schema.Struct({
   application: ApplicationIdSchema,
+  revision: CvRevision,
   kept: Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).check(
     Schema.isMaxLength(100),
   ),
@@ -397,7 +400,9 @@ export const JobViewSchema = Schema.Struct({
     }),
   ),
   /** The card of the CV the last tailoring changed, once one did. */
-  tailored: Schema.NullOr(TailoredCvSchema),
+  tailored: Schema.NullOr(
+    Schema.Struct({ ...TailoredCvSchema.fields, revision: Schema.optionalKey(CvRevision) }),
+  ),
   /** Whether the turn at work drives the tab, as a fill turn does (ARCHITECTURE §4.3). */
   drives: Schema.Boolean,
   /** Whether the tab that turn drives is the person's now, though the turn still works. */
