@@ -10,7 +10,13 @@ import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect, Layer } from "effect";
 import type { WebContents } from "electron";
-import { type JobRuns, jobRuns, nextTurnsOf, type TurnScope } from "../../src/main/job-run.ts";
+import {
+  type JobRunOptions,
+  type JobRuns,
+  jobRuns,
+  nextTurnsOf,
+  type TurnScope,
+} from "../../src/main/job-run.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import {
   activityOf,
@@ -211,24 +217,37 @@ function startupFill(application: number): TurnScope {
   };
 }
 
+function startupOptions(
+  page: WebContents,
+  folder: string,
+  workspace: Workspace,
+): Omit<JobRunOptions, "changed" | "harness"> {
+  return {
+    cleanupFailed: (error) => {
+      throw error;
+    },
+    workspace,
+    folder,
+    runs: folder,
+    tab: () => page,
+    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+    playbooks: [],
+    appLanguage: () => "en",
+  };
+}
+
 async function pendingTurns(page: WebContents, folder: string, workspace: Workspace) {
   const application = await workspace(addApplication(startupJob));
   const other = await workspace(addApplication(startupJob));
-  const tab = () => page;
-  const readers = readerManager(tab);
+  const options = startupOptions(page, folder, workspace);
+  const readers = readerManager(options.tab);
   const idleFolders: string[] = [];
   let taking: Promise<void> | undefined;
   let cancel = false;
   const runs: Runs = sharedRuns(
     {
-      workspace,
-      folder,
-      tab,
-      runs: folder,
+      ...options,
       harness: () => fakeHarness([]),
-      agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
-      playbooks: [],
-      appLanguage: () => "en",
       changed: (id) => {
         if (!cancel || id !== application) return;
         if (!activityOf(runs, id).working) idleFolders.push(...foldersOf(folder));
@@ -279,20 +298,14 @@ export async function takeAtStart(page: WebContents, folder: string) {
   let launches = 0;
   const changes: number[] = [];
   const jobs = jobRuns({
-    workspace,
-    folder,
-    runs: folder,
+    ...startupOptions(page, folder, workspace),
     harness: () => {
       launches += 1;
       return fakeHarness([], {}, async (task) => {
         tasks.push(task);
       });
     },
-    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
-    tab: () => page,
     changed: (id) => changes.push(id),
-    playbooks: [],
-    appLanguage: () => "en",
   });
   assert.equal(jobs.browserActivity(), "idle");
   assert.deepEqual(changes, []);

@@ -14,12 +14,14 @@ import { dirname } from "node:path";
 import { inspect } from "node:util";
 import type { ErrorsSeen } from "../shared/errors.ts";
 import { isFileError } from "./file-errors.ts";
+import { combinedFailures, isStopFailure } from "./turn-ends.ts";
 
 /** The event or app operation that reported the error. */
 export type ErrorKind =
   | "uncaughtException"
   | "unhandledRejection"
   | "start"
+  | "jobCleanup"
   | "openCodeCleanup"
   | "takeControl";
 
@@ -87,15 +89,30 @@ export function described(error: unknown): string {
 export function errorLog(file: string): ErrorLog {
   let seen: ErrorsSeen | undefined;
   const reported = new WeakMap<object, ErrorsSeen>();
-  return {
+  const log: ErrorLog = {
     file,
     write: (error, kind, at) => {
-      // Take control and the turn's cleanup await the same shutdown. Count its failure once.
-      if (kind === "unhandledRejection" && typeof error === "object" && error !== null) {
+      // Take control, Quit and the turn itself can await the same shutdown.
+      if (kind === "takeControl" && !isStopFailure(error) && error instanceof AggregateError) {
+        const [lookup, stop] = error.errors;
+        if (error.errors.length === 2 && isStopFailure(stop) && reported.has(stop))
+          return log.write(lookup, kind, at);
+      }
+      const shared =
+        kind === "unhandledRejection" || (kind === "takeControl" && isStopFailure(error));
+      if (shared && typeof error === "object" && error !== null) {
         const original = reported.get(error);
         if (original !== undefined) {
-          reported.delete(error);
+          if (!isStopFailure(error)) reported.delete(error);
           return original;
+        }
+        const group = combinedFailures(error);
+        if (group) {
+          // Count each cause once, whichever of Quit or cleanup reports the stop first.
+          const [first, ...rest] = group;
+          let notice = log.write(first, kind, at);
+          for (const cause of rest) notice = log.write(cause, kind, at);
+          return seen ?? notice;
         }
       }
       const time = at.toISOString();
@@ -110,6 +127,7 @@ export function errorLog(file: string): ErrorLog {
         file,
         written,
       };
+      if (kind === "unhandledRejection" && isStopFailure(error)) reported.set(error, seen);
       if (kind === "takeControl") {
         const failures: readonly unknown[] =
           error instanceof AggregateError ? [error, ...error.errors] : [error];
@@ -124,4 +142,5 @@ export function errorLog(file: string): ErrorLog {
       seen = undefined;
     },
   };
+  return log;
 }

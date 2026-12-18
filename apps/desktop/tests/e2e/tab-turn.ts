@@ -5,16 +5,18 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
+import { holdForm } from "@applycalm/browser-engine/held";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication } from "@applycalm/core/applications";
 import { runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { serveTools } from "@applycalm/harness-bridge/tools/server";
-import { Cause, Effect, Exit, Fiber, Layer } from "effect";
+import { Cause, Effect, Exit, Fiber } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
-import { jobRuns, settleClosed } from "../../src/main/job-run.ts";
+import { settleClosed } from "../../src/main/job-cleanup.ts";
+import { jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { takeAtStart } from "./tab-startup.ts";
 import {
@@ -31,6 +33,7 @@ import type { StoppedBy } from "../../src/main/job-turn-end.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { failingServer } from "../failing-server.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
 
@@ -58,17 +61,39 @@ async function closedWhileStopping() {
   assert.equal(reason, "postingClosed");
 }
 
-/** The server fails as it closes. Only the caller awaiting the stop should see the error. */
-async function failingServer() {
-  const tools = await serveTools(
-    Layer.effectDiscard(Effect.addFinalizer(() => Effect.die(new Error("Failed to close tools")))),
+async function closedWithHeldForm(page: WebContents) {
+  const fiber = Effect.runFork(Effect.never);
+  const runs = {
+    working: new Map<number, Turn>([[4, fiber]]),
+    stoppedBy: new WeakMap<Turn, StoppedBy>(),
+    ends: turnEnds(),
+  };
+  runs.ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
+  tabOwners.bindPrimary(page.id, 4);
+  const answers: boolean[] = [];
+  const outcomes: string[] = [];
+  holdForm(
+    page,
+    {
+      id: -1,
+      url: "https://orchard.example/apply",
+      method: "POST",
+      resourceType: "mainFrame",
+      referrer: "",
+      timestamp: Date.now(),
+      uploadData: [],
+    },
+    ({ cancel }) => answers.push(cancel),
+    {
+      takes: () => true,
+      held: (form) => assert.equal(form.tab, page.id),
+      ended: (_, end) => outcomes.push(end),
+    },
   );
-  const reply = await fetch(tools.url, {
-    method: "POST",
-    headers: { authorization: tools.authorization },
-  });
-  await reply.arrayBuffer();
-  return tools;
+  await assert.rejects(settleClosed(runs, oneAtATime(), 4), /Failed to close tools/);
+  assert.deepEqual(answers, [true]);
+  assert.deepEqual(outcomes, ["unsent"]);
+  assert.equal(tabOwners.ownerOf(page.id), undefined);
 }
 
 async function quitAfterFailedStop(page: WebContents, folder: string) {
@@ -85,6 +110,9 @@ async function quitAfterFailedStop(page: WebContents, folder: string) {
   );
   const running = Promise.withResolvers<void>();
   const jobs = jobRuns({
+    cleanupFailed: (error) => {
+      throw error;
+    },
     workspace,
     folder,
     runs: folder,
@@ -217,6 +245,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   const page = window.webContents;
   await quitAfterFailedStop(page, join(dirname(result), "quit"));
   await takeAtStart(page, join(dirname(result), "startup"));
+  await closedWithHeldForm(page);
   await readingDuringSave(page, dirname(result));
   await failedLookup(page, dirname(result));
   const changes: number[] = [];

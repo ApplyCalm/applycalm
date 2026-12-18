@@ -281,7 +281,15 @@ function serveJobRuns(
   const folder = join(app.getPath("userData"), "workspace");
   const changed = changedIn(window);
   const checkActivity = APPLYCALM_TEST_BUILD ? activityCheck(userData) : undefined;
-  const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed, checkActivity });
+  const runs = jobRuns({
+    ...setup,
+    workspace,
+    folder,
+    tab: setup.tab,
+    changed,
+    checkActivity,
+    cleanupFailed: caught.cleanupFailed,
+  });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
   const { agentOf, settings, tab, currentTab, held } = setup;
