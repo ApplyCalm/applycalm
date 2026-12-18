@@ -288,6 +288,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Removed 28 clean T3 review worktrees. The folder fell from 27 GB to 3.8 GB. Kept three development checkouts. AGENTS.md now assigns cleanup to the parent agent after every task.
 - 2026-12-18 Next 275. Reopening the search step lost the refusal in both languages. It now shows the notice until a successful retry. I checked English and Arabic in Light and Dark.
 - 2026-12-18 Verified PR 290 on main 306f9561. All 206 tests across 21 macOS suites passed. For PR 290 only, the owner accepted the comparison with main for ENGINEERING §6. All 840 previews matched within tolerance. Next 59 stays open.
 - 2026-12-18 Next 274. A slower reply no longer clears the notice when the last tab fills. In English and Arabic I closed a tab, retried the link and kept Close in view through a resize and a change of address.
