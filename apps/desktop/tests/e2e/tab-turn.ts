@@ -10,7 +10,9 @@ import { dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
 import { addApplication } from "@applycalm/core/applications";
+import { keepPostingAnswer } from "@applycalm/core/postings";
 import { runsOf } from "@applycalm/core/runs";
+import { moveApplication } from "@applycalm/core/tracking";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
@@ -18,7 +20,7 @@ import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
-import { jobRuns, settleClosed } from "../../src/main/job-run.ts";
+import { type JobRuns, jobRuns, settleClosed } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import {
   browserActivityOf,
@@ -29,7 +31,7 @@ import {
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
 
@@ -100,6 +102,7 @@ async function failedLookup(page: WebContents, folder: string) {
       stoppedBy: new WeakMap<Turn, StoppedBy>(),
       ends: turnEnds(),
       driven: new Map([[1, driven]]),
+      taken: new Map<number, number>(),
     };
     const tools = situation === "close failed" ? await failingServer() : undefined;
     runs.ends.keep(turn, { over, tools });
@@ -140,20 +143,102 @@ const startupJob = {
   status: "in_progress" as const,
 };
 
+const foldersOf = (folder: string) => readdirSync(folder).filter((name) => name.startsWith("job-"));
+
+async function leaveAtStart(
+  page: WebContents,
+  jobs: JobRuns,
+  workspace: Workspace,
+  folder: string,
+) {
+  const application = await workspace(addApplication(startupJob));
+  const link = startupJob.sourceUrl;
+  let leaving: Promise<boolean> | undefined;
+  let atMove: string[] | undefined;
+  let server: string | undefined;
+  await jobs.turnThenFit({
+    application,
+    link,
+    turn: jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" }),
+    tools: async ({ drive }) => {
+      drive();
+      await pressIn(page);
+      leaving = jobs.leaveWork(
+        application,
+        async () => {
+          atMove = foldersOf(folder);
+          await workspace(moveApplication(application, "archived"));
+        },
+        () => true,
+      );
+      const tools = await serveTools(Layer.empty);
+      server = tools.url;
+      return tools;
+    },
+  });
+  assert.equal(await leaving, true);
+  assert.deepEqual(atMove, []);
+  assert.ok(server);
+  await assert.rejects(fetch(server), /fetch failed/);
+}
+
+async function overlappingStarts(
+  page: WebContents,
+  jobs: JobRuns,
+  workspace: Workspace,
+  folder: string,
+) {
+  const application = await workspace(addApplication(startupJob));
+  const link = startupJob.sourceUrl;
+  const turn = jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" });
+  const current = jobs.stillCurrent(application);
+  let queued: Promise<void> | undefined;
+  let closing: Promise<string[]> | undefined;
+  const start = (close: boolean) =>
+    jobs.turnThenFit({
+      application,
+      link,
+      turn,
+      tools: async ({ drive }) => {
+        drive();
+        if (close) {
+          await workspace(keepPostingAnswer(application, "closed"));
+          closing = jobs.settle(application).then(() => foldersOf(folder));
+        } else queued = jobs.goOnUnlessAtWork(application, link, current);
+        await pressIn(page);
+        return serveTools(Layer.empty);
+      },
+    });
+  await start(false);
+  await queued;
+  await start(true);
+  const atClose = await closing;
+  const runs = await workspace(runsOf(application));
+  assert.deepEqual(
+    runs.map((run) => run.events.find((event) => event.kind === "ended")?.reason),
+    ["tookControl", "postingClosed"],
+  );
+  assert.equal(current(), false);
+  assert.deepEqual(atClose, []);
+}
+
 async function takeAtStart(page: WebContents, folder: string) {
   const workspace = openWorkspace(folder);
   const link = startupJob.sourceUrl;
   const application = await workspace(addApplication(startupJob));
   const tasks: string[] = [];
+  let launches = 0;
   const changes: number[] = [];
   const jobs = jobRuns({
     workspace,
     folder,
     runs: folder,
-    harness: () =>
-      fakeHarness([], {}, async (task) => {
+    harness: () => {
+      launches += 1;
+      return fakeHarness([], {}, async (task) => {
         tasks.push(task);
-      }),
+      });
+    },
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     tab: () => page,
     changed: (id) => changes.push(id),
@@ -163,9 +248,13 @@ async function takeAtStart(page: WebContents, folder: string) {
   assert.equal(jobs.browserActivity(), "idle");
   assert.deepEqual(changes, []);
   await page.loadURL("about:blank");
+  await leaveAtStart(page, jobs, workspace, folder);
+  await overlappingStarts(page, jobs, workspace, folder);
+  assert.equal(launches, 0);
+  assert.equal(tasks.length, 0);
   const turn = jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" });
   for (const input of ["key", "bar", "resume", "held"]) {
-    const before = tasks.length;
+    const before: number = tasks.length;
     const taken = input === "key" || input === "bar";
     await jobs.turnThenFit({
       application,
@@ -188,11 +277,23 @@ async function takeAtStart(page: WebContents, folder: string) {
     assert.equal(ending?.reason, taken ? "tookControl" : undefined);
     assert.equal(jobs.browserActivity(), "idle");
     assert.equal(jobs.activity(application).drives, false);
-    assert.deepEqual(
-      readdirSync(folder).filter((name) => name.startsWith("job-")),
-      [],
-    );
+    assert.equal(launches, tasks.length);
+    assert.deepEqual(foldersOf(folder), []);
   }
+}
+
+function turnsOnPage(folder: string, changes: number[]) {
+  return {
+    options: {
+      workspace: openWorkspace(join(folder, "workspace")),
+      changed: (application: number) => changes.push(application),
+    },
+    working: new Map<number, Turn>(),
+    stoppedBy: new WeakMap<Turn, StoppedBy>(),
+    ends: turnEnds(),
+    driven: new Map<number, Driven>(),
+    taken: new Map<number, number>(),
+  };
 }
 
 /** Runs the turns in a hidden tab so they never take focus. */
@@ -203,16 +304,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await takeAtStart(page, join(dirname(result), "startup"));
   await failedLookup(page, dirname(result));
   const changes: number[] = [];
-  const runs = {
-    options: {
-      workspace: openWorkspace(join(dirname(result), "workspace")),
-      changed: (application: number) => changes.push(application),
-    },
-    working: new Map<number, Turn>(),
-    stoppedBy: new WeakMap<Turn, StoppedBy>(),
-    ends: turnEnds(),
-    driven: new Map<number, Driven>(),
-  };
+  const runs = turnsOnPage(dirname(result), changes);
   const ongoing = new AbortController().signal;
   // The person takes the tab, and the read refused off the web lands before their take is kept.
   const taken = Effect.runFork(Effect.never);
