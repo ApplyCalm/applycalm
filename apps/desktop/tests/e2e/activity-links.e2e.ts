@@ -22,14 +22,50 @@ const form = forms.pageUrl("greenhouse");
 const search = { calls: [], finds: [[link, form]], says: link };
 const reads = { calls: firstTurnCalls(form) };
 
-async function reopenStep(row: Locator) {
-  const toggle = row.getByRole("button");
+async function reopenStep(row: Locator, toggle = row.getByRole("button")) {
   const lastResult = row.getByRole("link").last();
   await toggle.press("Enter");
   await shown(lastResult, { state: "hidden" });
   assert.equal(await row.getByRole("alert").count(), 0);
   await toggle.press("Enter");
   await shown(lastResult);
+}
+
+async function checkReopenedNotice(
+  row: Locator,
+  heading: Locator,
+  language: string,
+  message: string,
+) {
+  const notice = row.getByRole("alert");
+  const page = row.page();
+  await page.screenshot({ path: join(shots, `refusal-${language}.png`) });
+  assert.deepEqual(await notice.allTextContents(), [message]);
+  await reopenStep(row);
+  await page.screenshot({ path: join(shots, `reopened-${language}.png`) });
+  assert.deepEqual(await notice.allTextContents(), [message]);
+  await reopenStep(row, heading);
+  await page.screenshot({ path: join(shots, `reopened-run-${language}.png`) });
+  assert.deepEqual(await notice.allTextContents(), [message]);
+}
+
+async function foldBeforeReply(row: Locator, heading: Locator, message: string) {
+  const result = row.getByRole("link").last();
+  // Fold in the same turn as the click, before the main process can answer.
+  await result.evaluate((button) => {
+    const toggle = button.closest("[data-part=run]")?.querySelector(":scope > button");
+    if (!(button instanceof HTMLButtonElement && toggle instanceof HTMLButtonElement))
+      throw new Error("Missing result or run heading");
+    button.click();
+    toggle.click();
+  });
+  await shown(result, { state: "hidden" });
+  assert.equal(await row.getByRole("alert").count(), 0);
+  await heading.press("Enter");
+  await shown(result);
+  const notice = row.getByRole("alert");
+  await shown(notice);
+  assert.deepEqual(await notice.allTextContents(), [message]);
 }
 
 async function checkTabPosition(tabs: Locator) {
@@ -117,11 +153,7 @@ for (const language of ["en", "ar"] as const) {
           "The last tab and its Close button must be in view",
         );
         const notice = row.getByRole("alert");
-        await page.screenshot({ path: join(shots, `refusal-${language}.png`) });
-        assert.deepEqual(await notice.allTextContents(), [say("feed.sourceFailed")]);
-        await reopenStep(row);
-        await page.screenshot({ path: join(shots, `reopened-${language}.png`) });
-        assert.deepEqual(await notice.allTextContents(), [say("feed.sourceFailed")]);
+        await checkReopenedNotice(row, line, language, say("feed.sourceFailed"));
         await last.getByRole("button", { name: say("browser.closeTab") }).click();
         await shown(last, { state: "hidden" });
         await results.last().press("Enter");
@@ -129,6 +161,9 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(await notice.count(), 0);
         await reopenStep(row);
         assert.equal(await notice.count(), 0);
+        await reopenStep(row, line);
+        assert.equal(await notice.count(), 0);
+        await foldBeforeReply(row, line, say("feed.sourceFailed"));
         await checkTabPosition(tabs);
         await checkTabFocus(tabs.nth(1));
       } finally {
