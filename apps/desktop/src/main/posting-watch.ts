@@ -9,6 +9,7 @@ import {
   postingToCheck,
 } from "@applycalm/core/postings";
 import { answerOf, requestable } from "./posting-request.ts";
+import { turnFailure } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface PostingWatchOptions {
@@ -36,28 +37,41 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
   const ask = async ({ application, address }: Posting) => {
     // A posting whose address is off the web is never asked about, so it stays unchecked.
     const request = requestable(address);
-    if (request === undefined) return;
+    if (request === undefined) return false;
     const change = await workspace(keepPostingAnswer(application, await answerOf(request)));
-    if (change === "kept") return;
+    if (change === "kept") return false;
     options.changed(application);
-    if (change === "settled") await options.settle(application);
+    return change === "settled";
   };
   const askOnce = async (application: number, posting: () => Promise<Posting | undefined>) => {
-    if (asking.has(application)) return;
+    if (asking.has(application)) return false;
     asking.add(application);
     try {
       const found = await posting();
-      if (found !== undefined) await ask(found);
+      return found !== undefined && (await ask(found));
     } finally {
       asking.delete(application);
     }
   };
   return {
-    opened: (application) => askOnce(application, () => workspace(postingToCheck(application))),
+    opened: async (application) => {
+      if (await askOnce(application, () => workspace(postingToCheck(application))))
+        await options.settle(application);
+    },
     sweep: async () => {
-      for (const { application } of await workspace(postingsDue))
-        // Each posting is read again just before it is asked about, as the person may have opened it.
-        await askOnce(application, () => workspace(postingDue(application)));
+      const failures: unknown[] = [];
+      // A failed stop belongs to one job. If we cannot record answers, stop contacting sites.
+      try {
+        for (const { application } of await workspace(postingsDue)) {
+          const closed = await askOnce(application, () => workspace(postingDue(application)));
+          if (closed)
+            await options.settle(application).catch((error: unknown) => failures.push(error));
+        }
+      } catch (error) {
+        failures.push(error);
+      }
+      if (failures.length)
+        throw turnFailure(failures, "Multiple failures while checking job postings");
     },
   };
 }

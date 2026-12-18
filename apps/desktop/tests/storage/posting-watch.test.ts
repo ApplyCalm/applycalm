@@ -11,9 +11,10 @@ import { addApplication, listApplications } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
 import { Effect, Layer } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient, SqlError } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { postingWatch } from "../../src/main/posting-watch.ts";
+import { failingServer } from "../failing-server.ts";
 import { testFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8). 2026-12-03 at 14:00 UTC.
@@ -95,6 +96,44 @@ function watched(clock: { now: number }) {
 }
 
 const timesAsked = (path: string) => asked.filter((seen) => seen === path).length;
+
+void test("the daily check stops asking sites when it cannot record the answers", async () => {
+  const { workspace, watch, job } = watched({ now: NOW });
+  await job("/unwritable/first");
+  await job("/unwritable/second");
+  await workspace(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TRIGGER refuse_posting BEFORE UPDATE OF posting_checked_at ON applications
+                   BEGIN SELECT RAISE(ABORT, 'Cannot save posting'); END`;
+    }),
+  );
+  await assert.rejects(watch.sweep(), SqlError.isSqlError);
+  assert.equal(timesAsked("/unwritable/first"), 1);
+  assert.equal(timesAsked("/unwritable/second"), 0);
+});
+
+void test("a failed shutdown on one closed posting still lets the daily check settle the next", async () => {
+  const { workspace, job } = watched({ now: NOW });
+  const first = await job("/sweep/first");
+  const second = await job("/sweep/second");
+  answers.set("/sweep/first", 410);
+  answers.set("/sweep/second", 410);
+  const settled: number[] = [];
+  const watch = postingWatch({
+    workspace,
+    changed: () => undefined,
+    settle: async (application) => {
+      settled.push(application);
+      if (settled.length === 1) await (await failingServer()).stop();
+    },
+  });
+  await assert.rejects(watch.sweep(), /Failed to close tools/);
+  assert.deepEqual(
+    settled.toSorted((a, b) => a - b),
+    [first, second],
+  );
+});
 
 void test("the daily check asks about each posting once a day, and settles one that closed", async () => {
   const clock = { now: NOW };

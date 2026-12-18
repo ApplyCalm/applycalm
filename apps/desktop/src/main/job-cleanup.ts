@@ -52,7 +52,7 @@ export async function stopTurn(
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
   runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), by === "move" ? "byPerson" : by));
-  if (by === "move") return runs.ends.stopForMove(fiber);
+  if (by === "move") return runs.ends.stopForHandover(fiber);
   await runs.ends.stop(fiber);
 }
 
@@ -89,6 +89,7 @@ export async function leaveWork(
   // Out of work, as after a closed posting, no form held is the person's to send (§4.4). A move
   // from one status out of work to another, or one that fails, drops none.
   const leaving = AT_WORK.includes(await runs.options.workspace(statusOf(application)));
+  if (!latest()) return false;
   await move();
   if (leaving) {
     dropForms(tabOwners.tabsOfOwner(application));

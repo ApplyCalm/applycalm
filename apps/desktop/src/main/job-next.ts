@@ -66,7 +66,7 @@ async function tailor(
   run: NextTurns["runTurn"],
 ): Promise<void> {
   const tailoring = await tailoringTurn(next, application, link);
-  await tailoring.keep(await run(tailoring.scope));
+  await run({ ...tailoring.scope, keepTailoring: tailoring.keep });
 }
 
 /**

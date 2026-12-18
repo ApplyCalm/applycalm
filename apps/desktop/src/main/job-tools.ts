@@ -46,6 +46,8 @@ export interface Runs {
   readonly options: JobRunOptions;
   /** The fiber of each application's turn at work. */
   readonly working: Map<number, Fiber.Fiber<string, unknown>>;
+  /** A retry must wait until the previous tailoring proposal reaches the workspace. */
+  readonly tailoring: Set<number>;
   /** The provider each application's last turn asked about, and where its account keeps one. */
   readonly asked: Map<number, ProviderAsk>;
   /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
@@ -65,6 +67,7 @@ export function sharedRuns(options: JobRunOptions, readerFor: Runs["readerFor"])
   return {
     options,
     working: new Map(),
+    tailoring: new Set(),
     asked: new Map(),
     stoppedBy: new WeakMap(),
     ends: turnEnds(),
@@ -172,12 +175,13 @@ async function stopPrevious(runs: Runs, next: number, handBack?: Driven): Promis
     runs.driven.get(id)?.owner.toPerson();
     runs.options.changed(id);
   }
-  await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
+  await Promise.all([...working.values()].map((fiber) => runs.ends.stopForHandover(fiber)));
 }
 
 /** What a turn that starts has made so far, which a start that fails takes down. */
 export interface Made {
   cwd?: string;
+  fiber?: Fiber.Fiber<string, unknown>;
   tools?: ToolServer;
   owner?: Driven;
   helpers?: ManagedHelperRunner;
@@ -427,6 +431,7 @@ export async function launchTurn(
   const fiber = Effect.runFork(work(harness));
   runs.ends.keep(fiber, { over: setup.over, tools: made.tools });
   runs.working.set(application, fiber);
+  made.fiber = fiber;
   options.changed(application);
   return fiber;
 }

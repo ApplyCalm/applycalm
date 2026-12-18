@@ -13,10 +13,20 @@ export const isStopFailure = (error: unknown): error is object =>
 const combined = new WeakMap<object, readonly unknown[]>();
 export const combinedFailures = (error: object) => combined.get(error);
 
-export function turnFailure(failures: readonly unknown[]): unknown {
+export function turnFailure(
+  failures: readonly unknown[],
+  message = "Multiple failures while ending a job",
+): unknown {
   if (failures.length === 1) return failures[0];
-  const error = new AggregateError(failures, "Multiple failures while ending a job");
-  if (failures.some(isStopFailure)) combined.set(error, failures);
+  const error = new AggregateError(failures, message);
+  if (
+    failures.some(
+      (cause) =>
+        isStopFailure(cause) ||
+        (typeof cause === "object" && cause !== null && combined.has(cause)),
+    )
+  )
+    combined.set(error, failures);
   return error;
 }
 
@@ -36,8 +46,8 @@ export interface TurnEnds {
   readonly requestStop: (fiber: TurnFiber) => void;
   /** Stops the turn `fiber` runs, and answers once the fiber has ended. */
   readonly stop: (fiber: TurnFiber) => Promise<void>;
-  /** Wait for shutdown before moving the job. The turn reports any tool error through close. */
-  readonly stopForMove: (fiber: TurnFiber) => Promise<void>;
+  /** Wait for the harness to exit before moving or switching jobs. The old turn reports close errors. */
+  readonly stopForHandover: (fiber: TurnFiber) => Promise<void>;
   /** Closes the tools when the turn ends, or awaits the stop already under way. */
   readonly close: (fiber: TurnFiber) => Promise<void>;
 }
@@ -80,7 +90,7 @@ export function turnEnds(): TurnEnds {
     },
     requestStop,
     close,
-    stopForMove: async (fiber) => {
+    stopForHandover: async (fiber) => {
       requestStop(fiber);
       await stopping.get(fiber);
     },

@@ -13,7 +13,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect, ManagedRuntime, Layer } from "effect";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { SqlClient, SqlError } from "effect/sql";
+import { SqlClient, SqlError, Statement } from "effect/sql";
 import { errorLog } from "../../src/main/error-log.ts";
 import { jobRuns, nextTurnsOf, type JobRunOptions } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -218,53 +218,114 @@ void test("Quit and a failed save log the shutdown failure once in either order"
 
 const words = (url: string) => jobTurn(url, { messages: [], newMessages: [], appLanguage: "en" });
 
-void test("a superseded Archive lets the next application start after a failed stop", () =>
+for (const archiveFirst of [true, false]) {
+  const action = archiveFirst ? "a superseded Archive" : "switching jobs";
+  void test(`${action} lets the next application start after a failed stop`, () =>
+    inWorkspace(async (workspace, folder) => {
+      const ready = Promise.withResolvers<void>();
+      let first = true;
+      const { options, application, link } = await setup(workspace, folder, () => {
+        if (!first) return fakeHarness([]);
+        first = false;
+        return fakeHarness([], { waits: true, released: async () => ready.resolve() });
+      });
+      const secondLink = "https://orchard-lane.example/jobs/2";
+      const second = await workspace(
+        addApplication({
+          company: null,
+          roleTitle: null,
+          location: null,
+          sourceUrl: secondLink,
+          status: "in_progress",
+        }),
+      );
+      const jobs = jobRuns({
+        ...options,
+        changed: (id) => assert.ok(id === application || id === second),
+      });
+      const running = jobs.turnThenFit({
+        application,
+        link,
+        turn: words(link),
+        tools: failingServer,
+      });
+      await Promise.race([ready.promise, running]);
+      let calls = 0;
+      const archive = archiveFirst
+        ? jobs.leaveWork(
+            application,
+            () => assert.fail("Stale Archive"),
+            () => ++calls === 1,
+          )
+        : undefined;
+      const next = jobs.turnThenFit({
+        application: second,
+        link: secondLink,
+        turn: words(secondLink),
+        tools: () => serveTools(Layer.empty),
+      });
+      const [kept] = await Promise.all([
+        archive,
+        assert.rejects(running, /Failed to close tools/),
+        next,
+      ]);
+      if (archiveFirst) assert.equal(kept, false);
+      const end = (await workspace(runsOf(application)))[0]?.events.at(-1);
+      assert.equal(
+        end?.kind === "ended" ? end.reason : undefined,
+        archiveFirst ? "byPerson" : "otherApplication",
+      );
+      assert.equal((await workspace(runsOf(second)))[0]?.state, "ended");
+    }));
+}
+
+void test("a newer status choice during the status read supersedes Archive", () =>
   inWorkspace(async (workspace, folder) => {
-    const ready = Promise.withResolvers<void>();
-    let first = true;
-    const { options, application, link } = await setup(workspace, folder, () => {
-      if (!first) return fakeHarness([]);
-      first = false;
-      return fakeHarness([], { waits: true, released: async () => ready.resolve() });
-    });
-    const secondLink = "https://orchard-lane.example/jobs/2";
-    const second = await workspace(
-      addApplication({
-        company: null,
-        roleTitle: null,
-        location: null,
-        sourceUrl: secondLink,
-        status: "in_progress",
-      }),
-    );
+    const { options, application } = await setup(workspace, folder, () => fakeHarness([]));
+    let latest = true;
+    const chooseAgain: Statement.Transformer = (statement) =>
+      Effect.sync(() => {
+        if (statement.compile()[0].includes("SELECT status FROM applications")) latest = false;
+        return statement;
+      });
     const jobs = jobRuns({
       ...options,
-      changed: (id) => assert.ok(id === application || id === second),
+      workspace: (effect) =>
+        workspace(effect.pipe(Effect.provideService(Statement.CurrentTransformer, chooseAgain))),
     });
-    const running = jobs.turnThenFit({
-      application,
-      link,
-      turn: words(link),
-      tools: failingServer,
-    });
-    await Promise.race([ready.promise, running]);
-    let calls = 0;
-    const archive = jobs.leaveWork(
-      application,
-      () => assert.fail("Stale Archive"),
-      () => ++calls === 1,
-    );
-    const next = jobs.turnThenFit({
-      application: second,
-      link: secondLink,
-      turn: words(secondLink),
-      tools: () => serveTools(Layer.empty),
-    });
-    const [kept] = await Promise.all([
-      archive,
-      assert.rejects(running, /Failed to close tools/),
-      next,
-    ]);
-    assert.equal(kept, false);
-    assert.equal((await workspace(runsOf(second)))[0]?.state, "ended");
+    const archive = () => workspace(moveApplication(application, "archived"));
+    assert.equal(await jobs.leaveWork(application, archive, () => latest), false);
+    assert.equal(await workspace(statusOf(application)), "in_progress");
   }));
+
+for (const working of [false, true]) {
+  const stage = working ? "harness launch" : "run creation";
+  void test(`a failed notification at ${stage} leaves no active turn`, () =>
+    inWorkspace(async (workspace, folder) => {
+      const { options, application, link } = await setup(workspace, folder, () => fakeHarness([]));
+      const failure = new Error("Cannot notify the workspace");
+      let sent = false;
+      const jobs = jobRuns({
+        ...options,
+        changed: (id) => {
+          if (!sent && jobs.working(id) === working) {
+            sent = true;
+            throw failure;
+          }
+        },
+      });
+      const running = jobs.turnThenFit({
+        application,
+        link,
+        turn: words(link),
+        tools: () => serveTools(Layer.empty),
+      });
+      await assert.rejects(running, failure);
+      assert.equal(jobs.working(application), false);
+      assert.equal((await workspace(runsOf(application)))[0]?.state, "failed");
+      assert.deepEqual(
+        readdirSync(folder).filter((name) => name.startsWith("job-")),
+        [],
+      );
+    }));
+}
