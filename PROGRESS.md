@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 288 on dark-tab-first-read. Both CodeRabbit fixes passed 178 desktop tests. Finish review and verify on main after the owner merges.
+Next 269 on search-result-first-colour. All 191 desktop tests and bun run check passed. The hook hit Next 164 at 10 s. Reduce parallel work and keep the deadline.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -153,7 +153,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 143. End a hung tab host's run at one limit in `tab-host-run.ts`: each test of its file waits out its own, twelve times 120 s for `tab-look` (council on `tab-look`).
 144. The first tab's page can close itself, and the browser stays empty until a restart. An address typed as the tab on show closes opens in the first tab, not taken by the person (`tab.ts`; council on `tab-default-look`).
 145. The sidebar shown over the panes is no dialog, so find opens behind it (council on `t3-find`).
-146. The same as 163.
+146. Done with 163.
 147. Done.
 148. Ask the owner whether the agent may put an attached file into a form's upload field (rule 28).
 149. Done.
@@ -170,7 +170,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 160. Done. The picker uses `wordOf` for reasoning and speed.
 161. Done.
 162. Done.
-163. On dark-tab-first-read. The test launcher told tabs to use Light. Even without it, a site's first script could run before Electron applied the chosen look. Verify both fixes on main.
+163. Done on main 78edb1e6. The first site saw the chosen colour from its first script.
 164. Investigate recurring timeouts in the Codex overview (20 s) and launch (10 s) probes under load, including the integration checks on 2026-12-17.
 165. Done with 221.
 166. Keep Providers whole when a saved Codex path or model changes. It loses a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
@@ -211,7 +211,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28; CodeRabbit on PR 196).
 202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (rule 28; CodeRabbit on PR 196).
 203. Test the guard's judge of IANA's registries apart from this computer's interfaces, so the public-address tests pass on a computer with an interface on a public network (rule 28; CodeRabbit on PR 197).
-204. A Dark page heard light before dark in a full run at load 70 and again on 2026-12-17 before Stop (`job-run`, Electron 45.6.1). See 163.
+204. Done with 163.
 205. Check that the versions in `docs/decisions/0001-stack.md` match `bun.lock` (CodeRabbit on PR 176).
 206. Give Settings T3 Code's search, restore of the defaults and reset of one row, and draw dialogs over a faded, blurred app (Question 81).
 207. Place the browser's view again when the page reloads (PR 202).
@@ -267,7 +267,9 @@ The stack holds 235 to 246.
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
 268. Reject duplicate change numbers before printing a CV. Storage already refuses them before saving (Gemini, reviewed-cv-approval).
-269. Check the first colour of a job search result. Its source tab starts loading while Electron sets the inherited look (council of dark-tab-first-read).
+269. On search-result-first-colour. Verify that a search result waits for the first tab’s look on main.
+270. Check which colour a popup’s first script sees when Chromium opens it. Search results use a different path (Claude, Next 269).
+271. Check how a tab reports a failed initial debugger attachment when it inherits a look in `adopt` (Codex, Next 269).
 
 ## Questions
 
@@ -281,11 +283,11 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 269. A search result now waits for the inherited look. Closing the window during startup stopped the request. All 191 tests in 18 macOS suites passed.
+- 2026-12-18 Verified PR 288 on main 78edb1e6. All 178 tests in 17 macOS suites passed. The agent read only Dark. Reload opened the site in Light after the debugger detached.
 - 2026-12-18 PR 288. When the debugger detached before confirming Light, the site opened anyway. After the fix it waited for Reload, then opened in Light with no blank Back entry.
 - 2026-12-18 Next 163. The first site saw the chosen colour, even after a renderer crash. All 177 tests in 17 packaged macOS suites passed. The owner chose Electron’s download event for the PDF test and left the tool result to Next 53.
 - 2026-12-18 Verified PR 287 on main 15d99e1f. All 118 tests across 12 macOS suites passed, including both cache modes and the Arabic attachment case.
 - 2026-12-18 PR 287. Check shader data only after the dev app starts. With the build missing, setup reported the missing build and cleanup raised no second error. All 14 launcher and quit tests passed with the build restored.
 - 2026-12-18 Limited desktop tests to four slots. All 129 suites finished in 567 s with no exit timeouts. Of 1,074 tests, 1,070 passed. Three picture checks and the Dark tab test failed. The earlier 12-slot run took 475.6 s.
 - 2026-12-18 Kept shader writes out of temporary desktop profiles. The owner approved allowing empty files. Both quit modes saved the stopped turn, and the two launch settings gave matching Kestrel pictures in both themes and languages.
-- 2026-12-18 PR 286 on main c6e8b116. Of 75 macOS desktop tests, 72 passed. Three hit Next 117 on exit. The English reload saved the revised CV, the form reached Ready and all three workspaces had ended their runs.
-- 2026-12-18 Reproduced the failed refresh from PR 286 in English and Arabic. Reload CV now reads the revised card without approving it. All 75 macOS desktop tests passed.

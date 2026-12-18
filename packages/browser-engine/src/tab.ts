@@ -76,7 +76,7 @@ export interface BrowserTab {
   readonly page: WebContents;
   /** Opens `address` in the tab on show, as back, forward and reload act on it. */
   readonly open: (address: URL) => Promise<void>;
-  readonly openSource: (address: URL, application: number) => boolean;
+  readonly openSource: (address: URL, application: number) => Promise<boolean>;
   readonly closeOtherSources: (application: number | undefined) => void;
   readonly back: () => void;
   readonly forward: () => void;
@@ -475,7 +475,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
 
 async function openIn(tabs: Tabs, page: WebContents, address: URL | undefined): Promise<void> {
   if (address === undefined) return page.reload();
-  return openAddress(page, address, LOAD_LIMIT_MS, (reason) => {
+  return openAddress(page, address, { window: tabs.window, limit: LOAD_LIMIT_MS }, (reason) => {
     if (reason) tabs.failed.set(page, { reason, retry: address });
     report(tabs);
   });
@@ -519,10 +519,10 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   return {
     page,
     open: (address) => openIn(tabs, shownPage(tabs) ?? page, address),
-    openSource: (address, application) => {
+    openSource: async (address, application) => {
       if (tabs.views.length >= MOST_TABS) return false;
       const child = adopt(tabs, application, isolatedView(), false);
-      child.loadURL(address.href).catch(() => report(tabs));
+      await openIn(tabs, child, address);
       return true;
     },
     closeOtherSources: (application) => closeOtherSources(pagesOf(tabs), application),

@@ -20,6 +20,8 @@ const readSeen = Schema.decodeUnknownSync(
   Schema.Struct({
     interrupted: Schema.Unknown,
     detached: Schema.Unknown,
+    source: Schema.Unknown,
+    closedSource: Schema.Unknown,
     recovered: Schema.Unknown,
     reloaded: Schema.String,
     first: Schema.Struct({
@@ -75,6 +77,27 @@ void test(
       schemes: "Schemes told: light.",
       reports: [address],
     });
+  },
+);
+
+void test(
+  "a search result sees the first tab’s Light choice from its first script",
+  LIMIT,
+  async () => {
+    assert.deepEqual((await seen()).source, {
+      readyAtStart: true,
+      schemes: "Schemes told: light.",
+      back: false,
+      reports: [forms.pageUrl("told-scheme")],
+    });
+  },
+);
+
+void test(
+  "a search result never starts after its window closes during startup",
+  LIMIT,
+  async () => {
+    assert.deepEqual((await seen()).closedSource, { closed: true, started: [] });
   },
 );
 
