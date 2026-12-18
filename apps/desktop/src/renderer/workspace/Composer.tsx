@@ -168,7 +168,8 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
       text,
     ),
     why: offReasonOf({ off, busy, reading, interrupted, pictured, max }, text),
-    written: writtenIn({ sends, pictured }, text),
+    // A draft cannot be queued until the job loads. Keep Stop within reach.
+    written: off === undefined && writtenIn({ sends, pictured }, text),
   };
 }
 

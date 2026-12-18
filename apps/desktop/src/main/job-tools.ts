@@ -9,6 +9,7 @@ import { addRunEvent } from "@applycalm/core/runs";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
+import type { JobActivity } from "../shared/job.ts";
 import { providerStore } from "./codex-provider.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
@@ -44,6 +45,17 @@ export interface Runs {
   readonly readerFor: (application: number) => Promise<PageReader>;
   /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
   readonly quitting: { now: boolean; readonly turns: Set<Promise<boolean>> };
+}
+
+export function activityOf(runs: Runs, application: number): JobActivity {
+  const turnId = runs.working.get(application)?.id;
+  const driven = runs.driven.get(application);
+  return {
+    ...(turnId === undefined ? {} : { turnId }),
+    working: turnId !== undefined,
+    drives: driven !== undefined,
+    personsTab: driven?.owner.isPersons() ?? false,
+  };
 }
 
 /** Stops watching the tab for a turn that drove it, once the turn has ended. */

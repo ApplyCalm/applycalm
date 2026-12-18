@@ -109,10 +109,6 @@ const storedJob = (id: number) =>
     };
   });
 
-function activityOf(runs: JobRuns, id: number) {
-  return { working: runs.working(id), drives: runs.drives(id), personsTab: runs.personsTab(id) };
-}
-
 async function jobView(services: JobServices, id: number): Promise<JobView> {
   const { runs, workspace, files, held } = services;
   const stored = await workspace(storedJob(id));
@@ -133,7 +129,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
       id,
       stored.runs.flatMap((run) => run.events),
     ),
-    ...activityOf(runs, id),
+    ...runs.activity(id),
     fillDue: stored.due === "fill",
     messages: stored.messages,
     takesPictures: stored.takesPictures,
@@ -389,7 +385,7 @@ function serveRecord(
   handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, moves, move));
   handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
   handle(window, CHANNELS.getJobActivity, ApplicationIdSchema, (id) =>
-    activityOf(services.runs, Number(id)),
+    services.runs.activity(Number(id)),
   );
   handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
     services.workspace(recordOf(services.files.folder, Number(id))),

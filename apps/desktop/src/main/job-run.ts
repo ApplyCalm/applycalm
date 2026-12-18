@@ -30,6 +30,7 @@ import { type StartResult, startJob, startSent } from "./job-start.ts";
 import { readerManager } from "./job-readers.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
 import {
+  activityOf,
   type Driven,
   type Made,
   type Runs,
@@ -214,10 +215,7 @@ export interface JobRuns {
    * application, whichever turn drives a tab not yet theirs, as the browser bar cannot tell.
    */
   readonly takeControl: (application?: number) => Promise<void>;
-  /** Whether the turn of `application` at work drives the tab, as a fill turn does. */
-  readonly drives: (application: number) => boolean;
-  /** Whether the tab the turn of `application` drives is the person's, though the turn works. */
-  readonly personsTab: (application: number) => boolean;
+  readonly activity: (application: number) => ReturnType<typeof activityOf>;
   /** The application owning `tabId` (child tab or primary), or undefined when none did since start. */
   readonly tabUser: (tabId?: number) => number | undefined;
   /**
@@ -536,8 +534,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),
     skip: (application) => kept(application, skipFit(application)),
     takeControl: (application) => takeControl(runs, application),
-    drives: (application) => runs.driven.has(application),
-    personsTab: (application) => runs.driven.get(application)?.owner.isPersons() ?? false,
+    activity: (application) => activityOf(runs, application),
     tabUser: (tabId) =>
       tabId !== undefined && tabOwners.isChild(tabId)
         ? tabOwners.ownerOf(tabId)

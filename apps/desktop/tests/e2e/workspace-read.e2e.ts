@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { browserBar, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import {
   appWith,
@@ -15,7 +15,7 @@ import {
   importCvs,
   toFitCard,
 } from "./fit-steps.ts";
-import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { firstTurnCalls, JOB, send, shownId, siteCard, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { drawnPng, drop, held, paste, png, refusal } from "./picture-steps.ts";
 
@@ -93,11 +93,7 @@ async function closeSettings(page: Page, say: Say) {
   await shown(page.locator("[data-page-window]"), { state: "hidden" });
 }
 
-async function refreshAfterTake(page: Page, say: Say, folder: string, language: string) {
-  const handBack = browserBar(page).getByRole("button", { name: say("browser.handBack") });
-  await shown(handBack);
-  const id = shownId(page);
-  const unblock = blockAttachments(folder, id);
+async function failRefresh(page: Page, say: Say, id: string) {
   const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
   await page.evaluate(
     (application) => window.applycalm.setPinned({ application, pinned: true }),
@@ -105,6 +101,14 @@ async function refreshAfterTake(page: Page, say: Say, folder: string, language: 
   );
   await failed;
   await shown(page.getByText(say("workspace.refreshFailed"), { exact: true }));
+}
+
+async function refreshAfterTake(page: Page, say: Say, folder: string, language: string) {
+  const handBack = browserBar(page).getByRole("button", { name: say("browser.handBack") });
+  await shown(handBack);
+  const id = shownId(page);
+  const unblock = blockAttachments(folder, id);
+  await failRefresh(page, say, id);
   assert.equal(await handBack.count(), 0);
   await attachmentShot(page, join(shots, `${language}-hand-back.png`));
   unblock();
@@ -114,15 +118,78 @@ async function refreshAfterTake(page: Page, say: Say, folder: string, language: 
 
 for (const language of ["en", "ar"] as const) {
   const say = messagesOf(language);
+  const reading = { calls: firstTurnCalls(form).slice(0, 3), waits: true };
+  for (const open of [true, false]) {
+    void test(
+      `Stop follows a reading turn after a failed ${open ? "open" : "refresh"} in ${language}`,
+      LIMIT,
+      async () => {
+        const app = await appWith(
+          `stop-${open}-${language}`,
+          language,
+          [reading],
+          open ? "dark" : "light",
+        );
+        const { page } = app;
+        try {
+          await send(page, say, link);
+          await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+          const id = shownId(page);
+          const unblock = blockAttachments(app.userData, id);
+          const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+          if (open) {
+            await reopen(page, say, id);
+            await attachmentShot(page, join(shots, `${language}-stop.png`));
+            assert.equal(await stop.count(), 1);
+            await page.locator("#composer").fill(draft);
+          } else {
+            await failRefresh(page, say, id);
+            const steps = page.locator("[data-part=run] > button");
+            assert.equal(await steps.getAttribute("aria-expanded"), "true");
+          }
+          assert.equal(await stop.count(), 1);
+          await stop.click();
+          await shown(browserBar(page).getByText(say("browser.personDriving")), {
+            timeout: STEP_MS,
+          });
+          if (!open) await attachmentShot(page, join(shots, `${language}-ended.png`));
+          assert.equal(await stop.count(), 0);
+          assert.equal(
+            await page.getByRole("button", { name: say("composer.send") }).isDisabled(),
+            true,
+          );
+          if (!open) {
+            const fold = page.locator("[data-part=run] > button");
+            await shown(fold);
+            assert.ok((await fold.innerText()).includes(say("workspace.activity")));
+            assert.ok(
+              !(await fold.innerText()).includes(say("feed.working", { duration: "" }).trim()),
+            );
+          }
+          unblock();
+          await page.getByRole("button", { name: say("workspace.reload") }).click();
+          await shown(stopNote(page, say));
+          await untilEnded(page, "ended: byPerson");
+          if (open) assert.equal(await page.locator("#composer").inputValue(), draft);
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
+
   void test(
     `an agent reading the job stays visible after a failed open in ${language}`,
     LIMIT,
     async () => {
-      const reading = { calls: firstTurnCalls(form).slice(0, 3), waits: true };
-      const app = await appWith(`reading-${language}`, language, [reading], "dark");
+      const lands = join(freshFolder(`reading-cue-${language}`), "stop");
+      const heldRead = { ...reading, stopsWhen: lands };
+      const app = await appWith(`reading-${language}`, language, [heldRead], "dark");
       const { page } = app;
       try {
         await send(page, say, link);
+        // Recording the job triggers another read that can dismiss Reload before the click.
+        await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
         const bar = browserBar(page);
         const mark = bar.getByText(say("browser.agentReading"));
         await shown(mark, { timeout: STEP_MS });
@@ -138,11 +205,19 @@ for (const language of ["en", "ar"] as const) {
           await bar.getByRole("button", { name: say("browser.saveJob") }).isDisabled(),
           true,
         );
+        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+        await stop.click();
+        await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
         unblock();
         await page.getByRole("button", { name: say("workspace.reload") }).click();
-        await shown(page.getByRole("button", { name: say("composer.stop") }));
+        await shown(page.getByRole("heading", { name: JOB.role }));
+        await shown(stop);
         await shown(mark);
+        assert.equal(await stop.isDisabled(), true);
+        writeFileSync(lands, "");
+        await shown(stopNote(page, say));
       } finally {
+        writeFileSync(lands, "");
         await app.close();
       }
     },

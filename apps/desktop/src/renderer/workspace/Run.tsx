@@ -202,23 +202,29 @@ interface RunProps {
   readonly fold: Fold;
 }
 
+function useRunLabel({ item, fold }: RunProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  if (item.seconds === null) return t("workspace.activity");
+  const time = duration(item.seconds, language);
+  if (fold.live) return t("feed.working", { duration: time });
+  return fold.stopped
+    ? t("feed.stoppedAfter", { duration: time })
+    : t("feed.worked", { duration: time });
+}
+
 /**
  * One run of the agent. A finished run folds into one line, and one the person stopped stays
  * open until a newer run starts and says who stopped it, as in T3 Code (`deriveTurnFolds`).
  */
 export function Run({ item, fold }: RunProps) {
-  const { t } = useTranslation();
-  const language = useLanguage();
+  const label = useRunLabel({ item, fold });
   // The open steps are kept here, so they are still open when the run is folded and opened again.
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   // The person's last press on the fold, and whether the run worked then.
   const [press, setPress] = useState<Press>();
   const keepPlace = useContext(KeepPlace);
   const { live } = fold;
-  const time = duration(item.seconds, language);
-  const ended = fold.stopped
-    ? t("feed.stoppedAfter", { duration: time })
-    : t("feed.worked", { duration: time });
   const last = item.steps.length - 1;
   const toggle = (index: number) =>
     setOpen((before) => {
@@ -229,7 +235,7 @@ export function Run({ item, fold }: RunProps) {
   return (
     <Collapsible.Root
       data-part="run"
-      open={foldOpen(fold, press)}
+      open={item.seconds === null ? (press?.open ?? true) : foldOpen(fold, press)}
       onOpenChange={(now) => {
         keepPlace(live ? "liveRun" : "finishedRun");
         setPress({ live, open: now });
@@ -244,7 +250,7 @@ export function Run({ item, fold }: RunProps) {
           pointing
           className="group-data-panel-open:rotate-90 rtl:group-data-panel-open:-rotate-90"
         />
-        {live ? t("feed.working", { duration: time }) : ended}
+        {label}
       </Collapsible.Trigger>
       {/* A search result can arrive while the run is folded. Keep its step's state. */}
       <Collapsible.Panel keepMounted={item.steps.some((row) => row.links !== undefined)}>
