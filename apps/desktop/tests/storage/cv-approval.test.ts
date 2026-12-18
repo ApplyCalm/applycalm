@@ -252,6 +252,36 @@ void test("a folder redirected after checking the destination receives no CV byt
   }
 });
 
+void test("rollback leaves a moved application folder alone without failing a second time", async () => {
+  const { folder, workspace, application } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  const moved = join(folder, "moved");
+  const files = approvalFiles(folder);
+  const saveRecord = files.prepare(join(at, "resume.json"));
+  const pdf = await readFile(sample);
+  files.prepare(join(at, "resume.pdf"))(pdf);
+  await rename(at, moved);
+  assert.throws(() => saveRecord(Buffer.from("{}")));
+  files.undo();
+  assert.deepEqual(await readFile(join(moved, "resume.pdf")), pdf);
+  assert.deepEqual((await readdir(moved)).toSorted(), ["job.md", "resume.pdf"]);
+});
+
+void test("approval refuses a dangling application folder link before writing", async () => {
+  const { folder, workspace, application, messages } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  const approval = await workspace(toApprove(application, [], messages));
+  const pdf = await readFile(sample);
+  await rename(at, join(folder, "original"));
+  await symlink(join(folder, "missing"), at, "junction");
+  await assert.rejects(
+    workspace(saveApproval(folder, messages, approval, pdf)),
+    /application folder/,
+  );
+  assert.ok(await workspace(waitingTailoring(application)));
+  assert.deepEqual(await readdir(join(folder, "original")), ["job.md"]);
+});
+
 void test("approval refuses a link in place of the application folder", async () => {
   const { folder, workspace, application, messages } = await waiting();
   const approval = await workspace(toApprove(application, [], messages));

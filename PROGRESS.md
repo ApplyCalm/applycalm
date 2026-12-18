@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish review and CI on PR 282. Verify approval on main after the owner's merge, then fix queued tailoring (260), inconsistent CVs (262) and the fit card test (263).
+Finish CI on PR 282 and wait for the owner's review of CV file handling. Verify approval on main after merge, then fix queued tailoring (260), inconsistent CVs (262) and the fit card test (263).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -260,7 +260,7 @@ The stack holds 235 to 246.
 259. On consistent-cv-approval, read one CV snapshot and refuse an outdated print. A retry can replace an unfinished save.
 260. Refresh the task and citations when tailoring starts. Both miss exclusions saved while queued (all three reviewers, PR 280 and main 589784a6).
 261. Done on main da7831f7 (PR 281).
-262. Refuse a CV that already lists an excluded entry in an inconsistent database (Gemini, PR 280).
+262. Refuse a CV that already lists an excluded entry in an inconsistent database at both tailoring and approval (Gemini, PRs 280 and 282).
 263. After the CV fixes, wait for Settings to close before checking the model in the fit card tests. The owner approved this separate change on 2026-12-18.
 264. Check recovery after power loss between saving the CV files and committing approval. Also check that a card left open across a profile edit shows what the person approves (Claude, consistent-cv-approval).
 
@@ -276,6 +276,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Refuse missing or broken application folder paths without a second error on rollback. English and Arabic retries saved readable files. All 28 storage tests and 31 macOS desktop tests passed.
 - 2026-12-18 Check the open file and folder before writing CV bytes. Restore earlier files on rollback. All 26 storage tests, six English and Arabic race cases and 31 macOS desktop tests passed.
 - 2026-12-18 Allow a pending CV approval to replace unfinished files. Check file identity before rollback and refuse linked folders. All 23 storage tests, six English and Arabic race cases and 31 desktop tests passed.
 - 2026-12-18 Reject a changed CV after printing and remove partial files on failure. All 20 storage tests, six English and Arabic race cases and 31 macOS desktop tests passed on the branch.
