@@ -155,9 +155,9 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           </section>
         ))}
       </div>
-      {(item.saveFailed === true || live?.failed === true) && !approved ? (
+      {(item.saveFailed === true || live?.failure) && !approved ? (
         <p role="alert" className="text-small text-danger">
-          {t("cv.saveFailed")}
+          {live?.failure === "changed" ? t("cv.changed") : t("cv.saveFailed")}
         </p>
       ) : null}
       {approved ? null : (

@@ -15,6 +15,7 @@ import { fakeHarnessFile, freshFolder, shown, startApp, STEP_MS, watchFront } fr
 import { appWith, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
 import { untilEnded } from "./fill-steps.ts";
 import {
+  approvalOf,
   endings,
   firstTurnCalls,
   heard,
@@ -359,11 +360,11 @@ for (const route of routes) {
       await toApproval(page, say);
       await untilEnded(page, "ended");
       const result = await page.evaluate(
-        async ({ application, file, link }) => {
+        async ({ application, file, link, review }) => {
           const api = window.applycalm;
           const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
           const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
-          const approval = api.approveCv({ application, kept: [] });
+          const approval = api.approveCv(review);
           const other = await api.startJob(link);
           const [saved] = await Promise.all([sending, approval]);
           const view = await api.getJob(application);
@@ -373,7 +374,12 @@ for (const route of routes) {
           );
           return { saved, working, approved };
         },
-        { application: shownId(page), file: [...readFileSync(pdf)], link: LINK + "?second" },
+        {
+          application: shownId(page),
+          file: [...readFileSync(pdf)],
+          link: LINK + "?second",
+          review: await approvalOf(page, []),
+        },
       );
       assert.deepEqual(result, { saved: { kept: true }, working: true, approved: true });
       const button = page.getByRole("button", { name: say("run.tryAgain") });

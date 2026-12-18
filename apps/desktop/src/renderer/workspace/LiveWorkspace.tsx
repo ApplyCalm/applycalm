@@ -245,8 +245,11 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
   const actions = useRunActionsFor(id, view);
-  const offered = useMemo(() => offeredBy(view), [view]);
-  const keep = useCvKeepOf(id, offered);
+  const review = useMemo(
+    () => ({ offered: offeredBy(view), revision: view?.tailored?.revision }),
+    [view],
+  );
+  const keep = useCvKeepOf(id, review);
   return (
     <RunActionsContext value={actions}>
       <CvKeepContext value={keep}>

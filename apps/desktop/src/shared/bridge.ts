@@ -263,8 +263,8 @@ export interface ApplyCalmBridge {
   readonly chooseCv: (choice: CvChoice) => Promise<void>;
   /** The person's Skip on the fit card, which archives the application. */
   readonly skipJob: (application: string) => Promise<void>;
-  /** The person's Approve CV, which saves the tailored CV with the changes they kept. */
-  readonly approveCv: (approval: CvApproval) => Promise<void>;
+  /** False means the CV changed and needs another review. */
+  readonly approveCv: (approval: CvApproval) => Promise<boolean>;
   /** The person's Take control: the tab is theirs, and the turn that fills it ends. */
   readonly takeControl: (application: string) => Promise<void>;
   /** The person's Hand back: the application is in progress again, and the fill goes on. */

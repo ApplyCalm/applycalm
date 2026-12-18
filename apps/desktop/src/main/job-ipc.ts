@@ -451,17 +451,19 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   // After a failed save the page reads the card again, which drops a change that no longer fits.
   // A saved CV goes on to the fill turn, which is due on the site the person confirmed. Approvals
   // go one at a time, so a second finds the first kept and writes no file over its CV.
-  handle(window, CHANNELS.approveCv, CvApprovalSchema, ({ application, kept }) => {
-    const id = Number(application);
+  handle(window, CHANNELS.approveCv, CvApprovalSchema, (request) => {
+    const id = Number(request.application);
     const sameJob = runs.stillCurrent(id);
-    return ordered(application, async (current) => {
+    return ordered(request.application, async (current) => {
       try {
-        await approving.inTurn(() => approveCv(services.files, id, kept));
+        const saved = await approving.inTurn(() => approveCv(services.files, request));
+        if (!saved) return false;
         if (!current()) await services.workspace(notePausedApproval(id, !sameJob()));
       } finally {
         services.changed(id);
       }
       if (current() && !runs.working(id)) await againUnlessAtWork(services, id, current);
+      return true;
     });
   });
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));

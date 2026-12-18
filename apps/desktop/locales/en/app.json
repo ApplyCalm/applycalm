@@ -557,6 +557,7 @@
     "from": "From {{entry}}",
     "approvedAt": "Approved at {{time}}",
     "unchanged": "The agent found nothing to change in this CV for this job.",
+    "changed": "This CV changed. Review it here and check your contact details in My profile before approving.",
     "saveFailed": "The PDF was not saved. Press Approve CV to try again."
   },
   "question": {
