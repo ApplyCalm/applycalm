@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { browserBar, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
@@ -18,6 +19,15 @@ const form = forms.pageUrl("greenhouse");
 const shots = join(import.meta.dirname, "../../dist/e2e/browser-activity");
 mkdirSync(shots, { recursive: true });
 
+// A second job change forces another read before the outage ends.
+async function pinDuringOutage(page: Page, application: string) {
+  const icon = page.locator(`a[href$="workspace/${application}"] svg.lucide-pin`);
+  for (const pinned of [true, false]) {
+    await page.evaluate((input) => window.applycalm.setPinned(input), { application, pinned });
+    await shown(icon, { state: pinned ? "visible" : "detached" });
+  }
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(`Take control returns without another job change in ${language}`, LIMIT, async () => {
     const say = messagesOf(language);
@@ -32,6 +42,8 @@ for (const language of ["en", "ar"] as const) {
       const save = bar.getByRole("button", { name: say("browser.saveJob") });
       await shown(take);
       const marker = join(app.userData, "workspace", "fail-browser-activity");
+      const reports: string[] = [];
+      page.on("pageerror", (error) => reports.push(error.message));
       const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
       writeFileSync(marker, "", { flag: "wx" });
       const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
@@ -44,6 +56,7 @@ for (const language of ["en", "ar"] as const) {
       await attachmentShot(page, join(shots, `${language}-missing.png`));
       unlinkSync(marker);
       await shown(take, { timeout: STEP_MS });
+      assert.equal(reports.length, 1);
       await shown(bar.getByText(say("browser.agentDriving")));
       assert.equal(await save.isDisabled(), true);
       await attachmentShot(page, join(shots, `${language}-recovered.png`));
@@ -55,15 +68,13 @@ for (const language of ["en", "ar"] as const) {
       await shown(back);
       const idleFailure = page.waitForEvent("pageerror", { timeout: STEP_MS });
       writeFileSync(marker, "", { flag: "wx" });
-      await page.evaluate(
-        (application) => window.applycalm.setPinned({ application, pinned: true }),
-        owner,
-      );
+      await pinDuringOutage(page, owner);
       assert.match((await idleFailure).message, /Browser activity unavailable/);
       await shown(back, { state: "detached" });
       assert.equal(await save.isDisabled(), true);
       unlinkSync(marker);
       await shown(back, { timeout: STEP_MS });
+      assert.equal(reports.length, 2);
       assert.equal(await save.isEnabled(), true);
       assert.equal(await take.count(), 0);
       assert.deepEqual(
