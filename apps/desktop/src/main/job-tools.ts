@@ -112,13 +112,14 @@ export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type)
  * browser bar or by Take control, so the turn ends. A turn that handed the tab over ends by itself.
  */
 export async function tookControl(
-  runs: Stops & { readonly options: Pick<JobRunOptions, "workspace"> },
+  runs: Stops & { readonly options: Pick<JobRunOptions, "workspace" | "changed"> },
   application: number,
   driven: Driven,
 ): Promise<void> {
   // Before the turn has ended, the tab is already the person's: a form they send opens.
   driven.owner.toPerson();
   if (runs.driven.get(application) !== driven) return;
+  runs.options.changed(application);
   // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;

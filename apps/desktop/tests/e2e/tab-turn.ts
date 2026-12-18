@@ -67,15 +67,16 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await closedWhileStopping();
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
+  const changes: number[] = [];
   const runs = {
-    options: { workspace: openWorkspace(join(dirname(result), "workspace")) },
+    options: {
+      workspace: openWorkspace(join(dirname(result), "workspace")),
+      changed: (application: number) => changes.push(application),
+    },
     working: new Map<number, Turn>(),
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
-    driven: new Map<
-      number,
-      { readonly run: number; readonly owner: ReturnType<typeof agentDrives> }
-    >(),
+    driven: new Map<number, Driven>(),
   };
   const ongoing = new AbortController().signal;
   // The person takes the tab, and the read refused off the web lands before their take is kept.
@@ -84,6 +85,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   runs.working.set(1, taken);
   runs.driven.set(1, takenTab);
   const taking = tookControl(runs, 1, takenTab);
+  assert.deepEqual(changes, [1]);
   const ended = [offTheWeb(runs, 1, ongoing)];
   await taking;
   takenTab.owner.stop();

@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
-import { browserBar, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
-import { appWith, attachmentShot } from "./fit-steps.ts";
-import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import {
+  browserBar,
+  click,
+  handoff,
+  read,
+  SUMMARY,
+  toFill,
+  turnsIn,
+  type,
+  untilEnded,
+} from "./fill-steps.ts";
+import { appWith, attachmentShot, toFitCard } from "./fit-steps.ts";
+import { firstTurnCalls, JOB, send, shownId, siteCard, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -128,6 +138,106 @@ void test("a late Take control cannot interrupt a later fill of the same job", L
     await take.click();
     await untilEnded(page, "ended: tookControl");
   } finally {
+    await app.close();
+  }
+});
+
+const second = form + "?other";
+const paused = { calls: [read, handoff("button_needs_human", "Review the form.")] };
+
+async function reopenPaused(page: Page, say: Say) {
+  await toFill(page, say, form, "handoff");
+  const first = shownId(page);
+  await untilEnded(page, "ended");
+  const waiting = await page.evaluate((id) => window.applycalm.getJob(id), first);
+  assert.equal(waiting.application.status, "needsYou");
+  await startNew(page, say);
+  const fit = await toFitCard(page, say, { link: second, form: second });
+  await fit.getByRole("button", { name: say("fit.tailor") }).click();
+  await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+  await page.getByRole("button", { name: say("workspace.approveCv") }).click();
+  await untilKind(page, "filled");
+  const active = shownId(page);
+  assert.notEqual(active, first);
+  await rows(page, say).locator(`a[href$="workspace/${first}"]`).click();
+  await shown(page.getByText("Review the form."), { timeout: STEP_MS });
+  return { first, active };
+}
+
+for (const action of ["Space", "double click", "refusal"]) {
+  void test(`Hand back needs its own press after ${action}`, LIMIT, async () => {
+    const say = messagesOf("en");
+    const endsWhen = join(freshFolder("shared-key"), "finish");
+    const refused = { calls: [...fill.calls, click("Submit application")], waits: true };
+    const turn = action === "refusal" ? refused : { calls: fill.calls, endsWhen };
+    const next = turnsIn("en", second, [turn, fill]);
+    const turns = [...turnsIn("en", form, [paused]), ...next.slice(1)];
+    const app = await appWith("shared-" + action, "en", turns);
+    const { page } = app;
+    const bar = browserBar(page);
+    const take = bar.getByRole("button", { name: say("browser.takeControl") });
+    const back = bar.getByRole("button", { name: say("browser.handBack") });
+    try {
+      const { first, active } = await reopenPaused(page, say);
+      if (action !== "refusal") {
+        await shown(take);
+        assert.equal(await back.count(), 0);
+        if (action === "Space") {
+          await take.focus();
+          await page.keyboard.down("Space");
+          writeFileSync(endsWhen, "");
+        } else await take.click();
+      }
+      await shown(bar.getByText(say("browser.personDriving")), { timeout: STEP_MS });
+      await shown(back, { timeout: STEP_MS });
+      if (action === "Space") await page.keyboard.up("Space");
+      if (action === "double click") await back.dispatchEvent("click", { detail: 2 });
+      const job = await page.evaluate((id) => window.applycalm.getJob(id), first);
+      assert.equal(job.application.status, "needsYou");
+      assert.equal(job.working, false);
+      if (action === "refusal") {
+        const otherJob = await page.evaluate((id) => window.applycalm.getJobActivity(id), active);
+        assert.ok(otherJob.working && otherJob.personsTab);
+      }
+      await back.click();
+      await shown(take, { timeout: STEP_MS });
+      const driver = await page.evaluate(() => window.applycalm.getBrowserActivity());
+      assert.ok(typeof driver === "object" && driver.application === first);
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+    } finally {
+      writeFileSync(endsWhen, "");
+      await app.close();
+    }
+  });
+}
+
+void test("Take control updates the bar before a slow stop finishes", LIMIT, async () => {
+  const say = messagesOf("en");
+  const stopsWhen = join(freshFolder("shared-stop"), "finish");
+  const app = await appWith("shared-slow", "en", turnsIn("en", form, [{ ...fill, stopsWhen }]));
+  const { page } = app;
+  const bar = browserBar(page);
+  const take = bar.getByRole("button", { name: say("browser.takeControl") });
+  try {
+    await toFill(page, say, form);
+    const id = shownId(page);
+    await startNew(page, say);
+    await take.click();
+    await shown(bar.getByText(say("browser.personDriving")), { timeout: STEP_MS });
+    const activity = await page.evaluate((job) => window.applycalm.getJobActivity(job), id);
+    assert.ok(activity.working && activity.personsTab);
+    assert.equal(await take.count(), 0);
+    assert.equal(
+      await bar.getByRole("button", { name: say("browser.saveJob") }).isDisabled(),
+      true,
+    );
+    writeFileSync(stopsWhen, "");
+    await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
+  } finally {
+    writeFileSync(stopsWhen, "");
     await app.close();
   }
 });
