@@ -17,7 +17,7 @@ import type { JobRunOptions } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf, harnessOf } from "./run-agent.ts";
-import type { TurnEnds } from "./turn-ends.ts";
+import type { TurnEnds, TurnTools } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
@@ -27,6 +27,8 @@ const TOOL_TIMEOUT_SEC = 120;
 export interface Driven {
   readonly run: number;
   readonly owner: TabOwner;
+  // A held form also transfers ownership, but only the person's input cancels startup.
+  taken?: true;
 }
 
 /** What every turn of the runs shares. */
@@ -119,6 +121,7 @@ export async function tookControl(
   // Before the turn has ended, the tab is already the person's: a form they send opens.
   driven.owner.toPerson();
   if (runs.driven.get(application) !== driven) return;
+  driven.taken = true;
   runs.options.changed(application);
   // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
@@ -208,6 +211,25 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     );
   }
   return scope.tools({ run, ...reach });
+}
+
+/** A press can reach the tab while its tools or provider settings are still loading. */
+export function launchTurn(
+  runs: Runs,
+  application: number,
+  turn: TurnTools & Pick<Made, "owner">,
+  work: () => Effect.Effect<string, unknown>,
+) {
+  const taken = turn.owner?.taken === true;
+  // Use the usual interrupted exit so finish saves the reason and closes the tools.
+  const fiber = Effect.runFork(taken ? Effect.interrupt : work());
+  runs.ends.keep(fiber, turn);
+  if (taken) runs.stoppedBy.set(fiber, "tookControl");
+  else {
+    runs.working.set(application, fiber);
+    runs.options.changed(application);
+  }
+  return fiber;
 }
 
 /** A search turn at work: its scope and the folder made for it. */
