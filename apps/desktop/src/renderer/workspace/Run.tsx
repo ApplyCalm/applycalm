@@ -235,7 +235,7 @@ export function Run({ item, fold }: RunProps) {
   return (
     <Collapsible.Root
       data-part="run"
-      open={item.seconds === null ? (press?.open ?? true) : foldOpen(fold, press)}
+      open={foldOpen(fold, press)}
       onOpenChange={(now) => {
         keepPlace(live ? "liveRun" : "finishedRun");
         setPress({ live, open: now });
@@ -259,7 +259,7 @@ export function Run({ item, fold }: RunProps) {
             <Step
               key={`${row.step}-${index}`}
               row={row}
-              live={live && index === last}
+              live={item.live === true && index === last}
               open={open.has(index)}
               onToggle={() => toggle(index)}
             />

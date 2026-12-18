@@ -25,7 +25,9 @@ export function foldsOf(items: readonly FeedItem[]): ReadonlyMap<number, Fold> {
     const before = run === undefined ? undefined : folds.get(run);
     if (item.kind === "run") {
       if (run !== undefined && before !== undefined) folds.set(run, { ...before, latest: false });
-      folds.set(index, { live: item.live === true, stopped: false, latest: true });
+      // A failed refresh leaves the end unknown. Keep presses with the unfinished turn.
+      const live = item.live === true || item.seconds === null;
+      folds.set(index, { live, stopped: false, latest: true });
       run = index;
     } else if (item.kind === "ended" && item.reason === "byPerson") {
       if (run !== undefined && before !== undefined) folds.set(run, { ...before, stopped: true });

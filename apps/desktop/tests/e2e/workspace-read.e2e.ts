@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -18,6 +18,7 @@ import {
 import { firstTurnCalls, JOB, send, shownId, siteCard, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { drawnPng, drop, held, paste, png, refusal } from "./picture-steps.ts";
+import { blockAttachments, failRefresh } from "./workspace-read-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -31,21 +32,12 @@ const shots = join(import.meta.dirname, "../../dist/e2e/workspace-read");
 mkdirSync(shots, { recursive: true });
 const draft = "Keep this draft";
 
-// A file in place of the attachments directory prevents the next read of this job.
 async function blockRead(page: Page, say: Say, folder: string) {
   await importCvs(page);
   await toFitCard(page, say, { link, form });
   await page.locator("#composer").fill(draft);
   await shown(page.getByRole("button", { name: say("composer.send"), disabled: false }));
   return blockAttachments(folder, shownId(page));
-}
-
-function blockAttachments(folder: string, id: string) {
-  const pictures = join(folder, "workspace", "attachments");
-  mkdirSync(pictures, { recursive: true });
-  const file = join(pictures, id);
-  writeFileSync(file, "", { flag: "wx" });
-  return () => unlinkSync(file);
 }
 
 async function reopen(page: Page, say: Say, id: string) {
@@ -91,16 +83,6 @@ async function darkOption(page: Page, say: Say) {
 async function closeSettings(page: Page, say: Say) {
   await page.getByRole("button", { name: say("settings.close") }).click();
   await shown(page.locator("[data-page-window]"), { state: "hidden" });
-}
-
-async function failRefresh(page: Page, say: Say, id: string) {
-  const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
-  await page.evaluate(
-    (application) => window.applycalm.setPinned({ application, pinned: true }),
-    id,
-  );
-  await failed;
-  await shown(page.getByText(say("workspace.refreshFailed"), { exact: true }));
 }
 
 async function refreshAfterTake(page: Page, say: Say, folder: string, language: string) {

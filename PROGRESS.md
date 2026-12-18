@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 280 on keep-stop-on-read-failure. All 227 tests in 20 macOS suites and bun run check passed. Finish council review and CI, then verify Stop on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+PR 297, Next 280. All 353 tests in 34 macOS suites and bun run check passed. The final build passed all 85 tests in eight affected suites. Verify Ubuntu CI, rebase merge and test on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -171,7 +171,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 161. Done.
 162. Done.
 163. Done on main 78edb1e6. The first site saw the chosen colour from its first script.
-164. Investigate timeouts under load in Codex overview (20 s) and launch (10 s) on 2026-12-17. PR 292 CI job 155171480926 also cancelled the OpenCode direct run sign-in test at 10 s.
+164. Investigate timeouts under load in Codex overview (20 s) and launch (10 s) on 2026-12-17. PRs 292 and 297 hit the OpenCode sign-in limit at 10 s. PR 297 now loads the session fixture only for ACP.
 165. Done with 221.
 166. Keep Providers whole when a saved Codex path or model changes. It loses a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install results on added accounts and refresh their checks after installation.
@@ -295,5 +295,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-18 Next 280. Stop follows the running turn after a failed read. The last saved steps stay available under Activity until Reload application can check the duration.
-- 2026-12-18 Verified PR 296 on main b712d932. Take control stopped a fill and Reload application restored Hand back in English and Arabic. Two reading tests timed out on Reload application.
+- 2026-12-18 Next 280. A late Stop leaves the next turn alone. Reload remembers a press on Activity until the turn ends. After two Ubuntu timeouts, the OpenCode test program skips the session catalogue for sign-in.

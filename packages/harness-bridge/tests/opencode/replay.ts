@@ -1,9 +1,9 @@
 // Signed-out OpenCode 2.6.1, with all 11 public catalog entries. Direct mode adds a made-up API model.
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 const Option = Schema.Struct({ value: Schema.String, name: Schema.String });
 const parse = Schema.decodeUnknownSync(
@@ -39,10 +39,7 @@ const request = Schema.decodeUnknownSync(
     }),
   ),
 );
-const root = process.argv[2] ?? "";
-const log = (method: string) => appendFileSync(join(root, "calls"), method + "\n");
 const model = { value: "openai/sample", name: "OpenAI / Sample" };
-const direct = { id: "openai", connections: [{ type: "credential", method: "key" }] };
 
 function answer(method: string) {
   if (method === "initialize") return hello;
@@ -82,10 +79,7 @@ function speak(messageId: string, text: string) {
   );
 }
 
-if (process.argv[3] === "auth") {
-  log("auth");
-  console.log(JSON.stringify(existsSync(join(root, "connected")) ? [direct] : []));
-} else if (process.argv[3] === "acp") {
+export async function replay(root: string, log: (method: string) => void) {
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params, result } = request(line);
     if (id === "approval") {
@@ -140,4 +134,4 @@ if (process.argv[3] === "auth") {
     if (method === "$/cancel_request") continue;
     console.log(JSON.stringify({ jsonrpc: "2.0", id, result: answer(method) }));
   }
-} else console.log("opencode v2.6.1");
+}

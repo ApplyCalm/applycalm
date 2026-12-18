@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 export function plantOpenCode(bin: string) {
   mkdirSync(bin, { recursive: true });
-  const replay = join(import.meta.dirname, "replay.ts");
+  const replay = join(import.meta.dirname, "command.ts");
   const program = join(bin, "opencode");
   writeFileSync(
     program,

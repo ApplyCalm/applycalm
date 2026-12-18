@@ -252,8 +252,8 @@ export interface ApplyCalmBridge {
   /** An application and its runs, for the Workspace's feed. */
   readonly getJob: (application: string) => Promise<JobView>;
   readonly getJobActivity: (application: string) => Promise<JobActivity>;
-  /** The person's Stop: the turn at work ends. */
-  readonly stopJob: (application: string) => Promise<void>;
+  /** A Stop from the workspace names the turn. A pending send can be cancelled before it starts. */
+  readonly stopJob: (application: string, turnId?: number) => Promise<void>;
   /** Runs the turn the application is due: its first turn again, or the one after it. */
   readonly tryJobAgain: (application: string, searchModel?: string | null) => Promise<void>;
   /** Keeps the provider the last turn asked about, as the person confirmed it, and runs again. */
