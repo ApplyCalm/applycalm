@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 281 on shared-tab-control. All 209 tests in 24 macOS suites and bun run check passed. Finish the council review and CI. Rebase merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+PR 298 on shared-tab-control. The council finished, bun run check passed and all 213 tests in 24 macOS suites passed. Finish CI, rebase merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -282,6 +282,7 @@ The stack holds 235 to 246.
 281. Check which job controls the shared tab when the person opens another job during a fill (Codex, Next 279).
 282. Check Take control if the database fails while the turn checks for a handoff (Codex, Next 279).
 283. Check whether the bar briefly shows a reading turn while a handoff finishes and the job cannot load (Claude, Next 279).
+284. Check recovery if the browser activity request itself fails while the app stays open. Job changes and reopening the workspace refresh it today (Gemini, PR 298).
 
 ## Questions
 
@@ -295,6 +296,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 PR 298. Taking control updates the toolbar before the harness exits. A held key or second click cannot press Hand back for another job. A paused job can resume when another turn gives up the tab.
 - 2026-12-18 Next 281. The toolbar keeps Take control when the person opens another job during a fill. A late press leaves a later fill alone. The message box still follows the selected job.
-- 2026-12-18 Verified PR 297 on main 6cafab25. All 109 tests in ten macOS suites passed. A late Stop left the next turn running and Reload kept the steps folded in English and Arabic.
-- 2026-12-18 Next 280. A late Stop leaves the next turn alone. Reload remembers a press on Activity until the turn ends. After two Ubuntu timeouts, the OpenCode test program skips the session catalogue for sign-in.

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { BrowserActivity } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";
 
-export type Control = { readonly take: () => void } | { readonly handBack: () => void };
+export type Control = Extract<BrowserActivity, object> | { readonly handBack: string };
 
 async function readActivity() {
   try {
@@ -30,11 +30,7 @@ export function useBrowserControl(handBack: string | undefined) {
   const reads = activity === "reading";
   const agent = activity === undefined ? null : filling || reads;
   let control: Control | undefined;
-  if (filling) {
-    const { application, turnId } = activity;
-    control = { take: () => void window.applycalm.takeControl(application, turnId) };
-  } else if ((activity === "idle" || reads) && handBack !== undefined) {
-    control = { handBack: () => void window.applycalm.handBack(handBack) };
-  }
+  if (filling) control = activity;
+  else if (activity !== undefined && handBack !== undefined) control = { handBack };
   return { agent, reads, busy: activity !== "idle", control };
 }

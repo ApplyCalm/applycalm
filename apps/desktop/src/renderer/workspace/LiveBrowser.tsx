@@ -202,10 +202,30 @@ function Placed({ more, tab, onTrouble }: PlacedProps) {
 /** The button that gives the tab to the person, or back to the agent. */
 function ControlButton({ control }: { readonly control: Control }) {
   const { t } = useTranslation();
-  const take = "take" in control;
+  // A held Space must not activate a replacement button when the turn changes.
+  if ("handBack" in control) {
+    const { handBack } = control;
+    return (
+      <Button
+        key={`back-${handBack}`}
+        className="h-8"
+        onClick={(event) => {
+          // A double click on Take control can land here on its second press.
+          if (event.detail < 2) void window.applycalm.handBack(handBack);
+        }}
+      >
+        {t("browser.handBack")}
+      </Button>
+    );
+  }
+  const { application, turnId } = control;
   return (
-    <Button className="h-8" onClick={take ? control.take : control.handBack}>
-      {take ? t("browser.takeControl") : t("browser.handBack")}
+    <Button
+      key={`take-${application}-${turnId}`}
+      className="h-8"
+      onClick={() => void window.applycalm.takeControl(application, turnId)}
+    >
+      {t("browser.takeControl")}
     </Button>
   );
 }
