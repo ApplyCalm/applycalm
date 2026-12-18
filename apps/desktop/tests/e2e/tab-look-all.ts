@@ -217,6 +217,44 @@ async function afterCrash(address: string) {
   }
 }
 
+async function detachedDuringStart(address: string) {
+  const file = Promise.withResolvers<void>();
+  let failure: string | undefined;
+  const tab = openTab(new BrowserWindow(HIDDEN), {
+    onState: (state) => {
+      failure = state.failed;
+    },
+    downloads: () => {
+      file.resolve();
+      return undefined;
+    },
+    personDrives: () => false,
+    forms: NO_LINE,
+  });
+  // A download leaves the initial document ready, so only the colour needs confirmation.
+  const told = setLook(tab.page, "light");
+  await tab.open(new URL("/cv.pdf", address));
+  await Promise.all([file.promise, told]);
+  const started: string[] = [];
+  tab.page.on("did-start-navigation", (details) => {
+    if (details.isMainFrame) started.push(details.url);
+  });
+  const opening = tab.open(new URL(address));
+  // Let startup send the command, then detach before the renderer can reply.
+  await Promise.resolve();
+  tab.page.debugger.detach();
+  await opening;
+  const beforeReload = { failure, started: [...started] };
+  if (started.length > 0) return { beforeReload };
+  const loaded = once(tab.page, "did-finish-load", { signal: AbortSignal.timeout(5000) });
+  await tab.reload();
+  await loaded;
+  const schemes: unknown = await tab.page.executeJavaScript(
+    'document.getElementById("told")?.textContent',
+  );
+  return { beforeReload, started, schemes, back: tab.page.navigationHistory.canGoBack() };
+}
+
 async function reloadFailed() {
   const tab = openTab(new BrowserWindow(HIDDEN), {
     onState: () => undefined,
@@ -233,7 +271,7 @@ async function reloadFailed() {
   await tab.open(new URL("http://127.0.0.1:9/"));
   await failed;
   const next = once(tab.page, "did-start-navigation", { signal: AbortSignal.timeout(5000) });
-  tab.reload();
+  await tab.reload();
   await next;
   return started.at(-1);
 }
@@ -294,8 +332,9 @@ export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
   const interrupted = await interruptedStart(new BrowserWindow(HIDDEN), page);
   const reloaded = await reloadFailed();
   const recovered = await afterCrash(page);
+  const detached = await detachedDuringStart(page);
   writeFileSync(
     result,
-    `${JSON.stringify({ first, interrupted, reloaded, recovered, unplaced, own, followed, ownAgain, over, closing })}\n`,
+    `${JSON.stringify({ first, interrupted, reloaded, recovered, detached, unplaced, own, followed, ownAgain, over, closing })}\n`,
   );
 }

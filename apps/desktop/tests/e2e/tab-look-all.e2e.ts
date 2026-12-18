@@ -19,6 +19,7 @@ const Marked = Schema.Struct({ ...Tabs.fields, marked: Schema.String });
 const readSeen = Schema.decodeUnknownSync(
   Schema.Struct({
     interrupted: Schema.Unknown,
+    detached: Schema.Unknown,
     recovered: Schema.Unknown,
     reloaded: Schema.String,
     first: Schema.Struct({
@@ -79,6 +80,15 @@ void test(
 
 void test("Reload tries the first site again when it failed to open", LIMIT, async () => {
   assert.equal((await seen()).reloaded, "http://127.0.0.1:9/");
+});
+
+void test("losing colour confirmation stops the first site until Reload", LIMIT, async () => {
+  assert.deepEqual((await seen()).detached, {
+    beforeReload: { failure: "ERR_FAILED", started: [] },
+    started: [forms.pageUrl("told-scheme")],
+    schemes: "Schemes told: light.",
+    back: false,
+  });
 });
 
 void test(

@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 163 on dark-tab-first-read. Repository checks and 177 tests in 17 packaged macOS suites passed. Finish pull request review and verify on main after the owner merges.
+PR 288 on dark-tab-first-read. Both CodeRabbit fixes passed 178 desktop tests. Finish review and verify on main after the owner merges.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -281,6 +281,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 PR 288. When the debugger detached before confirming Light, the site opened anyway. After the fix it waited for Reload, then opened in Light with no blank Back entry.
 - 2026-12-18 Next 163. The first site saw the chosen colour, even after a renderer crash. All 177 tests in 17 packaged macOS suites passed. The owner chose Electron’s download event for the PDF test and left the tool result to Next 53.
 - 2026-12-18 Verified PR 287 on main 15d99e1f. All 118 tests across 12 macOS suites passed, including both cache modes and the Arabic attachment case.
 - 2026-12-18 PR 287. Check shader data only after the dev app starts. With the build missing, setup reported the missing build and cleanup raised no second error. All 14 launcher and quit tests passed with the build restored.
