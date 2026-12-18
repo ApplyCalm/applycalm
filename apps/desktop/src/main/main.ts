@@ -54,7 +54,7 @@ import { dataHomeOf, findTool, pathOf, piInstallation, searchRoots } from "./pro
 import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
-import { testRun } from "./test-run.ts";
+import { activityCheck, testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { windowPlace } from "./window-keep.ts";
 import { SMALLEST } from "./window-place.ts";
@@ -279,7 +279,8 @@ function serveJobRuns(
 ): JobRuns {
   const folder = join(app.getPath("userData"), "workspace");
   const changed = changedIn(window);
-  const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
+  const checkActivity = APPLYCALM_TEST_BUILD ? activityCheck(userData) : undefined;
+  const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed, checkActivity });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
   const { agentOf, settings, tab, currentTab, held } = setup;

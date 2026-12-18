@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 300 on browser-activity-recovery. Both languages reported each outage once. Finish review and CI, merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+PR 300 on browser-activity-recovery. Verify takeover during a failed activity read, finish CI and merge by rebase. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -285,7 +285,7 @@ The stack holds 235 to 246.
 284. Check recovery if the browser activity request itself fails while the app stays open. Job changes and reopening the workspace refresh it today (Gemini, PR 298).
 285. Check taking control before the fill harness starts (Gemini, PR 299).
 286. Check a slow harness exit when the tool server fails to close (Gemini, PR 299).
-287. Check how the toolbar reports a failed Take control call (Gemini, PR 299).
+287. Check how the toolbar reports a failed Take control call or a prolonged activity outage (Gemini, PRs 299 and 300).
 
 ## Questions
 
@@ -299,6 +299,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-18 PR 300. The test pins and unpins the job during an outage and checks for one error per outage. All 29 tests in three macOS suites passed.
-- 2026-12-18 Next 284. The toolbar checks again after a failed activity read. Take control returns even if the job sends no further updates.
-- 2026-12-18 Verified PR 299 on main 613abf65. All 105 tests in 12 macOS suites passed. During a database failure, typing stopped the fill and kept the word in English and Arabic.
+- 2026-12-18 PR 300. Take control keeps the last known turn during a failed read. Job changes no longer postpone the next retry. Only test builds with their own data folder can trigger the failure.

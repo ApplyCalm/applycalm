@@ -2,9 +2,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 // Activity is held in memory, so a broken workspace cannot interrupt this read.
-export function checkActivityRead(folder: string): void {
-  if (existsSync(join(folder, "fail-browser-activity")))
-    throw new Error("Browser activity unavailable");
+export function activityCheck(userData: string | undefined) {
+  if (userData === undefined) return undefined;
+  const marker = join(userData, "workspace", "fail-browser-activity");
+  return () => {
+    if (existsSync(marker)) throw new Error("Browser activity unavailable");
+  };
 }
 
 /** How the end-to-end tests run the app: hidden, and in a folder of their own. */

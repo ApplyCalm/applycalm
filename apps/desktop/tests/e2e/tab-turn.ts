@@ -8,12 +8,14 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
-import { settleClosed } from "../../src/main/job-run.ts";
+import { jobRuns, settleClosed } from "../../src/main/job-run.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
 import {
   browserActivityOf,
   type Driven,
@@ -119,11 +121,27 @@ async function failedLookup(page: WebContents, folder: string) {
   }
 }
 
+function idleActivity(page: WebContents, folder: string) {
+  const jobs = jobRuns({
+    workspace: openWorkspace(folder),
+    folder,
+    runs: folder,
+    harness: () => fakeHarness([]),
+    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+    tab: () => page,
+    changed: () => assert.fail("An idle read changed a job"),
+    playbooks: [],
+    appLanguage: () => "en",
+  });
+  assert.equal(jobs.browserActivity(), "idle");
+}
+
 /** Runs the turns in a hidden tab so they never take focus. */
 export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await closedWhileStopping();
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
+  idleActivity(page, join(dirname(result), "idle"));
   await failedLookup(page, dirname(result));
   const changes: number[] = [];
   const runs = {

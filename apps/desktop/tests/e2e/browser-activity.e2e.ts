@@ -87,4 +87,35 @@ for (const language of ["en", "ar"] as const) {
   });
 }
 
+void test("Take control still reaches the last known fill during an outage", LIMIT, async () => {
+  const say = messagesOf("en");
+  const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+  const app = await appWith("known-fill", "en", turnsIn("en", form, [fill]));
+  const { page } = app;
+  try {
+    await toFill(page, say, form);
+    const bar = browserBar(page);
+    const take = bar.getByRole("button", { name: say("browser.takeControl") });
+    await shown(take);
+    const marker = join(app.userData, "workspace", "fail-browser-activity");
+    const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+    writeFileSync(marker, "", { flag: "wx" });
+    await pinDuringOutage(page, shownId(page));
+    assert.match((await failed).message, /Browser activity unavailable/);
+    await shown(bar.getByRole("status"), { state: "detached" });
+    assert.equal(await take.count(), 1);
+    assert.equal(
+      await bar.getByRole("button", { name: say("browser.saveJob") }).isDisabled(),
+      true,
+    );
+    await take.click();
+    await untilEnded(page, "ended: tookControl");
+    unlinkSync(marker);
+    await shown(bar.getByRole("button", { name: say("browser.handBack") }), { timeout: STEP_MS });
+    assert.equal(await take.count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front", background);
