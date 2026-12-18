@@ -4,14 +4,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { RunEvent } from "@applycalm/core/run-events";
-import type { BoundPatch } from "@applycalm/resume-engine/patches";
 import type { FontFile } from "@applycalm/resume-engine/print";
-import { Effect } from "effect";
 import type { i18n } from "i18next";
 import type { TailoredCv } from "../shared/job.ts";
-import { saveApproval, sourceOf, toApprove } from "./cv-approval.ts";
+import { saveApproval, toApprove, waitingCard } from "./cv-approval.ts";
 import { folderOf, parseSaved, SAVED } from "./cv-saved.ts";
-import { tailoredCard } from "./cv-tailored.ts";
 import { printCv } from "./print-cv.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -38,10 +35,6 @@ export async function approveCv(
 
 type Tailored = Extract<RunEvent, { kind: "tailor" | "tailorApproved" }>;
 
-/** The card of the CV `cv` that `patches` change, from the profile as it is now. */
-const waitingCard = (files: TailoredFiles, cv: number, patches: readonly BoundPatch[]) =>
-  Effect.map(sourceOf(cv, files.messages), (source) => tailoredCard(source, patches));
-
 /**
  * The card of application `id`'s last tailoring: as approved, from resume.json, or, while it
  * waits, from the profile as it is now. Nothing before a tailoring kept its changes.
@@ -55,7 +48,8 @@ export async function tailoredView(
     (event): event is Tailored => event.kind === "tailor" || event.kind === "tailorApproved",
   );
   if (last === undefined) return null;
-  if (last.kind === "tailor") return files.workspace(waitingCard(files, last.cv, last.patches));
+  if (last.kind === "tailor")
+    return files.workspace(waitingCard(last.cv, last.patches, files.messages));
   const at = await files.workspace(folderOf(files.folder, id));
   return parseSaved(await readFile(join(at, SAVED), "utf8")).card;
 }

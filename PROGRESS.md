@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish review and CI on queued-tailoring-snapshot (260). Verify on main after merge, then fix inconsistent CVs (262) and the fit card test (263).
+Finish checks and review on cv-excluded-entries (262). Verify on main after merge, then fix the fit card test (263).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -258,9 +258,9 @@ The stack holds 235 to 246.
 257. Done on main at 9bd08ac1. All 137 Activity and navigation tests passed. Checked the links and heading in English and Arabic.
 258. Check whether pressing an open search result step after leaving it for the composer moves its label before the click lands. Focusing links already takes 44 px from the feed (PR 275).
 259. Done on main a82d3744 (PR 282).
-260. On queued-tailoring-snapshot, the task, citations and proposed edits all use the CV as tailoring starts.
+260. Done on main 00428678 (PR 283).
 261. Done on main da7831f7 (PR 281).
-262. Refuse a CV that already lists an excluded entry in an inconsistent database at both tailoring and approval (Gemini, PRs 280 and 282).
+262. On cv-excluded-entries, tailoring and approval refuse a CV that still lists an excluded entry.
 263. After the CV fixes, wait for Settings to close before checking the model in the fit card tests. The owner approved this separate change on 2026-12-18.
 264. Check recovery after power loss between saving the CV files and committing approval. Also check that a card left open across a profile edit shows what the person approves (Claude, consistent-cv-approval).
 
@@ -276,10 +276,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Refuse a CV that lists an excluded entry. Withhold its card so other jobs still load. The owner approved splitting the core test. All 73 focused tests and probes passed. Four Chromium runs blocked approval and printed the corrected CV in English and Arabic.
+- 2026-12-18 Verified PR 283 on main 00428678. All 48 storage tests and probes and 56 macOS desktop tests passed. An exclusion saved while a picture loaded kept the entry out of the task in both languages.
 - 2026-12-18 Read the CV after the queued turn loads attachments. All 40 storage tests and 56 macOS desktop tests passed. Two profile saves kept excluded text out of English and Arabic tasks.
 - 2026-12-18 Verified PR 282 on main a82d3744. All 34 storage tests and probes and 31 desktop tests passed. I restored a broken folder link and retried approval in English and Arabic.
 - 2026-12-18 Refuse missing or broken application folder paths without a second error on rollback. English and Arabic retries saved readable files. All 28 storage tests and 31 macOS desktop tests passed.
 - 2026-12-18 Check the open file and folder before writing CV bytes. Restore earlier files on rollback. All 26 storage tests, six English and Arabic race cases and 31 macOS desktop tests passed.
-- 2026-12-18 Allow a pending CV approval to replace unfinished files. Check file identity before rollback and refuse linked folders. All 23 storage tests, six English and Arabic race cases and 31 desktop tests passed.
-- 2026-12-18 Reject a changed CV after printing and remove partial files on failure. All 20 storage tests, six English and Arabic race cases and 31 macOS desktop tests passed on the branch.
-- 2026-12-18 Verified PR 281 on main da7831f7. All 28 storage tests and probes and 22 macOS desktop tests passed, including tailoring, profile exclusions and form filling.
