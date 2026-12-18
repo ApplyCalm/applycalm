@@ -23,11 +23,19 @@ import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
 import { stepWords } from "./words.ts";
 import { useRunActions } from "./run-actions.ts";
 
-function SearchLinks({ links }: { readonly links: readonly string[] }) {
+function SearchLinks({
+  links,
+  expanded,
+}: {
+  readonly links: readonly string[];
+  readonly expanded: boolean;
+}) {
   const { t } = useTranslation();
   const open = useRunActions()?.openSearchLink;
   const [visits] = useState(latestMoves);
   const [failed, setFailed] = useState(false);
+  // Closing the step hides its links but must keep the result of the latest click.
+  if (!expanded) return null;
   async function visit(link: string) {
     // The last free tab can still be starting when the next result is refused.
     const latest = visits.begin();
@@ -183,7 +191,7 @@ function Step(props: StepProps) {
           />
         ) : null}
       </div>
-      {open && row.links ? <SearchLinks links={row.links} /> : null}
+      {row.links ? <SearchLinks links={row.links} expanded={open} /> : null}
     </li>
   );
 }

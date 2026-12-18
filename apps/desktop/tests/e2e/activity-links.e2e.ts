@@ -22,6 +22,16 @@ const form = forms.pageUrl("greenhouse");
 const search = { calls: [], finds: [[link, form]], says: link };
 const reads = { calls: firstTurnCalls(form) };
 
+async function reopenStep(row: Locator) {
+  const toggle = row.getByRole("button");
+  const lastResult = row.getByRole("link").last();
+  await toggle.press("Enter");
+  await shown(lastResult, { state: "hidden" });
+  assert.equal(await row.getByRole("alert").count(), 0);
+  await toggle.press("Enter");
+  await shown(lastResult);
+}
+
 async function checkTabPosition(tabs: Locator) {
   const page = tabs.page();
   const close = tabs.nth(1).getByRole("button").last();
@@ -109,10 +119,15 @@ for (const language of ["en", "ar"] as const) {
         const notice = row.getByRole("alert");
         await page.screenshot({ path: join(shots, `refusal-${language}.png`) });
         assert.deepEqual(await notice.allTextContents(), [say("feed.sourceFailed")]);
+        await reopenStep(row);
+        await page.screenshot({ path: join(shots, `reopened-${language}.png`) });
+        assert.deepEqual(await notice.allTextContents(), [say("feed.sourceFailed")]);
         await last.getByRole("button", { name: say("browser.closeTab") }).click();
         await shown(last, { state: "hidden" });
         await results.last().press("Enter");
         await shown(last.getByText("Job Application for Support Engineer at Orchard Lane"));
+        assert.equal(await notice.count(), 0);
+        await reopenStep(row);
         assert.equal(await notice.count(), 0);
         await checkTabPosition(tabs);
         await checkTabFocus(tabs.nth(1));
