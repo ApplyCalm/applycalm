@@ -12,7 +12,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { inspect } from "node:util";
+import { Effect } from "effect";
 import { errorLog } from "../../src/main/error-log.ts";
+import { turnEnds } from "../../src/main/turn-ends.ts";
+import { failingServer } from "../failing-server.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-errors-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -20,6 +23,24 @@ let made = 0;
 const freshFile = (): string => join(folder, `data-${(made += 1)}`, "logs", "errors.log");
 const AT = new Date("2026-12-04T11:14:03.120Z");
 const LATER = new Date("2026-12-04T11:18:41.007Z");
+
+void test("a late Take control report cannot reopen a dismissed shutdown failure", async () => {
+  const ends = turnEnds();
+  const fiber = Effect.runFork(Effect.never);
+  ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
+  const [stop] = await Promise.allSettled([ends.stop(fiber)]);
+  assert.equal(stop.status, "rejected");
+  const log = errorLog(freshFile());
+  const notice = log.write(stop.reason, "unhandledRejection", AT);
+  log.dismiss();
+  assert.equal(log.write(stop.reason, "takeControl", LATER), notice);
+  assert.equal(log.seen(), undefined);
+  const lookup = new Error("Lookup failed");
+  log.write(new AggregateError([lookup, stop.reason]), "takeControl", LATER);
+  assert.equal(log.seen()?.count, 1);
+  assert.match(readFileSync(log.file, "utf8"), /Lookup failed/);
+  assert.equal(readFileSync(log.file, "utf8").match(/Failed to close tools/g)?.length, 1);
+});
 
 void test("an error is written with its time, its kind and its stack, in a folder made for it", () => {
   const file = freshFile();

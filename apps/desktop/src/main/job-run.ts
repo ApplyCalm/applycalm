@@ -1,17 +1,15 @@
 // The run a job link or a company and role starts, in the main process (ARCHITECTURE §5, steps 1
 // to 5): the application and its runs in the workspace, and each turn on the person's Codex, which
 // the person can stop. job-tools.ts holds what a turn works with.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
-import { dropForms } from "@applycalm/browser-engine/held";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, skipFit } from "@applycalm/core/fit";
-import { stopChildRuns } from "@applycalm/core/helpers";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent, answerSite, employerRoute, endRun, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
@@ -24,6 +22,7 @@ import { Effect, Fiber } from "effect";
 import type { FillTurnSchema } from "../shared/job.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
+import { cleanup, lastSteps, leaveWork, settleClosed, stopTurn } from "./job-cleanup.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startJob, startSent } from "./job-start.ts";
@@ -47,7 +46,7 @@ import {
   watchHandBack,
   stopStarting,
 } from "./job-tools.ts";
-import { type StoppedBy, stoppedFor, turnEnd } from "./job-turn-end.ts";
+import { type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import {
   agentUsed,
@@ -60,6 +59,7 @@ import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
 export interface JobRunOptions {
+  readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;
   readonly workspace: Workspace;
   /** The workspace's folder, which holds each application's folder. */
@@ -274,13 +274,15 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
   } catch (error) {
     turnOver.abort();
     stopDriving(runs, scope.application, made.owner);
-    await made.tools?.stop();
-    await made.helpers?.stop();
-    await workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
-    await workspace(stopChildRuns(run)).catch(() => undefined);
-    if (made.cwd !== undefined) await rm(made.cwd, { recursive: true, force: true });
-    changed(scope.application);
-    throw error;
+    return cleanup(
+      [
+        () => made.tools?.stop(),
+        () => made.helpers?.stop(),
+        () => workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" })),
+        ...lastSteps(options, scope.application, run, made.cwd),
+      ],
+      error,
+    );
   }
 }
 
@@ -290,23 +292,20 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
  */
 async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolean> {
   const { run, cwd, fiber, helpers } = begun;
-  const { workspace, changed } = runs.options;
-  try {
+  const { workspace } = runs.options;
+  let ended: TurnEnd | undefined;
+  const readEnd = async () => {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
     // A cancelled start has no working fiber. Keep its place until endRun saves the reason.
     if (runs.working.get(scope.application) === fiber)
       stopDriving(runs, scope.application, begun.owner);
     // A search that ended well ends its run by the page it named, or by why it named none.
-    const ended = await ending(
-      async () => {
-        const end = turnEnd(exit, runs.stoppedBy.get(fiber));
-        return "search" in scope
-          ? searchEnd(scope, run, end, begun.agent.openCode !== undefined)
-          : end;
-      },
-      () => workspace(endRun(run, "failed")),
-    );
+    const end = turnEnd(exit, runs.stoppedBy.get(fiber));
+    ended =
+      "search" in scope
+        ? await searchEnd(scope, run, end, begun.agent.openCode !== undefined)
+        : end;
     if (ended.state === "failed" && ended.provider !== undefined) {
       runs.asked.set(scope.application, {
         provider: ended.provider,
@@ -314,67 +313,21 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
         file: begun.agent.providerFile,
       });
     }
-    await workspace(endRun(run, ended.state, ended.note));
-    return ended.state === "ended" && ended.note === undefined;
-  } finally {
+  };
+  const release = () => {
     stopDriving(runs, scope.application, begun.owner);
     // A newer turn of the application may have started since, and it stays at work.
     if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
-    try {
-      await runs.ends.close(fiber);
-    } finally {
-      await helpers?.stop();
-      await workspace(stopChildRuns(run)).catch(() => undefined);
-      await rm(cwd, { recursive: true, force: true });
-      changed(scope.application);
-    }
-  }
-}
-
-type Stopping = Pick<Runs, "working" | "stoppedBy" | "ends">;
-
-/** Ends the turn of `application` at work, kept as stopped `by` the person or the posting watch. */
-async function stopTurn(runs: Stopping, application: number, by: StoppedBy): Promise<void> {
-  const fiber = runs.working.get(application);
-  if (fiber === undefined) return;
-  runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), by));
-  await runs.ends.stop(fiber);
-}
-
-/** Ends the turn of `application`, whose posting closed, as `JobRuns.settle` says. */
-export async function settleClosed(
-  runs: Stopping,
-  starting: OneAtATime,
-  application: number,
-): Promise<void> {
-  // Another start may itself be waiting for the current turn to save its stop reason.
-  const current = runs.working.get(application);
-  await Promise.all([stopTurn(runs, application, "postingClosed"), starting.idle()]);
-  if (runs.working.get(application) !== current) await stopTurn(runs, application, "postingClosed");
-  dropForms(tabOwners.tabsOfOwner(application));
-  tabOwners.forgetOwner(application);
-}
-
-/** The person's move of `application` out of work, as `JobRuns.leaveWork` says. */
-async function leaveWork(
-  runs: Runs,
-  application: number,
-  move: () => Promise<void>,
-  latest: () => boolean,
-): Promise<boolean> {
-  if (!latest()) return false;
-  cancelWaiting(runs, application);
-  await stopTurn(runs, application, "byPerson");
-  if (!latest()) return false;
-  // Out of work, as after a closed posting, no form held is the person's to send (§4.4). A move
-  // from one status out of work to another, or one that fails, drops none.
-  const leaving = AT_WORK.includes(await runs.options.workspace(statusOf(application)));
-  await move();
-  if (leaving) {
-    dropForms(tabOwners.tabsOfOwner(application));
-    tabOwners.forgetOwner(application);
-  }
-  return true;
+  };
+  await cleanup([
+    readEnd,
+    () => workspace(endRun(run, ended?.state ?? "failed", ended?.note)),
+    release,
+    () => runs.ends.close(fiber),
+    () => helpers?.stop(),
+    ...lastSteps(runs.options, scope.application, run, cwd),
+  ]);
+  return ended?.state === "ended" && ended.note === undefined;
 }
 
 /**
@@ -528,14 +481,4 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     givePersonTab: (application) => givePersonTab(runs, application),
     quit: () => quitRuns(runs, starting),
   };
-}
-
-/** `read`'s answer, or, when it throws, `fail` run before the error rises. */
-async function ending<A>(read: () => Promise<A>, fail: () => Promise<void>): Promise<A> {
-  try {
-    return await read();
-  } catch (error) {
-    await fail();
-    throw error;
-  }
 }

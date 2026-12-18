@@ -4,6 +4,22 @@ import { Effect, Fiber } from "effect";
 
 export type TurnFiber = Fiber.Fiber<string, unknown>;
 
+// Quit and the detached turn can report the very same rejection. Other failures may recur.
+const stopFailures = new WeakSet<object>();
+export const isStopFailure = (error: unknown): error is object =>
+  typeof error === "object" && error !== null && stopFailures.has(error);
+
+// Only inspect aggregates we made. Any value, including one with throwing getters, can reach the log.
+const combined = new WeakMap<object, readonly unknown[]>();
+export const combinedFailures = (error: object) => combined.get(error);
+
+export function turnFailure(failures: readonly unknown[]): unknown {
+  if (failures.length === 1) return failures[0];
+  const error = new AggregateError(failures, "Multiple failures while ending a job");
+  if (failures.some(isStopFailure)) combined.set(error, failures);
+  return error;
+}
+
 /**
  * What a turn's tools work with: the signal that ends the turn for them, and their server. A
  * search turn has no server.
@@ -20,6 +36,8 @@ export interface TurnEnds {
   readonly requestStop: (fiber: TurnFiber) => void;
   /** Stops the turn `fiber` runs, and answers once the fiber has ended. */
   readonly stop: (fiber: TurnFiber) => Promise<void>;
+  /** Wait for shutdown before moving the job. The turn reports any tool error through close. */
+  readonly stopForMove: (fiber: TurnFiber) => Promise<void>;
   /** Closes the tools when the turn ends, or awaits the stop already under way. */
   readonly close: (fiber: TurnFiber) => Promise<void>;
 }
@@ -44,7 +62,10 @@ export function turnEnds(): TurnEnds {
     if (stopping.has(fiber)) return;
     stopping.set(
       fiber,
-      interrupt(fiber).catch((error: unknown) => ({ error })),
+      interrupt(fiber).catch((error: unknown) => {
+        if (typeof error === "object" && error !== null) stopFailures.add(error);
+        return { error };
+      }),
     );
   };
   const close = async (fiber: TurnFiber) => {
@@ -59,6 +80,10 @@ export function turnEnds(): TurnEnds {
     },
     requestStop,
     close,
+    stopForMove: async (fiber) => {
+      requestStop(fiber);
+      await stopping.get(fiber);
+    },
     stop: (fiber) => {
       requestStop(fiber);
       return close(fiber);

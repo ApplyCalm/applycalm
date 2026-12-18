@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 289 on wait-for-quit-cleanup. Local checks and 101 macOS Electron tests passed. Finish review and verify on main. The owner delegated merges and allowed backup reviewers on 2026-12-18.
+Next 290 on cleanup-after-tool-failure. All 210 macOS Electron tests passed. Finish PR checks and verify on main. The owner delegated merges and backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -287,10 +287,11 @@ The stack holds 235 to 246.
 286. Done on main 642b5a83 (PR 302).
 287. Done on main 36431b66 (PR 303).
 288. Done on main 5eda673f (PR 304).
-289. Check that Quit waits for a run to save after Stop fails (council, Next 286).
-290. Check cleanup and error reporting when a tool close fails during startup, a harness or SQLite failure, posting closure or a status move (council, Next 286 and 289).
+289. Done on main f1a655d3 (PR 305).
+290. Check failed tool shutdown at startup, during a harness or SQLite failure, posting closure, status moves and Quit (council, Next 286 and 289).
 291. Check errors from job buttons, navigation and tab clicks, plus stale or missing Take control after a switch during an outage (council, Next 287).
 292. Done on main 5eda673f (PR 304).
+293. Check new jobs, posting sweeps and CV patches after failed shutdown, later choices during Archive and a throwing change callback (Next 290).
 
 ## Questions
 
@@ -304,5 +305,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 289. Quit waits for a turn to save its end and remove its folder even when the tool server fails to close.
-- 2026-12-19 Verified PR 304 on main 5eda673f. All 230 tests in 27 macOS Electron suites passed.
+- 2026-12-19 Next 290. A tool shutdown failure no longer skips cleanup or blocks Archive. The log keeps concurrent errors and counts a shared stop failure once.
