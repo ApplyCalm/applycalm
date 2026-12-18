@@ -3,6 +3,7 @@ import { existsSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { after, before, test } from "node:test";
 import {
+  assertNoShaderData,
   freshFolder,
   LIMIT,
   type RunningApp,
@@ -43,6 +44,7 @@ after(async () => {
   // A close that fails on a logged error still lets the server go, or the file would run on.
   try {
     await app?.close();
+    assertNoShaderData(`${userData} Dev`);
   } finally {
     const serving = server;
     if (serving !== undefined) await new Promise((resolve) => serving.close(resolve));

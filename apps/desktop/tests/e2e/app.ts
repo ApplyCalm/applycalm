@@ -2,8 +2,16 @@
 // port, as T3 Code's scripts/smoke-desktop-app.ts does (spikes/electron-e2e).
 import assert from "node:assert/strict";
 import { type ChildProcess, execFile, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { env } from "node:process";
 import { after, afterEach, before } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -19,6 +27,9 @@ import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from
 export { drawnWhole, openScreen, shown, shownAt, shownWhen };
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const DEBUG_PORT = "--remote-debugging-port=0";
+// Each fresh profile discards its shaders. Writing them can delay exit under load.
+const FRESH_PROFILE_ARGS = [DEBUG_PORT, "--disable-gpu-shader-disk-cache"];
 export const BUNDLE_ID = "com.applycalm.desktop.test";
 export const STEP_MS = 30_000;
 // Bun's node:test gives each test and hook 5 s unless told otherwise.
@@ -372,6 +383,26 @@ export function assertNoErrorsLogged(userData: string): void {
     );
 }
 
+export function assertNoShaderData(userData: string): void {
+  // Chromium creates empty databases. Count any bytes in a shader cache, including its index.
+  const caches = new Set([
+    "GraphiteDawnCache",
+    "GPUCache",
+    "DawnGraphiteCache",
+    "DawnWebGPUCache",
+    "GrShaderCache",
+    "ShaderCache",
+    "GPUPersistentCache",
+  ]);
+  const files = readdirSync(userData, { recursive: true, encoding: "utf8" });
+  const shaders = files.filter((path) => {
+    if (!path.split(sep).some((name) => caches.has(name))) return false;
+    const file = lstatSync(join(userData, path));
+    return file.isFile() && file.size > 0;
+  });
+  assert.deepEqual(shaders, []);
+}
+
 /** Starts one more copy of the app on `userData`, and gives its exit code once it quits. */
 export const runSecondCopy = (userData: string): Promise<number | null> => exitCodeOf(userData);
 
@@ -383,11 +414,13 @@ export async function startApp(
   userData: string,
   settings?: Settings,
   cues: Cues = {},
+  shaderCache: "default" | "off" = "off",
 ): Promise<RunningApp> {
   if (settings !== undefined) {
     writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
   }
-  const child = spawn(appExecutable(), ["--remote-debugging-port=0"], {
+  const args = shaderCache === "default" ? [DEBUG_PORT] : FRESH_PROFILE_ARGS;
+  const child = spawn(appExecutable(), args, {
     stdio: ["ignore", "ignore", "pipe"],
     env: backgroundEnv(userData, cues),
   });
@@ -426,7 +459,7 @@ export async function startDevApp(
   if (!existsSync(main))
     throw new Error("No dev build. Run bun apps/desktop/scripts/build.ts --test");
   reviewPagesAt(new URL("/", devUrl).href);
-  const child = spawn(process.execPath, [main, "--remote-debugging-port=0"], {
+  const child = spawn(process.execPath, [main, ...FRESH_PROFILE_ARGS], {
     stdio: ["ignore", "ignore", "pipe"],
     env: { ...backgroundEnv(userData, cues), APPLYCALM_DEV_URL: devUrl },
   });

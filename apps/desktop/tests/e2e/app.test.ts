@@ -3,7 +3,19 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { assertNoErrorsLogged, bundleIdIn, pageLoading } from "./app.ts";
+import { assertNoErrorsLogged, assertNoShaderData, bundleIdIn, pageLoading } from "./app.ts";
+
+void test("empty shader files are allowed but a populated Ganesh cache fails the check", () => {
+  const root = mkdtempSync(join(tmpdir(), "applycalm-shaders-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const cache = join(root, "GrShaderCache");
+  mkdirSync(cache);
+  const file = join(cache, "data_1");
+  writeFileSync(file, "");
+  assertNoShaderData(root);
+  writeFileSync(file, "shader");
+  assert.throws(() => assertNoShaderData(root), /data_1/);
+});
 
 const shown = (line: string) =>
   `[ NULL ]  ASN:0x0-0x15778763: (in front) \n    ${line}\n    bundle path=[ NULL ] \n`;
