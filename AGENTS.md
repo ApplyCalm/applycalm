@@ -51,6 +51,13 @@ Work on a branch and open a pull request. The branch rules on `main` refuse a di
 
 The commit hooks run `bun run check` and the commit rules. Never skip a hook with `--no-verify`. CI runs the same checks on every pull request, so a skipped hook only moves the failure.
 
+## Clean up after every task
+
+- Use the shared checkout for read-only reviews, including the council. Record any temporary worktrees, builds, scripts and test data you or your delegates create. The parent agent owns cleanup, even when a task fails or a delegate stops early.
+- Clean up as soon as the last user of each temporary resource finishes. Before handoff, check again. Stop only processes you started. Keep review evidence and anything needed to resume unfinished work.
+- Before removing a worktree, verify its path and ownership, check for active threads and processes, and inspect staged, unstaged, untracked and ignored files. Preserve any unique commits. Leave active, locked, dirty or uncertain checkouts alone. Never delete the owner's work.
+- Use `git worktree remove <path>` for a finished, clean temporary checkout. Never force removal or delete the directory by hand. Verify with `git worktree list` and check disk usage. Report what you removed and what remains, with the reason for each exception.
+
 ## Rules
 
 Each rule ends with the check that enforces it, or with "by eye". Before each commit, read your diff against every by-eye rule.
