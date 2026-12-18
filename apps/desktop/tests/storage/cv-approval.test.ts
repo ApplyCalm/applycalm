@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, readdir, rmdir } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rmdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
@@ -8,11 +8,13 @@ import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { addEntry } from "@applycalm/core/profile";
 import { endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { keepTailoring, waitingTailoring } from "@applycalm/core/tailor";
+import { textOf } from "@applycalm/resume-engine/extract";
 import { Effect } from "effect";
 import { Statement } from "effect/sql";
 import { createInstance } from "i18next";
+import ar from "../../locales/ar/app.json" with { type: "json" };
 import en from "../../locales/en/app.json" with { type: "json" };
-import { saveApproval, sourceOf, toApprove } from "../../src/main/cv-approval.ts";
+import { approvalFiles, saveApproval, sourceOf, toApprove } from "../../src/main/cv-approval.ts";
 import { folderOf } from "../../src/main/cv-saved.ts";
 import { tailoredCard } from "../../src/main/cv-tailored.ts";
 import { saveEntry } from "../../src/main/profile-store.ts";
@@ -24,7 +26,7 @@ const before = "Drew train routes";
 const hidden = "Confidential railway survey";
 const sample = new URL("../../../../packages/resume-engine/tests/fixtures/cv.pdf", import.meta.url);
 
-async function profile(workspace: Workspace) {
+async function profile(workspace: Workspace, language: "en" | "ar") {
   const common = { org: "Sample Geo", startDate: null, endDate: null, skills: [], useInCvs: true };
   const role = await workspace(
     addEntry({
@@ -47,7 +49,7 @@ async function profile(workspace: Workspace) {
   const cv = await workspace(
     addCv({
       name: "Maps",
-      language: "en",
+      language,
       title: "Cartographer",
       summary: "",
       entryIds: [role, project],
@@ -69,12 +71,16 @@ async function profile(workspace: Workspace) {
   return { cv, role, exclude };
 }
 
-async function waiting() {
+async function waiting(language: "en" | "ar" = "en") {
   const folder = testFolder("cv-approval");
   const workspace = openWorkspace(folder);
-  const { cv, role, exclude } = await profile(workspace);
+  const { cv, role, exclude } = await profile(workspace, language);
   const messages = createInstance();
-  await messages.init({ resources: { en: { app: en } }, lng: "en", defaultNS: "app" });
+  await messages.init({
+    resources: { en: { app: en }, ar: { app: ar } },
+    lng: language,
+    defaultNS: "app",
+  });
   const application = await workspace(
     addApplication({
       sourceUrl: "https://jobs.example.com/maps",
@@ -162,4 +168,45 @@ void test("a failed record write removes the unapproved PDF and leaves the CV re
   await workspace(saveApproval(folder, messages, approval, pdf));
   assert.equal(await workspace(waitingTailoring(application)), undefined);
   assert.deepEqual(await readFile(join(at, "resume.pdf")), pdf);
+});
+
+void test("Approve CV replaces files left by an interrupted Arabic approval", async () => {
+  const { folder, workspace, application, messages } = await waiting("ar");
+  const at = await workspace(folderOf(folder, application));
+  for (const name of ["resume.pdf", "resume.docx", "resume.json"]) {
+    await writeFile(join(at, name), "unfinished");
+  }
+  const approval = await workspace(toApprove(application, [], messages));
+  const pdf = await readFile(sample);
+  await workspace(saveApproval(folder, messages, approval, pdf));
+  assert.equal(await workspace(waitingTailoring(application)), undefined);
+  assert.deepEqual(await readFile(join(at, "resume.pdf")), pdf);
+  assert.ok((await readFile(join(at, "resume.json"), "utf8")).includes(shared));
+  const bytes = new Uint8Array(await readFile(join(at, "resume.docx")));
+  const text = await textOf({ kind: "docx", bytes });
+  assert.ok(text.includes(shared) && text.includes(ar.cvSheet.experience));
+});
+
+void test("rollback leaves a replacement file alone", async () => {
+  const { folder, workspace, application } = await waiting();
+  const { write, undo } = approvalFiles(folder);
+  const pdf = join(await workspace(folderOf(folder, application)), "resume.pdf");
+  write(pdf, await readFile(sample));
+  await rename(pdf, join(folder, "moved.pdf"));
+  await writeFile(pdf, "replacement");
+  undo();
+  assert.equal(await readFile(pdf, "utf8"), "replacement");
+});
+
+void test("approval refuses a link in place of the application folder", async () => {
+  const { folder, workspace, application, messages } = await waiting();
+  const approval = await workspace(toApprove(application, [], messages));
+  const at = await workspace(folderOf(folder, application));
+  const elsewhere = testFolder("other");
+  await rename(at, join(folder, "original"));
+  await symlink(elsewhere, at, "junction");
+  const pdf = await readFile(sample);
+  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)));
+  assert.deepEqual(await readdir(elsewhere), []);
+  assert.ok(await workspace(waitingTailoring(application)));
 });

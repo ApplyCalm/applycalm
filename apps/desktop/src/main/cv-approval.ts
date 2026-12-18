@@ -1,7 +1,18 @@
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import {
+  type BigIntStats,
+  closeSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { listCvs } from "@applycalm/core/cvs";
-import { removeFilesSync, writePrivateFileSync } from "@applycalm/core/private-file";
+import { PRIVATE_FILE_MODE, removeFilesSync } from "@applycalm/core/private-file";
 import { listEntries, loadProfile } from "@applycalm/core/profile";
 import { approveTailoring, NoTailoringWaiting, waitingTailoring } from "@applycalm/core/tailor";
 import { cvDocx } from "@applycalm/resume-engine/docx";
@@ -50,6 +61,49 @@ export const toApprove = (application: number, kept: readonly number[], messages
     return { application, kept, entryIds: source.cv.entryIds, printed, card };
   });
 
+function sameFile(file: string, opened: BigIntStats) {
+  const now = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  return now?.isFile() && now.dev === opened.dev && now.ino === opened.ino;
+}
+
+export function approvalFiles(folder: string) {
+  const root = realpathSync(folder);
+  const written = new Map<string, BigIntStats>();
+  const inside = (file: string) => {
+    const dir = dirname(resolve(file));
+    return (
+      dirname(dir) === resolve(folder, "applications") &&
+      realpathSync(dir) === join(root, "applications", basename(dir))
+    );
+  };
+  const write = (file: string, bytes: Uint8Array) => {
+    if (!inside(file))
+      throw new Error("The application folder is a link or outside the workspace.");
+    const old = lstatSync(file, { throwIfNoEntry: false });
+    if (old && !old.isFile()) throw new Error("The CV file is a link or special file.");
+    // A crash can leave a regular file without an approval. Replace it without opening it.
+    const temp = `${file}.${randomUUID()}.tmp`;
+    const fd = openSync(temp, "wx", PRIVATE_FILE_MODE);
+    try {
+      const opened = fstatSync(fd, { bigint: true });
+      written.set(temp, opened);
+      writeFileSync(fd, bytes);
+      if (!inside(file) || !sameFile(temp, opened)) throw new Error("The CV file moved.");
+      renameSync(temp, file);
+      written.delete(temp);
+      written.set(file, opened);
+    } finally {
+      closeSync(fd);
+    }
+  };
+  const undo = () => {
+    const ours = [...written].filter(([file, opened]) => inside(file) && sameFile(file, opened));
+    removeFilesSync(ours.map(([file]) => file));
+    written.clear();
+  };
+  return { write, undo };
+}
+
 export const saveApproval = (folder: string, messages: i18n, approval: Approval, pdf: Uint8Array) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -57,10 +111,9 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
     const docx = printed.language === "ar" ? cvDocx(printed) : undefined;
     const record = Buffer.from(`${JSON.stringify({ printed, card }, null, 2)}\n`);
     // Rollback may only remove files this approval created, even if a write failed partway.
-    const written: string[] = [];
-    const write = (file: string, bytes: Uint8Array) =>
-      writePrivateFileSync(file, bytes, "wx", () => written.push(file));
-    const undo = Effect.sync(() => removeFilesSync(written.splice(0)));
+    const files = approvalFiles(folder);
+    const { write } = files;
+    const undo = Effect.sync(files.undo);
     const saving = Effect.gen(function* () {
       // A profile save can finish while Chromium prints. Reject the old copy before writing it.
       const current = yield* toApprove(application, kept, messages);

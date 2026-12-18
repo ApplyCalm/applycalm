@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish checks and review for Next 259 on consistent-cv-approval. After the owner's merge, verify approval on main. Next come queued tailoring (260), inconsistent CVs (262) and the fit card test (263).
+Finish review and CI for Next 259 on consistent-cv-approval. Verify approval on main after the owner's merge. Then fix queued tailoring (260), inconsistent CVs (262) and the fit card test (263).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -257,11 +257,12 @@ The stack holds 235 to 246.
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
 257. Done on main at 9bd08ac1. All 137 Activity and navigation tests passed. Checked the links and heading in English and Arabic.
 258. Check whether pressing an open search result step after leaving it for the composer moves its label before the click lands. Focusing links already takes 44 px from the feed (PR 275).
-259. On consistent-cv-approval, read one CV snapshot and refuse an outdated print. If a crash leaves a file, the next save refuses to overwrite it.
+259. On consistent-cv-approval, read one CV snapshot and refuse an outdated print. A retry can replace an unfinished save.
 260. Refresh the task and citations when tailoring starts. Both miss exclusions saved while queued (all three reviewers, PR 280 and main 589784a6).
 261. Done on main da7831f7 (PR 281).
 262. Refuse a CV that already lists an excluded entry in an inconsistent database (Gemini, PR 280).
 263. After the CV fixes, wait for Settings to close before checking the model in the fit card tests. The owner approved this separate change on 2026-12-18.
+264. Check recovery after power loss between saving the CV files and committing approval. Also check that a card left open across a profile edit shows what the person approves (Claude, consistent-cv-approval).
 
 ## Questions
 
@@ -275,10 +276,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Allow a pending CV approval to replace unfinished files. Check file identity before rollback and refuse linked folders. All 23 storage tests, six English and Arabic race cases and 31 desktop tests passed.
 - 2026-12-18 Reject a changed CV after printing and remove partial files on failure. All 20 storage tests, six English and Arabic race cases and 31 macOS desktop tests passed on the branch.
 - 2026-12-18 Verified PR 281 on main da7831f7. All 28 storage tests and probes and 22 macOS desktop tests passed, including tailoring, profile exclusions and form filling.
-- 2026-12-18 Use a plain BEGIN for tailoring. Before the fix a writer stalled tailoring for five seconds and both concurrent edits failed. All 24 storage tests and probes passed afterwards. Of 36 macOS desktop tests, 35 passed. The Arabic fit card test hit Next 263.
-- 2026-12-18 Verified PR 280 on main 56455c16. All 23 storage tests and probes passed. Of 27 macOS desktop tests, 25 passed. Both languages matched the model twice as Settings closed before tailoring in the fit card suite.
-- 2026-12-18 Reproduced two earlier exclusion bugs during review of PR 280. Approval can print new text. A queued turn can send old text.
-- 2026-12-18 Read the chosen CV and its profile entries in one transaction for tailoring. Both regression tests caught the excluded edit before the fix and passed afterwards.
-- 2026-12-18 Verified PR 279 on main 589784a6. All 48 desktop tests in five suites passed. Pi 1.10.0 passed the offline CV, job, cancellation, cleanup, missing server and model checks with the bundled prompt.
