@@ -2,7 +2,7 @@
 
 ## Now
 
-On reviewed-cv-approval (264), finish checks after the council fixes. Verify the refreshed CV on main after merge.
+PR 286. Check Reload CV after a failed refresh, then verify approval on main after merge.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -280,10 +280,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Reproduced the failed refresh from PR 286 in English and Arabic. Reload CV now reads the revised card without approving it. All 75 macOS desktop tests passed.
 - 2026-12-18 Refuse approval after an unseen CV edit. All 67 desktop tests passed. English and Arabic showed one review notice. The next approval saved the revised text. I checked an email edit in English too.
 - 2026-12-18 Verified PR 285 on main 3e0ac01e. All 55 macOS desktop tests passed. The fit card kept the chosen CV in English and Arabic after the provider changed.
 - 2026-12-18 Wait for Settings to close before checking the exact model name. All 55 macOS desktop tests passed. The fit card kept the chosen CV in English and Arabic.
 - 2026-12-18 Verified PR 284 on main 0b4e9b82. All 58 storage tests and 39 macOS desktop tests passed. In English and Arabic, I corrected the CV and approved it after one or two excluded projects blocked it.
 - 2026-12-18 Fixed recovery when one CV still listed two excluded entries. All 58 storage and 39 desktop tests passed. One confirmation removed both projects in English and Arabic. I checked the dialog in both themes at both window sizes.
-- 2026-12-18 Explain how to correct a CV before retrying or approving. All 56 focused tests and 39 macOS desktop tests passed. I corrected the profile and approved the CV from both notices in English and Arabic.
-- 2026-12-18 Refuse a CV that lists an excluded entry. Withhold its card so other jobs still load. The owner approved splitting the core test. All 73 focused tests and probes passed. Four Chromium runs blocked approval and printed the corrected CV in English and Arabic.
