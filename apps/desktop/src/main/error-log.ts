@@ -71,7 +71,8 @@ const LONGEST_CHARS = Math.floor(LIMIT_BYTES / 3) - 100;
  */
 export function described(error: unknown): string {
   try {
-    const text = inspect(error);
+    // The aggregate and its errors array add two levels above each failure's own cause.
+    const text = error instanceof AggregateError ? inspect(error, { depth: 4 }) : inspect(error);
     return Buffer.byteLength(text) > LIMIT_BYTES - 100 ? text.slice(0, LONGEST_CHARS) : text;
   } catch {
     return `A thrown ${typeof error} whose description threw in turn`;
