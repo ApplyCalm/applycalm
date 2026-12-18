@@ -271,6 +271,8 @@ export type RunEnd =
   | "codexError"
   | "byPerson"
   | "noCv"
+  | "excludedCv"
+  | "excludedCvCard"
   | "tookControl"
   | "otherApplication"
   | "notPublic"

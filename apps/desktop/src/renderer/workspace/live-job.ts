@@ -148,11 +148,13 @@ interface Feeding {
 }
 
 /** What one event adds to the feed, besides the run's line. An answer changes its card instead. */
-function noteOf(event: FeedEvent, { view, language, ranPi }: Feeding): FeedItem[] {
+function noteOf(event: FeedEvent, { view, language, ranPi, last }: Feeding): FeedItem[] {
   const at = date(event.at);
   if (event.kind === "fit") return [fitCard(event, view)];
   if (event.kind === "tailor")
-    return view.tailored === null ? [] : [cvCard(at, view.tailored, language)];
+    return view.tailored === null
+      ? [{ kind: "ended", at, reason: "excludedCvCard" }]
+      : [cvCard(at, view.tailored, language)];
   if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv" }];
   if (event.kind === "agent")
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
@@ -161,6 +163,7 @@ function noteOf(event: FeedEvent, { view, language, ranPi }: Feeding): FeedItem[
   // A turn the posting watch stopped says nothing of its own: the feed ends with the closing.
   if (event.kind === "ended") {
     if (event.reason === "postingClosed") return [];
+    if (event.reason === "excludedCv" && event !== last) return [];
     if (ranPi && event.reason === "stopped") return [{ kind: "ended", at, reason: "piStopped" }];
     const said = event.said === undefined ? {} : { said: event.said };
     return [{ kind: "ended", at, reason: event.reason, ...said }];
@@ -399,10 +402,11 @@ function fitWaits(view: JobView): boolean {
 
 /** Whether the tailored CV waits on the person's approval. */
 const cvWaits = (view: JobView): boolean =>
+  view.tailored !== null &&
   view.runs
     .flatMap((run) => run.events)
     .findLast((event) => event.kind === "tailor" || event.kind === "tailorApproved")?.kind ===
-  "tailor";
+    "tailor";
 
 /** The site the latest card asked about, and whether the person confirmed it, if they did. */
 function siteOf(view: JobView): Pick<Application, "site" | "siteConfirmed" | "waiting"> {

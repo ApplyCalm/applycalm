@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { EntryKeptOut } from "@applycalm/core/cvs";
 import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ModelNotInCatalog, ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
@@ -10,6 +11,16 @@ import { stoppedFor, turnEnd } from "../../src/main/job-turn-end.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ended = (turn: Effect.Effect<string, unknown>) => Effect.runPromiseExit(turn);
+
+void test("a task blocked by a CV exclusion ends with a reason and no private details", async () => {
+  const exit = await ended(
+    Effect.promise<string>(() => Promise.reject(new EntryKeptOut({ id: 7 }))),
+  );
+  assert.deepEqual(turnEnd(exit), {
+    state: "failed",
+    note: { kind: "ended", reason: "excludedCv" },
+  });
+});
 
 void test("a text-only Pi model offers the picture recovery action", async () => {
   const { PiFailure } = await import("@applycalm/harness-bridge/pi/harness");

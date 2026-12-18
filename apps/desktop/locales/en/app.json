@@ -943,6 +943,7 @@
       "notPublicQuestion": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Answer the remaining questions above to continue.",
       "notPublicSaved": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still here.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",
+      "excludedCv": "This CV still includes an entry you excluded. In My profile, save the entry again with CV use turned off, then return to this application.",
       "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling.",
       "noPage": "The search found no posting for this job. Press Try again to search once more, or start a new application with the job's link.",
       "providerChanged": "You changed providers. Try again to use the provider shown below.",
