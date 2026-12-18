@@ -181,7 +181,14 @@ export async function changeDefault(page: Page, say: Say, folder: string) {
   await page.locator("[data-part=opencode-model]").click();
   await page.getByRole("option").filter({ hasText: "OpenAI / Sample" }).click();
   await page.locator("[data-part=opencode-use] button").click();
-  await shown(page.getByText(say("settings.providers.openCode.active")));
+  const settings = page.getByRole("dialog", {
+    name: say("frame.settings"),
+    exact: true,
+    includeHidden: true,
+  });
+  await shown(settings.getByText(say("settings.providers.openCode.active")));
   await page.keyboard.press("Escape");
+  // Settings and the workspace both show the model until the dialog leaves the page.
+  await shown(settings, { state: "detached" });
   await shown(page.getByText("openai/sample", { exact: true }));
 }
