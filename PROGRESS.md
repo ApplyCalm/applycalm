@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 114 on consistent-tailoring. All repository checks and 27 macOS desktop tests passed. Finish council review and CI, then wait for the owner's manual merge. Verify on main after merge. Claude Code still needs Anthropic's answer.
+Finish review and CI on PR 280. After the owner's manual merge, verify tailoring on main, then fix Next 259 before 260.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -121,7 +121,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 111. Done.
 112. Done.
 113. Done.
-114. Read a tailoring's CV and its entries in one transaction. `tailoringOf` reads them in separate queries, so an entry kept out between the two could send its lines to the agent once (council of `cv-kept-out`).
+114. Read the chosen CV and its entries in one transaction for tailoring (PR 280).
 115. Done.
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
 117. Find why whole e2e runs end tests with "The app was still running 10 s after SIGTERM", in the files that end first, where every file that failed passes alone: 0 to 45 tests a run on 2026-12-08 and 09 at loads of 57 to 90, and a sample showed one such app's main thread idle. PR 276 saw this on the first test in 11 files. All four quit tests passed.
@@ -257,6 +257,8 @@ The stack holds 235 to 246.
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
 257. Done on main at 9bd08ac1. All 137 Activity and navigation tests passed. Checked the links and heading in English and Arabic.
 258. Check whether pressing an open search result step after leaving it for the composer moves its label before the click lands. Focusing links already takes 44 px from the feed (PR 275).
+259. Read the CV and profile together during approval. A concurrent exclusion put private text on the waiting card, in `resume.json` and in the PDF (Claude, PR 280).
+260. Refresh the task and citations when tailoring starts. Both miss exclusions saved while queued (Claude and Codex, PR 280 and main 589784a6).
 
 ## Questions
 
@@ -270,6 +272,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Reproduced two earlier exclusion bugs during review of PR 280. Approval can print new text. A queued turn can send old text.
 - 2026-12-18 Read the chosen CV and its profile entries in one transaction for tailoring. Both regression tests caught the excluded edit before the fix and passed afterwards.
 - 2026-12-18 Verified PR 279 on main 589784a6. All 48 desktop tests in five suites passed. Pi 1.10.0 passed the offline CV, job, cancellation, cleanup, missing server and model checks with the bundled prompt.
 
