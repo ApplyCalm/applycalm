@@ -5,11 +5,15 @@ import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv, listCvs } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
-import { addEntry } from "@applycalm/core/profile";
+import { changeEntry } from "@applycalm/core/keep-out";
+import { addEntry, listEntries } from "@applycalm/core/profile";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
 import { DATABASE_FILE } from "@applycalm/core/storage";
-import { Effect } from "effect";
+import { waitingTailoring } from "@applycalm/core/tailor";
+import { Effect, Schema } from "effect";
 import { Statement } from "effect/sql";
+import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
+import type { TurnScope } from "../../src/main/job-run.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
@@ -71,8 +75,8 @@ async function choose(folder: string, workspace: Workspace) {
   return application;
 }
 
-async function taskFor(folder: string, workspace: Workspace, application: number) {
-  const { scope } = await tailoringTurn(
+function queued(folder: string, workspace: Workspace, application: number) {
+  return tailoringTurn(
     {
       folder,
       workspace,
@@ -85,10 +89,102 @@ async function taskFor(folder: string, workspace: Workspace, application: number
     application,
     link,
   );
+}
+
+async function taskOf(scope: TurnScope) {
   const words =
     typeof scope.turn === "function" ? await scope.turn(new AbortController().signal) : scope.turn;
   return words.task;
 }
+
+async function taskFor(folder: string, workspace: Workspace, application: number) {
+  return taskOf((await queued(folder, workspace, application)).scope);
+}
+
+async function waiting() {
+  const folder = testFolder("job-tailor");
+  const workspace = openWorkspace(folder);
+  const application = await choose(folder, workspace);
+  const [entry] = await workspace(listEntries);
+  const [cv] = await workspace(listCvs);
+  assert.ok(entry && cv);
+  return { workspace, application, entry, cv, ...(await queued(folder, workspace, application)) };
+}
+
+void test("an entry excluded while tailoring waits never reaches the agent", async () => {
+  const { workspace, entry, cv, scope } = await waiting();
+  await workspace(
+    changeEntry(entry.id, { ...entry, useInCvs: false, bullets: [privateLine] }, [cv.id]),
+  );
+  const task = await taskOf(scope);
+  assert.ok(task.includes("Draw maps."));
+  assert.ok(!task.includes(shared) && !task.includes(privateLine));
+});
+
+const unused = () => assert.fail("Tailoring reached outside its CV tool");
+
+async function startTools(scope: TurnScope, run: number) {
+  assert.ok(scope.tools);
+  return scope.tools({ run, browser: unused, drive: unused, helpers: unused, page: unused });
+}
+
+const replyOf = Schema.decodeUnknownSync(
+  Schema.Struct({
+    isError: Schema.Boolean,
+    structuredContent: Schema.Unknown,
+  }),
+);
+
+void test("the tool refuses a citation excluded after setup and before the task starts", async () => {
+  const { workspace, application, entry, cv, scope, keep } = await waiting();
+  const server = await startTools(scope, await workspace(startRun(application, "codex")));
+  try {
+    await workspace(changeEntry(entry.id, { ...entry, useInCvs: false }, [cv.id]));
+    await taskOf(scope);
+    const agent = await connect(server);
+    const patch = { kind: "replace_summary", text: "Map editor", cites: [entry.id] };
+    const reply = await agent.call("tools/call", {
+      name: "ac_resume_propose_diff",
+      arguments: { patches: [patch] },
+    });
+    assert.deepEqual(replyOf(reply.result), {
+      isError: false,
+      structuredContent: { accepted: [], rejected: [{ index: 0, reason: "unknown_entry" }] },
+    });
+    await keep(true);
+    assert.deepEqual((await workspace(waitingTailoring(application)))?.patches, []);
+  } finally {
+    await server.stop();
+  }
+});
+
+void test("the tool checks and keeps the line the agent read at the start of tailoring", async () => {
+  const { workspace, application, entry, scope, keep } = await waiting();
+  const server = await startTools(scope, await workspace(startRun(application, "codex")));
+  try {
+    const line = "Mapped railways";
+    await workspace(changeEntry(entry.id, { ...entry, bullets: [shared, line] }, []));
+    const task = await taskOf(scope);
+    await workspace(changeEntry(entry.id, entry, []));
+    const agent = await connect(server);
+    const patch = { kind: "remove_bullet", entry: entry.id, bullet: 1, cites: [entry.id] };
+    const reply = await agent.call("tools/call", {
+      name: "ac_resume_propose_diff",
+      arguments: { patches: [patch] },
+    });
+    assert.deepEqual(replyOf(reply.result), {
+      isError: false,
+      structuredContent: { accepted: [0], rejected: [] },
+    });
+    await keep(false);
+    assert.deepEqual((await workspace(waitingTailoring(application)))?.patches, [
+      { ...patch, line, copies: 1 },
+    ]);
+    assert.ok(task.includes(line));
+  } finally {
+    await server.stop();
+  }
+});
 
 void test("tailoring can read the chosen CV while a tool server holds a write", async () => {
   const folder = testFolder("job-tailor");
