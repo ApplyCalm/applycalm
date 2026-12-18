@@ -80,7 +80,7 @@ export interface BrowserTab {
   readonly closeOtherSources: (application: number | undefined) => void;
   readonly back: () => void;
   readonly forward: () => void;
-  readonly reload: () => void;
+  readonly reload: () => void | Promise<void>;
   /** Shows the tab on show at these bounds, or hides every tab when the page shows no browser. */
   readonly place: (bounds: Bounds | undefined) => void;
   /** Shows the tab at `index` of the state's `tabs`. */
@@ -285,8 +285,8 @@ interface Tabs {
   readonly window: BrowserWindow;
   readonly options: TabOptions;
   readonly views: WebContentsView[];
-  /** Why each page's last load failed, until its next load starts. */
-  readonly failed: WeakMap<WebContents, string>;
+  /** Only a failure before navigation needs a retry address. Otherwise Chromium knows it. */
+  readonly failed: WeakMap<WebContents, { reason: string; retry?: URL }>;
   shown: number;
   bounds: Bounds | undefined;
   /** Reports the tabs' state once a turn, for the titles their pages set. */
@@ -296,7 +296,7 @@ interface Tabs {
 const shownPage = (tabs: Tabs): WebContents | undefined => tabs.views[tabs.shown]?.webContents;
 
 function stateOf(tabs: Tabs, page: WebContents): TabState {
-  const failed = tabs.failed.get(page);
+  const failed = tabs.failed.get(page)?.reason;
   return {
     ...pageName(page),
     canGoBack: page.navigationHistory.canGoBack(),
@@ -346,7 +346,7 @@ function follow(tabs: Tabs, page: WebContents): void {
   });
   page.on("did-fail-load", (...failure) => {
     const [, code, description, , isMainFrame] = failure;
-    if (isMainFrame && code !== ABORTED) tabs.failed.set(page, description);
+    if (isMainFrame && code !== ABORTED) tabs.failed.set(page, { reason: description });
     changed();
   });
   page.on("did-navigate", changed);
@@ -473,9 +473,10 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   follow(tabs, page);
 }
 
-function openIn(tabs: Tabs, page: WebContents, address: URL) {
+async function openIn(tabs: Tabs, page: WebContents, address: URL | undefined): Promise<void> {
+  if (address === undefined) return page.reload();
   return openAddress(page, address, LOAD_LIMIT_MS, (reason) => {
-    if (reason) tabs.failed.set(page, reason);
+    if (reason) tabs.failed.set(page, { reason, retry: address });
     report(tabs);
   });
 }
@@ -511,9 +512,9 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   // The agent's reads know each frame on its way, and how a load failed, from the tab's first page on.
   frameWatchOf(page);
   failedLoadOf(page);
-  const onShown = (act: (shown: WebContents) => void) => () => {
+  const onShown = <T>(act: (shown: WebContents) => T) => {
     const shown = shownPage(tabs);
-    if (shown !== undefined) act(shown);
+    return shown === undefined ? undefined : act(shown);
   };
   return {
     page,
@@ -525,9 +526,9 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       return true;
     },
     closeOtherSources: (application) => closeOtherSources(pagesOf(tabs), application),
-    back: onShown((shown) => shown.navigationHistory.goBack()),
-    forward: onShown((shown) => shown.navigationHistory.goForward()),
-    reload: onShown((shown) => shown.reload()),
+    back: () => onShown((shown) => shown.navigationHistory.goBack()),
+    forward: () => onShown((shown) => shown.navigationHistory.goForward()),
+    reload: () => onShown((shown) => openIn(tabs, shown, tabs.failed.get(shown)?.retry)),
     place: (bounds) => {
       tabs.bounds = bounds;
       arrange(tabs);

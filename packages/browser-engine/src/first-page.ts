@@ -21,9 +21,12 @@ async function start(page: WebContents, limit: number): Promise<void | Failure> 
     if (!page.isDestroyed()) page.stop();
   }, limit);
   try {
-    const prepare = async () => {
+    const prepare = async (): Promise<void | Failure> => {
       if (page.isCrashed() || page.getURL() !== EMPTY) await page.loadURL(EMPTY);
-      if (!expired) await setLook(page, lookOf(page));
+      if (expired) return;
+      await setLook(page, lookOf(page));
+      // A detached debugger reapplies the look on the next turn, too late for the first script.
+      if (lookOf(page) !== "system" && !page.debugger.isAttached()) return { failed: "ERR_FAILED" };
     };
     return await Promise.race([prepare(), late]);
   } catch {
