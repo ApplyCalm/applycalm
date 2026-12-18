@@ -12,7 +12,12 @@ import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { BrowserWindow } from "electron";
 import { settleClosed } from "../../src/main/job-run.ts";
-import { type Driven, offTheWeb, tookControl } from "../../src/main/job-tools.ts";
+import {
+  browserActivityOf,
+  type Driven,
+  offTheWeb,
+  tookControl,
+} from "../../src/main/job-tools.ts";
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
@@ -82,12 +87,17 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   const ended = [offTheWeb(runs, 1, ongoing)];
   await taking;
   takenTab.owner.stop();
+  // The old turn can still be saving its end after it released the tab.
+  runs.driven.delete(1);
+  assert.equal(browserActivityOf(runs), "person");
   // The agent handed the tab over, as ac_handoff does, and a read refused off the web lands after.
   const handed = Effect.runFork(Effect.never);
   const handedTab = { run: 2, owner: agentDrives(page, () => undefined) };
   runs.working.set(2, handed);
   runs.driven.set(2, handedTab);
+  assert.deepEqual(browserActivityOf(runs), { application: "2", turnId: handed.id });
   handedTab.owner.toPerson();
+  assert.equal(browserActivityOf(runs), "person");
   ended.push(offTheWeb(runs, 2, ongoing));
   // The tab is still the agent's when a read refused off the web lands, so the tools end the turn.
   const kept = Effect.runFork(Effect.never);

@@ -31,12 +31,12 @@ import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext } from "./kept.ts";
 import { hasDropped, onDropped } from "./dropped-pictures.ts";
 import { Feed } from "./Feed.tsx";
-import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
+import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
 import type { DraftAttachment } from "./picture-draft.ts";
 import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
-import type { Application, Status } from "../preview/model.ts";
+import type { Status } from "../preview/model.ts";
 import { type RunActions, RunActionsContext } from "./run-actions.ts";
 
 interface ReadFailure {
@@ -254,25 +254,6 @@ const sendable = (text: string): boolean => {
   return length > 0 && length <= MESSAGE_MAX;
 };
 
-// A failed read can leave an old feed on screen. Only a fresh view can say a fill is due again.
-function browserOf(
-  id: string,
-  application: Application | undefined,
-  activity: JobActivity | null | undefined,
-  working: boolean,
-) {
-  if (activity === null || (!activity && !application)) return { agent: null, busy: true };
-  const agent = activity
-    ? activity.working && !activity.personsTab
-    : application?.agentDriving === true;
-  const reads = activity ? activity.working && !activity.drives : application?.agentReads === true;
-  let control: Control | undefined;
-  if (agent && !reads) control = { take: () => void window.applycalm.takeControl(id) };
-  else if (!activity && application?.handBack)
-    control = { handBack: () => void window.applycalm.handBack(id) };
-  return { agent, reads, busy: working, control };
-}
-
 const NO_ACCOUNTS: readonly CodexAccount[] = [];
 
 /** The agent that runs application `id`'s next turn, which the main process keeps. */
@@ -403,7 +384,9 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   }
                 />
               </AgentPane>
-              <LiveBrowserPane {...browserOf(id, application, activity, working)} />
+              <LiveBrowserPane
+                handBack={activity === undefined && application?.handBack ? id : undefined}
+              />
             </AppFrame>
           </CoveredContext>
           <PicturePreview picture={preview.picture} onClose={preview.close} />

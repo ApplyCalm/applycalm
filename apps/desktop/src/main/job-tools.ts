@@ -9,7 +9,7 @@ import { addRunEvent } from "@applycalm/core/runs";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
-import type { JobActivity } from "../shared/job.ts";
+import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job.ts";
 import { providerStore } from "./codex-provider.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
@@ -45,6 +45,19 @@ export interface Runs {
   readonly readerFor: (application: number) => Promise<PageReader>;
   /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
   readonly quitting: { now: boolean; readonly turns: Set<Promise<boolean>> };
+}
+
+/** The first tab stays open when the person switches applications. Only one turn runs at a time. */
+export function browserActivityOf(runs: Pick<Runs, "working" | "driven">): BrowserActivity {
+  for (const [application, turn] of runs.working) {
+    // An ended turn stays in working while its result is saved. It no longer has the tab.
+    if (turn.pollUnsafe() !== undefined) continue;
+    const driven = runs.driven.get(application);
+    if (!driven) return "reading";
+    if (driven.owner.isPersons()) return "person";
+    return { application: String(application), turnId: turn.id };
+  }
+  return runs.working.size === 0 ? "idle" : "person";
 }
 
 export function activityOf(runs: Runs, application: number): JobActivity {
@@ -84,6 +97,15 @@ export interface Made {
 
 /** What a stop of a turn, by the person or by its tools, works with. */
 type Stops = Pick<Runs, "working" | "stoppedBy" | "ends" | "driven">;
+
+export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type): Promise<void> {
+  const turns = [...runs.driven].filter(([id, { owner }]) => {
+    if (owner.isPersons()) return false;
+    if (fill === undefined) return true;
+    return id === Number(fill.application) && runs.working.get(id)?.id === fill.turnId;
+  });
+  await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));
+}
 
 /**
  * The person took the tab the turn of `application` drives, by a click or key in it, by the

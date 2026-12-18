@@ -11,6 +11,7 @@ import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import {
   parseApplicationId,
+  parseBrowserActivity,
   parseJobActivity,
   parseJobView,
   parseOpenEmailResult,
@@ -124,7 +125,9 @@ const bridge: ApplyCalmBridge = {
   chooseCv: (choice) => done(CHANNELS.chooseCv, choice),
   skipJob: (application) => done(CHANNELS.skipJob, application),
   approveCv: (approval) => answeredTrue(CHANNELS.approveCv, approval),
-  takeControl: (application) => done(CHANNELS.takeControl, application),
+  getBrowserActivity: async () =>
+    parseBrowserActivity(await ipcRenderer.invoke(CHANNELS.getBrowserActivity)),
+  takeControl: (application, turnId) => done(CHANNELS.takeControl, { application, turnId }),
   handBack: (application) => done(CHANNELS.handBack, application),
   sendHeldForm: (send) => done(CHANNELS.sendHeldForm, send),
   answerQuestion: (answer) => done(CHANNELS.answerQuestion, answer),

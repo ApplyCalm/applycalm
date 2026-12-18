@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 297, Next 280. All 353 tests in 34 macOS suites and bun run check passed. The final build passed all 85 tests in eight affected suites. Verify Ubuntu CI, rebase merge and test on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+Next 281 on shared-tab-control. All 209 tests in 24 macOS suites and bun run check passed. Finish the council review and CI. Rebase merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -278,7 +278,7 @@ The stack holds 235 to 246.
 277. Done on main 7f176613 (PR 294).
 278. Done on main bf6ef026 (PR 295).
 279. Done on main b712d932 (PR 296).
-280. Match Stop to the running turn when a job read fails. It can disappear during a read or stay after the turn ends (council, Next 278 and 279).
+280. Done on main 6cafab25 (PR 297).
 281. Check which job controls the shared tab when the person opens another job during a fill (Codex, Next 279).
 282. Check Take control if the database fails while the turn checks for a handoff (Codex, Next 279).
 283. Check whether the bar briefly shows a reading turn while a handoff finishes and the job cannot load (Claude, Next 279).
@@ -295,4 +295,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 281. The toolbar keeps Take control when the person opens another job during a fill. A late press leaves a later fill alone. The message box still follows the selected job.
+- 2026-12-18 Verified PR 297 on main 6cafab25. All 109 tests in ten macOS suites passed. A late Stop left the next turn running and Reload kept the steps folded in English and Arabic.
 - 2026-12-18 Next 280. A late Stop leaves the next turn alone. Reload remembers a press on Activity until the turn ends. After two Ubuntu timeouts, the OpenCode test program skips the session catalogue for sign-in.
