@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 285 on take-control-at-start. The packaged app kept the person's input in English and Arabic. All 135 tests in 15 macOS suites passed. Finish CI, merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+Next 286 on wait-for-turn-exit. All four shutdown tests and 121 tests in 14 macOS suites passed. Finish the council review, CI and verification on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -283,10 +283,12 @@ The stack holds 235 to 246.
 282. Done on main 613abf65 (PR 299).
 283. Done on main 613abf65. The bar kept “You have control” through a failed refresh in English and a failed open in Arabic as the handoff ended.
 284. Done on main 0bb39a2f (PR 300).
-285. Check taking control before the fill harness starts (Gemini, PR 299).
+285. Done on main 87e36b37 (PR 301).
 286. Check a slow harness exit when the tool server fails to close (Gemini, PR 299).
 287. Check how the app reports a failed Take control call from the tab or toolbar and a prolonged activity outage (Gemini, PRs 299 and 300).
 288. Check input before the fill watches the tab, including during a document save. Check Stop, toolbar status and when browser moves finish during startup (council, Next 285).
+289. Check that Quit waits for the run to save and its folder to go even when Stop fails (Astra, Next 286).
+290. Check whether a tool shutdown error hides a harness failure during cleanup (Astra, Next 286).
 
 ## Questions
 
@@ -300,4 +302,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 285. A click in the form cancels both queued Hand back requests. The run records a closed posting. The app closes the tools and removes the turn folder before archiving.
+- 2026-12-19 Next 286. When the tool server fails to close, Stop and cleanup wait for the harness to exit before reporting the error.

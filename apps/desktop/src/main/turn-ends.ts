@@ -32,7 +32,16 @@ export function turnEnds(): TurnEnds {
     // Interrupt first so a harness calling the tools ends stopped when its connection closes.
     const turn = turns.get(fiber);
     turn?.over.abort();
-    await Promise.all([Effect.runPromise(Fiber.interrupt(fiber)), turn?.tools?.stop()]);
+    // A failed close must not release Stop while the harness still runs.
+    const results = await Promise.allSettled([
+      Effect.runPromise(Fiber.interrupt(fiber)),
+      turn?.tools?.stop(),
+    ]);
+    const errors = results
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason);
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) throw new AggregateError(errors, "Failed to stop the harness and tools");
   };
   const requestStop = (fiber: TurnFiber) => {
     if (stopping.has(fiber)) return;
