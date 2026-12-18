@@ -24,6 +24,7 @@ import type { TailoredCv } from "../shared/job.ts";
 import { cvWords } from "./cv-printable.ts";
 import { folderOf, SAVED, SAVED_PDF } from "./cv-saved.ts";
 import { tailoredCard, tailoredPrint } from "./cv-tailored.ts";
+import { isLoop, isMissing, isNotFolder } from "./file-errors.ts";
 
 interface Approval {
   readonly application: number;
@@ -70,10 +71,14 @@ function applicationPaths(folder: string) {
   const root = realpathSync(folder);
   return (file: string) => {
     const dir = dirname(resolve(file));
-    return (
-      dirname(dir) === resolve(folder, "applications") &&
-      realpathSync(dir) === join(root, "applications", basename(dir))
-    );
+    if (dirname(dir) !== resolve(folder, "applications")) return false;
+    try {
+      return realpathSync(dir) === join(root, "applications", basename(dir));
+    } catch (error) {
+      // Rollback cannot identify our files through a missing folder or a broken link.
+      if (isMissing(error) || isNotFolder(error) || isLoop(error)) return false;
+      throw error;
+    }
   };
 }
 
@@ -89,7 +94,7 @@ export function approvalFiles(folder: string) {
   const ours = (file: string, opened: BigIntStats) => inside(file) && sameFile(file, opened);
   const prepare = (file: string) => {
     if (!inside(file))
-      throw new Error("The application folder is a link or outside the workspace.");
+      throw new Error("The application folder is missing, linked or outside the workspace.");
     const old = lstatSync(file, { bigint: true, throwIfNoEntry: false });
     if (old && !old.isFile()) throw new Error("The CV file is a link or special file.");
     return (bytes: Uint8Array) => put(file, bytes, old);
