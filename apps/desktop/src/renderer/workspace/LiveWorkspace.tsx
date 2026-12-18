@@ -395,7 +395,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   picker={preview.picker}
                   onPreview={preview.open}
                   dropsOf={view === undefined ? undefined : id}
-                  onStop={() => window.applycalm.stopJob(id)}
+                  onStop={() => window.applycalm.stopJob(id, turn?.turnId)}
                   tools={
                     view === undefined || off ? null : (
                       <LiveAgentPicker id={id} view={view} state={state} />

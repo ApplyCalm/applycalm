@@ -36,6 +36,7 @@ import {
   SentLinkSchema,
   SiteAnswerSchema,
   type StartJobResult,
+  StopJobSchema,
 } from "../shared/job.ts";
 import {
   DocumentAskSchema,
@@ -234,9 +235,12 @@ async function messaged(
 function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) {
   const pending = new Map<number, OneAtATime>();
   const stops = new Map<number, number>();
-  function stop(id: number) {
+  async function stop({ application, turnId }: typeof StopJobSchema.Type) {
+    const id = Number(application);
+    // A late click must also leave the next turn's queued messages alone.
+    if (turnId !== undefined && runs.activity(id).turnId !== turnId) return;
     stops.set(id, (stops.get(id) ?? 0) + 1);
-    return runs.stop(id);
+    await runs.stop(id);
   }
   async function ordered<T>(application: string, step: (current: () => boolean) => Promise<T>) {
     const id = Number(application);
@@ -432,7 +436,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
       }),
     ),
   );
-  handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => stop(Number(id)));
+  handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry) =>
     ordered(retry.application, (current) => again(services, retry, current)),
   );

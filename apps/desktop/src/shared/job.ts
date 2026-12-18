@@ -15,6 +15,11 @@ export const SentLinkSchema = Schema.String.check(
 /** An application, by the id the Applications page knows it by. */
 export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
+export const StopJobSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  turnId: Schema.UndefinedOr(Schema.Int),
+});
+
 export const RetrySchema = Schema.Struct({
   application: ApplicationIdSchema,
   searchModel: Schema.NullOr(OpenCodeModelId),
