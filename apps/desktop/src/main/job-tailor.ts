@@ -29,7 +29,10 @@ const tailoringData = (folder: string, application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const job = yield* recordedJob(folder, application);
-    const source = yield* sql.withTransaction(tailoringSource(application));
+    // A plain BEGIN lets the tool server write while tailoring reads its snapshot.
+    const source = yield* sql
+      .withTransaction(tailoringSource(application))
+      .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
     return { ...source, job };
   });
 

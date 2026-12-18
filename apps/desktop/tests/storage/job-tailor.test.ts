@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
-import { addCv } from "@applycalm/core/cvs";
+import { addCv, listCvs } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { addEntry } from "@applycalm/core/profile";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
@@ -71,14 +71,41 @@ async function choose(folder: string, workspace: Workspace) {
   return application;
 }
 
+async function taskFor(folder: string, workspace: Workspace, application: number) {
+  const { scope } = await tailoringTurn(
+    {
+      folder,
+      workspace,
+      changed: () => undefined,
+      appLanguage: () => "en",
+      playbooks: [],
+      runTurn: async () => false,
+      runIfIdle: async () => false,
+    },
+    application,
+    link,
+  );
+  const words =
+    typeof scope.turn === "function" ? await scope.turn(new AbortController().signal) : scope.turn;
+  return words.task;
+}
+
+void test("tailoring can read the chosen CV while a tool server holds a write", async () => {
+  const folder = testFolder("job-tailor");
+  const workspace = openWorkspace(folder);
+  const application = await choose(folder, workspace);
+  const writer = new DatabaseSync(join(folder, DATABASE_FILE));
+  try {
+    writer.exec("BEGIN IMMEDIATE");
+    assert.ok((await taskFor(folder, workspace, application)).includes(shared));
+  } finally {
+    writer.close();
+  }
+});
+
 // Another connection can save the new wording only together with the person's exclusion.
 function exclude(db: DatabaseSync) {
-  try {
-    db.exec("BEGIN IMMEDIATE");
-  } catch (error) {
-    if (error instanceof Error && "errcode" in error && error.errcode === 5) return;
-    throw error;
-  }
+  db.exec("BEGIN IMMEDIATE");
   db.exec("UPDATE cvs SET entry_ids_json = '[]'");
   db.prepare("UPDATE experience_items SET use_in_cvs = 0, verified_bullets_json = ?").run(
     JSON.stringify([privateLine]),
@@ -102,27 +129,16 @@ for (const read of [1, 2]) {
           }
           return statement;
         });
-      const { scope } = await tailoringTurn(
-        {
-          folder,
-          workspace: (effect) =>
-            workspace(effect.pipe(Effect.provideService(Statement.CurrentTransformer, edit))),
-          changed: () => undefined,
-          appLanguage: () => "en",
-          playbooks: [],
-          runTurn: async () => false,
-          runIfIdle: async () => false,
-        },
+      const task = await taskFor(
+        folder,
+        (effect) =>
+          workspace(effect.pipe(Effect.provideService(Statement.CurrentTransformer, edit))),
         application,
-        link,
       );
       assert.ok(reads >= read);
-      const words =
-        typeof scope.turn === "function"
-          ? await scope.turn(new AbortController().signal)
-          : scope.turn;
-      assert.ok(!words.task.includes(privateLine), "The agent received the excluded edit");
-      assert.ok(words.task.includes(shared));
+      assert.deepEqual((await workspace(listCvs))[0]?.entryIds, []);
+      assert.ok(!task.includes(privateLine), "The agent received the excluded edit");
+      assert.ok(task.includes(shared));
     } finally {
       editor.close();
     }
