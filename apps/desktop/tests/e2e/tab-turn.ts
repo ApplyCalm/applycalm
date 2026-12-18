@@ -12,6 +12,7 @@ import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
+import { described } from "../../src/main/error-log.ts";
 import { settleClosed } from "../../src/main/job-run.ts";
 import {
   browserActivityOf,
@@ -63,6 +64,17 @@ async function failingServer() {
   return tools;
 }
 
+function bothFailures(error: unknown): boolean {
+  assert.ok(error instanceof AggregateError);
+  assert.ok(SqlError.isSqlError(error.errors[0]));
+  assert.ok(error.errors[1] instanceof Error);
+  assert.match(error.errors[1].message, /Failed to close tools/);
+  const entry = described(error);
+  assert.equal(entry.match(/Failed to close tools/g)?.length, 1);
+  assert.match(entry, /no such table: agent_runs/);
+  return true;
+}
+
 async function failedLookup(page: WebContents, folder: string) {
   const workspace = openWorkspace(join(folder, "unreadable"));
   await workspace(
@@ -89,20 +101,15 @@ async function failedLookup(page: WebContents, folder: string) {
     const next = replaced ? Effect.runFork(Effect.never) : undefined;
     if (next) runs.working.set(1, next);
     try {
-      if (tools) {
-        await assert.rejects(
-          taking,
-          (error: unknown) =>
-            error instanceof AggregateError &&
-            SqlError.isSqlError(error.errors[0]) &&
-            error.errors[1] instanceof Error &&
-            error.errors[1].message.includes("Failed to close tools"),
-        );
-      } else await assert.rejects(taking, SqlError.isSqlError);
+      await assert.rejects(taking, tools ? bothFailures : SqlError.isSqlError);
       assert.equal(driven.owner.isPersons(), true);
       assert.equal(over.signal.aborted, !replaced, "Take control must stop only the current fill");
       assert.equal(runs.stoppedBy.get(turn), replaced ? undefined : "tookControl");
-      if (next) assert.equal(next.pollUnsafe(), undefined);
+      const exit = turn.pollUnsafe();
+      if (next) {
+        assert.equal(exit, undefined);
+        assert.equal(next.pollUnsafe(), undefined);
+      } else assert.ok(exit && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
     } finally {
       driven.owner.stop();
       if (tools) await assert.rejects(runs.ends.stop(turn), /Failed to close tools/);

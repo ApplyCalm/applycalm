@@ -132,15 +132,12 @@ export async function tookControl(
     if (await runs.options.workspace(handedOver(driven.run))) return;
   } catch (lookupError) {
     // Only a confirmed handoff lets the harness finish on its own.
-    try {
-      await stop();
-    } catch (stopError) {
+    await stop().catch((stopError: unknown) => {
       throw new AggregateError(
         [lookupError, stopError],
         "Take control failed to read the handoff and stop the turn",
-        { cause: stopError },
       );
-    }
+    });
     throw lookupError;
   }
   await stop();

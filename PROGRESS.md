@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 282 on take-control-read-failure. All 101 tests in 11 macOS suites passed. Run checks and the council, merge after CI and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+PR 299 on take-control-read-failure. The council finished. Both failures reach the log and the turn ends. Finish checks, merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -283,6 +283,9 @@ The stack holds 235 to 246.
 282. Check Take control if the database fails while the turn checks for a handoff (Codex, Next 279).
 283. Check whether the bar briefly shows a reading turn while a handoff finishes and the job cannot load (Claude, Next 279).
 284. Check recovery if the browser activity request itself fails while the app stays open. Job changes and reopening the workspace refresh it today (Gemini, PR 298).
+285. Check taking control before the fill harness starts (Gemini, PR 299).
+286. Check a slow harness exit when the tool server fails to close (Gemini, PR 299).
+287. Check how the toolbar reports a failed Take control call (Gemini, PR 299).
 
 ## Questions
 
@@ -296,6 +299,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 PR 299. The error log keeps the database detail and prints the shutdown failure once. The test checks which turn ended before cleanup.
 - 2026-12-18 Next 282. Take control stops the fill even when SQLite cannot read the handoff. A late failure leaves a newer turn alone. If closing the tools fails too, both errors reach the caller.
-- 2026-12-18 Verified PR 298 on main 1ace146e. All 93 tests in ten macOS suites passed. Switching jobs kept Take control available in English and Arabic. A double click and a held Space left the paused job alone.
-- 2026-12-18 PR 298. Taking control updates the toolbar before the harness exits. A held key or second click cannot press Hand back for another job. A paused job can resume when another turn gives up the tab.

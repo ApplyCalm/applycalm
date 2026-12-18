@@ -12,7 +12,7 @@ import { turnInHost } from "./tab-host-run.ts";
 const neverInFront = watchFront("com.github.Electron");
 
 void test(
-  "a refusal off the public web ends no turn whose tab the person took or was handed",
+  "taking control stops the fill on a failed lookup and an off-web refusal respects tab ownership",
   LIMIT,
   async () => {
     assert.deepEqual(await turnInHost(freshFolder("turn-person")), {
