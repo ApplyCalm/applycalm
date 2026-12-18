@@ -95,7 +95,7 @@ async function failedLookup(page: WebContents, folder: string) {
     const replaced = situation === "replaced";
     const turn = Effect.runFork(Effect.never);
     const over = new AbortController();
-    const driven = { run: 1, owner: agentDrives(page, () => undefined) };
+    const driven = { run: 1, turnId: turn.id, owner: agentDrives(page, () => undefined) };
     const runs = {
       options: { workspace, changed: (id: number) => assert.equal(id, 1) },
       working: new Map<number, Turn>([[1, turn]]),
@@ -222,6 +222,45 @@ async function overlappingStarts(
   assert.deepEqual(atClose, []);
 }
 
+async function duringStart(jobs: JobRuns, application: number, page: WebContents, input: string) {
+  if (input === "stop") await jobs.stop(application);
+  if (input === "button") {
+    const activity = jobs.browserActivity();
+    assert.ok(typeof activity === "object", "Take control must reach the starting fill");
+    assert.equal(jobs.activity(application).turnId, activity.turnId);
+    await jobs.takeControl(activity);
+  }
+  if (input === "key") await pressIn(page);
+  if (input === "bar") await jobs.takeControl();
+  if (input === "held") jobs.givePersonTab(application);
+}
+
+async function beforeSave(
+  page: WebContents,
+  jobs: JobRuns,
+  application: number,
+  other?: () => Promise<void>,
+) {
+  const ready = Promise.withResolvers<{ link: string; current: () => boolean }>();
+  const current = jobs.stillCurrent(application);
+  const waiting = jobs.handBack(application, ready.promise);
+  const activity = jobs.browserActivity();
+  assert.ok(typeof activity === "object");
+  assert.equal(jobs.personDrives(), false);
+  if (other) {
+    await other();
+    assert.equal(jobs.activity(application).drives, false, "a later turn supersedes Hand back");
+  } else {
+    await pressIn(page);
+    assert.equal(jobs.personDrives(), true);
+    assert.equal(jobs.browserActivity(), "person");
+  }
+  assert.equal(current(), false);
+  ready.resolve({ link: startupJob.sourceUrl, current });
+  await waiting;
+  assert.equal(jobs.browserActivity(), "idle");
+}
+
 async function takeAtStart(page: WebContents, folder: string) {
   const workspace = openWorkspace(folder);
   const link = startupJob.sourceUrl;
@@ -248,14 +287,15 @@ async function takeAtStart(page: WebContents, folder: string) {
   assert.equal(jobs.browserActivity(), "idle");
   assert.deepEqual(changes, []);
   await page.loadURL("about:blank");
-  await leaveAtStart(page, jobs, workspace, folder);
+  await beforeSave(page, jobs, application);
+  await beforeSave(page, jobs, application, () => leaveAtStart(page, jobs, workspace, folder));
   await overlappingStarts(page, jobs, workspace, folder);
   assert.equal(launches, 0);
   assert.equal(tasks.length, 0);
   const turn = jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" });
-  for (const input of ["key", "bar", "resume", "held"]) {
+  for (const input of ["stop", "button", "key", "bar", "resume", "held"]) {
     const before: number = tasks.length;
-    const taken = input === "key" || input === "bar";
+    const taken = input === "key" || input === "bar" || input === "button";
     await jobs.turnThenFit({
       application,
       link,
@@ -263,18 +303,16 @@ async function takeAtStart(page: WebContents, folder: string) {
       tools: async ({ drive }) => {
         const owner = drive();
         assert.equal(jobs.working(application), false);
-        if (input === "key") await pressIn(page);
-        if (input === "bar") await jobs.takeControl();
-        if (input === "held") jobs.givePersonTab(application);
+        await duringStart(jobs, application, page, input);
         assert.equal(owner.isPersons(), input !== "resume");
         return serveTools(Layer.empty);
       },
     });
-    assert.equal(tasks.length - before, taken ? 0 : 1);
+    assert.equal(tasks.length - before, taken || input === "stop" ? 0 : 1, input);
     const run = (await workspace(runsOf(application))).at(-1);
     assert.equal(run?.state, "ended");
     const ending = run?.events.find((event) => event.kind === "ended");
-    assert.equal(ending?.reason, taken ? "tookControl" : undefined);
+    assert.equal(ending?.reason, taken ? "tookControl" : input === "stop" ? "byPerson" : undefined);
     assert.equal(jobs.browserActivity(), "idle");
     assert.equal(jobs.activity(application).drives, false);
     assert.equal(launches, tasks.length);
@@ -308,7 +346,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   const ongoing = new AbortController().signal;
   // The person takes the tab, and the read refused off the web lands before their take is kept.
   const taken = Effect.runFork(Effect.never);
-  const takenTab = { run: 1, owner: agentDrives(page, () => undefined) };
+  const takenTab = { run: 1, turnId: taken.id, owner: agentDrives(page, () => undefined) };
   runs.working.set(1, taken);
   runs.driven.set(1, takenTab);
   const taking = tookControl(runs, 1, takenTab);
@@ -321,7 +359,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   assert.equal(browserActivityOf(runs), "person");
   // The agent handed the tab over, as ac_handoff does, and a read refused off the web lands after.
   const handed = Effect.runFork(Effect.never);
-  const handedTab = { run: 2, owner: agentDrives(page, () => undefined) };
+  const handedTab = { run: 2, turnId: handed.id, owner: agentDrives(page, () => undefined) };
   runs.working.set(2, handed);
   runs.driven.set(2, handedTab);
   assert.deepEqual(browserActivityOf(runs), { application: "2", turnId: handed.id });
@@ -330,7 +368,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   ended.push(offTheWeb(runs, 2, ongoing));
   // The tab is still the agent's when a read refused off the web lands, so the tools end the turn.
   const kept = Effect.runFork(Effect.never);
-  const keptTab = { run: 3, owner: agentDrives(page, () => undefined) };
+  const keptTab = { run: 3, turnId: kept.id, owner: agentDrives(page, () => undefined) };
   runs.working.set(3, kept);
   runs.driven.set(3, keptTab);
   const over = new AbortController();

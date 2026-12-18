@@ -189,11 +189,12 @@ async function handedBack(
   personHandsBack(services.tab());
   dropForms();
   const saved = services.workspace(handBack(id)).then(() => services.changed(id));
-  const resume = ordered(application, async (current) => {
+  const ready = ordered(application, async (current) => {
     await saved;
-    if (current()) await againUnlessAtWork(services, id, current);
+    if (!current()) return undefined;
+    return { link: (await services.workspace(storedJob(id))).application.sourceUrl, current };
   });
-  await Promise.all([saved, resume]);
+  await Promise.all([saved, services.runs.handBack(id, ready)]);
 }
 
 /**

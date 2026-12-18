@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
@@ -212,6 +213,53 @@ for (const action of ["Space", "double click", "refusal"]) {
       await app.close();
     }
   });
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `Take control during Hand back while the other job stops in ${language}`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const folder = freshFolder("hand-back-" + language);
+      const stopAsked = join(folder, "asked");
+      const stopsWhen = join(folder, "release");
+      const calls = [...fill.calls, click("Submit application")];
+      const next = turnsIn(language, second, [{ calls, waits: true, stopAsked, stopsWhen }, fill]);
+      const turns = [...turnsIn(language, form, [paused]), ...next.slice(1)];
+      const app = await appWith("hand-back-" + language + "-app", language, turns);
+      const { page } = app;
+      const bar = browserBar(page);
+      const take = bar.getByRole("button", { name: say("browser.takeControl") });
+      const back = bar.getByRole("button", { name: say("browser.handBack") });
+      try {
+        const { first } = await reopenPaused(page, say);
+        await shown(back, { timeout: STEP_MS });
+        await back.click();
+        const deadline = Date.now() + STEP_MS;
+        while (!existsSync(stopAsked)) {
+          assert.ok(Date.now() < deadline, "Hand back never stopped the earlier turn");
+          await setImmediate();
+        }
+        const activity = await page.evaluate(() => window.applycalm.getBrowserActivity());
+        assert.ok(typeof activity === "object" && activity.application === first);
+        await shown(take);
+        await attachmentShot(page, join(shots, language + "-starting.png"));
+        await take.click();
+        await shown(bar.getByText(say("browser.personDriving")));
+        writeFileSync(stopsWhen, "");
+        await shown(back, { timeout: STEP_MS });
+        await untilEnded(page, "ended: tookControl");
+        assert.equal(
+          forms.requests.some((request) => request.submit),
+          false,
+        );
+      } finally {
+        writeFileSync(stopsWhen, "");
+        await app.close();
+      }
+    },
+  );
 }
 
 void test("Take control updates the bar before a slow stop finishes", LIMIT, async () => {

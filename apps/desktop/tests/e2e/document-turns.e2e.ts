@@ -176,6 +176,43 @@ void test(
   },
 );
 
+void test("Reload cancels Hand back while an earlier document saves", LIMIT, async () => {
+  const pause = { calls: [read, handoff("sensitive_field", "Check the form first.")] };
+  const app = await appWith("reload-document", "en", turnsIn("en", form, [pause, finish]));
+  const { page, userData } = app;
+  try {
+    await toFill(page, say, form, "handoff");
+    await untilEnded(page, "ended");
+    const before = await endings(page);
+    const result = await page.evaluate(
+      async ({ application, file }) => {
+        const api = window.applycalm;
+        const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
+        const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
+        const returning = api.handBack(application);
+        const activity = api.getBrowserActivity();
+        await api.reload();
+        const [saved, , during] = await Promise.all([sending, returning, activity]);
+        return { saved, during, after: await api.getBrowserActivity() };
+      },
+      { application: shownId(page), file: bytes },
+    );
+    assert.deepEqual(result.saved, { kept: true });
+    assert.equal(typeof result.during, "object", "Take control must reach the queued fill");
+    assert.equal(result.after, "idle");
+    const resume = page.getByRole("button", { name: say("browser.handBack") });
+    await shown(resume);
+    assert.deepEqual(await endings(page), before);
+    await resume.click();
+    await shown(page.getByText(done), { timeout: STEP_MS });
+    await untilEnded(page, "ended");
+    assert.deepEqual(await endings(page), [...before, "ended"]);
+    assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"));
+  } finally {
+    await app.close();
+  }
+});
+
 void test("Stop prevents a queued document from restarting tailoring", LIMIT, async () => {
   const wait = { calls: [{ name: "ac_profile_get", arguments: {} }], waits: true };
   const turns = [...turnsIn("en", form, []).slice(0, 3), wait, wait];

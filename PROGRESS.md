@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 287 on takeover-errors, PR 303. Dismiss and both 480 px toolbars passed. Verify the follow-up on main after CI. The owner delegated merges and allowed backup reviewers on 2026-12-18.
+Next 288 on takeover-before-drive. Check the startup fix in Electron and finish the council review. The owner delegated merges and allowed backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -285,7 +285,7 @@ The stack holds 235 to 246.
 284. Done on main 0bb39a2f (PR 300).
 285. Done on main 87e36b37 (PR 301).
 286. Done on main 642b5a83 (PR 302).
-287. Report failed takeovers and prolonged activity outages (PRs 299 and 300).
+287. Done on main 36431b66 (PR 303).
 288. Check input before the fill watches the tab, including during a document save. Check Stop, toolbar status and when browser moves finish during startup (council, Next 285).
 289. Check that Quit waits for a run to save after Stop fails (council, Next 286).
 290. Check cleanup and error reporting when a tool close fails during startup, a harness failure, posting closure or a status move (council, Next 286).
@@ -303,4 +303,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 287. Cleanup leaves dismissed errors closed. The retry label wraps at the narrowest width so the address stays visible.
+- 2026-12-19 Next 288. Hand back watches the tab while a document saves or another job stops. Take control and Stop can cancel the fill before the harness starts.

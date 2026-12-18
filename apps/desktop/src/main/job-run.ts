@@ -39,6 +39,10 @@ import {
   stopDriving,
   stopPrevious,
   takeControl,
+  givePersonTab,
+  personDrives,
+  watchHandBack,
+  stopStarting,
 } from "./job-tools.ts";
 import { type StoppedBy, stoppedFor, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -110,6 +114,7 @@ export type TurnWords = Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | 
  */
 export interface TurnScope {
   readonly application: number;
+  readonly handBack?: Driven;
   readonly link: string;
   /**
    * What the agent is told, or how to read it once the turn is at work: what the person wrote, so
@@ -177,6 +182,11 @@ export interface JobRuns {
   ) => Promise<void>;
   /** A later turn on another application takes precedence over a send still reading a file. */
   readonly stillCurrent: (application: number) => () => boolean;
+  /** Watch for input from Hand back until the fill takes over or the request falls through. */
+  readonly handBack: (
+    application: number,
+    ready: Promise<{ link: string | null; current: () => boolean } | undefined>,
+  ) => Promise<void>;
   /** Runs a first or look-again turn, then the fit turn when it is due. */
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
@@ -243,7 +253,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
   const harnessId = harnessOf(agent);
   const run = await workspace(startRun(scope.application, harnessId));
   changed(scope.application);
-  const made: Made = {};
+  const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
   const turnOver = new AbortController();
   try {
     await workspace(addRunEvent(run, agentUsed(agent)));
@@ -375,25 +385,6 @@ function heldFor(runs: Runs, lastUser: number | undefined, tabId?: number): numb
   return runs.working.size === 0 ? lastUser : undefined;
 }
 
-/** Gives the person the tab `application`'s turn drives (or all when omitted), and tells the page. */
-function givePersonTab(runs: Runs, application?: number): void {
-  if (application !== undefined) {
-    const driven = runs.driven.get(application);
-    if (driven === undefined) return;
-    driven.owner.toPerson();
-    runs.options.changed(application);
-    return;
-  }
-  for (const [id, driven] of runs.driven) {
-    driven.owner.toPerson();
-    runs.options.changed(id);
-  }
-}
-
-/** Whether no turn is at work, or the tab a turn drives is the person's, as its owner says. */
-const personDrives = (runs: Runs): boolean =>
-  runs.working.size === 0 || [...runs.driven.values()].some((driven) => driven.owner.isPersons());
-
 /**
  * Starts the turn of `scope` once every step queued before it has run, so a second press cannot
  * start a turn the first one misses, and answers whether it ended with its work done. `when` is
@@ -420,7 +411,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, wh
     const agent = await agentAfterHandover(
       scope.recipient,
       async () => runs.options.agentOf(await workspace(agentChoiceOf(scope.application))),
-      () => stopPrevious(runs, scope.application),
+      () => stopPrevious(runs, scope.application, "handBack" in scope ? scope.handBack : undefined),
       when,
     );
     if (!agent || runs.quitting.now) return undefined;
@@ -473,10 +464,13 @@ function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     runTurn: (scope) => queued(scope, () => true),
     runIfIdle: (scope) => queued(scope, () => working.size === 0),
   };
-  const unlessAtWork = (current?: () => boolean): NextTurns => ({
+  const unlessAtWork = (current: () => boolean, handBack?: Driven): NextTurns => ({
     ...next,
     runTurn: (scope) =>
-      queued(scope, () => !working.has(scope.application) && (current === undefined || current())),
+      queued(
+        handBack && "fillSite" in scope ? { ...scope, handBack } : scope,
+        () => !working.has(scope.application) && current(),
+      ),
   });
   return { next, unlessAtWork, stillCurrent };
 }
@@ -511,13 +505,16 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     goOnUnlessAtWork: (application, link, current = stillCurrent(application)) =>
       goOn(unlessAtWork(current), application, link),
     stillCurrent,
+    handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
     turnThenFit: (scope) => turnThenFit(next, scope),
-    stop: (application) => stopTurn(runs, application, "byPerson"),
+    stop: async (id) => {
+      if (!stopStarting(runs, id)) await stopTurn(runs, id, "byPerson");
+    },
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
     settle: (application) => settleClosed(runs, starting, application),
     working: (application) => working.has(application),
-    anyWorking: () => working.size > 0,
+    anyWorking: () => working.size > 0 || runs.driven.size > 0,
     asked: (application) => runs.asked.get(application),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),
