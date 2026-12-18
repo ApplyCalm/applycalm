@@ -101,6 +101,7 @@ async function askToKeepOut(page: Page, say: Say) {
   const title = say("keepOut.title", { name: isolated(ENTRY) });
   const dialog = page.getByRole("alertdialog", { name: title });
   await shown(dialog);
+  await shown(dialog.getByText(say("keepOut.cvs")));
   assert.deepEqual(await dialog.locator("li").allInnerTexts(), ["Maps"]);
   await shown(dialog.getByText(say("keepOut.final")));
   return dialog;
