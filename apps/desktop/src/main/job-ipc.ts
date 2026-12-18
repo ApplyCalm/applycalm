@@ -176,25 +176,25 @@ async function againUnlessAtWork(
   void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
 }
 
+type Ordered = ReturnType<typeof requestOrder>["ordered"];
+
 /**
  * The person's Hand back: their presses in the tab before it count no more, and every form still
  * held is dropped immediately (ARCHITECTURE §4.4). Only the next fill waits for earlier messages.
  */
-async function handedBack(
-  services: JobServices,
-  application: string,
-  ordered: ReturnType<typeof requestOrder>["ordered"],
-): Promise<void> {
+function handedBack(services: JobServices, application: string, ordered: Ordered) {
   const id = Number(application);
-  personHandsBack(services.tab());
-  dropForms();
-  const saved = services.workspace(handBack(id)).then(() => services.changed(id));
-  const ready = ordered(application, async (current) => {
-    await saved;
-    if (!current()) return undefined;
-    return { link: (await services.workspace(storedJob(id))).application.sourceUrl, current };
+  return services.runs.handBack(id, () => {
+    personHandsBack(services.tab());
+    dropForms();
+    const saved = services.workspace(handBack(id)).then(() => services.changed(id));
+    const ready = ordered(application, async (current) => {
+      await saved;
+      if (!current()) return undefined;
+      return { link: (await services.workspace(storedJob(id))).application.sourceUrl, current };
+    });
+    return Promise.all([saved, ready]).then(([, request]) => request);
   });
-  await Promise.all([saved, services.runs.handBack(id, ready)]);
 }
 
 /**
@@ -263,11 +263,7 @@ function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) {
   return { ordered, stop };
 }
 
-function serveMessages(
-  window: BrowserWindow,
-  services: JobServices,
-  ordered: ReturnType<typeof requestOrder>["ordered"],
-): void {
+function serveMessages(window: BrowserWindow, services: JobServices, ordered: Ordered): void {
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
     ordered(message.application, (current) => messaged(services, message, current)),
   );

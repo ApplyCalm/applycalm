@@ -18,7 +18,7 @@ import {
   untilEnded,
 } from "./fill-steps.ts";
 import { appWith, attachmentShot, toFitCard } from "./fit-steps.ts";
-import { firstTurnCalls, JOB, send, shownId, siteCard, untilKind } from "./job-steps.ts";
+import { firstTurnCalls, JOB, send, shownId, siteCard, toldTasks, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -215,52 +215,79 @@ for (const action of ["Space", "double click", "refusal"]) {
   });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `Take control during Hand back while the other job stops in ${language}`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const folder = freshFolder("hand-back-" + language);
-      const stopAsked = join(folder, "asked");
-      const stopsWhen = join(folder, "release");
-      const calls = [...fill.calls, click("Submit application")];
-      const next = turnsIn(language, second, [{ calls, waits: true, stopAsked, stopsWhen }, fill]);
-      const turns = [...turnsIn(language, form, [paused]), ...next.slice(1)];
-      const app = await appWith("hand-back-" + language + "-app", language, turns);
-      const { page } = app;
-      const bar = browserBar(page);
-      const take = bar.getByRole("button", { name: say("browser.takeControl") });
-      const back = bar.getByRole("button", { name: say("browser.handBack") });
-      try {
-        const { first } = await reopenPaused(page, say);
-        await shown(back, { timeout: STEP_MS });
-        await back.click();
-        const deadline = Date.now() + STEP_MS;
-        while (!existsSync(stopAsked)) {
-          assert.ok(Date.now() < deadline, "Hand back never stopped the earlier turn");
-          await setImmediate();
-        }
-        const activity = await page.evaluate(() => window.applycalm.getBrowserActivity());
-        assert.ok(typeof activity === "object" && activity.application === first);
-        await shown(take);
-        await attachmentShot(page, join(shots, language + "-starting.png"));
-        await take.click();
-        await shown(bar.getByText(say("browser.personDriving")));
-        writeFileSync(stopsWhen, "");
-        await shown(back, { timeout: STEP_MS });
-        await untilEnded(page, "ended: tookControl");
-        assert.equal(
-          forms.requests.some((request) => request.submit),
-          false,
-        );
-      } finally {
-        writeFileSync(stopsWhen, "");
-        await app.close();
+for (const action of ["en", "ar", "retry", "driving"] as const) {
+  const language = action === "ar" ? "ar" : "en";
+  void test(`Take control while the other job stops (${action})`, LIMIT, async () => {
+    const say = messagesOf(language);
+    const folder = freshFolder("hand-back-" + action);
+    const stopAsked = join(folder, "asked");
+    const stopsWhen = join(folder, "release");
+    const calls = action === "driving" ? fill.calls : [...fill.calls, click("Submit application")];
+    const next = turnsIn(language, second, [{ calls, waits: true, stopAsked, stopsWhen }, fill]);
+    const turns = [...turnsIn(language, form, [paused]), ...next.slice(1)];
+    const app = await appWith("hand-back-" + action + "-app", language, turns);
+    const { page } = app;
+    const bar = browserBar(page);
+    const take = bar.getByRole("button", { name: say("browser.takeControl") });
+    const back = bar.getByRole("button", { name: say("browser.handBack") });
+    try {
+      const { first, active } = await reopenPaused(page, say);
+      const tasks = toldTasks(app.userData);
+      const retry = action === "retry" || action === "driving";
+      await shown(action === "driving" ? take : back, { timeout: STEP_MS });
+      if (retry) await page.evaluate((id) => window.applycalm.tryJobAgain(id), first);
+      else await back.click();
+      const deadline = Date.now() + STEP_MS;
+      while (!existsSync(stopAsked)) {
+        assert.ok(Date.now() < deadline, "Hand back never stopped the earlier turn");
+        await setImmediate();
       }
-    },
-  );
+      if (action === "retry")
+        await page.evaluate(async (id) => {
+          await window.applycalm.tryJobAgain(id);
+          await window.applycalm.handBack(id);
+        }, first);
+      const activity = await page.evaluate(() => window.applycalm.getBrowserActivity());
+      assert.ok(typeof activity === "object" && activity.application === first);
+      await shown(take);
+      if (!retry) await attachmentShot(page, join(shots, language + "-starting.png"));
+      await take.click();
+      assert.equal(await page.evaluate(() => window.applycalm.getBrowserActivity()), "person");
+      await shown(bar.getByText(say("browser.personDriving")));
+      writeFileSync(stopsWhen, "");
+      await shown(back, { timeout: STEP_MS });
+      await untilEnded(page, "ended: tookControl");
+      assert.deepEqual(toldTasks(app.userData), tasks);
+      assert.equal(await page.evaluate((id) => window.applycalm.reviewForm(id), active), true);
+      assert.equal(
+        forms.requests.some((request) => request.submit),
+        false,
+      );
+    } finally {
+      writeFileSync(stopsWhen, "");
+      await app.close();
+    }
+  });
 }
+
+void test("a stale Hand back leaves a paused job and the active fill alone", LIMIT, async () => {
+  const next = turnsIn("en", second, [fill]);
+  const turns = [...turnsIn("en", form, [paused]), ...next.slice(1)];
+  const app = await appWith("stale-hand-back", "en", turns);
+  try {
+    const { page } = app;
+    const { first, active } = await reopenPaused(page, messagesOf("en"));
+    const job = await page.evaluate(async (id) => {
+      await window.applycalm.handBack(id);
+      return window.applycalm.getJob(id);
+    }, first);
+    assert.equal(job.application.status, "needsYou");
+    const activity = await page.evaluate(() => window.applycalm.getBrowserActivity());
+    assert.ok(typeof activity === "object" && activity.application === active);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("Take control updates the bar before a slow stop finishes", LIMIT, async () => {
   const say = messagesOf("en");

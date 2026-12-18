@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 288 on takeover-before-drive. Check the startup fix in Electron and finish the council review. The owner delegated merges and allowed backup reviewers on 2026-12-18.
+Next 288 on takeover-before-drive, PR 304. Verify the council fixes and rebase when checks pass. The owner delegated merges and allowed backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -290,6 +290,7 @@ The stack holds 235 to 246.
 289. Check that Quit waits for a run to save after Stop fails (council, Next 286).
 290. Check cleanup and error reporting when a tool close fails during startup, a harness failure, posting closure or a status move (council, Next 286).
 291. Check errors from job buttons, navigation and tab clicks, plus stale or missing Take control after a switch during an outage (council, Next 287).
+292. Check whether an automatic continuation can displace Hand back during a save (PR 304).
 
 ## Questions
 
@@ -303,4 +304,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 288. Hand back watches the tab while a document saves or another job stops. Take control and Stop can cancel the fill before the harness starts.
+- 2026-12-19 Next 288. Take control cancels a retry while another job stops. A cancelled fill leaves the previous job's page and held forms alone.
