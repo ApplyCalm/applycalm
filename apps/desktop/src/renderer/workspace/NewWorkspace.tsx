@@ -49,7 +49,7 @@ function AddJob({
   return (
     <section
       aria-labelledby="add-job"
-      className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto px-4 pb-6"
+      className="mb-2 flex min-h-0 flex-1 flex-col justify-end-safe gap-4 overflow-y-auto px-4 pt-2 pb-4"
     >
       <h2 id="add-job" className="text-heading font-medium">
         {t("start.title")}

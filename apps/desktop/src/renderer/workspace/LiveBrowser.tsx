@@ -1,7 +1,7 @@
-import { ArrowLeft, ArrowRight, BookmarkPlus, RotateCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookmarkPlus, CircleAlert, RotateCw } from "lucide-react";
 import { type RefObject, use, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, FOCUS, IconButton } from "@applycalm/ui";
+import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
 import { CoveredContext } from "../frame/covered.ts";
@@ -322,9 +322,22 @@ function SaveJobButton({
   );
 }
 
+function ActivityNotice() {
+  const { t } = useTranslation();
+  return (
+    <p
+      role="alert"
+      className="flex shrink-0 items-center gap-1.5 px-1 text-small font-medium text-danger"
+    >
+      <Icon icon={CircleAlert} />
+      {t("browser.activityUnavailable")}
+    </p>
+  );
+}
+
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
 export function LiveBrowserPane({ handBack }: PaneProps) {
-  const { agent, reads, busy, control } = useBrowserControl(handBack);
+  const { agent, reads, busy, control, outage } = useBrowserControl(handBack);
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
@@ -371,6 +384,7 @@ export function LiveBrowserPane({ handBack }: PaneProps) {
           }}
         />
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
+        {outage ? <ActivityNotice /> : null}
         {agent === null ? null : <DrivingMark agent={agent} reads={reads} />}
         {control === undefined ? null : <ControlButton control={control} />}
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
