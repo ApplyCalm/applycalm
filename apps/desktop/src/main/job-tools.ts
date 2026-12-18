@@ -123,10 +123,27 @@ export async function tookControl(
   // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
-  if (await runs.options.workspace(handedOver(driven.run))) return;
-  if (runs.working.get(application) !== fiber) return;
-  runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "tookControl"));
-  await runs.ends.stop(fiber);
+  const stop = async () => {
+    if (runs.working.get(application) !== fiber) return;
+    runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "tookControl"));
+    await runs.ends.stop(fiber);
+  };
+  try {
+    if (await runs.options.workspace(handedOver(driven.run))) return;
+  } catch (lookupError) {
+    // Only a confirmed handoff lets the harness finish on its own.
+    try {
+      await stop();
+    } catch (stopError) {
+      throw new AggregateError(
+        [lookupError, stopError],
+        "Take control failed to read the handoff and stop the turn",
+        { cause: stopError },
+      );
+    }
+    throw lookupError;
+  }
+  await stop();
 }
 
 /**
