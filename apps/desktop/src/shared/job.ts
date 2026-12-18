@@ -381,11 +381,22 @@ export const TailoredCvSchema = Schema.Struct({
 });
 export type TailoredCv = typeof TailoredCvSchema.Type;
 
+/** Tab control must remain available even when the saved application cannot be read. */
+const JobActivitySchema = Schema.Struct({
+  working: Schema.Boolean,
+  /** Whether the turn at work drives the tab, as a fill turn does (ARCHITECTURE §4.3). */
+  drives: Schema.Boolean,
+  /** Whether the tab that turn drives is the person's now, though the turn still works. */
+  personsTab: Schema.Boolean,
+});
+export type JobActivity = typeof JobActivitySchema.Type;
+export const parseJobActivity = Schema.decodeUnknownSync(JobActivitySchema);
+
 /** An application and its runs, the first first, and whether a turn is at work now. */
 export const JobViewSchema = Schema.Struct({
   application: ListedApplicationSchema,
   runs: Schema.Array(JobRunSchema),
-  working: Schema.Boolean,
+  ...JobActivitySchema.fields,
   /** How the person fits the job, once the agent recorded it, which the fit card shows. */
   fit: Schema.NullOr(
     Schema.Struct({ strengths: Schema.Array(Schema.String), gaps: Schema.Array(Schema.String) }),
@@ -403,10 +414,6 @@ export const JobViewSchema = Schema.Struct({
   tailored: Schema.NullOr(
     Schema.Struct({ ...TailoredCvSchema.fields, revision: Schema.optionalKey(CvRevision) }),
   ),
-  /** Whether the turn at work drives the tab, as a fill turn does (ARCHITECTURE §4.3). */
-  drives: Schema.Boolean,
-  /** Whether the tab that turn drives is the person's now, though the turn still works. */
-  personsTab: Schema.Boolean,
   /** Whether the fill turn is due, which Hand back starts while no turn works. */
   fillDue: Schema.Boolean,
   /**

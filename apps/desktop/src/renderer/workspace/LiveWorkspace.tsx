@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, SidebarButton } from "@applycalm/ui";
-import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
+import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
@@ -39,6 +39,23 @@ import { atWork } from "../applications/live-record.ts";
 import type { Application, Status } from "../preview/model.ts";
 import { type RunActions, RunActionsContext } from "./run-actions.ts";
 
+interface ReadFailure {
+  readonly error: unknown;
+  readonly activity: JobActivity | null;
+}
+
+async function readJob(id: string): Promise<JobView | ReadFailure> {
+  try {
+    return await window.applycalm.getJob(id);
+  } catch (error) {
+    try {
+      return { error, activity: await window.applycalm.getJobActivity(id) };
+    } catch (cause) {
+      return { error: new AggregateError([error, cause]), activity: null };
+    }
+  }
+}
+
 /**
  * Application `id` and its runs, read again each time the main process says its feed changed. As it
  * opens, the main process asks whether its posting is still open (ARCHITECTURE §6.3).
@@ -46,6 +63,7 @@ import { type RunActions, RunActionsContext } from "./run-actions.ts";
 function useJob(id: string, settings: SettingsState["settings"]) {
   const [current, setCurrent] = useState<{
     view?: JobView;
+    activity?: JobActivity | null;
     settings?: SettingsState["settings"];
     failedFor?: SettingsState["settings"];
     reload?: () => void;
@@ -55,11 +73,12 @@ function useJob(id: string, settings: SettingsState["settings"]) {
     void window.applycalm.checkPosting(id);
   }, [id]);
   useEffect(() => {
-    const reads = latestReads<JobView | { error: unknown }>((view) => {
+    const reads = latestReads<JobView | ReadFailure>((view) => {
       if ("error" in view) {
         window.reportError(view.error);
         setCurrent((last) => ({
           ...(last?.view?.application.id === id ? last : {}),
+          activity: view.activity,
           failedFor: settings,
           reload: read,
           retrying: false,
@@ -73,7 +92,7 @@ function useJob(id: string, settings: SettingsState["settings"]) {
     });
     function read() {
       setCurrent((last) => (last?.reload ? { ...last, retrying: true } : last));
-      void reads.read(() => window.applycalm.getJob(id).catch((error: unknown) => ({ error })));
+      void reads.read(() => readJob(id));
     }
     read();
     const stop = window.applycalm.onJobChanged((changed) => {
@@ -88,11 +107,12 @@ function useJob(id: string, settings: SettingsState["settings"]) {
   // A previous failure says nothing about the read that new settings just started.
   const reload = current?.failedFor === settings ? current.reload : undefined;
   const retrying = current?.retrying === true;
-  const refreshing = !view || current?.settings !== settings;
-  const failed = refreshing && reload !== undefined;
+  const failed = reload !== undefined;
+  const refreshing = !view || current?.settings !== settings || failed;
   // Keep the feed mounted so a pending CV choice survives the settings refresh.
   return {
     view,
+    activity: current?.activity,
     reload,
     retry: failed ? <RetryRead reload={reload} retrying={retrying} /> : null,
     off: failed && !retrying ? "unavailable" : refreshing ? "loading" : undefined,
@@ -236,12 +256,23 @@ const sendable = (text: string): boolean => {
 const runOf = (view: JobView | undefined): string | undefined =>
   view === undefined ? undefined : `${view.application.id}/${view.runs.length}`;
 
-/** Take control while the agent fills the tab, or Hand back, which goes on with the fill. */
-function controlOf(application: Application | undefined, id: string): Control | undefined {
-  if (application?.agentDriving === true && application.agentReads !== true)
-    return { take: () => void window.applycalm.takeControl(id) };
-  if (application?.handBack === true) return { handBack: () => void window.applycalm.handBack(id) };
-  return undefined;
+// A failed read can leave an old feed on screen. Only a fresh view can say a fill is due again.
+function browserOf(
+  id: string,
+  application: Application | undefined,
+  activity: JobActivity | null | undefined,
+  working: boolean,
+) {
+  if (activity === null || (!activity && !application)) return { agent: null, busy: true };
+  const agent = activity
+    ? activity.working && !activity.personsTab
+    : application?.agentDriving === true;
+  const reads = activity ? activity.working && !activity.drives : application?.agentReads === true;
+  let control: Control | undefined;
+  if (agent && !reads) control = { take: () => void window.applycalm.takeControl(id) };
+  else if (!activity && application?.handBack)
+    control = { handBack: () => void window.applycalm.handBack(id) };
+  return { agent, reads, busy: activity?.working ?? working, control };
 }
 
 const NO_ACCOUNTS: readonly CodexAccount[] = [];
@@ -328,7 +359,7 @@ function useRunActionsFor(id: string, view: JobView | undefined) {
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const { view, reload, retry, off, attach } = useJob(id, state.settings);
+  const { view, activity, reload, retry, off, attach } = useJob(id, state.settings);
   const application = useLiveApplication(view);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
@@ -372,12 +403,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   }
                 />
               </AgentPane>
-              <LiveBrowserPane
-                agent={application?.agentDriving === true}
-                reads={application?.agentReads === true}
-                busy={view?.working === true}
-                control={controlOf(application, id)}
-              />
+              <LiveBrowserPane {...browserOf(id, application, activity, view?.working === true)} />
             </AppFrame>
           </CoveredContext>
           <PicturePreview picture={preview.picture} onClose={preview.close} />

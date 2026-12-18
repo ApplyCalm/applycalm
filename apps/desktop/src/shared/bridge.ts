@@ -11,6 +11,7 @@ import type {
   CvApproval,
   CvChoice,
   HeldSend,
+  JobActivity,
   JobView,
   OpenEmailResult,
   QuestionAnswer,
@@ -129,6 +130,7 @@ export const CHANNELS = {
   startJob: "job:start",
   saveTabJob: "job:save-tab",
   getJob: "job:get",
+  getJobActivity: "job:activity",
   stopJob: "job:stop",
   tryJobAgain: "job:try-again",
   confirmJobProvider: "job:provider",
@@ -249,6 +251,7 @@ export interface ApplyCalmBridge {
   readonly saveTabJob: () => Promise<SaveTabJobResult>;
   /** An application and its runs, for the Workspace's feed. */
   readonly getJob: (application: string) => Promise<JobView>;
+  readonly getJobActivity: (application: string) => Promise<JobActivity>;
   /** The person's Stop: the turn at work ends. */
   readonly stopJob: (application: string) => Promise<void>;
   /** Runs the turn the application is due: its first turn again, or the one after it. */

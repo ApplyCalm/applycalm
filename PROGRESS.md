@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 278 on explain-workspace-failure. All three reviews are in. All 242 tests in 24 macOS suites passed. Check CI and verify recovery on main after the owner merges.
+Next 279 on keep-browser-control-on-read-failure. All 233 tests in 27 macOS suites passed. Claude and Codex reviewed the change. Finish the Gemini review and check CI before manual merge.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -276,9 +276,12 @@ The stack holds 235 to 246.
 275. Done on main 10345614 (PR 291).
 276. Done on main 8ded8a4e (PR 292).
 277. Done on main 7f176613 (PR 294).
-278. Explain why the message box cannot send or attach after a read failure. It still says the job is loading or the site needs confirmation. A failed refresh after Settings can also leave Send off with no retry (Claude, Next 277).
+278. Done on main bf6ef026 (PR 295).
 279. Check who the browser says has control if a job fails to reopen while the agent works. Take control can disappear until the next good read (Gemini, Next 277).
-280. Show when a live job update failed to load. The last view may still show Stop after a run ends (council, Next 278).
+280. Match Stop to the running turn when a job read fails. It can disappear during a read or stay after the turn ends (council, Next 278 and 279).
+281. Check which job controls the shared tab when the person opens another job during a fill (Codex, Next 279).
+282. Check Take control if the database fails while the turn checks for a handoff (Codex, Next 279).
+283. Check whether the bar briefly shows a reading turn while a handoff finishes and the job cannot load (Claude, Next 279).
 
 ## Questions
 
@@ -292,6 +295,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 279. Take control stopped a fill when the application failed to reopen. Reload application restored Hand back after a failed refresh in English and Arabic.
+- 2026-12-18 Verified PR 295 on main bf6ef026. All 110 tests in 12 macOS suites passed. Reload application restored Send and the agent picker with the draft intact in both languages.
 - 2026-12-18 Next 278. Reload application restores Send and the agent picker after a failed Settings refresh. The draft survived. In both languages the attachment warning cleared when its cause changed.
-- 2026-12-18 Verified PR 294 on main 7f176613. All 166 tests across 16 macOS suites passed. In both languages retry kept the file and focus, and its button cleared both site choices.
-- 2026-12-18 Next 277. The Workspace now offers Try again when a job fails to open. Moving it to the header kept a second click off both site choices at 960 × 640. In English and Arabic the message box took focus and the waiting picture after retry.

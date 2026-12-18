@@ -242,8 +242,8 @@ function LiveTabs({ state, onTrouble }: LiveTabsProps) {
 }
 
 interface PaneProps {
-  /** The agent drives the tab. */
-  readonly agent?: boolean;
+  /** With no answer yet, the bar cannot promise the person control. */
+  readonly agent?: boolean | null;
   /** It drives only to read, as before the person confirms a site. */
   readonly reads?: boolean;
   /** A turn of the open application is working, even if it does not drive the tab. */
@@ -362,7 +362,7 @@ export function LiveBrowserPane({
           }}
         />
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
-        <DrivingMark agent={agent} reads={reads} />
+        {agent === null ? null : <DrivingMark agent={agent} reads={reads} />}
         {control === undefined ? null : <ControlButton control={control} />}
         <SaveJobButton state={state} busy={agent || reads || busy} onTrouble={onTrouble} />
         <MoreMenu look={state?.look} more={more} onTrouble={onTrouble} />
