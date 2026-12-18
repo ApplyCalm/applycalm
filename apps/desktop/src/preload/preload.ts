@@ -11,6 +11,7 @@ import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import {
   parseApplicationId,
+  parseJobActivity,
   parseJobView,
   parseOpenEmailResult,
   parseSaveTabJobResult,
@@ -112,6 +113,8 @@ const bridge: ApplyCalmBridge = {
   saveTabJob: async () => parseSaveTabJobResult(await ipcRenderer.invoke(CHANNELS.saveTabJob)),
   getJob: async (application) =>
     parseJobView(await ipcRenderer.invoke(CHANNELS.getJob, application)),
+  getJobActivity: async (application) =>
+    parseJobActivity(await ipcRenderer.invoke(CHANNELS.getJobActivity, application)),
   stopJob: (application) => done(CHANNELS.stopJob, application),
   tryJobAgain: (application, searchModel = null) =>
     done(CHANNELS.tryJobAgain, { application, searchModel }),

@@ -109,6 +109,10 @@ const storedJob = (id: number) =>
     };
   });
 
+function activityOf(runs: JobRuns, id: number) {
+  return { working: runs.working(id), drives: runs.drives(id), personsTab: runs.personsTab(id) };
+}
+
 async function jobView(services: JobServices, id: number): Promise<JobView> {
   const { runs, workspace, files, held } = services;
   const stored = await workspace(storedJob(id));
@@ -122,7 +126,6 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
       endedAt,
       events,
     })),
-    working: runs.working(id),
     fit: stored.fit,
     cvs: stored.cvs,
     tailored: await tailoredView(
@@ -130,8 +133,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
       id,
       stored.runs.flatMap((run) => run.events),
     ),
-    drives: runs.drives(id),
-    personsTab: runs.personsTab(id),
+    ...activityOf(runs, id),
     fillDue: stored.due === "fill",
     messages: stored.messages,
     takesPictures: stored.takesPictures,
@@ -385,6 +387,10 @@ function serveRecord(
   moves: Map<number, number>,
 ): void {
   handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, moves, move));
+  handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
+  handle(window, CHANNELS.getJobActivity, ApplicationIdSchema, (id) =>
+    activityOf(services.runs, Number(id)),
+  );
   handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
     services.workspace(recordOf(services.files.folder, Number(id))),
   );
@@ -430,7 +436,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
       }),
     ),
   );
-  handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
   handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => stop(Number(id)));
   handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry) =>
     ordered(retry.application, (current) => again(services, retry, current)),

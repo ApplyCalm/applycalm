@@ -5,6 +5,7 @@ import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { browserBar, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import {
   appWith,
   attachmentShot,
@@ -92,8 +93,102 @@ async function closeSettings(page: Page, say: Say) {
   await shown(page.locator("[data-page-window]"), { state: "hidden" });
 }
 
+async function refreshAfterTake(page: Page, say: Say, folder: string, language: string) {
+  const handBack = browserBar(page).getByRole("button", { name: say("browser.handBack") });
+  await shown(handBack);
+  const id = shownId(page);
+  const unblock = blockAttachments(folder, id);
+  const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+  await page.evaluate(
+    (application) => window.applycalm.setPinned({ application, pinned: true }),
+    id,
+  );
+  await failed;
+  await shown(page.getByText(say("workspace.refreshFailed"), { exact: true }));
+  assert.equal(await handBack.count(), 0);
+  await attachmentShot(page, join(shots, `${language}-hand-back.png`));
+  unblock();
+  await page.getByRole("button", { name: say("workspace.reload") }).click();
+  await shown(handBack);
+}
+
 for (const language of ["en", "ar"] as const) {
   const say = messagesOf(language);
+  void test(
+    `an agent reading the job stays visible after a failed open in ${language}`,
+    LIMIT,
+    async () => {
+      const reading = { calls: firstTurnCalls(form).slice(0, 3), waits: true };
+      const app = await appWith(`reading-${language}`, language, [reading], "dark");
+      const { page } = app;
+      try {
+        await send(page, say, link);
+        const bar = browserBar(page);
+        const mark = bar.getByText(say("browser.agentReading"));
+        await shown(mark, { timeout: STEP_MS });
+        const id = shownId(page);
+        const unblock = blockAttachments(app.userData, id);
+        await reopen(page, say, id);
+        await shown(mark);
+        assert.equal(
+          await bar.getByRole("button", { name: say("browser.takeControl") }).count(),
+          0,
+        );
+        assert.equal(
+          await bar.getByRole("button", { name: say("browser.saveJob") }).isDisabled(),
+          true,
+        );
+        unblock();
+        await page.getByRole("button", { name: say("workspace.reload") }).click();
+        await shown(page.getByRole("button", { name: say("composer.stop") }));
+        await shown(mark);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `Take control stays available when a filling application cannot reopen in ${language}`,
+    LIMIT,
+    async () => {
+      const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+      const app = await appWith(`control-${language}`, language, turnsIn(language, form, [fill]));
+      const { page } = app;
+      try {
+        await toFill(page, say, form);
+        const id = shownId(page);
+        const bar = browserBar(page);
+        const take = bar.getByRole("button", { name: say("browser.takeControl") });
+        await shown(take, { timeout: STEP_MS });
+        const unblock = blockAttachments(app.userData, id);
+        await reopen(page, say, id);
+        await attachmentShot(page, join(shots, `${language}-control.png`));
+        assert.equal(await bar.getByText(say("browser.personDriving")).count(), 0);
+        await shown(bar.getByText(say("browser.agentDriving")));
+        await shown(take);
+        assert.equal(
+          await bar.getByRole("button", { name: say("browser.saveJob") }).isDisabled(),
+          true,
+        );
+        await take.click();
+        await shown(bar.getByText(say("browser.personDriving")), { timeout: STEP_MS });
+        assert.equal(await take.count(), 0);
+        await shown(page.getByText(say("workspace.readFailed"), { exact: true }));
+        unblock();
+        await page.getByRole("button", { name: say("workspace.reload") }).click();
+        await untilEnded(page, "ended: tookControl");
+        await refreshAfterTake(page, say, app.userData, language);
+        assert.deepEqual(
+          forms.requests.filter((request) => request.submit),
+          [],
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   for (const action of ["drop", "paste", "paperclip"]) {
     void test(
       `the message box explains a failed open on ${action} in ${language}`,
