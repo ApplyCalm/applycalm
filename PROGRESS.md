@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish review and CI on PR 280. After the owner's manual merge, verify tailoring on main, then fix Next 259 before 260.
+Finish checks and review for Next 261 on tailoring-read-lock. After the owner's merge, verify concurrent tailoring on main. Then fix approval (259), queued turns (260), inconsistent CVs (262) and the fit card test (263).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -121,7 +121,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 111. Done.
 112. Done.
 113. Done.
-114. Read the chosen CV and its entries in one transaction for tailoring (PR 280).
+114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
 117. Find why whole e2e runs end tests with "The app was still running 10 s after SIGTERM", in the files that end first, where every file that failed passes alone: 0 to 45 tests a run on 2026-12-08 and 09 at loads of 57 to 90, and a sample showed one such app's main thread idle. PR 276 saw this on the first test in 11 files. All four quit tests passed.
@@ -258,7 +258,10 @@ The stack holds 235 to 246.
 257. Done on main at 9bd08ac1. All 137 Activity and navigation tests passed. Checked the links and heading in English and Arabic.
 258. Check whether pressing an open search result step after leaving it for the composer moves its label before the click lands. Focusing links already takes 44 px from the feed (PR 275).
 259. Read the CV and profile together during approval. A concurrent exclusion put private text on the waiting card, in `resume.json` and in the PDF (Claude, PR 280).
-260. Refresh the task and citations when tailoring starts. Both miss exclusions saved while queued (Claude and Codex, PR 280 and main 589784a6).
+260. Refresh the task and citations when tailoring starts. Both miss exclusions saved while queued (all three reviewers, PR 280 and main 589784a6).
+261. Let tailoring read a snapshot while another connection writes (Gemini, PR 280). Both directions passed on tailoring-read-lock.
+262. Refuse a CV that already lists an excluded entry in an inconsistent database (Gemini, PR 280).
+263. After the CV fixes, wait for Settings to close before checking the model in the fit card tests. The owner approved this separate change on 2026-12-18.
 
 ## Questions
 
@@ -272,17 +275,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Use a plain BEGIN for tailoring. Before the fix a writer stalled tailoring for five seconds and both concurrent edits failed. All 24 storage tests and probes passed afterwards. Of 36 macOS desktop tests, 35 passed. The Arabic fit card test hit Next 263.
+- 2026-12-18 Verified PR 280 on main 56455c16. All 23 storage tests and probes passed. Of 27 macOS desktop tests, 25 passed. Both languages matched the model twice as Settings closed before tailoring in the fit card suite.
 - 2026-12-18 Reproduced two earlier exclusion bugs during review of PR 280. Approval can print new text. A queued turn can send old text.
 - 2026-12-18 Read the chosen CV and its profile entries in one transaction for tailoring. Both regression tests caught the excluded edit before the fix and passed afterwards.
 - 2026-12-18 Verified PR 279 on main 589784a6. All 48 desktop tests in five suites passed. Pi 1.10.0 passed the offline CV, job, cancellation, cleanup, missing server and model checks with the bundled prompt.
-
-- 2026-12-18 Isolate the Pi version check and remove the keys before workers start. Explain missing models and picture retries, name Pi on interrupted turns and show search advice once. Keep paths out of the test launcher.
-
-- 2026-12-18 Reserve direct API environment keys for Pi. Stop on a Pi crash, keep partial replies out of the feed and report workspace errors. Keep the model picker open on activation and show the link notice once.
-
-- 2026-12-18 Run Pi with its own RPC client and only the selected provider’s environment key. Require job links. Tested Pi 1.10.0 offline with a synthetic CV, job, missing tool server and Stop.
-
-- 2026-12-18 Verified PR 278 on main 416293ab. OpenCode 2.6.1 passed the offline CV, Stop, deletion and search probe. 80 of 81 desktop tests passed. The job search restart test hit the 10 s shutdown timeout in Next 117. All nine separate quit and turn stop tests passed.
-- 2026-12-18 Expire pending CV consent on account change, even after switching back. Keep the files. All 25 desktop tests passed in five suites.
-- 2026-12-18 Check the recipient before and after stopping a job. Show who receives a search retry. Keep summary instructions and check saved models.
-- 2026-12-17 Refresh OpenCode models on return from sign-in, keep each application’s pick and the chosen CV, restore retries and warn about session storage and deletion failures.
