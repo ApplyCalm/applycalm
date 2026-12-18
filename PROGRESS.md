@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish checks and review on cv-excluded-entries (262). Verify on main after merge, then fix the fit card test (263).
+PR 284 (262) now explains how to correct the CV. Finish checks and owner review, verify on main after merge, then fix the fit card test (263).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -263,6 +263,8 @@ The stack holds 235 to 246.
 262. On cv-excluded-entries, tailoring and approval refuse a CV that still lists an excluded entry.
 263. After the CV fixes, wait for Settings to close before checking the model in the fit card tests. The owner approved this separate change on 2026-12-18.
 264. Check recovery after power loss between saving the CV files and committing approval. Also check that a card left open across a profile edit shows what the person approves (Claude, consistent-cv-approval).
+265. Keep other jobs visible if one refers to a missing CV or entry, or has an unreadable saved CV (PR 284).
+266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 
 ## Questions
 
@@ -276,9 +278,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Explain how to correct a CV before retrying or approving. All 56 focused tests and 39 macOS desktop tests passed. I corrected the profile and approved the CV from both notices in English and Arabic.
 - 2026-12-18 Refuse a CV that lists an excluded entry. Withhold its card so other jobs still load. The owner approved splitting the core test. All 73 focused tests and probes passed. Four Chromium runs blocked approval and printed the corrected CV in English and Arabic.
 - 2026-12-18 Verified PR 283 on main 00428678. All 48 storage tests and probes and 56 macOS desktop tests passed. An exclusion saved while a picture loaded kept the entry out of the task in both languages.
 - 2026-12-18 Read the CV after the queued turn loads attachments. All 40 storage tests and 56 macOS desktop tests passed. Two profile saves kept excluded text out of English and Arabic tasks.
-- 2026-12-18 Verified PR 282 on main a82d3744. All 34 storage tests and probes and 31 desktop tests passed. I restored a broken folder link and retried approval in English and Arabic.
-- 2026-12-18 Refuse missing or broken application folder paths without a second error on rollback. English and Arabic retries saved readable files. All 28 storage tests and 31 macOS desktop tests passed.
-- 2026-12-18 Check the open file and folder before writing CV bytes. Restore earlier files on rollback. All 26 storage tests, six English and Arabic race cases and 31 macOS desktop tests passed.

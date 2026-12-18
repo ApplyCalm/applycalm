@@ -8,6 +8,14 @@ import { When } from "./When.tsx";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
+// A pending proposal returns after the person corrects the CV. Only a failed start needs a retry.
+const NO_RETRY: readonly RunEnd[] = [
+  "tookControl",
+  "notPublicQuestion",
+  "notPublicSaved",
+  "excludedCvCard",
+];
+
 /**
  * The run ended before its work was done: why, what to do, and Try again, as the owner chose on
  * 2026-12-02. Codex's reasons take CV import's approved words. An error Codex ended on shows what
@@ -38,6 +46,8 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     codexError: t("run.ended.codexError"),
     byPerson: t("run.ended.byPerson"),
     noCv: t("run.ended.noCv"),
+    excludedCv: t("run.ended.excludedCv"),
+    excludedCvCard: t("run.ended.excludedCv"),
     tookControl: t("run.ended.tookControl"),
     otherApplication: t("run.ended.otherApplication"),
     notPublic: t("run.ended.notPublic"),
@@ -65,10 +75,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
           <ContentText className="wrap-anywhere whitespace-pre-wrap">{item.said}</ContentText>
         </div>
       )}
-      {/* Hand back and the question card each resume work themselves. A closed posting stays closed. */}
-      {["tookControl", "notPublicQuestion", "notPublicSaved"].includes(item.reason) ? null : (
-        <Retry />
-      )}
+      {NO_RETRY.includes(item.reason) ? null : <Retry />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // How the turn of a job's run ended, as the run keeps it (ARCHITECTURE §5): done, stopped by the
 // person, taken over by them or stopped as the posting closed, refused by Codex with CV import's
 // reason, failed with what Codex said, or waiting for the person's word on a provider.
+import { EntryKeptOut } from "@applycalm/core/cvs";
 import { ModelNotInCatalog, ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { PiFailure } from "@applycalm/harness-bridge/pi/harness";
 import { AcpFailure } from "@applycalm/harness-bridge/opencode/harness";
@@ -107,5 +108,9 @@ export function turnEnd(exit: Exit.Exit<string, unknown>, by?: StoppedBy): TurnE
   }
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isSome(error)) return failedWith(error.value);
-  throw Cause.squash(exit.cause);
+  // Task preparation runs through Effect.promise, so a rejected CV arrives as a defect.
+  const defect = Cause.squash(exit.cause);
+  if (defect instanceof EntryKeptOut)
+    return { state: "failed", note: { kind: "ended", reason: "excludedCv" } };
+  throw defect;
 }
