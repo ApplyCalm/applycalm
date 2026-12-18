@@ -3,7 +3,7 @@
 // while files are held over it, the drop opens that application, and its message box takes the
 // files as it takes a drop on itself. It keeps pictures in apps/desktop/dist/e2e/sidebar-drop.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -11,8 +11,8 @@ import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { drawn } from "./find-steps.ts";
-import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
-import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { appWith, attachmentShot, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
+import { firstTurnCalls, runsShown, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { drawnPng, held, holds, png, refusal, type Sent } from "./picture-steps.ts";
 
@@ -162,6 +162,123 @@ for (const language of ["en", "ar"] as const) {
         await dragOn(rowOf(page, say, second), png("narrow.png", form), true);
         await shown(page.locator("[data-overlay]"), { state: "hidden" });
         await refusal(page, say("composer.refused.early"));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  for (const appearance of ["light", "dark"] as const) {
+    const name = `retry-${language}-${appearance}`;
+    void test(`a failed workspace read keeps a drop for retry in ${name}`, LIMIT, async () => {
+      const app = await appWith(name, language, TURNS, appearance);
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        const { first, second } = await twoApplications(page, say);
+        const picture = await drawnPng(page, "Availability");
+        const before = await page.evaluate((id) => window.applycalm.getJob(id), first);
+        const pictures = join(app.userData, "workspace", "attachments");
+        mkdirSync(pictures, { recursive: true });
+        const blocked = join(pictures, first);
+        writeFileSync(blocked, "", { flag: "wx" });
+        const pane = page.locator("[data-part=agent]");
+        const retry = pane.getByRole("button", { name: say("run.tryAgain") });
+        const pending = pane.getByText(say("workspace.pendingDrop"), { exact: true });
+        if (appearance === "dark") {
+          await dragOn(rowOf(page, say, first), png("left-behind.png", picture), true);
+          await shown(pending);
+          await rowOf(page, say, second).click();
+          await siteCard(page, say, FORM);
+          assert.deepEqual(await held(page, say), []);
+          await rowOf(page, say, first).click();
+          await shown(retry);
+          assert.equal(await pending.count(), 0);
+        }
+        await dragOn(rowOf(page, say, first), png("availability.png", picture), true);
+        await atApplication(page, first);
+        await shown(retry, { timeout: STEP_MS });
+        await shown(pane.getByRole("alert").filter({ hasText: say("workspace.readFailed") }));
+        await shown(pending);
+        await attachmentShot(page, join(shots, `${name}.png`));
+        const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+        await retry.press("Enter");
+        await failed;
+        await shown(retry.and(pane.locator('[aria-busy="false"]')));
+        assert.equal(await retry.isEnabled(), true);
+        await shown(pending);
+        assert.deepEqual(await held(page, say), []);
+        unlinkSync(blocked);
+        await retry.press("Enter");
+        await fitCard(page, say);
+        await holds(page, say, 1);
+        assert.deepEqual(await held(page, say), ["availability.png"]);
+        assert.deepEqual(
+          (await runsShown(page)).map((run) => run.id),
+          before.runs.map((run) => run.id),
+        );
+        assert.equal(await retry.count(), 0);
+        await attachmentShot(page, join(shots, `${name}-recovered.png`));
+        const composer = pane.getByRole("textbox", { name: say("composer.label") });
+        assert.equal(await composer.evaluate((box) => box === document.activeElement), true);
+        await rowOf(page, say, second).click();
+        await atApplication(page, second);
+        await siteCard(page, say, FORM);
+        assert.deepEqual(await held(page, say), []);
+      } finally {
+        await app.close();
+      }
+    });
+  }
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `a second click on Try again misses the reopened job’s controls in ${language}`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`retry-site-${language}`, language, TURNS);
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        const { first, second } = await twoApplications(page, say);
+        await rowOf(page, say, first).click();
+        await fitCard(page, say);
+        const pictures = join(app.userData, "workspace", "attachments");
+        mkdirSync(pictures, { recursive: true });
+        const blocked = join(pictures, second);
+        writeFileSync(blocked, "", { flag: "wx" });
+        await rowOf(page, say, second).click();
+        const pane = page.locator("[data-part=agent]");
+        const retry = pane.getByRole("button", { name: say("run.tryAgain") });
+        await shown(retry);
+        await setPageSize(page, { width: 960, height: 640 });
+        await drawn(page);
+        const place = await retry.boundingBox();
+        assert.ok(place);
+        unlinkSync(blocked);
+        await retry.click();
+        const card = await siteCard(page, say, FORM);
+        await shown(card.getByRole("button", { name: say("site.confirm") }));
+        // Check the whole button, since the second press can land anywhere inside it.
+        const underneath = await pane.getByRole("button").evaluateAll(
+          (buttons, area) =>
+            buttons
+              .filter((button) => {
+                const box = button.getBoundingClientRect();
+                return (
+                  box.x < area.x + area.width &&
+                  box.right > area.x &&
+                  box.y < area.y + area.height &&
+                  box.bottom > area.y
+                );
+              })
+              .map((button) => button.textContent),
+          place,
+        );
+        assert.deepEqual(underneath, []);
       } finally {
         await app.close();
       }

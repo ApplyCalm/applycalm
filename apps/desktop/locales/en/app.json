@@ -448,6 +448,8 @@
     "email": "Email"
   },
   "workspace": {
+    "readFailed": "Couldn’t open this application.",
+    "pendingDrop": "Your files are waiting. If you leave this application, you’ll need to drop them again.",
     "status": "Status",
     "moveTo": "Move to",
     "markApplied": "Mark as applied",

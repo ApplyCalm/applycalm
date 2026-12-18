@@ -25,6 +25,8 @@ export function droppedFiles(data: DataTransfer): Dropped {
 const held = new Map<string, readonly Dropped[]>();
 const listeners = new Set<() => void>();
 
+export const hasDropped = (id: string): boolean => held.has(id);
+
 /**
  * Keeps the files dropped on application `id`'s row, tells each open box, and answers whether the
  * drop held any file or folder to keep.

@@ -1,5 +1,7 @@
-import { useContext, useEffect, useMemo, useReducer, useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { useContext, useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { Button, SidebarButton } from "@applycalm/ui";
 import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
@@ -15,9 +17,11 @@ import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
+import { COMPOSER_FIELD } from "./composer-send.ts";
 import { PicturePreview } from "./ComposerPictures.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext } from "./kept.ts";
+import { hasDropped, onDropped } from "./dropped-pictures.ts";
 import { Feed } from "./Feed.tsx";
 import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
@@ -33,9 +37,10 @@ import { type RunActions, RunActionsContext } from "./run-actions.ts";
  */
 function useJob(id: string, settings: SettingsState["settings"]) {
   const [current, setCurrent] = useState<{
-    view: JobView;
-    settings: SettingsState["settings"];
+    view?: JobView;
+    settings?: SettingsState["settings"];
     reload?: () => void;
+    retrying?: boolean;
   }>();
   useEffect(() => {
     void window.applycalm.checkPosting(id);
@@ -44,12 +49,20 @@ function useJob(id: string, settings: SettingsState["settings"]) {
     const reads = latestReads<JobView | { error: unknown }>((view) => {
       if ("error" in view) {
         window.reportError(view.error);
-        setCurrent((last) => (last?.view.application.id === id ? { ...last, reload: read } : last));
+        setCurrent((last) => ({
+          ...(last?.view?.application.id === id ? last : {}),
+          reload: read,
+          retrying: false,
+        }));
         return;
       }
+      // Retry disappears on success. Leave focus alone if the person has moved elsewhere.
+      if (document.activeElement?.matches("[data-part=retry-workspace]"))
+        document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
       setCurrent({ view, settings });
     });
     function read() {
+      setCurrent((last) => (last?.reload && !last.view ? { ...last, retrying: true } : last));
       void reads.read(() => window.applycalm.getJob(id).catch((error: unknown) => ({ error })));
     }
     read();
@@ -61,9 +74,50 @@ function useJob(id: string, settings: SettingsState["settings"]) {
       stop();
     };
   }, [id, settings]);
-  const view = current?.view.application.id === id ? current.view : undefined;
+  const view = current?.view?.application.id === id ? current.view : undefined;
   // Keep the feed mounted so a pending CV choice survives the settings refresh.
-  return { view, refreshing: current?.settings !== settings, reload: view && current?.reload };
+  return {
+    view,
+    refreshing: current?.settings !== settings,
+    reload: current?.reload,
+    retrying: current?.retrying,
+  };
+}
+
+function UnopenedJob({
+  id,
+  reload,
+  retrying,
+}: {
+  readonly id: string;
+  readonly reload: (() => void) | undefined;
+  readonly retrying: boolean;
+}) {
+  const { t } = useTranslation();
+  const pending = useSyncExternalStore(onDropped, () => hasDropped(id));
+  if (!reload) return <div className="flex-1" />;
+  return (
+    <>
+      <header className="flex items-center gap-2 border-b border-line px-4 pt-3 pb-4">
+        <SidebarButton />
+        <h1 className="flex-1 text-title leading-snug font-semibold">{t("frame.workspace")}</h1>
+        {/* A second click must land on the job title, clear of the reopened feed's buttons. */}
+        <Button
+          icon={RotateCcw}
+          data-part="retry-workspace"
+          aria-busy={retrying}
+          aria-disabled={retrying}
+          onClick={retrying ? undefined : reload}
+        >
+          {t("run.tryAgain")}
+        </Button>
+      </header>
+      <div role="alert" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+        <p className="text-body text-danger">{t("workspace.readFailed")}</p>
+        {pending ? <p className="text-small text-ink-muted">{t("workspace.pendingDrop")}</p> : null}
+      </div>
+    </>
+  );
 }
 
 // While a turn works, its line counts the seconds, as the approved run shows them.
@@ -253,7 +307,7 @@ function useRunActionsFor(id: string, view: JobView | undefined) {
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const { view, refreshing, reload } = useJob(id, state.settings);
+  const { view, refreshing, reload, retrying = false } = useJob(id, state.settings);
   const application = useLiveApplication(view);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
@@ -271,7 +325,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
             <AppFrame screen={route} current="workspace" openId={id} state={state}>
               <AgentPane>
                 {application === undefined ? (
-                  <div className="flex-1" />
+                  <UnopenedJob id={id} reload={reload} retrying={retrying} />
                 ) : (
                   <>
                     <AgentHeader application={application} />
