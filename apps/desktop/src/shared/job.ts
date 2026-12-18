@@ -383,6 +383,8 @@ export type TailoredCv = typeof TailoredCvSchema.Type;
 
 /** Tab control must remain available even when the saved application cannot be read. */
 const JobActivitySchema = Schema.Struct({
+  /** A pending Stop must follow the same turn across a reload, even without a saved feed. */
+  turnId: Schema.optionalKey(Schema.Int),
   working: Schema.Boolean,
   /** Whether the turn at work drives the tab, as a fill turn does (ARCHITECTURE §4.3). */
   drives: Schema.Boolean,

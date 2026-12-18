@@ -90,7 +90,7 @@ export type FeedItem =
   | {
       readonly kind: "run";
       readonly at: Date;
-      readonly seconds: number;
+      readonly seconds: number | null;
       readonly steps: readonly StepRow[];
       readonly live?: boolean;
     }

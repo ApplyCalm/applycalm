@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 279 on keep-browser-control-on-read-failure. All 233 tests in 27 macOS suites passed. Claude and Codex reviewed the change. Finish the Gemini review and check CI before manual merge.
+Next 280 on keep-stop-on-read-failure. All 227 tests in 20 macOS suites and bun run check passed. Finish council review and CI, then verify Stop on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -277,7 +277,7 @@ The stack holds 235 to 246.
 276. Done on main 8ded8a4e (PR 292).
 277. Done on main 7f176613 (PR 294).
 278. Done on main bf6ef026 (PR 295).
-279. Check who the browser says has control if a job fails to reopen while the agent works. Take control can disappear until the next good read (Gemini, Next 277).
+279. Done on main b712d932 (PR 296).
 280. Match Stop to the running turn when a job read fails. It can disappear during a read or stay after the turn ends (council, Next 278 and 279).
 281. Check which job controls the shared tab when the person opens another job during a fill (Codex, Next 279).
 282. Check Take control if the database fails while the turn checks for a handoff (Codex, Next 279).
@@ -295,6 +295,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-18 Next 279. Take control stopped a fill when the application failed to reopen. Reload application restored Hand back after a failed refresh in English and Arabic.
-- 2026-12-18 Verified PR 295 on main bf6ef026. All 110 tests in 12 macOS suites passed. Reload application restored Send and the agent picker with the draft intact in both languages.
-- 2026-12-18 Next 278. Reload application restores Send and the agent picker after a failed Settings refresh. The draft survived. In both languages the attachment warning cleared when its cause changed.
+- 2026-12-18 Next 280. Stop follows the running turn after a failed read. The last saved steps stay available under Activity until Reload application can check the duration.
+- 2026-12-18 Verified PR 296 on main b712d932. Take control stopped a fill and Reload application restored Hand back in English and Arabic. Two reading tests timed out on Reload application.

@@ -55,9 +55,11 @@ const stepsOf = (run: JobRun): StepRow[] => [
 ];
 
 /** One run's line: how long it worked, with its steps, live while it works. */
-function lineOf(run: JobRun, now: Date): FeedItem {
+function lineOf(run: JobRun, now: Date | null): FeedItem {
   const started = date(run.startedAt);
   const ended = run.endedAt === null ? now : date(run.endedAt);
+  // Activity tells us a turn is running, but cannot identify it as this saved run.
+  if (ended === null) return { kind: "run", at: started, seconds: null, steps: stepsOf(run) };
   const seconds = Math.max(0, Math.round((ended.getTime() - started.getTime()) / 1000));
   const live = run.state === "working" ? { live: true } : {};
   return { kind: "run", at: started, seconds, steps: stepsOf(run), ...live };
@@ -335,7 +337,7 @@ function startOf(view: JobView): Placed {
 function feedOf(
   view: JobView,
   language: Language,
-  now: Date,
+  now: Date | null,
   unanswered: ReadonlySet<number>,
 ): FeedItem[] {
   const said = view.runs.at(-1)?.events.filter((event) => !TABS_OWN.has(event.kind));
@@ -435,7 +437,7 @@ const ranWithOwnSetup = (view: JobView): boolean =>
  * The application `view` holds, as the Workspace draws it at `now`. A job the agent has not read
  * goes by the words' `newApplication`, with no company.
  */
-export function applicationOf(view: JobView, words: FeedWords, now: Date): Application {
+export function applicationOf(view: JobView, words: FeedWords, now: Date | null): Application {
   const { application } = view;
   const unanswered = unansweredQuestions(view);
   return withReadyWaiting({

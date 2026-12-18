@@ -63,6 +63,7 @@ async function readJob(id: string): Promise<JobView | ReadFailure> {
 function useJob(id: string, settings: SettingsState["settings"]) {
   const [current, setCurrent] = useState<{
     view?: JobView;
+    readAt?: Date;
     activity?: JobActivity | null;
     settings?: SettingsState["settings"];
     failedFor?: SettingsState["settings"];
@@ -88,7 +89,7 @@ function useJob(id: string, settings: SettingsState["settings"]) {
       // Retry disappears on success. Leave focus alone if the person has moved elsewhere.
       if (document.activeElement?.matches("[data-part=retry-workspace]"))
         document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
-      setCurrent({ view, settings });
+      setCurrent({ view, settings, readAt: new Date() });
     });
     function read() {
       setCurrent((last) => (last?.reload ? { ...last, retrying: true } : last));
@@ -113,6 +114,7 @@ function useJob(id: string, settings: SettingsState["settings"]) {
   return {
     view,
     activity: current?.activity,
+    readAt: current?.readAt,
     reload,
     retry: failed ? <RetryRead reload={reload} retrying={retrying} /> : null,
     off: failed && !retrying ? "unavailable" : refreshing ? "loading" : undefined,
@@ -162,14 +164,14 @@ function UnopenedJob({ id, retry }: { readonly id: string; readonly retry: React
 }
 
 // While a turn works, its line counts the seconds, as the approved run shows them.
-function useNow(ticking: boolean): Date {
+function useNow(ticking: boolean, readAt: Date | undefined): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     if (!ticking) return undefined;
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, [ticking]);
-  return now;
+  return readAt && readAt > now ? readAt : now;
 }
 
 const actionsFor = (
@@ -252,10 +254,6 @@ const sendable = (text: string): boolean => {
   return length > 0 && length <= MESSAGE_MAX;
 };
 
-/** The run on screen, by its application and its place among that application's runs. */
-const runOf = (view: JobView | undefined): string | undefined =>
-  view === undefined ? undefined : `${view.application.id}/${view.runs.length}`;
-
 // A failed read can leave an old feed on screen. Only a fresh view can say a fill is due again.
 function browserOf(
   id: string,
@@ -272,7 +270,7 @@ function browserOf(
   if (agent && !reads) control = { take: () => void window.applycalm.takeControl(id) };
   else if (!activity && application?.handBack)
     control = { handBack: () => void window.applycalm.handBack(id) };
-  return { agent, reads, busy: activity?.working ?? working, control };
+  return { agent, reads, busy: working, control };
 }
 
 const NO_ACCOUNTS: readonly CodexAccount[] = [];
@@ -337,12 +335,12 @@ function useAttachmentDialogs() {
   };
 }
 
-function useLiveApplication(view: JobView | undefined) {
+function useLiveApplication(view: JobView | undefined, stale: boolean, readAt: Date | undefined) {
   const { t } = useTranslation();
-  const now = useNow(view?.working === true);
+  const now = useNow(!stale && view?.working === true, readAt);
   const language = useLanguage();
   const words = { newApplication: t("start.newApplication"), language };
-  return view === undefined ? undefined : applicationOf(view, words, now);
+  return view === undefined ? undefined : applicationOf(view, words, stale ? null : now);
 }
 
 function useRunActionsFor(id: string, view: JobView | undefined) {
@@ -359,8 +357,10 @@ function useRunActionsFor(id: string, view: JobView | undefined) {
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const { view, activity, reload, retry, off, attach } = useJob(id, state.settings);
-  const application = useLiveApplication(view);
+  const { view, activity, readAt, reload, retry, off, attach } = useJob(id, state.settings);
+  const application = useLiveApplication(view, activity !== undefined, readAt);
+  const turn = activity === undefined ? view : activity;
+  const working = turn?.working === true;
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
   const actions = useRunActionsFor(id, view);
@@ -385,11 +385,11 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   </>
                 )}
                 <Composer
-                  working={view?.working === true}
+                  working={working}
                   off={off}
                   canSend={sendable}
                   max={MESSAGE_MAX}
-                  run={runOf(view)}
+                  run={turn?.turnId?.toString()}
                   onSend={(text, pictures) => sent(id, text, pictures)}
                   attach={attach}
                   picker={preview.picker}
@@ -403,7 +403,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   }
                 />
               </AgentPane>
-              <LiveBrowserPane {...browserOf(id, application, activity, view?.working === true)} />
+              <LiveBrowserPane {...browserOf(id, application, activity, working)} />
             </AppFrame>
           </CoveredContext>
           <PicturePreview picture={preview.picture} onClose={preview.close} />
