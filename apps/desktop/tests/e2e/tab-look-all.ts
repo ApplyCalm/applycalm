@@ -255,7 +255,7 @@ async function detachedDuringStart(address: string) {
   return { beforeReload, started, schemes, back: tab.page.navigationHistory.canGoBack() };
 }
 
-async function searchResult(address: string, closeWindow = false) {
+async function searchResult(address: string, action: "open" | "close" | "reload") {
   const reports = new Set<string>();
   const loaded = Promise.withResolvers<WebContents | string>();
   const window = new BrowserWindow(HIDDEN);
@@ -279,7 +279,7 @@ async function searchResult(address: string, closeWindow = false) {
     let ready = false;
     source.once("dom-ready", () => {
       ready = true;
-      if (closeWindow) window.destroy();
+      if (action === "close") window.destroy();
     });
     source.on("did-start-navigation", (details) => {
       if (details.url.startsWith("http:")) started.push(details.url);
@@ -289,9 +289,14 @@ async function searchResult(address: string, closeWindow = false) {
       if (source.getURL() === address) loaded.resolve(source);
     });
   });
-  if (!(await tab.openSource(new URL(address), 1)))
-    throw new Error("Could not open the search result");
-  if (closeWindow) return { closed: window.isDestroyed(), started };
+  const opening = tab.openSource(new URL(address), 1);
+  if (action === "reload") {
+    // A click can already be on its way when the pane disables Reload for the empty tab.
+    await Promise.resolve();
+    await tab.reload();
+  }
+  if (!(await opening)) throw new Error("Could not open the search result");
+  if (action === "close") return { closed: window.isDestroyed(), started };
   AbortSignal.timeout(5000).addEventListener("abort", () =>
     loaded.resolve("Search result timed out"),
   );
@@ -386,10 +391,11 @@ export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
   const reloaded = await reloadFailed();
   const recovered = await afterCrash(page);
   const detached = await detachedDuringStart(page);
-  const source = await searchResult(page);
-  const closedSource = await searchResult(page, true);
+  const source = await searchResult(page, "open");
+  const closedSource = await searchResult(page, "close");
+  const reloadedSource = await searchResult(page, "reload");
   writeFileSync(
     result,
-    `${JSON.stringify({ first, interrupted, reloaded, recovered, detached, source, closedSource, unplaced, own, followed, ownAgain, over, closing })}\n`,
+    `${JSON.stringify({ first, interrupted, reloaded, recovered, detached, source, closedSource, reloadedSource, unplaced, own, followed, ownAgain, over, closing })}\n`,
   );
 }

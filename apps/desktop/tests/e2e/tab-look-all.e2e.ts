@@ -22,6 +22,7 @@ const readSeen = Schema.decodeUnknownSync(
     detached: Schema.Unknown,
     source: Schema.Unknown,
     closedSource: Schema.Unknown,
+    reloadedSource: Schema.Unknown,
     recovered: Schema.Unknown,
     reloaded: Schema.String,
     first: Schema.Struct({
@@ -100,6 +101,15 @@ void test(
     assert.deepEqual((await seen()).closedSource, { closed: true, started: [] });
   },
 );
+
+void test("a queued Reload leaves the search result opening in Light", LIMIT, async () => {
+  assert.deepEqual((await seen()).reloadedSource, {
+    readyAtStart: true,
+    schemes: "Schemes told: light.",
+    back: false,
+    reports: [forms.pageUrl("told-scheme")],
+  });
+});
 
 void test("Reload tries the first site again when it failed to open", LIMIT, async () => {
   assert.equal((await seen()).reloaded, "http://127.0.0.1:9/");
