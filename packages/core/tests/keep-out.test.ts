@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { addCv, type Cv, listCvs } from "../src/cvs.ts";
 import { changeEntry, CvsNotNamed } from "../src/keep-out.ts";
-import { addEntry, type Entry, EntryNotFound, listEntries } from "../src/profile.ts";
+import { addEntry, type Entry, EntryNotFound, listEntries, updateEntry } from "../src/profile.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
 
@@ -66,6 +66,33 @@ void test("an entry kept out of CVs leaves each CV that shows it, when those CVs
         ["Help pages", false],
       ],
       cvs: { Support: [ids.role], Writing: [], Short: [ids.role] },
+    });
+  }));
+
+void test("one confirmation removes all already excluded entries from only the named CVs", () =>
+  inFolder(async (folder) => {
+    const store = storageLayer(folder);
+    const role = await run(store, addEntry(ROLE));
+    const first = pagesOf(role);
+    const second = { ...first, title: "Ticket search" };
+    const pages = await run(store, addEntry(first));
+    const search = await run(store, addEntry(second));
+    const extra = await run(store, addEntry({ ...first, title: "Billing" }));
+    const support = await run(store, addCv(cvOf("Support", [extra, search, role, pages])));
+    const writing = await run(store, addCv(cvOf("Writing", [pages, search])));
+    await run(store, addCv(cvOf("Short", [role, search])));
+    // Direct edits reproduce stale references that the profile editor normally removes.
+    const excluded = { ...first, useInCvs: false };
+    await run(store, updateEntry(pages, excluded));
+    await run(store, updateEntry(search, { ...second, useInCvs: false }));
+    const before = await run(store, left);
+    const refused = await run(store, Effect.flip(changeEntry(pages, excluded, [support])));
+    assert.ok(refused instanceof CvsNotNamed);
+    assert.deepEqual(await run(store, left), before);
+    await run(store, changeEntry(pages, excluded, [support, writing]));
+    assert.deepEqual(await run(store, left), {
+      entries: before.entries,
+      cvs: { Support: [extra, role], Writing: [], Short: [role, search] },
     });
   }));
 

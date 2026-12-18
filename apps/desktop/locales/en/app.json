@@ -915,7 +915,7 @@
   },
   "keepOut": {
     "title": "Take {{name}} out of your CVs?",
-    "cvs": "These CVs will no longer show it:",
+    "cvs": "These CVs will no longer include this entry or any others you've already excluded.",
     "final": "If you let the agent use the entry again later, it does not come back to these CVs by itself.",
     "confirm": "Take out and save",
     "cancel": "Cancel"

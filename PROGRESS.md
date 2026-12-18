@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 284 (262) now explains how to correct the CV. Finish checks and owner review, verify on main after merge, then fix the fit card test (263).
+PR 284 (262) now removes all excluded entries from the confirmed CVs. Finish checks and owner review, verify on main after merge, then fix the fit card test (263).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -278,6 +278,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Fixed recovery when one CV still listed two excluded entries. All 58 storage and 39 desktop tests passed. One confirmation removed both projects in English and Arabic. I checked the dialog in both themes at both window sizes.
 - 2026-12-18 Explain how to correct a CV before retrying or approving. All 56 focused tests and 39 macOS desktop tests passed. I corrected the profile and approved the CV from both notices in English and Arabic.
 - 2026-12-18 Refuse a CV that lists an excluded entry. Withhold its card so other jobs still load. The owner approved splitting the core test. All 73 focused tests and probes passed. Four Chromium runs blocked approval and printed the corrected CV in English and Arabic.
 - 2026-12-18 Verified PR 283 on main 00428678. All 48 storage tests and probes and 56 macOS desktop tests passed. An exclusion saved while a picture loaded kept the entry out of the task in both languages.

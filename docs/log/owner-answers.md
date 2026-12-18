@@ -322,6 +322,8 @@ What happens to a saved CV that shows an entry when the person keeps that entry 
 
 Answer: The CV drops it. The switch goes through, and every saved CV that showed the entry stops showing it. Before it does, the app names the CVs that will change and asks the person to confirm.
 
+On 2026-12-18 the owner clarified what happens if a named CV still lists other entries the person already excluded. The dialog explains that confirming removes all of them from the named CVs. Other CVs stay unchanged.
+
 What an import does with an entry My profile keeps out of CVs, when a CV in the files lists it.
 
 Answer, on 2026-12-08: Leave it out. The new CV is saved without the entry, the entry stays kept out, and the import's review says nothing more than before.

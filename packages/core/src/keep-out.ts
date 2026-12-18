@@ -19,12 +19,18 @@ export const changeEntry = (id: number, entry: Entry, named: readonly number[]) 
     const sql = yield* SqlClient.SqlClient;
     const changing = Effect.gen(function* () {
       if (!entry.useInCvs) {
-        const cvs = yield* listCvs;
-        const showing = cvs.filter((cv) => cv.entryIds.includes(id)).map((cv) => cv.id);
+        const affected = (yield* listCvs).filter((cv) => cv.entryIds.includes(id));
+        const showing = affected.map((cv) => cv.id);
         const asNamed =
           showing.length === new Set(named).size && showing.every((cv) => named.includes(cv));
         if (!asNamed) return yield* new CvsNotNamed({ showing });
-        yield* dropFromCvs(new Set([id]));
+        if (affected.length > 0) {
+          // A second excluded entry would make the corrected CV fail validation.
+          const excluded = yield* sql<{ id: number }>`
+            SELECT id FROM experience_items WHERE use_in_cvs = 0
+          `;
+          yield* dropFromCvs(affected, new Set([id, ...excluded.map((row) => row.id)]));
+        }
       }
       return yield* updateEntry(id, entry);
     });

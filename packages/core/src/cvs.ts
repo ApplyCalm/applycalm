@@ -129,10 +129,10 @@ export const listCvs = Effect.gen(function* () {
   return yield* findAll(undefined);
 });
 
-/** Takes the entries of `gone` out of each CV that shows one, and keeps the rest in their order. */
-export const dropFromCvs = (gone: ReadonlySet<number>) =>
+/** Only the supplied CVs may change. Keep their remaining entries in order. */
+export const dropFromCvs = (cvs: readonly StoredCv[], gone: ReadonlySet<number>) =>
   Effect.gen(function* () {
-    for (const cv of yield* listCvs) {
+    for (const cv of cvs) {
       const kept = cv.entryIds.filter((entry) => !gone.has(entry));
       if (kept.length < cv.entryIds.length) {
         const { id, lastUsedAt: _used, updatedAt: _updated, ...rest } = cv;
