@@ -3,7 +3,9 @@
 // look, and as a tab closes.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
-import { type Look, lookOf } from "@applycalm/browser-engine/look";
+import { type Look, lookOf, setLook } from "@applycalm/browser-engine/look";
+import { navigateTab, navigateWithin } from "@applycalm/browser-engine/navigate";
+import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, nativeTheme, type WebContents, webContents } from "electron";
 import { darkIn, lightIn, turn } from "./tab-look.ts";
@@ -85,10 +87,164 @@ async function closedWhileAllTold<T>(
   return asked;
 }
 
+async function firstPage(window: BrowserWindow, address: string) {
+  const addresses = new Set<string>();
+  let ready = false;
+  let loadingBeforeReady = false;
+  const tab = openTab(window, {
+    onState: (state) => {
+      if (!ready && state.loading) loadingBeforeReady = true;
+      addresses.add(state.address);
+      for (const name of state.tabs) addresses.add(name.address);
+    },
+    downloads: () => undefined,
+    personDrives: () => false,
+    forms: NO_LINE,
+  });
+  let readyAtStart = false;
+  const destinations: string[] = [];
+  const told = setLook(tab.page, "light").then(() => {
+    ready = true;
+    return ready;
+  });
+  tab.page.on("did-start-navigation", (details) => {
+    if (details.url.startsWith("http:")) destinations.push(details.url);
+    if (details.url === address) readyAtStart = ready;
+  });
+  const loaded = new Promise<void>((resolve) => {
+    const finished = () => {
+      if (tab.page.getURL() !== address) return;
+      tab.page.off("did-finish-load", finished);
+      resolve();
+    };
+    tab.page.on("did-finish-load", finished);
+  });
+  // The person replaces the first address while Electron is still preparing the tab.
+  await Promise.all([tab.open(new URL("/never", address)), tab.open(new URL(address))]);
+  await loaded;
+  await told;
+  const history = tab.page.navigationHistory.getAllEntries().map((entry) => entry.url);
+  const schemes: unknown = await tab.page.executeJavaScript(
+    'document.getElementById("told").textContent',
+  );
+  // A BrowserWindow leaves its WebContentsView alive. The popup test finds new pages by exclusion.
+  const gone = once(tab.page, "destroyed");
+  tab.page.close();
+  await gone;
+  return {
+    readyAtStart,
+    destinations,
+    loadingBeforeReady,
+    schemes,
+    history,
+    addresses: [...addresses].filter(Boolean),
+  };
+}
+
+async function interruptedStart(window: BrowserWindow, address: string) {
+  const reports = new Set<string>();
+  const fileEvent = Promise.withResolvers<string>();
+  const tab = openTab(window, {
+    onState: (state) => reports.add(state.address),
+    downloads: ({ name }) => {
+      fileEvent.resolve(name);
+      return undefined;
+    },
+    personDrives: () => false,
+    forms: NO_LINE,
+  });
+  const reader = pageReaderFor(tab.page);
+  const target = { kind: "job-link" } as const;
+  const destinations: string[] = [];
+  tab.page.on("did-start-navigation", (details) => {
+    if (details.url.startsWith("http:")) destinations.push(details.url);
+  });
+  try {
+    void setLook(tab.page, "light");
+    const never = new URL("/never", address).href;
+    const expired = await navigateWithin(0)(tab.page, reader, never, target);
+    const file = new URL("/cv.pdf", address).href;
+    // Electron can stop loading before it announces the download (Next 53).
+    await navigateTab(tab.page, reader, file, target);
+    const download = await fileEvent.promise;
+    const empty = await reader.snapshot();
+    await navigateTab(tab.page, reader, address, target);
+    const back = tab.page.navigationHistory.canGoBack();
+    const schemes: unknown = await tab.page.executeJavaScript(
+      'document.getElementById("told").textContent',
+    );
+    return {
+      expired,
+      download,
+      empty,
+      destinations,
+      back,
+      schemes,
+      reports: [...reports].filter(Boolean),
+    };
+  } finally {
+    await reader.close();
+  }
+}
+
+async function afterCrash(address: string) {
+  const file = Promise.withResolvers<string>();
+  const tab = openTab(new BrowserWindow(HIDDEN), {
+    onState: () => undefined,
+    downloads: ({ name }) => {
+      file.resolve(name);
+      return undefined;
+    },
+    personDrives: () => false,
+    forms: NO_LINE,
+  });
+  void setLook(tab.page, "light");
+  await tab.open(new URL("/cv.pdf", address));
+  await file.promise;
+  const gone = once(tab.page, "render-process-gone");
+  tab.page.forcefullyCrashRenderer();
+  await gone;
+  const reader = pageReaderFor(tab.page);
+  try {
+    const result = await navigateWithin(3000)(tab.page, reader, address, { kind: "job-link" });
+    if (!("opened" in result)) return result;
+    const schemes: unknown = await tab.page.executeJavaScript(
+      'document.getElementById("told").textContent',
+    );
+    return { schemes, back: tab.page.navigationHistory.canGoBack() };
+  } finally {
+    await reader.close();
+  }
+}
+
+async function reloadFailed() {
+  const tab = openTab(new BrowserWindow(HIDDEN), {
+    onState: () => undefined,
+    downloads: () => undefined,
+    personDrives: () => false,
+    forms: NO_LINE,
+  });
+  const started: string[] = [];
+  tab.page.on("did-start-navigation", (details) => {
+    if (details.isMainFrame) started.push(details.url);
+  });
+  void setLook(tab.page, "light");
+  const failed = once(tab.page, "did-fail-load");
+  await tab.open(new URL("http://127.0.0.1:9/"));
+  await failed;
+  const next = once(tab.page, "did-start-navigation", { signal: AbortSignal.timeout(5000) });
+  tab.reload();
+  await next;
+  return started.at(-1);
+}
+
 export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
   // The app gives Electron its own appearance as the theme (main.ts).
   nativeTheme.themeSource = "dark";
   const window = new BrowserWindow(HIDDEN);
+  const other = new BrowserWindow(HIDDEN);
+  const first = await firstPage(other, page);
+  other.destroy();
   // The look the tabs last reported, which the More menu marks.
   let marked = "";
   const tab = openTab(window, {
@@ -135,8 +291,11 @@ export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
   await closedWhileAllTold(tab, fifth, ["light"], (tabs, last) => tabs.lookAll(last));
   const closedAsTold = await read([tab.page, second], [false, false]);
   const closing = { closedHeld, closedFree, closedAsTold, atEnd };
+  const interrupted = await interruptedStart(new BrowserWindow(HIDDEN), page);
+  const reloaded = await reloadFailed();
+  const recovered = await afterCrash(page);
   writeFileSync(
     result,
-    `${JSON.stringify({ unplaced, own, followed, ownAgain, over, closing })}\n`,
+    `${JSON.stringify({ first, interrupted, reloaded, recovered, unplaced, own, followed, ownAgain, over, closing })}\n`,
   );
 }

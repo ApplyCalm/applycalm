@@ -168,7 +168,7 @@ void test(
     const turns = [{ calls: firstTurnCalls(link).slice(0, 3), waits: true }];
     writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
     const settings = { language: "en", appearance: "light", browserLook: "dark" } as const;
-    const app = await startApp(userData, settings);
+    const app = await startApp(userData, settings, { preserveTabScheme: true });
     const say = messagesOf("en");
     try {
       const { page } = app;
@@ -181,6 +181,7 @@ void test(
       const [read] = heard(userData, "ac_browser_snapshot");
       assert.match(JSON.stringify(read), /Opening hours at Orchard Lane/);
       assert.match(JSON.stringify(read), /Schemes told: dark\./);
+      assert.equal((await page.evaluate(() => window.applycalm.getTabState()))?.canGoBack, false);
       await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
       await shown(stopNote(page, say), { timeout: STEP_MS });
     } finally {

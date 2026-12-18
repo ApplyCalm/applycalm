@@ -18,6 +18,17 @@ const Tabs = Schema.Struct({ looks: List, dark: List, held: List });
 const Marked = Schema.Struct({ ...Tabs.fields, marked: Schema.String });
 const readSeen = Schema.decodeUnknownSync(
   Schema.Struct({
+    interrupted: Schema.Unknown,
+    recovered: Schema.Unknown,
+    reloaded: Schema.String,
+    first: Schema.Struct({
+      readyAtStart: Schema.Boolean,
+      destinations: List,
+      loadingBeforeReady: Schema.Boolean,
+      schemes: Schema.String,
+      history: List,
+      addresses: List,
+    }),
     unplaced: Marked,
     own: Marked,
     followed: Marked,
@@ -36,6 +47,47 @@ let ran: Promise<unknown> | undefined;
 const run = () =>
   (ran ??= lookAllInHost(freshFolder("tab-look-all"), forms.pageUrl("told-scheme")));
 const seen = async () => readSeen(await run());
+
+void test("the first page sees only Light, and Back has no earlier page", LIMIT, async () => {
+  const address = forms.pageUrl("told-scheme");
+  assert.deepEqual((await seen()).first, {
+    readyAtStart: true,
+    destinations: [address],
+    loadingBeforeReady: false,
+    schemes: "Schemes told: light.",
+    history: [address],
+    addresses: [address],
+  });
+});
+
+void test(
+  "an expired start opens no site, and a download leaves no page to read or go back to",
+  LIMIT,
+  async () => {
+    const address = forms.pageUrl("told-scheme");
+    assert.deepEqual((await seen()).interrupted, {
+      expired: { failed: "ERR_TIMED_OUT" },
+      download: "cv.pdf",
+      empty: { refused: "no_page" },
+      destinations: [new URL("/cv.pdf", address).href, address],
+      back: false,
+      schemes: "Schemes told: light.",
+      reports: [address],
+    });
+  },
+);
+
+void test("Reload tries the first site again when it failed to open", LIMIT, async () => {
+  assert.equal((await seen()).reloaded, "http://127.0.0.1:9/");
+});
+
+void test(
+  "after a download and a renderer crash the first site opens in Light",
+  LIMIT,
+  async () => {
+    assert.deepEqual((await seen()).recovered, { schemes: "Schemes told: light.", back: false });
+  },
+);
 
 // Each reading is of the first tab, then of the two tabs its page opened. `dark` says whether the
 // page is told to prefer dark, `held` whether the look holds its debugger, and `marked` is the

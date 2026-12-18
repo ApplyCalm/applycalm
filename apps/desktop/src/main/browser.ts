@@ -31,7 +31,7 @@ function serveNavigation(
   window: BrowserWindow,
   workspace: Workspace,
   made: () => BrowserTab,
-  byPerson: (move: () => void) => Promise<void>,
+  byPerson: (move: () => void | Promise<void>) => Promise<void>,
 ) {
   handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
     const address = addressToOpen(typed);
@@ -129,10 +129,9 @@ export function serveBrowser(
   };
   // The bar moves the tab on show. The agent drives only the first one, where a move takes the tab
   // from it before the page moves, as a click in the page does.
-  const byPerson = async (move: () => void) => {
+  const byPerson = async (move: () => void | Promise<void>) => {
     const taken = latest === null || latest.shown === 0 ? options.personMoves() : undefined;
-    move();
-    await taken;
+    await Promise.all([taken, move()]);
   };
   serveNavigation(window, workspace, made, byPerson);
   handle(window, CHANNELS.placeBrowser, PlaceSchema, (place) => {
