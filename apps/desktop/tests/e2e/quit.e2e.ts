@@ -11,6 +11,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import { startedSites, startFormServer } from "../forms/server.ts";
 import {
+  assertNoShaderData,
   fakeHarnessFile,
   freshFolder,
   LIMIT,
@@ -78,10 +79,11 @@ async function silentServer() {
 async function turnAtWork(
   name: string,
   link = LINK,
+  shaderCache: "default" | "off" = "off",
 ): Promise<{ app: RunningApp; userData: string; id: number }> {
   const userData = freshFolder(name);
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(TURNS)}\n`);
-  const app = await startApp(userData, { language: "en", appearance: "light" });
+  const app = await startApp(userData, { language: "en", appearance: "light" }, {}, shaderCache);
   const say = messagesOf("en");
   try {
     await send(app.page, say, link);
@@ -113,12 +115,19 @@ void test(
   "a quit the system asks for stops the turn and records it, then the app exits",
   LIMIT,
   async () => {
-    const { app, userData, id } = await turnAtWork("quit-system");
+    const { app, userData, id } = await turnAtWork("quit-system", LINK, "default");
     // close() sends SIGTERM, and fails when the app was still running 10 s later.
     await app.close();
     assert.deepEqual(await lastEnding(userData, id), STOPPED);
   },
 );
+
+void test("a fresh test profile quits without saving shaders", LIMIT, async () => {
+  const { app, userData, id } = await turnAtWork("quit-shaders");
+  await app.close();
+  assert.deepEqual(await lastEnding(userData, id), STOPPED);
+  assertNoShaderData(userData);
+});
 
 void test(
   "closing the window stops the turn and records it, then the app exits",
