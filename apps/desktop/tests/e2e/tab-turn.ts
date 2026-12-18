@@ -1,19 +1,21 @@
-// What tab-host.ts has a turn's tools and the person do at once, for turn-person.e2e.ts, with a
-// real tab and the workspace's real file: a read or a move refused off the public web lands while
-// the person's Take control is still looked up, one lands after the agent handed the tab over, and
-// one lands while the tab is the agent's (Question 77). It writes how each turn was stopped, or
-// "none", and whether the tools ended it, to the file the test names.
+// The hidden Electron host lets us inspect the workspace when Quit returns, before the process
+// exits. Its real tab also lets a refused read or move coincide with Take control (Question 77).
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
+import { addApplication } from "@applycalm/core/applications";
+import { runsOf } from "@applycalm/core/runs";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
-import { settleClosed } from "../../src/main/job-run.ts";
+import { jobRuns, settleClosed } from "../../src/main/job-run.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
 import { takeAtStart } from "./tab-startup.ts";
 import {
   activityOf,
@@ -67,6 +69,50 @@ async function failingServer() {
   });
   await reply.arrayBuffer();
   return tools;
+}
+
+async function quitAfterFailedStop(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const link = "https://orchard-lane.example/jobs/1";
+  const application = await workspace(
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: link,
+      status: "in_progress",
+    }),
+  );
+  const running = Promise.withResolvers<void>();
+  const jobs = jobRuns({
+    workspace,
+    folder,
+    runs: folder,
+    harness: () => fakeHarness([], { waits: true, released: async () => running.resolve() }),
+    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+    tab: () => page,
+    changed: (id) => assert.equal(id, application),
+    playbooks: [],
+    appLanguage: () => "en",
+  });
+  const turn = jobs.turnThenFit({
+    application,
+    link,
+    turn: jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" }),
+    tools: failingServer,
+  });
+  await Promise.race([running.promise, turn]);
+  assert.ok(jobs.working(application));
+  // Electron can exit as soon as quit settles, before the caller of turnThenFit resumes.
+  const atQuit = async () => {
+    await assert.rejects(jobs.quit(), /Failed to close tools/);
+    return readdirSync(folder).filter((name) => name.startsWith("job-"));
+  };
+  const [remaining] = await Promise.all([atQuit(), assert.rejects(turn, /Failed to close tools/)]);
+  assert.deepEqual(remaining, []);
+  const run = (await workspace(runsOf(application))).at(-1);
+  assert.equal(run?.state, "failed");
+  assert.deepEqual(run?.events.at(-1), { kind: "ended", reason: "stopped", at: run.endedAt });
 }
 
 function bothFailures(error: unknown): boolean {
@@ -169,6 +215,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await closedWhileStopping();
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
+  await quitAfterFailedStop(page, join(dirname(result), "quit"));
   await takeAtStart(page, join(dirname(result), "startup"));
   await readingDuringSave(page, dirname(result));
   await failedLookup(page, dirname(result));

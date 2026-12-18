@@ -1,8 +1,6 @@
-// A read or a move of the agent's refused off the public web as the tab goes to the person, in a
-// tab of tab-host.ts that tab-turn.ts drives: the turn the person took ends as they took it, and
-// a turn whose agent handed the tab over is left to end as its handoff does, and the agent of
-// either hears that the tab is the person's, not that its turn ended (Question 77, council of
-// off-web-ends).
+// The host checks Quit and takeover during startup before returning the three off-web refusals.
+// Only the last refusal should stop the turn. In the first two cases the person already
+// owns the tab when the refusal arrives (Question 77).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
@@ -12,7 +10,7 @@ import { turnInHost } from "./tab-host-run.ts";
 const neverInFront = watchFront("com.github.Electron");
 
 void test(
-  "taking control stops a fill during startup or a failed lookup and an off-web refusal respects ownership",
+  "Quit waits after a failed stop, Take control stops a starting fill and off-web refusals respect ownership",
   LIMIT,
   async () => {
     assert.deepEqual(await turnInHost(freshFolder("turn-person")), {
