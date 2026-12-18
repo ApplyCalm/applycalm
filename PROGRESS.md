@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 298 on shared-tab-control. The council finished, bun run check passed and all 213 tests in 24 macOS suites passed. Finish CI, rebase merge and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+Next 282 on take-control-read-failure. All 101 tests in 11 macOS suites passed. Run checks and the council, merge after CI and verify on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -279,7 +279,7 @@ The stack holds 235 to 246.
 278. Done on main bf6ef026 (PR 295).
 279. Done on main b712d932 (PR 296).
 280. Done on main 6cafab25 (PR 297).
-281. Check which job controls the shared tab when the person opens another job during a fill (Codex, Next 279).
+281. Done on main 1ace146e (PR 298).
 282. Check Take control if the database fails while the turn checks for a handoff (Codex, Next 279).
 283. Check whether the bar briefly shows a reading turn while a handoff finishes and the job cannot load (Claude, Next 279).
 284. Check recovery if the browser activity request itself fails while the app stays open. Job changes and reopening the workspace refresh it today (Gemini, PR 298).
@@ -296,5 +296,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 282. Take control stops the fill even when SQLite cannot read the handoff. A late failure leaves a newer turn alone. If closing the tools fails too, both errors reach the caller.
+- 2026-12-18 Verified PR 298 on main 1ace146e. All 93 tests in ten macOS suites passed. Switching jobs kept Take control available in English and Arabic. A double click and a held Space left the paused job alone.
 - 2026-12-18 PR 298. Taking control updates the toolbar before the harness exits. A held key or second click cannot press Hand back for another job. A paused job can resume when another turn gives up the tab.
-- 2026-12-18 Next 281. The toolbar keeps Take control when the person opens another job during a fill. A late press leaves a later fill alone. The message box still follows the selected job.

@@ -10,7 +10,8 @@ import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
-import { BrowserWindow } from "electron";
+import { SqlClient, SqlError } from "effect/sql";
+import { BrowserWindow, type WebContents } from "electron";
 import { settleClosed } from "../../src/main/job-run.ts";
 import {
   browserActivityOf,
@@ -62,11 +63,61 @@ async function failingServer() {
   return tools;
 }
 
+async function failedLookup(page: WebContents, folder: string) {
+  const workspace = openWorkspace(join(folder, "unreadable"));
+  await workspace(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`ALTER TABLE agent_runs RENAME TO unavailable_runs`;
+    }),
+  );
+  for (const situation of ["replaced", "close failed", "current"]) {
+    const replaced = situation === "replaced";
+    const turn = Effect.runFork(Effect.never);
+    const over = new AbortController();
+    const driven = { run: 1, owner: agentDrives(page, () => undefined) };
+    const runs = {
+      options: { workspace, changed: (id: number) => assert.equal(id, 1) },
+      working: new Map<number, Turn>([[1, turn]]),
+      stoppedBy: new WeakMap<Turn, StoppedBy>(),
+      ends: turnEnds(),
+      driven: new Map([[1, driven]]),
+    };
+    const tools = situation === "close failed" ? await failingServer() : undefined;
+    runs.ends.keep(turn, { over, tools });
+    const taking = tookControl(runs, 1, driven);
+    const next = replaced ? Effect.runFork(Effect.never) : undefined;
+    if (next) runs.working.set(1, next);
+    try {
+      if (tools) {
+        await assert.rejects(
+          taking,
+          (error: unknown) =>
+            error instanceof AggregateError &&
+            SqlError.isSqlError(error.errors[0]) &&
+            error.errors[1] instanceof Error &&
+            error.errors[1].message.includes("Failed to close tools"),
+        );
+      } else await assert.rejects(taking, SqlError.isSqlError);
+      assert.equal(driven.owner.isPersons(), true);
+      assert.equal(over.signal.aborted, !replaced, "Take control must stop only the current fill");
+      assert.equal(runs.stoppedBy.get(turn), replaced ? undefined : "tookControl");
+      if (next) assert.equal(next.pollUnsafe(), undefined);
+    } finally {
+      driven.owner.stop();
+      if (tools) await assert.rejects(runs.ends.stop(turn), /Failed to close tools/);
+      else await runs.ends.stop(turn);
+      if (next) await runs.ends.stop(next);
+    }
+  }
+}
+
 /** Runs the turns in a hidden tab so they never take focus. */
 export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await closedWhileStopping();
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
+  await failedLookup(page, dirname(result));
   const changes: number[] = [];
   const runs = {
     options: {
