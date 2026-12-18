@@ -294,7 +294,9 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
-    stopDriving(runs, scope.application, begun.owner);
+    // A cancelled start has no working fiber. Keep its place until endRun saves the reason.
+    if (runs.working.get(scope.application) === fiber)
+      stopDriving(runs, scope.application, begun.owner);
     // A search that ended well ends its run by the page it named, or by why it named none.
     const ended = await ending(
       async () => {
@@ -423,7 +425,7 @@ async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> {
  * asked, when no turn works, or when no turn of its own application works. Each is asked in the
  * queue, as the turn would start, so a turn started since counts.
  */
-function nextTurnsOf(runs: Runs, starting: OneAtATime) {
+export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   const { options, working } = runs;
   let latest: { application: number } | undefined;
   const stillCurrent = (application: number) => {
@@ -439,6 +441,8 @@ function nextTurnsOf(runs: Runs, starting: OneAtATime) {
       latest = { application: scope.application };
       return true;
     });
+  const anyWorking = () =>
+    working.size > 0 || [...runs.driven.keys()].some((id) => activityOf(runs, id).working);
   const next: NextTurns = {
     workspace: options.workspace,
     folder: options.folder,
@@ -446,7 +450,7 @@ function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     playbooks: options.playbooks,
     appLanguage: options.appLanguage,
     runTurn: (scope) => queued(scope, () => true),
-    runIfIdle: (scope) => queued(scope, () => working.size === 0),
+    runIfIdle: (scope) => queued(scope, () => !anyWorking()),
   };
   const unlessAtWork = (current: () => boolean, handBack?: Driven): NextTurns => ({
     ...next,
@@ -459,11 +463,11 @@ function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   const retry = (current: () => boolean): NextTurns => ({
     ...next,
     runTurn: (scope) => {
-      const free = () => current() && !runs.driven.has(scope.application);
+      const free = () => current() && !activityOf(runs, scope.application).working;
       return queued(scope, () => !("fillSite" in scope) || free());
     },
   });
-  return { next, unlessAtWork, stillCurrent, retry };
+  return { next, unlessAtWork, stillCurrent, retry, anyWorking };
 }
 
 /** The runs of every application, one turn at a time, since the app has one tab. */
@@ -473,7 +477,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const runs = sharedRuns(options, readers.readerFor);
   const { working } = runs;
   const starting = oneAtATime();
-  const { next, unlessAtWork, stillCurrent, retry } = nextTurnsOf(runs, starting);
+  const { next, unlessAtWork, stillCurrent, retry, anyWorking } = nextTurnsOf(runs, starting);
   const kept = async (application: number, change: Parameters<Workspace>[0]) => {
     await workspace(change);
     changed(application);
@@ -500,8 +504,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       return settleClosed(runs, starting, application);
     },
     working: (application) => working.has(application),
-    anyWorking: () =>
-      working.size > 0 || [...runs.driven.keys()].some((id) => activityOf(runs, id).working),
+    anyWorking,
     asked: (application) => runs.asked.get(application),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),

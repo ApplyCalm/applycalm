@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 288 on takeover-before-drive, PR 304. Verify the council fixes and rebase when checks pass. The owner delegated merges and allowed backup reviewers on 2026-12-18.
+Next 288 and 292 on takeover-before-drive, PR 304. Verify queue ordering before merge. The owner delegated merges and allowed backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -304,4 +304,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 288. Take control cancels a retry while another job stops. A cancelled fill leaves the previous job's page and held forms alone.
+- 2026-12-19 Next 288 and 292. A queued Hand back takes priority over automatic follow-ups. A stopped reader no longer takes the toolbar back.

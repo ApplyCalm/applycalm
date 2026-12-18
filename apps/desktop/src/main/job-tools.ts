@@ -78,28 +78,15 @@ export function sharedRuns(options: JobRunOptions, readerFor: Runs["readerFor"])
 /** The first tab stays open when the person switches applications. Only one turn runs at a time. */
 type Activity = Pick<Runs, "working" | "driven" | "stoppedBy">;
 
-function reading(runs: Activity): boolean {
+export function browserActivityOf(runs: Activity): BrowserActivity {
   for (const [id, turn] of runs.working) {
     if (!runs.driven.has(id) && !runs.stoppedBy.has(turn) && turn.pollUnsafe() === undefined)
-      return true;
+      return "reading";
   }
-  return false;
-}
-
-export function browserActivityOf(runs: Activity): BrowserActivity {
-  if (reading(runs)) return "reading";
   // Hand back can arrive while a different job still has to finish stopping.
   for (const [application, driven] of runs.driven) {
-    if (!driven.owner.isPersons() && !runs.working.has(application))
+    if (!driven.owner.isPersons() && runs.working.get(application)?.pollUnsafe() === undefined)
       return { application: String(application), turnId: driven.turnId };
-  }
-  for (const [application, turn] of runs.working) {
-    // An ended turn stays in working while its result is saved. It no longer has the tab.
-    if (turn.pollUnsafe() !== undefined) continue;
-    const driven = runs.driven.get(application);
-    if (!driven) return "reading";
-    if (driven.owner.isPersons()) return "person";
-    return { application: String(application), turnId: driven.turnId };
   }
   return runs.working.size === 0 && runs.driven.size === 0 ? "idle" : "person";
 }
@@ -158,7 +145,10 @@ export async function startAfterHandover<T>(
     const read = async () => agentOf(await workspace(agentChoiceOf(application)));
     const agent = await agentAfterHandover(recipient, read, handover, when);
     if (!agent || runs.quitting.now) return undefined;
-    return await begin(runs, watching ? { ...scope, handBack: watching } : scope, agent);
+    const begun = await begin(runs, watching ? { ...scope, handBack: watching } : scope, agent);
+    // Once a run exists, finish owns its cleanup.
+    watching = undefined;
+    return begun;
   } finally {
     if (watching && typeof watching.run !== "number" && runs.driven.get(application) === watching) {
       stopDriving(runs, application, watching);
@@ -305,11 +295,10 @@ export function givePersonTab(runs: Runs, application?: number): void {
 }
 
 /** Whether no turn is at work, or the tab a turn drives is the person's, as its owner says. */
-export const personDrives = (runs: Activity): boolean =>
-  !reading(runs) &&
-  (runs.driven.size === 0
-    ? runs.working.size === 0
-    : [...runs.driven.values()].every((driven) => driven.owner.isPersons()));
+export function personDrives(runs: Activity): boolean {
+  const activity = browserActivityOf(runs);
+  return activity === "person" || activity === "idle";
+}
 
 export function cancelWaiting(runs: Runs, application: number) {
   const driven = runs.driven.get(application);

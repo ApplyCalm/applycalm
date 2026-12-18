@@ -142,15 +142,22 @@ function turnsOnPage(folder: string, changes: number[]) {
 async function readingDuringSave(page: WebContents, folder: string) {
   const runs = turnsOnPage(folder, []);
   const reading = Effect.runFork(Effect.never);
-  runs.working.set(2, reading);
   const owner = agentDrives(page, () => undefined);
   runs.driven.set(1, { turnId: -1, owner, run: "waiting" });
   try {
+    assert.equal(heldFor(runs, 2, page.id), 2, "the last reader keeps its own form");
+    runs.working.set(2, reading);
     assert.equal(browserActivityOf(runs), "reading");
     assert.equal(heldFor(runs, 2, page.id), undefined);
     owner.toPerson();
     assert.equal(browserActivityOf(runs), "reading");
     assert.equal(personDrives(runs), false);
+    runs.stoppedBy.set(reading, "otherApplication");
+    assert.equal(
+      browserActivityOf(runs),
+      "person",
+      "a stopped reader cannot take the toolbar back",
+    );
   } finally {
     owner.stop();
     await runs.ends.stop(reading);
