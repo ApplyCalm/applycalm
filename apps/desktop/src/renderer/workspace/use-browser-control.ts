@@ -4,12 +4,16 @@ import { latestReads } from "../latest.ts";
 
 export type Control = Extract<BrowserActivity, object> | { readonly handBack: string };
 
-async function readActivity() {
+const FIRST_RETRY_MS = 250;
+const MAX_RETRY_MS = 4_000;
+
+type ActivityRead = BrowserActivity | { readonly error: unknown };
+
+async function readActivity(): Promise<ActivityRead> {
   try {
     return await window.applycalm.getBrowserActivity();
   } catch (error) {
-    window.reportError(error);
-    return undefined;
+    return { error };
   }
 }
 
@@ -17,11 +21,28 @@ async function readActivity() {
 export function useBrowserControl(handBack: string | undefined) {
   const [activity, setActivity] = useState<BrowserActivity>();
   useEffect(() => {
-    const reads = latestReads(setActivity);
-    const refresh = () => void reads.read(readActivity);
+    let timer: number | undefined;
+    let delay = FIRST_RETRY_MS;
+    const reads = latestReads<ActivityRead>((result) => {
+      if (typeof result === "object" && "error" in result) {
+        // A quiet fill may never send another job change. Report the outage once.
+        if (delay === FIRST_RETRY_MS) window.reportError(result.error);
+        setActivity(undefined);
+        timer = window.setTimeout(refresh, delay);
+        delay = Math.min(delay * 2, MAX_RETRY_MS);
+        return;
+      }
+      delay = FIRST_RETRY_MS;
+      setActivity(result);
+    });
+    function refresh() {
+      window.clearTimeout(timer);
+      void reads.read(readActivity);
+    }
     const stop = window.applycalm.onJobChanged(refresh);
     refresh();
     return () => {
+      window.clearTimeout(timer);
       reads.stop();
       stop();
     };

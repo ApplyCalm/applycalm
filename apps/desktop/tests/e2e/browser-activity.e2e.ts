@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { startFormServer } from "../forms/server.ts";
+import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { browserBar, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
+import { appWith, attachmentShot } from "./fit-steps.ts";
+import { shownId } from "./job-steps.ts";
+import { messagesOf } from "./messages.ts";
+
+const background = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+const form = forms.pageUrl("greenhouse");
+const shots = join(import.meta.dirname, "../../dist/e2e/browser-activity");
+mkdirSync(shots, { recursive: true });
+
+for (const language of ["en", "ar"] as const) {
+  void test(`Take control returns without another job change in ${language}`, LIMIT, async () => {
+    const say = messagesOf(language);
+    const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+    const app = await appWith(language, language, turnsIn(language, form, [fill]));
+    const { page } = app;
+    try {
+      await toFill(page, say, form);
+      const owner = shownId(page);
+      const bar = browserBar(page);
+      const take = bar.getByRole("button", { name: say("browser.takeControl") });
+      const save = bar.getByRole("button", { name: say("browser.saveJob") });
+      await shown(take);
+      const marker = join(app.userData, "workspace", "fail-browser-activity");
+      const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+      writeFileSync(marker, "", { flag: "wx" });
+      const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
+      await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+      assert.match((await failed).message, /Browser activity unavailable/);
+      await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+      await shown(bar.getByRole("status"), { state: "detached" });
+      assert.equal(await take.count(), 0);
+      assert.equal(await save.isDisabled(), true);
+      await attachmentShot(page, join(shots, `${language}-missing.png`));
+      unlinkSync(marker);
+      await shown(take, { timeout: STEP_MS });
+      await shown(bar.getByText(say("browser.agentDriving")));
+      assert.equal(await save.isDisabled(), true);
+      await attachmentShot(page, join(shots, `${language}-recovered.png`));
+      await take.click();
+      await shown(bar.getByText(say("browser.personDriving")));
+      await rows.locator(`a[href$="workspace/${owner}"]`).click();
+      await untilEnded(page, "ended: tookControl");
+      const back = bar.getByRole("button", { name: say("browser.handBack") });
+      await shown(back);
+      const idleFailure = page.waitForEvent("pageerror", { timeout: STEP_MS });
+      writeFileSync(marker, "", { flag: "wx" });
+      await page.evaluate(
+        (application) => window.applycalm.setPinned({ application, pinned: true }),
+        owner,
+      );
+      assert.match((await idleFailure).message, /Browser activity unavailable/);
+      await shown(back, { state: "detached" });
+      assert.equal(await save.isDisabled(), true);
+      unlinkSync(marker);
+      await shown(back, { timeout: STEP_MS });
+      assert.equal(await save.isEnabled(), true);
+      assert.equal(await take.count(), 0);
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+void test("the app never came to the front", background);

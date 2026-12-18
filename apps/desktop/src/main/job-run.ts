@@ -3,6 +3,7 @@
 // the person can stop. job-tools.ts holds what a turn works with.
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { checkActivityRead } from "./test-run.ts";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { dropForms } from "@applycalm/browser-engine/held";
@@ -524,7 +525,10 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     skip: (application) => kept(application, skipFit(application)),
     takeControl: (fill) => takeControl(runs, fill),
     activity: (application) => activityOf(runs, application),
-    browserActivity: () => browserActivityOf(runs),
+    browserActivity: () => {
+      if (APPLYCALM_TEST_BUILD) checkActivityRead(options.folder);
+      return browserActivityOf(runs);
+    },
     tabUser: (tabId) =>
       tabId !== undefined && tabOwners.isChild(tabId)
         ? tabOwners.ownerOf(tabId)
