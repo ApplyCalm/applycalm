@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 276 on keep-run-search-notice. All 171 tests in 14 macOS suites passed, including a late reply. Check CI and reviews, then verify the reopened run on main after the owner merges.
+PR 292 on keep-run-search-notice. All 171 macOS tests passed with the stricter wait. Check CI on the new commit, then verify on main after the owner merges.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -288,6 +288,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 PR 292. The test now waits for the refusal inside the folded run before checking that it stays hidden. Reopening showed the notice in English and Arabic.
 - 2026-12-18 Removed 28 clean T3 review worktrees. The folder fell from 27 GB to 3.8 GB. Kept three development checkouts. AGENTS.md now assigns cleanup to the parent agent after every task.
 - 2026-12-18 Next 276. Folding a run lost the search notice in both languages. It now keeps even a late reply and clears the notice after a successful retry. I checked Light and Dark. Tab and Find skipped the folded content.
 - 2026-12-18 Verified PR 291 on main 10345614. All 127 tests in ten macOS suites passed. The search step kept its notice after reopening and cleared it after retry in English and Arabic.

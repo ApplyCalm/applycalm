@@ -60,6 +60,8 @@ async function foldBeforeReply(row: Locator, heading: Locator, message: string) 
     toggle.click();
   });
   await shown(result, { state: "hidden" });
+  // The links can disappear before the reply arrives. Wait for the notice inside the fold.
+  await shown(row.getByRole("alert", { includeHidden: true }), { state: "attached" });
   assert.equal(await row.getByRole("alert").count(), 0);
   await heading.press("Enter");
   await shown(result);
