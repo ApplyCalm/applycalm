@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 277 on retry-workspace-read. All 166 tests in 16 macOS suites and bun run check passed. Finish review and CI, then verify recovery on main after the owner merges.
+Next 277 on retry-workspace-read. All three reviews are in. All 166 tests in 16 macOS suites and bun run check passed. Check CI, then verify recovery on main after the owner merges.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -277,6 +277,7 @@ The stack holds 235 to 246.
 276. Done on main 8ded8a4e (PR 292).
 277. Show why a job could not open and offer recovery. On a first read failure the Workspace has an empty feed and disabled composer. Check files dropped on that row before leaving the job (council, PR 293).
 278. Explain why the message box cannot send or attach after a read failure. It still says the job is loading or the site needs confirmation. A failed refresh after Settings can also leave Send off with no retry (Claude, Next 277).
+279. Check who the browser says has control if a job fails to reopen while the agent works. Take control can disappear until the next good read (Gemini, Next 277).
 
 ## Questions
 
