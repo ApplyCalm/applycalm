@@ -34,6 +34,7 @@ import {
   activityOf,
   browserActivityOf,
   type Driven,
+  launchTurn,
   type Made,
   type Runs,
   stopDriving,
@@ -240,7 +241,7 @@ export interface JobRuns {
 
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
 async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begun> {
-  const { options, working } = runs;
+  const { options } = runs;
   const { workspace, changed } = options;
   const harnessId = harnessOf(agent);
   const run = await workspace(startRun(scope.application, harnessId));
@@ -262,13 +263,9 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
     const work = await turnWork(runs, turnRun, made);
     const confirmed =
       harnessId !== "codex" ? undefined : await providerStore(agent.providerFile).read();
-    const harness = options.harness(confirmed, useOwnSetup, setupOf(agent));
-    const fiber = Effect.runFork(work(harness));
-    const { tools, owner, helpers } = made;
-    runs.ends.keep(fiber, { over: turnOver, tools });
-    working.set(scope.application, fiber);
-    // The page learns the turn is at work, so it shows Stop.
-    changed(scope.application);
+    const start = () => work(options.harness(confirmed, useOwnSetup, setupOf(agent)));
+    const fiber = launchTurn(runs, scope.application, { ...made, over: turnOver }, start);
+    const { owner, helpers } = made;
     return { run, cwd, fiber, turnOver, owner, helpers, agent };
   } catch (error) {
     turnOver.abort();

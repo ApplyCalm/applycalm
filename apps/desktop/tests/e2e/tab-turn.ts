@@ -4,11 +4,15 @@
 // one lands while the tab is the agent's (Question 77). It writes how each turn was stopped, or
 // "none", and whether the tools ended it, to the file the test names.
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
+import { addApplication } from "@applycalm/core/applications";
+import { runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
@@ -121,19 +125,74 @@ async function failedLookup(page: WebContents, folder: string) {
   }
 }
 
-function idleActivity(page: WebContents, folder: string) {
+async function pressIn(page: WebContents) {
+  const noted = once(page, "before-input-event");
+  page.sendInputEvent({ type: "keyDown", keyCode: "a" });
+  await noted;
+  page.sendInputEvent({ type: "keyUp", keyCode: "a" });
+}
+
+const startupJob = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://orchard-lane.example/jobs/1",
+  status: "in_progress" as const,
+};
+
+async function takeAtStart(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const link = startupJob.sourceUrl;
+  const application = await workspace(addApplication(startupJob));
+  const tasks: string[] = [];
+  const changes: number[] = [];
   const jobs = jobRuns({
-    workspace: openWorkspace(folder),
+    workspace,
     folder,
     runs: folder,
-    harness: () => fakeHarness([]),
+    harness: () =>
+      fakeHarness([], {}, async (task) => {
+        tasks.push(task);
+      }),
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     tab: () => page,
-    changed: () => assert.fail("An idle read changed a job"),
+    changed: (id) => changes.push(id),
     playbooks: [],
     appLanguage: () => "en",
   });
   assert.equal(jobs.browserActivity(), "idle");
+  assert.deepEqual(changes, []);
+  await page.loadURL("about:blank");
+  const turn = jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" });
+  for (const input of ["key", "bar", "resume", "held"]) {
+    const before = tasks.length;
+    const taken = input === "key" || input === "bar";
+    await jobs.turnThenFit({
+      application,
+      link,
+      turn,
+      tools: async ({ drive }) => {
+        const owner = drive();
+        assert.equal(jobs.working(application), false);
+        if (input === "key") await pressIn(page);
+        if (input === "bar") await jobs.takeControl();
+        if (input === "held") jobs.givePersonTab(application);
+        assert.equal(owner.isPersons(), input !== "resume");
+        return serveTools(Layer.empty);
+      },
+    });
+    assert.equal(tasks.length - before, taken ? 0 : 1);
+    const run = (await workspace(runsOf(application))).at(-1);
+    assert.equal(run?.state, "ended");
+    const ending = run?.events.find((event) => event.kind === "ended");
+    assert.equal(ending?.reason, taken ? "tookControl" : undefined);
+    assert.equal(jobs.browserActivity(), "idle");
+    assert.equal(jobs.activity(application).drives, false);
+    assert.deepEqual(
+      readdirSync(folder).filter((name) => name.startsWith("job-")),
+      [],
+    );
+  }
 }
 
 /** Runs the turns in a hidden tab so they never take focus. */
@@ -141,7 +200,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await closedWhileStopping();
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
-  idleActivity(page, join(dirname(result), "idle"));
+  await takeAtStart(page, join(dirname(result), "startup"));
   await failedLookup(page, dirname(result));
   const changes: number[] = [];
   const runs = {
