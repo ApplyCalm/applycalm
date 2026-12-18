@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 287 on takeover-errors. 143 tests passed in 16 macOS suites. Three picture tests failed on both builds. All 248 Workspace previews matched main. Finish review and merge. The owner delegated merges and allowed backup reviewers on 2026-12-18.
+Next 287 on takeover-errors, PR 303. Dismiss and both 480 px toolbars passed. Verify the follow-up on main after CI. The owner delegated merges and allowed backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -289,7 +289,7 @@ The stack holds 235 to 246.
 288. Check input before the fill watches the tab, including during a document save. Check Stop, toolbar status and when browser moves finish during startup (council, Next 285).
 289. Check that Quit waits for a run to save after Stop fails (council, Next 286).
 290. Check cleanup and error reporting when a tool close fails during startup, a harness failure, posting closure or a status move (council, Next 286).
-291. Check errors from Hand back and navigation, and Take control after switching jobs while status reads fail (council, Next 287).
+291. Check errors from job buttons, navigation and tab clicks, plus stale or missing Take control after a switch during an outage (council, Next 287).
 
 ## Questions
 
@@ -303,4 +303,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 287. Take control logs a failed lookup and shows the error once. The toolbar shows “Checking control…” while it retries.
+- 2026-12-19 Next 287. Cleanup leaves dismissed errors closed. The retry label wraps at the narrowest width so the address stays visible.

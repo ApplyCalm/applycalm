@@ -91,6 +91,7 @@ for (const language of ["en", "ar"] as const) {
         const job = shownId(page);
         const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
         await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+        await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
         const bar = browserBar(page);
         const take = bar.getByRole("button", { name: say("browser.takeControl") });
         await shown(take);
@@ -109,10 +110,10 @@ for (const language of ["en", "ar"] as const) {
         await checkSmallWindow(page, language);
         await notice.getByRole("button", { name: say("errors.dismiss") }).click();
         await shown(notice, { state: "detached" });
-        assert.equal(
-          (await page.evaluate((id) => window.applycalm.getJob(id), job)).working,
-          false,
-        );
+        const view = await page.evaluate((id) => window.applycalm.getJob(id), job);
+        assert.equal(view.working, false);
+        const end = view.runs.at(-1)?.events.at(-1);
+        assert.ok(end?.kind === "ended" && end.reason === "tookControl");
         assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "Rana");
         assert.deepEqual(errors, []);
         assert.deepEqual(

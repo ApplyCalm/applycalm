@@ -330,7 +330,9 @@ function ActivityNotice() {
       className="flex shrink-0 items-center gap-1.5 px-1 text-small font-medium text-danger"
     >
       <Icon icon={CircleAlert} />
-      {t("browser.activityUnavailable")}
+      <span className="text-balance @max-[34rem]/toolbar:max-w-20 @max-[34rem]/toolbar:leading-4!">
+        {t("browser.activityUnavailable")}
+      </span>
     </p>
   );
 }
@@ -356,7 +358,7 @@ export function LiveBrowserPane({ handBack }: PaneProps) {
       className="flex min-w-0 flex-1 flex-col"
     >
       <LiveTabs state={tabs} onTrouble={onTrouble} />
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+      <div className="@container/toolbar flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
         <IconButton
           icon={ArrowLeft}
           pointing

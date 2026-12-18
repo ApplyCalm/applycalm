@@ -23,9 +23,11 @@ export function catchUncaught(log: ErrorLog): CaughtErrors {
       shown.webContents.send(CHANNELS.errorsChanged);
   };
   const record = (error: unknown, kind: ErrorKind) => {
+    const before = log.seen();
+    log.write(error, kind, new Date());
+    if (log.seen() === before) return;
     // A developer's terminal shows it too, as it does when nothing handles it.
     console.error(described(error));
-    log.write(error, kind, new Date());
     tell();
   };
   process.on("uncaughtException", (error) => record(error, "uncaughtException"));
