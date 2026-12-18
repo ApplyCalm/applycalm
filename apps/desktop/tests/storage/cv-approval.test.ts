@@ -185,17 +185,71 @@ void test("Approve CV replaces files left by an interrupted Arabic approval", as
   const bytes = new Uint8Array(await readFile(join(at, "resume.docx")));
   const text = await textOf({ kind: "docx", bytes });
   assert.ok(text.includes(shared) && text.includes(ar.cvSheet.experience));
+  assert.deepEqual((await readdir(at)).toSorted(), [
+    "job.md",
+    "resume.docx",
+    "resume.json",
+    "resume.pdf",
+  ]);
 });
 
 void test("rollback leaves a replacement file alone", async () => {
   const { folder, workspace, application } = await waiting();
-  const { write, undo } = approvalFiles(folder);
+  const { prepare, undo } = approvalFiles(folder);
   const pdf = join(await workspace(folderOf(folder, application)), "resume.pdf");
-  write(pdf, await readFile(sample));
+  prepare(pdf)(await readFile(sample));
   await rename(pdf, join(folder, "moved.pdf"));
   await writeFile(pdf, "replacement");
   undo();
   assert.equal(await readFile(pdf, "utf8"), "replacement");
+});
+
+void test("rolling back after publishing a replacement restores the original file", async () => {
+  const { folder, workspace, application } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  const pdf = join(at, "resume.pdf");
+  await writeFile(pdf, "previous PDF");
+  const { prepare, undo } = approvalFiles(folder);
+  const replacement = await readFile(sample);
+  prepare(pdf)(replacement);
+  assert.deepEqual(await readFile(pdf), replacement);
+  undo();
+  assert.equal(await readFile(pdf, "utf8"), "previous PDF");
+  assert.deepEqual((await readdir(at)).toSorted(), ["job.md", "resume.pdf"]);
+});
+
+void test("a failed Arabic approval restores the PDF and Word files it replaced", async () => {
+  const { folder, workspace, application, messages } = await waiting("ar");
+  const at = await workspace(folderOf(folder, application));
+  const approval = await workspace(toApprove(application, [], messages));
+  const pdf = await readFile(sample);
+  await writeFile(join(at, "resume.pdf"), "previous PDF");
+  await writeFile(join(at, "resume.docx"), "previous Word file");
+  await mkdir(join(at, "resume.json"));
+  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)));
+  assert.ok(await workspace(waitingTailoring(application)));
+  assert.equal(await readFile(join(at, "resume.pdf"), "utf8"), "previous PDF");
+  assert.equal(await readFile(join(at, "resume.docx"), "utf8"), "previous Word file");
+});
+
+void test("a folder redirected after checking the destination receives no CV bytes", async () => {
+  const { folder, workspace, application } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  const elsewhere = testFolder("other");
+  const files = approvalFiles(folder);
+  const save = files.prepare(join(at, "resume.pdf"));
+  await rename(at, join(folder, "original"));
+  await symlink(elsewhere, at, "junction");
+  const pdf = await readFile(sample);
+  assert.throws(() => save(pdf));
+  files.undo();
+  for (const name of await readdir(elsewhere)) {
+    assert.equal(
+      (await readFile(join(elsewhere, name))).length,
+      0,
+      "Wrote CV bytes through a link",
+    );
+  }
 });
 
 void test("approval refuses a link in place of the application folder", async () => {
