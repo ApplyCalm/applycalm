@@ -246,7 +246,8 @@ export function Run({ item, fold }: RunProps) {
         />
         {live ? t("feed.working", { duration: time }) : ended}
       </Collapsible.Trigger>
-      <Collapsible.Panel>
+      {/* A search result can arrive while the run is folded. Keep its step's state. */}
+      <Collapsible.Panel keepMounted={item.steps.some((row) => row.links !== undefined)}>
         <ol className="flex flex-col gap-1 pt-1">
           {item.steps.map((row, index) => (
             <Step
