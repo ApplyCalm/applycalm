@@ -1,5 +1,5 @@
 import { Switch } from "@base-ui/react/switch";
-import { FileCheck } from "lucide-react";
+import { FileCheck, RotateCw } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { directionOf } from "../../shared/settings.ts";
@@ -111,6 +111,41 @@ function Line({ line, approved }: { readonly line: CvLine; readonly approved: bo
   );
 }
 
+function CvApproval({ saveFailed }: { readonly saveFailed: boolean }) {
+  const { t } = useTranslation();
+  const live = useCvKeep();
+  if (live?.reload) {
+    return (
+      <>
+        <p role="alert" className="text-small text-danger">
+          {t("cv.reloadFailed")}
+        </p>
+        <Button kind="main" icon={RotateCw} className="self-start" onClick={live.reload}>
+          {t("cv.reload")}
+        </Button>
+      </>
+    );
+  }
+  return (
+    <>
+      {saveFailed || live?.failure ? (
+        <p role="alert" className="text-small text-danger">
+          {live?.failure === "changed" ? t("cv.changed") : t("cv.saveFailed")}
+        </p>
+      ) : null}
+      <Button
+        kind="main"
+        icon={FileCheck}
+        className="self-end"
+        onClick={live?.approve}
+        disabled={live?.saving === true}
+      >
+        {t("workspace.approveCv")}
+      </Button>
+    </>
+  );
+}
+
 /**
  * The first moment: the tailored CV as a printed page, each change marked in the margin with
  * the profile entry it comes from, and a switch to keep or drop it until the CV is approved.
@@ -118,7 +153,6 @@ function Line({ line, approved }: { readonly line: CvLine; readonly approved: bo
 export function CvChanges({ item }: { readonly item: CvItem }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const live = useCvKeep();
   const approved = item.approvedAt !== undefined;
   const unchanged = item.sections.every((section) =>
     section.lines.every((line) => line.change === undefined),
@@ -155,22 +189,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           </section>
         ))}
       </div>
-      {(item.saveFailed === true || live?.failure) && !approved ? (
-        <p role="alert" className="text-small text-danger">
-          {live?.failure === "changed" ? t("cv.changed") : t("cv.saveFailed")}
-        </p>
-      ) : null}
-      {approved ? null : (
-        <Button
-          kind="main"
-          icon={FileCheck}
-          className="self-end"
-          onClick={live?.approve}
-          disabled={live?.saving === true}
-        >
-          {t("workspace.approveCv")}
-        </Button>
-      )}
+      {approved ? null : <CvApproval saveFailed={item.saveFailed === true} />}
     </section>
   );
 }

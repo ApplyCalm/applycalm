@@ -12,6 +12,7 @@ export interface CvKeep {
   readonly approve: () => void;
   /** Approval still waits for the save or the refreshed card. */
   readonly saving: boolean;
+  readonly reload: (() => void) | undefined;
   /** The last Approve CV saved no PDF. */
   readonly failure: "changed" | "save" | null;
 }
@@ -39,7 +40,7 @@ const keeps = keptStore(
 );
 
 /** What the card of application `id` keeps from the current review. */
-export function useCvKeepOf(id: string, review: Review): CvKeep {
+export function useCvKeepOf(id: string, review: Review, reload: (() => void) | undefined): CvKeep {
   const [current, change] = useKept(keeps, id);
   return useMemo<CvKeep>(() => {
     const { offered, revision } = review;
@@ -70,7 +71,8 @@ export function useCvKeepOf(id: string, review: Review): CvKeep {
       },
       // Only the rejected card must wait. A fresh read may show the same wording after an undo.
       saving: current.saving || current.failure === review,
+      reload: current.failure === review ? reload : undefined,
       failure: current.failure && current.failure !== "save" ? "changed" : current.failure,
     };
-  }, [current, change, id, review]);
+  }, [current, change, id, review, reload]);
 }

@@ -558,6 +558,8 @@
     "approvedAt": "Approved at {{time}}",
     "unchanged": "The agent found nothing to change in this CV for this job.",
     "changed": "This CV changed. Review it here and check your contact details in My profile before approving.",
+    "reloadFailed": "This CV changed, but the updated version couldn’t load. Reload it to review the changes.",
+    "reload": "Reload CV",
     "saveFailed": "The PDF was not saved. Press Approve CV to try again."
   },
   "question": {

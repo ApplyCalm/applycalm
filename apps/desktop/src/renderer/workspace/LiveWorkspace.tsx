@@ -32,16 +32,29 @@ import { type RunActions, RunActionsContext } from "./run-actions.ts";
  * opens, the main process asks whether its posting is still open (ARCHITECTURE §6.3).
  */
 function useJob(id: string, settings: SettingsState["settings"]) {
-  const [current, setCurrent] = useState<{ view: JobView; settings: SettingsState["settings"] }>();
+  const [current, setCurrent] = useState<{
+    view: JobView;
+    settings: SettingsState["settings"];
+    reload?: () => void;
+  }>();
   useEffect(() => {
     void window.applycalm.checkPosting(id);
   }, [id]);
   useEffect(() => {
-    const reads = latestReads<JobView>((view) => setCurrent({ view, settings }));
-    const read = () => reads.read(() => window.applycalm.getJob(id));
-    void read();
+    const reads = latestReads<JobView | { error: unknown }>((view) => {
+      if ("error" in view) {
+        window.reportError(view.error);
+        setCurrent((last) => (last?.view.application.id === id ? { ...last, reload: read } : last));
+        return;
+      }
+      setCurrent({ view, settings });
+    });
+    function read() {
+      void reads.read(() => window.applycalm.getJob(id).catch((error: unknown) => ({ error })));
+    }
+    read();
     const stop = window.applycalm.onJobChanged((changed) => {
-      if (changed === id) void read();
+      if (changed === id) read();
     });
     return () => {
       reads.stop();
@@ -50,7 +63,7 @@ function useJob(id: string, settings: SettingsState["settings"]) {
   }, [id, settings]);
   const view = current?.view.application.id === id ? current.view : undefined;
   // Keep the feed mounted so a pending CV choice survives the settings refresh.
-  return { view, refreshing: current?.settings !== settings };
+  return { view, refreshing: current?.settings !== settings, reload: view && current?.reload };
 }
 
 // While a turn works, its line counts the seconds, as the approved run shows them.
@@ -240,7 +253,7 @@ function useRunActionsFor(id: string, view: JobView | undefined) {
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const { view, refreshing } = useJob(id, state.settings);
+  const { view, refreshing, reload } = useJob(id, state.settings);
   const application = useLiveApplication(view);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
@@ -249,7 +262,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
     () => ({ offered: offeredBy(view), revision: view?.tailored?.revision }),
     [view],
   );
-  const keep = useCvKeepOf(id, review);
+  const keep = useCvKeepOf(id, review, reload);
   return (
     <RunActionsContext value={actions}>
       <CvKeepContext value={keep}>

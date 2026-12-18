@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { textOf } from "@applycalm/resume-engine/extract";
-import type { Locator } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { SUMMARY, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, importCvs, LUMEN, toFitCard } from "./fit-steps.ts";
-import { runsShown, untilKind } from "./job-steps.ts";
+import { runsShown, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -42,7 +42,65 @@ async function notices(button: Locator, previous: string) {
   }, previous);
 }
 
+async function editOpenCv(page: Page, language: "en" | "ar") {
+  const say = messagesOf(language);
+  await importCvs(page);
+  const fit = await toFitCard(page, say, { link: form, form });
+  await fit.getByRole("button", { name: say("fit.tailor") }).click();
+  await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+  await untilEnded(page, "ended");
+  // Save through the profile bridge so the card stays open with its original wording.
+  await page.evaluate(async (text) => {
+    const [job] = (await window.applycalm.getProfile()).jobs;
+    if (!job?.work) throw new Error("The imported job has no work.");
+    await window.applycalm.saveJobWork({ jobId: job.id, text, skills: job.work.skills });
+  }, revised[language]);
+  await shown(page.getByText(LUMEN[language].line, { exact: true }));
+  return page.getByRole("button", { name: say("workspace.approveCv") });
+}
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, reloading a changed CV after a failed read does not approve it`,
+    LIMIT,
+    async () => {
+      const app = await appWith(
+        `cv-reload-${language}`,
+        language,
+        turnsIn(language, form, [{ calls: [] }]),
+      );
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        const approve = await editOpenCv(page, language);
+        // Only the job refresh lists the form pictures. The approval can still read the CV.
+        const pictures = join(app.userData, "workspace", "attachments");
+        mkdirSync(pictures, { recursive: true });
+        const blocked = join(pictures, shownId(page));
+        writeFileSync(blocked, "", { flag: "wx" });
+        await approve.click();
+        const reload = page.getByRole("button", { name: say("cv.reload") });
+        await shown(reload, { timeout: STEP_MS });
+        await shown(page.getByText(say("cv.reloadFailed"), { exact: true }));
+        assert.equal(await approve.count(), 0);
+        await shown(page.getByText(LUMEN[language].line, { exact: true }));
+        unlinkSync(blocked);
+        await reload.click();
+        await shown(page.getByText(revised[language], { exact: true }), { timeout: STEP_MS });
+        await shown(page.getByText(say("cv.changed"), { exact: true }));
+        const events = (await runsShown(page)).flatMap((run) => run.events);
+        assert.equal(
+          events.some((event) => event.kind === "tailorApproved"),
+          false,
+        );
+        await approve.click();
+        await untilKind(page, "tailorApproved");
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `in ${language}, an edit while the CV card stays open needs a fresh approval`,
     LIMIT,
@@ -55,19 +113,7 @@ for (const language of ["en", "ar"] as const) {
       const { page } = app;
       const say = messagesOf(language);
       try {
-        await importCvs(page);
-        const fit = await toFitCard(page, say, { link: form, form });
-        await fit.getByRole("button", { name: say("fit.tailor") }).click();
-        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-        await untilEnded(page, "ended");
-        // Save through the profile bridge so the card stays open with its original wording.
-        await page.evaluate(async (text) => {
-          const [job] = (await window.applycalm.getProfile()).jobs;
-          if (!job?.work) throw new Error("The imported job has no work.");
-          await window.applycalm.saveJobWork({ jobId: job.id, text, skills: job.work.skills });
-        }, revised[language]);
-        await shown(page.getByText(LUMEN[language].line, { exact: true }));
-        const approve = page.getByRole("button", { name: say("workspace.approveCv") });
+        const approve = await editOpenCv(page, language);
         const messages = await notices(approve, LUMEN[language].line);
         await approve.click();
         await shown(page.getByText(revised[language], { exact: true }), { timeout: STEP_MS });
