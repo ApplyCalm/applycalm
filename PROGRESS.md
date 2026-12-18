@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 117 on trace-desktop-quit. Review the four-slot cap and verify shutdown on main after merge. The full desktop run still fails on pictures and Next 163.
+PR 287 on trace-desktop-quit. Finish review and check shutdown on main after merge. Pictures and Next 163 remain open.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -280,6 +280,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 PR 287. Check shader data only after the dev app starts. With the build missing, setup reported the missing build and cleanup raised no second error. All 14 launcher and quit tests passed with the build restored.
 - 2026-12-18 Limited desktop tests to four slots. All 129 suites finished in 567 s with no exit timeouts. Of 1,074 tests, 1,070 passed. Three picture checks and the Dark tab test failed. The earlier 12-slot run took 475.6 s.
 - 2026-12-18 Kept shader writes out of temporary desktop profiles. The owner approved allowing empty files. Both quit modes saved the stopped turn, and the two launch settings gave matching Kestrel pictures in both themes and languages.
 - 2026-12-18 PR 286 on main c6e8b116. Of 75 macOS desktop tests, 72 passed. Three hit Next 117 on exit. The English reload saved the revised CV, the form reached Ready and all three workspaces had ended their runs.
