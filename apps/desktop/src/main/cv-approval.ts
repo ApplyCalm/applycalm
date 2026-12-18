@@ -66,29 +66,51 @@ function sameFile(file: string, opened: BigIntStats) {
   return now?.isFile() && now.dev === opened.dev && now.ino === opened.ino;
 }
 
-export function approvalFiles(folder: string) {
+function applicationPaths(folder: string) {
   const root = realpathSync(folder);
-  const written = new Map<string, BigIntStats>();
-  const inside = (file: string) => {
+  return (file: string) => {
     const dir = dirname(resolve(file));
     return (
       dirname(dir) === resolve(folder, "applications") &&
       realpathSync(dir) === join(root, "applications", basename(dir))
     );
   };
-  const write = (file: string, bytes: Uint8Array) => {
+}
+
+interface Previous {
+  readonly backup: string;
+  readonly original: BigIntStats;
+}
+
+export function approvalFiles(folder: string) {
+  const inside = applicationPaths(folder);
+  const written = new Map<string, BigIntStats>();
+  const previous = new Map<string, Previous>();
+  const ours = (file: string, opened: BigIntStats) => inside(file) && sameFile(file, opened);
+  const prepare = (file: string) => {
     if (!inside(file))
       throw new Error("The application folder is a link or outside the workspace.");
-    const old = lstatSync(file, { throwIfNoEntry: false });
+    const old = lstatSync(file, { bigint: true, throwIfNoEntry: false });
     if (old && !old.isFile()) throw new Error("The CV file is a link or special file.");
-    // A crash can leave a regular file without an approval. Replace it without opening it.
+    return (bytes: Uint8Array) => put(file, bytes, old);
+  };
+  const put = (file: string, bytes: Uint8Array, old: BigIntStats | undefined) => {
+    if (!inside(file)) throw new Error("The application folder moved.");
     const temp = `${file}.${randomUUID()}.tmp`;
     const fd = openSync(temp, "wx", PRIVATE_FILE_MODE);
     try {
       const opened = fstatSync(fd, { bigint: true });
       written.set(temp, opened);
+      // Opening a new file can follow a folder link installed after the first check.
+      if (opened.nlink !== 1n || !ours(temp, opened)) throw new Error("The CV file moved.");
       writeFileSync(fd, bytes);
-      if (!inside(file) || !sameFile(temp, opened)) throw new Error("The CV file moved.");
+      if (!ours(temp, opened)) throw new Error("The CV file moved.");
+      if (old) {
+        if (!ours(file, old)) throw new Error("The previous CV file moved.");
+        const backup = `${temp}.previous`;
+        renameSync(file, backup);
+        previous.set(file, { backup, original: old });
+      }
       renameSync(temp, file);
       written.delete(temp);
       written.set(file, opened);
@@ -97,11 +119,23 @@ export function approvalFiles(folder: string) {
     }
   };
   const undo = () => {
-    const ours = [...written].filter(([file, opened]) => inside(file) && sameFile(file, opened));
-    removeFilesSync(ours.map(([file]) => file));
+    removeFilesSync(
+      [...written].filter(([file, opened]) => ours(file, opened)).map(([file]) => file),
+    );
     written.clear();
+    for (const [file, { backup, original }] of previous) {
+      if (ours(backup, original) && !lstatSync(file, { throwIfNoEntry: false }))
+        renameSync(backup, file);
+    }
+    previous.clear();
   };
-  return { write, undo };
+  const finish = () =>
+    removeFilesSync(
+      [...previous.values()]
+        .filter(({ backup, original }) => ours(backup, original))
+        .map(({ backup }) => backup),
+    );
+  return { prepare, undo, finish };
 }
 
 export const saveApproval = (folder: string, messages: i18n, approval: Approval, pdf: Uint8Array) =>
@@ -112,7 +146,6 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
     const record = Buffer.from(`${JSON.stringify({ printed, card }, null, 2)}\n`);
     // Rollback may only remove files this approval created, even if a write failed partway.
     const files = approvalFiles(folder);
-    const { write } = files;
     const undo = Effect.sync(files.undo);
     const saving = Effect.gen(function* () {
       // A profile save can finish while Chromium prints. Reject the old copy before writing it.
@@ -120,14 +153,18 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
       if (!isDeepStrictEqual(current, approval))
         yield* Effect.fail(new Error("The CV changed while printing."));
       const at = yield* folderOf(folder, application);
+      const savePdf = files.prepare(join(at, SAVED_PDF));
+      const saveDocx = docx && files.prepare(join(at, "resume.docx"));
+      const saveRecord = files.prepare(join(at, SAVED));
       yield* approveTailoring(application, kept, SAVED_PDF);
-      write(join(at, SAVED_PDF), pdf);
-      if (docx !== undefined) write(join(at, "resume.docx"), docx);
-      write(join(at, SAVED), record);
+      savePdf(pdf);
+      if (saveDocx && docx) saveDocx(docx);
+      saveRecord(record);
     });
     // A second connection in this process cannot wait for a writer that yielded to it.
     yield* sql.withTransaction(saving.pipe(Effect.onError(() => undo))).pipe(
       Effect.onError(() => undo),
+      Effect.andThen(Effect.sync(files.finish)),
       Effect.uninterruptible,
       Effect.provideService(Scheduler.PreventSchedulerYield, true),
     );

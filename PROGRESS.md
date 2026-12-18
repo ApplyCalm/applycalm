@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish review and CI for Next 259 on consistent-cv-approval. Verify approval on main after the owner's merge. Then fix queued tailoring (260), inconsistent CVs (262) and the fit card test (263).
+Finish review and CI on PR 282. Verify approval on main after the owner's merge, then fix queued tailoring (260), inconsistent CVs (262) and the fit card test (263).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -276,6 +276,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Check the open file and folder before writing CV bytes. Restore earlier files on rollback. All 26 storage tests, six English and Arabic race cases and 31 macOS desktop tests passed.
 - 2026-12-18 Allow a pending CV approval to replace unfinished files. Check file identity before rollback and refuse linked folders. All 23 storage tests, six English and Arabic race cases and 31 desktop tests passed.
 - 2026-12-18 Reject a changed CV after printing and remove partial files on failure. All 20 storage tests, six English and Arabic race cases and 31 macOS desktop tests passed on the branch.
 - 2026-12-18 Verified PR 281 on main da7831f7. All 28 storage tests and probes and 22 macOS desktop tests passed, including tailoring, profile exclusions and form filling.
