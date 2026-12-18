@@ -20,6 +20,8 @@ import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
+import { openAddress, pageName, preparing } from "./first-page.ts";
+import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
 import {
@@ -73,7 +75,7 @@ export interface BrowserTab {
   /** The first tab's page, which the agent reads through the relay (snapshot.ts). */
   readonly page: WebContents;
   /** Opens `address` in the tab on show, as back, forward and reload act on it. */
-  readonly open: (address: URL) => void;
+  readonly open: (address: URL) => Promise<void>;
   readonly openSource: (address: URL, application: number) => boolean;
   readonly closeOtherSources: (application: number | undefined) => void;
   readonly back: () => void;
@@ -296,16 +298,12 @@ const shownPage = (tabs: Tabs): WebContents | undefined => tabs.views[tabs.shown
 function stateOf(tabs: Tabs, page: WebContents): TabState {
   const failed = tabs.failed.get(page);
   return {
-    address: page.getURL(),
-    title: page.getTitle(),
+    ...pageName(page),
     canGoBack: page.navigationHistory.canGoBack(),
     canGoForward: page.navigationHistory.canGoForward(),
-    loading: page.isLoading(),
+    loading: !preparing(page) && page.isLoading(),
     ...(failed === undefined ? {} : { failed }),
-    tabs: tabs.views.map(({ webContents }) => ({
-      title: webContents.getTitle(),
-      address: webContents.getURL(),
-    })),
+    tabs: tabs.views.map((view) => pageName(view.webContents)),
     shown: tabs.shown,
     look: lookOf(page),
   };
@@ -475,6 +473,13 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   follow(tabs, page);
 }
 
+function openIn(tabs: Tabs, page: WebContents, address: URL) {
+  return openAddress(page, address, LOAD_LIMIT_MS, (reason) => {
+    if (reason) tabs.failed.set(page, reason);
+    report(tabs);
+  });
+}
+
 /**
  * Makes the first tab, hidden, in the window. It reports each change of the tabs' state to
  * `onState`, the titles their pages set once a turn, and saves each file their pages download
@@ -512,11 +517,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   };
   return {
     page,
-    open: (address) => {
-      const shown = shownPage(tabs) ?? page;
-      // Why a page did not open reaches the page as the state's `failed`, from did-fail-load.
-      shown.loadURL(address.href).catch(() => report(tabs));
-    },
+    open: (address) => openIn(tabs, shownPage(tabs) ?? page, address),
     openSource: (address, application) => {
       if (tabs.views.length >= MOST_TABS) return false;
       const child = adopt(tabs, application, isolatedView(), false);

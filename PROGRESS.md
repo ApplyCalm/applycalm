@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 287 on trace-desktop-quit. Finish review and check shutdown on main after merge. Pictures and Next 163 remain open.
+Next 163 on dark-tab-first-read. Repository checks and 177 tests in 17 packaged macOS suites passed. Finish pull request review and verify on main after the owner merges.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -124,7 +124,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
-117. On trace-desktop-quit, Electron reported quit 1 ms after SIGTERM and the process was still alive 10 s later. A sample showed disk writes. One timeout remained without shader writes at 12 slots. No exit timed out at four slots in one full run. Check again on main.
+117. PR 287 merged. No shutdown timeouts in 12 suites on main 15d99e1f. The exact cause of the stall after Electron reported quit remains unknown.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Hold a provider's address in the confirmation ApplyCalm asks for, on every locked thread. Today the check reads `model_provider` and `openai_base_url` alone: a `[model_providers.<name>]` whose `base_url` changes keeps its name and so its confirmation, and `chatgpt_base_url` and a changed `[model_providers.openai]` are not read at all. Read Codex's source for each first. A lockdown change, and its own task (rule 28; council of `search-turn`).
 120. Read Codex's source for the settings of a person's `config.toml` that the lockdown neither sets nor plants a canary for, and set or plant each one that can carry the person's text or reach another service: `personality`, `project_doc_fallback_filenames` in the Codex home, `features.remote_control`, `experimental_thread_store_endpoint`, `responses_api_metadata`, `features.network_proxy` and `otel.headers_helper`. Have the record scripts read each request's headers, not only its body (rule 28; council of `search-turn`).
@@ -170,7 +170,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 160. Done. The picker uses `wordOf` for reasoning and speed.
 161. Done.
 162. Done.
-163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, though the reader should leave it alone. Seen again on 2026-12-17 (#249 and the OpenCode branch). The relay is the owner's to read (ARCHITECTURE §4.5).
+163. On dark-tab-first-read. The test launcher told tabs to use Light. Even without it, a site's first script could run before Electron applied the chosen look. Verify both fixes on main.
 164. Investigate recurring timeouts in the Codex overview (20 s) and launch (10 s) probes under load, including the integration checks on 2026-12-17.
 165. Done with 221.
 166. Keep Providers whole when a saved Codex path or model changes. It loses a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
@@ -267,6 +267,7 @@ The stack holds 235 to 246.
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
 268. Reject duplicate change numbers before printing a CV. Storage already refuses them before saving (Gemini, reviewed-cv-approval).
+269. Check the first colour of a job search result. Its source tab starts loading while Electron sets the inherited look (council of dark-tab-first-read).
 
 ## Questions
 
@@ -280,9 +281,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 163. The first site saw the chosen colour, even after a renderer crash. All 177 tests in 17 packaged macOS suites passed. The owner chose Electron’s download event for the PDF test and left the tool result to Next 53.
+- 2026-12-18 Verified PR 287 on main 15d99e1f. All 118 tests across 12 macOS suites passed, including both cache modes and the Arabic attachment case.
 - 2026-12-18 PR 287. Check shader data only after the dev app starts. With the build missing, setup reported the missing build and cleanup raised no second error. All 14 launcher and quit tests passed with the build restored.
 - 2026-12-18 Limited desktop tests to four slots. All 129 suites finished in 567 s with no exit timeouts. Of 1,074 tests, 1,070 passed. Three picture checks and the Dark tab test failed. The earlier 12-slot run took 475.6 s.
 - 2026-12-18 Kept shader writes out of temporary desktop profiles. The owner approved allowing empty files. Both quit modes saved the stopped turn, and the two launch settings gave matching Kestrel pictures in both themes and languages.
 - 2026-12-18 PR 286 on main c6e8b116. Of 75 macOS desktop tests, 72 passed. Three hit Next 117 on exit. The English reload saved the revised CV, the form reached Ready and all three workspaces had ended their runs.
 - 2026-12-18 Reproduced the failed refresh from PR 286 in English and Arabic. Reload CV now reads the revised card without approving it. All 75 macOS desktop tests passed.
-- 2026-12-18 Refuse approval after an unseen CV edit. All 67 desktop tests passed. English and Arabic showed one review notice. The next approval saved the revised text. I checked an email edit in English too.

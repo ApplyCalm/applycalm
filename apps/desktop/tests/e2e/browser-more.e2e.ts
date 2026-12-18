@@ -264,23 +264,50 @@ async function chooseInSettings(app: RunningApp, look: string): Promise<void> {
 }
 
 void test(
+  "a new tab following a dark app reports only dark from its first page script",
+  LIMIT,
+  async () => {
+    const app = await startApp(
+      freshFolder("look-follow-dark"),
+      { language: "en", appearance: "dark" },
+      { preserveTabScheme: true },
+    );
+    try {
+      const address = app.page.getByRole("textbox", { name: EN.address });
+      await address.fill(TOLD);
+      await address.press("Enter");
+      await shown(app.page.getByRole("button", { name: /^Told (light|dark)$/ }));
+      assert.equal(await toldPage(app).locator("#told").textContent(), "Schemes told: dark.");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
   "the look chosen in Settings is the one a page opens in, and it stays through a restart",
   LIMIT,
   async () => {
     const folder = freshFolder("look-default");
-    const first = await startApp(folder, { language: "en", appearance: "light" });
+    const first = await startApp(
+      folder,
+      { language: "en", appearance: "light" },
+      { preserveTabScheme: true },
+    );
     try {
       // The app is light, so a page told dark was told so by the look Settings gave its tab.
       await chooseInSettings(first, EN.dark);
       await openTold(first, EN, TOLD, "dark");
+      assert.equal(await toldPage(first).locator("#told").textContent(), "Schemes told: dark.");
       assert.deepEqual(await marked(await openLooks(first, EN)), [EN.dark]);
     } finally {
       await first.close();
     }
     // The second start writes no settings, so it reads the ones the first saved.
-    const second = await startApp(folder);
+    const second = await startApp(folder, undefined, { preserveTabScheme: true });
     try {
       await openTold(second, EN, TOLD, "dark");
+      assert.equal(await toldPage(second).locator("#told").textContent(), "Schemes told: dark.");
     } finally {
       await second.close();
     }

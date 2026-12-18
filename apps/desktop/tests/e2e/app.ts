@@ -413,9 +413,10 @@ export const runSecondCopy = (userData: string): Promise<number | null> => exitC
 export async function startApp(
   userData: string,
   settings?: Settings,
-  cues: Cues = {},
+  options: Cues & { readonly preserveTabScheme?: boolean } = {},
   shaderCache: "default" | "off" = "off",
 ): Promise<RunningApp> {
+  const { preserveTabScheme = false, ...cues } = options;
   if (settings !== undefined) {
     writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
   }
@@ -426,11 +427,14 @@ export async function startApp(
   });
   let browser: Browser | undefined;
   try {
-    browser = await chromium.connectOverCDP(await windowOpened(child), { timeout: STEP_MS });
+    // Playwright can tell a new tab to use Light before its first script runs. Other tests
+    // need Playwright's focus emulation and download events, which noDefaults also removes.
+    browser = await chromium.connectOverCDP(await windowOpened(child), {
+      timeout: STEP_MS,
+      noDefaults: preserveTabScheme,
+    });
     const page = windowPage(browser);
-    // Playwright emulates a light scheme on the page it attaches to. Raw CDP read dark there, so
-    // the test turns the emulation off and sees the scheme the app itself set.
-    await page.emulateMedia({ colorScheme: null });
+    if (!preserveTabScheme) await page.emulateMedia({ colorScheme: null });
     await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
     const opened = browser;
     const close = async () => {

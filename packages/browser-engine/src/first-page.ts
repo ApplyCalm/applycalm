@@ -1,0 +1,91 @@
+import type { WebContents } from "electron";
+import { lookOf, setLook } from "./look.ts";
+
+type Failure = { readonly failed: "ERR_FAILED" | "ERR_TIMED_OUT" };
+const starting = new WeakMap<WebContents, Promise<void | Failure>>();
+const latest = new WeakMap<WebContents, symbol>();
+const blank = new WeakSet<WebContents>();
+const EMPTY = "about:blank";
+
+export const preparing = (page: WebContents): boolean => starting.has(page);
+
+// Electron needs a running renderer to acknowledge the scheme. Starting it on the site itself
+// lets the first script see the app's scheme before the tab's own choice takes effect.
+async function start(page: WebContents, limit: number): Promise<void | Failure> {
+  blank.add(page);
+  const { promise: late, resolve } = Promise.withResolvers<Failure>();
+  let expired = false;
+  const timer = setTimeout(() => {
+    expired = true;
+    resolve({ failed: "ERR_TIMED_OUT" });
+    if (!page.isDestroyed()) page.stop();
+  }, limit);
+  try {
+    const prepare = async () => {
+      if (page.isCrashed() || page.getURL() !== EMPTY) await page.loadURL(EMPTY);
+      if (!expired) await setLook(page, lookOf(page));
+    };
+    return await Promise.race([prepare(), late]);
+  } catch {
+    return { failed: "ERR_FAILED" };
+  } finally {
+    clearTimeout(timer);
+    starting.delete(page);
+  }
+}
+
+export function beforeFirstPage(page: WebContents, limit: number) {
+  const pending = starting.get(page);
+  if (pending !== undefined) return pending;
+  if (lookOf(page) === "system" || page.isDestroyed()) return undefined;
+  const address = page.getURL();
+  if (address !== "" && !(blank.has(page) && address === EMPTY)) return undefined;
+  // A timed-out startup can still be stopping when the next address arrives.
+  if (!blank.has(page) && page.isLoading()) return undefined;
+  // loadURL reports loading synchronously. Record the pending start before the pane hears it.
+  const ready = Promise.resolve().then(() => start(page, limit));
+  starting.set(page, ready);
+  return ready;
+}
+
+/** The address bar waits for the colour, then starts the load without waiting for the site. */
+export async function openAddress(
+  page: WebContents,
+  address: URL,
+  limit: number,
+  reportFailure: (reason?: string) => void,
+): Promise<void> {
+  const ready = beforeFirstPage(page, limit);
+  if (ready) {
+    const request = Symbol();
+    latest.set(page, request);
+    const failure = await ready;
+    if (latest.get(page) !== request) return;
+    latest.delete(page);
+    if (failure && !page.isDestroyed()) return reportFailure(failure.failed);
+  }
+  if (page.isDestroyed()) return;
+  // Electron already reported why the site failed through did-fail-load.
+  page.loadURL(address.href).catch(() => reportFailure());
+}
+
+// A download leaves the empty document in place. Restarting a crashed renderer can add another.
+// Wait for the first site to commit before removing those entries.
+export function pageName(page: WebContents) {
+  const address = page.getURL();
+  if (blank.has(page)) {
+    const history = page.navigationHistory;
+    if (
+      address === EMPTY ||
+      address === "" ||
+      history.getEntryAtIndex(history.getActiveIndex())?.url === EMPTY
+    )
+      return { address: "", title: "" };
+    while (history.getEntryAtIndex(0)?.url === EMPTY) {
+      if (!history.removeEntryAtIndex(0))
+        throw new Error("The browser could not remove its initial empty page.");
+    }
+    blank.delete(page);
+  }
+  return { address, title: page.getTitle() };
+}

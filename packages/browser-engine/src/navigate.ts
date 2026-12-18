@@ -1,6 +1,7 @@
 // Moves the application's tab to a target the agent names (ARCHITECTURE §4.4): the guard decides
 // from the reader's last read, and ApplyCalm loads the address it allows. A link is never clicked.
 import type { WebContents } from "electron";
+import { beforeFirstPage } from "./first-page.ts";
 import {
   decideNavigate,
   type Filling,
@@ -400,6 +401,12 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       const resolve = resolverOf(session);
       const named = await publicOrFailed(first.address, resolve, limit);
       if (named !== true) return named === false ? { refused: "not_public" } : named;
+      scope?.mayMove();
+      const ready = beforeFirstPage(page, limit);
+      if (ready) {
+        const failure = await ready;
+        if (failure) return failure;
+      }
       // The turn may have ended, the tab gone to the person, or the page and its links gone, while
       // the host was looked up. Links go between reads and never change, so the address is the same.
       scope?.mayMove();
