@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 117 on trace-desktop-quit. All 84 focused tests passed. Check the pool size separately because a full run still hit one exit deadline with an empty cache.
+Next 117 on trace-desktop-quit. Review the four-slot cap and verify shutdown on main after merge. The full desktop run still fails on pictures and Next 163.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -124,7 +124,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
-117. Find why whole e2e runs end tests with "The app was still running 10 s after SIGTERM", in the files that end first, where every file that failed passes alone: 0 to 45 tests a run on 2026-12-08 and 09 at loads of 57 to 90, and a sample showed one such app's main thread idle. PR 276 saw this on the first test in 11 files. All four quit tests passed.
+117. On trace-desktop-quit, Electron reported quit 1 ms after SIGTERM and the process was still alive 10 s later. A sample showed disk writes. One timeout remained without shader writes at 12 slots. No exit timed out at four slots in one full run. Check again on main.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Hold a provider's address in the confirmation ApplyCalm asks for, on every locked thread. Today the check reads `model_provider` and `openai_base_url` alone: a `[model_providers.<name>]` whose `base_url` changes keeps its name and so its confirmation, and `chatgpt_base_url` and a changed `[model_providers.openai]` are not read at all. Read Codex's source for each first. A lockdown change, and its own task (rule 28; council of `search-turn`).
 120. Read Codex's source for the settings of a person's `config.toml` that the lockdown neither sets nor plants a canary for, and set or plant each one that can carry the person's text or reach another service: `personality`, `project_doc_fallback_filenames` in the Codex home, `features.remote_control`, `experimental_thread_store_endpoint`, `responses_api_metadata`, `features.network_proxy` and `otel.headers_helper`. Have the record scripts read each request's headers, not only its body (rule 28; council of `search-turn`).
@@ -280,6 +280,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Limited desktop tests to four slots. All 129 suites finished in 567 s with no exit timeouts. Of 1,074 tests, 1,070 passed. Three picture checks and the Dark tab test failed. The earlier 12-slot run took 475.6 s.
 - 2026-12-18 Kept shader writes out of temporary desktop profiles. The owner approved allowing empty files. Both quit modes saved the stopped turn, and the two launch settings gave matching Kestrel pictures in both themes and languages.
 - 2026-12-18 PR 286 on main c6e8b116. Of 75 macOS desktop tests, 72 passed. Three hit Next 117 on exit. The English reload saved the revised CV, the form reached Ready and all three workspaces had ended their runs.
 - 2026-12-18 Reproduced the failed refresh from PR 286 in English and Arabic. Reload CV now reads the revised card without approving it. All 75 macOS desktop tests passed.
