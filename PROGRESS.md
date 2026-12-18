@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 289 on search-result-first-colour. All three reviews are in. The full check passed after the Next 164 timeout. Check CI for the Reload fix, then verify on main after the owner merges.
+Next 274 on search-result-refusal. All 138 functional tests passed. The same three picture checks failed on main and the branch (Next 59). All 840 previews matched main within tolerance. Check CI and reviews, then verify on main after the owner merges.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -267,11 +267,12 @@ The stack holds 235 to 246.
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
 268. Reject duplicate change numbers before printing a CV. Storage already refuses them before saving (Gemini, reviewed-cv-approval).
-269. On search-result-first-colour. Verify that a search result waits for the first tab’s look on main.
+269. Done on main 40bb6809 (PR 289).
 270. Check which colour a popup’s first script sees when Chromium opens it. Search results use a different path (Claude, Next 269).
 271. Check how tabs report debugger attachment and colour command failures, including retries while a renderer is still down (Codex and Gemini, PR 289).
 272. Check whether `sentInto` keeps references to closed tabs after cross-tab navigation (Gemini, PR 289).
 273. Check how the action guard attributes a cross-tab POST when Electron omits the frame. Any guard change needs its own review (Gemini, PR 289).
+274. Keep a refused search result visible when an earlier request finishes later (CodeRabbit, PR 289).
 
 ## Questions
 
@@ -285,8 +286,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 274. A slower reply no longer clears the notice when the last tab fills. In English and Arabic I closed a tab, retried the link and kept Close in view through a resize and a change of address.
+- 2026-12-18 Verified PR 289 on main 40bb6809. All 192 tests in 18 macOS suites passed. Saved results kept the chosen colour and the original form in both languages, including with a queued Reload.
 - 2026-12-18 PR 289. Reproduced ERR_FAILED when Reload reached a search result during startup. Reload now leaves the temporary blank page alone. All 192 tests in 18 macOS suites passed. Saved links kept both colours in English and Arabic.
 - 2026-12-18 Next 269. A search result now waits for the inherited look. Closing the window during startup stopped the request. All 191 tests in 18 macOS suites passed.
-- 2026-12-18 Verified PR 288 on main 78edb1e6. All 178 tests in 17 macOS suites passed. The agent read only Dark. Reload opened the site in Light after the debugger detached.
-- 2026-12-18 PR 288. When the debugger detached before confirming Light, the site opened anyway. After the fix it waited for Reload, then opened in Light with no blank Back entry.
-- 2026-12-18 Next 163. The first site saw the chosen colour, even after a renderer crash. All 177 tests in 17 packaged macOS suites passed. The owner chose Electron’s download event for the PDF test and left the tool result to Next 53.

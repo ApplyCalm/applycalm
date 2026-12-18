@@ -3,8 +3,9 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import type { Locator } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, shownWhen, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, shownWhen, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { drawn } from "./find-steps.ts";
 import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
@@ -21,7 +22,106 @@ const form = forms.pageUrl("greenhouse");
 const search = { calls: [], finds: [[link, form]], says: link };
 const reads = { calls: firstTurnCalls(form) };
 
+async function checkTabPosition(tabs: Locator) {
+  const page = tabs.page();
+  const close = tabs.nth(1).getByRole("button").last();
+  await close.scrollIntoViewIfNeeded();
+  await close.hover();
+  assert.ok(await page.evaluate((url) => window.applycalm.openPage(url), link));
+  await shown(tabs.last().getByText("Careers at Orchard Lane"));
+  await drawn(page);
+  assert.ok(
+    await close.evaluate((button) => button.matches(":hover")),
+    "Close moved under the pointer",
+  );
+}
+
+async function checkTabFocus(tab: Locator) {
+  const page = tab.page();
+  const buttons = tab.getByRole("button");
+  await buttons.first().focus();
+  await page.keyboard.press("Tab");
+  const close = buttons.last();
+  assert.ok(await close.evaluate((button) => button.matches(":focus-visible")));
+  await setPageSize(page, { width: 960, height: 640 });
+  await drawn(page);
+  await shown(close);
+  const visible = await close.evaluate((button) => {
+    const strip = button.closest("ul")?.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    return strip && box.left >= strip.left && box.right <= strip.right;
+  });
+  await page.keyboard.press("Shift+Tab");
+  const outlineFits = await buttons.first().evaluate((button) => {
+    const style = getComputedStyle(button);
+    const width = Number.parseFloat(style.outlineWidth);
+    const edge = width + Number.parseFloat(style.outlineOffset);
+    const strip = button.closest("ul")?.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    return strip && width > 0 && box.top - edge >= strip.top && box.bottom + edge <= strip.bottom;
+  });
+  assert.deepEqual({ visible, outlineFits }, { visible: true, outlineFits: true });
+}
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, the last tab opening leaves the next result’s refusal visible`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`last-tab-${language}`, language, [search, reads]);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, "Orchard Lane, garden planner");
+        await siteCard(page, say, form);
+        const request = { application: shownId(page), link: form };
+        // Leave one of the ten tabs free. Its first page waits for the inherited colour.
+        for (let i = 0; i < 8; i += 1)
+          assert.ok(await page.evaluate((ask) => window.applycalm.openSearchLink(ask), request));
+        await page.evaluate(async () => {
+          await window.applycalm.showTab(0);
+          await window.applycalm.setTabLook("dark");
+        });
+        const worked = say("feed.worked", { duration: "" }).trim();
+        const line = page.getByRole("button").filter({ hasText: worked }).first();
+        if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
+        const row = page.locator("[data-part=step]").filter({ hasText: say("feed.foundJob") });
+        await row.getByRole("button").press("Enter");
+        const results = row.getByRole("link");
+        await shown(results.last());
+        assert.deepEqual(await results.allTextContents(), [link, form]);
+        // Start both opens in the same turn, before the new renderer can finish starting.
+        await results.evaluateAll((links) => {
+          for (const item of links) if (item instanceof HTMLButtonElement) item.click();
+        });
+        const tabs = page.getByRole("list", { name: say("browser.tabs") }).getByRole("listitem");
+        const last = tabs.nth(9);
+        await shown(last.getByText("Careers at Orchard Lane"));
+        assert.equal(await tabs.count(), 10);
+        assert.ok(
+          await last.evaluate((tab) => {
+            const strip = tab.parentElement?.getBoundingClientRect();
+            const box = tab.getBoundingClientRect();
+            return strip && box.left >= strip.left && box.right <= strip.right;
+          }),
+          "The last tab and its Close button must be in view",
+        );
+        const notice = row.getByRole("alert");
+        await page.screenshot({ path: join(shots, `refusal-${language}.png`) });
+        assert.deepEqual(await notice.allTextContents(), [say("feed.sourceFailed")]);
+        await last.getByRole("button", { name: say("browser.closeTab") }).click();
+        await shown(last, { state: "hidden" });
+        await results.last().press("Enter");
+        await shown(last.getByText("Job Application for Support Engineer at Orchard Lane"));
+        assert.equal(await notice.count(), 0);
+        await checkTabPosition(tabs);
+        await checkTabFocus(tabs.nth(1));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `in ${language}, opening a step while reading back reveals its links`,
     LIMIT,
