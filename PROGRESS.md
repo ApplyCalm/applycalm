@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 265 on keep-working-jobs. All 133 macOS tests in 12 suites passed. Finish review and CI, then verify the sidebar on main after the owner merges.
+Next 277 on retry-workspace-read. All 166 tests in 16 macOS suites and bun run check passed. Finish review and CI, then verify recovery on main after the owner merges.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -263,7 +263,7 @@ The stack holds 235 to 246.
 262. Done on main 0b4e9b82 (PR 284).
 263. Done on main 3e0ac01e (PR 285).
 264. Check recovery after power loss between saving the CV files and committing approval. The open card fix merged in PR 286.
-265. Keep other jobs visible if one refers to a missing CV or entry, or has an unreadable saved CV (PR 284).
+265. Done on main 906fe7a7 (PR 293).
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
 268. Reject duplicate change numbers before printing a CV. Storage already refuses them before saving (Gemini, reviewed-cv-approval).
@@ -275,7 +275,8 @@ The stack holds 235 to 246.
 274. Done on main 306f9561 (PR 290).
 275. Done on main 10345614 (PR 291).
 276. Done on main 8ded8a4e (PR 292).
-277. Show why a job could not open and offer recovery. On a first read failure the Workspace has an empty feed and disabled composer (Claude and Codex, Next 265).
+277. Show why a job could not open and offer recovery. On a first read failure the Workspace has an empty feed and disabled composer. Check files dropped on that row before leaving the job (council, PR 293).
+278. Explain why the message box cannot send or attach after a read failure. It still says the job is loading or the site needs confirmation. A failed refresh after Settings can also leave Send off with no retry (Claude, Next 277).
 
 ## Questions
 
@@ -289,7 +290,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 277. The Workspace now offers Try again when a job fails to open. Moving it to the header kept a second click off both site choices at 960 × 640. In English and Arabic the message box took focus and the waiting picture after retry.
+- 2026-12-18 Verified PR 293 on main 906fe7a7. All 133 tests across 12 macOS suites passed. Unreadable CVs left the other jobs on screen in both languages and themes.
 - 2026-12-18 Next 265. A missing CV and a damaged resume.json emptied Working on. The sidebar now keeps each row and its saved status when the person needs to act. I changed a status and opened the healthy job in English and Arabic in Light and Dark.
-- 2026-12-18 Verified PR 292 on main 8ded8a4e. All 171 tests in 14 macOS suites passed. Reopening the run showed a late refusal in English and Arabic, and a successful retry cleared it.
-- 2026-12-18 PR 292. The test now waits for the refusal inside the folded run before checking that it stays hidden. Reopening showed the notice in English and Arabic.
-- 2026-12-18 Removed 28 clean T3 review worktrees. The folder fell from 27 GB to 3.8 GB. Kept three development checkouts. AGENTS.md now assigns cleanup to the parent agent after every task.
