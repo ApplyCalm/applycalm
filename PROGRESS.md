@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 286 on wait-for-turn-exit. The simpler fix passed all checks and 121 tests in 14 macOS suites. Finish council review, CI and verification on main. The owner delegated merges until completion and allowed a backup reviewer on 2026-12-18.
+Next 287 on takeover-errors. 143 tests passed in 16 macOS suites. Three picture tests failed on both builds. All 248 Workspace previews matched main. Finish review and merge. The owner delegated merges and allowed backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -284,11 +284,12 @@ The stack holds 235 to 246.
 283. Done on main 613abf65. The bar kept “You have control” through a failed refresh in English and a failed open in Arabic as the handoff ended.
 284. Done on main 0bb39a2f (PR 300).
 285. Done on main 87e36b37 (PR 301).
-286. Check a slow harness exit when the tool server fails to close (Gemini, PR 299).
-287. Check how the app reports a failed Take control call from the tab or toolbar and a prolonged activity outage (Gemini, PRs 299 and 300).
+286. Done on main 642b5a83 (PR 302).
+287. Report failed takeovers and prolonged activity outages (PRs 299 and 300).
 288. Check input before the fill watches the tab, including during a document save. Check Stop, toolbar status and when browser moves finish during startup (council, Next 285).
 289. Check that Quit waits for a run to save after Stop fails (council, Next 286).
 290. Check cleanup and error reporting when a tool close fails during startup, a harness failure, posting closure or a status move (council, Next 286).
+291. Check errors from Hand back and navigation, and Take control after switching jobs while status reads fail (council, Next 287).
 
 ## Questions
 
@@ -302,4 +303,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 286. The test waits for the server's result before checking Stop. Both callers returned early on the old code.
+- 2026-12-19 Next 287. Take control logs a failed lookup and shows the error once. The toolbar shows “Checking control…” while it retries.

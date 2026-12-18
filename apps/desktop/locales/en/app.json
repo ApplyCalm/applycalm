@@ -734,6 +734,7 @@
     "agentDriving": "Agent is filling",
     "agentReading": "Agent is reading",
     "personDriving": "You have control",
+    "activityUnavailable": "Checking control…",
     "takeControl": "Take control",
     "handBack": "Hand back",
     "saveJob": "Save this job",

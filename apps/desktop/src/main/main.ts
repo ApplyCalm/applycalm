@@ -13,6 +13,7 @@ import { takePiKeys } from "@applycalm/harness-bridge/pi/harness";
 import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
+import { FillTurnSchema } from "../shared/job.ts";
 import { firstSupportedLanguage, type Language, SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
@@ -286,6 +287,10 @@ function serveJobRuns(
   const { agentOf, settings, tab, currentTab, held } = setup;
   const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
   serveJobs(window, { ...served, held });
+  // Electron returns a rejected call to the page without raising the app's error notice.
+  handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
+    runs.takeControl(fill).catch(caught.takeFailed),
+  );
   watchDaily(watch);
   return runs;
 }

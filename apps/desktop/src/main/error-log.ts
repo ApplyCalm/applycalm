@@ -1,4 +1,4 @@
-// The log file of the errors nothing caught in the main process, and what the page shows of them
+// The log file of errors reported by the main process, and what the page shows of them
 // (ARCHITECTURE §9). It is written at once, since the process may be failing as it writes.
 import {
   appendFileSync,
@@ -15,8 +15,13 @@ import { inspect } from "node:util";
 import type { ErrorsSeen } from "../shared/errors.ts";
 import { isFileError } from "./file-errors.ts";
 
-/** How an error reached the top: Node's name for the event, or the app's start. */
-export type ErrorKind = "uncaughtException" | "unhandledRejection" | "start" | "openCodeCleanup";
+/** The event or app operation that reported the error. */
+export type ErrorKind =
+  | "uncaughtException"
+  | "unhandledRejection"
+  | "start"
+  | "openCodeCleanup"
+  | "takeControl";
 
 export interface ErrorLog {
   readonly file: string;
@@ -81,9 +86,26 @@ export function described(error: unknown): string {
 
 export function errorLog(file: string): ErrorLog {
   let seen: ErrorsSeen | undefined;
+  const reported = new WeakSet<object>();
   return {
     file,
     write: (error, kind, at) => {
+      // Take control and the turn's cleanup await the same shutdown. Count its failure once.
+      if (
+        kind === "unhandledRejection" &&
+        typeof error === "object" &&
+        error !== null &&
+        reported.delete(error) &&
+        seen
+      )
+        return seen;
+      if (kind === "takeControl" && error instanceof Error) {
+        reported.add(error);
+        const failures: readonly unknown[] = error instanceof AggregateError ? error.errors : [];
+        for (const cause of failures) {
+          if (cause instanceof Error) reported.add(cause);
+        }
+      }
       const time = at.toISOString();
       const written = append(file, `${time} ${kind}\n${described(error)}\n\n`);
       seen = {

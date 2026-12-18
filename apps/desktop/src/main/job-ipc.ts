@@ -27,7 +27,6 @@ import {
   CvApprovalSchema,
   type CvChoice,
   CvChoiceSchema,
-  FillTurnSchema,
   HeldSendSchema,
   type JobView,
   type QuestionAnswer,
@@ -390,7 +389,6 @@ function serveRecord(
   handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, moves, move));
   handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
   handle(window, CHANNELS.getBrowserActivity, Schema.Undefined, services.runs.browserActivity);
-  handle(window, CHANNELS.takeControl, FillTurnSchema, services.runs.takeControl);
   handle(window, CHANNELS.getJobActivity, ApplicationIdSchema, (id) =>
     services.runs.activity(Number(id)),
   );

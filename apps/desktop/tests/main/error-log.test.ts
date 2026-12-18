@@ -38,6 +38,25 @@ void test("an error is written with its time, its kind and its stack, in a folde
   assert.ok(text.endsWith("\n\n"), text);
 });
 
+void test("Take control and turn cleanup count the same shutdown error once", () => {
+  for (const situation of ["close", "two close failures", "lookup and close"]) {
+    const log = errorLog(freshFile());
+    const failed = new Error("Failed to close tools");
+    const close =
+      situation === "two close failures"
+        ? new AggregateError([failed, new Error("Close failed")])
+        : failed;
+    const failure =
+      situation === "lookup and close"
+        ? new AggregateError([new Error("Lookup failed"), close])
+        : close;
+    const first = log.write(failure, "takeControl", AT);
+    assert.deepEqual(log.write(close, "unhandledRejection", LATER), first);
+    assert.equal(readFileSync(log.file, "utf8").match(/Failed to close tools/g)?.length, 1);
+    assert.equal(log.write(new Error(close.message), "unhandledRejection", LATER).count, 2);
+  }
+});
+
 void test("an error that comes again adds to the count and keeps the time of the first", () => {
   const file = freshFile();
   const log = errorLog(file);

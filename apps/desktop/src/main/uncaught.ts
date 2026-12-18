@@ -7,6 +7,7 @@ import { described, type ErrorKind, type ErrorLog } from "./error-log.ts";
 import { handle } from "./ipc.ts";
 
 export interface CaughtErrors {
+  readonly takeFailed: (error: unknown) => void;
   readonly deletionFailed: () => void;
   /** Serves the page's calls behind the notice, and tells `window`'s page of each new error. */
   readonly serve: (window: BrowserWindow) => void;
@@ -30,6 +31,7 @@ export function catchUncaught(log: ErrorLog): CaughtErrors {
   process.on("uncaughtException", (error) => record(error, "uncaughtException"));
   process.on("unhandledRejection", (reason) => record(reason, "unhandledRejection"));
   return {
+    takeFailed: (error) => record(error, "takeControl"),
     deletionFailed: () => {
       // Never log the provider's response, which can contain session text.
       log.write("session/delete", "openCodeCleanup", new Date());

@@ -20,7 +20,7 @@ async function readActivity(): Promise<ActivityRead> {
 /** The browser follows the active turn, even while a different job's feed is open. */
 export function useBrowserControl(handBack: string | undefined) {
   const [activity, setActivity] = useState<BrowserActivity>();
-  const [unavailable, setUnavailable] = useState(false);
+  const [failure, setFailure] = useState<"first" | "repeated">();
   useEffect(() => {
     let timer: number | undefined;
     let delay = 0;
@@ -29,7 +29,7 @@ export function useBrowserControl(handBack: string | undefined) {
         // Job changes can prompt a read, but must not postpone a scheduled retry.
         if (timer !== undefined) return;
         if (delay === 0) window.reportError(result.error);
-        setUnavailable(true);
+        setFailure(delay === 0 ? "first" : "repeated");
         delay = delay === 0 ? FIRST_RETRY_MS : Math.min(delay * 2, MAX_RETRY_MS);
         timer = window.setTimeout(() => {
           timer = undefined;
@@ -40,7 +40,7 @@ export function useBrowserControl(handBack: string | undefined) {
       window.clearTimeout(timer);
       timer = undefined;
       delay = 0;
-      setUnavailable(false);
+      setFailure(undefined);
       setActivity(result);
     });
     function refresh() {
@@ -56,11 +56,17 @@ export function useBrowserControl(handBack: string | undefined) {
   }, []);
   const filling = typeof activity === "object";
   const reads = activity === "reading";
-  const unknown = unavailable || activity === undefined;
+  const unknown = failure !== undefined || activity === undefined;
   const agent = unknown ? null : filling || reads;
   let control: Control | undefined;
   // Take control checks the application and turn again in main. Hand back starts a new turn.
   if (filling) control = activity;
   else if (!unknown && handBack !== undefined) control = { handBack };
-  return { agent, reads, busy: unknown || activity !== "idle", control };
+  return {
+    agent,
+    reads,
+    busy: unknown || activity !== "idle",
+    control,
+    outage: failure === "repeated",
+  };
 }

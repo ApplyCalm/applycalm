@@ -8,7 +8,7 @@ import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { browserBar, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { shownId } from "./job-steps.ts";
-import { messagesOf } from "./messages.ts";
+import { messagesOf, type Say } from "./messages.ts";
 
 const background = watchFront();
 const forms = await startFormServer();
@@ -26,6 +26,17 @@ async function pinDuringOutage(page: Page, application: string) {
     await page.evaluate((input) => window.applycalm.setPinned(input), { application, pinned });
     await shown(icon, { state: pinned ? "visible" : "detached" });
   }
+}
+
+async function checkOutage(page: Page, say: Say) {
+  const bar = browserBar(page);
+  const save = bar.getByRole("button", { name: say("browser.saveJob") });
+  assert.equal(await save.isDisabled(), true);
+  const outage = bar.getByRole("alert");
+  await shown(outage, { timeout: STEP_MS });
+  assert.equal(await outage.textContent(), say("browser.activityUnavailable"));
+  assert.equal(await outage.locator('svg[aria-hidden="true"]').count(), 1);
+  assert.equal(await save.isDisabled(), true);
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -52,10 +63,12 @@ for (const language of ["en", "ar"] as const) {
       await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
       await shown(bar.getByRole("status"), { state: "detached" });
       assert.equal(await take.count(), 0);
-      assert.equal(await save.isDisabled(), true);
+      const outage = bar.getByRole("alert");
+      await checkOutage(page, say);
       await attachmentShot(page, join(shots, `${language}-missing.png`));
       unlinkSync(marker);
       await shown(take, { timeout: STEP_MS });
+      await shown(outage, { state: "detached" });
       assert.equal(reports.length, 1);
       await shown(bar.getByText(say("browser.agentDriving")));
       assert.equal(await save.isDisabled(), true);
@@ -71,9 +84,10 @@ for (const language of ["en", "ar"] as const) {
       await pinDuringOutage(page, owner);
       assert.match((await idleFailure).message, /Browser activity unavailable/);
       await shown(back, { state: "detached" });
-      assert.equal(await save.isDisabled(), true);
+      await checkOutage(page, say);
       unlinkSync(marker);
       await shown(back, { timeout: STEP_MS });
+      await shown(outage, { state: "detached" });
       assert.equal(reports.length, 2);
       assert.equal(await save.isEnabled(), true);
       assert.equal(await take.count(), 0);
@@ -97,17 +111,31 @@ void test("Take control still reaches the last known fill during an outage", LIM
     const bar = browserBar(page);
     const take = bar.getByRole("button", { name: say("browser.takeControl") });
     await shown(take);
+    const area = bar.locator('[data-part="page"]');
+    const before = await area.boundingBox();
+    assert.ok(before);
+    // Capture the first render without a driving mark, even if the retry runs before Playwright.
+    const first = await bar.evaluateHandle((node) => {
+      const result = Promise.withResolvers<boolean>();
+      const watch = new MutationObserver(() => {
+        if (node.querySelector('[role="status"]')) return;
+        watch.disconnect();
+        result.resolve(node.querySelector('[role="alert"]') !== null);
+      });
+      watch.observe(node, { childList: true, subtree: true });
+      return { alert: result.promise };
+    });
     const marker = join(app.userData, "workspace", "fail-browser-activity");
     const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
     writeFileSync(marker, "", { flag: "wx" });
     await pinDuringOutage(page, shownId(page));
     assert.match((await failed).message, /Browser activity unavailable/);
     await shown(bar.getByRole("status"), { state: "detached" });
+    assert.equal(await first.evaluate((render) => render.alert), false);
+    await first.dispose();
     assert.equal(await take.count(), 1);
-    assert.equal(
-      await bar.getByRole("button", { name: say("browser.saveJob") }).isDisabled(),
-      true,
-    );
+    await checkOutage(page, say);
+    assert.deepEqual(await area.boundingBox(), before, "The notice moved the live form");
     await take.click();
     await untilEnded(page, "ended: tookControl");
     unlinkSync(marker);

@@ -734,6 +734,7 @@
     "agentDriving": "الوكيل يملأ",
     "agentReading": "الوكيل يقرأ",
     "personDriving": "التحكم لك",
+    "activityUnavailable": "جارٍ التحقق من التحكم…",
     "takeControl": "تولّي التحكم",
     "handBack": "إعادة التحكم للوكيل",
     "saveJob": "حفظ هذه الوظيفة",
