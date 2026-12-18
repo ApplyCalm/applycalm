@@ -3,7 +3,7 @@ import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Listed, Waiting } from "../preview/model.ts";
 import { Icon } from "@applycalm/ui";
-import { statusMark } from "../workspace/words.ts";
+import { statusMark, statusWord } from "../workspace/words.ts";
 
 /**
  * What a row that waits on the person asks for next, in words, so each such row says something
@@ -15,6 +15,7 @@ export function NextStep({ application }: { readonly application: Listed }) {
   if (application.waiting === undefined) return null;
   const mark = statusMark(application.status);
   const words: Record<Waiting, string> = {
+    savedStatus: statusWord(t, application.status),
     site: t("waiting.site"),
     fit: t("waiting.fit"),
     question: t("waiting.question"),

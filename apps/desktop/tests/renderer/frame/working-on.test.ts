@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ListedApplication, Status } from "../../../src/shared/applications.ts";
-import { workingOnIds, commandOrder } from "../../../src/renderer/frame/working-on.ts";
+import { workingOnRows, commandOrder } from "../../../src/renderer/frame/working-on.ts";
 
 void test("recent jobs keep their shortcut while the palette is open and refresh on reopen", () => {
   const first = { id: "1", changed: new Date(10) };
@@ -41,10 +41,16 @@ void test("Working on holds the applications the agent works on, in the list's o
     row("2", "archived"),
     row("1", "interview"),
   ];
-  assert.deepEqual(workingOnIds(rows), ["7", "5", "3"]);
+  assert.deepEqual(
+    workingOnRows(rows).map((job) => job.id),
+    ["7", "5", "3"],
+  );
 });
 
 void test("an application whose posting closed before it was sent leaves Working on", () => {
   const rows = [row("2", "inProgress", "2026-12-02T09:00:00.000Z"), row("1", "needsYou")];
-  assert.deepEqual(workingOnIds(rows), ["1"]);
+  assert.deepEqual(
+    workingOnRows(rows).map((job) => job.id),
+    ["1"],
+  );
 });

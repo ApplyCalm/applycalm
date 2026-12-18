@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 292 on keep-run-search-notice. All 171 macOS tests passed with the stricter wait. Check CI on the new commit, then verify on main after the owner merges.
+Next 265 on keep-working-jobs. All 133 macOS tests in 12 suites passed. Finish review and CI, then verify the sidebar on main after the owner merges.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -171,7 +171,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 161. Done.
 162. Done.
 163. Done on main 78edb1e6. The first site saw the chosen colour from its first script.
-164. Investigate recurring timeouts in the Codex overview (20 s) and launch (10 s) probes under load, including the integration checks on 2026-12-17.
+164. Investigate timeouts under load in Codex overview (20 s) and launch (10 s) on 2026-12-17. PR 292 CI job 155171480926 also cancelled the OpenCode direct run sign-in test at 10 s.
 165. Done with 221.
 166. Keep Providers whole when a saved Codex path or model changes. It loses a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install results on added accounts and refresh their checks after installation.
@@ -274,7 +274,8 @@ The stack holds 235 to 246.
 273. Check how the action guard attributes a cross-tab POST when Electron omits the frame. Any guard change needs its own review (Gemini, PR 289).
 274. Done on main 306f9561 (PR 290).
 275. Done on main 10345614 (PR 291).
-276. Keep a search step's notice when folding the whole run. The panel removes every step when it closes. Reproduced in English and Arabic (Claude, Next 275).
+276. Done on main 8ded8a4e (PR 292).
+277. Show why a job could not open and offer recovery. On a first read failure the Workspace has an empty feed and disabled composer (Claude and Codex, Next 265).
 
 ## Questions
 
@@ -288,9 +289,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-18 Next 265. A missing CV and a damaged resume.json emptied Working on. The sidebar now keeps each row and its saved status when the person needs to act. I changed a status and opened the healthy job in English and Arabic in Light and Dark.
+- 2026-12-18 Verified PR 292 on main 8ded8a4e. All 171 tests in 14 macOS suites passed. Reopening the run showed a late refusal in English and Arabic, and a successful retry cleared it.
 - 2026-12-18 PR 292. The test now waits for the refusal inside the folded run before checking that it stays hidden. Reopening showed the notice in English and Arabic.
 - 2026-12-18 Removed 28 clean T3 review worktrees. The folder fell from 27 GB to 3.8 GB. Kept three development checkouts. AGENTS.md now assigns cleanup to the parent agent after every task.
-- 2026-12-18 Next 276. Folding a run lost the search notice in both languages. It now keeps even a late reply and clears the notice after a successful retry. I checked Light and Dark. Tab and Find skipped the folded content.
-- 2026-12-18 Verified PR 291 on main 10345614. All 127 tests in ten macOS suites passed. The search step kept its notice after reopening and cleared it after retry in English and Arabic.
-- 2026-12-18 Next 275. Reopening the search step lost the refusal in both languages. It now shows the notice until a successful retry. I checked English and Arabic in Light and Dark.
-- 2026-12-18 Verified PR 290 on main 306f9561. All 206 tests across 21 macOS suites passed. For PR 290 only, the owner accepted the comparison with main for ENGINEERING §6. All 840 previews matched within tolerance. Next 59 stays open.

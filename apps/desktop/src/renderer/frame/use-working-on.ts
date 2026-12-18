@@ -1,12 +1,12 @@
 // The sidebar's Working on from the workspace's own applications (DESIGN.md, The frame).
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { listedOf } from "../applications/live-record.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
-import type { Application } from "../preview/model.ts";
 import { applicationOf } from "../workspace/live-job.ts";
 import type { FrameData } from "./frame-data.ts";
-import { workingOnIds } from "./working-on.ts";
+import { workingOnRows } from "./working-on.ts";
 
 type Words = Parameters<typeof applicationOf>[1];
 
@@ -18,16 +18,30 @@ async function readWorkingOn(words: Words): Promise<Working> {
     window.applycalm.listApplications(),
     window.applycalm.listThreadStates(),
   ]);
-  const ids = workingOnIds(rows);
-  const views = await Promise.all(ids.map((id) => window.applycalm.getJob(id)));
+  const views = await Promise.all(
+    workingOnRows(rows).map(async (row) => {
+      try {
+        return await window.applycalm.getJob(row.id);
+      } catch (error) {
+        // A missing CV can hide the exact next step. The saved status still tells who needs to act.
+        console.error(error);
+        const saved = listedOf(row, words.newApplication);
+        if (saved.status === "needsYou" || saved.status === "ready")
+          return { ...saved, waiting: "savedStatus" as const };
+        return saved;
+      }
+    }),
+  );
   const now = new Date();
-  const workingOn: Application[] = views.map((view) => applicationOf(view, words, now));
+  const workingOn = views.map((view) =>
+    "application" in view ? applicationOf(view, words, now) : view,
+  );
   return { workingOn, now, threads };
 }
 
 /**
  * The frame's Working on, read again at each new address and whenever the main process says an
- * application changed. A failed read rises to the developer console, as the person's name does.
+ * application changed. A failed job read leaves the rest of the list intact.
  */
 export function useWorkingOn(): Working {
   const { t } = useTranslation();
