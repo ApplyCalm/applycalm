@@ -3,7 +3,6 @@
 // the person can stop. job-tools.ts holds what a turn works with.
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { checkActivityRead } from "./test-run.ts";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { dropForms } from "@applycalm/browser-engine/held";
@@ -58,6 +57,7 @@ import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
 export interface JobRunOptions {
+  readonly checkActivity?: (() => void) | undefined;
   readonly workspace: Workspace;
   /** The workspace's folder, which holds each application's folder. */
   readonly folder: string;
@@ -526,7 +526,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     takeControl: (fill) => takeControl(runs, fill),
     activity: (application) => activityOf(runs, application),
     browserActivity: () => {
-      if (APPLYCALM_TEST_BUILD) checkActivityRead(options.folder);
+      options.checkActivity?.();
       return browserActivityOf(runs);
     },
     tabUser: (tabId) =>

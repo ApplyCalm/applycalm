@@ -1,9 +1,28 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { testRun } from "../../src/main/test-run.ts";
+import { activityCheck, testRun } from "../../src/main/test-run.ts";
 
 const set = { APPLYCALM_BACKGROUND: "1", APPLYCALM_USER_DATA: "/tmp/applycalm-test" };
 const LOCAL = " http://127.0.0.1:4173  http://localhost:4173 ";
+
+void test("only a test build with its own folder can interrupt activity reads", () => {
+  const data = mkdtempSync(join(tmpdir(), "applycalm-activity-"));
+  try {
+    const env = { APPLYCALM_USER_DATA: data };
+    mkdirSync(join(data, "workspace"));
+    writeFileSync(join(data, "workspace", "fail-browser-activity"), "");
+    assert.equal(activityCheck(testRun(env, false).userData), undefined);
+    assert.equal(activityCheck(testRun({}, true).userData), undefined);
+    const check = activityCheck(testRun(env, true).userData);
+    assert.ok(check);
+    assert.throws(check, /Browser activity unavailable/);
+  } finally {
+    rmSync(data, { recursive: true, force: true });
+  }
+});
 
 void test("a test build runs in the background and in the folder the test names", () => {
   assert.deepEqual(testRun(set, true), {

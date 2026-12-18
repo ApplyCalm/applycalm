@@ -20,23 +20,30 @@ async function readActivity(): Promise<ActivityRead> {
 /** The browser follows the active turn, even while a different job's feed is open. */
 export function useBrowserControl(handBack: string | undefined) {
   const [activity, setActivity] = useState<BrowserActivity>();
+  const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
     let timer: number | undefined;
-    let delay = FIRST_RETRY_MS;
+    let delay = 0;
     const reads = latestReads<ActivityRead>((result) => {
       if (typeof result === "object" && "error" in result) {
-        // A quiet fill may never send another job change. Report the outage once.
-        if (delay === FIRST_RETRY_MS) window.reportError(result.error);
-        setActivity(undefined);
-        timer = window.setTimeout(refresh, delay);
-        delay = Math.min(delay * 2, MAX_RETRY_MS);
+        // Job changes can prompt a read, but must not postpone a scheduled retry.
+        if (timer !== undefined) return;
+        if (delay === 0) window.reportError(result.error);
+        setUnavailable(true);
+        delay = delay === 0 ? FIRST_RETRY_MS : Math.min(delay * 2, MAX_RETRY_MS);
+        timer = window.setTimeout(() => {
+          timer = undefined;
+          refresh();
+        }, delay);
         return;
       }
-      delay = FIRST_RETRY_MS;
+      window.clearTimeout(timer);
+      timer = undefined;
+      delay = 0;
+      setUnavailable(false);
       setActivity(result);
     });
     function refresh() {
-      window.clearTimeout(timer);
       void reads.read(readActivity);
     }
     const stop = window.applycalm.onJobChanged(refresh);
@@ -49,9 +56,11 @@ export function useBrowserControl(handBack: string | undefined) {
   }, []);
   const filling = typeof activity === "object";
   const reads = activity === "reading";
-  const agent = activity === undefined ? null : filling || reads;
+  const unknown = unavailable || activity === undefined;
+  const agent = unknown ? null : filling || reads;
   let control: Control | undefined;
+  // Take control checks the application and turn again in main. Hand back starts a new turn.
   if (filling) control = activity;
-  else if (activity !== undefined && handBack !== undefined) control = { handBack };
-  return { agent, reads, busy: activity !== "idle", control };
+  else if (!unknown && handBack !== undefined) control = { handBack };
+  return { agent, reads, busy: unknown || activity !== "idle", control };
 }
