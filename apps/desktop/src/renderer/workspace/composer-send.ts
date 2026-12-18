@@ -26,11 +26,17 @@ export function sendStateOf({ off, sends, canSend }: SendWith, text: string): Se
 }
 
 /** Why the send button is off, for its hover text. */
-export type OffReason = "loading" | "sending" | "reading" | "interrupted" | "long" | "words";
+export type OffReason =
+  | "loading"
+  | "unavailable"
+  | "sending"
+  | "reading"
+  | "interrupted"
+  | "long"
+  | "words";
 
 export interface OffWith {
-  /** The application has not loaded yet. */
-  readonly off: boolean;
+  readonly off: "loading" | "unavailable" | undefined;
   /** A message is on its way. */
   readonly busy: boolean;
   /** A picture is still being read. */
@@ -43,7 +49,7 @@ export interface OffWith {
 
 /** Why the box sends nothing now. An empty box gives no reason, as in T3 Code. */
 export function offReasonOf(box: OffWith, text: string): OffReason | undefined {
-  if (box.off) return "loading";
+  if (box.off) return box.off;
   if (box.busy) return "sending";
   if (box.reading) return "reading";
   if (box.interrupted) return "interrupted";

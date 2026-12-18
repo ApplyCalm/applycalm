@@ -185,7 +185,7 @@ for (const language of ["en", "ar"] as const) {
         const blocked = join(pictures, first);
         writeFileSync(blocked, "", { flag: "wx" });
         const pane = page.locator("[data-part=agent]");
-        const retry = pane.getByRole("button", { name: say("run.tryAgain") });
+        const retry = pane.getByRole("button", { name: say("workspace.reload") });
         const pending = pane.getByText(say("workspace.pendingDrop"), { exact: true });
         if (appearance === "dark") {
           await dragOn(rowOf(page, say, first), png("left-behind.png", picture), true);
@@ -236,7 +236,7 @@ for (const language of ["en", "ar"] as const) {
 
 for (const language of ["en", "ar"] as const) {
   void test(
-    `a second click on Try again misses the reopened job’s controls in ${language}`,
+    `a second click on Reload application misses the reopened job’s controls in ${language}`,
     LIMIT,
     async () => {
       const app = await appWith(`retry-site-${language}`, language, TURNS);
@@ -252,7 +252,7 @@ for (const language of ["en", "ar"] as const) {
         writeFileSync(blocked, "", { flag: "wx" });
         await rowOf(page, say, second).click();
         const pane = page.locator("[data-part=agent]");
-        const retry = pane.getByRole("button", { name: say("run.tryAgain") });
+        const retry = pane.getByRole("button", { name: say("workspace.reload") });
         await shown(retry);
         await setPageSize(page, { width: 960, height: 640 });
         await drawn(page);

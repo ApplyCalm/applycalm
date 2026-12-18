@@ -8,6 +8,7 @@ import { useKept } from "./kept.ts";
 import { heifHeader } from "./heic.ts";
 import { preparePhoto } from "./photo.ts";
 import {
+  type AttachmentBlock,
   type DraftAttachment,
   type DraftRefusal,
   joinEach,
@@ -17,7 +18,7 @@ import {
 } from "./picture-draft.ts";
 
 /** Why nothing was attached: a picture refused, or one the clipboard does not hold yet. */
-export type Refused = DraftRefusal | { readonly reason: "notReady" };
+export type Refused = DraftRefusal | { readonly reason: "notReady" | AttachmentBlock };
 
 export interface PictureDraft {
   readonly preparing: BoxDraft["preparing"];
@@ -193,22 +194,22 @@ function useReading(key: string) {
   return { reading: count > 0, blocked, during };
 }
 
-/**
- * A "not yet" goes from the draft once the application takes pictures, so the box drawn again
- * after a switch, which takes none until it reads the application, does not say it again.
- */
-function useNotYetGoes(stale: boolean, change: (by: (now: BoxDraft) => BoxDraft) => void) {
+// A refusal belongs to the attempt that caused it. Reopening the job can change why files are off.
+function useCurrentRefusal(
+  refused: Refused | undefined,
+  block: AttachmentBlock | undefined,
+  change: (by: (now: BoxDraft) => BoxDraft) => void,
+) {
+  const reason = refused?.reason;
+  const stale = (reason === "early" || reason === "unopened") && reason !== block;
   useEffect(() => {
-    if (stale)
-      change((now) => (now.refused?.reason === "early" ? { ...now, refused: undefined } : now));
-  }, [stale, change]);
+    if (stale) change((now) => (now.refused === refused ? { ...now, refused: undefined } : now));
+  }, [stale, refused, change]);
+  return stale ? undefined : refused;
 }
 
-/**
- * The pictures of the draft `key`. `early` is true while the application takes none yet: every try
- * to attach then says so, and nothing is read.
- */
-export function usePictureDraft(early: boolean, key: string): PictureDraft {
+/** While the application cannot take files, explain why before reading any bytes. */
+export function usePictureDraft(block: AttachmentBlock | undefined, key: string): PictureDraft {
   const [box, change] = useKept(boxes, key);
   const { reading, blocked, during } = useReading(key);
   const setRefused = useCallback(
@@ -222,27 +223,26 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
         folder === undefined ? undefined : { reason: "kind", picture: folder.name };
       // The last reason goes as the person attaches again. A reason of these files comes at
       // their end, and files that all join leave the line as another try left it by then.
-      setRefused(told(early, noFolder));
-      if (early) return;
+      setRefused(told(block, noFolder));
+      if (block) return;
       const why = await during(() => readInto(key, files, replacing), replacing?.stop.signal);
       if (replacing?.stop.signal.aborted) return;
       if (noFolder === undefined && why !== undefined) setRefused(why);
     },
-    [early, during, key, setRefused],
+    [block, during, key, setRefused],
   );
-  useNotYetGoes(!early && box.refused?.reason === "early", change);
+  const refused = useCurrentRefusal(box.refused, block, change);
   return useMemo(
     () => ({
       pictures: box.pictures,
       preparing: box.preparing,
       interrupted: box.interrupted,
       replace: async (id, file) => {
-        if (early) return setRefused({ reason: "early" });
+        if (block) return setRefused({ reason: block });
         const replacement = replacementFor(key, id);
         if (replacement) await add([file], [], replacement);
       },
-      // The line that says "not yet" goes once the application takes pictures.
-      refused: box.refused?.reason === "early" && !early ? undefined : box.refused,
+      refused,
       reading,
       blocked,
       add,
@@ -257,8 +257,8 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
           const after = restored(back, now.pictures);
           return { ...now, pictures: after.pictures, refused: why ?? after.refused };
         }),
-      refuse: (why) => setRefused(told(early, why)),
+      refuse: (why) => setRefused(told(block, why)),
     }),
-    [box, key, early, reading, blocked, add, change, setRefused],
+    [box, key, block, refused, reading, blocked, add, change, setRefused],
   );
 }

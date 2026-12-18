@@ -1,5 +1,13 @@
 import { RotateCcw } from "lucide-react";
-import { useContext, useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button, SidebarButton } from "@applycalm/ui";
 import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
@@ -39,6 +47,7 @@ function useJob(id: string, settings: SettingsState["settings"]) {
   const [current, setCurrent] = useState<{
     view?: JobView;
     settings?: SettingsState["settings"];
+    failedFor?: SettingsState["settings"];
     reload?: () => void;
     retrying?: boolean;
   }>();
@@ -51,6 +60,7 @@ function useJob(id: string, settings: SettingsState["settings"]) {
         window.reportError(view.error);
         setCurrent((last) => ({
           ...(last?.view?.application.id === id ? last : {}),
+          failedFor: settings,
           reload: read,
           retrying: false,
         }));
@@ -62,7 +72,7 @@ function useJob(id: string, settings: SettingsState["settings"]) {
       setCurrent({ view, settings });
     });
     function read() {
-      setCurrent((last) => (last?.reload && !last.view ? { ...last, retrying: true } : last));
+      setCurrent((last) => (last?.reload ? { ...last, retrying: true } : last));
       void reads.read(() => window.applycalm.getJob(id).catch((error: unknown) => ({ error })));
     }
     read();
@@ -75,42 +85,53 @@ function useJob(id: string, settings: SettingsState["settings"]) {
     };
   }, [id, settings]);
   const view = current?.view?.application.id === id ? current.view : undefined;
+  // A previous failure says nothing about the read that new settings just started.
+  const reload = current?.failedFor === settings ? current.reload : undefined;
+  const retrying = current?.retrying === true;
+  const refreshing = !view || current?.settings !== settings;
+  const failed = refreshing && reload !== undefined;
   // Keep the feed mounted so a pending CV choice survives the settings refresh.
   return {
     view,
-    refreshing: current?.settings !== settings,
-    reload: current?.reload,
-    retrying: current?.retrying,
-  };
+    reload,
+    retry: failed ? <RetryRead reload={reload} retrying={retrying} /> : null,
+    off: failed && !retrying ? "unavailable" : refreshing ? "loading" : undefined,
+    attach: !view ? "unopened" : view.takesPictures ? "on" : "early",
+  } as const;
 }
 
-function UnopenedJob({
-  id,
+// A second click must land on the job title, clear of the reopened feed's buttons.
+function RetryRead({
   reload,
   retrying,
 }: {
-  readonly id: string;
-  readonly reload: (() => void) | undefined;
+  readonly reload: () => void;
   readonly retrying: boolean;
 }) {
   const { t } = useTranslation();
+  return (
+    <Button
+      icon={RotateCcw}
+      data-part="retry-workspace"
+      aria-busy={retrying}
+      aria-disabled={retrying}
+      onClick={retrying ? undefined : reload}
+    >
+      {t("workspace.reload")}
+    </Button>
+  );
+}
+
+function UnopenedJob({ id, retry }: { readonly id: string; readonly retry: ReactNode }) {
+  const { t } = useTranslation();
   const pending = useSyncExternalStore(onDropped, () => hasDropped(id));
-  if (!reload) return <div className="flex-1" />;
+  if (!retry) return <div className="flex-1" />;
   return (
     <>
       <header className="flex items-center gap-2 border-b border-line px-4 pt-3 pb-4">
         <SidebarButton />
         <h1 className="flex-1 text-title leading-snug font-semibold">{t("frame.workspace")}</h1>
-        {/* A second click must land on the job title, clear of the reopened feed's buttons. */}
-        <Button
-          icon={RotateCcw}
-          data-part="retry-workspace"
-          aria-busy={retrying}
-          aria-disabled={retrying}
-          onClick={retrying ? undefined : reload}
-        >
-          {t("run.tryAgain")}
-        </Button>
+        {retry}
       </header>
       <div role="alert" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
         <p className="text-body text-danger">{t("workspace.readFailed")}</p>
@@ -307,7 +328,7 @@ function useRunActionsFor(id: string, view: JobView | undefined) {
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const { view, refreshing, reload, retrying = false } = useJob(id, state.settings);
+  const { view, reload, retry, off, attach } = useJob(id, state.settings);
   const application = useLiveApplication(view);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
@@ -325,27 +346,27 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
             <AppFrame screen={route} current="workspace" openId={id} state={state}>
               <AgentPane>
                 {application === undefined ? (
-                  <UnopenedJob id={id} reload={reload} retrying={retrying} />
+                  <UnopenedJob id={id} retry={retry} />
                 ) : (
                   <>
-                    <AgentHeader application={application} />
+                    <AgentHeader application={application} retry={retry} />
                     <Feed key={id} application={application} />
                   </>
                 )}
                 <Composer
                   working={view?.working === true}
-                  off={view === undefined || refreshing}
+                  off={off}
                   canSend={sendable}
                   max={MESSAGE_MAX}
                   run={runOf(view)}
                   onSend={(text, pictures) => sent(id, text, pictures)}
-                  attach={view?.takesPictures === true ? "on" : "early"}
+                  attach={attach}
                   picker={preview.picker}
                   onPreview={preview.open}
                   dropsOf={view === undefined ? undefined : id}
                   onStop={() => window.applycalm.stopJob(id)}
                   tools={
-                    view === undefined || refreshing ? null : (
+                    view === undefined || off ? null : (
                       <LiveAgentPicker id={id} view={view} state={state} />
                     )
                   }

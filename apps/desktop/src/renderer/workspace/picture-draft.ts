@@ -164,9 +164,13 @@ export function restored<P extends ReadFile>(
   return refused === undefined ? { pictures } : { pictures, refused };
 }
 
-/** What the box tells of a try to attach: while it takes no picture yet, that before any other. */
-export const told = <R>(early: boolean, why: R): R | { readonly reason: "early" } =>
-  early ? { reason: "early" } : why;
+export type AttachmentBlock = "early" | "unopened";
+
+/** If the application cannot take files yet, explain that before any problem with the file. */
+export const told = <R>(
+  block: AttachmentBlock | undefined,
+  why: R,
+): R | { readonly reason: AttachmentBlock } => (block ? { reason: block } : why);
 
 /**
  * The field's text once the words of a message that was not kept come back: after anything the
