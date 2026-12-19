@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 320. Council fixes passed in Electron. Check CI, merge and verify on main. Owner delegated merges on 2026-12-18.
+Next 303. Refresh survives reopening in Electron. Finish review and verify on main. Owner delegated merges on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -300,7 +300,7 @@ The stack holds 235 to 246.
 299. Done on main 937df795 (PR 312).
 300. Check leftover run folders, helper cleanup and lost errors during Hand back or window teardown. Check answers before a ready handoff, answers during a job switch and the status after takeover without questions.
 301. Check tab input during an agent action and after a question, ready card or held form while the person answers (owner.ts, rule 28).
-302. Refresh stale Pi and OpenCode lists after Settings edits. Check malformed names and clear pending choices after failed picks.
+302. Done on main dc875f3c (PR 320).
 303. Recheck OpenCode on focus if the previous connection check is still running.
 
 ## Questions
@@ -315,4 +315,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-19 Recheck OpenCode when sign-in overlaps a connection check.
+- 2026-12-19 Verified PR 320 on main dc875f3c. All 116 targeted tests passed.
 - 2026-12-19 Keep rejected searches, show save errors and discard old Pi efforts.
