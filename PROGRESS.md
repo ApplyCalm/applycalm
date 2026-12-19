@@ -328,4 +328,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 End Codex's output when Codex exits before it is read.
+- 2026-12-20 Refuse a socket in place of a provider confirmation.
