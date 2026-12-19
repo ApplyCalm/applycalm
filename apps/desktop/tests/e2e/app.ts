@@ -333,6 +333,7 @@ export const providerRootOf = (userData: string): string => join(userData, "prov
 
 /** Where the test build fails on cue (test-run.ts). */
 export interface Cues {
+  readonly HOME?: string;
   readonly OPENAI_API_KEY?: "synthetic";
   readonly APPLYCALM_FAIL?: "start" | "moves";
   readonly CODEX_HOME?: string;

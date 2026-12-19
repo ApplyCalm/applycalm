@@ -51,11 +51,20 @@ export function useAccountViews(ids: readonly string[]) {
   return { views, checkAll, show };
 }
 
+async function onBrowseHome() {
+  const picked = await window.applycalm.chooseCodexHome();
+  return picked.kind === "chosen" ? picked.path : undefined;
+}
+
 /**
  * Add, rename, remove and the account runs use, each saved by the main process. `signIn` starts
  * OpenAI's sign-in in an account's home.
  */
-export function useAccountActions(state: SettingsState, signIn: (account: string) => void) {
+export function useAccountActions(
+  state: SettingsState,
+  signIn: (account: string) => void,
+  checkDefault: () => void,
+) {
   const { saveWith } = state;
   const onAddAccount = useCallback(
     async (request: CodexAccountAdd): Promise<AddOutcome> => {
@@ -78,9 +87,10 @@ export function useAccountActions(state: SettingsState, signIn: (account: string
       location.hash = `settings/codex/${added.id}`;
       // A home ApplyCalm made has no sign-in yet. A home the person named has its own.
       if (request.home === undefined) signIn(added.id);
+      else checkDefault();
       return { added: added.id };
     },
-    [saveWith, signIn],
+    [saveWith, signIn, checkDefault],
   );
   const onRename = useCallback(
     (id: string, name: string) =>
@@ -110,9 +120,5 @@ export function useAccountActions(state: SettingsState, signIn: (account: string
     },
     [saveWith],
   );
-  const onBrowseHome = useCallback(async () => {
-    const picked = await window.applycalm.chooseCodexHome();
-    return picked.kind === "chosen" ? picked.path : undefined;
-  }, []);
   return { onAddAccount, onRename, onUse, onRemove, onBrowseHome };
 }

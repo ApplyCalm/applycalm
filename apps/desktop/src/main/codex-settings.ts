@@ -16,6 +16,7 @@ import {
   type CodexModelOption,
   inspectCodex,
   parseCodexVersion,
+  signOutCodex,
   startCodexApiKeyLogin,
   startCodexChatGptLogin,
 } from "@applycalm/harness-bridge/codex/probe";
@@ -87,6 +88,8 @@ export interface ProbeOverviewInput {
   readonly selectedModel: string | null;
   readonly env: Readonly<Record<string, string>>;
   readonly runsDir: string;
+  readonly signal?: AbortSignal;
+  readonly expectedHome?: string;
 }
 
 function emptyOverview(
@@ -130,15 +133,20 @@ type VersionRead =
 async function readVersionLine(
   binaryPath: string,
   env: Readonly<Record<string, string>>,
+  signal?: AbortSignal,
 ): Promise<VersionRead> {
   try {
-    const { stdout } = await runFile(binaryPath, ["--version"], { env, timeout: 5000 });
+    const { stdout } = await runFile(binaryPath, ["--version"], { env, timeout: 5000, signal });
     return { kind: "ok", version: parseCodexVersion(stdout) };
   } catch (error) {
     if (isMissing(error)) return { kind: "missing" };
     return { kind: "error", missingFiles: saysFilesMissing(error) };
   }
 }
+
+export const unavailableOverview = (
+  input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
+) => emptyOverview(input, "error", input.binaryPath, "");
 
 /** The overview of an account whose named home changed since it was added, read with no Codex. */
 export const homeChangedOverview = (
@@ -172,13 +180,37 @@ export async function checkedSignIn(steps: {
   return { kind: "signedIn", overview };
 }
 
+function inspectHome(
+  binaryPath: string,
+  cwd: string,
+  input: ProbeOverviewInput,
+  onAccount: (kind: string | null) => void,
+) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const transport = yield* startCodex({
+        program: binaryPath,
+        args: probeLaunchArguments(),
+        cwd,
+        env: input.env,
+      });
+      const client = yield* makeCodexClient(transport, lockedAnswer);
+      const info = yield* inspectCodex(client, cwd, onAccount, input.expectedHome);
+      if (!info.signedIn) return { ...info, runnable: [] };
+      const bundled = yield* bundledCatalog(binaryPath, cwd, input.env);
+      return { ...info, runnable: runnableModels(info.models, bundled) };
+    }),
+  ).pipe(Effect.timeoutOption(PROBE_TIMEOUT_MS));
+}
 /** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */
 export async function probeCodexOverview(input: ProbeOverviewInput): Promise<CodexOverview> {
-  const { binaryPath } = input;
+  const { binaryPath, signal } = input;
+  signal?.throwIfAborted();
   if (binaryPath === null) return emptyOverview(input, "missing", null, "");
-  const versionRead = await readVersionLine(binaryPath, input.env);
+  const versionRead = await readVersionLine(binaryPath, input.env, signal);
   if (versionRead.kind === "missing") return emptyOverview(input, "missing", null, "");
   if (versionRead.kind === "error") {
+    signal?.throwIfAborted();
     const { missingFiles } = versionRead;
     return { ...emptyOverview(input, "error", binaryPath, ""), missingFiles };
   }
@@ -187,23 +219,13 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
   // A later model lookup can fail or time out after Codex confirmed the account.
   let confirmed: string | null = null;
   try {
-    const program = Effect.scoped(
-      Effect.gen(function* () {
-        const transport = yield* startCodex({
-          program: binaryPath,
-          args: probeLaunchArguments(),
-          cwd,
-          env: input.env,
-        });
-        const client = yield* makeCodexClient(transport, lockedAnswer);
-        const info = yield* inspectCodex(client, cwd, (kind) => {
-          if (kind === "apiKey" || kind === "chatgpt") confirmed = kind;
-        });
-        const bundled = yield* bundledCatalog(binaryPath, cwd, input.env);
-        return { ...info, runnable: runnableModels(info.models, bundled) };
-      }),
-    ).pipe(Effect.timeoutOption(PROBE_TIMEOUT_MS));
-    const outcome = await Effect.runPromise(Effect.result(program));
+    const program = inspectHome(binaryPath, cwd, input, (kind) => {
+      if (kind === "apiKey" || kind === "chatgpt") confirmed = kind;
+    });
+    const outcome = await Effect.runPromise(
+      Effect.result(program),
+      signal ? { signal } : undefined,
+    );
     if (Result.isFailure(outcome) || Option.isNone(outcome.success)) {
       const error = emptyOverview(input, "error", binaryPath, versionRead.version);
       return confirmed === null ? error : { ...error, signedIn: true, accountKind: confirmed };
@@ -241,6 +263,34 @@ export interface SignInCodexInput {
   readonly runsDir: string;
   readonly login: CodexLogin;
   readonly signal: AbortSignal;
+}
+
+export async function runCodexSignOut(
+  input: Omit<SignInCodexInput, "login">,
+  home: string,
+): Promise<boolean> {
+  const { binaryPath, signal } = input;
+  if (binaryPath === null || signal.aborted) return false;
+  await mkdir(input.runsDir, { recursive: true });
+  const cwd = await mkdtemp(join(input.runsDir, "logout-"));
+  try {
+    if (signal.aborted) return false;
+    const logout = Effect.scoped(
+      Effect.gen(function* () {
+        const transport = yield* startCodex({
+          program: binaryPath,
+          args: probeLaunchArguments(),
+          cwd,
+          env: input.env,
+        });
+        const client = yield* makeCodexClient(transport, lockedAnswer);
+        yield* signOutCodex(client, home);
+      }),
+    ).pipe(Effect.timeout("30 seconds"));
+    return Exit.isSuccess(await Effect.runPromiseExit(logout, { signal }));
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
 }
 
 /** Runs Codex's own sign-in, in the browser or with a key, and cleans up on cancel or timeout. */

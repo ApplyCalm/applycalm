@@ -24,6 +24,9 @@ export type ProviderNotice =
   | "keyUnconfirmed"
   | "signedInDone"
   | "signInCancelled"
+  | "signingOut"
+  | "signOutBusy"
+  | "signOutFailed"
   | "signInFailed"
   | "signInHomeChanged"
   | "signInPageNotOpened"
@@ -32,6 +35,8 @@ export type ProviderNotice =
 
 const FAILURES: ReadonlySet<ProviderNotice> = new Set([
   "installFailed",
+  "signOutBusy",
+  "signOutFailed",
   "signInFailed",
   "keyUnconfirmed",
   "signInHomeChanged",
@@ -59,6 +64,9 @@ export function NoticeLine({
     keyUnconfirmed: t("settings.providers.keyUnconfirmed"),
     signedInDone: t("settings.providers.signedInDone"),
     signInCancelled: t("settings.providers.signInCancelled"),
+    signingOut: t("settings.providers.signingOut"),
+    signOutBusy: t("settings.providers.signOutBusy"),
+    signOutFailed: t("settings.providers.signOutFailed"),
     signInFailed: t("settings.providers.signInFailed"),
     signInHomeChanged: t("settings.providers.signInHomeChanged"),
     signInPageNotOpened: t("settings.providers.signInPageNotOpened"),
@@ -94,7 +102,7 @@ export function DetailHeader(props: DetailHeaderProps) {
       <h3
         ref={headingRef}
         tabIndex={headingRef === undefined ? undefined : -1}
-        className="text-heading font-medium text-ink outline-none"
+        className="wrap-anywhere text-heading font-medium text-ink outline-none"
       >
         {title ?? providerName(t, id)}
       </h3>

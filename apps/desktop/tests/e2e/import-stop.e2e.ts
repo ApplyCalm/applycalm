@@ -2,7 +2,7 @@
 // files, Stop ends its run and the page goes back to the files with nothing saved, as the owner
 // chose on 2026-12-07. Find entries then runs again.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -127,5 +127,46 @@ for (const [language, file] of [
     },
   );
 }
+
+void test(
+  "an active CV import prevents logout through a second name for the same folder",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("import-logout");
+    const home = realpathSync(freshFolder("import-codex"));
+    chmodSync(home, 0o700);
+    const marker = join(home, "test-login");
+    writeFileSync(marker, "chatgpt");
+    const file = "lina.pdf";
+    const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+    const turns = [{ calls: [{ name: PROPOSE, arguments: proposal(file) }], waits: true }];
+    writeFileSync(fakeHarnessFile(folder), JSON.stringify({ turns }));
+    const app = await startApp(
+      folder,
+      {
+        language: "en",
+        appearance: "light",
+        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexAccounts: [{ id, name: "Work", home }],
+      },
+      { CODEX_HOME: home },
+    );
+    try {
+      await findEntries(app.page, say, file);
+      await proposed(folder);
+      const logout = () =>
+        app.page.evaluate((account) => window.applycalm.signOutCodex(account), id);
+      assert.equal((await logout()).kind, "busy");
+      assert.equal(existsSync(marker), true);
+      await app.page.getByRole("button", { name: say("import.stop") }).click();
+      await shown(app.page.getByText(say("import.readyNote"), { exact: true }));
+      assert.equal((await logout()).kind, "signedOut");
+      assert.equal(existsSync(marker), false);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

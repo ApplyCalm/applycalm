@@ -18,6 +18,9 @@ export class CodexSignedOut extends Data.TaggedError("CodexSignedOut")<{}> {}
 /** Neither the person's config nor Codex's own list names a model to run. */
 export class NoModel extends Data.TaggedError("NoModel")<{}> {}
 
+/** Codex answered the sign-out request but still reports an account in this home. */
+export class CodexStillSignedIn extends Data.TaggedError("CodexStillSignedIn")<{}> {}
+
 /** Reads the version label from `codex --version`, such as `codex-cli 0.174.0` -> `0.174.0`. */
 export const parseCodexVersion = (printed: string): string =>
   printed.trim().replace(/^codex-cli(?:\s+|$)/i, "");
@@ -158,9 +161,12 @@ export const inspectCodex = (
   client: CodexClient,
   cwd: string,
   onAccount?: (kind: string | null) => void,
+  expectedHome?: string,
 ) =>
   Effect.gen(function* () {
-    yield* initialize(client, CLIENT_INFO);
+    const session = yield* initialize(client, CLIENT_INFO);
+    if (expectedHome !== undefined && session.codexHome !== expectedHome)
+      yield* new CodexGone({ message: "Codex selected another home." });
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     const signedIn = !(answer.account === null && answer.requiresOpenaiAuth);
     const accountKind = answer.account?.type ?? null;
@@ -281,4 +287,19 @@ export const startCodexApiKeyLogin = (client: CodexClient, apiKey: Redacted.Reda
       Effect.as<CodexLoginOutcome>({ ok: true }),
       Effect.catch(() => Effect.succeed<CodexLoginOutcome>({ ok: false, error: "refused" })),
     );
+  });
+
+/** Removes the sign-in Codex keeps in this client's home, then verifies its account is gone. */
+export const signOutCodex = (client: CodexClient, home: string) =>
+  Effect.gen(function* () {
+    const session = yield* initialize(client, CLIENT_INFO);
+    if (session.codexHome !== home)
+      yield* new CodexGone({ message: "Codex selected another home." });
+    const { account } = yield* client.request("account/read", {}, AccountAnswer);
+    if (account === null) return;
+    if (account.type !== "chatgpt" && account.type !== "apiKey")
+      yield* new CodexGone({ message: "Codex does not manage this login." });
+    yield* client.request("account/logout", undefined, Schema.Struct({}));
+    const answer = yield* client.request("account/read", {}, AccountAnswer);
+    if (answer.account !== null) yield* new CodexStillSignedIn();
   });

@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // The test Codex marks a successful login in the selected home so a fresh process can read it.
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setImmediate } from "node:timers/promises";
@@ -27,7 +28,12 @@ function answer(method: string, params: unknown) {
     case "initialize":
       return {
         userAgent: "codex/0.174.0",
-        codexHome: "/made-up",
+        codexHome:
+          home === undefined
+            ? join(homedir(), ".codex")
+            : existsSync(join(home, "wrong-home"))
+              ? "/made-up"
+              : realpathSync(home),
         platformFamily: "unix",
         platformOs: "macos",
       };
@@ -40,6 +46,12 @@ function answer(method: string, params: unknown) {
         return undefined;
       }
       return { type: "apiKey" };
+    case "account/logout":
+      if (home === undefined || marker === undefined || existsSync(join(home, "refuse-logout")))
+        return undefined;
+      if (existsSync(marker)) unlinkSync(marker);
+      if (existsSync(join(home, "lose-logout"))) return undefined;
+      return {};
     case "account/read":
       if (home !== undefined && existsSync(join(home, "fail-next-read"))) {
         unlinkSync(join(home, "fail-next-read"));
@@ -47,10 +59,13 @@ function answer(method: string, params: unknown) {
       }
       return {
         account:
-          marker !== undefined && existsSync(marker)
+          marker !== undefined &&
+          home !== undefined &&
+          !existsSync(join(home, "wrong-home")) &&
+          existsSync(marker)
             ? { type: readFileSync(marker, "utf8") }
             : null,
-        requiresOpenaiAuth: true,
+        requiresOpenaiAuth: !home || !existsSync(join(home, "custom-provider")),
       };
     case "config/read":
       return { config: {} };
@@ -76,8 +91,10 @@ async function beforeRead(folder: string): Promise<void> {
 }
 
 if (process.argv[2] === "--version") console.log("codex-cli 0.174.0");
-else if (process.argv[2] === "debug") console.log(JSON.stringify({ models: [] }));
-else {
+else if (process.argv[2] === "debug") {
+  if (home && existsSync(join(home, "fail-catalog"))) process.exit(1);
+  console.log(JSON.stringify({ models: [] }));
+} else {
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = request(line);
     if (id === undefined) continue;

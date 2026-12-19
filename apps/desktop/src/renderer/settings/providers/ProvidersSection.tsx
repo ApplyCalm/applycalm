@@ -46,6 +46,7 @@ export interface ProvidersActions extends Omit<
   | "onCancelInstall"
   | "onGuide"
   | "onSignIn"
+  | "onSignOut"
   | "onSignInKey"
   | "onRename"
   | "onUse"
@@ -56,6 +57,11 @@ export interface ProvidersActions extends Omit<
   readonly onInstall: (id: ProviderId) => void;
   readonly onCancelInstall: (id: ProviderId) => void;
   readonly onGuide: (id: ProviderId) => void;
+  readonly onSignOut: (
+    account: string | null,
+    sharing: readonly string[],
+    defaultId?: string,
+  ) => void;
   readonly onSignIn: (account: string | null) => void;
   readonly onSignInKey: (account: string | null, apiKey: string) => void;
   readonly onRename: (account: string, name: string) => void;
@@ -86,6 +92,7 @@ export interface ProvidersSectionProps {
   readonly savedSpeed: string;
   /** The row whose sign-in runs: "codex" for the person's own, or an account's id. */
   readonly signingIn: string | undefined;
+  readonly signingOut: string | undefined;
   /** The row whose sign-in Codex gave its page, which the person can open again or copy. */
   readonly signInPage: string | undefined;
   /** The providers whose Install this page started and that have not ended. */
@@ -171,6 +178,23 @@ function codexBusy(signingIn: string | undefined, key: string, installing: boole
   return installing ? "installing" : "none";
 }
 
+function sharingHome(
+  accounts: AccountsView,
+  account: CodexAccount | undefined,
+  view: CodexView,
+  t: TFunction,
+) {
+  const aliases = typeof view === "string" ? [] : (view.defaultAliases ?? []);
+  const sharing = accounts.list.filter((other) =>
+    account === undefined
+      ? aliases.includes(other.id)
+      : account.home !== undefined && other.id !== account.id && other.home === account.home,
+  );
+  if (account && aliases.includes(account.id))
+    sharing.unshift({ id: "codex", name: t("settings.providers.names.codex") });
+  return sharing;
+}
+
 /** The props of the Codex page of the person's own home, or of `account`. */
 function codexPageProps(
   props: ProvidersSectionProps,
@@ -181,20 +205,26 @@ function codexPageProps(
   const { accounts, actions } = props;
   const key = account?.id ?? "codex";
   const ref = account?.id ?? null;
+  const view = account === undefined ? props.codex : (accounts.views[account.id] ?? "loading");
+  const sharing = sharingHome(accounts, account, view, t);
   const inUse = accounts.list.find((candidate) => candidate.id === accounts.inUse);
-  const busy = codexBusy(props.signingIn, key, props.installing.has("codex"));
+  const busy =
+    props.signingOut !== undefined
+      ? "otherSignIn"
+      : codexBusy(props.signingIn, key, props.installing.has("codex"));
   return {
     provider: overviewOf(props.read, "codex"),
-    codex: account === undefined ? props.codex : (accounts.views[account.id] ?? "loading"),
+    codex: view,
     savedPath: props.savedPath,
     savedModel: props.savedModel,
     savedEffort: props.savedEffort,
     savedSpeed: props.savedSpeed,
     busy,
     signInPage: busy === "signingIn" && props.signInPage === key,
-    notice: props.notices[key],
+    notice: props.signingOut === key ? "signingOut" : props.notices[key],
     place: {
       account,
+      sharing,
       anyAccount:
         accounts.list.length > 0 || props.piModel !== undefined || props.openCode !== undefined,
       inUse: !props.piModel && !props.openCode && (inUse?.id ?? null) === ref,
@@ -210,6 +240,12 @@ function codexPageProps(
       onCancelInstall: () => actions.onCancelInstall("codex"),
       onGuide: () => actions.onGuide("codex"),
       onSignIn: () => actions.onSignIn(ref),
+      onSignOut: () =>
+        actions.onSignOut(
+          ref,
+          sharing.map((other) => other.id),
+          typeof view === "string" ? undefined : view.defaultId,
+        ),
       onSignInKey: (apiKey) => actions.onSignInKey(ref, apiKey),
       onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
       onUse: () => actions.onUse(ref),

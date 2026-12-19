@@ -109,6 +109,7 @@ const ACTIONS: ProvidersActions = {
   onCancelInstall: nothing,
   onGuide: nothing,
   onSignIn: nothing,
+  onSignOut: nothing,
   onSignInKey: nothing,
   onCancelSignIn: nothing,
   onOpenSignIn: nothing,
@@ -151,8 +152,11 @@ export function PreviewProviders({
     variant.notice === undefined ? {} : { [key]: variant.notice };
   // Sign in starts a sign-in that never ends, which Cancel sign-in ends.
   const [pressed, setPressed] = useState<string | undefined>(undefined);
+  const [signedOut, setSignedOut] = useState<string>();
+  const accounts = variant.accounts === true ? MAYAS_ACCOUNTS : NO_ACCOUNTS;
   const actions: ProvidersActions = {
     ...ACTIONS,
+    onSignOut: (ref) => setSignedOut(ref ?? "codex"),
     onSignIn: (signing) => setPressed(signing ?? "codex"),
     onSignInKey: (signing) => setPressed(signing ?? "codex"),
     onCancelSignIn: () => setPressed(undefined),
@@ -163,8 +167,13 @@ export function PreviewProviders({
       now={NOW}
       selected={id}
       selectedAccount={account?.id}
-      codex={variant.codex}
-      accounts={variant.accounts === true ? MAYAS_ACCOUNTS : NO_ACCOUNTS}
+      codex={signedOut === "codex" ? CODEX_SIGNED_OUT : variant.codex}
+      signingOut={undefined}
+      accounts={
+        signedOut === undefined
+          ? accounts
+          : { ...accounts, views: { ...accounts.views, [signedOut]: CODEX_SIGNED_OUT } }
+      }
       savedPath=""
       savedModel={variant.custom === true ? "gpt-6.2-astra" : ""}
       savedEffort={variant.custom === true ? "high" : ""}
