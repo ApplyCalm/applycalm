@@ -70,8 +70,9 @@ async function readProvider(file: string) {
   if (handle === undefined) return undefined;
   try {
     const opened = await handle.stat({ bigint: true });
+    if ((await lstat(target.path)).isSymbolicLink()) return undefined;
     if (!opened.isFile()) throw new InvalidProviderFile();
-    if (opened.nlink !== 1n || (await lstat(target.path)).isSymbolicLink()) return undefined;
+    if (opened.nlink !== 1n) return undefined;
     sameFile(opened, await checkFile(target));
     return parseProvider(await handle.readFile("utf8"));
   } finally {
