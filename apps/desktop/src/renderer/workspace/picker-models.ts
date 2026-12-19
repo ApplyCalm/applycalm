@@ -1,13 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Agent } from "../../shared/job.ts";
 import { usePiModels } from "../settings/providers/pi-models.ts";
 import { useOpenCodeModels } from "../settings/providers/opencode-models.ts";
-import { isOpenCodeChoice, type OpenCodeModels, type CodexAccount } from "../../shared/settings.ts";
+import {
+  isOpenCodeChoice,
+  isPiModelId,
+  type OpenCodeModels,
+  type CodexAccount,
+} from "../../shared/settings.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import type { PickChoice, PickPart } from "./AgentTraits.tsx";
 import { pendingPicks, sourceOf } from "./pending-picks.ts";
-import { listsModels, modelRows, modelsStatus, onAccount, ready } from "./agent-pick.ts";
+import { modelRows, onAccount, ready } from "./agent-pick.ts";
+import { accountOf, type AccountStatus, type Catalogs, useCatalogs } from "./codex-catalogs.ts";
 import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
 
 export interface Source {
@@ -60,8 +66,6 @@ function useSources(props: ModelProps): Source[] {
   return sources;
 }
 
-export const accountOf = (source: string) => (source === "codex" ? null : source);
-
 export const favoriteOf = (item: Item): FavoriteModel => ({
   source: item.source.id,
   model: item.value,
@@ -101,39 +105,6 @@ function usePending(agent: Agent) {
   };
 }
 
-type Catalogs = Readonly<Record<string, CodexView>>;
-
-/** Read only accounts the person uses, browses or has starred. Retry empty checks on reopening. */
-function useCatalogs(
-  read: (account: string | null) => Promise<CodexView>,
-  sources: readonly Source[],
-  open: boolean,
-) {
-  const [catalogs, setCatalogs] = useState<Catalogs>({});
-  const asked = useRef(new Set<string>());
-  const ids = sources
-    .filter((source) => source.kind === "model")
-    .map(({ id }) => id)
-    .join("\n");
-  useEffect(() => {
-    if (!open) {
-      for (const [id, view] of Object.entries(catalogs))
-        if (!listsModels(view)) asked.current.delete(id);
-      return;
-    }
-    if (!ids) return;
-    const readOne = async (id: string) => {
-      if (asked.current.has(id)) return;
-      asked.current.add(id);
-      if (catalogs[id]) setCatalogs((current) => ({ ...current, [id]: "loading" }));
-      const view = await read(accountOf(id));
-      setCatalogs((current) => ({ ...current, [id]: view }));
-    };
-    for (const id of ids.split("\n")) void readOne(id);
-  }, [ids, open, read, catalogs]);
-  return catalogs;
-}
-
 export function combinedStatus(
   first: CodexView | undefined,
   second: CodexView | undefined,
@@ -149,8 +120,12 @@ function catalogStatus(enabled: boolean, result: OpenCodeModels | "checking" | "
 function useDirectCatalogs(props: ModelProps, open: boolean, favorites: readonly FavoriteModel[]) {
   const pi = open && offersPi(props);
   const direct = open && offersDirect(props);
-  const { models } = usePiModels(pi, props.piModel, props.settingsOpen);
-  const { catalog, direct: last } = useOpenCodeModels(direct ? "direct" : undefined);
+  const { models, retry: retryPi } = usePiModels(pi, props.piModel, props.settingsOpen);
+  const {
+    catalog,
+    direct: last,
+    retry: retryOpenCode,
+  } = useOpenCodeModels(direct ? "direct" : undefined);
   const piStatus = catalogStatus(pi, models);
   const openCodeStatus = catalogStatus(direct, catalog);
   const savedOpenCode =
@@ -160,6 +135,13 @@ function useDirectCatalogs(props: ModelProps, open: boolean, favorites: readonly
         )
       : [];
   return {
+    retryPi,
+    retryOpenCode,
+    savedPi: piStatus
+      ? favorites.flatMap(({ source, model }) =>
+          source === "pi" && isPiModelId(model) ? [model] : [],
+        )
+      : [],
     savedOpenCode,
     piStatus,
     openCodeStatus,
@@ -176,7 +158,7 @@ function viewStatus(
   view: string,
   saved: readonly Source[],
   catalogs: DirectCatalogs,
-  codex: CodexView | undefined,
+  account: AccountStatus,
 ) {
   const includes = (id: string) =>
     view === "all" ||
@@ -185,7 +167,18 @@ function viewStatus(
   const pi = includes("pi") ? catalogs.piStatus : undefined;
   const openCode = includes("openCode") ? catalogs.openCodeStatus : undefined;
   return {
-    codex,
+    codex: account.codex,
+    firstRead: account.firstRead,
+    homeChanged: account.homeChanged,
+    codexFailed: !!account.retry,
+    retry:
+      account.retry || pi === "failed" || openCode === "failed"
+        ? () => {
+            account.retry?.();
+            if (pi === "failed") catalogs.retryPi();
+            if (openCode === "failed") catalogs.retryOpenCode();
+          }
+        : undefined,
     status: combinedStatus(pi, openCode),
     pi: pi === "failed",
     openCode: openCode === "failed",
@@ -213,7 +206,8 @@ function keepFavorites(
 }
 
 function starredItems(group: ItemGroup, favorites: ReturnType<typeof useFavorites>) {
-  if (group.id !== "openCode") return group.items.filter((item) => favorites.has(favoriteOf(item)));
+  if (group.id !== "openCode" && group.id !== "pi")
+    return group.items.filter((item) => favorites.has(favoriteOf(item)));
   // Keep the keyboard on the same favorite when discovery returns a different order.
   const items = new Map(group.items.map((item) => [item.value, item]));
   const order = favorites.entries
@@ -236,7 +230,7 @@ export function useModelBrowser(
     ({ id }) =>
       id === current || id === tab || favorites.entries.some((entry) => entry.source === id),
   );
-  const catalogs = useCatalogs(read, active, open);
+  const { catalogs, statusOf } = useCatalogs(read, active, open);
   const direct = useDirectCatalogs(props, open, favorites.entries);
   const groups = useGroups(props, sources, catalogs, direct);
   const starred = groups.models
@@ -253,8 +247,8 @@ export function useModelBrowser(
   const catalog = catalogs[current] ?? "loading";
   const check = view === "all" ? current : view;
   const visible = view === "favorites" ? saved : sources.filter(({ id }) => id === check);
-  const directStatus = viewStatus(view, saved, direct, statusOf(visible, catalogs));
-  const searchDirect = viewStatus("all", saved, direct, statusOf(active, catalogs));
+  const directStatus = viewStatus(view, saved, direct, statusOf(visible));
+  const searchDirect = viewStatus("all", saved, direct, statusOf(active));
   const status = combinedStatus(directStatus.status, directStatus.codex);
   const searchStatus = combinedStatus(searchDirect.status, searchDirect.codex);
   const retained = keepFavorites(favorites.entries, groups.models, direct);
@@ -306,25 +300,22 @@ function visibleGroups(
   };
 }
 
-function statusOf(sources: readonly Source[], catalogs: Catalogs) {
-  const readings = sources
-    .filter(({ kind }) => kind === "model")
-    .map(({ id }) => catalogs[id] ?? "loading");
-  return readings.includes("loading")
-    ? "loading"
-    : readings.find((reading) => modelsStatus(reading) !== undefined);
-}
-
 export type ModelBrowser = ReturnType<typeof useModelBrowser>;
 
 function directChoices(source: Source, props: ModelProps, catalogs: DirectCatalogs): PickChoice[] {
   const pi = source.kind === "pi";
-  if (pi && catalogs.piStatus === "loading") return [];
+  if (pi && catalogs.piStatus === "loading")
+    return [...new Set(catalogs.savedPi)].map((value) => ({
+      value,
+      label: value,
+      fromCodex: true,
+      unavailable: true,
+    }));
   const configured = pi ? props.piModel : props.directModel;
   const current = source.id === sourceOf(props.agent) ? props.agent.model : null;
   const models = pi ? catalogs.pi : catalogs.openCode;
   const names = new Map((models ?? []).map(({ id, name }) => [id, name]));
-  const saved = pi ? [] : catalogs.savedOpenCode;
+  const saved = pi ? catalogs.savedPi : catalogs.savedOpenCode;
   return [...new Set([configured, current, ...names.keys(), ...saved])].flatMap((value) => {
     if (!value) return [];
     return [
@@ -333,7 +324,9 @@ function directChoices(source: Source, props: ModelProps, catalogs: DirectCatalo
         label: value,
         fromCodex: true,
         alias: names.get(value),
-        unavailable: !pi && (catalogs.openCodeStatus !== undefined || !names.has(value)),
+        unavailable: pi
+          ? value !== configured && value !== current && !names.has(value)
+          : catalogs.openCodeStatus !== undefined || !names.has(value),
       },
     ];
   });

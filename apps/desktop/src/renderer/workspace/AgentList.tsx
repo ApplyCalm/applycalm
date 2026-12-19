@@ -10,8 +10,8 @@ import { useModelHighlight } from "./model-highlight.ts";
 import { chordLabel, heldOrComposing, onMac } from "../shortcuts.ts";
 import { HEADING, Note, type PickPart, Words } from "./AgentTraits.tsx";
 import { ModelMark, ProviderRail } from "./ProviderRail.tsx";
+import { accountOf } from "./codex-catalogs.ts";
 import {
-  accountOf,
   favoriteOf,
   type Item,
   type ItemGroup,
@@ -157,7 +157,7 @@ const pickedOf = (chosen: readonly Item[], next: readonly Item[]): Item | undefi
 /** The list's groups, each under its heading. The later group's rule is drawn in its heading. */
 function Groups(list: ListProps) {
   return (
-    <Combobox.List aria-label={list.label} className="min-h-0 overflow-y-auto">
+    <Combobox.List aria-label={list.label} className="min-h-0 overflow-y-auto not-empty:min-h-16">
       {(group: ItemGroup) => (
         <Combobox.Group key={group.id} items={group.items} className="group/pick">
           <Combobox.GroupLabel className={`${HEADING} border-line group-not-first/pick:border-t`}>
@@ -214,8 +214,7 @@ function useVisible(props: AgentListProps) {
   const { browser, search } = props;
   const query = search.query.trim().normalize("NFC");
   const status = query ? browser.searchStatus : browser.status;
-  const waiting =
-    !query && browser.view === "favorites" && browser.directStatus.codex === "loading";
+  const waiting = !query && browser.view === "favorites" && browser.directStatus.firstRead;
   const groups = (query ? browser.searchGroups : browser.shown)
     .filter((group) => !waiting || group.id === "pi" || group.id === "openCode")
     .map((group) => ({
@@ -237,6 +236,8 @@ function useVisible(props: AgentListProps) {
           .slice(0, 9);
   return {
     groups,
+    searching: !!query,
+    searchRef: props.searchRef,
     chosen,
     jumps,
     browser,
@@ -249,6 +250,12 @@ function useVisible(props: AgentListProps) {
 function searchKeys(event: KeyboardEvent<HTMLDivElement>, close: () => void) {
   if (!(event.target instanceof HTMLInputElement)) return;
   if (event.nativeEvent.isComposing) return;
+  // Retry returns focus to search before the person releases Enter.
+  if (event.key === "Enter" && event.repeat) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
   if (event.shiftKey || event.ctrlKey || event.metaKey) return;
   const popup = event.currentTarget.closest("[data-part=agent-popup]");
   const towardRail = event.currentTarget.matches(":dir(rtl)") ? "ArrowRight" : "ArrowLeft";
@@ -380,12 +387,10 @@ export function AgentList(props: AgentListProps) {
             takeTyped={props.search.takeTyped}
             inputRef={props.searchRef}
           />
-          {status === "loading" ? null : (
-            <EmptyModels browser={browser} searching={!!props.search.query.trim()} />
-          )}
+          {status === "loading" ? null : <EmptyModels {...list} />}
           <Groups {...list} />
-          <ModelsStatus browser={browser} searching={!!props.search.query.trim()} groups={groups} />
-          <FavoriteStatus browser={browser} searching={!!props.search.query.trim()} />
+          <ModelsStatus {...list} />
+          <FavoriteStatus {...list} />
         </div>
       </Combobox.Root>
     </>

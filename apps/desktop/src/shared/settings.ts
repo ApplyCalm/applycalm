@@ -57,6 +57,7 @@ export const parseOpenCodeModels = Schema.decodeUnknownSync(OpenCodeModels);
 export const PiModelId = OpenCodeModelId.check(
   Schema.isPattern(/^(?:openai|anthropic|mistral)\//u),
 );
+export const isPiModelId = Schema.is(PiModelId);
 const PiEffort = Schema.Literals(piLevels);
 export type PiEffort = typeof PiEffort.Type;
 export const PiModels = Schema.Array(
