@@ -33,10 +33,10 @@ async function openFavorites(page: Page) {
   return page.locator("[data-part=agent-popup]");
 }
 
-for (const listed of [true, false]) {
+for (const scenario of ["reorder", "disconnect", "typing"] as const) {
+  const listed = scenario === "reorder";
   void test(
-    "the highlighted OpenCode favorite " +
-      (listed ? "survives a reorder" : "cannot select its replacement"),
+    "the highlighted OpenCode favorite cannot switch providers during " + scenario,
     LIMIT,
     async () => {
       const folder = freshFolder("favorite-order");
@@ -58,7 +58,10 @@ for (const listed of [true, false]) {
         await shown(options.filter({ hasText: first }));
         assert.equal(await options.filter({ hasText: "opencode/unsupported" }).count(), 0);
         const search = menu.getByRole("combobox");
-        await search.press("ArrowDown");
+        if (scenario === "typing") {
+          await search.fill("amp");
+          await search.press("l");
+        } else await search.press("ArrowDown");
         const highlighted = menu.locator("[role=option][data-highlighted]");
         assert.equal(await highlighted.textContent(), first);
         renameSync(join(bin, "hold-auth"), join(bin, "released"));
@@ -68,6 +71,7 @@ for (const listed of [true, false]) {
             .filter({ hasText: openCode.model }),
         );
         assert.equal(await search.evaluate((input) => input === document.activeElement), true);
+        if (scenario === "typing") assert.equal(await search.inputValue(), "ampl");
         assert.deepEqual(await highlighted.allTextContents(), listed ? [first] : []);
         await search.press("Enter");
         if (listed) await shown(trigger.filter({ hasText: /mistral|openai/ }));
