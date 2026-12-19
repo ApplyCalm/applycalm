@@ -239,9 +239,11 @@ void test("signing out through Side clears Work’s earlier failure", LIMIT, asy
     await shown(status(page).getByText(say("settings.providers.state.codexSignedOut")));
     await page.locator(`a[href$="settings/codex/${WORK}"]`).click();
     await shown(page.getByRole("heading", { name: "Work", exact: true }));
-    assert.equal(existsSync(marker), false);
     assert.equal(await status(page).getByRole("alert").count(), 0);
-    writeFileSync(marker, "chatgpt");
+    assert.doesNotThrow(
+      () => writeFileSync(marker, "chatgpt", { flag: "wx" }),
+      "sign-out must remove the previous login",
+    );
     await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
     await shown(status(page).getByText(say("settings.providers.state.codexReadyChatGpt")));
     assert.equal(await status(page).getByRole("alert").count(), 0);
