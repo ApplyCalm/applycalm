@@ -115,16 +115,16 @@ for (const language of ["en", "ar"] as const) {
         );
         mkdirSync(accounts);
         symlinkSync(moved, join(accounts, ID), "dir");
-        const home = realpathSync(freshFolder(`named-home-${kind}-${language}`));
-        chmodSync(home, 0o700);
         const account = { id: ID, name: "Work" };
+        const home = kind === "named" ? realpathSync(freshFolder(`named-home-${language}`)) : null;
+        if (home !== null) chmodSync(home, 0o700);
         const turns = [{ calls: firstTurnCalls(forms.pageUrl("greenhouse")) }];
         writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
         const say = messagesOf(language);
         const app = await startApp(data, {
           language,
           appearance: "light",
-          codexAccounts: [kind === "managed" ? account : { ...account, home }],
+          codexAccounts: [home === null ? account : { ...account, home }],
           codexAccount: ID,
         });
         const { page } = app;

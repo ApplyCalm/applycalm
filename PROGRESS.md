@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 314. Open the pull request.
+Next 314. Merge PR 333.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -314,7 +314,7 @@ The stack holds 235 to 246.
 313. Done.
 314. Check Codex provider files.
 315. Check default, empty and Windows Codex paths, shared login warnings, sign-out waits, Cancel and Remove during verification or Quit and failed checks.
-316. Explain failed provider saves and named-account folder changes. Keep held forms.
+316. Handle provider saves that fail or meet Remove, and named-account folder changes. Keep held forms.
 
 ## Questions
 
