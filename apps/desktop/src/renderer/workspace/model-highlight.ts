@@ -18,6 +18,11 @@ export function useModelHighlight(
 ) {
   const previous = useRef<Highlight | undefined>(undefined);
   const [revision, reset] = useState(0);
+  // Typing can leave the same row highlighted. Base UI then sends no highlight event.
+  useLayoutEffect(() => {
+    const last = previous.current;
+    if (last) previous.current = { ...last, view, query };
+  }, [view, query]);
   useLayoutEffect(() => {
     if (revision) input.current?.focus();
   }, [input, revision]);
