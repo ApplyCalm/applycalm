@@ -187,6 +187,16 @@ function useRows() {
     );
 }
 
+function FrameNotices({ job }: { readonly job: ReactNode }) {
+  const { errors } = useFrameData();
+  return (
+    <>
+      {job}
+      {errors && <ErrorNotice {...errors} />}
+    </>
+  );
+}
+
 interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
@@ -201,7 +211,7 @@ interface AppFrameProps {
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { workingOn, base, errors } = useFrameData();
+  const { workingOn, base } = useFrameData();
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
   const newApplication = useNewApplication(base);
@@ -244,9 +254,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
         names={names}
         dock={dock}
         isToggle={isToggle}
-        notice={
-          covered ? undefined : errors === undefined ? jobs.notice : <ErrorNotice {...errors} />
-        }
+        notice={covered ? undefined : <FrameNotices job={jobs.notice} />}
       >
         <CoveredContext value={covered || commands.menu !== undefined || !!jobs.dialog}>
           {children}

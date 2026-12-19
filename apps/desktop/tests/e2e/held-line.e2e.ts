@@ -110,34 +110,41 @@ void test(
   },
 );
 
-void test("Hand back cancels the held form even if its save fails", LIMIT, async () => {
-  const app = await appWith("held-back-error", "en", turnsIn("en", FORM, [CHOICE_TURN]));
-  const { page, userData } = app;
-  const say = messagesOf("en");
-  const before = sent();
-  const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
-  try {
-    await toFill(page, say, FORM, "handoff");
-    const card = await heldCard(page, say);
-    const back = browserBar(page).getByRole("button", { name: say("browser.handBack") });
-    await shown(back);
-    db.exec("PRAGMA busy_timeout = 5000");
-    db.exec(`CREATE TRIGGER refuse_hand_back BEFORE UPDATE OF status ON applications
+for (const language of ["en", "ar"] as const) {
+  void test(
+    "Hand back cancels the held form even if its save fails in " + language,
+    LIMIT,
+    async () => {
+      const turns = turnsIn(language, FORM, [CHOICE_TURN]);
+      const app = await appWith("held-back-error-" + language, language, turns);
+      const { page, userData } = app;
+      const say = messagesOf(language);
+      const before = sent();
+      const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
+      try {
+        await toFill(page, say, FORM, "handoff");
+        const card = await heldCard(page, say);
+        const back = browserBar(page).getByRole("button", { name: say("browser.handBack") });
+        await shown(back);
+        db.exec("PRAGMA busy_timeout = 5000");
+        db.exec(`CREATE TRIGGER refuse_hand_back BEFORE UPDATE OF status ON applications
       WHEN NEW.status = 'in_progress' BEGIN SELECT RAISE(ABORT, 'Hand back refused'); END`);
-    await back.click();
-    await shown(page.locator('[data-part="error-notice"]'));
-    await shown(page.getByText(say("feed.heldNotSent", { site: SITE })));
-    await shown(back);
-    assert.equal(await card.count(), 0);
-    assert.equal(sent(), before);
-    const log = join(userData, "expected.log");
-    renameSync(join(userData, "logs", "errors.log"), log);
-    assert.match(readFileSync(log, "utf8"), / jobAction\n.*Hand back refused/s);
-  } finally {
-    db.close();
-    await app.close();
-  }
-});
+        await back.click();
+        await shown(page.locator('[data-part="error-notice"]'));
+        await shown(page.getByText(say("feed.heldNotSent", { site: SITE })));
+        await shown(back);
+        assert.equal(await card.count(), 0);
+        assert.equal(sent(), before);
+        const log = join(userData, "expected.log");
+        renameSync(join(userData, "logs", "errors.log"), log);
+        assert.match(readFileSync(log, "utf8"), / jobAction\n.*Hand back refused/s);
+      } finally {
+        db.close();
+        await app.close();
+      }
+    },
+  );
+}
 
 void test(
   "in en, the fill turn an answer starts drops the held form: its line says not sent, and the site gets nothing",

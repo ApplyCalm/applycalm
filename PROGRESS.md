@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 294 on workspace-action-failures. All 196 Electron tests passed after the Archive fix. Finish review and verify the PR on main. The owner delegated merges and backup reviewers on 2026-12-18.
+Next 294 on workspace-action-failures (#309). All 230 affected Electron tests pass. Main also fails three picture tests (Next 59). Finish review and verify on main. The owner delegated merges and backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -294,7 +294,7 @@ The stack holds 235 to 246.
 293. Done on main 423311ec (PR 308).
 294. Check failed moves, posting reads and form reviews, and held forms on a failed Hand back (Next 291).
 295. Check missed follow-ups after a failed tool close on fit, fill, pack and email turns. Check failed notifications on Hand back and posting closure (Next 293).
-296. Check queued actions after a failed Archive and job messages hidden by another error notice (Next 294).
+296. Check queued actions after a failed Archive (Next 294).
 
 ## Questions
 
@@ -308,4 +308,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 294. Show failed moves and posting checks in the local notice. Verified that a failed Hand back still cancels held forms.
+- 2026-12-19 Next 294. Keep both Archive warnings visible. Test failed Hand back in Arabic too.
