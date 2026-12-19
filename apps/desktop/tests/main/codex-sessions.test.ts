@@ -123,6 +123,7 @@ void test("an account with an empty home stops as changed and leaves the default
   const result = await Effect.runPromise(Effect.result(make(undefined).runSearch(search)));
   assert.ok(Result.isFailure(result) && result.failure instanceof CodexHomeChanged, String(result));
   assert.ok(!signOuts.includes("busy"), String(signOuts));
+  assert.equal(await sessions.signOut(own, async () => "signed out"), "signed out");
 });
 
 void test("a Codex turn holds its own login until interrupted", async () => {

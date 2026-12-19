@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,7 @@ import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+const SIGN_OUT = "settings.providers.signOut";
 
 for (const language of ["en", "ar"] as const) {
   void test(
@@ -38,5 +39,31 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test("Sign out names a default Codex folder removed after the check", LIMIT, async () => {
+  const home = realpathSync(freshFolder("default-sign-out"));
+  chmodSync(home, 0o700);
+  writeFileSync(join(home, "test-login"), "chatgpt");
+  const app = await startApp(
+    freshFolder("default-sign-out-app"),
+    { language: "en", appearance: "light", codexPath },
+    { CODEX_HOME: home },
+  );
+  const { page } = app;
+  const say = messagesOf("en");
+  const status = page.locator("[data-part=provider-detail] [data-part=status]");
+  try {
+    await page.goto("applycalm://app/index.html#settings/codex");
+    await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+    await page.getByRole("button", { name: say(SIGN_OUT), exact: true }).click();
+    const dialog = page.getByRole("alertdialog");
+    await shown(dialog);
+    rmSync(home, { recursive: true });
+    await dialog.getByRole("button", { name: say(SIGN_OUT), exact: true }).click();
+    await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")));
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -237,7 +237,7 @@ async function signOutOf(
       const folder = await folderOf(env);
       if (!folder || folder.missing)
         return account === null
-          ? { kind: "failed", overview: unavailableOverview(cfg) }
+          ? { kind: "failed", overview: folder ? unavailableOverview(cfg) : noFolderOverview(cfg) }
           : { kind: "homeChanged", overview: homeChangedOverview(cfg) };
       const home = folder.home;
       if (account === null && services.signIns.sessions.defaultId(home) !== defaultId)
