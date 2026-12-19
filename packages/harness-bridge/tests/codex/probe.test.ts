@@ -309,11 +309,11 @@ const signInWithKey = (reply: Record<string, unknown>) =>
           { from: "codex", message: { id: 1, ...reply } },
         ]);
         const client = yield* makeCodexClient(replay.transport);
-        const outcome = yield* startCodexApiKeyLogin(
-          client,
-          CODEX_HOME,
-          Redacted.make(MADE_UP_KEY),
-        );
+        const key = Redacted.make(MADE_UP_KEY);
+        let count = 0;
+        const mark = () => ++count;
+        const outcome = yield* startCodexApiKeyLogin(client, CODEX_HOME, key, mark);
+        assert.equal(count, 1);
         yield* replay.finished;
         return outcome;
       }),

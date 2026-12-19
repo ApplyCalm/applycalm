@@ -290,10 +290,13 @@ export const startCodexApiKeyLogin = (
   client: CodexClient,
   home: string,
   apiKey: Redacted.Redacted,
+  onRequest: () => void,
 ) =>
   Effect.gen(function* () {
     yield* initializeAccount(client, home);
     const params = { type: "apiKey", apiKey: Redacted.value(apiKey) };
+    // Codex can save the key even if we never receive its reply.
+    onRequest();
     return yield* client.request("account/login/start", params, ApiKeyLoginResponse).pipe(
       Effect.as<CodexLoginOutcome>({ ok: true }),
       Effect.catch(() => Effect.succeed<CodexLoginOutcome>({ ok: false, error: "refused" })),

@@ -110,6 +110,10 @@ else if (process.argv[2] === "debug") {
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = request(line);
     if (id === undefined) continue;
+    if (method === "initialize" && home && existsSync(join(home, "hold-init"))) {
+      writeFileSync(join(home, "initializing"), "");
+      continue;
+    }
     if (method === "account/login/start" && home !== undefined)
       await hold(home, "before-save", "saving");
     if (method === "account/read" && home !== undefined) await beforeRead(home);

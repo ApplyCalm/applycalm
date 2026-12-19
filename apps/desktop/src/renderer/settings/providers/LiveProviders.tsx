@@ -188,7 +188,8 @@ async function signIn(
   asked: Promise<CodexSignInResult>,
   defaultId: string | undefined,
 ): Promise<SignInAnswer> {
-  const result = await asked.catch((): CodexSignInResult => ({ kind: "failed" }));
+  // If IPC loses the reply, we cannot rule out a saved key.
+  const result = await asked.catch((): CodexSignInResult => ({ kind: "failed", keyMayBill: true }));
   const notice = SIGN_IN_NOTICES[result.kind];
   // Cancelling a folder check leaves no key to look for on disk.
   if ("overview" in result) {
@@ -198,6 +199,9 @@ async function signIn(
   }
   if (method === "apiKey") {
     const view = await readCodex(account);
+    // Cancelling a retry cannot settle which key an earlier attempt saved.
+    if (!result.keyMayBill && (typeof view === "string" || view.accountKind !== "apiKey"))
+      return { view, notice };
     // A different folder cannot tell us whether Codex saved a key in the first one.
     if (
       account === null &&
