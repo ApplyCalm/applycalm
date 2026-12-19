@@ -379,3 +379,35 @@ for (const language of ["en", "ar"] as const) {
       },
     );
 }
+
+void test("Use for applications keeps focus without saving during a check", LIMIT, async () => {
+  const folder = freshFolder("use-focus");
+  const bin = join(providerRootOf(folder), "bin");
+  plantOpenCode(bin);
+  writeFileSync(join(bin, "connected"), "");
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const { page } = app;
+  const direct = messagesOf("en")("settings.providers.openCode.direct");
+  try {
+    await page.goto("applycalm://app/index.html#settings/opencode");
+    await page.locator("[data-part=opencode-source]").click();
+    await page.getByRole("option").filter({ hasText: direct }).click();
+    await page.locator("[data-part=opencode-model]").click();
+    await page.getByRole("option").filter({ hasText: "OpenAI / Sample" }).click();
+    const use = page.locator("[data-part=opencode-use] button");
+    await shown(use);
+    await use.focus();
+    writeFileSync(join(bin, "hold-version"), "");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await waitForCue(bin, "checking-version", STEP_MS);
+    await page.keyboard.press("Enter");
+    assert.ok(await use.isDisabled());
+    assert.ok(await use.evaluate((button) => button.matches(":focus")));
+    writeFileSync(join(bin, "version-released"), "");
+    await shown(use.and(page.locator(":not([aria-disabled=true]):enabled")));
+    assert.ok(await use.evaluate((button) => button.matches(":focus")));
+  } finally {
+    writeFileSync(join(bin, "version-released"), "");
+    await app.close();
+  }
+});

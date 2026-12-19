@@ -39,8 +39,14 @@ async function piVersion(pi: PiSetup) {
 // check cannot make mise download a missing tool.
 function versionEnv(entry: ProviderEntry, env: Readonly<Record<string, string>>) {
   if (entry.id === "codex") return withoutPiKeys(env);
-  const paths = Object.entries(env).filter(([name]) =>
-    /^(PATH|HOME|USERPROFILE|SYSTEMROOT|TEMP|TMP|TMPDIR|APPDATA|LOCALAPPDATA)$/iu.test(name),
+  const paths = Object.entries(env).filter(
+    ([name]) =>
+      /^(PATH|HOME|TEMP|TMP|TMPDIR|LANG|ASDF_DATA_DIR|VOLTA_HOME|XDG_(DATA|CONFIG|CACHE)_HOME|MISE_(CONFIG|DATA)_DIR)$/iu.test(
+        name,
+      ) ||
+      /^(USERPROFILE|SYSTEMROOT|APPDATA|LOCALAPPDATA|PATHEXT|COMSPEC|WINDIR|HOMEDRIVE|HOMEPATH|PROGRAMDATA|PROGRAMFILES)$/iu.test(
+        name,
+      ),
   );
   return { ...Object.fromEntries(paths), MISE_OFFLINE: "1" };
 }

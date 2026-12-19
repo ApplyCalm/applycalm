@@ -9,7 +9,7 @@ import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
-import { useInstallations } from "./use-installations.ts";
+import { currentNotices, useInstallations } from "./use-installations.ts";
 import { useSignOut } from "./use-sign-out.ts";
 import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
@@ -327,15 +327,23 @@ function useSignInOverview(
   );
 }
 
+function useProviderNotices(checks: Checks, visible: boolean) {
+  const { installations, others } = useInstallations(checks.read, visible, checks.generation);
+  const [notices, setNotices] = useState<Partial<Record<string, ProviderNotice>>>({});
+  const kept = currentNotices(notices, others);
+  if (kept !== notices) setNotices(kept);
+  const notify = useCallback<Notify>((key, notice) => {
+    setNotices((current) => ({ ...current, [key]: notice }));
+  }, []);
+  return { installations, notices, setNotices, notify };
+}
+
 function CheckedProviders({ state, selected, selectedAccount, visible }: LiveProvidersProps) {
   const { settings } = state;
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks();
   const accountViews = useAccountViews(list.map((account) => account.id));
-  const [notices, setNotices] = useState<Partial<Record<string, ProviderNotice>>>({});
-  const notify = useCallback<Notify>((key, notice) => {
-    setNotices((current) => ({ ...current, [key]: notice }));
-  }, []);
+  const { installations, notices, setNotices, notify } = useProviderNotices(checks, visible);
   const show = useSignInOverview(list, checks, accountViews);
   const installs = useInstall(checks, notify);
   const signIns = useSignIn(show, notify);
@@ -344,7 +352,7 @@ function CheckedProviders({ state, selected, selectedAccount, visible }: LivePro
   return (
     <ProvidersSection
       read={checks.read}
-      installations={useInstallations(checks.read, visible, checks.generation)}
+      installations={installations}
       now={useCheckedNow(checks.read)}
       selected={selected}
       selectedAccount={selectedAccount}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ProviderId, ReturnScan } from "../../../shared/providers.ts";
+import type { ProviderNotice } from "./ProviderDetail.tsx";
 import type { ProvidersRead } from "./ProvidersSection.tsx";
 
 export function useWindowReturn(watching: boolean) {
@@ -28,7 +29,8 @@ function useScan(read: ProvidersRead, visible: boolean, active: number, scope: R
       current = false;
     };
   }, [active, pending, scope]);
-  return { read: answer?.read ?? read, refreshing: pending };
+  const returned = active ? answer : undefined;
+  return { read: returned?.read ?? read, refreshing: pending, returned: !!returned };
 }
 
 export function useInstallations(read: ProvidersRead, visible: boolean, generation: number) {
@@ -36,8 +38,32 @@ export function useInstallations(read: ProvidersRead, visible: boolean, generati
   // An install can start another full check while the first still says "checking".
   const [scan, mark] = useState({ generation, visit });
   if (generation !== scan.generation) mark({ generation, visit });
-  const active = visit > scan.visit ? visit : 0;
+  const active = generation === scan.generation && visit > scan.visit ? visit : 0;
   const pi = useScan(read, visible, active, "pi");
   const others = useScan(read, visible, active, "others");
-  return (id: ProviderId) => (id === "codex" ? undefined : id === "pi" ? pi : others);
+  const installations = (id: ProviderId) =>
+    id === "codex" ? undefined : id === "pi" ? pi : others;
+  return { installations, others };
+}
+
+export function currentNotices(
+  notices: Partial<Record<string, ProviderNotice>>,
+  { read, refreshing, returned }: ReturnType<typeof useScan>,
+) {
+  if (typeof read === "string" || refreshing) return notices;
+  let current = notices;
+  for (const { id, state } of read.providers) {
+    if (id === "codex" || id === "pi") continue;
+    const notice = notices[id];
+    // A cancelled installer can leave a working tool. Announce Cancel until the next visit.
+    const obsolete =
+      state === "found"
+        ? notice === "installFailed" || (returned && notice === "installCancelled")
+        : notice === "installed";
+    if (obsolete) {
+      if (current === notices) current = { ...notices };
+      delete current[id];
+    }
+  }
+  return current;
 }

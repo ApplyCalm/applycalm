@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { Download, ExternalLink } from "lucide-react";
-import type { MouseEvent, ReactNode, Ref } from "react";
+import { useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
@@ -239,10 +239,7 @@ function statusWords(
 }
 
 function StatusDescription(props: ProviderDetailProps) {
-  const { provider } = props;
-  const found = provider.state === "found";
-  const outdated = found ? props.notice === "installFailed" : props.notice === "installed";
-  const notice = props.phase === "answered" && outdated ? undefined : props.notice;
+  const { provider, notice } = props;
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1">
@@ -254,9 +251,20 @@ function StatusDescription(props: ProviderDetailProps) {
   );
 }
 
+// Keep a draft while the same installation is being checked. A new path or version
+// can offer different models, even if no check saw the tool disappear.
+function useOpenCodeKey(provider: ProviderOverview, phase: CheckPhase) {
+  const [last, remember] = useState<string>();
+  if (provider.id !== "opencode" || phase !== "answered" || provider.state === "error") return last;
+  const key = JSON.stringify([provider.binaryPath, provider.version]);
+  if (last !== key) remember(key);
+  return key;
+}
+
 /** The selected provider’s status, installation and model settings. */
 export function ProviderDetail(props: ProviderDetailProps) {
   const { provider, phase, refreshing } = props;
+  const openCodeKey = useOpenCodeKey(provider, phase);
   const { t } = useTranslation();
   // A tool that is there but does not answer keeps the guide, which says how to set it up again.
   // A running install keeps its Cancel through a check, whatever the check finds.
@@ -297,7 +305,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
           />
         ) : provider.id === "opencode" ? (
           <OpenCodeRows
-            key={phase === "answered" && provider.state === "missing" ? "missing" : "opencode"}
+            key={openCodeKey}
             refreshing={!!refreshing}
             pickerState={props.pickerState}
             available={provider.state === "found"}

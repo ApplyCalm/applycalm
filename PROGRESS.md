@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 308. Check provider fixes before merge.
+Next 308. 321 Electron tests passed. Check and open the PR.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -257,13 +257,13 @@ The stack holds 235 to 246.
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
 257. Done on main at 9bd08ac1. All 137 Activity and navigation tests passed. Checked the links and heading in English and Arabic.
 258. Check whether pressing an open search result step after leaving it for the composer moves its label before the click lands. Focusing links already takes 44 px from the feed (PR 275).
-259. Done on main a82d3744 (PR 282).
-260. Done on main 00428678 (PR 283).
-261. Done on main da7831f7 (PR 281).
-262. Done on main 0b4e9b82 (PR 284).
-263. Done on main 3e0ac01e (PR 285).
+259. Done (PR 282).
+260. Done (PR 283).
+261. Done (PR 281).
+262. Done (PR 284).
+263. Done (PR 285).
 264. Check recovery after power loss between saving the CV files and committing approval. The open card fix merged in PR 286.
-265. Done on main 906fe7a7 (PR 293).
+265. Done (PR 293).
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
 268. Reject duplicate change numbers before printing a CV. Storage already refuses them before saving (Gemini, reviewed-cv-approval).
@@ -272,12 +272,12 @@ The stack holds 235 to 246.
 271. Check how tabs report debugger attachment and colour command failures, including retries while a renderer is still down (Codex and Gemini, PR 289).
 272. Check whether `sentInto` keeps references to closed tabs after cross-tab navigation (Gemini, PR 289).
 273. Check how the action guard attributes a cross-tab POST when Electron omits the frame. Any guard change needs its own review (Gemini, PR 289).
-274. Done on main 306f9561 (PR 290).
-275. Done on main 10345614 (PR 291).
-276. Done on main 8ded8a4e (PR 292).
-277. Done on main 7f176613 (PR 294).
-278. Done on main bf6ef026 (PR 295).
-279. Done on main b712d932 (PR 296).
+274. Done (PR 290).
+275. Done (PR 291).
+276. Done (PR 292).
+277. Done (PR 294).
+278. Done (PR 295).
+279. Done (PR 296).
 280. Done on main 6cafab25 (PR 297).
 281. Done on main 1ace146e (PR 298).
 282. Done on main 613abf65 (PR 299).
@@ -307,6 +307,7 @@ The stack holds 235 to 246.
 306. Done on main 1fe76064 (PR 323).
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
 308. Check native focus, Quit, Codex on return and shared scan delays.
+309. Limit installer credentials. Check stuck probes, Codex notices and offline checks.
 
 ## Questions
 
@@ -320,4 +321,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Recheck five tools on return, limit their environment and retire old OpenCode picks.
+- 2026-12-19 Clear stale notices and replaced OpenCode drafts. Keep keyboard focus and tool folders.
