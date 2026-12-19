@@ -50,6 +50,7 @@ import type { Workspace } from "./workspace.ts";
 import { exportWorkspace } from "./workspace-export.ts";
 
 export interface SettingsInfoServices {
+  readonly quitting: AbortSignal;
   readonly workspace: Workspace;
   readonly folder: string;
   /** ApplyCalm's data folder, which holds the Codex accounts' folders. */
@@ -153,7 +154,7 @@ function serveCodexSignIn(
           offer(undefined);
           if (apiKey === undefined && !signal.aborted) tell({ account, opened: null });
         },
-        signIn: (env) => {
+        signIn: (env, onRequest) => {
           const openBrowser = (link: string) =>
             openSignInPage(link, {
               signal,
@@ -166,7 +167,9 @@ function serveCodexSignIn(
             env,
             runsDir: services.runsDir,
             login:
-              apiKey === undefined ? { kind: "chatgpt", openBrowser } : { kind: "apiKey", apiKey },
+              apiKey === undefined
+                ? { kind: "chatgpt", openBrowser }
+                : { kind: "apiKey", apiKey, onRequest },
             signal,
           });
         },
@@ -183,7 +186,7 @@ function serveCodexSignIn(
 async function overviewOf(
   services: SettingsInfoServices,
   account: CodexAccountRef,
-  verification?: { signal?: AbortSignal; home?: string },
+  verification?: { signal?: AbortSignal; home?: string | undefined },
 ) {
   const cfg = codexConfig(services);
   const env = await envOf(services, account);
@@ -205,7 +208,7 @@ async function overviewOf(
     ...cfg,
     env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
     runsDir: services.runsDir,
-    ...(verification?.signal ? { signal: verification.signal } : {}),
+    signal: verification?.signal ?? services.quitting,
   });
   if (checked.state === "homeChanged" || !(await homeStillMatches()))
     return verification?.home ? unavailable(cfg) : homeChangedOverview(cfg);
@@ -280,9 +283,7 @@ async function signOutOf(
 function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices): void {
   const inspecting = oneAtATime();
   const overview = (account: CodexAccountRef, home?: string) =>
-    inspecting.inTurn(() =>
-      overviewOf(services, account, home === undefined ? undefined : { home }),
-    );
+    inspecting.inTurn(() => overviewOf(services, account, { home }));
   handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, overview);
   handle(window, CHANNELS.signOutCodex, CodexLoginTargetSchema, (request) =>
     signOutOf(services, request),

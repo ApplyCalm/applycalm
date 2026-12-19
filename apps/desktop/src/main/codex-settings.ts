@@ -156,18 +156,26 @@ export const homeChangedOverview = (
 
 type LoginEnv = Readonly<Record<string, string>> & { readonly CODEX_HOME: string };
 
-/** Only the folder checked in Settings may receive the new login (ARCHITECTURE §3.4). */
-export async function checkedSignIn(steps: {
+interface SignInSteps {
   readonly signal?: AbortSignal;
   readonly method: CodexLogin["kind"];
   /** Codex's environment in the account's home, or undefined when that home no longer holds. */
   readonly env: () => Promise<LoginEnv | "unavailable" | undefined>;
   readonly changed: () => CodexOverview;
   readonly recheck?: (() => Promise<CodexOverview>) | undefined;
-  readonly signIn: (env: LoginEnv) => Promise<"signedIn" | "cancelled" | "failed">;
+  readonly signIn: (
+    env: LoginEnv,
+    onKeyRequest: () => void,
+  ) => Promise<"signedIn" | "cancelled" | "failed">;
   readonly clearPage?: () => void;
   readonly overview: (home: string) => Promise<CodexOverview>;
-}): Promise<CodexSignInResult> {
+}
+
+/** Only the folder checked in Settings may receive the new login (ARCHITECTURE §3.4). */
+async function signInAtHome(
+  steps: SignInSteps,
+  onKeyRequest: () => void,
+): Promise<CodexSignInResult> {
   const env = await steps.env();
   if (steps.signal?.aborted && env === undefined && steps.recheck)
     return { kind: "checkCancelled", overview: steps.changed() };
@@ -183,7 +191,7 @@ export async function checkedSignIn(steps: {
     }
     return { kind: "checkCancelled", overview: steps.changed() };
   }
-  const outcome = await steps.signIn(env);
+  const outcome = await steps.signIn(env, onKeyRequest);
   steps.clearPage?.();
   if (outcome !== "signedIn") return { kind: outcome };
   const overview = await steps.overview(env.CODEX_HOME);
@@ -194,6 +202,17 @@ export async function checkedSignIn(steps: {
   // A successful login request can still leave the old account in this home.
   if (!overview.signedIn || overview.accountKind !== steps.method) return { kind: "failed" };
   return { kind: "signedIn", overview };
+}
+
+export async function checkedSignIn(steps: SignInSteps): Promise<CodexSignInResult> {
+  let requested = false;
+  // Neither a filesystem error nor a Codex error should expose account details over IPC.
+  const result = await signInAtHome(steps, () => {
+    requested = true;
+  }).catch((): CodexSignInResult => ({ kind: "failed" }));
+  if (requested && (result.kind === "failed" || result.kind === "cancelled"))
+    return { ...result, keyMayBill: true };
+  return result;
 }
 
 function inspectHome(
@@ -276,7 +295,11 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
 /** How Codex signs in: with ChatGPT in the person's browser, or with an OpenAI API key. */
 export type CodexLogin =
   | { readonly kind: "chatgpt"; readonly openBrowser: (url: string) => Promise<void> }
-  | { readonly kind: "apiKey"; readonly apiKey: Redacted.Redacted };
+  | {
+      readonly kind: "apiKey";
+      readonly apiKey: Redacted.Redacted;
+      readonly onRequest: () => void;
+    };
 
 export interface SignInCodexInput {
   readonly binaryPath: string | null;
@@ -341,7 +364,7 @@ export async function runCodexSignIn(
       const { login } = input;
       const outcome = yield* login.kind === "chatgpt"
         ? startCodexChatGptLogin(client, input.env.CODEX_HOME, login.openBrowser)
-        : startCodexApiKeyLogin(client, input.env.CODEX_HOME, login.apiKey);
+        : startCodexApiKeyLogin(client, input.env.CODEX_HOME, login.apiKey, login.onRequest);
       // Codex has saved the account once it answers, so a Cancel while Codex stops comes too late.
       signedIn = outcome.ok;
       return outcome;

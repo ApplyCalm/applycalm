@@ -33,19 +33,7 @@ const root = mkdtempSync(join(tmpdir(), "applycalm-codex-settings-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
 const here = dirname(fileURLToPath(import.meta.url));
-const stub = join(
-  here,
-  "..",
-  "..",
-  "..",
-  "..",
-  "packages",
-  "harness-bridge",
-  "tests",
-  "fixtures",
-  "codex",
-  "record-args.ts",
-);
+const stub = join(here, "../../../../packages/harness-bridge/tests/fixtures/codex/record-args.ts");
 
 void test("chooseActiveModel prefers Settings override, then Codex config, then default model", () => {
   const models = [
@@ -326,15 +314,23 @@ void test(
 
 /** The stand-in accepts the test key only over standard input and records only the account type. */
 async function signInWithKey(folder: string, apiKey: string) {
+  let requests = 0;
   mkdirSync(folder);
   const runsDir = join(folder, "runs");
   const outcome = await runCodexSignIn({
     binaryPath: join(here, "..", "key-codex.ts"),
     env: { PATH: process.env["PATH"] ?? "", CODEX_HOME: realpathSync(folder) },
     runsDir,
-    login: { kind: "apiKey", apiKey: Redacted.make(apiKey) },
+    login: {
+      kind: "apiKey",
+      apiKey: Redacted.make(apiKey),
+      onRequest: () => {
+        requests += 1;
+      },
+    },
     signal: new AbortController().signal,
   });
+  assert.equal(requests, 1);
   return { outcome, runsDir };
 }
 

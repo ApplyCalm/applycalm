@@ -48,8 +48,10 @@ export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);
 export const CodexSignInResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("signedIn"), overview: CodexOverviewSchema }),
   Schema.Struct({ kind: Schema.Literal("checkCancelled"), overview: CodexOverviewSchema }),
-  Schema.Struct({ kind: Schema.Literal("cancelled") }),
-  Schema.Struct({ kind: Schema.Literal("failed") }),
+  Schema.Struct({
+    kind: Schema.Literals(["cancelled", "failed"]),
+    keyMayBill: Schema.optionalKey(Schema.Literal(true)),
+  }),
   Schema.Struct({
     kind: Schema.Literal("homeChanged"),
     overview: CodexOverviewSchema,

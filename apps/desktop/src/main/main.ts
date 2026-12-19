@@ -247,6 +247,7 @@ async function runSetup(
     }),
     runs,
     providers: {
+      quitting: quitting.signal,
       codexEnv: env,
       piKeys: keys,
       directModels: {},
