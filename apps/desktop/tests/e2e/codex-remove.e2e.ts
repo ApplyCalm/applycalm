@@ -158,6 +158,51 @@ for (const action of ["after-save", "before-read"] as const) {
   );
 }
 
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, Remove says the default sign-in in its folder goes too`,
+    LIMIT,
+    async () => {
+      const data = freshFolder(`remove-default-${language}`);
+      const home = join(data, "codex-accounts", id, "home");
+      mkdirSync(home, { recursive: true, mode: 0o700 });
+      writeFileSync(join(home, "test-login"), "chatgpt");
+      const app = await startApp(
+        data,
+        {
+          language,
+          appearance: language === "en" ? "light" : "dark",
+          codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+          codexAccounts: [{ id, name: "Work" }],
+        },
+        { CODEX_HOME: home },
+      );
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+        const row = page.locator("[data-part=account-remove]");
+        await shown(row.getByText(say("settings.providers.removeHelpDefault")), {
+          timeout: STEP_MS,
+        });
+        await row.getByRole("button").click();
+        const dialog = page.getByRole("alertdialog");
+        await shown(dialog.getByText(say("settings.providers.removeMadeDefault")));
+        await dialog.getByRole("button", { name: say("remove.confirm"), exact: true }).click();
+        // The default sign-in went with the folder, so Settings says so without Check again.
+        const status = page.locator("[data-part=provider-detail] [data-part=status]");
+        await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")), {
+          timeout: STEP_MS,
+        });
+        assert.equal(existsSync(home), false);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
 void test("Remove stops the managed account's own background check", LIMIT, async () => {
   const { app, home } = await setup("en");
   const hold = join(home, "before-read");

@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 315. Let Quit wait for a Codex account removal.
+Next 315. Warn that Remove deletes the default sign-in.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -313,7 +313,7 @@ The stack holds 235 to 246.
 312. Done.
 313. Done.
 314. Done.
-315. Check shared login warnings, sign-out waits, Cancel and Remove during verification or Quit and failed checks. Run the Windows cases on Windows.
+315. Check sign-out waits, Cancel during verification, sign-in during Remove, Add cleanup on Quit and failed checks. Run the Windows cases on Windows.
 316. Handle provider saves that fail or meet Remove, and named-account folder changes. Keep held forms.
 317. Name an unusable default Codex folder when a job or import ends.
 
@@ -329,4 +329,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Fail the quit test's Remove only after it starts.
+- 2026-12-20 Warn that Remove deletes the default sign-in.

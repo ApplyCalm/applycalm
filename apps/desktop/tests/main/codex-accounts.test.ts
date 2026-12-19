@@ -19,6 +19,7 @@ import {
   accountEnv,
   accountUse,
   chooseAccount,
+  defaultLinks,
   deleteAccountFolder,
   envFor,
   homeHolds,
@@ -306,6 +307,18 @@ void test("removing an account with a named home leaves that home as it was", as
   withoutAccount(settings, id);
   await deleteAccountFolder(data, id);
   assert.equal(existsSync(join(named, "auth.json")), true);
+});
+
+void test("the default folder's links name the accounts sharing it and the made account holding it", async () => {
+  const data = freshData();
+  const work = await added(data, BASE, "Work");
+  const own = join(root, "own-default");
+  mkdirSync(own, { mode: 0o700 });
+  const side = await added(data, work.settings, "Side", own);
+  assert.deepEqual(await defaultLinks(data, side.settings, own), { defaultAliases: [side.id] });
+  // A default folder kept in an account ApplyCalm made goes with that account's Remove.
+  const inside = join(data, "codex-accounts", work.id, "home", "cli");
+  assert.deepEqual(await defaultLinks(data, side.settings, inside), { defaultIn: work.id });
 });
 
 void test("a Remove whose delete fails keeps the account, so Remove can run again", async () => {
