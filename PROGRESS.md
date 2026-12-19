@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 315. List a made home that is also the default under Sign out.
+Next 315. Refresh both pages that share a made default home.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -329,4 +329,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 List a made default home under Sign out.
+- 2026-12-20 List a made default home under Sign out and refresh both pages.
