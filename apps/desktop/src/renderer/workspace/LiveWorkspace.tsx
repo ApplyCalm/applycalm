@@ -269,6 +269,8 @@ function LiveAgentPicker({
   return (
     <AgentPicker
       agent={view.agent}
+      piInPicker={state.settings.piInPicker}
+      directInPicker={state.settings.directInPicker}
       piModel={state.settings.piModel}
       directModel={
         state.settings.openCode?.source === "direct" ? state.settings.openCode.model : undefined

@@ -5,9 +5,10 @@ import { usePiModels, piEffortRow } from "./pi-models.ts";
 import { useEffortChoices, useEffortWords } from "./TraitPickers.tsx";
 import type { PiEffort, PiModels } from "../../../shared/settings.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
+import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
-export interface PiProps {
+export interface PiProps extends PickerAccess {
   readonly piModel?: string | undefined;
   readonly piEffort?: PiEffort | undefined;
   readonly onPi?: ((model: string, effort?: PiEffort) => void) | undefined;
@@ -17,19 +18,29 @@ export function PiRows(props: PiProps) {
   const { t } = useTranslation();
   const { models, retry } = usePiModels(true);
   const title = t("settings.providers.modelRow");
-  if (models === "checking")
-    return <SettingsRow title={title} description={t("settings.providers.checking")} />;
-  if (models === "failed" || !models.length) {
-    const why =
-      models === "failed" ? t("settings.providers.pi.failed") : t("settings.providers.pi.signIn");
-    const control = (
-      <Button size="small" onClick={retry}>
-        {t("settings.providers.openCode.retry")}
-      </Button>
-    );
-    return <SettingsRow title={title} description={why} control={control} />;
-  }
-  return <LoadedPi {...props} models={models} />;
+  const available = typeof models !== "string" && models.length > 0;
+  const why =
+    models === "failed" ? t("settings.providers.pi.failed") : t("settings.providers.pi.signIn");
+  return (
+    <>
+      {available ? (
+        <LoadedPi {...props} models={models} />
+      ) : models === "checking" ? (
+        <SettingsRow title={title} description={t("settings.providers.checking")} />
+      ) : (
+        <SettingsRow
+          title={title}
+          description={why}
+          control={
+            <Button size="small" onClick={retry}>
+              {t("settings.providers.openCode.retry")}
+            </Button>
+          }
+        />
+      )}
+      <PickerRow pickerState={props.pickerState} provider="pi" available={available} />
+    </>
+  );
 }
 
 interface PiDraft {
@@ -38,7 +49,8 @@ interface PiDraft {
   readonly effort?: PiEffort | undefined;
 }
 
-function LoadedPi({ piModel, piEffort, onPi, models }: PiProps & { models: PiModels }) {
+function LoadedPi(props: PiProps & { models: PiModels }) {
+  const { piModel, piEffort, onPi, models } = props;
   const { t } = useTranslation();
   const [draft, setDraft] = useState<PiDraft>();
   const pending = draft?.saved === piModel ? draft : undefined;

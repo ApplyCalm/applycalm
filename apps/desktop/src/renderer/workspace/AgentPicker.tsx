@@ -23,7 +23,7 @@ import { CodexMark } from "./ProviderMark.tsx";
 import { useMarkFits } from "./mark-room.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
 import { piEffortRow } from "../settings/providers/pi-models.ts";
-import { useModelBrowser } from "./picker-models.ts";
+import { type ModelProps, useModelBrowser } from "./picker-models.ts";
 
 /**
  * Focuses the picked reasoning level, else the column's first, as T3 Code's focusEffort. False
@@ -149,11 +149,7 @@ function useLevelsAfterPick(agent: Agent, popup: RefObject<HTMLDivElement | null
   };
 }
 
-interface AgentPickerProps {
-  readonly piModel?: string | undefined;
-  readonly directModel?: string | undefined;
-  readonly agent: Agent;
-  readonly accounts: readonly CodexAccount[];
+interface AgentPickerProps extends ModelProps {
   /** Codex's check in an account's home, or the person's own when null, which lists its models. */
   readonly readCatalog: (account: string | null) => Promise<CodexView>;
   /** Takes the part of the agent the person changed. */

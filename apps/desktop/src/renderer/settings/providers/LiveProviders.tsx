@@ -325,7 +325,6 @@ function useSignInOverview(
 
 function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersProps) {
   const { settings } = state;
-  const savedPath = settings.codexPath ?? "";
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks();
   const now = useCheckedNow(checks.read);
@@ -347,12 +346,13 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
       selectedAccount={selectedAccount}
       codex={checks.codex}
       accounts={{ list, inUse: settings.codexAccount ?? null, views: accountViews.views }}
+      pickerState={state}
       piModel={settings.piModel}
       piEffort={settings.piEffort}
       onPi={(piModel, piEffort) => state.choose({ piModel, ...(piEffort ? { piEffort } : {}) })}
       openCode={settings.openCode}
       onOpenCode={(openCode) => state.choose({ openCode })}
-      savedPath={savedPath}
+      savedPath={settings.codexPath ?? ""}
       savedModel={settings.codexModel ?? ""}
       savedEffort={settings.codexEffort ?? ""}
       savedSpeed={settings.codexServiceTier ?? ""}

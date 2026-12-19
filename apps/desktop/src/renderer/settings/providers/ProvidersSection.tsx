@@ -334,6 +334,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
           <CodexDetail {...codexPageProps(props, account, t, onStartAdd)} headingRef={headingRef} />
         ) : (
           <ProviderDetail
+            pickerState={props.pickerState && { ...props.pickerState, headingRef }}
             piModel={props.piModel}
             piEffort={props.piEffort}
             onPi={props.onPi}
