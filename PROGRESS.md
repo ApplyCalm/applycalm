@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 315. Answer the reviews of PR 337, which refreshes both pages sharing a made default home.
+Next 316. Read how provider saves fail or meet Remove.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -313,7 +313,7 @@ The stack holds 235 to 246.
 312. Done.
 313. Done.
 314. Done.
-315. Check sign-out waits, Cancel in verification, sign-in in Remove, Add cleanup on Quit and failed checks. Run the Windows cases on Windows.
+315. Done.
 316. Handle provider saves that fail or meet Remove, and named-account folder changes. Keep held forms.
 317. Name an unusable default Codex folder when a job or import ends.
 
@@ -329,4 +329,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 List a made default home under Sign out and refresh both pages.
+- 2026-12-20 PR 337 passed 110 desktop tests on main 462902d8. Next 315 closes with its smaller cases recorded as limits.
