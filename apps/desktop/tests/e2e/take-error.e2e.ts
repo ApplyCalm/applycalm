@@ -376,14 +376,20 @@ void test("a late Codex effort pick leaves Pi selected without an error", LIMIT,
   try {
     await importCvs(page);
     await toFitCard(page, say, { link: form, form });
-    const agent = await page.evaluate(async (application) => {
+    const result = await page.evaluate(async (application) => {
       await window.applycalm.changeSettings({ piModel: "openai/sample" });
-      await window.applycalm.pickJobAgent({ application, pi: true, model: "openai/sample" });
-      await window.applycalm.pickJobAgent({ application, effort: "high" });
-      return (await window.applycalm.getJob(application)).agent;
+      const selected = await window.applycalm.pickJobAgent({
+        application,
+        pi: true,
+        model: "openai/sample",
+      });
+      const late = await window.applycalm.pickJobAgent({ application, effort: "high" });
+      return { agent: (await window.applycalm.getJob(application)).agent, selected, late };
     }, shownId(page));
-    assert.equal(agent.pi, true);
-    assert.equal(agent.model, "openai/sample");
+    assert.equal(result.selected, true);
+    assert.equal(result.late, false);
+    assert.equal(result.agent.pi, true);
+    assert.equal(result.agent.model, "openai/sample");
     assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
   } finally {
     await app.close();

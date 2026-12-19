@@ -12,6 +12,7 @@ import {
   type ModelSource,
   type OpenCodeModels,
   parseOpenCodeModels,
+  parsePiModels,
   type CodexAccountRef,
   CodexAccountRefSchema,
   type Settings,
@@ -278,6 +279,7 @@ function serveOpenCodeModels(
   handle(window, CHANNELS.getOpenCodeModels, ModelSourceSchema, async (source) => {
     const reading = pending.get(source);
     if (reading) return reading;
+    if (source === "direct") services.directModels.ids = new Set();
     try {
       const setup = openCodeInstallation(services.searchRoots);
       if (!setup) throw new Error("OpenCode is missing");
@@ -312,9 +314,8 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     const setup = piInstallation(PROVIDERS.pi, searchRoots);
     if (!setup) throw new Error("Pi is missing");
     const signal = AbortSignal.any([closed.signal, catalog.signal]);
-    const models = await Effect.runPromise(inspectPi(setup, services.piKeys, services.runsDir), {
-      signal,
-    });
+    const read = inspectPi(setup, services.piKeys, services.runsDir);
+    const models = parsePiModels(await Effect.runPromise(read, { signal }));
     signal.throwIfAborted();
     services.piLevels.clear();
     for (const model of models) services.piLevels.set(model.id, model.reasoningEfforts);

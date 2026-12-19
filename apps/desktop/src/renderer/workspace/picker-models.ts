@@ -5,7 +5,8 @@ import { usePiModels } from "../settings/providers/pi-models.ts";
 import { useOpenCodeModels } from "../settings/providers/opencode-models.ts";
 import type { OpenCodeModels, CodexAccount } from "../../shared/settings.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
-import type { PickChoice } from "./AgentTraits.tsx";
+import type { PickChoice, PickPart } from "./AgentTraits.tsx";
+import { pendingPicks, sourceOf } from "./pending-picks.ts";
 import { listsModels, modelRows, modelsStatus, onAccount, ready } from "./agent-pick.ts";
 import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
 
@@ -30,6 +31,7 @@ export interface ItemGroup {
 export interface ModelProps {
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
+  readonly settingsOpen?: boolean;
   readonly piInPicker?: boolean | undefined;
   readonly directInPicker?: boolean | undefined;
   readonly piModel?: string | undefined;
@@ -57,9 +59,6 @@ function useSources(props: ModelProps): Source[] {
     sources.push({ id: "pi", name: t("settings.providers.names.pi"), kind: "pi" });
   return sources;
 }
-
-export const sourceOf = (agent: Agent) =>
-  agent.pi ? "pi" : agent.openCode ? "openCode" : (agent.account ?? "codex");
 
 export const accountOf = (source: string) => (source === "codex" ? null : source);
 
@@ -94,17 +93,11 @@ export function changeFor(agent: Agent, item: Item, pending?: Agent): Partial<Ag
 
 /** Until storage answers, a second pick can undo the first even if it still looks checked. */
 function usePending(agent: Agent) {
-  const pending = useRef<Agent | undefined>(undefined);
-  useEffect(() => {
-    const next = pending.current;
-    if (next && sourceOf(next) === sourceOf(agent) && next.model === agent.model)
-      pending.current = undefined;
-  }, [agent]);
-  return (item: Item) => {
-    const change = changeFor(agent, item, pending.current);
-    if (change)
-      pending.current = { account: null, model: null, effort: null, serviceTier: null, ...change };
-    return change;
+  const [pending] = useState(pendingPicks);
+  useEffect(() => pending.shown(agent), [agent, pending]);
+  return async (item: Item, pick: PickPart) => {
+    const change = changeFor(agent, item, pending.latest());
+    if (change) await pending.save(change, pick);
   };
 }
 
@@ -156,7 +149,7 @@ function catalogStatus(enabled: boolean, result: OpenCodeModels | "checking" | "
 function useDirectCatalogs(props: ModelProps, open: boolean) {
   const pi = open && offersPi(props);
   const direct = open && offersDirect(props);
-  const { models } = usePiModels(pi, props.piModel);
+  const { models } = usePiModels(pi, props.piModel, props.settingsOpen);
   const { catalog, direct: last } = useOpenCodeModels(direct ? "direct" : undefined);
   const piStatus = catalogStatus(pi, models);
   const openCodeStatus = catalogStatus(direct, catalog);
@@ -189,6 +182,7 @@ function viewStatus(
     status: combinedStatus(pi, openCode),
     pi: pi === "failed",
     openCode: openCode === "failed",
+    checkingOpenCode: openCode === "loading",
     piSignIn: includes("pi") && catalogs.piSignIn,
     signIn: includes("openCode") && catalogs.signIn,
   };
@@ -325,7 +319,7 @@ function directChoices(source: Source, props: ModelProps, catalogs: DirectCatalo
         label: value,
         fromCodex: true,
         alias: names.get(value),
-        unavailable: !pi && missing,
+        unavailable: !pi && (catalogs.openCodeStatus === "loading" || missing),
       },
     ];
   });

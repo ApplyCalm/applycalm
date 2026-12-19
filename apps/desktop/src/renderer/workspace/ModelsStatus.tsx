@@ -32,7 +32,7 @@ export function ModelsStatus({ browser, searching }: StatusProps) {
       {direct.openCode ? <p>{t("settings.providers.openCode.failed")}</p> : null}
       {direct.signIn ? (
         <p>{t("settings.providers.openCode.signIn")}</p>
-      ) : unavailable && !direct.openCode ? (
+      ) : unavailable && !direct.openCode && !direct.checkingOpenCode ? (
         <p>{t("settings.providers.openCode.unavailable")}</p>
       ) : null}
     </Combobox.Status>

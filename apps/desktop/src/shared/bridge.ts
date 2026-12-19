@@ -264,7 +264,7 @@ export interface ApplyCalmBridge {
   /** Keeps the provider the last turn asked about, as the person confirmed it, and runs again. */
   readonly confirmJobProvider: (application: string) => Promise<void>;
   /** Keeps the agent the person picked for an application, which its next turn runs with. */
-  readonly pickJobAgent: (pick: AgentPick) => Promise<void>;
+  readonly pickJobAgent: (pick: AgentPick) => Promise<boolean>;
   /** Keeps the person's answer on the site card. */
   readonly answerSite: (answer: SiteAnswer) => Promise<void>;
   /** Keeps the CV the person chose on the fit card. */

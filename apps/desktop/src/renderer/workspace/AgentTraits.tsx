@@ -12,7 +12,7 @@ import { useEffortChoices, useSpeedChoices } from "../settings/providers/TraitPi
 import { isFast } from "./agent-pick.ts";
 
 /** Changes one part of the agent. */
-export type PickPart = (change: Partial<Agent>) => void;
+export type PickPart = (change: Partial<Agent>) => void | Promise<boolean>;
 
 /** A group's heading, as tall as an item, so the items of both columns stand on shared lines. */
 export const HEADING = "flex h-8 items-center px-1 text-small text-ink-muted";
@@ -141,7 +141,7 @@ function EffortLevels({ row, label, onPick }: LevelsProps) {
           choice={choice}
           picked={choice.value === row.selected}
           tabStop={shown ? choice.value === row.selected : index === 0}
-          onPick={() => onPick({ effort: choice.value })}
+          onPick={() => void onPick({ effort: choice.value })}
         />
       ))}
     </div>
@@ -244,7 +244,7 @@ export function SpeedSegments({
           type="button"
           role="radio"
           aria-checked={choice.value === row.selected}
-          onClick={() => onPick({ serviceTier: choice.value })}
+          onClick={() => void onPick({ serviceTier: choice.value })}
           className={SEGMENT}
         >
           {isFast(choice.value) ? <Icon icon={Zap} /> : null}
