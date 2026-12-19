@@ -9,7 +9,7 @@ import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
-import { usePiOverview } from "./pi-models.ts";
+import { useInstallations } from "./use-installations.ts";
 import { useSignOut } from "./use-sign-out.ts";
 import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
@@ -28,6 +28,7 @@ async function readProviders(): Promise<ProvidersRead> {
 
 /** The providers' check and Codex's own, each keeping its latest answer only. */
 function useChecks() {
+  const [generation, startScan] = useState(0);
   const [read, setRead] = useState<ProvidersRead>("checking");
   const [codex, setCodex] = useState<CodexView>("loading");
   const readers = useRef({ providers: latestReads(setRead), codex: latestReads(setCodex) });
@@ -43,6 +44,7 @@ function useChecks() {
     };
   }, []);
   const checkProviders = useCallback(() => {
+    startScan((last) => last + 1);
     setRead("checking");
     void readers.current.providers.read(readProviders);
   }, []);
@@ -53,7 +55,7 @@ function useChecks() {
   const show = useCallback((view: CodexView) => {
     void readers.current.codex.read(() => Promise.resolve(view));
   }, []);
-  return { read, codex, setCodex: show, checkProviders, checkCodex };
+  return { read, generation, codex, setCodex: show, checkProviders, checkCodex };
 }
 
 type Checks = ReturnType<typeof useChecks>;
@@ -342,7 +344,7 @@ function CheckedProviders({ state, selected, selectedAccount, visible }: LivePro
   return (
     <ProvidersSection
       read={checks.read}
-      pi={usePiOverview(checks.read, visible)}
+      installations={useInstallations(checks.read, visible, checks.generation)}
       now={useCheckedNow(checks.read)}
       selected={selected}
       selectedAccount={selectedAccount}

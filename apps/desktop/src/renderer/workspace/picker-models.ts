@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Agent } from "../../shared/job.ts";
-import { usePiModels, usePiReturn } from "../settings/providers/pi-models.ts";
+import { usePiModels } from "../settings/providers/pi-models.ts";
+import { useWindowReturn } from "../settings/providers/use-installations.ts";
 import { useOpenCodeModels } from "../settings/providers/opencode-models.ts";
 import {
   isOpenCodeChoice,
@@ -120,7 +121,7 @@ function catalogStatus(enabled: boolean, result: OpenCodeModels | "checking" | "
 function useDirectCatalogs(props: ModelProps, open: boolean, favorites: readonly FavoriteModel[]) {
   const pi = open && offersPi(props);
   const direct = open && offersDirect(props);
-  const visit = usePiReturn(offersPi(props) && !props.settingsOpen);
+  const visit = useWindowReturn(offersPi(props) && !props.settingsOpen);
   const {
     models,
     previous,

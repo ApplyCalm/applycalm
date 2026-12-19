@@ -170,6 +170,7 @@ export function foundWords(t: TFunction, provider: ProviderOverview) {
 interface InstallButtonsProps {
   readonly installable: boolean;
   readonly installing: boolean;
+  readonly checking?: boolean;
   readonly onInstall: () => void;
   readonly onCancel: () => void;
   readonly onGuide: () => void;
@@ -190,7 +191,16 @@ export function InstallButtons(props: InstallButtonsProps) {
       {t("settings.providers.cancelInstall")}
     </Button>
   ) : (
-    <Button kind="main" size="small" icon={Download} onClick={props.onInstall}>
+    <Button
+      kind="main"
+      size="small"
+      icon={Download}
+      aria-disabled={props.checking}
+      className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-sunken"
+      onClick={() => {
+        if (!props.checking) props.onInstall();
+      }}
+    >
       {t("settings.providers.install")}
     </Button>
   );
@@ -207,6 +217,7 @@ export function InstallButtons(props: InstallButtonsProps) {
 interface ProviderDetailProps extends OpenCodeProps, PiProps {
   readonly provider: ProviderOverview;
   readonly phase: CheckPhase;
+  readonly refreshing?: boolean;
   readonly installing: boolean;
   readonly notice: ProviderNotice | undefined;
   readonly onInstall: () => void;
@@ -214,30 +225,39 @@ interface ProviderDetailProps extends OpenCodeProps, PiProps {
   readonly onGuide: () => void;
 }
 
-function statusWords(t: TFunction, { provider, phase, piModel, openCode }: ProviderDetailProps) {
+function statusWords(
+  t: TFunction,
+  { provider, phase, piModel, openCode, refreshing }: ProviderDetailProps,
+) {
+  if (refreshing || phase === "checking") return t("settings.providers.checking");
   if (provider.id === "pi" && piModel && provider.state === "found")
     return t("settings.providers.pi.saved", { model: piModel });
   const model = provider.id === "opencode" ? openCode?.model : undefined;
   if (model && provider.state === "found")
     return t("settings.providers.openCode.current", { model });
-  return phase === "checking"
-    ? t("settings.providers.checking")
-    : phase === "failed"
-      ? t("settings.providers.checkFailed")
-      : foundWords(t, provider);
+  return phase === "failed" ? t("settings.providers.checkFailed") : foundWords(t, provider);
+}
+
+function StatusDescription(props: ProviderDetailProps) {
+  const { provider } = props;
+  const found = provider.state === "found";
+  const outdated = found ? props.notice === "installFailed" : props.notice === "installed";
+  const notice = props.phase === "answered" && outdated ? undefined : props.notice;
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="wrap-anywhere">{statusWords(t, props)}</p>
+      {notice === undefined ? null : (
+        <NoticeLine notice={notice} name={providerName(t, provider.id)} />
+      )}
+    </div>
+  );
 }
 
 /** The selected provider’s status, installation and model settings. */
 export function ProviderDetail(props: ProviderDetailProps) {
-  const { provider, phase, notice } = props;
+  const { provider, phase, refreshing } = props;
   const { t } = useTranslation();
-  const name = providerName(t, provider.id);
-  const description = (
-    <div className="flex flex-col gap-1">
-      <p className="wrap-anywhere">{statusWords(t, props)}</p>
-      {notice === undefined ? null : <NoticeLine notice={notice} name={name} />}
-    </div>
-  );
   // A tool that is there but does not answer keeps the guide, which says how to set it up again.
   // A running install keeps its Cancel through a check, whatever the check finds.
   const missing = provider.state === "missing";
@@ -245,6 +265,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
     props.installing || (phase === "answered" && (missing || provider.state === "error")) ? (
       <InstallButtons
         installable={props.installing || (missing && provider.installable)}
+        checking={!!refreshing}
         installing={props.installing}
         onInstall={props.onInstall}
         onCancel={props.onCancelInstall}
@@ -256,13 +277,13 @@ export function ProviderDetail(props: ProviderDetailProps) {
       <DetailHeader
         id={provider.id}
         version={provider.version}
-        status={providerStatus(provider, phase)}
+        status={providerStatus(provider, refreshing ? "checking" : phase)}
         headingRef={props.pickerState?.headingRef}
       />
       <div className="flex flex-col divide-y divide-line">
         <SettingsRow
           title={t("settings.providers.statusRow")}
-          description={description}
+          description={<StatusDescription {...props} />}
           control={control}
           part="status"
         />
@@ -272,10 +293,12 @@ export function ProviderDetail(props: ProviderDetailProps) {
             key={phase === "answered" && provider.state === "missing" ? "missing" : "pi"}
             {...props}
             installed={provider.state === "found"}
-            checking={phase === "checking"}
+            checking={refreshing || phase === "checking"}
           />
         ) : provider.id === "opencode" ? (
           <OpenCodeRows
+            key={phase === "answered" && provider.state === "missing" ? "missing" : "opencode"}
+            refreshing={!!refreshing}
             pickerState={props.pickerState}
             available={provider.state === "found"}
             openCode={props.openCode}

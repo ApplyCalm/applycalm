@@ -2,14 +2,16 @@
 // the smallest size, and the live list of an app that looks for tools only in its test folder.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
-import { PROVIDERS } from "../../src/main/provider-catalog.ts";
-import { installScriptFor } from "../../src/main/provider-check.ts";
-import { PROVIDER_IDS, type ProviderId } from "../../src/shared/providers.ts";
+import {
+  plantOpenCode,
+  waitForCue,
+} from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
+import type { ProviderId } from "../../src/shared/providers.ts";
 import {
   freshFolder,
   LIMIT,
@@ -18,10 +20,12 @@ import {
   setPageSize,
   shown,
   shownWhen,
+  STEP_MS,
   startApp,
   watchFront,
 } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { claudeInstaller, detailOf, eachNotFound, plant, rowOf } from "./provider-steps.ts";
 
 const neverInFront = watchFront();
 
@@ -57,8 +61,6 @@ const SCREENS: readonly (readonly [string, ProviderId, Status])[] = [
   ["settings/codex/custom", "codex", "ready"],
   ["first/settings", "codex", "missing"],
 ];
-
-const detailOf = (page: Page) => page.locator("[data-part=provider-detail]");
 
 async function previewsIn(language: "en" | "ar"): Promise<void> {
   const say = messagesOf(language);
@@ -110,32 +112,6 @@ void test("every state of Providers passes the design review in Arabic", LIMIT, 
   previewsIn("ar"),
 );
 
-/** Writes a made-up program, a shell script the test needs at run time only. */
-function plant(path: string, body: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `#!/bin/sh\n${body}\n`);
-  chmodSync(path, 0o755);
-}
-
-const rowOf = (page: Page, say: Say, id: ProviderId) =>
-  page
-    .getByRole("list", { name: say("settings.providers.listLabel") })
-    .locator(`a[href$="settings/${id}"]`);
-
-async function eachNotFound(page: Page, say: Say): Promise<void> {
-  for (const id of PROVIDER_IDS) {
-    const row = rowOf(page, say, id);
-    await shown(row.filter({ hasText: say("settings.providers.status.missing") }));
-    await row.click();
-    const detail = detailOf(page);
-    await shown(detail.getByRole("heading", { name: say(`settings.providers.names.${id}`) }));
-    await shown(detail.getByRole("button", { name: say("settings.providers.openGuide") }));
-    const install = detail.getByRole("button", { name: say("settings.providers.install") });
-    const script = installScriptFor(PROVIDERS[id], process.platform);
-    assert.equal(await install.count(), script === null ? 0 : 1, id);
-  }
-}
-
 void test(
   "live Providers finds no tool in an empty folder, sees a desktop app, and installs a tool",
   LIMIT,
@@ -144,17 +120,7 @@ void test(
     const folder = freshFolder("providers-live");
     const root = providerRootOf(folder);
     mkdirSync(join(root, "Applications", "Antigravity.app"), { recursive: true });
-    // A made-up curl that prints an install script, so the vendor's script reaches no network.
-    plant(
-      join(root, "bin", "curl"),
-      [
-        "cat <<'SCRIPT'",
-        'mkdir -p "$HOME/.local/bin"',
-        'printf \'#!/bin/sh\\necho "2.1.4 (Claude Code)"\\n\' > "$HOME/.local/bin/claude"',
-        'chmod 755 "$HOME/.local/bin/claude"',
-        "SCRIPT",
-      ].join("\n"),
-    );
+    claudeInstaller(root);
     const app = await startApp(folder, { language: "en", appearance: "light" });
     try {
       await app.page.goto("applycalm://app/index.html#settings");
@@ -164,12 +130,27 @@ void test(
       await rowOf(app.page, say, "antigravity").click();
       await shown(detailOf(app.page).getByText(say("settings.providers.state.missingDesktop")));
       await rowOf(app.page, say, "claude").click();
+      const bin = join(root, "bin");
+      plantOpenCode(bin);
+      writeFileSync(join(bin, "hold-version"), "");
       await detailOf(app.page)
         .getByRole("button", { name: say("settings.providers.install") })
         .click();
       const claude = say("settings.providers.names.claude");
-      await shown(app.page.getByText(say("settings.providers.installed", { name: claude })));
+      const installed = app.page.getByText(say("settings.providers.installed", { name: claude }));
+      await waitForCue(bin, "checking-version", STEP_MS);
+      await shown(detailOf(app.page).getByText(say("settings.providers.checking")).first());
+      const announced = await installed.isVisible();
+      writeFileSync(join(bin, "version-released"), "");
+      assert.ok(announced);
+      await shown(installed);
       await shown(rowOf(app.page, say, "claude").filter({ hasText: "2.1.4" }));
+      rmSync(join(root, "home", ".local", "bin", "claude"));
+      await app.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await shown(
+        rowOf(app.page, say, "claude").getByText(say("settings.providers.status.missing")),
+      );
+      assert.equal(await installed.count(), 0);
     } finally {
       await app.close();
     }
@@ -390,6 +371,10 @@ void test(
         rowOf(app.page, say, "claude").filter({ hasText: say("settings.providers.status.error") }),
       );
       await shown(detail.getByRole("button", { name: say("settings.providers.openGuide") }));
+      plant(join(providerRootOf(folder), "bin", "claude"), "echo 2.1.4");
+      await app.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await shown(rowOf(app.page, say, "claude").getByText("2.1.4"));
+      assert.equal(await detail.getByText(say("settings.providers.installFailed")).count(), 0);
     } finally {
       await app.close();
     }

@@ -13,6 +13,7 @@ export interface OpenCodeProps extends PickerAccess {
 }
 
 type ModelProps = OpenCodeProps & {
+  readonly refreshing: boolean;
   readonly source: ModelSource;
   readonly selected: string | undefined;
   readonly select: (id: string) => void;
@@ -64,9 +65,9 @@ function Models(props: ModelProps) {
   const { t } = useTranslation();
   const { source } = props;
   const { catalog, direct, retry } = useOpenCodeModels(source);
-  const checking = catalog === "checking";
-  const list = checking ? direct : catalog === "failed" ? undefined : catalog;
-  const available = source === "direct" && !checking && !!list?.length;
+  const checking = props.refreshing || catalog === "checking";
+  const list = catalog === "checking" ? direct : catalog === "failed" ? undefined : catalog;
+  const available = source === "direct" && !!list?.length;
   const title = t("settings.providers.modelRow");
   const empty =
     source === "free"
@@ -90,7 +91,12 @@ function Models(props: ModelProps) {
           }
         />
       )}
-      <PickerRow pickerState={props.pickerState} provider="opencode" available={available} />
+      <PickerRow
+        pickerState={props.pickerState}
+        provider="opencode"
+        available={available}
+        checking={checking}
+      />
     </>
   );
 }
@@ -115,6 +121,7 @@ function ListedModels(
       selected={model ?? null}
       onPick={select}
       disabled={checking}
+      keepFocus
       {...(checking
         ? { shown: { value: "", label: t("settings.providers.checking") } }
         : model
@@ -130,7 +137,9 @@ function ListedModels(
   );
 }
 
-export function OpenCodeRows(props: OpenCodeProps & { readonly available: boolean }) {
+export function OpenCodeRows(
+  props: OpenCodeProps & { readonly available: boolean; readonly refreshing: boolean },
+) {
   const { t } = useTranslation();
   const [source, setSource] = useState(props.openCode?.source);
   const [selected, select] = useState(props.openCode?.model);
@@ -153,7 +162,8 @@ export function OpenCodeRows(props: OpenCodeProps & { readonly available: boolea
         { value: "free", label: t("settings.providers.openCode.free") },
         { value: "direct", label: t("settings.providers.openCode.direct") },
       ]}
-      disabled={!props.onOpenCode}
+      disabled={props.refreshing || !props.onOpenCode}
+      keepFocus
       selected={source ?? null}
       {...(source ? {} : { shown: { value: "", label: t("settings.providers.openCode.choose") } })}
       onPick={(value) => {

@@ -16,6 +16,8 @@ export const PROVIDER_IDS = [
 ] as const;
 export const ProviderIdSchema = Schema.Literals(PROVIDER_IDS);
 export type ProviderId = typeof ProviderIdSchema.Type;
+export const ReturnScanSchema = Schema.Literals(["pi", "others"]);
+export type ReturnScan = typeof ReturnScanSchema.Type;
 export const parseProviderId = Schema.decodeUnknownSync(ProviderIdSchema);
 
 /**
