@@ -42,6 +42,13 @@ await test("direct providers require only stored API keys with no sign-in failur
   assert.throws(() => directProviders("invalid"));
 });
 
+await test("two keys for one upstream provider do not choose an account for a run", () => {
+  const key = { type: "credential", method: "key" };
+  const listed = JSON.stringify([{ id: "openai", connections: [key, key] }]);
+  assert.deepEqual(directProviders(listed), []);
+  assert.deepEqual(eligibleModels("direct", ["openai/sample"], directProviders(listed)), []);
+});
+
 await test("a duplicate sign-in or a stored TinyFish key cannot start a keyless search", async () => {
   const { keylessSearch } = await import("../../src/opencode/models.ts");
   const key = { type: "credential", method: "key" };

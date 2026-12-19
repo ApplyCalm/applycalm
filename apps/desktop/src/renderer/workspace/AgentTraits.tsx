@@ -25,6 +25,7 @@ export const ROW =
 export interface PickChoice extends Choice {
   readonly typed?: boolean;
   readonly alias?: string | undefined;
+  readonly unavailable?: boolean;
 }
 
 interface WordsProps {
@@ -37,6 +38,7 @@ interface WordsProps {
  * from Codex or from the person is cut in its own direction, so in Arabic too it keeps its start.
  */
 export function Words({ choice, grow = false }: WordsProps) {
+  const { t } = useTranslation();
   const own = choice.fromCodex === true ? "ltr" : choice.typed === true ? "auto" : undefined;
   return (
     <span className={grow ? "flex min-w-0 flex-1" : "flex min-w-0"}>
@@ -45,7 +47,15 @@ export function Words({ choice, grow = false }: WordsProps) {
           {choice.label}
         </span>
       ) : (
-        <bdi dir={own} title={choice.alias ?? choice.label} className="truncate">
+        <bdi
+          dir={own}
+          title={
+            choice.alias
+              ? t("composer.modelTitle", { model: choice.label, name: choice.alias })
+              : choice.label
+          }
+          className="truncate"
+        >
           {choice.label}
         </bdi>
       )}

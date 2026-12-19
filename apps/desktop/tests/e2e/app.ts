@@ -333,6 +333,8 @@ export const providerRootOf = (userData: string): string => join(userData, "prov
 
 /** Where the test build fails on cue (test-run.ts). */
 export interface Cues {
+  /** Use a scripted CLI from the test's provider root for a complete turn. */
+  readonly APPLYCALM_FAKE_HARNESS?: "";
   readonly HOME?: string;
   readonly OPENAI_API_KEY?: "synthetic";
   readonly MISTRAL_API_KEY?: "synthetic";

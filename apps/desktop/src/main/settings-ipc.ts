@@ -9,6 +9,9 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { PROVIDER_IDS, ProviderIdSchema } from "../shared/providers.ts";
 import {
   ModelSourceSchema,
+  type ModelSource,
+  type OpenCodeModels,
+  parseOpenCodeModels,
   type CodexAccountRef,
   CodexAccountRefSchema,
   type Settings,
@@ -54,6 +57,7 @@ export interface SettingsInfoServices {
   readonly data: string;
   readonly runsDir: string;
   readonly codexEnv: Readonly<Record<string, string>>;
+  readonly directModels: { ids?: ReadonlySet<string> };
   readonly piLevels: Map<string, readonly string[]>;
   readonly piKeys: Readonly<Record<string, string>>;
   /** Where providers' tools are looked for: the person's own folders, or a test's. */
@@ -264,6 +268,35 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
   serveCodexSignInLink(window, services.signIns);
 }
 
+function serveOpenCodeModels(
+  window: BrowserWindow,
+  services: SettingsInfoServices,
+  signal: AbortSignal,
+) {
+  // Interrupting session/new can leave an empty session with no ID to delete it by.
+  const pending = new Map<ModelSource, Promise<OpenCodeModels>>();
+  handle(window, CHANNELS.getOpenCodeModels, ModelSourceSchema, async (source) => {
+    const reading = pending.get(source);
+    if (reading) return reading;
+    try {
+      const setup = openCodeInstallation(services.searchRoots);
+      if (!setup) throw new Error("OpenCode is missing");
+      const read = Effect.runPromise(inspectOpenCode(setup, services.runsDir, source), {
+        signal,
+      }).then((models) => parseOpenCodeModels(models));
+      pending.set(source, read);
+      const models = await read;
+      if (source === "direct") services.directModels.ids = new Set(models.map((model) => model.id));
+      return models;
+    } catch (error) {
+      if (source === "direct") delete services.directModels.ids;
+      throw error;
+    } finally {
+      pending.delete(source);
+    }
+  });
+}
+
 /** Serves every provider's check, its vendor's install script and its guide. */
 function serveProviders(window: BrowserWindow, services: SettingsInfoServices): void {
   const checking = oneAtATime();
@@ -287,15 +320,7 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     for (const model of models) services.piLevels.set(model.id, model.reasoningEfforts);
     return models;
   });
-  handle(window, CHANNELS.getOpenCodeModels, ModelSourceSchema, async (source) => {
-    catalog?.abort();
-    catalog = new AbortController();
-    const setup = openCodeInstallation(searchRoots);
-    if (!setup) throw new Error("OpenCode is missing");
-    return Effect.runPromise(inspectOpenCode(setup, services.runsDir, source), {
-      signal: AbortSignal.any([closed.signal, catalog.signal]),
-    });
-  });
+  serveOpenCodeModels(window, services, closed.signal);
   handle(window, CHANNELS.getProviders, Schema.Undefined, () =>
     checking.inTurn(async () => {
       const configured = codexConfig(services).configuredPath;

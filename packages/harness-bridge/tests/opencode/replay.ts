@@ -41,7 +41,7 @@ const request = Schema.decodeUnknownSync(
 );
 const model = { value: "openai/sample", name: "OpenAI / Sample" };
 
-function answer(method: string) {
+function answer(method: string, selected: string) {
   if (method === "initialize") return hello;
   if (method === "session/delete") return deleted;
   if (method === "session/prompt") return { stopReason: "end_turn" };
@@ -51,8 +51,8 @@ function answer(method: string) {
     if (item.id === "model")
       return {
         ...item,
-        options: [...item.options, model],
-        currentValue: active ? model.value : item.currentValue,
+        options: [...item.options, model, { value: "mistral/example", name: "Mistral / Harbour" }],
+        currentValue: active ? selected : item.currentValue,
       };
     if (!active) return item;
     return {
@@ -80,6 +80,7 @@ function speak(messageId: string, text: string) {
 }
 
 export async function replay(root: string, log: (method: string) => void) {
+  const selected = existsSync(join(root, "reply-mistral")) ? "mistral/example" : model.value;
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params, result } = request(line);
     if (id === "approval") {
@@ -132,6 +133,6 @@ export async function replay(root: string, log: (method: string) => void) {
       continue;
     }
     if (method === "$/cancel_request") continue;
-    console.log(JSON.stringify({ jsonrpc: "2.0", id, result: answer(method) }));
+    console.log(JSON.stringify({ jsonrpc: "2.0", id, result: answer(method, selected) }));
   }
 }

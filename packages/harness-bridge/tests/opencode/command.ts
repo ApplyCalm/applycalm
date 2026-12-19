@@ -8,7 +8,12 @@ const log = (method: string) => appendFileSync(join(root, "calls"), method + "\n
 if (process.argv[3] === "auth") {
   const direct = { id: "openai", connections: [{ type: "credential", method: "key" }] };
   log("auth");
-  console.log(JSON.stringify(existsSync(join(root, "connected")) ? [direct] : []));
+  const accounts = existsSync(join(root, "connected")) ? [direct] : [];
+  if (existsSync(join(root, "duplicate")))
+    direct.connections.push({ type: "credential", method: "key" });
+  if (existsSync(join(root, "mistral")))
+    accounts.push({ id: "mistral", connections: [{ type: "credential", method: "key" }] });
+  console.log(JSON.stringify(accounts));
 } else if (process.argv[3] === "acp") {
   const { replay } = await import("./replay.ts");
   await replay(root, log);

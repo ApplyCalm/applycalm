@@ -35,7 +35,7 @@ export function directProviders(json: string): string[] {
       ({ id, connections }) =>
         direct.has(id) &&
         inventory.filter((item) => item.id === id).length === 1 &&
-        connections.length > 0 &&
+        connections.length === 1 &&
         connections.every(
           (c) => c.type === "credential" && c.method === "key" && c.status === undefined,
         ),

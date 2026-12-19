@@ -51,11 +51,19 @@ export async function pickAgent(services: JobServices, { application, ...change 
     return;
   }
   if (change.openCode) {
-    const choice = services.settings().openCode;
-    if (choice?.source !== "direct" || choice.model !== change.model)
-      throw new Error("Choose the direct model in Settings first.");
-    const pick = { ...OWN_CODEX, openCodeModel: choice.model };
-    await services.workspace(changeAgent(Number(application), pick, () => OWN_CODEX));
+    const { model, account, effort, serviceTier } = change;
+    if (!model || account !== undefined || effort !== undefined || serviceTier !== undefined)
+      throw new Error("Invalid OpenCode choice.");
+    await services.workspace(
+      changeAgent(Number(application), {}, (stored) => {
+        const configured = services.settings().openCode;
+        const current = services.agentOf(stored).openCode;
+        const saved = model === configured?.model || model === current?.model;
+        const listed = services.directModels.ids?.has(model) ?? saved;
+        if (!(configured || current) || !listed) throw new Error("Unknown OpenCode direct model.");
+        return { ...OWN_CODEX, openCodeModel: model };
+      }),
+    );
     services.changed(Number(application));
     return;
   }
