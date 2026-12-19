@@ -275,3 +275,17 @@ void test("an OpenCode deletion warning stays until dismissed, even after anothe
   log.dismiss();
   assert.equal(log.seen(), undefined);
 });
+
+void test("a model check never hides a deletion warning for application data", () => {
+  const log = errorLog(freshFile());
+  log.write("session/delete", "openCodeCleanupModels", AT);
+  log.write(new Error("second"), "uncaughtException", LATER);
+  assert.equal(log.seen()?.openCodeCheckOnly, true);
+  log.write("session/delete", "openCodeCleanup", LATER);
+  log.write("session/delete", "openCodeCleanupModels", LATER);
+  assert.equal(log.seen()?.openCodeCleanup, true);
+  assert.equal(log.seen()?.openCodeCheckOnly, undefined);
+  log.dismiss();
+  log.write("session/delete", "openCodeCleanupModels", LATER);
+  assert.equal(log.seen()?.openCodeCheckOnly, true);
+});

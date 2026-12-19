@@ -187,7 +187,7 @@ function withSession<A>(
   );
 }
 
-export const acpModels = (command: AcpCommand) =>
+export const acpModels = (command: AcpCommand, deletionFailed?: () => void) =>
   withSession(
     command,
     () => undefined,
@@ -197,6 +197,7 @@ export const acpModels = (command: AcpCommand) =>
         if (model?.type !== "select") return yield* Effect.fail(new AcpFailure({ step: "models" }));
         return choices(model.options).map((item) => ({ id: item.value, name: item.name }));
       }),
+    deletionFailed,
   );
 
 export function replies(turn: HarnessTurn | SearchTurn) {

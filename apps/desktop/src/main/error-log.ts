@@ -24,6 +24,7 @@ export type ErrorKind =
   | "jobAction"
   | "jobCleanup"
   | "openCodeCleanup"
+  | "openCodeCleanupModels"
   | "takeControl";
 
 export interface ErrorLog {
@@ -87,6 +88,15 @@ export function described(error: unknown): string {
   }
 }
 
+// An empty model check must never replace a warning about the person's documents.
+function deletionNotice(kind: ErrorKind, seen: ErrorsSeen | undefined) {
+  if (kind === "openCodeCleanup" || (seen?.openCodeCleanup && !seen.openCodeCheckOnly))
+    return { openCodeCleanup: true } as const;
+  if (kind === "openCodeCleanupModels" || seen?.openCodeCheckOnly)
+    return { openCodeCleanup: true, openCodeCheckOnly: true } as const;
+  return {};
+}
+
 export function errorLog(file: string): ErrorLog {
   let seen: ErrorsSeen | undefined;
   const reported = new WeakMap<object, ErrorsSeen>();
@@ -123,9 +133,7 @@ export function errorLog(file: string): ErrorLog {
       const time = at.toISOString();
       const written = append(file, `${time} ${kind}\n${described(error)}\n\n`);
       seen = {
-        ...(kind === "openCodeCleanup" || seen?.openCodeCleanup
-          ? { openCodeCleanup: true as const }
-          : {}),
+        ...deletionNotice(kind, seen),
         count: (seen?.count ?? 0) + 1,
         first: seen?.first ?? time,
         last: time,

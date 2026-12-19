@@ -2,9 +2,9 @@ import { once } from "node:events";
 import { existsSync, mkdirSync, watch, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export async function waitForCue(bin: string, name: string) {
+export async function waitForCue(bin: string, name: string, timeout: number) {
   const changes = watch(bin);
-  const signal = AbortSignal.timeout(12_000);
+  const signal = AbortSignal.timeout(timeout);
   try {
     while (!existsSync(join(bin, name))) await once(changes, "change", { signal });
   } finally {

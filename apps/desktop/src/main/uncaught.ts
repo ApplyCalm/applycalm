@@ -10,7 +10,7 @@ export interface CaughtErrors {
   readonly actionFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly takeFailed: (error: unknown) => void;
-  readonly deletionFailed: () => void;
+  readonly deletionFailed: (kind?: "openCodeCleanup" | "openCodeCleanupModels") => void;
   /** Serves the page's calls behind the notice, and tells `window`'s page of each new error. */
   readonly serve: (window: BrowserWindow) => void;
 }
@@ -38,9 +38,9 @@ export function catchUncaught(log: ErrorLog): CaughtErrors {
     actionFailed: (error) => record(error, "jobAction"),
     cleanupFailed: (error) => record(error, "jobCleanup"),
     takeFailed: (error) => record(error, "takeControl"),
-    deletionFailed: () => {
+    deletionFailed: (kind = "openCodeCleanup") => {
       // Never log the provider's response, which can contain session text.
-      log.write("session/delete", "openCodeCleanup", new Date());
+      log.write("session/delete", kind, new Date());
       tell();
     },
     serve: (window) => {

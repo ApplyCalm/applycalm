@@ -37,7 +37,11 @@ export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
       <Icon icon={CircleAlert} className="mt-0.5 text-danger" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body font-medium">
-          {seen.openCodeCleanup ? t("errors.openCodeCleanup") : t("errors.title")}
+          {seen.openCodeCheckOnly
+            ? t("errors.openCodeModelCleanup")
+            : seen.openCodeCleanup
+              ? t("errors.openCodeCleanup")
+              : t("errors.title")}
         </p>
         {seen.written ? (
           <p className="flex flex-wrap gap-x-1 text-small text-ink-muted">

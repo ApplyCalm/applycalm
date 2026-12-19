@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 303. Refresh survives reopening in Electron. Finish review and verify on main. Owner delegated merges on 2026-12-18.
+PR 321. 127 desktop tests passed. Repository checks passed separately after a Codex timeout (164). Finish review and verify on main. Owner delegated merges on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -315,6 +315,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-19 Block disconnected models during OpenCode refresh and report failed session deletion.
 - 2026-12-19 Recheck OpenCode when sign-in overlaps a connection check.
-- 2026-12-19 Verified PR 320 on main dc875f3c. All 116 targeted tests passed.
-- 2026-12-19 Keep rejected searches, show save errors and discard old Pi efforts.

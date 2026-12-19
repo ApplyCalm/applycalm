@@ -6,10 +6,7 @@ import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
 import { PROVIDER_IDS, ProviderIdSchema } from "../shared/providers.ts";
 import {
-  ModelSourceSchema,
-  type ModelSource,
-  type OpenCodeModels,
-  parseOpenCodeModels,
+  OpenCodeReadSchema,
   parsePiModels,
   type CodexAccountRef,
   CodexAccountRefSchema,
@@ -38,8 +35,7 @@ import {
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import { inspectPi } from "@applycalm/harness-bridge/pi/harness";
-import { inspectOpenCode } from "@applycalm/harness-bridge/opencode/probe";
-import { openCodeInstallation } from "./opencode.ts";
+import { openCodeReads } from "./opencode.ts";
 import { handle } from "./ipc.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
@@ -55,6 +51,7 @@ export interface SettingsInfoServices {
   /** ApplyCalm's data folder, which holds the Codex accounts' folders. */
   readonly data: string;
   readonly runsDir: string;
+  readonly deletionFailed: () => void;
   readonly codexEnv: Readonly<Record<string, string>>;
   readonly directModels: { ids?: ReadonlySet<string> };
   readonly piLevels: Map<string, readonly string[]>;
@@ -267,35 +264,6 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
   serveCodexSignInLink(window, services.signIns);
 }
 
-function serveOpenCodeModels(
-  window: BrowserWindow,
-  services: SettingsInfoServices,
-  signal: AbortSignal,
-) {
-  // Interrupting session/new can leave an empty session with no ID to delete it by.
-  const pending = new Map<ModelSource, Promise<OpenCodeModels>>();
-  handle(window, CHANNELS.getOpenCodeModels, ModelSourceSchema, async (source) => {
-    const reading = pending.get(source);
-    if (reading) return reading;
-    if (source === "direct") services.directModels.ids = new Set();
-    try {
-      const setup = openCodeInstallation(services.searchRoots);
-      if (!setup) throw new Error("OpenCode is missing");
-      const inspect = inspectOpenCode(setup, services.runsDir, source);
-      const read = Effect.runPromise(inspect, { signal }).then(parseOpenCodeModels);
-      pending.set(source, read);
-      const models = await read;
-      if (source === "direct") services.directModels.ids = new Set(models.map((model) => model.id));
-      return models;
-    } catch (error) {
-      if (source === "direct") delete services.directModels.ids;
-      throw error;
-    } finally {
-      pending.delete(source);
-    }
-  });
-}
-
 function serveProviders(window: BrowserWindow, services: SettingsInfoServices): void {
   const checking = oneAtATime();
   const { searchRoots, codexEnv } = services;
@@ -317,8 +285,13 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     for (const model of models) services.piLevels.set(model.id, model.reasoningEfforts);
     return models;
   });
-  serveOpenCodeModels(window, services, closed.signal);
+  const models = openCodeReads(services, closed.signal);
+  handle(window, CHANNELS.getOpenCodeModels, OpenCodeReadSchema, models.read);
+  window.webContents.on("did-start-navigation", (event) => {
+    if (event.isMainFrame && !event.isSameDocument) models.invalidate();
+  });
   handle(window, CHANNELS.getProviders, Schema.Undefined, () => {
+    models.invalidate();
     // Settings can replace Pi. A scan retires the job's old list even if Pi is now missing.
     catalog?.abort();
     services.piLevels.clear();

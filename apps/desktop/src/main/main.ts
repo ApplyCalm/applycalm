@@ -413,6 +413,7 @@ async function start(): Promise<void> {
     folder,
     data: app.getPath("userData"),
     runsDir: setup.runs,
+    deletionFailed: () => caught.deletionFailed("openCodeCleanupModels"),
     ...setup.providers,
     settings: () => settings.current(),
     signIns,
