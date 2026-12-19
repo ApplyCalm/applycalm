@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { MODELS_LATER, PICKS_LATER } from "../../src/renderer/preview/data/picker.ts";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
-import { freshFolder, LIMIT, openScreen, shown, startApp, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  openScreen,
+  providerRootOf,
+  shown,
+  startApp,
+  watchFront,
+} from "./app.ts";
 import { send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -46,7 +55,8 @@ for (const source of ["pi", "openCode"] as const) {
       const id = "openai/sample";
       const choice =
         source === "pi" ? { piModel: id } : { openCode: { source: "direct" as const, model: id } };
-      const app = await startApp(freshFolder("favorite-" + source), {
+      const folder = freshFolder("favorite-" + source);
+      const app = await startApp(folder, {
         language: "en",
         appearance: "light",
         ...choice,
@@ -63,6 +73,11 @@ for (const source of ["pi", "openCode"] as const) {
         await shown(trigger(page).filter({ hasText: say("composer.ownCodex") }));
         await page.keyboard.press("Escape");
         await shown(picker, { state: "hidden" });
+        if (source === "openCode") {
+          const bin = join(providerRootOf(folder), "bin");
+          plantOpenCode(bin);
+          writeFileSync(join(bin, "connected"), "");
+        }
         await trigger(page).click();
         await shown(activeTab(page, say("composer.favorites")));
         await picker.getByRole("option", { name: id }).click();

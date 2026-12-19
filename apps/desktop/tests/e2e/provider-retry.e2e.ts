@@ -169,6 +169,60 @@ async function connected(name: string, language: "en" | "ar") {
 
 for (const language of ["en", "ar"] as const) {
   const say = messagesOf(language);
+  void test("a saved OpenCode default needs a fresh connection in " + language, LIMIT, async () => {
+    const { app, folder, page, bin, trigger, menu, choice } = await connected(
+      "saved-default-" + language,
+      language,
+    );
+    try {
+      await send(page, say, link);
+      await trigger.click();
+      await choice.click();
+      await shown(trigger.filter({ hasText: alternate }));
+      const program = join(bin, "opencode");
+      const removed = join(bin, "removed");
+      renameSync(program, removed);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await shown(menu.getByText(say("settings.providers.openCode.failed")));
+      const original = menu.getByRole("option").filter({ hasText: openCode.model });
+      await shown(original);
+      await attachmentShot(page, join(shots, language + "-failed-default.png"));
+      const disabled = await original.isDisabled();
+      const result = await page.evaluate(
+        async ({ application, model }) => {
+          const accepted = await window.applycalm.pickJobAgent({
+            application,
+            openCode: true,
+            model,
+          });
+          return { accepted, selected: (await window.applycalm.getJob(application)).agent.model };
+        },
+        { application: shownId(page), model: openCode.model },
+      );
+      assert.deepEqual(
+        { disabled, ...result },
+        { disabled: true, accepted: false, selected: alternate },
+      );
+      const log = join(freshFolder("expected-default-" + language), "errors.log");
+      renameSync(join(folder, "logs", "errors.log"), log);
+      assert.match(readFileSync(log, "utf8"), /Unknown OpenCode direct model/);
+      renameSync(removed, program);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await shown(menu.getByText(say("settings.providers.openCode.failed")), { state: "hidden" });
+      await original.click();
+      await shown(trigger.filter({ hasText: openCode.model }));
+      assert.equal(
+        await page.evaluate(
+          async (id) => (await window.applycalm.getJob(id)).agent.model,
+          shownId(page),
+        ),
+        openCode.model,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
   void test("a rejected OpenCode choice can be picked again in " + language, LIMIT, async () => {
     const { app, folder, page, bin, trigger, menu, choice } = await connected(
       "retry-" + language,

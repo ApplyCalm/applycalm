@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import type { Page } from "playwright-core";
@@ -93,7 +93,7 @@ for (const language of ["en", "ar"] as const) {
         await send(page, say, "Sample Shop support");
         await shown(page.getByText(say("run.ended.openCodeSearch")));
         assert.deepEqual(await endings(page), ["failed: openCodeSearch"]);
-        const picker = await retrySearch(page, say, language, openCode.model);
+        const picker = await retrySearch(page, say, language, { model: openCode.model, folder });
         await page.goto("applycalm://app/index.html#settings/opencode");
         await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
         assert.equal(
@@ -111,7 +111,12 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
-async function retrySearch(page: Page, say: Say, language: string, model: string) {
+async function retrySearch(
+  page: Page,
+  say: Say,
+  language: string,
+  { model, folder }: { model: string; folder: string },
+) {
   const picker = page.locator("[data-part=agent-picker]");
   assert.equal(await picker.count(), 1);
   await shown(picker.filter({ hasText: model }));
@@ -126,10 +131,18 @@ async function retrySearch(page: Page, say: Say, language: string, model: string
   await own.click();
   await shown(picker.filter({ hasText: say("composer.ownCodex") }));
   assert.equal(await notice.count(), 0);
-  await popup.getByRole("option").filter({ hasText: model }).click();
+  const saved = popup.getByRole("option").filter({ hasText: model });
+  await shown(popup.getByText(say("settings.providers.openCode.failed")));
+  assert.equal(await saved.isDisabled(), true);
+  const bin = join(providerRootOf(folder), "bin");
+  const program = plantOpenCode(bin);
+  writeFileSync(join(bin, "connected"), "");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await saved.click();
   await shown(picker.filter({ hasText: model }));
   await page.keyboard.press("Escape");
   await shown(notice);
+  renameSync(program, join(bin, "removed"));
   await page.getByRole("button", { name: say("run.tryAgain") }).click();
   await shown(page.getByText(say("run.ended.openCodeSearch")).nth(1));
   return picker;

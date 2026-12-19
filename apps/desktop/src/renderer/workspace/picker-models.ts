@@ -309,17 +309,13 @@ function directChoices(source: Source, props: ModelProps, catalogs: DirectCatalo
   const names = new Map((models ?? []).map(({ id, name }) => [id, name]));
   return [...new Set([configured, current, ...names.keys()])].flatMap((value) => {
     if (!value) return [];
-    const missing =
-      catalogs.openCodeStatus === "failed"
-        ? value !== configured && value !== current
-        : models !== undefined && !names.has(value);
     return [
       {
         value,
         label: value,
         fromCodex: true,
         alias: names.get(value),
-        unavailable: !pi && (catalogs.openCodeStatus === "loading" || missing),
+        unavailable: !pi && (catalogs.openCodeStatus !== undefined || !names.has(value)),
       },
     ];
   });
