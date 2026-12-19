@@ -101,11 +101,11 @@ export function useAccountActions(
     (account: string | null) => void saveWith(() => window.applycalm.chooseCodexAccount(account)),
     [saveWith],
   );
-  const onRemove = useRemoveAccount(saveWith);
+  const onRemove = useRemoveAccount(saveWith, checkDefault);
   return { onAddAccount, onRename, onUse, onRemove, onBrowseHome };
 }
 
-function useRemoveAccount(saveWith: SettingsState["saveWith"]) {
+function useRemoveAccount(saveWith: SettingsState["saveWith"], checkDefault: () => void) {
   // A second Remove while the first still runs would ask the main process twice.
   const removing = useRef(new Set<string>());
   return useCallback(
@@ -122,15 +122,17 @@ function useRemoveAccount(saveWith: SettingsState["saveWith"]) {
             return undefined;
           });
           if (inUse) return busy();
+          if (!removed) return;
+          // The default folder can lose an account sharing it, or go with the account's folder.
+          checkDefault();
           // The account's page is gone, so the page shows the person's own Codex.
-          if (removed && location.hash === `#settings/codex/${id}`)
-            location.hash = "settings/codex";
+          if (location.hash === `#settings/codex/${id}`) location.hash = "settings/codex";
         } finally {
           removing.current.delete(id);
         }
       };
       void remove();
     },
-    [saveWith],
+    [saveWith, checkDefault],
   );
 }

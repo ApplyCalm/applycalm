@@ -94,12 +94,14 @@ export function UseRow({ inUseName, inUse, onUse, disabled }: UseRowProps) {
 
 interface RemoveRowProps {
   readonly account: CodexAccount;
+  /** The default Codex folder is inside this account's folder, so Remove deletes it too. */
+  readonly holdsDefault: boolean;
   readonly onRemove: (busy: () => void) => void;
   readonly disabled: boolean;
 }
 
 /** Removes the account, after the person reads what goes with it. */
-export function RemoveRow({ account, onRemove, disabled }: RemoveRowProps) {
+export function RemoveRow({ account, holdsDefault, onRemove, disabled }: RemoveRowProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [inUse, setInUse] = useState(false);
@@ -107,23 +109,11 @@ export function RemoveRow({ account, onRemove, disabled }: RemoveRowProps) {
     <p role="alert" className="text-danger" ref={showWarning}>
       {t("settings.providers.removeBusy")}
     </p>
+  ) : holdsDefault ? (
+    t("settings.providers.removeHelpDefault")
   ) : (
     t("settings.providers.removeHelp")
   );
-  const what =
-    account.home === undefined ? (
-      <>
-        <p>{t("settings.providers.removeMade")}</p>
-        <p className="text-ink-muted">{t("remove.final")}</p>
-      </>
-    ) : (
-      <>
-        <p>{t("settings.providers.removeNamed")}</p>
-        <p className="break-all">
-          <bdi dir="ltr">{account.home}</bdi>
-        </p>
-      </>
-    );
   return (
     <SettingsRow
       title={t("settings.providers.removeRow")}
@@ -153,9 +143,34 @@ export function RemoveRow({ account, onRemove, disabled }: RemoveRowProps) {
           onRemove(() => setInUse(true));
         }}
       >
-        {what}
+        <RemoveWhat account={account} holdsDefault={holdsDefault} />
       </ConfirmDialog>
     </SettingsRow>
+  );
+}
+
+/** What Remove deletes: the folder ApplyCalm made, or nothing of a folder the person named. */
+function RemoveWhat({ account, holdsDefault }: Pick<RemoveRowProps, "account" | "holdsDefault">) {
+  const { t } = useTranslation();
+  if (account.home !== undefined) {
+    return (
+      <>
+        <p>{t("settings.providers.removeNamed")}</p>
+        <p className="break-all">
+          <bdi dir="ltr">{account.home}</bdi>
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <p>
+        {holdsDefault
+          ? t("settings.providers.removeMadeDefault")
+          : t("settings.providers.removeMade")}
+      </p>
+      <p className="text-ink-muted">{t("remove.final")}</p>
+    </>
   );
 }
 

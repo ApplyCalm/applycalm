@@ -24,6 +24,8 @@ export type CodexModelOption = typeof CodexModelOptionSchema.Type;
 export const CodexOverviewSchema = Schema.Struct({
   defaultId: Schema.optionalKey(Schema.String),
   defaultAliases: Schema.optionalKey(Schema.Array(CodexAccountIdSchema)),
+  /** The account ApplyCalm made whose folder holds the default Codex folder, gone with its Remove. */
+  defaultIn: Schema.optionalKey(CodexAccountIdSchema),
   /** A changed folder invalidates the account details shown in Settings (ARCHITECTURE §3.4). */
   state: Schema.Literals(["ready", "signedOut", "missing", "error", "homeChanged"]),
   binaryPath: Schema.NullOr(Schema.String),

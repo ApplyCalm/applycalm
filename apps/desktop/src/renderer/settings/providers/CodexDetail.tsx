@@ -339,7 +339,13 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
       <>
         <HomeRow account={account} />
         {use}
-        <RemoveRow key={account.id} account={account} onRemove={actions.onRemove} disabled={busy} />
+        <RemoveRow
+          key={account.id}
+          account={account}
+          holdsDefault={typeof props.codex !== "string" && props.codex.defaultIn === account.id}
+          onRemove={actions.onRemove}
+          disabled={busy}
+        />
       </>
     );
   }
