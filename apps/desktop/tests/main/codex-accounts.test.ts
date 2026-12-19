@@ -19,6 +19,7 @@ import {
   accountEnv,
   accountUse,
   chooseAccount,
+  defaultAliases,
   defaultHolder,
   deleteAccountFolder,
   envFor,
@@ -320,6 +321,19 @@ void test("the account holding the default folder is the made one whose folder i
   const home = join(data, "codex-accounts", work.id, "home");
   assert.equal(await defaultHolder(data, side.settings, home), work.id);
   assert.equal(await defaultHolder(data, side.settings, join(home, "cli")), work.id);
+});
+
+void test("the accounts sharing the default folder are a named one set to it and a made one whose home it is", async () => {
+  const data = freshData();
+  const work = await added(data, BASE, "Work");
+  const own = join(root, "shared-default");
+  mkdirSync(own, { mode: 0o700 });
+  const side = await added(data, work.settings, "Side", own);
+  assert.deepEqual(await defaultAliases(data, side.settings, own), [side.id]);
+  const home = join(data, "codex-accounts", work.id, "home");
+  assert.deepEqual(await defaultAliases(data, side.settings, home), [work.id]);
+  // Codex keeps its login in the folder it is given, so a folder inside the home shares none.
+  assert.deepEqual(await defaultAliases(data, side.settings, join(home, "cli")), []);
 });
 
 void test("a Remove whose delete fails keeps the account, so Remove can run again", async () => {

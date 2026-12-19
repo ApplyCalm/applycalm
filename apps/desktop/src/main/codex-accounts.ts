@@ -295,6 +295,17 @@ export async function defaultHolder(data: string, settings: Settings, own: strin
   return holder === undefined ? null : holder.id;
 }
 
+/**
+ * The accounts whose home is the default Codex folder `own`, so they share its login: a named one
+ * set to it, or one ApplyCalm made whose home it is.
+ */
+export async function defaultAliases(data: string, settings: Settings, own: string) {
+  const root = await realpath(data);
+  return accountsOf(settings)
+    .filter((item) => (item.home ?? madeHome(root, item.id)) === own)
+    .map((item) => item.id);
+}
+
 /** Deletes an account's folder, with the home ApplyCalm made and the sign-in Codex kept there. */
 export function deleteAccountFolder(data: string, id: string): Promise<void> {
   return inProviderOrder(accountProvider(data, id), async () => {
