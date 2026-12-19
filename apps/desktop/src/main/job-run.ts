@@ -196,7 +196,7 @@ export interface JobRuns {
     link: string | null,
     current?: () => boolean,
   ) => Promise<void>;
-  /** A later turn on another application takes precedence over a send still reading a file. */
+  /** Another job or a fill already using the answer takes precedence over a delayed request. */
   readonly stillCurrent: (application: number) => () => boolean;
   /** Watch for input from Hand back until the fill takes over or the request falls through. */
   readonly handBack: (
@@ -407,6 +407,7 @@ async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> {
   runs.quitting.now = true;
   // A turn that was starting is at work once the queue is idle, and is stopped with the rest.
   await starting.idle();
+  for (const [id, driven] of runs.driven) stopDriving(runs, id, driven);
   try {
     await Promise.all([...runs.working.values()].map((fiber) => runs.ends.stop(fiber)));
   } finally {
@@ -422,19 +423,19 @@ async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> {
  */
 export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   const { options, working } = runs;
-  let latest: { application: number } | undefined;
+  let latest: { application: number; continuing: boolean } | undefined;
   const stillCurrent = (application: number) => {
     const before = latest;
     const taken = runs.taken.get(application);
     return () =>
       runs.taken.get(application) === taken &&
-      (latest === before || latest?.application === application);
+      (latest === before || (latest?.application === application && !latest.continuing));
   };
   // A later turn may already have stopped by the time the old tools finish closing.
   const pending = new Map<number, { application: number }>();
   const queued = async (scope: AnyScope, when: () => boolean) => {
     const { application } = scope;
-    const request = { application };
+    const request = { application, continuing: "sequence" in scope && !!scope.sequence?.waiting };
     const turn = queuedTurn(runs, starting, scope, () => {
       if (!when()) return false;
       latest = request;
@@ -442,7 +443,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
       return true;
     });
     try {
-      return (await turn) && pending.get(application) === request;
+      return (await turn) && !runs.quitting.now && pending.get(application) === request;
     } finally {
       if (pending.get(application) === request) pending.delete(application);
     }
@@ -463,7 +464,10 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     runTurn: (scope) =>
       queued(
         handBack && "fillSite" in scope ? { ...scope, handBack } : scope,
-        () => !working.has(scope.application) && current(),
+        () =>
+          !working.has(scope.application) &&
+          runs.driven.get(scope.application)?.run !== "continuing" &&
+          current(),
       ),
   });
   const retry = (current: () => boolean): NextTurns => ({

@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 123. Finish review and verify on main. Then Next 183. Owner delegated merges and backups on 2026-12-18.
+Next 123. All 232 desktop tests passed. Finish checks and verify on main after merge. Then Next 183. Owner delegated merges and backups on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -124,7 +124,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
-117. PR 287 merged. Three composer suites timed out on exit during concurrent checks for Next 278. All three passed separately. The cause remains unknown.
+117. During concurrent checks, three composer suites on Next 278 and fill-posted on Next 123 timed out on exit. All passed separately. The cause remains unknown.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Hold a provider's address in the confirmation ApplyCalm asks for, on every locked thread. Today the check reads `model_provider` and `openai_base_url` alone: a `[model_providers.<name>]` whose `base_url` changes keeps its name and so its confirmation, and `chatgpt_base_url` and a changed `[model_providers.openai]` are not read at all. Read Codex's source for each first. A lockdown change, and its own task (rule 28; council of `search-turn`).
 120. Read Codex's source for the settings of a person's `config.toml` that the lockdown neither sets nor plants a canary for, and set or plant each one that can carry the person's text or reach another service: `personality`, `project_doc_fallback_filenames` in the Codex home, `features.remote_control`, `experimental_thread_store_endpoint`, `responses_api_metadata`, `features.network_proxy` and `otel.headers_helper`. Have the record scripts read each request's headers, not only its body (rule 28; council of `search-turn`).
@@ -313,5 +313,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-19 Next 123. Keep the same controls across fills. A delayed answer can no longer discard a held form or start a third fill.
 - 2026-12-19 Next 123. Respect Stop and Take control while a run saves and the app checks for another fill.
-- 2026-12-19 Verified PR 312 on main 937df795. All 184 desktop tests, 71 storage and log tests, three packaged checks and four mouse and key checks passed.

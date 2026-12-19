@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { join } from "node:path";
 import { BrowserWindow, type WebContents } from "electron";
+import { dropForms, holdForm } from "@applycalm/browser-engine/held";
 import { startFromWords } from "@applycalm/core/messages";
 import { listApplications } from "@applycalm/core/applications";
+import { moveApplication } from "@applycalm/core/tracking";
 import { answerQuestion } from "@applycalm/core/questions";
 import { dueByAnswers } from "@applycalm/core/fit";
 import { endedEarly, runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobRuns } from "../../src/main/job-run.ts";
+import { heldLines } from "../../src/main/held-lines.ts";
 import { requestOrder } from "../../src/main/job-request-order.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
@@ -35,19 +38,26 @@ function askingHarness(fail: boolean) {
   return { asked, finish, tasks, harness };
 }
 
+type Pause = "now" | "cleanup" | "answers";
+
 function pauseWorkspace() {
   const held = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  let delay: "now" | "cleanup" | undefined;
+  let delay: Pause | undefined;
   return {
     release,
-    pause: (when: "now" | "cleanup") => {
+    pause: (when: Pause) => {
       delay = when;
       return held.promise;
     },
     pending: () => delay !== undefined,
     wait: (working: boolean) => {
-      if (delay !== "now" && !(delay === "cleanup" && !working)) return undefined;
+      if (!delay || (delay !== "now" && working)) return undefined;
+      if (delay === "answers") {
+        // The first read after release clears helper rows. The next checks for questions.
+        delay = "cleanup";
+        return undefined;
+      }
       delay = undefined;
       held.resolve();
       return release.promise;
@@ -63,6 +73,7 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
   const idle = Promise.withResolvers<void>();
   const finishing: number[] = [];
   const refreshed: number[] = [];
+  const buttons = new Set<number>();
   const handBack = { started: false };
   const failure = new Error("Cannot refresh after the fill ends");
   const failures: unknown[] = [];
@@ -80,6 +91,8 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
       return workspace(effect);
     },
     changed: (id) => {
+      const activity = jobs.browserActivity();
+      if (typeof activity === "object") buttons.add(activity.turnId);
       if (!jobs.working(id) && jobs.browserActivity() !== "idle" && agent.tasks.length === 2)
         finishing.push(id);
       if (jobs.activity(id).working) return;
@@ -91,7 +104,7 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
     cleanupFailed: (error) => failures.push(error),
     takeFailed: (error) => assert.fail(String(error)),
   });
-  const checks = { idle, failures, failure, finishing, handBack, refreshed };
+  const checks = { idle, failures, failure, finishing, handBack, refreshed, buttons };
   return { jobs, application, workspace, ...agent, ...checks, ...pause };
 }
 
@@ -178,7 +191,6 @@ async function inputDuringSave(page: WebContents, folder: string, input: string)
     if (input === "lateStop")
       await assert.rejects(requestOrder(jobs, new Map()).stop(active), turn.failure);
     if (input === "button") await jobs.takeControl(active);
-    if (input === "bar") await jobs.takeControl();
     if (input === "mouse") {
       const clicked = once(page, "before-mouse-event");
       page.sendInputEvent({ type: "mouseDown", x: 5, y: 5, button: "left", clickCount: 1 });
@@ -278,32 +290,112 @@ async function failedFill(page: WebContents, folder: string) {
   }
 }
 
+async function holdDuringCleanup(page: WebContents, turn: Awaited<ReturnType<typeof askingTurn>>) {
+  const shown = Promise.withResolvers<void>();
+  const ended = Promise.withResolvers<void>();
+  const { jobs, application, workspace } = turn;
+  const lines = heldLines({
+    workspace,
+    lineFor: jobs.heldFor,
+    toPerson: jobs.givePersonTab,
+    changed: () => (lines.open(application).length ? shown : ended).resolve(),
+  });
+  assert.ok(lines.watch.takes(page.id));
+  const answers: boolean[] = [];
+  holdForm(
+    page,
+    {
+      id: -2,
+      url: LINK,
+      method: "POST",
+      resourceType: "mainFrame",
+      referrer: "",
+      timestamp: Date.now(),
+      uploadData: [],
+    },
+    ({ cancel }) => answers.push(cancel),
+    lines.watch,
+  );
+  await shown.promise;
+  return async () => {
+    const open = lines.open(application);
+    dropForms(new Set([page.id]));
+    await ended.promise;
+    assert.equal(open.length, 1, "the held form must stay open for the person");
+    assert.deepEqual(answers, [true]);
+  };
+}
+
+async function whileEnding(page: WebContents, folder: string, input: string) {
+  const turn = await askingTurn(page, folder, false);
+  const { jobs, application, workspace } = turn;
+  const filling = jobs.goOn(application, LINK);
+  try {
+    await Promise.race([turn.asked.promise, filling]);
+    const current = jobs.stillCurrent(application);
+    const answer = () =>
+      workspace(answerQuestion(application, { number: 1, text: "I grow apples.", save: false }));
+    if (input !== "answer") await answer();
+    const saving = ["archive", "close", "quitSaving"].includes(input);
+    const held = turn.pause(saving ? "now" : input === "answer" ? "cleanup" : "answers");
+    turn.finish.resolve();
+    await Promise.race([held, filling]);
+    if (input === "archive")
+      await jobs.leaveWork(
+        application,
+        () => workspace(moveApplication(application, "archived")),
+        () => true,
+      );
+    if (input === "close") await jobs.settle(application);
+    if (input === "quit") await jobs.quit();
+    if (input === "quitSaving") {
+      const quitting = jobs.quit();
+      await turn.pause("answers");
+      turn.release.resolve();
+      await quitting;
+    }
+    if (input === "bar") await jobs.takeControl();
+    const check = input === "held" ? await holdDuringCleanup(page, turn) : undefined;
+    if (input === "answer") await answer();
+    const person = jobs.personDrives();
+    turn.release.resolve();
+    await filling;
+    // A delayed answer request can arrive after the automatic fill has already finished.
+    if (input === "answer" || check) await jobs.goOnUnlessAtWork(application, LINK, current);
+    await check?.();
+    if (input === "quitSaving") assert.ok(turn.pending(), "Quit must skip the next answer read");
+    assert.equal(jobs.anyWorking(), false);
+    return { person, launches: turn.tasks.length, buttons: turn.buttons.size };
+  } finally {
+    turn.release.resolve();
+    turn.finish.resolve();
+    await jobs.quit();
+    await filling;
+  }
+}
+
 export async function stopWhileEnding(page: WebContents, folder: string) {
   await takeAfterAnswer(page, join(folder, "answer-refresh"), true);
   await takeAfterAnswer(page, join(folder, "answer"), false);
   await failedFill(page, join(folder, "failed"));
-  const launches: Record<string, number> = {
-    search: await stopSearch(page, join(folder, "search")),
-  };
-  for (const input of ["stop", "button", "bar", "key", "mouse", "lateStop", "switch", "stale"]) {
+  assert.equal(await stopSearch(page, join(folder, "search")), 1);
+  const extra = ["archive", "close", "held", "quit", "quitSaving", "answer", "bar"];
+  for (const input of ["stop", "button", "key", "mouse", "lateStop", "switch", "stale", ...extra]) {
     // Each job manager keeps its page reader until its window closes.
     const window = new BrowserWindow({ show: false, webPreferences: { partition: input } });
     try {
       await window.webContents.loadURL("about:blank");
-      launches[input] = await inputDuringSave(window.webContents, join(folder, input), input);
+      const path = join(folder, input);
+      if (extra.includes(input)) {
+        const result = await whileEnding(window.webContents, path, input);
+        const answer = input === "answer";
+        assert.deepEqual(result, { person: !answer, launches: answer ? 2 : 1, buttons: 1 }, input);
+      } else {
+        const launches = await inputDuringSave(window.webContents, path, input);
+        assert.equal(launches, input === "switch" || input === "stale" ? 2 : 1, input);
+      }
     } finally {
       window.destroy();
     }
   }
-  assert.deepEqual(launches, {
-    search: 1,
-    stop: 1,
-    button: 1,
-    bar: 1,
-    key: 1,
-    mouse: 1,
-    lateStop: 1,
-    switch: 2,
-    stale: 2,
-  });
 }

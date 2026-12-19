@@ -35,7 +35,7 @@ const TOOL_TIMEOUT_SEC = 120;
 
 /** Hand back can give the agent the tab before the workspace has a run for it. */
 export interface Driven {
-  run: "waiting" | "starting" | "saving" | number;
+  run: "waiting" | "starting" | "saving" | "continuing" | number;
   readonly turnId: number;
   readonly owner: TabOwner;
   stopped?: "byPerson" | "tookControl";
@@ -88,10 +88,7 @@ export function browserActivityOf(runs: Activity): BrowserActivity {
   }
   // Hand back can arrive while a different job still has to finish stopping.
   for (const [application, driven] of runs.driven) {
-    if (
-      !driven.owner.isPersons() &&
-      (driven.run === "saving" || runs.working.get(application)?.pollUnsafe() === undefined)
-    )
+    if (!driven.owner.isPersons())
       return { application: String(application), turnId: driven.turnId };
   }
   return runs.working.size === 0 && runs.driven.size === 0 ? "idle" : "person";
@@ -139,6 +136,8 @@ export async function startAfterHandover<T>(
   const { workspace, agentOf, changed } = runs.options;
   let watching = "handBack" in scope ? scope.handBack : undefined;
   const handover = async () => {
+    // One uninterrupted fill keeps the same buttons, including clicks already on their way.
+    if ("sequence" in scope && scope.sequence?.waiting) watching = scope.sequence.waiting.driven;
     const stopping = stopPrevious(runs, application, watching);
     if ("sequence" in scope && scope.sequence) delete scope.sequence.waiting;
     // An answer or retry can start a fill while another application is still stopping.
@@ -311,7 +310,9 @@ export function heldFor(
 export function givePersonTab(runs: Runs, application?: number): void {
   for (const [id, driven] of runs.driven) {
     if (application !== undefined && application !== id) continue;
-    if (typeof driven.run !== "number") continue;
+    if (typeof driven.run !== "number" && driven.run !== "continuing") continue;
+    // A delayed answer must not start a new fill and drop the form we just held.
+    if (driven.run === "continuing") runs.taken.set(id, driven.turnId);
     driven.owner.toPerson();
     runs.options.changed(id);
   }
@@ -325,7 +326,7 @@ export function personDrives(runs: Activity): boolean {
 
 export function cancelWaiting(runs: Runs, application: number, notify = runs.options.changed) {
   const driven = runs.driven.get(application);
-  if (driven?.run !== "waiting") return;
+  if (!driven || driven.run === "starting" || typeof driven.run === "number") return;
   stopDriving(runs, application, driven);
   notify(application);
 }
