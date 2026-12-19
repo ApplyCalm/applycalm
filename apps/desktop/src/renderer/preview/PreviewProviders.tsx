@@ -84,12 +84,13 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
   custom: { read: PROVIDERS, codex: CODEX, custom: true },
 };
 
-const NO_ACCOUNTS: AccountsView = { list: [], inUse: null, views: {} };
+const NO_ACCOUNTS: AccountsView = { list: [], inUse: null, views: {}, holder: null };
 
 /** Work is signed in and runs Maya's applications. The account in her own folder is signed out. */
 const MAYAS_ACCOUNTS: AccountsView = {
   list: ACCOUNTS,
   inUse: ACCOUNTS[0]?.id ?? null,
+  holder: null,
   views: Object.fromEntries(
     ACCOUNTS.map((account, index) => [account.id, index === 0 ? CODEX : CODEX_SIGNED_OUT]),
   ),

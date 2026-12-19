@@ -222,12 +222,12 @@
       "useForApplications": "Use for applications",
       "removeRow": "Remove",
       "removeHelp": "Removes this account from ApplyCalm. Your default Codex sign-in won’t change.",
-      "removeHelpDefault": "Removes this account from ApplyCalm. Your default Codex sign-in is kept in this account’s folder, so it goes too.",
+      "removeHelpDefault": "Removes this account from ApplyCalm. Your default Codex folder is inside this account’s folder, so its sign-in, settings and history go too.",
       "removeBusy": "Codex was using this folder. Stop the task or wait for it to finish, then try Remove again.",
       "removeAccount": "Remove account",
       "removeTitle": "Remove {{name}}?",
       "removeMade": "ApplyCalm deletes this account's folder and the sign-in kept in it.",
-      "removeMadeDefault": "ApplyCalm deletes this account’s folder and the sign-ins kept in it, including your default Codex sign-in.",
+      "removeMadeDefault": "ApplyCalm deletes this account’s folder and everything in it, including your default Codex folder with its sign-in, settings and history.",
       "removeNamed": "ApplyCalm leaves the folder you picked, and the sign-in in it, as they are:"
     },
     "sites": {

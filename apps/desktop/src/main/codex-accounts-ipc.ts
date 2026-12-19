@@ -19,6 +19,7 @@ import {
   roomForAccount,
   withAccount,
 } from "./codex-accounts.ts";
+import { defaultHolderOf } from "./codex-sessions.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
@@ -29,10 +30,14 @@ import type { SettingsKeeper } from "./settings-store.ts";
  */
 export function serveCodexAccounts(
   window: BrowserWindow,
-  data: string,
+  place: { readonly data: string; readonly codexEnv: Readonly<Record<string, string>> },
   keeper: SettingsKeeper,
   signIns: CodexSignIns,
 ): void {
+  const { data } = place;
+  handle(window, CHANNELS.getCodexDefaultHolder, Schema.Undefined, () =>
+    defaultHolderOf({ ...place, settings: () => keeper.current() }),
+  );
   handle(window, CHANNELS.addCodexAccount, CodexAccountAddSchema, async (request) => {
     roomForAccount(keeper.current());
     const made = await makeAccount(data, request);

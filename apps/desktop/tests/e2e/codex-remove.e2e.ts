@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -182,16 +182,18 @@ for (const language of ["en", "ar"] as const) {
       try {
         await setPageSize(page, { width: 1280, height: 800 });
         await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
-        const row = page.locator("[data-part=account-remove]");
-        await shown(row.getByText(say("settings.providers.removeHelpDefault")), {
+        // Checks run in turn, the default's first, and Remove waits for a check in its folder.
+        const status = page.locator("[data-part=provider-detail] [data-part=status]");
+        await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")), {
           timeout: STEP_MS,
         });
+        const row = page.locator("[data-part=account-remove]");
+        await shown(row.getByText(say("settings.providers.removeHelpDefault")));
         await row.getByRole("button").click();
         const dialog = page.getByRole("alertdialog");
         await shown(dialog.getByText(say("settings.providers.removeMadeDefault")));
         await dialog.getByRole("button", { name: say("remove.confirm"), exact: true }).click();
         // The default sign-in went with the folder, so Settings says so without Check again.
-        const status = page.locator("[data-part=provider-detail] [data-part=status]");
         await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")), {
           timeout: STEP_MS,
         });
@@ -202,6 +204,50 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test(
+  "Remove warns about the default sign-in when the account's own check cannot run",
+  LIMIT,
+  async () => {
+    const data = freshFolder("remove-default-unchecked");
+    const home = join(data, "codex-accounts", id, "home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    writeFileSync(join(home, "test-login"), "chatgpt");
+    // Others can write to the folder, so the account's check refuses it, yet Remove deletes it.
+    chmodSync(home, 0o775);
+    const app = await startApp(
+      data,
+      {
+        language: "en",
+        appearance: "light",
+        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexAccounts: [{ id, name: "Work" }],
+      },
+      { CODEX_HOME: home },
+    );
+    const { page } = app;
+    const say = messagesOf("en");
+    try {
+      await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+      // The account's own check refuses the folder, after the default's check has ended.
+      const detail = page.locator("[data-part=provider-detail]");
+      await shown(detail.getByText(say("settings.providers.state.codexHomeChanged")), {
+        timeout: STEP_MS,
+      });
+      const row = page.locator("[data-part=account-remove]");
+      await shown(row.getByText(say("settings.providers.removeHelpDefault")));
+      await row.getByRole("button").click();
+      const dialog = page.getByRole("alertdialog");
+      await shown(dialog.getByText(say("settings.providers.removeMadeDefault")));
+      await dialog.getByRole("button", { name: say("remove.confirm"), exact: true }).click();
+      // The account's page is gone once its folder is, and the page shows the person's own Codex.
+      await shown(row, { state: "hidden", timeout: STEP_MS });
+      assert.equal(existsSync(home), false);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("Remove stops the managed account's own background check", LIMIT, async () => {
   const { app, home } = await setup("en");

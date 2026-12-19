@@ -35,6 +35,7 @@ import {
 import { parseProviderInstallResult, parseProvidersOverview } from "../shared/providers.ts";
 import {
   parseCodexBinaryChoice,
+  parseCodexDefaultHolder,
   parseCodexOverview,
   parseCodexSignInLinkResult,
   parseCodexSignInPage,
@@ -156,6 +157,8 @@ const bridge: ApplyCalmBridge = {
   getCodexStatus: async () => parseCodexStatus(await ipcRenderer.invoke(CHANNELS.getCodexStatus)),
   getCodexOverview: async (account) =>
     parseCodexOverview(await ipcRenderer.invoke(CHANNELS.getCodexOverview, account)),
+  getCodexDefaultHolder: async () =>
+    parseCodexDefaultHolder(await ipcRenderer.invoke(CHANNELS.getCodexDefaultHolder)),
   chooseCodexBinary: async () =>
     parseCodexBinaryChoice(await ipcRenderer.invoke(CHANNELS.chooseCodexBinary)),
   getPiModels: async (mode) => parsePiModels(await ipcRenderer.invoke(CHANNELS.getPiModels, mode)),

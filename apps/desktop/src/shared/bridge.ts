@@ -76,6 +76,7 @@ export const CHANNELS = {
   changeSettings: "settings:change",
   getCodexStatus: "settings:codex-status",
   getCodexOverview: "settings:codex-overview",
+  getCodexDefaultHolder: "settings:codex-default-holder",
   chooseCodexBinary: "settings:choose-codex-binary",
   getPiModels: "settings:pi-models",
   getOpenCodeModels: "settings:opencode-models",
@@ -328,6 +329,8 @@ export interface ApplyCalmBridge {
   readonly getCodexStatus: () => Promise<CodexStatus>;
   /** A live check of Codex in `account`'s home, or the person's own when null: sign-in and models. */
   readonly getCodexOverview: (account: CodexAccountRef) => Promise<CodexOverview>;
+  /** The account ApplyCalm made whose folder holds the default Codex folder, or null. */
+  readonly getCodexDefaultHolder: () => Promise<string | null>;
   /** Opens a file picker to select a custom Codex executable path. */
   readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
   /** A refresh retires the last model list even when Pi has been removed. */

@@ -19,7 +19,7 @@ import {
   accountEnv,
   accountUse,
   chooseAccount,
-  defaultLinks,
+  defaultHolder,
   deleteAccountFolder,
   envFor,
   homeHolds,
@@ -309,16 +309,17 @@ void test("removing an account with a named home leaves that home as it was", as
   assert.equal(existsSync(join(named, "auth.json")), true);
 });
 
-void test("the default folder's links name the accounts sharing it and the made account holding it", async () => {
+void test("the account holding the default folder is the made one whose folder it is in", async () => {
   const data = freshData();
   const work = await added(data, BASE, "Work");
   const own = join(root, "own-default");
   mkdirSync(own, { mode: 0o700 });
+  // A named account shares the folder, and Remove leaves a named folder where it is.
   const side = await added(data, work.settings, "Side", own);
-  assert.deepEqual(await defaultLinks(data, side.settings, own), { defaultAliases: [side.id] });
-  // A default folder kept in an account ApplyCalm made goes with that account's Remove.
-  const inside = join(data, "codex-accounts", work.id, "home", "cli");
-  assert.deepEqual(await defaultLinks(data, side.settings, inside), { defaultIn: work.id });
+  assert.equal(await defaultHolder(data, side.settings, own), null);
+  const home = join(data, "codex-accounts", work.id, "home");
+  assert.equal(await defaultHolder(data, side.settings, home), work.id);
+  assert.equal(await defaultHolder(data, side.settings, join(home, "cli")), work.id);
 });
 
 void test("a Remove whose delete fails keeps the account, so Remove can run again", async () => {

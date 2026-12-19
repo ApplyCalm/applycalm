@@ -3,7 +3,8 @@ import { access, constants, lstat, mkdir, realpath, stat } from "node:fs/promise
 import { homedir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, win32 } from "node:path";
 import { Effect } from "effect";
-import { CodexHomeChanged, within } from "./codex-accounts.ts";
+import type { Settings } from "../shared/settings.ts";
+import { CodexHomeChanged, defaultHolder, within } from "./codex-accounts.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
 
 export class UnusableHome extends Error {}
@@ -78,6 +79,20 @@ export async function folderOf(
     if (error instanceof UnusableHome) return undefined;
     throw error;
   }
+}
+
+/**
+ * The account ApplyCalm made whose folder holds the default Codex folder, or null. Paths alone
+ * answer it, so Remove can say what goes while a Codex check still runs.
+ */
+export async function defaultHolderOf(place: {
+  readonly data: string;
+  readonly settings: () => Settings;
+  readonly codexEnv: Readonly<Record<string, string>>;
+}): Promise<string | null> {
+  // A broken default folder holds no sign-in for Remove to take with it.
+  const own = (await folderOf(place.codexEnv))?.home;
+  return own === undefined ? null : defaultHolder(place.data, place.settings(), own);
 }
 
 export async function codexHome(env: Readonly<Record<string, string>>): Promise<string> {

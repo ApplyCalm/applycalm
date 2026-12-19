@@ -300,8 +300,8 @@ The stack holds 235 to 246.
 299. Done on main 937df795 (PR 312).
 300. Check leftover runs, helper cleanup, lost errors on Hand back or close, answers before handoff or during a job switch and status after takeover without questions.
 301. Check input during agent actions and while answering after a question, ready card or held form (owner.ts, rule 28).
-302. Done on main dc875f3c (PR 320).
-303. Done on main 293b9a75 (PR 321).
+302. Done.
+303. Done.
 304. Check OpenCode cleanup on Quit, managed installs and Settings defaults.
 305. Done on main 8601dd82 (PR 325).
 306. Done on main 1fe76064 (PR 323).
@@ -313,7 +313,7 @@ The stack holds 235 to 246.
 312. Done.
 313. Done.
 314. Done.
-315. Check sign-out waits, Cancel during verification, sign-in during Remove, Add cleanup on Quit and failed checks. Run the Windows cases on Windows.
+315. Check sign-out waits, Cancel in verification, sign-in in Remove, Add cleanup on Quit, failed checks and a made default home's shared-login warning. Run the Windows cases on Windows.
 316. Handle provider saves that fail or meet Remove, and named-account folder changes. Keep held forms.
 317. Name an unusable default Codex folder when a job or import ends.
 
@@ -329,4 +329,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Warn that Remove deletes the default sign-in.
+- 2026-12-20 Find the default's holder from paths alone.

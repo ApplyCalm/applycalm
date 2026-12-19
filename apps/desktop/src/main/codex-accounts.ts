@@ -284,20 +284,15 @@ export function chooseAccount(settings: Settings, id: string | null): Settings {
 }
 
 /**
- * How the default Codex folder `own` ties to the accounts: the named accounts that share it, and
- * the account ApplyCalm made whose folder holds it, which Remove deletes with the default sign-in.
+ * The account ApplyCalm made whose folder holds the default Codex folder `own`, so its Remove
+ * deletes the default folder too, or null. Remove leaves a named account's folder where it is.
  */
-export async function defaultLinks(data: string, settings: Settings, own: string) {
-  const accounts = accountsOf(settings);
-  const defaultAliases = accounts.filter((item) => item.home === own).map((item) => item.id);
+export async function defaultHolder(data: string, settings: Settings, own: string) {
   const root = await realpath(data);
-  const holder = accounts.find(
+  const holder = accountsOf(settings).find(
     (item) => item.home === undefined && within(accountFolder(root, item.id), own),
   );
-  return {
-    ...(defaultAliases.length > 0 ? { defaultAliases } : {}),
-    ...(holder === undefined ? {} : { defaultIn: holder.id }),
-  };
+  return holder === undefined ? null : holder.id;
 }
 
 /** Deletes an account's folder, with the home ApplyCalm made and the sign-in Codex kept there. */

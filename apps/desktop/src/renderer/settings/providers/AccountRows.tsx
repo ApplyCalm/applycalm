@@ -95,8 +95,8 @@ export function UseRow({ inUseName, inUse, onUse, disabled }: UseRowProps) {
 interface RemoveRowProps {
   readonly account: CodexAccount;
   /** The default Codex folder is inside this account's folder, so Remove deletes it too. */
-  readonly holdsDefault: boolean;
-  readonly onRemove: (busy: () => void) => void;
+  readonly holdsDefault: boolean | undefined;
+  readonly onRemove: (busy: () => void, held: boolean) => void;
   readonly disabled: boolean;
 }
 
@@ -109,7 +109,7 @@ export function RemoveRow({ account, holdsDefault, onRemove, disabled }: RemoveR
     <p role="alert" className="text-danger" ref={showWarning}>
       {t("settings.providers.removeBusy")}
     </p>
-  ) : holdsDefault ? (
+  ) : holdsDefault === undefined ? undefined : holdsDefault ? (
     t("settings.providers.removeHelpDefault")
   ) : (
     t("settings.providers.removeHelp")
@@ -123,7 +123,7 @@ export function RemoveRow({ account, holdsDefault, onRemove, disabled }: RemoveR
           kind="remove"
           size="small"
           icon={Trash2}
-          disabled={disabled}
+          disabled={disabled || holdsDefault === undefined}
           onClick={() => setOpen(true)}
         >
           {t("settings.providers.removeAccount")}
@@ -140,17 +140,17 @@ export function RemoveRow({ account, holdsDefault, onRemove, disabled }: RemoveR
         onConfirm={() => {
           setOpen(false);
           setInUse(false);
-          onRemove(() => setInUse(true));
+          onRemove(() => setInUse(true), holdsDefault === true);
         }}
       >
-        <RemoveWhat account={account} holdsDefault={holdsDefault} />
+        <RemoveWhat account={account} holdsDefault={holdsDefault === true} />
       </ConfirmDialog>
     </SettingsRow>
   );
 }
 
 /** What Remove deletes: the folder ApplyCalm made, or nothing of a folder the person named. */
-function RemoveWhat({ account, holdsDefault }: Pick<RemoveRowProps, "account" | "holdsDefault">) {
+function RemoveWhat({ account, holdsDefault }: { account: CodexAccount; holdsDefault: boolean }) {
   const { t } = useTranslation();
   if (account.home !== undefined) {
     return (

@@ -88,7 +88,8 @@ export interface CodexActions {
   readonly onRename: (name: string) => void;
   /** Makes runs use this page's Codex. */
   readonly onUse: () => void;
-  readonly onRemove: (busy: () => void) => void;
+  /** `held` says the default Codex folder went with the account's, as the row said it would. */
+  readonly onRemove: (busy: () => void, held: boolean) => void;
 }
 
 /** Which Codex this page shows, beside the accounts the person added. */
@@ -96,6 +97,8 @@ export interface AccountPlace {
   /** This page's account, or undefined for the Codex in the person's own home. */
   readonly account: CodexAccount | undefined;
   readonly sharing: readonly Pick<CodexAccount, "id" | "name">[];
+  /** Whether the default Codex folder is in this account's folder, or undefined until known. */
+  readonly holdsDefault: boolean | undefined;
   /** Whether the person added any account, which brings the choice of the one runs use. */
   readonly anyAccount: boolean;
   /** Whether runs use this page's Codex, and the name of the one they use. */
@@ -342,7 +345,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
         <RemoveRow
           key={account.id}
           account={account}
-          holdsDefault={typeof props.codex !== "string" && props.codex.defaultIn === account.id}
+          holdsDefault={props.place.holdsDefault}
           onRemove={actions.onRemove}
           disabled={busy}
         />
