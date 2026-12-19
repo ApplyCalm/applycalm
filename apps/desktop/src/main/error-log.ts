@@ -93,14 +93,14 @@ export function errorLog(file: string): ErrorLog {
   const log: ErrorLog = {
     file,
     write: (error, kind, at) => {
-      // Take control, Quit and the turn itself can await the same shutdown.
+      // Take control, a posting check, Quit and the turn itself can await the same shutdown.
       if (kind === "takeControl" && !isStopFailure(error) && error instanceof AggregateError) {
         const [lookup, stop] = error.errors;
         if (error.errors.length === 2 && isStopFailure(stop) && reported.has(stop))
           return log.write(lookup, kind, at);
       }
-      const shared =
-        kind === "unhandledRejection" || (kind === "takeControl" && isStopFailure(error));
+      const fromJob = kind === "unhandledRejection" || kind === "jobAction";
+      const shared = fromJob || (kind === "takeControl" && isStopFailure(error));
       if (shared && typeof error === "object" && error !== null) {
         const original = reported.get(error);
         if (original !== undefined) {
@@ -128,7 +128,7 @@ export function errorLog(file: string): ErrorLog {
         file,
         written,
       };
-      if (kind === "unhandledRejection" && isStopFailure(error)) reported.set(error, seen);
+      if (fromJob && isStopFailure(error)) reported.set(error, seen);
       if (kind === "takeControl") {
         const failures: readonly unknown[] =
           error instanceof AggregateError ? [error, ...error.errors] : [error];

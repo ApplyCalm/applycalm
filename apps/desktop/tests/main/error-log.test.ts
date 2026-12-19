@@ -42,6 +42,21 @@ void test("a posting sweep and the stopped turn report each nested failure once"
   assert.equal(log.seen()?.count, 3);
 });
 
+void test("a posting opened from the workspace and its turn report a shared stop once", async () => {
+  const ends = turnEnds();
+  const fiber = Effect.runFork(Effect.never);
+  ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
+  const [stop] = await Promise.allSettled([ends.stop(fiber)]);
+  assert.equal(stop.status, "rejected");
+  for (const first of ["jobAction", "unhandledRejection"] as const) {
+    const log = errorLog(freshFile());
+    log.write(stop.reason, first, AT);
+    log.write(stop.reason, first === "jobAction" ? "unhandledRejection" : "jobAction", LATER);
+    assert.equal(log.seen()?.count, 1);
+    assert.equal(readFileSync(log.file, "utf8").match(/Failed to close tools/g)?.length, 1);
+  }
+});
+
 void test("a late Take control report cannot reopen a dismissed shutdown failure", async () => {
   const ends = turnEnds();
   const fiber = Effect.runFork(Effect.never);
