@@ -245,7 +245,13 @@ async function runSetup(
       },
     }),
     runs,
-    providers: { codexEnv: env, piKeys: keys, searchRoots: roots, sessions },
+    providers: {
+      codexEnv: env,
+      piKeys: keys,
+      piLevels: new Map<string, readonly string[]>(),
+      searchRoots: roots,
+      sessions,
+    },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
     settings: currentSettings,
     recipientRevision,
@@ -298,7 +304,12 @@ function serveJobRuns(
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
   const { agentOf, settings, tab, currentTab, held } = setup;
   const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
-  serveJobs(window, { ...served, held, actionFailed: caught.actionFailed });
+  serveJobs(window, {
+    ...served,
+    piLevels: setup.providers.piLevels,
+    held,
+    actionFailed: caught.actionFailed,
+  });
   // Electron returns a rejected call to the page without raising the app's error notice.
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     runs.takeControl(fill).catch(caught.takeFailed),

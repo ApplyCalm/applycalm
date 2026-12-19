@@ -7,6 +7,7 @@ import {
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 
 export interface EffortRow {
+  readonly piDefault?: true;
   readonly efforts: readonly string[];
   /** The effort a run uses, or null when nothing names one and Codex uses its own. */
   readonly selected: string | null;

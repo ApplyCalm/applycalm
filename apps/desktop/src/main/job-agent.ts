@@ -4,7 +4,32 @@ import type { JobServices } from "./job-ipc.ts";
 
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
 
-class CodexDeselected extends Error {}
+class StalePick extends Error {}
+
+function piSelection(services: JobServices, pick: AgentPick, stored: AgentChoice | undefined) {
+  const { model, effort } = pick;
+  const current = services.agentOf(stored);
+  const settings = services.settings();
+  if (!model || pick.openCode || pick.account !== undefined || pick.serviceTier !== undefined)
+    throw new Error("Invalid Pi choice.");
+  const levels = services.piLevels.get(model);
+  if (effort !== undefined) {
+    // An effort click from the old column must never switch models or providers.
+    if (current.piModel !== model) throw new StalePick();
+    if (effort !== null && !levels?.includes(effort)) throw new Error("Unknown Pi effort.");
+    return { ...OWN_CODEX, piModel: model, effort };
+  }
+  if (model === settings.piModel) {
+    const saved = settings.piEffort;
+    return {
+      ...OWN_CODEX,
+      piModel: model,
+      effort: saved && levels?.includes(saved) ? saved : null,
+    };
+  }
+  if (!levels || (!settings.piModel && !current.piModel)) throw new Error("Unknown Pi model.");
+  return { ...OWN_CODEX, piModel: model };
+}
 
 /**
  * Keeps the part of an application's agent the person picked, on top of the agent its page shows,
@@ -13,12 +38,15 @@ class CodexDeselected extends Error {}
  */
 export async function pickAgent(services: JobServices, { application, ...change }: AgentPick) {
   if (change.pi) {
-    const piModel = services.settings().piModel;
-    if (!piModel || piModel !== change.model || change.openCode)
-      throw new Error("Choose the Pi model in Settings first.");
-    await services.workspace(
-      changeAgent(Number(application), { ...OWN_CODEX, piModel }, () => OWN_CODEX),
-    );
+    try {
+      await services.workspace(
+        changeAgent(Number(application), {}, (stored) =>
+          piSelection(services, { application, ...change }, stored),
+        ),
+      );
+    } catch (error) {
+      if (!(error instanceof StalePick)) throw error;
+    }
     services.changed(Number(application));
     return;
   }
@@ -39,7 +67,7 @@ export async function pickAgent(services: JobServices, { application, ...change 
   const shown = (stored: AgentChoice | undefined): AgentChoice => {
     const agent = services.agentOf(stored);
     if (agent.piModel || agent.openCode) {
-      if (account === undefined) throw new CodexDeselected();
+      if (account === undefined) throw new StalePick();
       return OWN_CODEX;
     }
     const { account: selected, model, effort, serviceTier } = agent;
@@ -49,7 +77,7 @@ export async function pickAgent(services: JobServices, { application, ...change 
     await services.workspace(changeAgent(Number(application), change, shown));
   } catch (error) {
     // The picker can still show Codex controls while a provider change reaches the page.
-    if (!(error instanceof CodexDeselected)) throw error;
+    if (!(error instanceof StalePick)) throw error;
   }
   services.changed(Number(application));
 }

@@ -204,3 +204,12 @@ void test("a failed OpenCode deletion explains why the next turn stopped", async
     note: { kind: "ended", reason: "openCodeCleanup" },
   });
 });
+
+void test("Pi explains a refused level in the job instead of sending the person to Settings", async () => {
+  const { PiFailure } = await import("@applycalm/harness-bridge/pi/harness");
+  const exit = await ended(Effect.fail(new PiFailure({ step: "effort" })));
+  assert.deepEqual(turnEnd(exit), {
+    state: "failed",
+    note: { kind: "ended", reason: "piEffort" },
+  });
+});

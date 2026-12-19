@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Agent } from "../../../src/shared/job.ts";
-import { changeFor, type Item, preferred } from "../../../src/renderer/workspace/picker-models.ts";
+import {
+  combinedStatus,
+  changeFor,
+  type Item,
+  preferred,
+} from "../../../src/renderer/workspace/picker-models.ts";
+
+void test("numbered shortcuts wait for both providers even after one catalog fails", () => {
+  assert.equal(combinedStatus("failed", "loading"), "loading");
+  assert.equal(combinedStatus("loading", "failed"), "loading");
+  assert.equal(combinedStatus(undefined, "failed"), "failed");
+});
 
 const agent: Agent = { account: null, model: "sol", effort: null, serviceTier: null };
 const model: Item = {

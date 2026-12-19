@@ -62,7 +62,7 @@ export function runAgent(
       home: undefined,
       providerFile: accountUse(data, settings, null).providerFile,
       model: piModel ?? openCode?.model ?? null,
-      effort: null,
+      effort: piModel ? (picked === undefined ? (settings.piEffort ?? null) : picked.effort) : null,
       serviceTier: null,
     } satisfies RunAgent;
   }
@@ -103,7 +103,8 @@ export const agentUsed = (agent: RunAgent) => ({
 
 /** What the harness takes from the agent: its home, undefined for the person's own, and traits. */
 export function setupOf(agent: RunAgent): PickedCodex {
-  if (agent.piModel) return { piModel: agent.piModel };
+  if (agent.piModel)
+    return { piModel: agent.piModel, ...(agent.effort === null ? {} : { effort: agent.effort }) };
   if (agent.openCode) return { openCode: agent.openCode };
   return {
     home: agent.home,

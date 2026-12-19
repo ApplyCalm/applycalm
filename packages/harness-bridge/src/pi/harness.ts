@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import type { Harness } from "../harness.ts";
 import { PiFailure, piModels, runPi } from "./client.ts";
 import { piCommand, type PiSetup } from "./lockdown.ts";
+import { piThinkingLevels } from "./model-options.ts";
 
 export { PiFailure, type PiSetup };
 type Env = Readonly<Record<string, string | undefined>>;
@@ -71,11 +72,20 @@ export const inspectPi = (setup: PiSetup, env: Env, runs: string) =>
       );
       return models
         .filter((m) => enabled.includes(m.provider) && valid.test(m.id))
-        .map((m) => ({ id: m.provider + "/" + m.id, name: m.provider + " / " + m.name }));
+        .map((m) => ({
+          id: m.provider + "/" + m.id,
+          name: m.provider + " / " + m.name,
+          reasoningEfforts: piThinkingLevels(m),
+        }));
     }),
   );
 
-export function piHarness(setup: PiSetup | undefined, env: Env, model: string): Harness<PiFailure> {
+export function piHarness(
+  setup: PiSetup | undefined,
+  env: Env,
+  model: string,
+  effort?: string,
+): Harness<PiFailure> {
   return {
     runSearch: () => Effect.fail(new PiFailure({ step: "link" })),
     runTurn: (turn) =>
@@ -91,7 +101,12 @@ export function piHarness(setup: PiSetup | undefined, env: Env, model: string): 
           try: () => piCommand(setup, turn.cwd, { turn, selected }),
           catch: () => new PiFailure({ step: "config" }),
         });
-        return yield* runPi({ ...command, env: { ...command.env, ...key } }, turn, selected);
+        return yield* runPi(
+          { ...command, env: { ...command.env, ...key } },
+          turn,
+          selected,
+          effort,
+        );
       }),
   };
 }

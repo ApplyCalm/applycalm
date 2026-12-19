@@ -348,7 +348,8 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
       codex={checks.codex}
       accounts={{ list, inUse: settings.codexAccount ?? null, views: accountViews.views }}
       piModel={settings.piModel}
-      onPi={(piModel) => state.choose({ piModel })}
+      piEffort={settings.piEffort}
+      onPi={(piModel, piEffort) => state.choose({ piModel, ...(piEffort ? { piEffort } : {}) })}
       openCode={settings.openCode}
       onOpenCode={(openCode) => state.choose({ openCode })}
       savedPath={savedPath}

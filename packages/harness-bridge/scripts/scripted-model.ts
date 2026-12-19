@@ -5,6 +5,7 @@ import { Schema } from "effect";
 
 const Request = Schema.Struct({
   model: Schema.String,
+  reasoning_effort: Schema.optionalKey(Schema.String),
   messages: Schema.Array(Schema.Struct({ role: Schema.String, content: Schema.Unknown })),
   tools: Schema.Array(Schema.Struct({ function: Schema.Struct({ name: Schema.String }) })),
 });
@@ -164,6 +165,7 @@ function verify(requests: string[], count: number, authorization: string, name: 
       data.tools.map((t) => t.function.name),
       [name],
     );
+    if (name === scriptedTools.pi) assert.equal(data.reasoning_effort, "high");
     assert.match(body, /ApplyCalm's CV reader/);
     assert.match(body, /Sample Example/);
     if (name !== tool) assert.ok(!body.includes("<cwd>") && !body.includes("tests/runs/"));

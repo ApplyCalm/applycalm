@@ -3,6 +3,7 @@ import { unlink } from "node:fs/promises";
 import { Data, Effect, Schema } from "effect";
 import type { HarnessTurn } from "../harness.ts";
 import type { PiModel } from "./lockdown.ts";
+import { piThinkingLevels } from "./model-options.ts";
 
 interface Command {
   readonly program: string;
@@ -19,11 +20,14 @@ const model = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   input: Schema.optionalKey(Schema.Array(Schema.String)),
+  reasoning: Schema.optionalKey(Schema.Boolean),
+  thinkingLevelMap: Schema.optionalKey(Schema.Unknown),
 });
 const catalog = Schema.decodeUnknownSync(Schema.Struct({ models: Schema.Array(model) }));
 const state = Schema.decodeUnknownSync(
   Schema.Struct({
     model,
+    thinkingLevel: Schema.optionalKey(Schema.String),
     sessionFile: Schema.optionalKey(Schema.Never),
     autoCompactionEnabled: Schema.Literal(false),
   }),
@@ -101,8 +105,8 @@ function launch(command: Command) {
   const events = frames(child);
   const readDone = Promise.withResolvers<void>();
   let active = false;
-  async function request(type: string) {
-    send(child, { id: type, type });
+  async function request(type: string, data: object = {}) {
+    send(child, { ...data, id: type, type });
     for (;;) {
       const { value } = await events.next();
       if (!value || value.type !== "response") continue;
@@ -200,17 +204,31 @@ async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal) {
   throw new PiFailure({ step: "closed" });
 }
 
-export const runPi = (command: Command, turn: HarnessTurn, selected: PiModel) =>
+async function prepare(rpc: Rpc, selected: PiModel, effort: string | undefined) {
+  const current = state(await rpc.request("get_state"));
+  const matches = (item: typeof current) =>
+    item.model.provider === selected.provider && item.model.id === selected.id;
+  if (!matches(current)) throw new PiFailure({ step: "selection" });
+  if (effort === undefined) return current;
+  if (!piThinkingLevels(current.model).some((level) => level === effort))
+    throw new PiFailure({ step: "effort" });
+  // Pi can acknowledge the request after adjusting the level to one the model supports.
+  await rpc.request("set_thinking_level", { level: effort });
+  const applied = state(await rpc.request("get_state"));
+  if (!matches(applied) || applied.thinkingLevel !== effort)
+    throw new PiFailure({ step: "effort" });
+  return applied;
+}
+
+export const runPi = (command: Command, turn: HarnessTurn, selected: PiModel, effort?: string) =>
   session(command, (rpc) =>
     Effect.gen(function* () {
-      const current = yield* call("state", async () => state(await rpc.request("get_state"))).pipe(
+      const current = yield* call("state", () => prepare(rpc, selected, effort)).pipe(
         Effect.timeoutOrElse({
           duration: "20 seconds",
           orElse: () => Effect.fail(new PiFailure({ step: "startup" })),
         }),
       );
-      if (current.model.provider !== selected.provider || current.model.id !== selected.id)
-        return yield* Effect.fail(new PiFailure({ step: "selection" }));
       if (turn.pictures?.length && !current.model.input?.includes("image"))
         return yield* Effect.fail(new PiFailure({ step: "pictures" }));
       const images = turn.pictures?.map((p) => ({

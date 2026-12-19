@@ -1,4 +1,5 @@
 // The person's interface settings, shared by the main process and the page.
+import { piLevels } from "@applycalm/harness-bridge/pi/model-options";
 import { Schema } from "effect";
 import { LookSchema } from "./browser.ts";
 
@@ -51,9 +52,20 @@ export const parseOpenCodeModels = Schema.decodeUnknownSync(OpenCodeModels);
 export const PiModelId = OpenCodeModelId.check(
   Schema.isPattern(/^(?:openai|anthropic|mistral)\//u),
 );
+const PiEffort = Schema.Literals(piLevels);
+export type PiEffort = typeof PiEffort.Type;
+export const PiModels = Schema.Array(
+  Schema.Struct({
+    id: PiModelId,
+    name: SafeSingleLine(200),
+    reasoningEfforts: Schema.Array(PiEffort),
+  }),
+);
+export type PiModels = typeof PiModels.Type;
+export const parsePiModels = Schema.decodeUnknownSync(PiModels);
 const oneAgent = Schema.makeFilter(
-  (item: { piModel?: string; openCode?: unknown }) =>
-    item.piModel === undefined || item.openCode === undefined,
+  (item: { piModel?: string; piEffort?: string; openCode?: unknown }) =>
+    item.piModel === undefined ? item.piEffort === undefined : item.openCode === undefined,
 );
 const OpenCodeChoiceSchema = Schema.Struct({
   source: ModelSourceSchema,
@@ -67,6 +79,7 @@ export type OpenCodeChoice = typeof OpenCodeChoiceSchema.Type;
 export type ModelSource = typeof ModelSourceSchema.Type;
 
 export const SettingsSchema = Schema.Struct({
+  piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   language: LanguageSchema,
@@ -112,6 +125,7 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
+  piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   language: Schema.optionalKey(LanguageSchema),

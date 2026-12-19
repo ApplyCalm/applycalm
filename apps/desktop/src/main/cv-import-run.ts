@@ -52,6 +52,11 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
 
 /** The page's reason for one of Codex's refusals. Any other error is the app's own, and rises. */
 export function reasonOf(error: unknown): RefusedReason {
+  if (
+    error instanceof PiFailure &&
+    (error.step === "effort" || error.step === "set_thinking_level")
+  )
+    return "piEffort";
   if (error instanceof AcpFailure && error.step === "cleanup") return "openCodeCleanup";
   const known = REASONS.find(([kind]) => error instanceof kind);
   if (known === undefined) throw error;

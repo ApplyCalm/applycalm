@@ -155,3 +155,8 @@ void test("each way Codex can refuse a run has a reason the page can show", () =
 void test("an error that is not Codex's is the app's own, and rises", () => {
   assert.throws(() => reasonOf(new TypeError("a bug")), TypeError);
 });
+
+void test("a refused Pi reasoning level directs imports to the default in Settings", async () => {
+  const { PiFailure } = await import("@applycalm/harness-bridge/pi/harness");
+  assert.equal(reasonOf(new PiFailure({ step: "effort" })), "piEffort");
+});

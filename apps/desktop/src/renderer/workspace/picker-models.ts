@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Agent } from "../../shared/job.ts";
-import type { CodexAccount } from "../../shared/settings.ts";
+import { usePiModels } from "../settings/providers/pi-models.ts";
+import type { PiModels, CodexAccount } from "../../shared/settings.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import type { PickChoice } from "./AgentTraits.tsx";
 import { listsModels, modelRows, modelsStatus, onAccount, ready } from "./agent-pick.ts";
@@ -132,6 +133,23 @@ function useCatalogs(
   return catalogs;
 }
 
+export function combinedStatus(
+  first: CodexView | undefined,
+  second: CodexView | undefined,
+): CodexView | undefined {
+  return first === "loading" || second === "loading" ? "loading" : (first ?? second);
+}
+
+function usePiCatalog(enabled: boolean, key: string | undefined) {
+  const { models } = usePiModels(enabled, key);
+  if (!enabled || typeof models !== "string")
+    return { piModels: typeof models === "string" ? [] : models, piStatus: undefined };
+  return {
+    piModels: [],
+    piStatus: models === "checking" ? ("loading" as const) : ("failed" as const),
+  };
+}
+
 export function useModelBrowser(
   props: ModelProps,
   read: Parameters<typeof useCatalogs>[0],
@@ -147,7 +165,9 @@ export function useModelBrowser(
       id === current || id === tab || favorites.entries.some((entry) => entry.source === id),
   );
   const catalogs = useCatalogs(read, active, open);
-  const groups = useGroups(props, sources, catalogs);
+  const hasPi = sources.some(({ kind }) => kind === "pi");
+  const { piModels, piStatus } = usePiCatalog(open && hasPi, props.piModel);
+  const groups = useGroups(props, sources, catalogs, piStatus === "loading" ? undefined : piModels);
   const starred = groups.models
     .map((group) => ({
       ...group,
@@ -161,14 +181,21 @@ export function useModelBrowser(
   const { searchGroups, shown } = visibleGroups(groups, current, active, view);
   const catalog = catalogs[current] ?? "loading";
   const check = view === "all" ? current : view;
-  const status = statusOf(
-    view === "favorites" ? saved : sources.filter(({ id }) => id === check),
-    catalogs,
+  const checkingPi =
+    view === "pi" ||
+    (view === "all" && hasPi) ||
+    (view === "favorites" && saved.some(({ id }) => id === "pi"));
+  const status = combinedStatus(
+    checkingPi ? piStatus : undefined,
+    statusOf(view === "favorites" ? saved : sources.filter(({ id }) => id === check), catalogs),
   );
-  const searchStatus = statusOf(active, catalogs);
+  const searchStatus = combinedStatus(statusOf(active, catalogs), piStatus);
   const available = starred.flatMap((group) => group.items.map(favoriteOf));
   return {
     catalog,
+    piModel: props.agent.pi ? piModels.find(({ id }) => id === props.agent.model) : undefined,
+    piStatus,
+    checkingPi,
     status,
     searchStatus,
     sources,
@@ -222,18 +249,37 @@ function statusOf(sources: readonly Source[], catalogs: Catalogs) {
 
 export type ModelBrowser = ReturnType<typeof useModelBrowser>;
 
-function directChoices(source: Source, props: ModelProps): PickChoice[] {
+function directChoices(source: Source, props: ModelProps, pi: PiModels): PickChoice[] {
   const configured = source.kind === "pi" ? props.piModel : props.directModel;
   const current = source.id === sourceOf(props.agent) ? props.agent.model : null;
-  return [...new Set([configured, current])].flatMap((value) =>
-    value ? [{ value, label: value, fromCodex: true }] : [],
+  const listed = source.kind === "pi" ? pi.map(({ id }) => id) : [];
+  return [...new Set([configured, current, ...listed])].flatMap((value) =>
+    value
+      ? [
+          {
+            value,
+            label: value,
+            fromCodex: true,
+            ...(source.kind === "pi"
+              ? { alias: pi.find((model) => model.id === value)?.name }
+              : {}),
+          },
+        ]
+      : [],
   );
 }
 
-function useGroups(props: ModelProps, sources: readonly Source[], catalogs: Catalogs) {
+function useGroups(
+  props: ModelProps,
+  sources: readonly Source[],
+  catalogs: Catalogs,
+  pi: PiModels | undefined,
+) {
   const { t } = useTranslation();
   const choices = (source: Source): PickChoice[] => {
-    if (source.kind !== "model") return directChoices(source, props);
+    // A Pi pick needs the current levels for the saved default and the keyboard focus.
+    if (source.kind === "pi" && !pi) return [];
+    if (source.kind !== "model") return directChoices(source, props, pi ?? []);
     const overview = ready(catalogs[source.id] ?? "loading");
     const model = source.id === sourceOf(props.agent) ? props.agent.model : null;
     const { named, listed, missing } = modelRows(overview, model);

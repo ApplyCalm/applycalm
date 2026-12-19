@@ -172,6 +172,9 @@
       "homeMade": "ApplyCalm made this account's folder and keeps its sign-in there.",
       "homeNamed": "This account uses the Codex folder you picked:",
       "pi": {
+        "default": "Pi default",
+        "sharing": "Pi sends application details to the provider you choose ({{providers}}). Charges may apply.",
+        "retired": "This model no longer offers that level. Choose another level or use the Pi default.",
         "saved": "Saved {{model}} as the default for CV imports and applications.",
         "unavailable": "Pi can’t find {{model}}. Restart ApplyCalm with that provider’s API key or choose another model.",
         "available": "Pi uses a provider’s API key for CV imports and applications.",
@@ -890,6 +893,7 @@
     "openCodeTitle": "OpenCode couldn’t finish",
     "refusedTitle": "Codex did not run",
     "refused": {
+      "piEffort": "Pi couldn’t use the saved reasoning level. Choose another level in Settings under Providers → Pi, then try again.",
       "piFailed": "Check your Pi installation, API key and model in Settings. No other model was used.",
       "openCodeFailed": "Check your OpenCode installation, API key and model in Settings. No other model was used.",
       "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex, then press Find entries again.",
@@ -964,8 +968,9 @@
       "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and pick it for this application, then press Try again.",
       "modelNotListed": "The agent works in locked mode here, which needs a model from Codex's own list, and this application's Codex is set to a model that is not on it. Pick a model from Codex's list in the Agent menu by the message box, or in Settings for applications with no pick of their own, then press Try again. When neither lists a model, this Codex offers none that locked mode can run, so the agent cannot work here.",
       "searchEnded": "The search ended without a job link.",
+      "piEffort": "Pi couldn’t use this reasoning level. Open the Agent menu by the message box, choose another level or Pi default, then press Try again.",
       "piStopped": "Pi stopped before it finished. Your saved work is still here. Press Try again to continue.",
-      "piPictures": "This Pi model can’t read pictures. Choose a model that accepts pictures under Pi in Settings, then select it in the Agent menu by the message box and press Try again.",
+      "piPictures": "This Pi model can’t read pictures. Choose a model that accepts pictures in the Agent menu by the message box, then press Try again.",
       "picturesUnsupported": "This model can't read the pictures in this application. Choose a model that accepts pictures in the Agent menu by the message box, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "codexError": "Codex stopped with an error. What the agent saved is kept. Press Try again to go on.",

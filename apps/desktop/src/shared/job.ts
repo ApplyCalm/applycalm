@@ -289,6 +289,7 @@ export const FeedEventSchema = Schema.Union([
       "openCodeCleanup",
       "openCodeFailed",
       "piFailed",
+      "piEffort",
       "piLink",
       "codexMissing",
       "codexVersion",

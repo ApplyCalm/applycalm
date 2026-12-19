@@ -24,6 +24,7 @@ import {
   type CodexDetailProps,
   StatusRow,
 } from "./CodexDetail.tsx";
+import type { PiProps } from "./PiRows.tsx";
 import { ProviderDetail, type ProviderNotice } from "./ProviderDetail.tsx";
 import { type CheckPhase, codexStatus, type CodexView, providerStatus } from "./provider-status.ts";
 import { type ProviderRow, ProvidersPanel } from "./ProvidersPanel.tsx";
@@ -72,7 +73,7 @@ export interface ProvidersActions extends Omit<
   readonly onBrowseHome: () => Promise<string | undefined>;
 }
 
-export interface ProvidersSectionProps {
+export interface ProvidersSectionProps extends PiProps {
   readonly read: ProvidersRead;
   /** The time the words for the last check count from. */
   readonly now: Date;
@@ -82,8 +83,6 @@ export interface ProvidersSectionProps {
   /** The Codex in the person's own home. */
   readonly codex: CodexView;
   readonly accounts: AccountsView;
-  readonly piModel?: string | undefined;
-  readonly onPi?: (model: string) => void;
   readonly openCode?: OpenCodeChoice | undefined;
   readonly onOpenCode?: (choice: OpenCodeChoice) => void;
   readonly savedPath: string;
@@ -336,6 +335,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
         ) : (
           <ProviderDetail
             piModel={props.piModel}
+            piEffort={props.piEffort}
             onPi={props.onPi}
             openCode={props.openCode}
             onOpenCode={props.onOpenCode}

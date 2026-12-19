@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { Effect, Result } from "effect";
 import { runPi } from "../../src/pi/client.ts";
 
-async function run(scenario: string) {
+async function run(scenario: string, effort?: string) {
   const cwd = await mkdtemp(join(tmpdir(), "pi-rpc-"));
   const command = {
     program: process.execPath,
@@ -35,7 +35,7 @@ async function run(scenario: string) {
   const selected = { provider: "sample", id: scenario === "mismatch" ? "other" : "scripted" };
   try {
     const result = await Promise.race([
-      Effect.runPromise(Effect.result(runPi(command, turn, selected))),
+      Effect.runPromise(Effect.result(runPi(command, turn, selected, effort))),
       new Promise<never>((_, fail) =>
         AbortSignal.timeout(6000).addEventListener("abort", () =>
           fail(new Error("Pi did not exit")),
@@ -104,4 +104,28 @@ await test("Pi omits partial text from errors and aborted messages", async () =>
 
 await test("Pi settling after a model error does not complete the turn", async () => {
   assert.equal((await run("failure")).end, "incomplete");
+});
+
+await test("Pi sets a supported thinking level before sending the task", async () => {
+  assert.deepEqual(await run("normal", "high"), {
+    end: "completed",
+    calls: "get_state\nset_thinking_level\nget_state\nprompt\nextension_ui_response\n",
+    words: ["First\u2028line\u2029second", "Finished"],
+  });
+});
+
+await test("Pi refuses an unsupported thinking level before sending the task", async () => {
+  assert.deepEqual(await run("normal", "xhigh"), {
+    end: "effort",
+    calls: "get_state\n",
+    words: [],
+  });
+});
+
+await test("Pi must confirm the effort before the prompt goes out", async () => {
+  assert.deepEqual(await run("clamped", "high"), {
+    end: "effort",
+    calls: "get_state\nset_thinking_level\nget_state\n",
+    words: [],
+  });
 });

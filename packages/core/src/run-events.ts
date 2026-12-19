@@ -59,6 +59,7 @@ export const RunEndReason = Schema.Literals([
   "openCodeCleanup",
   "openCodeFailed",
   "piFailed",
+  "piEffort",
   "piLink",
   "codexMissing",
   "codexVersion",

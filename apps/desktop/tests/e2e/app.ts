@@ -335,6 +335,7 @@ export const providerRootOf = (userData: string): string => join(userData, "prov
 export interface Cues {
   readonly HOME?: string;
   readonly OPENAI_API_KEY?: "synthetic";
+  readonly MISTRAL_API_KEY?: "synthetic";
   readonly APPLYCALM_FAIL?: "start" | "moves";
   readonly CODEX_HOME?: string;
 }

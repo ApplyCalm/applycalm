@@ -7,6 +7,7 @@ import type { EffortRow, SpeedRow } from "./codex-traits.ts";
 export function useEffortWords(): Readonly<Partial<Record<string, string>>> {
   const { t } = useTranslation();
   return {
+    off: t("settings.providers.effort.none"),
     none: t("settings.providers.effort.none"),
     minimal: t("settings.providers.effort.minimal"),
     low: t("settings.providers.effort.low"),
@@ -42,7 +43,9 @@ export function useEffortChoices(row: EffortRow): readonly Choice[] {
   const words = useEffortWords();
   return row.efforts.map((effort): Choice => ({
     value: effort,
-    ...named(wordOf(words, effort), effort),
+    ...(row.piDefault && effort === ""
+      ? { label: t("settings.providers.pi.default") }
+      : named(wordOf(words, effort), effort)),
     ...(effort === row.modelDefault ? { note: t("settings.providers.effortDefault") } : {}),
   }));
 }

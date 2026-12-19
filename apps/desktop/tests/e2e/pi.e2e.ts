@@ -45,6 +45,12 @@ for (const language of ["en", "ar"] as const) {
       await options.first().click();
       await shown(detail.getByText("openai/sample", { exact: true }));
       await page.screenshot({ path: join(shots, language + "-settings.png") });
+      const effort = detail.locator("[data-part=pi-effort]");
+      await shown(effort);
+      await effort.click();
+      await options.getByText(say("settings.providers.effort.high"), { exact: true }).click();
+      await shown(effort.filter({ hasText: say("settings.providers.effort.high") }));
+      assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("piEffort"));
       const original = await picker.elementHandle();
       await detail.locator("[data-part=pi-use] button").click();
       await shown(detail.getByText(say("settings.providers.pi.active")));
@@ -55,6 +61,7 @@ for (const language of ["en", "ar"] as const) {
       );
       const saved = readFileSync(join(folder, "settings.json"), "utf8");
       assert.match(saved, /openai\/sample/);
+      assert.match(saved, /"piEffort"\s*:\s*"high"/);
       assert.ok(!saved.includes("synthetic"));
     } finally {
       await app.close();

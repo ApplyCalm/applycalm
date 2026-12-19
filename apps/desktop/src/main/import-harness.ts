@@ -315,7 +315,7 @@ export function importHarness(
   return (confirmed, ownSetup = false, picked) => {
     if (picked?.piModel) {
       const access = callbacks.pi?.();
-      const pi = piHarness(access?.setup, access?.keys ?? {}, picked.piModel);
+      const pi = piHarness(access?.setup, access?.keys ?? {}, picked.piModel, picked.effort);
       if (!turns) return pi;
       const fake = nextFake(turns);
       return { runTurn: fake.runTurn, runSearch: pi.runSearch };

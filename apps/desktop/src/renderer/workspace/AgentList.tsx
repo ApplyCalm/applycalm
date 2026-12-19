@@ -97,11 +97,11 @@ function ListItem({ item, list }: { readonly item: Item; readonly list: ListProp
 }
 
 /** Why the models column lists no model of the account, said as it changes. */
-function ModelsStatus({ catalog }: { readonly catalog: CodexView }) {
+function ModelsStatus({ catalog, pi }: { readonly catalog: CodexView; readonly pi: boolean }) {
   const { t } = useTranslation();
   const words = {
     checking: t("composer.checkingModels"),
-    failed: t("composer.modelsFailed"),
+    failed: pi ? t("settings.providers.pi.failed") : t("composer.modelsFailed"),
     homeChanged: t("composer.homeChanged"),
   };
   const why = modelsStatus(catalog);
@@ -141,7 +141,8 @@ function usePick(props: AgentListProps) {
       browser.browse(item.source.id);
     const change = browser.change(item);
     if (change) props.onPick(change);
-    if (item.kind === "model") props.onModelPicked(item.value || null, accountOf(item.source.id));
+    if (item.kind === "model" || item.kind === "pi")
+      props.onModelPicked(item.value || null, accountOf(item.source.id));
   };
 }
 
@@ -222,15 +223,24 @@ function useVisible(props: AgentListProps) {
   const query = search.query.trim().normalize("NFC");
   const status = query ? browser.searchStatus : browser.status;
   const groups = (query ? browser.searchGroups : browser.shown)
-    .filter((group) => status !== "loading" || group.id === "accounts")
+    .filter(
+      (group) => status !== "loading" || browser.piStatus === "loading" || group.id === "accounts",
+    )
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => contains(item.label.normalize("NFC"), query)),
+      items: group.items.filter(
+        (item) =>
+          contains(item.label.normalize("NFC"), query) ||
+          (item.alias && contains(item.alias.normalize("NFC"), query)),
+      ),
     }))
     .filter((group) => group.items.length);
   const items = groups.flatMap((group) => group.items);
   const chosen = items.filter((item) => selected(props.agent, item));
-  const jumps = items.filter((item) => item.kind !== "account" && item.value !== "").slice(0, 9);
+  const jumps =
+    status === "loading"
+      ? []
+      : items.filter((item) => item.kind !== "account" && item.value !== "").slice(0, 9);
   return {
     groups,
     chosen,
@@ -368,7 +378,14 @@ export function AgentList(props: AgentListProps) {
             <EmptyModels browser={browser} searching={!!props.search.query.trim()} />
           )}
           <Groups {...list} />
-          {status === undefined ? null : <ModelsStatus catalog={status} />}
+          {status === undefined ? null : (
+            <ModelsStatus
+              catalog={status}
+              pi={
+                browser.piStatus === "failed" && (browser.checkingPi || !!props.search.query.trim())
+              }
+            />
+          )}
           <FavoriteStatus browser={browser} searching={!!props.search.query.trim()} />
         </div>
       </Combobox.Root>
