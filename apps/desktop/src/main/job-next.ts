@@ -12,6 +12,7 @@ import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFitTools } from "@applycalm/harness-bridge/tools/server";
 import { fillingTurn } from "./job-fill.ts";
+import type { FillSequence } from "./job-cleanup.ts";
 import { emailTurnScope, packTurnScope } from "./job-pack.ts";
 import type { AnyScope, TurnScope, TurnTools } from "./job-run.ts";
 import type { Recipient } from "./run-agent.ts";
@@ -79,11 +80,18 @@ async function fill(
   link: string,
   run: NextTurns["runTurn"],
 ): Promise<void> {
-  if (!(await run(await fillingTurn(next, application, link)))) return;
-  if (!(await next.workspace(lastRunAsked(application)))) return;
-  // A message alone leaves the tab the person's until their Hand back (council on #210).
-  if ((await next.workspace(dueByAnswers(application))) === "fill")
-    await fill(next, application, link, next.runIfIdle);
+  const sequence: FillSequence = {};
+  let start = run;
+  try {
+    while (await start({ ...(await fillingTurn(next, application, link)), sequence })) {
+      if (!(await next.workspace(lastRunAsked(application)))) return;
+      // A message alone leaves the tab the person's until their Hand back (council on #210).
+      if ((await next.workspace(dueByAnswers(application))) !== "fill") return;
+      start = next.runIfIdle;
+    }
+  } finally {
+    sequence.waiting?.release();
+  }
 }
 
 /** Whether `application` keeps its `made` pack or email draft. */

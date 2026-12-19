@@ -22,7 +22,16 @@ import { Effect, Fiber } from "effect";
 import type { FillTurnSchema } from "../shared/job.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
-import { lastSteps, leaveWork, settleClosed, stopTurn } from "./job-cleanup.ts";
+import {
+  type FillSequence,
+  idleFor,
+  lastSteps,
+  leaveWork,
+  releaseTurn,
+  savingFill,
+  settleClosed,
+  stopByPerson,
+} from "./job-cleanup.ts";
 import { cleanup } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
@@ -45,7 +54,6 @@ import {
   givePersonTab,
   personDrives,
   watchHandBack,
-  stopStarting,
 } from "./job-tools.ts";
 import { type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -118,6 +126,7 @@ export type TurnWords = Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | 
 export interface TurnScope {
   readonly application: number;
   readonly handBack?: Driven;
+  readonly sequence?: FillSequence;
   readonly link: string;
   /**
    * What the agent is told, or how to read it once the turn is at work: what the person wrote, so
@@ -288,7 +297,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
         () => (fiber ? runs.ends.stop(fiber) : made.tools?.stop()),
         () => made.helpers?.stop(),
         () => workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" })),
-        ...lastSteps(options, scope.application, run, made.cwd),
+        ...lastSteps(options, scope, run, made.cwd),
       ],
       error,
     );
@@ -307,10 +316,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
   const readEnd = async () => {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
-    // A cancelled start has no working fiber. Keep its place until endRun saves the reason.
-    if (runs.working.get(scope.application) === fiber)
-      stopDriving(runs, scope.application, begun.owner);
-    // A search that ended well ends its run by the page it named, or by why it named none.
+    savingFill(runs, scope.application, fiber, begun.owner);
     const end = turnEnd(exit, runs.stoppedBy.get(fiber));
     if (end.state === "ended" && end.note === undefined && "missingOutput" in scope)
       missing = await scope.missingOutput();
@@ -325,11 +331,6 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
         file: begun.agent.providerFile,
       });
     }
-  };
-  const release = () => {
-    stopDriving(runs, scope.application, begun.owner);
-    // A newer turn of the application may have started since, and it stays at work.
-    if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
   };
   const completed = () => ended?.state === "ended" && ended.note === undefined;
   let saved = false;
@@ -347,17 +348,19 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
       await workspace(endRun(run, ended?.state ?? "failed", note));
       saved = true;
     },
-    release,
+    () => releaseTurn(runs, scope, begun, saved && completed() && !missing),
     close,
     () => ("keepTailoring" in scope ? scope.keepTailoring?.(completed()) : undefined),
     () => {
       if ("keepTailoring" in scope) runs.tailoring.delete(scope.application);
     },
     () => helpers?.stop(),
-    ...lastSteps(runs.options, scope.application, run, cwd),
+    ...lastSteps(runs.options, scope, run, cwd),
   ]);
-  // Take control can precede a successful exit while the handoff lookup is still pending.
-  return completed() && !missing && begun.owner?.stopped !== "tookControl";
+  // Stop can arrive during the save. Take control can still be checking for a handoff.
+  return (
+    completed() && !missing && !runs.stoppedBy.has(fiber) && begun.owner?.stopped === undefined
+  );
 }
 
 /**
@@ -453,7 +456,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     playbooks: options.playbooks,
     appLanguage: options.appLanguage,
     runTurn: (scope) => queued(scope, () => true),
-    runIfIdle: (scope) => queued(scope, () => !anyWorking()),
+    runIfIdle: (scope) => queued(scope, () => idleFor(runs, scope, anyWorking)),
   };
   const unlessAtWork = (current: () => boolean, handBack?: Driven): NextTurns => ({
     ...next,
@@ -497,9 +500,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     stillCurrent,
     handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
     turnThenFit: (scope) => turnThenFit(next, scope),
-    stop: async (id) => {
-      if (!stopStarting(runs, id)) await stopTurn(runs, id, "byPerson");
-    },
+    stop: (id) => stopByPerson(runs, id),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
     settle: (application) =>

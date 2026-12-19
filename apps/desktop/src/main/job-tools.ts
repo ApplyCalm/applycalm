@@ -35,7 +35,7 @@ const TOOL_TIMEOUT_SEC = 120;
 
 /** Hand back can give the agent the tab before the workspace has a run for it. */
 export interface Driven {
-  run: "waiting" | "starting" | number;
+  run: "waiting" | "starting" | "saving" | number;
   readonly turnId: number;
   readonly owner: TabOwner;
   stopped?: "byPerson" | "tookControl";
@@ -88,7 +88,10 @@ export function browserActivityOf(runs: Activity): BrowserActivity {
   }
   // Hand back can arrive while a different job still has to finish stopping.
   for (const [application, driven] of runs.driven) {
-    if (!driven.owner.isPersons() && runs.working.get(application)?.pollUnsafe() === undefined)
+    if (
+      !driven.owner.isPersons() &&
+      (driven.run === "saving" || runs.working.get(application)?.pollUnsafe() === undefined)
+    )
       return { application: String(application), turnId: driven.turnId };
   }
   return runs.working.size === 0 && runs.driven.size === 0 ? "idle" : "person";
@@ -137,6 +140,7 @@ export async function startAfterHandover<T>(
   let watching = "handBack" in scope ? scope.handBack : undefined;
   const handover = async () => {
     const stopping = stopPrevious(runs, application, watching);
+    if ("sequence" in scope && scope.sequence) delete scope.sequence.waiting;
     // An answer or retry can start a fill while another application is still stopping.
     if ("fillSite" in scope && !runs.working.has(application)) {
       try {
@@ -324,17 +328,6 @@ export function cancelWaiting(runs: Runs, application: number, notify = runs.opt
   if (driven?.run !== "waiting") return;
   stopDriving(runs, application, driven);
   notify(application);
-}
-
-export function stopStarting(runs: Runs, application: number): boolean {
-  const driven = runs.driven.get(application);
-  if (!driven || runs.working.has(application)) return false;
-  driven.stopped = "byPerson";
-  driven.owner.toPerson();
-  runs.taken.set(application, driven.turnId);
-  if (driven.run === "waiting") stopDriving(runs, application, driven);
-  runs.options.changed(application);
-  return true;
 }
 
 export async function watchHandBack(

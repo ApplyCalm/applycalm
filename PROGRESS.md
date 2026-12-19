@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 299. Verify PR 312 on main after merge. Then Next 123. Owner delegated merges and backups on 2026-12-18.
+Next 123. Finish review and verify on main. Then Next 183. Owner delegated merges and backups on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -130,7 +130,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 120. Read Codex's source for the settings of a person's `config.toml` that the lockdown neither sets nor plants a canary for, and set or plant each one that can carry the person's text or reach another service: `personality`, `project_doc_fallback_filenames` in the Codex home, `features.remote_control`, `experimental_thread_store_endpoint`, `responses_api_metadata`, `features.network_proxy` and `otel.headers_helper`. Have the record scripts read each request's headers, not only its body (rule 28; council of `search-turn`).
 121. Change the words of `ac_browser_navigate`, which call the job link "the job link the person gave", to "the application's job link", now that a search can have found it, as the owner chose on 2026-12-08. A change to a tool definition, so its own task (rule 28).
 122. Fold a run's line when its run ends, as the owner chose on 2026-12-08. A line the page drew while its run was live stays open today, and the same run is folded when the page draws it later. Test first, and `job-words.e2e.ts` then clicks the search's line without reading whether it is open.
-123. Stop, Take control and keypresses during a fill save let another fill start on both builds of PR 312. Check Stop during a search save too.
+123. Respect Stop and takeover during saves. Check Stop after a search, job or fit ends but before the page refreshes.
 124. Show a note with Try again on an application a quit cut off, as the owner chose on 2026-12-08 (Question 56). After a quit between a search that kept its link and the turn that reads the posting, the application shows the words and the search's line, with no note or Try again, and only a message starts the reading turn (council of `job-from-words`).
 125. Tell a message as new when it was kept between the moment a turn read the messages and the moment its run started. The turn after counts it as read, though no turn was told it as new. Older than `job-from-words` (its council).
 126. Ask the owner whether My profile folds a row with many lines. An entry an import wrote holds up to 30, and its row then runs past the window (picture `profile-entry/en-profile.png` of Next 88).
@@ -297,7 +297,7 @@ The stack holds 235 to 246.
 296. Check queued actions after a failed Archive (Next 294).
 297. Check failed form cancellation writes, unreadable form pictures, tab exceptions on review, malformed record links and job warnings under Settings (PR 309).
 298. Done on main 2cb7d6fe (PR 311).
-299. Check Take control while a pending answer can restart filling during a slow handoff lookup.
+299. Done on main 937df795 (PR 312).
 300. Check leftover run folders, helper cleanup, held forms and lost errors during Hand back or window teardown.
 301. Check human input during an agent action (owner.ts, rule 28).
 
@@ -313,5 +313,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 PR 312. Check takeover test cleanup and a cancelled Hand back.
-- 2026-12-19 Next 299. Keep the tab with the person when an answer arrives before Take control and the fill finishes during the handoff lookup.
+- 2026-12-19 Next 123. Respect Stop and Take control while a run saves and the app checks for another fill.
+- 2026-12-19 Verified PR 312 on main 937df795. All 184 desktop tests, 71 storage and log tests, three packaged checks and four mouse and key checks passed.
