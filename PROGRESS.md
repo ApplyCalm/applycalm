@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 302. Provider retries and refresh. Checks passed after Astra’s four fixes. Finish council review and verify on main. Owner delegated merges and backups on 2026-12-18.
+PR 320. Council fixes passed in Electron. Check CI, merge and verify on main. Owner delegated merges on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -315,4 +315,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Retry rejected model choices and check OpenCode and Pi lists before accepting a new model.
+- 2026-12-19 Keep rejected searches, show save errors and discard old Pi efforts.

@@ -10,6 +10,7 @@ import { Schema } from "effect";
 const key = "made-up-key-0001";
 const home = process.env["CODEX_HOME"];
 const plain = home !== undefined && existsSync(join(home, "plain-model"));
+const model = home && existsSync(join(home, "long-model")) ? "x".repeat(201) : "plain";
 const marker = home === undefined ? undefined : join(home, "test-login");
 const request = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -72,7 +73,7 @@ function answer(method: string, params: unknown) {
       return { config: {} };
     case "model/list":
       if (home !== undefined && existsSync(join(home, "no-models"))) return undefined;
-      return { data: plain ? [{ model: "plain", displayName: "Plain", isDefault: true }] : [] };
+      return { data: plain ? [{ model, displayName: "Plain", isDefault: true }] : [] };
     default:
       return undefined;
   }
@@ -94,7 +95,7 @@ async function beforeRead(folder: string): Promise<void> {
 if (process.argv[2] === "--version") console.log("codex-cli 0.174.0");
 else if (process.argv[2] === "debug") {
   if (home && existsSync(join(home, "fail-catalog"))) process.exit(1);
-  console.log(JSON.stringify({ models: plain ? [{ slug: "plain" }] : [] }));
+  console.log(JSON.stringify({ models: plain ? [{ slug: model }] : [] }));
 } else {
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = request(line);
