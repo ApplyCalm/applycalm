@@ -158,7 +158,7 @@ export const homeChangedOverview = (
 /** No folder to check: an account's changed, or the default's is a file, a broken link or gone. */
 export const noFolderOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
-  account: string | null,
+  account: string | null = null,
 ): CodexOverview => {
   if (account !== null) return homeChangedOverview(input);
   const overview = unavailableOverview(input);
