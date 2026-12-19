@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 308. 321 Electron tests passed. Check and open the PR.
+Next 309. 40 provider and 119 desktop tests passed. Check and open the PR.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -278,16 +278,16 @@ The stack holds 235 to 246.
 277. Done (PR 294).
 278. Done (PR 295).
 279. Done (PR 296).
-280. Done on main 6cafab25 (PR 297).
-281. Done on main 1ace146e (PR 298).
-282. Done on main 613abf65 (PR 299).
-283. Done on main 613abf65 (PR 299).
-284. Done on main 0bb39a2f (PR 300).
-285. Done on main 87e36b37 (PR 301).
-286. Done on main 642b5a83 (PR 302).
-287. Done on main 36431b66 (PR 303).
-288. Done on main 5eda673f (PR 304).
-289. Done on main f1a655d3 (PR 305).
+280. Done (PR 297).
+281. Done (PR 298).
+282. Done (PR 299).
+283. Done (PR 299).
+284. Done (PR 300).
+285. Done (PR 301).
+286. Done (PR 302).
+287. Done (PR 303).
+288. Done (PR 304).
+289. Done (PR 305).
 290. Done on main 3df188bb (PR 306).
 291. Done on main 77cfbf94 (PR 307).
 292. Done on main 5eda673f (PR 304).
@@ -307,7 +307,8 @@ The stack holds 235 to 246.
 306. Done on main 1fe76064 (PR 323).
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
 308. Check native focus, Quit, Codex on return and shared scan delays.
-309. Limit installer credentials. Check stuck probes, Codex notices and offline checks.
+309. Check stuck probes, Windows cancellation and Codex/agy install paths, diagnostics, Codex notices and offline checks.
+310. Verify Codex home before both sign-ins, including Windows casing and defaults.
 
 ## Questions
 
@@ -321,4 +322,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-19 Keep account variables out of provider installers.
+- 2026-12-19 PR 326 passed 106 Electron tests on main 8f3824ff.
 - 2026-12-19 Clear stale notices and replaced OpenCode drafts. Keep keyboard focus and tool folders.

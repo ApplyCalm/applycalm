@@ -333,6 +333,10 @@ Before Phase 2 builds Sign in with ChatGPT, these are open: whether ApplyCalm qu
 
 The owner chose `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `MISTRAL_API_KEY` in the environment that launched ApplyCalm. ApplyCalm removes all three keys from Codex checks, sign-ins and runs, including custom setups. It also removes them from other providers’ version checks and install scripts. Pi’s offline catalog gets a placeholder for each configured provider. Only a run gets the selected provider’s key. ApplyCalm never opens Pi’s personal credential file. A listed model does not prove account access or remaining credit. There is no fallback. Settings stores the model ID and an application can keep its own pick in SQLite.
 
+Provider installers get system paths, shell and locale settings, curl’s configuration folder, certificate paths and proxy addresses without credentials. Codex, Claude and Grok can use their own absolute folders. Only OpenCode gets its npm registry address. Settings stops before downloading if a proxy address includes a path, either address contains credentials, a query or a fragment, or the format is unsupported. Use the vendor’s guide in that case.
+
+The first version check after installation gets system paths, platform and locale settings and `MISE_OFFLINE=1`. Neither step inherits custom AI account variables. Vendor scripts still run with the user’s file permissions.
+
 **Google Antigravity.** Google’s [individual plan](https://antigravity.google/pricing/) includes Gemini at no charge, with a [weekly allowance](https://antigravity.google/docs/plans/). Google documents personal Google Account sign-in for its [ACP server](https://antigravity.google/docs/cli/acp/). Before offering this alongside OpenCode in Phase 3, verify that the allowance covers job applications through ApplyCalm, complete the vendor terms checklist above and test the lockdown in §3.3.
 
 ### 3.6 ApplyCalm's MCP tool server

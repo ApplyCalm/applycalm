@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type PiSetup, withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
 import type { ProviderId, ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
+import { scriptEnv, toolPaths } from "./provider-install-env.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { ProviderEntry } from "./provider-catalog.ts";
 import {
@@ -16,7 +17,6 @@ import {
 } from "./provider-find.ts";
 
 const INSTALL_TIMEOUT_MS = 5 * 60_000;
-const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 
 /** The vendor's install script for this system, or null when the vendor has none. */
 export function installScriptFor(entry: ProviderEntry, platform: NodeJS.Platform): string | null {
@@ -35,20 +35,15 @@ async function piVersion(pi: PiSetup) {
   }
 }
 
-// Keep custom Codex credentials out of other tools. T3 sets MISE_OFFLINE so a version
-// check cannot make mise download a missing tool.
-function versionEnv(entry: ProviderEntry, env: Readonly<Record<string, string>>) {
+// Ordinary Codex probes use the configured environment. Installation supplies
+// only tool settings and sets MISE_OFFLINE so mise won't fetch a missing tool.
+function versionEnv(
+  entry: ProviderEntry,
+  env: Readonly<Record<string, string>>,
+  platform: NodeJS.Platform,
+) {
   if (entry.id === "codex") return withoutPiKeys(env);
-  const paths = Object.entries(env).filter(
-    ([name]) =>
-      /^(PATH|HOME|TEMP|TMP|TMPDIR|LANG|ASDF_DATA_DIR|VOLTA_HOME|XDG_(DATA|CONFIG|CACHE)_HOME|MISE_(CONFIG|DATA)_DIR)$/iu.test(
-        name,
-      ) ||
-      /^(USERPROFILE|SYSTEMROOT|APPDATA|LOCALAPPDATA|PATHEXT|COMSPEC|WINDIR|HOMEDRIVE|HOMEPATH|PROGRAMDATA|PROGRAMFILES)$/iu.test(
-        name,
-      ),
-  );
-  return { ...Object.fromEntries(paths), MISE_OFFLINE: "1" };
+  return { ...toolPaths(env, platform), MISE_OFFLINE: "1" };
 }
 
 /** Finds provider `entry`'s tool and reads its version. Codex takes the path the person set. */
@@ -77,7 +72,9 @@ export async function checkProvider(
       foundIn: found.foundIn,
     };
   }
-  const read = pi ? await piVersion(pi) : await readToolVersion(found.path, versionEnv(entry, env));
+  const read = pi
+    ? await piVersion(pi)
+    : await readToolVersion(found.path, versionEnv(entry, env, roots.platform));
   if (read.kind === "missing") {
     return { ...known, state: "missing", version: "", binaryPath: null, foundIn: null };
   }
@@ -88,16 +85,6 @@ export async function checkProvider(
     binaryPath: found.path,
     foundIn: found.foundIn,
   };
-}
-
-/** The script's environment: its home is the one ApplyCalm searches, and its PATH has the system's tools. */
-function scriptEnv(
-  roots: SearchRoots,
-  env: Readonly<Record<string, string>>,
-): Record<string, string> {
-  if (roots.platform === "win32") return { ...env, USERPROFILE: roots.home };
-  const dirs = [...roots.pathDirs, ...SYSTEM_DIRS.filter((dir) => !roots.pathDirs.includes(dir))];
-  return { ...env, HOME: roots.home, PATH: dirs.join(":") };
 }
 
 /** Ends a script and every program it started, which share its process group on a Mac and Linux. */
@@ -173,12 +160,12 @@ export async function installProvider(
           args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
         }
       : { command: "/bin/sh", args: ["-c", script] };
-  const ended = await runScript(
-    { ...run, env: scriptEnv(roots, withoutPiKeys(env)), platform },
-    signal,
-  );
+  const setup = scriptEnv(entry.id, roots, env);
+  if (!setup) return { kind: "failed" };
+  const ended = await runScript({ ...run, env: setup, platform }, signal);
   if (!ended) return { kind: "failed" };
-  const overview = await checkProvider(entry, roots, env, null);
+  const verify = { ...toolPaths(setup, platform), MISE_OFFLINE: "1" };
+  const overview = await checkProvider(entry, roots, verify, null);
   return overview.state === "found" ? { kind: "installed", overview } : { kind: "failed" };
 }
 

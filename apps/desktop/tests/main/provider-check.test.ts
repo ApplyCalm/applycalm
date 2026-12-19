@@ -92,19 +92,18 @@ void test("checkProvider reads the version of a tool it finds, and an error when
   assert.equal(failing.binaryPath, tool);
 });
 
+const INSTALLS_MADEUP = [
+  "cat <<'SCRIPT'",
+  'mkdir -p "$HOME/.madeup/bin"',
+  "printf '#!/bin/sh\\necho madeup 2.0.1\\n' > \"$HOME/.madeup/bin/madeup\"",
+  'chmod 755 "$HOME/.madeup/bin/madeup"',
+  "SCRIPT",
+];
+
 void test("installProvider runs the vendor's script and finds the tool it put in place", async () => {
   const roots = rootsIn("install");
   // A made-up curl that prints an install script, so no test reaches the network.
-  plant(
-    join(roots.pathDirs[0] ?? "", "curl"),
-    [
-      "cat <<'SCRIPT'",
-      'mkdir -p "$HOME/.madeup/bin"',
-      "printf '#!/bin/sh\\necho madeup 2.0.1\\n' > \"$HOME/.madeup/bin/madeup\"",
-      'chmod 755 "$HOME/.madeup/bin/madeup"',
-      "SCRIPT",
-    ].join("\n"),
-  );
+  plant(join(roots.pathDirs[0] ?? "", "curl"), INSTALLS_MADEUP.join("\n"));
   const result = await installProvider(ENTRY, roots, ENV, OPEN);
   assert.equal(result.kind, "installed");
   if (result.kind !== "installed") return;
@@ -133,14 +132,6 @@ void test("installProvider refuses a provider that has no install script", async
     kind: "failed",
   });
 });
-
-const INSTALLS_MADEUP = [
-  "cat <<'SCRIPT'",
-  'mkdir -p "$HOME/.madeup/bin"',
-  "printf '#!/bin/sh\\necho madeup 2.0.1\\n' > \"$HOME/.madeup/bin/madeup\"",
-  'chmod 755 "$HOME/.madeup/bin/madeup"',
-  "SCRIPT",
-];
 
 void test("a second Install of a provider already installing gets that answer, and the script runs once", async () => {
   const roots = rootsIn("install-twice");
@@ -428,3 +419,34 @@ void test("a version manager finds its tools outside the default folders", async
   );
   assert.equal((await checkProvider(ENTRY, roots, env, null)).version, "2.1.4");
 });
+
+for (const id of ["codex", "claude"] as const)
+  void test(
+    id + " installation keeps account variables out of the script and its version check",
+    async () => {
+      const roots = rootsIn("installer-" + id);
+      const bin = roots.pathDirs[0] ?? "";
+      const env = {
+        ...ENV,
+        CODEX_HOME: "/sample/codex",
+        LC_CTYPE: "UTF-8",
+        CUSTOM_PROVIDER_VALUE: "fixture",
+        SHELL: "/bin/sh",
+        XDG_DATA_HOME: "tools",
+      };
+      const clean = 'test -z "$CUSTOM_PROVIDER_VALUE$CODEX_HOME"';
+      const setup =
+        id === "codex"
+          ? 'test -z "$CUSTOM_PROVIDER_VALUE" && test "$CODEX_HOME" = /sample/codex'
+          : clean;
+      const install = {
+        posix: setup + ' && test "$SHELL:$XDG_DATA_HOME" = /bin/sh:tools',
+        windows: null,
+      };
+      const verify = clean + ' && test "$MISE_OFFLINE:$LC_CTYPE" = 1:UTF-8 && echo 2.1.4';
+      plant(join(bin, "madeup"), verify);
+      const result = await installProvider({ ...ENTRY, id, install }, roots, env, OPEN);
+      assert.equal(result.kind, "installed");
+      assert.equal(env.CUSTOM_PROVIDER_VALUE, "fixture");
+    },
+  );
