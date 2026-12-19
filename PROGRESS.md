@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 323. Verify on main. Merges delegated.
+Next 305. Review model retries, then verify on main.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -303,8 +303,8 @@ The stack holds 235 to 246.
 302. Done on main dc875f3c (PR 320).
 303. Done on main 293b9a75 (PR 321).
 304. Check OpenCode cleanup on Quit, managed installs and Settings defaults.
-305. Check Pi defaults and stale lists after removal. Offer retry in the job menu.
-306. OpenCode favorites and search warnings.
+305. Check Pi defaults and stale lists after removal.
+306. Done on main 1fe76064 (PR 323).
 307. Check sharing text, disconnected favorites and Pi and Codex failures.
 
 ## Questions
@@ -319,4 +319,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Clear a replaced model highlight even after more typing.
+- 2026-12-19 Retry failed model checks from the job menu. Keep saved Pi favorites visible.

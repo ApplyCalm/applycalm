@@ -109,7 +109,11 @@ const cases = [
   ["two picks keep the last account while the screen waits", "agentPicksLater", quickPicks],
   ["starring one of two matches keeps the highlight", "agent", highlight],
   ["unreadable favourites survive another star", "agent", unreadable],
-  ["a failed catalogue read explains missing favourites", "agentLater", failedRead],
+  [
+    "a failed catalogue read explains missing favourites and offers retry",
+    "agentLater",
+    failedRead,
+  ],
 ] as const;
 
 async function railKeys(page: Page, say: Say) {
@@ -269,6 +273,15 @@ async function failedRead(page: Page, say: Say) {
   await page.evaluate((name) => dispatchEvent(new Event(name)), MODELS_LATER);
   await shown(picker.getByRole("combobox"));
   assert.equal(await picker.getByText(say("composer.modelsFailed")).count(), 1);
+  const retry = picker.getByRole("button", { name: say("settings.providers.openCode.retry") });
+  assert.equal(await retry.count(), 1);
+  await retry.click();
+  await shown(picker.getByText(say("composer.checkingModels")));
+  assert.equal(await retry.count(), 0);
+  await page.evaluate((name) => dispatchEvent(new Event(name)), MODELS_LATER);
+  await shown(picker.getByRole("option", { name: model }));
+  assert.equal(await picker.getByText(say("composer.modelsFailed")).count(), 0);
+  assert.equal(await picker.locator("[role=combobox]:focus").count(), 1);
 }
 
 for (const [title, screen, run] of cases) {
