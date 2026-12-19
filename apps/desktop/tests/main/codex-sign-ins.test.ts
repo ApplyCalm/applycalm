@@ -185,8 +185,15 @@ void test("a quit waits for a Remove still deleting its home, and starts no Remo
 void test("a quit still ends when the Remove it waited for fails", async () => {
   const signIns = codexSignIns();
   const deleting = Promise.withResolvers<void>();
-  const removed = signIns.removing(WORK, () => deleting.promise);
+  const started = Promise.withResolvers<void>();
+  const removed = signIns.removing(WORK, () => {
+    started.resolve();
+    return deleting.promise;
+  });
+  await started.promise;
   const quitting = signIns.quit();
+  // The quit is waiting on the Remove before it fails.
+  await settled();
   deleting.reject(new Error("The home could not be deleted."));
   await assert.rejects(removed, { message: "The home could not be deleted." });
   await quitting;
