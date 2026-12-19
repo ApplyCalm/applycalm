@@ -8,13 +8,17 @@ import { addApplication, statusOf } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { moveApplication } from "@applycalm/core/tracking";
 import { startHelperRun } from "@applycalm/core/helpers";
+import { keepMessageStarts } from "@applycalm/core/messages";
 import { runsOf } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, ManagedRuntime, Layer } from "effect";
+import { TestClock } from "effect/testing";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { SqlClient, SqlError, Statement } from "effect/sql";
 import { errorLog } from "../../src/main/error-log.ts";
+import { stopTurn } from "../../src/main/job-cleanup.ts";
+import { jobTurnOf, type NextTurns, turnThenFit } from "../../src/main/job-next.ts";
 import { jobRuns, nextTurnsOf, type JobRunOptions } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -217,6 +221,81 @@ void test("Quit and a failed save log the shutdown failure once in either order"
   }));
 
 const words = (url: string) => jobTurn(url, { messages: [], newMessages: [], appLanguage: "en" });
+
+const emptyServer = () => serveTools(Layer.empty);
+
+function slowClose(fail: boolean) {
+  const closing = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const tools = async () => {
+    const server = await emptyServer();
+    const stop = async () => {
+      await server.stop();
+      closing.resolve();
+      await release.promise;
+      if (fail) await (await failingServer()).stop();
+    };
+    return { ...server, stop };
+  };
+  return { tools, closing: closing.promise, release: release.resolve };
+}
+
+for (const fail of [true, false]) {
+  const result = fail ? "fails" : "succeeds";
+  void test(`a newer Stop still holds when an earlier tool close ${result}`, () =>
+    inWorkspace(async (workspace, folder) => {
+      const ready = Promise.withResolvers<void>();
+      let starts = 0;
+      const { options, application, link } = await setup(workspace, folder, () => {
+        starts += 1;
+        if (starts === 2)
+          return fakeHarness([], { waits: true, released: async () => ready.resolve() });
+        return fakeHarness([]);
+      });
+      const errors: unknown[] = [];
+      let now = 0;
+      const timed: Workspace = (effect) =>
+        workspace(
+          TestClock.setTime(now).pipe(Effect.andThen(effect), Effect.provide(TestClock.layer())),
+        );
+      const runs = sharedRuns(
+        { ...options, workspace: timed, cleanupFailed: (error) => errors.push(error) },
+        readerManager(options.tab).readerFor,
+      );
+      const { next } = nextTurnsOf(runs, oneAtATime());
+      const runIfIdle: NextTurns["runIfIdle"] = (scope) => {
+        assert.ok("link" in scope);
+        return next.runIfIdle({ ...scope, tools: emptyServer });
+      };
+      const { tools, closing, release } = slowClose(fail);
+      const first = turnThenFit(
+        { ...next, runIfIdle },
+        { application, link, turn: words(link), tools },
+      );
+      try {
+        await Promise.race([closing, first]);
+        now += 1000;
+        assert.equal(await timed(keepMessageStarts(application, "Check the location.")), true);
+        now += 1000;
+        const second = next.runTurn({
+          application,
+          link,
+          turn: jobTurnOf(next, application, link),
+          tools: emptyServer,
+        });
+        await Promise.race([ready.promise, second]);
+        await stopTurn(runs, application, "byPerson");
+        assert.equal(await second, false);
+      } finally {
+        release();
+        await first;
+      }
+      assert.equal(errors.length, fail ? 1 : 0);
+      assert.equal(starts, 2);
+      const end = (await workspace(runsOf(application))).at(-1)?.events.at(-1);
+      assert.equal(end?.kind === "ended" && end.reason, "byPerson");
+    }));
+}
 
 for (const archiveFirst of [true, false]) {
   const action = archiveFirst ? "a superseded Archive" : "switching jobs";

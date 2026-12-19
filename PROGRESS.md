@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 295 on job-turn-followups. All 38 storage and 209 Electron tests passed. Run checks and council. The owner delegated merges and backup reviewers on 2026-12-18.
+Next 295 on job-turn-followups (#310). 51 storage and 241 Electron tests passed. Verify on main. Owner delegated merges and backups on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -296,6 +296,7 @@ The stack holds 235 to 246.
 295. Check missed follow-ups after a failed tool close on fit, fill, pack and email turns. Check failed notifications on Hand back and posting closure (Next 293).
 296. Check queued actions after a failed Archive (Next 294).
 297. Check failed form cancellation writes, unreadable form pictures, tab exceptions on review, malformed record links and job warnings under Settings (PR 309).
+298. Check failed notifications on job switches, Take control and Archive, and failed folder removal or notification after a turn (PR 310).
 
 ## Questions
 
@@ -309,4 +310,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 295. Keep follow-ups after a tool fails to close. Release the tab and stop work on closed postings after a failed notification.
+- 2026-12-19 PR 310. Respect Stop, keep retry notes and cancel held forms.

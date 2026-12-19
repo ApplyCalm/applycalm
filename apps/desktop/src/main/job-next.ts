@@ -93,7 +93,7 @@ const keeps = (application: number, made: "pack" | "emailDraft") =>
   );
 
 /** Notes an incomplete pack/email turn so Try again appears if the agent finished without saving. */
-const noteIncomplete = (application: number, reason: "stopped" | "otherApplication" = "stopped") =>
+const noteIncomplete = (application: number, reason: "stopped" | "otherApplication") =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
     if (last === undefined || last.state !== "ended") return;
@@ -122,18 +122,15 @@ async function runDeliverable(
   const scope = await deliverable.scope();
   const { application } = scope;
   const told = (await next.workspace(messagesOf(application))).length;
-  if (!(await run(scope))) return;
-  if ((await next.workspace(dueTurn(application))) !== deliverable.expected) return;
   const made = deliverable.expected === "pack" ? "pack" : "emailDraft";
-  if (await next.workspace(keeps(application, made))) {
-    // Due again with the work kept: the person wrote while the turn worked, so a turn reads it.
-    // The count, not the time, says so, so a clock set back cannot start turn after turn.
-    const wrote = (await next.workspace(messagesOf(application))).length > told;
-    if (wrote) await runDeliverable(next, next.runIfIdle, deliverable);
-    return;
-  }
-  await next.workspace(noteIncomplete(application));
-  next.changed(application);
+  const missingOutput = async () =>
+    !(await next.workspace(keeps(application, made))) &&
+    (await next.workspace(dueTurn(application))) === deliverable.expected;
+  if (!(await run({ ...scope, missingOutput }))) return;
+  if ((await next.workspace(dueTurn(application))) !== deliverable.expected) return;
+  // Count messages so a clock set back cannot start turn after turn.
+  const wrote = (await next.workspace(messagesOf(application))).length > told;
+  if (wrote) await runDeliverable(next, next.runIfIdle, deliverable);
 }
 
 /**

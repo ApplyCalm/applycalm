@@ -127,6 +127,8 @@ export interface TurnScope {
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
   /** Quit must wait for proposed changes even when closing the tool server fails. */
   readonly keepTailoring?: (endedWell: boolean) => Promise<void>;
+  /** Keep Try again with the run's end even if its tools fail to close. */
+  readonly missingOutput?: () => Promise<boolean>;
   /**
    * A fill turn's site, read at each of its moves: the turn holds the profile, so its tab opens the
    * job link, the form the person confirmed and pages on the sites they confirmed (ARCHITECTURE §4.4).
@@ -293,13 +295,14 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
 }
 
 /**
- * A saved turn can have a CV choice or answers waiting for it. A tool disposal error
- * must reach the error notice without cancelling that next step.
+ * Answers whether the turn finished its work and can continue. A saved CV choice
+ * or answer can still lead to a follow-up if closing the tools fails.
  */
 async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolean> {
   const { run, cwd, fiber, helpers } = begun;
   const { workspace } = runs.options;
   let ended: TurnEnd | undefined;
+  let missing = false;
   const readEnd = async () => {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
@@ -308,6 +311,8 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
       stopDriving(runs, scope.application, begun.owner);
     // A search that ended well ends its run by the page it named, or by why it named none.
     const end = turnEnd(exit, runs.stoppedBy.get(fiber));
+    if (end.state === "ended" && end.note === undefined && "missingOutput" in scope)
+      missing = await scope.missingOutput();
     ended =
       "search" in scope
         ? await searchEnd(scope, run, end, begun.agent.openCode !== undefined)
@@ -329,6 +334,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
   let saved = false;
   const close = () => {
     const closing = runs.ends.close(fiber);
+    // Tailoring ends the chain. Keep shared stop errors on the original reporting path.
     if (!saved || !completed() || "keepTailoring" in scope) return closing;
     if (runs.quitting.now || runs.stoppedBy.has(fiber)) return closing;
     return closing.catch(runs.options.cleanupFailed);
@@ -336,7 +342,8 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
   await cleanup([
     readEnd,
     async () => {
-      await workspace(endRun(run, ended?.state ?? "failed", ended?.note));
+      const note: TurnEnd["note"] = missing ? { kind: "ended", reason: "stopped" } : ended?.note;
+      await workspace(endRun(run, ended?.state ?? "failed", note));
       saved = true;
     },
     release,
@@ -348,7 +355,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     () => helpers?.stop(),
     ...lastSteps(runs.options, scope.application, run, cwd),
   ]);
-  return completed();
+  return completed() && !missing;
 }
 
 /**
@@ -418,12 +425,23 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
       runs.taken.get(application) === taken &&
       (latest === before || latest?.application === application);
   };
-  const queued = (scope: AnyScope, when: () => boolean) =>
-    queuedTurn(runs, starting, scope, () => {
+  // A later turn may already have stopped by the time the old tools finish closing.
+  const pending = new Map<number, { application: number }>();
+  const queued = async (scope: AnyScope, when: () => boolean) => {
+    const { application } = scope;
+    const request = { application };
+    const turn = queuedTurn(runs, starting, scope, () => {
       if (!when()) return false;
-      latest = { application: scope.application };
+      latest = request;
+      pending.set(application, request);
       return true;
     });
+    try {
+      return (await turn) && pending.get(application) === request;
+    } finally {
+      if (pending.get(application) === request) pending.delete(application);
+    }
+  };
   const anyWorking = () =>
     working.size > 0 || [...runs.driven.keys()].some((id) => activityOf(runs, id).working);
   const next: NextTurns = {
@@ -482,10 +500,11 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     },
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
-    settle: (application) => {
-      cancelWaiting(runs, application);
-      return settleClosed(runs, starting, application);
-    },
+    settle: (application) =>
+      cleanup([
+        () => cancelWaiting(runs, application),
+        () => settleClosed(runs, starting, application),
+      ]),
     working: (application) => working.has(application),
     anyWorking,
     asked: (application) => runs.asked.get(application),

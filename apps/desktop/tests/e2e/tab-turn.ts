@@ -8,6 +8,7 @@ import { agentDrives } from "@applycalm/browser-engine/owner";
 import { holdForm } from "@applycalm/browser-engine/held";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication } from "@applycalm/core/applications";
+import { keepPostingAnswer } from "@applycalm/core/postings";
 import { runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -69,7 +70,13 @@ async function closedWithHeldForm(page: WebContents) {
     ends: turnEnds(),
   };
   runs.ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
-  tabOwners.bindPrimary(page.id, 4);
+  const check = heldOn(page, 4);
+  await assert.rejects(settleClosed(runs, oneAtATime(), 4), /Failed to close tools/);
+  check();
+}
+
+function heldOn(page: WebContents, application: number) {
+  tabOwners.bindPrimary(page.id, application);
   const answers: boolean[] = [];
   const outcomes: string[] = [];
   holdForm(
@@ -90,10 +97,55 @@ async function closedWithHeldForm(page: WebContents) {
       ended: (_, end) => outcomes.push(end),
     },
   );
-  await assert.rejects(settleClosed(runs, oneAtATime(), 4), /Failed to close tools/);
-  assert.deepEqual(answers, [true]);
-  assert.deepEqual(outcomes, ["unsent"]);
-  assert.equal(tabOwners.ownerOf(page.id), undefined);
+  return () => {
+    assert.deepEqual(answers, [true]);
+    assert.deepEqual(outcomes, ["unsent"]);
+    assert.equal(tabOwners.ownerOf(page.id), undefined);
+  };
+}
+
+async function closedDuringHandBack(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const application = await workspace(
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: "https://orchard.example/jobs/1",
+      status: "in_progress",
+    }),
+  );
+  let closing = false;
+  const failure = new Error("Cannot notify the page");
+  const unexpected = () => assert.fail(`A waiting Hand back for ${application} starts no turn`);
+  const jobs = jobRuns({
+    workspace,
+    folder,
+    runs: folder,
+    tab: () => page,
+    playbooks: [],
+    appLanguage: () => "en",
+    agentOf: unexpected,
+    harness: unexpected,
+    takeFailed: unexpected,
+    cleanupFailed: unexpected,
+    changed: () => {
+      if (closing) throw failure;
+    },
+  });
+  const ready = Promise.withResolvers<undefined>();
+  const waiting = jobs.handBack(application, () => ready.promise);
+  const check = heldOn(page, application);
+  try {
+    await workspace(keepPostingAnswer(application, "closed"));
+    closing = true;
+    await assert.rejects(async () => jobs.settle(application), failure);
+    check();
+    assert.equal(jobs.browserActivity(), "idle");
+  } finally {
+    ready.resolve(undefined);
+    await waiting;
+  }
 }
 
 async function quitAfterFailedStop(page: WebContents, folder: string) {
@@ -249,6 +301,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await quitAfterFailedStop(page, join(dirname(result), "quit"));
   await takeAtStart(page, join(dirname(result), "startup"));
   await closedWithHeldForm(page);
+  await closedDuringHandBack(page, join(dirname(result), "closed"));
   await readingDuringSave(page, dirname(result));
   await failedLookup(page, dirname(result));
   const changes: number[] = [];
