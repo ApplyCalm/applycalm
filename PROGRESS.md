@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 295 on job-turn-followups (#310). 51 storage and 241 Electron tests passed. Verify on main. Owner delegated merges and backups on 2026-12-18.
+Next 298 on stop-after-notification-failure. Verify job switches and Archive on main after merge. Owner delegated merges and backups on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -281,7 +281,7 @@ The stack holds 235 to 246.
 280. Done on main 6cafab25 (PR 297).
 281. Done on main 1ace146e (PR 298).
 282. Done on main 613abf65 (PR 299).
-283. Done on main 613abf65. The bar kept “You have control” through a failed refresh in English and a failed open in Arabic as the handoff ended.
+283. Done on main 613abf65 (PR 299).
 284. Done on main 0bb39a2f (PR 300).
 285. Done on main 87e36b37 (PR 301).
 286. Done on main 642b5a83 (PR 302).
@@ -293,10 +293,12 @@ The stack holds 235 to 246.
 292. Done on main 5eda673f (PR 304).
 293. Done on main 423311ec (PR 308).
 294. Done on main 003f011a (PR 309).
-295. Check missed follow-ups after a failed tool close on fit, fill, pack and email turns. Check failed notifications on Hand back and posting closure (Next 293).
+295. Done on main db295407 (PR 310).
 296. Check queued actions after a failed Archive (Next 294).
 297. Check failed form cancellation writes, unreadable form pictures, tab exceptions on review, malformed record links and job warnings under Settings (PR 309).
-298. Check failed notifications on job switches, Take control and Archive, and failed folder removal or notification after a turn (PR 310).
+298. Check failed refreshes on job switches, Take control, Archive and cleanup, and failed folder removal (PR 310).
+299. Check Take control while a pending answer can restart filling during a slow handoff lookup.
+300. Check leftover run folders, helper cleanup, held forms and lost errors during Hand back or window teardown.
 
 ## Questions
 
@@ -310,4 +312,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 PR 310. Respect Stop, keep retry notes and cancel held forms.
+- 2026-12-19 Next 298. Keep job switches, Archive and follow-ups working after a failed refresh.

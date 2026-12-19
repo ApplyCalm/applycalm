@@ -1,9 +1,9 @@
 // The IPC handlers of the run a job link or a company and role starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
-import { requestOrder } from "./job-request-order.ts";
+import { moved, requestOrder } from "./job-request-order.ts";
 import { pickAgent } from "./job-agent.ts";
 import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
-import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
+import { ApplicationNotFound, listApplications } from "@applycalm/core/applications";
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { handBack } from "@applycalm/core/fill";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
@@ -12,7 +12,7 @@ import { dueTurn, jobFit, NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
 import { AskChanged, NoSiteAsked, runsOf } from "@applycalm/core/runs";
-import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
+import { keepAnswersFile } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
@@ -46,9 +46,9 @@ import {
   PicturedMessageSchema,
 } from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
-import { type Move, MoveSchema } from "../shared/record.ts";
+import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
-import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
+import { listedOf, recordOf } from "./applications-view.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
@@ -318,29 +318,6 @@ async function tailorAndFill(
   if (!current()) return;
   await services.runs.chooseCv(id, Number(cv));
   if (!services.runs.working(id)) void services.runs.goOnUnlessAtWork(id, link, current);
-}
-
-/**
- * Keeps the person's move of an application. A move out of work stops the turn at work first, and
- * one queued before the move, so no turn works after it, and none is due (tracking.ts). It waits
- * for turns to begin, so a move made after it may be kept first, and `moves` lets that one stand.
- * Gives whether this move was kept.
- */
-async function moved(
-  services: JobServices,
-  moves: Map<number, number>,
-  given: Move,
-): Promise<boolean> {
-  const id = Number(given.application);
-  const to = storedStatus(given.status);
-  const mine = (moves.get(id) ?? 0) + 1;
-  moves.set(id, mine);
-  const move = () => services.workspace(moveApplication(id, to));
-  let kept = true;
-  if (AT_WORK.includes(to)) await move();
-  else kept = await services.runs.leaveWork(id, move, () => moves.get(id) === mine);
-  services.changed(id);
-  return kept;
 }
 
 const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult =>

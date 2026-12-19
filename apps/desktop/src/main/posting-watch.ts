@@ -10,9 +10,8 @@ import {
   postingToCheck,
 } from "@applycalm/core/postings";
 import { Effect } from "effect";
-import { cleanup } from "./job-cleanup.ts";
 import { answerOf, requestable } from "./posting-request.ts";
-import { turnFailure } from "./turn-ends.ts";
+import { cleanup, turnFailure } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface PostingWatchOptions {

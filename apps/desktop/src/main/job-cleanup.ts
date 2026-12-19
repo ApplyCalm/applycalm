@@ -4,27 +4,10 @@ import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { stopChildRuns } from "@applycalm/core/helpers";
 import type { JobRunOptions } from "./job-run.ts";
-import { cancelWaiting, type Runs } from "./job-tools.ts";
+import { cancelWaiting, refresh, type Runs } from "./job-tools.ts";
 import { stoppedFor } from "./job-turn-end.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
-import { turnFailure } from "./turn-ends.ts";
-
-type Step = () => Promise<unknown> | void;
-
-// A failed step cannot skip the rest. Preserve a single error's identity for the error log.
-export function cleanup(steps: readonly Step[], error: unknown): Promise<never>;
-export function cleanup(steps: readonly Step[]): Promise<void>;
-export async function cleanup(steps: readonly Step[], ...failures: unknown[]): Promise<void> {
-  for (const step of steps) {
-    try {
-      const pending = step();
-      if (pending !== undefined) await pending;
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-  if (failures.length) throw turnFailure(failures);
-}
+import { cleanup, type Step } from "./turn-ends.ts";
 
 // Sweep child rows after the helpers stop. Tell the page only after removing the folder.
 export function lastSteps(
@@ -36,8 +19,11 @@ export function lastSteps(
   return [
     // The parent may already have a confirmed CV choice. Keep its follow-up due.
     () => options.workspace(stopChildRuns(run)).catch(options.cleanupFailed),
-    () => (cwd === undefined ? undefined : rm(cwd, { recursive: true, force: true })),
-    () => options.changed(application),
+    () =>
+      cwd === undefined
+        ? undefined
+        : rm(cwd, { recursive: true, force: true }).catch(options.cleanupFailed),
+    () => refresh(options, application),
   ];
 }
 
@@ -83,7 +69,7 @@ export async function leaveWork(
   latest: () => boolean,
 ): Promise<boolean> {
   if (!latest()) return false;
-  cancelWaiting(runs, application);
+  cancelWaiting(runs, application, (id) => refresh(runs.options, id));
   await stopTurn(runs, application, "move");
   if (!latest()) return false;
   // Out of work, as after a closed posting, no form held is the person's to send (§4.4). A move
