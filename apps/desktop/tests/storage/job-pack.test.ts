@@ -17,16 +17,22 @@ import { keepMessage } from "@applycalm/core/messages";
 import { keepEmailDraft } from "@applycalm/core/pack";
 import { addEntry } from "@applycalm/core/profile";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
-import { endRun, proposeRoute, startRun } from "@applycalm/core/runs";
+import { endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import {
   editSavedAnswer,
   listSavedAnswers,
   removeSavedAnswer,
 } from "@applycalm/core/saved-answers";
 import { storageLayer } from "@applycalm/core/storage";
-import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
+import { approveTailoring, keepTailoring, waitingTailoring } from "@applycalm/core/tailor";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { refusalOf } from "@applycalm/harness-bridge/tools/person-reader";
-import type { NextTurns } from "../../src/main/job-next.ts";
+import { goOn, type NextTurns } from "../../src/main/job-next.ts";
+import { nextTurnsOf } from "../../src/main/job-run.ts";
+import { sharedRuns } from "../../src/main/job-tools.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
+import { failingServer } from "../failing-server.ts";
 import { jobDocument } from "../../src/main/job-document.ts";
 import { testFolder } from "./folder.ts";
 import { openEmailDraft, packTurnScope } from "../../src/main/job-pack.ts";
@@ -53,11 +59,11 @@ const ENTRY = {
 const BY_EMAIL = { kind: "email" as const, evidence: "Posting gives email." };
 const ON_BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 
-async function setupApp(
+async function setupFit(
   folder: string,
   workspace: Workspace,
   route: typeof BY_EMAIL | typeof ON_BOARD,
-): Promise<number> {
+) {
   const application = await workspace(
     addApplication({
       company: null,
@@ -81,6 +87,15 @@ async function setupApp(
   );
   const first = await workspace(startRun(application, "codex"));
   await workspace(proposeRoute(first, route));
+  return { application, cv, first };
+}
+
+async function setupApp(
+  folder: string,
+  workspace: Workspace,
+  route: typeof BY_EMAIL | typeof ON_BOARD,
+) {
+  const { application, cv, first } = await setupFit(folder, workspace, route);
   await workspace(
     proposeCv(first, { cv, reasons: ["Fits"], fit: { strengths: ["TypeScript"], gaps: [] } }),
   );
@@ -191,6 +206,71 @@ async function saved(workspace: Workspace, application: number, question: string
 }
 
 const LINK = "https://jobs.example.com/cedar-loom/frontend";
+const unexpectedTab = () => assert.fail("Unexpected tab access");
+
+async function failedClose(
+  folder: string,
+  workspace: Workspace,
+  application: number,
+  choose?: () => Promise<void>,
+) {
+  const failures: unknown[] = [];
+  let launches = 0;
+  const runs = sharedRuns(
+    {
+      workspace,
+      folder,
+      runs: folder,
+      tab: unexpectedTab,
+      takeFailed: unexpectedTab,
+      cleanupFailed: (error) => failures.push(error),
+      changed: (id) => assert.equal(id, application),
+      appLanguage: () => "en",
+      playbooks: [],
+      harness: () => {
+        launches += 1;
+        return fakeHarness([], launches === 1 && choose ? { released: choose } : {});
+      },
+      agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+    },
+    unexpectedTab,
+  );
+  const { next } = nextTurnsOf(runs, oneAtATime());
+  const runTurn: NextTurns["runTurn"] = (scope) => {
+    assert.ok("link" in scope);
+    return next.runTurn({ ...scope, tools: failingServer });
+  };
+  await goOn({ ...next, runTurn }, application, LINK);
+  assert.equal(failures.length, 1);
+  assert.match(String(failures[0]), /Failed to close tools/);
+  return launches;
+}
+
+void test("a CV choice made during fit starts tailoring even if the fit tools fail to close", async () => {
+  const folder = testFolder("fit-close");
+  const workspace = openWorkspace(folder);
+  const { application, cv, first } = await setupFit(folder, workspace, ON_BOARD);
+  await workspace(endRun(first, "ended"));
+  const choose = async () => {
+    const fit = (await workspace(runsOf(application))).at(-1);
+    assert.ok(fit);
+    await workspace(proposeCv(fit.id, { cv, reasons: ["Fits"], fit: { strengths: [], gaps: [] } }));
+    await workspace(chooseCv(application, cv));
+  };
+  assert.equal(await failedClose(folder, workspace, application, choose), 2);
+  assert.deepEqual((await workspace(waitingTailoring(application)))?.patches, []);
+});
+
+for (const route of [ON_BOARD, BY_EMAIL]) {
+  void test(`an incomplete ${route.kind} turn offers Try again after a failed tool close`, async () => {
+    const folder = testFolder("incomplete-" + route.kind);
+    const workspace = openWorkspace(folder);
+    const application = await setupApp(folder, workspace, route);
+    assert.equal(await failedClose(folder, workspace, application), 1);
+    const end = (await workspace(runsOf(application))).at(-1)?.events.at(-1);
+    assert.equal(end?.kind === "ended" && end.reason, "stopped");
+  });
+}
 
 const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
 /** A made-up question of nine lines of parts in brackets, which takes about half a second to read. */

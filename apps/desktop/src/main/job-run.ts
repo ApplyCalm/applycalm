@@ -293,8 +293,8 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
 }
 
 /**
- * Waits for the turn's end and keeps it, and answers whether it ended with its work done. An error
- * of the app's own ends the run, then rises.
+ * A saved turn can have a CV choice or answers waiting for it. A tool disposal error
+ * must reach the error notice without cancelling that next step.
  */
 async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolean> {
   const { run, cwd, fiber, helpers } = begun;
@@ -326,11 +326,21 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
   };
   const completed = () => ended?.state === "ended" && ended.note === undefined;
+  let saved = false;
+  const close = () => {
+    const closing = runs.ends.close(fiber);
+    if (!saved || !completed() || "keepTailoring" in scope) return closing;
+    if (runs.quitting.now || runs.stoppedBy.has(fiber)) return closing;
+    return closing.catch(runs.options.cleanupFailed);
+  };
   await cleanup([
     readEnd,
-    () => workspace(endRun(run, ended?.state ?? "failed", ended?.note)),
+    async () => {
+      await workspace(endRun(run, ended?.state ?? "failed", ended?.note));
+      saved = true;
+    },
     release,
-    () => runs.ends.close(fiber),
+    close,
     () => ("keepTailoring" in scope ? scope.keepTailoring?.(completed()) : undefined),
     () => {
       if ("keepTailoring" in scope) runs.tailoring.delete(scope.application);

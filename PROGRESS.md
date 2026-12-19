@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 294 on workspace-action-failures (#309). All 232 affected tests pass. Verify on main. The owner delegated merges and backup reviewers on 2026-12-18.
+Next 295 on job-turn-followups. All 38 storage and 209 Electron tests passed. Run checks and council. The owner delegated merges and backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -292,7 +292,7 @@ The stack holds 235 to 246.
 291. Done on main 77cfbf94 (PR 307).
 292. Done on main 5eda673f (PR 304).
 293. Done on main 423311ec (PR 308).
-294. Check failed moves, posting reads and form reviews, and held forms on a failed Hand back (Next 291).
+294. Done on main 003f011a (PR 309).
 295. Check missed follow-ups after a failed tool close on fit, fill, pack and email turns. Check failed notifications on Hand back and posting closure (Next 293).
 296. Check queued actions after a failed Archive (Next 294).
 297. Check failed form cancellation writes, unreadable form pictures, tab exceptions on review, malformed record links and job warnings under Settings (PR 309).
@@ -309,4 +309,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 294. Skip posting checks for missing records. Verify one error on a failed Hand back.
+- 2026-12-19 Next 295. Keep follow-ups after a tool fails to close. Release the tab and stop work on closed postings after a failed notification.
