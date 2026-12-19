@@ -71,8 +71,8 @@ void test("a folder in place of the confirmation stops a turn as an invalid file
 });
 
 void test("a socket in place of the confirmation stops a turn as an invalid file", async (t) => {
-  // A socket's path must stay near 100 bytes, so this folder takes a short name.
-  const data = mkdtempSync(join(tmpdir(), "s-"));
+  // A socket's path must stay under about 100 bytes whatever TMPDIR is, so it sits in /tmp.
+  const data = mkdtempSync(join("/tmp", "applycalm-socket-"));
   t.after(() => rmSync(data, { recursive: true, force: true }));
   const file = join(data, "codex-provider.json");
   const server = createServer();
