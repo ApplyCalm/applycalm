@@ -34,12 +34,15 @@ import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
-function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: string): string {
+function useCodexWords({ provider, codex, savedPath, place }: CodexDetailProps): string {
   const { t } = useTranslation();
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
   if (codex.state === "signedOut") return t("settings.providers.state.codexSignedOut");
-  if (codex.state === "homeChanged") return t("settings.providers.state.codexHomeChanged");
+  if (codex.state === "homeChanged")
+    return place.account
+      ? t("settings.providers.state.codexHomeChanged")
+      : t("settings.providers.state.codexDefaultChanged");
   if (codex.state === "error") {
     if (codex.accountKind === "apiKey") return t("settings.providers.state.codexKeyModelsFailed");
     if (codex.accountKind === "chatgpt") return t("settings.providers.state.codexChatModelsFailed");
@@ -264,7 +267,7 @@ function currentNotice({ notice, codex }: CodexDetailProps): ProviderNotice | un
 export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const { t } = useTranslation();
   const statusRef = useRef<HTMLParagraphElement>(null);
-  const words = useCodexWords(props.provider, props.codex, props.savedPath);
+  const words = useCodexWords(props);
   const keySignIn = useKeySignIn(props.busy !== "signingIn" && offersSignIn(props.codex));
   const control = statusControl(t, props, keySignIn);
   const canSignOut = !keySignIn.keyOpen && offersSignOut(props);
@@ -278,14 +281,17 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
     props.notice === "keyUnconfirmed" &&
     message === "signInFailed" &&
     (props.codex === "loading" || props.codex === "failed" || props.codex.state === "error");
-  const description = (
-    <div className="flex flex-col gap-1">
-      <p ref={statusRef} tabIndex={-1}>
-        {words}
-      </p>
-      {billingWarning ? null : notice}
-    </div>
-  );
+  const description =
+    message === "signInChecking" || message === "signInCancelling" ? (
+      notice
+    ) : (
+      <div className="flex flex-col gap-1">
+        <p ref={statusRef} tabIndex={-1}>
+          {words}
+        </p>
+        {billingWarning ? null : notice}
+      </div>
+    );
   return (
     <SettingsRow
       title={t("settings.providers.statusRow")}

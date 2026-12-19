@@ -148,31 +148,40 @@ export const unavailableOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
 ) => emptyOverview(input, input.binaryPath === null ? "missing" : "error", input.binaryPath, "");
 
-/** The overview of an account whose named home changed since it was added, read with no Codex. */
+/** A folder change makes the previous account and model list unsafe to reuse. */
 export const homeChangedOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
 ) => emptyOverview(input, "homeChanged", input.binaryPath, "");
 
 type LoginEnv = Readonly<Record<string, string>> & { readonly CODEX_HOME: string };
 
-/**
- * A sign-in that starts no Codex in a named home that changed, and that ends showing the change,
- * not signed in, when the home changed while it ran (ARCHITECTURE §3.4).
- */
+/** Only the folder checked in Settings may receive the new login (ARCHITECTURE §3.4). */
 export async function checkedSignIn(steps: {
   readonly signal?: AbortSignal;
   readonly method: CodexLogin["kind"];
   /** Codex's environment in the account's home, or undefined when that home no longer holds. */
   readonly env: () => Promise<LoginEnv | "unavailable" | undefined>;
   readonly changed: () => CodexOverview;
+  readonly recheck?: (() => Promise<CodexOverview>) | undefined;
   readonly signIn: (env: LoginEnv) => Promise<"signedIn" | "cancelled" | "failed">;
   readonly clearPage?: () => void;
   readonly overview: (home: string) => Promise<CodexOverview>;
 }): Promise<CodexSignInResult> {
   const env = await steps.env();
+  if (steps.signal?.aborted && env === undefined && steps.recheck)
+    return { kind: "checkCancelled", overview: steps.changed() };
   if (steps.signal?.aborted) return { kind: "cancelled" };
   if (env === "unavailable") return { kind: "failed" };
-  if (env === undefined) return { kind: "homeChanged", overview: steps.changed() };
+  if (env === undefined) {
+    if (!steps.recheck) return { kind: "homeChanged", overview: steps.changed() };
+    try {
+      const overview = await steps.recheck();
+      if (!steps.signal?.aborted) return { kind: "homeChanged", overview };
+    } catch (error) {
+      if (!steps.signal?.aborted) throw error;
+    }
+    return { kind: "checkCancelled", overview: steps.changed() };
+  }
   const outcome = await steps.signIn(env);
   steps.clearPage?.();
   if (outcome !== "signedIn") return { kind: outcome };

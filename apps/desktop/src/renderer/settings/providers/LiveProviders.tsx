@@ -150,6 +150,7 @@ function useInstall(checks: Checks, notify: Notify) {
 const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
   signedIn: "signedInDone",
   cancelled: "signInCancelled",
+  checkCancelled: "signInCancelled",
   failed: "signInFailed",
   homeChanged: "signInHomeChanged",
 };
@@ -189,7 +190,8 @@ async function signIn(
 ): Promise<SignInAnswer> {
   const result = await asked.catch((): CodexSignInResult => ({ kind: "failed" }));
   const notice = SIGN_IN_NOTICES[result.kind];
-  if (result.kind === "signedIn" || result.kind === "homeChanged") {
+  // Cancelling a folder check leaves no key to look for on disk.
+  if ("overview" in result) {
     return { view: result.overview, notice };
   }
   if (method === "apiKey") {
@@ -249,14 +251,19 @@ function useSignIn(show: ShowCodex, notify: Notify, defaultId: string | undefine
     };
   }, [active, signingIn, turns, show, notify]);
   const begin = useCallback(
-    (account: string | null, method: "chatgpt" | "apiKey", asked: Promise<CodexSignInResult>) => {
+    (account: string | null, apiKey?: string) => {
+      const method = apiKey === undefined ? "chatgpt" : "apiKey";
+      const id = account === null ? defaultId : undefined;
+      const asked =
+        apiKey === undefined
+          ? window.applycalm.signInCodex(account, id)
+          : window.applycalm.signInCodexKey(account, apiKey, id);
       const progress = signInProgress(account, method);
-      const stop =
-        method === "chatgpt" ? window.applycalm.onCodexSignInPage(progress.page) : undefined;
-      const next = { account, answer: signIn(account, method, asked, defaultId), progress };
+      const stop = window.applycalm.onCodexSignInPage(progress.page);
+      const next = { account, answer: signIn(account, method, asked, id), progress };
       pending = next;
       void next.answer.finally(() => {
-        stop?.();
+        stop();
         if (pending === next) pending = undefined;
       });
       setActive(next);
@@ -265,15 +272,8 @@ function useSignIn(show: ShowCodex, notify: Notify, defaultId: string | undefine
     },
     [notify, defaultId],
   );
-  const onSignIn = useCallback(
-    (account: string | null) => begin(account, "chatgpt", window.applycalm.signInCodex(account)),
-    [begin],
-  );
-  const onSignInKey = useCallback(
-    (account: string | null, apiKey: string) =>
-      begin(account, "apiKey", window.applycalm.signInCodexKey(account, apiKey)),
-    [begin],
-  );
+  const onSignIn = useCallback((account: string | null) => begin(account), [begin]);
+  const onSignInKey = begin;
   const links = useSignInLink(active);
   // A cancelled sign-in's page is of no more use, though Codex may take a while to stop.
   const onCancelSignIn = useCallback(() => {
@@ -360,6 +360,8 @@ function CheckedProviders({ state, selected, selectedAccount, visible }: LivePro
   const signIns = useSignIn(show, notify, defaultId);
   const { onSignOut, signingOut } = useSignOut(show, setNotices);
   const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
+  const notice = notices["codex"];
+  const checking = notice === "signInChecking" || notice === "signInCancelling";
   return (
     <ProvidersSection
       read={checks.read}
@@ -367,7 +369,7 @@ function CheckedProviders({ state, selected, selectedAccount, visible }: LivePro
       now={useCheckedNow(checks.read)}
       selected={selected}
       selectedAccount={selectedAccount}
-      codex={checks.codex}
+      codex={checking ? "loading" : checks.codex}
       accounts={{ list, inUse: settings.codexAccount ?? null, views: accountViews.views }}
       pickerState={state}
       piModel={settings.piModel}

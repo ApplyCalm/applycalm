@@ -42,7 +42,10 @@ function answer(method: string, params: unknown) {
         platformOs: "macos",
       };
     case "account/login/start":
-      if (home !== undefined && existsSync(join(home, "wrong-home")))
+      if (
+        home !== undefined &&
+        (existsSync(join(home, "wrong-home")) || existsSync(join(home, "watch-login")))
+      )
         writeFileSync(join(home, "login-request"), "");
       if (marker === undefined || !takesKey(params)) return undefined;
       if (JSON.stringify([process.argv, process.env]).includes(key)) return undefined;

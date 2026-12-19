@@ -38,8 +38,11 @@ export function useCatalogs(
       asked.current.add(id);
       if (catalogs[id] && catalogs[id] !== "loading")
         setCatalogs((current) => ({ ...current, [id]: "loading" }));
-      const view = await read(accountOf(id));
-      setCatalogs((current) => ({ ...current, [id]: view }));
+      const account = accountOf(id);
+      const view = await read(account);
+      // Only named accounts can be removed and added again. Retry the default folder in place.
+      const retry = account === null && typeof view !== "string" && view.state === "homeChanged";
+      setCatalogs((current) => ({ ...current, [id]: retry ? "failed" : view }));
     };
     for (const id of ids.split("\n")) void readOne(id);
   }, [ids, open, read, catalogs]);
