@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Schema } from "effect";
 
@@ -38,11 +38,13 @@ for await (const line of createInterface({ input: process.stdin })) {
   const response = { type: "response", command: type, id, success: true };
   if (type === "get_available_models") {
     assert.ok(process.env["OPENAI_API_KEY"] === "offline-catalog");
+    if (existsSync(process.argv[1] + ".stall")) continue;
     const models = [
       {
         ...model,
         provider: "openai",
         id: "sample",
+        name: existsSync(process.argv[1] + ".invalid") ? "Invalid\nname" : model.name,
         reasoning: true,
         thinkingLevelMap: { minimal: null, xhigh: "xhigh" },
       },

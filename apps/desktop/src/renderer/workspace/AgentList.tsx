@@ -123,8 +123,7 @@ function usePick(props: AgentListProps) {
       (browser.view !== "favorites" || !browser.favorites.has(favoriteOf(item)))
     )
       browser.browse(item.source.id);
-    const change = browser.change(item);
-    if (change) props.onPick(change);
+    void browser.change(item, props.onPick);
     if (item.kind === "model" || item.kind === "pi")
       props.onModelPicked(item.value || null, accountOf(item.source.id));
   };

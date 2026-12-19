@@ -20,7 +20,7 @@ import { messagesOf } from "./messages.ts";
 after(watchFront());
 
 async function checkLatePick(page: Page, plain: string) {
-  await page.evaluate(
+  const accepted = await page.evaluate(
     (application) =>
       window.applycalm.pickJobAgent({
         application,
@@ -34,6 +34,7 @@ async function checkLatePick(page: Page, plain: string) {
     async (id) => (await window.applycalm.getJob(id)).agent,
     shownId(page),
   );
+  assert.equal(accepted, false);
   assert.equal(agent.model, plain);
   assert.equal(agent.effort, null);
 }

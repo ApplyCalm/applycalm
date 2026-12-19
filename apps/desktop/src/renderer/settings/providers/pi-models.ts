@@ -11,18 +11,20 @@ export function piEffortRow(model: PiModels[number], level: string | null | unde
   };
 }
 
-export function usePiModels(enabled: boolean, key?: string) {
+export function usePiModels(enabled: boolean, model?: string, settingsOpen = false) {
+  // Settings can replace Pi while the workspace stays mounted behind it.
+  const key = useMemo(() => ({ model, settingsOpen }), [model, settingsOpen]);
   const [attempt, retry] = useState(0);
   const request = useMemo(() => ({ enabled, attempt }), [enabled, attempt]);
   const [answer, setAnswer] = useState<{
     request: typeof request;
-    key: string | undefined;
+    key: typeof key;
     models: PiModels | "failed";
   }>();
   const cached =
     answer && answer.key === key && answer.models !== "failed" && answer.models.length > 0;
   useEffect(() => {
-    if (!request.enabled || cached) return undefined;
+    if (!request.enabled || key.settingsOpen || cached) return undefined;
     let current = true;
     const receive = (models: PiModels | "failed") => {
       if (current) setAnswer({ request, key, models });

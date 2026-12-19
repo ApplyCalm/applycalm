@@ -122,7 +122,7 @@ const bridge: ApplyCalmBridge = {
   tryJobAgain: (application, searchModel = null) =>
     done(CHANNELS.tryJobAgain, { application, searchModel }),
   confirmJobProvider: (application) => done(CHANNELS.confirmJobProvider, application),
-  pickJobAgent: (pick) => done(CHANNELS.pickJobAgent, pick),
+  pickJobAgent: (pick) => answeredTrue(CHANNELS.pickJobAgent, pick),
   answerSite: (answer) => done(CHANNELS.answerSite, answer),
   chooseCv: (choice) => done(CHANNELS.chooseCv, choice),
   skipJob: (application) => done(CHANNELS.skipJob, application),

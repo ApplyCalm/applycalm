@@ -20,6 +20,7 @@ import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { isSettings } from "../settings/sections.ts";
 import { readCodex } from "../settings/providers/use-codex-accounts.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
@@ -268,6 +269,7 @@ function LiveAgentPicker({
 }) {
   return (
     <AgentPicker
+      settingsOpen={isSettings(location.hash.slice(1))}
       agent={view.agent}
       piInPicker={state.settings.piInPicker}
       directInPicker={state.settings.directInPicker}
@@ -277,9 +279,7 @@ function LiveAgentPicker({
       }
       accounts={state.settings.codexAccounts ?? NO_ACCOUNTS}
       readCatalog={readCodex}
-      onPick={(change) => {
-        void window.applycalm.pickJobAgent({ application: id, ...change });
-      }}
+      onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
     />
   );
 }

@@ -37,18 +37,26 @@ function piSelection(services: JobServices, pick: AgentPick, stored: AgentChoice
  * so a pick made before the page showed the one before it keeps both. The page names an account
  * Settings lists, or none.
  */
-export async function pickAgent(services: JobServices, { application, ...change }: AgentPick) {
+export async function pickAgent(services: JobServices, pick: AgentPick) {
+  let accepted = true;
+  try {
+    await savePick(services, pick);
+  } catch (error) {
+    // The picker can still show the previous model's controls while the job refreshes.
+    if (!(error instanceof StalePick)) throw error;
+    accepted = false;
+  }
+  services.changed(Number(pick.application));
+  return accepted;
+}
+
+async function savePick(services: JobServices, { application, ...change }: AgentPick) {
   if (change.pi) {
-    try {
-      await services.workspace(
-        changeAgent(Number(application), {}, (stored) =>
-          piSelection(services, { application, ...change }, stored),
-        ),
-      );
-    } catch (error) {
-      if (!(error instanceof StalePick)) throw error;
-    }
-    services.changed(Number(application));
+    await services.workspace(
+      changeAgent(Number(application), {}, (stored) =>
+        piSelection(services, { application, ...change }, stored),
+      ),
+    );
     return;
   }
   if (change.openCode) {
@@ -66,7 +74,6 @@ export async function pickAgent(services: JobServices, { application, ...change 
         return { ...OWN_CODEX, openCodeModel: model };
       }),
     );
-    services.changed(Number(application));
     return;
   }
   const { account } = change;
@@ -83,11 +90,5 @@ export async function pickAgent(services: JobServices, { application, ...change 
     const { account: selected, model, effort, serviceTier } = agent;
     return { account: selected, model, effort, serviceTier };
   };
-  try {
-    await services.workspace(changeAgent(Number(application), change, shown));
-  } catch (error) {
-    // The picker can still show Codex controls while a provider change reaches the page.
-    if (!(error instanceof StalePick)) throw error;
-  }
-  services.changed(Number(application));
+  await services.workspace(changeAgent(Number(application), change, shown));
 }
