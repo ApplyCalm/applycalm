@@ -279,6 +279,7 @@ async function failedHandBackNotice(page: WebContents, folder: string, workspace
     },
   });
   const before = page.listenerCount("before-input-event");
+  const mouse = page.listenerCount("before-mouse-event");
   await assert.rejects(
     jobs.handBack(application, async () => undefined),
     failed,
@@ -286,6 +287,7 @@ async function failedHandBackNotice(page: WebContents, folder: string, workspace
   assert.equal(jobs.browserActivity(), "idle");
   assert.equal(jobs.anyWorking(), false);
   assert.equal(page.listenerCount("before-input-event"), before);
+  assert.equal(page.listenerCount("before-mouse-event"), mouse);
 }
 
 async function pendingTurns(page: WebContents, folder: string, workspace: Workspace) {

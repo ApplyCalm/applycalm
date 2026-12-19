@@ -7,8 +7,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Layer, ManagedRuntime } from "effect";
+import { Effect, Layer, ManagedRuntime } from "effect";
 import { TestClock } from "effect/testing";
+import { Statement } from "effect/sql";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { keepPictures } from "@applycalm/core/attachments";
 import { addCv } from "@applycalm/core/cvs";
@@ -28,6 +29,7 @@ import { approveTailoring, keepTailoring, waitingTailoring } from "@applycalm/co
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { refusalOf } from "@applycalm/harness-bridge/tools/person-reader";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
+import { stopTurn } from "../../src/main/job-cleanup.ts";
 import { nextTurnsOf } from "../../src/main/job-run.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
@@ -212,13 +214,23 @@ async function failedClose(
   folder: string,
   workspace: Workspace,
   application: number,
-  choose?: () => Promise<void>,
+  during?: (() => Promise<void>) | "stopAtSave",
 ) {
   const failures: unknown[] = [];
   let launches = 0;
+  let stopped: Promise<void> | undefined;
+  const saving: Statement.Transformer = (statement) =>
+    Effect.sync(() => {
+      const sql = statement.compile()[0];
+      if (!stopped && sql.includes("UPDATE agent_runs SET") && sql.includes("ended_at"))
+        stopped = assert.rejects(stopTurn(runs, application, "byPerson"), /Failed to close tools/);
+      return statement;
+    });
+  const stopAtSave: Workspace = (effect) =>
+    workspace(effect.pipe(Effect.provideService(Statement.CurrentTransformer, saving)));
   const runs = sharedRuns(
     {
-      workspace,
+      workspace: during === "stopAtSave" ? stopAtSave : workspace,
       folder,
       runs: folder,
       tab: unexpectedTab,
@@ -229,7 +241,10 @@ async function failedClose(
       playbooks: [],
       harness: () => {
         launches += 1;
-        return fakeHarness([], launches === 1 && choose ? { released: choose } : {});
+        return fakeHarness(
+          [],
+          launches === 1 && typeof during === "function" ? { released: during } : {},
+        );
       },
       agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     },
@@ -240,7 +255,15 @@ async function failedClose(
     assert.ok("link" in scope);
     return next.runTurn({ ...scope, tools: failingServer });
   };
-  await goOn({ ...next, runTurn }, application, LINK);
+  const turn = goOn({ ...next, runTurn }, application, LINK);
+  if (during === "stopAtSave") {
+    await assert.rejects(turn, /Failed to close tools/);
+    assert.ok(stopped);
+    await stopped;
+    assert.deepEqual(failures, []);
+    return launches;
+  }
+  await turn;
   assert.equal(failures.length, 1);
   assert.match(String(failures[0]), /Failed to close tools/);
   return launches;
@@ -262,14 +285,20 @@ void test("a CV choice made during fit starts tailoring even if the fit tools fa
 });
 
 for (const route of [ON_BOARD, BY_EMAIL]) {
-  void test(`an incomplete ${route.kind} turn offers Try again after a failed tool close`, async () => {
-    const folder = testFolder("incomplete-" + route.kind);
-    const workspace = openWorkspace(folder);
-    const application = await setupApp(folder, workspace, route);
-    assert.equal(await failedClose(folder, workspace, application), 1);
-    const end = (await workspace(runsOf(application))).at(-1)?.events.at(-1);
-    assert.equal(end?.kind === "ended" && end.reason, "stopped");
-  });
+  for (const stop of [false, true]) {
+    const timing = stop ? " with Stop during save" : "";
+    void test(`an incomplete ${route.kind} turn offers Try again after a failed tool close${timing}`, async () => {
+      const folder = testFolder("incomplete-" + route.kind);
+      const workspace = openWorkspace(folder);
+      const application = await setupApp(folder, workspace, route);
+      assert.equal(
+        await failedClose(folder, workspace, application, stop ? "stopAtSave" : undefined),
+        1,
+      );
+      const end = (await workspace(runsOf(application))).at(-1)?.events.at(-1);
+      assert.equal(end?.kind === "ended" && end.reason, "stopped");
+    });
+  }
 }
 
 const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
