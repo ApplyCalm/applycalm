@@ -159,6 +159,39 @@ void test("a quit with no sign-in running ends at once, and starts none after", 
   await assert.rejects(signIns.run(WORK, waiting([], "late")), { message: /quitting/ });
 });
 
+void test("a quit waits for a Remove still deleting its home, and starts no Remove after", async () => {
+  const signIns = codexSignIns();
+  const steps: string[] = [];
+  const deleting = Promise.withResolvers<void>();
+  const removed = signIns.removing(WORK, async () => {
+    await deleting.promise;
+    steps.push("home deleted");
+  });
+  await settled();
+  const quitting = signIns.quit().then(() => steps.push("quit"));
+  await settled();
+  assert.deepEqual(steps, []);
+  deleting.resolve();
+  await Promise.all([removed, quitting]);
+  assert.deepEqual(steps, ["home deleted", "quit"]);
+  let started = false;
+  const late = signIns.removing(SIDE, async () => {
+    started = true;
+  });
+  await assert.rejects(late, { message: /quitting/ });
+  assert.equal(started, false);
+});
+
+void test("a quit still ends when the Remove it waited for fails", async () => {
+  const signIns = codexSignIns();
+  const deleting = Promise.withResolvers<void>();
+  const removed = signIns.removing(WORK, () => deleting.promise);
+  const quitting = signIns.quit();
+  deleting.reject(new Error("The home could not be deleted."));
+  await assert.rejects(removed, { message: "The home could not be deleted." });
+  await quitting;
+});
+
 // Made-up sign-in links: Settings copies the link of the sign-in running now, or opens it again.
 const LINK = "https://auth.example.test/sign-in?state=made-up-1";
 const OTHER_LINK = "https://auth.example.test/sign-in?state=made-up-2";
