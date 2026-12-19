@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Agent } from "../../shared/job.ts";
-import { usePiModels } from "../settings/providers/pi-models.ts";
+import { usePiModels, usePiReturn } from "../settings/providers/pi-models.ts";
 import { useOpenCodeModels } from "../settings/providers/opencode-models.ts";
 import {
   isOpenCodeChoice,
@@ -120,7 +120,12 @@ function catalogStatus(enabled: boolean, result: OpenCodeModels | "checking" | "
 function useDirectCatalogs(props: ModelProps, open: boolean, favorites: readonly FavoriteModel[]) {
   const pi = open && offersPi(props);
   const direct = open && offersDirect(props);
-  const { models, retry: retryPi } = usePiModels(pi, props.piModel, props.settingsOpen);
+  const visit = usePiReturn(offersPi(props) && !props.settingsOpen);
+  const {
+    models,
+    previous,
+    retry: retryPi,
+  } = usePiModels(pi, props.piModel, props.settingsOpen, visit);
   const {
     catalog,
     direct: last,
@@ -147,7 +152,7 @@ function useDirectCatalogs(props: ModelProps, open: boolean, favorites: readonly
     openCodeStatus,
     piSignIn: pi && typeof models !== "string" && !models.length,
     signIn: direct && typeof catalog !== "string" && !catalog.length,
-    pi: typeof models === "string" ? [] : models,
+    pi: models === "checking" && previous ? previous : typeof models === "string" ? [] : models,
     openCode: last,
   };
 }
@@ -304,19 +309,14 @@ export type ModelBrowser = ReturnType<typeof useModelBrowser>;
 
 function directChoices(source: Source, props: ModelProps, catalogs: DirectCatalogs): PickChoice[] {
   const pi = source.kind === "pi";
-  if (pi && catalogs.piStatus === "loading")
-    return [...new Set(catalogs.savedPi)].map((value) => ({
-      value,
-      label: value,
-      fromCodex: true,
-      unavailable: true,
-    }));
+  const checking = pi && catalogs.piStatus === "loading";
   const configured = pi ? props.piModel : props.directModel;
   const current = source.id === sourceOf(props.agent) ? props.agent.model : null;
   const models = pi ? catalogs.pi : catalogs.openCode;
   const names = new Map((models ?? []).map(({ id, name }) => [id, name]));
   const saved = pi ? catalogs.savedPi : catalogs.savedOpenCode;
-  return [...new Set([configured, current, ...names.keys(), ...saved])].flatMap((value) => {
+  const defaults = checking ? [] : [configured, current];
+  return [...new Set([...defaults, ...names.keys(), ...saved])].flatMap((value) => {
     if (!value) return [];
     return [
       {
@@ -325,7 +325,7 @@ function directChoices(source: Source, props: ModelProps, catalogs: DirectCatalo
         fromCodex: true,
         alias: names.get(value),
         unavailable: pi
-          ? value !== configured && value !== current && !names.has(value)
+          ? checking || (value !== configured && value !== current && !names.has(value))
           : catalogs.openCodeStatus !== undefined || !names.has(value),
       },
     ];

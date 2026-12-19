@@ -74,6 +74,7 @@ export interface ProvidersActions extends Omit<
 }
 
 export interface ProvidersSectionProps extends PiProps {
+  readonly pi?: { readonly read: ProvidersRead; readonly refreshing: boolean };
   readonly read: ProvidersRead;
   /** The time the words for the last check count from. */
   readonly now: Date;
@@ -143,10 +144,11 @@ const loadedOf = (view: CodexView) => (view === "loading" || view === "failed" ?
 /** Each provider's row, with the Codex accounts after Codex's own. */
 function rowsOf(props: ProvidersSectionProps): ProviderRow[] {
   const { read, codex, accounts } = props;
-  const phase = phaseOf(read);
   return PROVIDER_IDS.flatMap((id): ProviderRow[] => {
-    const provider = overviewOf(read, id);
+    const result = id === "pi" && props.pi ? props.pi.read : read;
+    const provider = overviewOf(result, id);
     if (id !== "codex") {
+      const phase = id === "pi" && props.pi?.refreshing ? "checking" : phaseOf(result);
       return [{ id, version: provider.version, status: providerStatus(provider, phase) }];
     }
     const own = {
@@ -317,6 +319,8 @@ export function ProvidersSection(props: ProvidersSectionProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const onStartAdd = () => setStage(opened);
   const { read, codex, actions } = props;
+  const pi = props.selected === "pi" ? props.pi : undefined;
+  const selected = pi?.read ?? read;
   const account =
     props.selected === "codex"
       ? props.accounts.list.find((candidate) => candidate.id === props.selectedAccount)
@@ -340,8 +344,8 @@ export function ProvidersSection(props: ProvidersSectionProps) {
             onPi={props.onPi}
             openCode={props.openCode}
             onOpenCode={props.onOpenCode}
-            provider={overviewOf(read, props.selected)}
-            phase={phaseOf(read)}
+            provider={overviewOf(selected, props.selected)}
+            phase={pi?.refreshing ? "checking" : phaseOf(selected)}
             installing={props.installing.has(props.selected)}
             notice={props.notices[props.selected]}
             onInstall={() => actions.onInstall(props.selected)}

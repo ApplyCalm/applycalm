@@ -158,10 +158,11 @@ const bridge: ApplyCalmBridge = {
     parseCodexOverview(await ipcRenderer.invoke(CHANNELS.getCodexOverview, account)),
   chooseCodexBinary: async () =>
     parseCodexBinaryChoice(await ipcRenderer.invoke(CHANNELS.chooseCodexBinary)),
-  getPiModels: async () => parsePiModels(await ipcRenderer.invoke(CHANNELS.getPiModels)),
+  getPiModels: async (mode) => parsePiModels(await ipcRenderer.invoke(CHANNELS.getPiModels, mode)),
   getOpenCodeModels: async (source) =>
     parseOpenCodeModels(await ipcRenderer.invoke(CHANNELS.getOpenCodeModels, source)),
-  getProviders: async () => parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders)),
+  getProviders: async (only) =>
+    parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders, only)),
   installProvider: async (id) =>
     parseProviderInstallResult(await ipcRenderer.invoke(CHANNELS.installProvider, id)),
   cancelProviderInstall: (id) => done(CHANNELS.cancelProviderInstall, id),

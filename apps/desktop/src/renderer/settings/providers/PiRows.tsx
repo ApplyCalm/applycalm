@@ -14,18 +14,29 @@ export interface PiProps extends PickerAccess {
   readonly onPi?: ((model: string, effort?: PiEffort) => void) | undefined;
 }
 
-export function PiRows(props: PiProps) {
+export function PiRows(props: PiProps & { installed: boolean; checking: boolean }) {
   const { t } = useTranslation();
-  const { models, retry } = usePiModels(true);
+  const [draft, setDraft] = useState<PiDraft>();
+  const ready = props.installed && !props.checking;
+  const { models, previous, retry } = usePiModels(ready, undefined, !ready);
+  const checking = models === "checking";
+  const listed = checking ? previous : models === "failed" ? undefined : models;
   const title = t("settings.providers.modelRow");
-  const available = typeof models !== "string" && models.length > 0;
+  const available = !checking && !!listed?.length;
   const why =
     models === "failed" ? t("settings.providers.pi.failed") : t("settings.providers.pi.signIn");
   return (
     <>
-      {available ? (
-        <LoadedPi {...props} models={models} />
-      ) : models === "checking" ? (
+      {!props.installed ? null : listed?.length ? (
+        <LoadedPi
+          {...props}
+          models={listed}
+          draft={draft}
+          setDraft={setDraft}
+          onPi={checking ? undefined : props.onPi}
+          checking={checking}
+        />
+      ) : checking ? (
         <SettingsRow title={title} description={t("settings.providers.checking")} />
       ) : (
         <SettingsRow
@@ -49,10 +60,16 @@ interface PiDraft {
   readonly effort?: PiEffort | undefined;
 }
 
-function LoadedPi(props: PiProps & { models: PiModels }) {
-  const { piModel, piEffort, onPi, models } = props;
+interface LoadedProps extends PiProps {
+  readonly checking: boolean;
+  readonly models: PiModels;
+  readonly draft: PiDraft | undefined;
+  readonly setDraft: (draft: PiDraft) => void;
+}
+
+function LoadedPi(props: LoadedProps) {
+  const { piModel, piEffort, onPi, models, draft, setDraft } = props;
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<PiDraft>();
   const pending = draft?.saved === piModel ? draft : undefined;
   const choice = pending?.choice ?? piModel;
   const title = t("settings.providers.modelRow");
@@ -62,8 +79,8 @@ function LoadedPi(props: PiProps & { models: PiModels }) {
     <bdi dir="ltr" className="wrap-anywhere">
       {model}
     </bdi>
-  ) : piModel ? (
-    t("settings.providers.pi.unavailable", { model: piModel })
+  ) : choice ? (
+    t("settings.providers.pi.unavailable", { model: choice })
   ) : undefined;
   const active = model && model === piModel;
   const picker = (
@@ -74,13 +91,15 @@ function LoadedPi(props: PiProps & { models: PiModels }) {
       selected={model ?? null}
       onPick={(value) => setDraft({ saved: piModel, choice: value })}
       choices={models.map(({ id, name }) => ({ value: id, label: name, fromCodex: true }))}
-      {...(model
-        ? {}
-        : { shown: { value: "", label: t("settings.providers.openCode.chooseModel") } })}
+      {...(props.checking
+        ? { shown: { value: "", label: t("settings.providers.checking") } }
+        : model
+          ? {}
+          : { shown: { value: "", label: t("settings.providers.openCode.chooseModel") } })}
     />
   );
   const effort = active ? piEffort : pending?.effort;
-  const use = active ? undefined : <UsePi model={model} piEffort={effort} onPi={onPi} />;
+  const use = active ? undefined : <UsePi model={selected} piEffort={effort} onPi={onPi} />;
   return (
     <>
       <SettingsRow title={title} control={picker} description={modelId} />
@@ -89,7 +108,7 @@ function LoadedPi(props: PiProps & { models: PiModels }) {
           model={selected}
           piEffort={effort}
           onPi={
-            active
+            active || !onPi
               ? onPi
               : (value, level) => setDraft({ saved: piModel, choice: value, effort: level })
           }
@@ -149,15 +168,18 @@ function UsePi({
   model,
   piEffort,
   onPi,
-}: Pick<PiProps, "onPi" | "piEffort"> & { model: string | undefined }) {
+}: Pick<PiProps, "onPi" | "piEffort"> & { model: PiModels[number] | undefined }) {
   const { t } = useTranslation();
+  const available = model && (!piEffort || model.reasoningEfforts.includes(piEffort));
   return (
     <Button
       size="small"
       kind="main"
-      disabled={!model}
+      disabled={!available}
+      aria-disabled={!onPi || !available}
+      className="aria-disabled:bg-sunken aria-disabled:text-line-strong aria-disabled:hover:bg-sunken"
       onClick={() => {
-        if (model) onPi?.(model, piEffort);
+        if (available) onPi?.(model.id, piEffort);
       }}
     >
       {t("settings.providers.useForApplications")}

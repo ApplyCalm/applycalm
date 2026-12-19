@@ -342,6 +342,7 @@ function AgentChoices(input: ChoicesProps) {
                 : null
             }
             model={pi.name}
+            checking={props.browser.piStatus === "loading"}
             onPick={({ effort }) =>
               props.onPick({ pi: true, model: pi.id, effort: effort || null })
             }

@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 305. Verify retries on main after merge.
+Next 305. Review Pi refresh and verify on main.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -303,7 +303,7 @@ The stack holds 235 to 246.
 302. Done on main dc875f3c (PR 320).
 303. Done on main 293b9a75 (PR 321).
 304. Check OpenCode cleanup on Quit, managed installs and Settings defaults.
-305. Check Pi defaults and stale lists after removal.
+305. Check Pi defaults after removal and late picks with the menu shut.
 306. Done on main 1fe76064 (PR 323).
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
 
@@ -319,4 +319,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Keep the model warning readable beside Pi reasoning at 960 × 640.
+- 2026-12-19 Recheck Pi on return to Settings and the job picker.

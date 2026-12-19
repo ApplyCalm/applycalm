@@ -7,7 +7,6 @@ import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts"
 import { StatusLine, Version } from "./ProvidersPanel.tsx";
 import { type CheckPhase, providerStatus } from "./provider-status.ts";
 import { foundInWords, type ProviderStatus, providerName } from "./provider-words.ts";
-import { PickerRow } from "./PickerRow.tsx";
 import { PiRows, type PiProps } from "./PiRows.tsx";
 import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
@@ -269,11 +268,11 @@ export function ProviderDetail(props: ProviderDetailProps) {
         />
         <LocationRow provider={provider} />
         {provider.id === "pi" ? (
-          provider.state === "found" ? (
-            <PiRows {...props} />
-          ) : (
-            <PickerRow provider="pi" pickerState={props.pickerState} available={false} />
-          )
+          <PiRows
+            {...props}
+            installed={provider.state === "found"}
+            checking={phase === "checking"}
+          />
         ) : provider.id === "opencode" ? (
           <OpenCodeRows
             pickerState={props.pickerState}

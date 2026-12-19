@@ -27,6 +27,7 @@ function reply(text: string, stopReason: string) {
 }
 
 if (scenario === "catalog" && process.argv[3] === "--version") {
+  if (existsSync(process.argv[1] + ".count")) appendFileSync(process.argv[1] + ".versions", "v");
   console.log("1.10.0");
   process.exit(0);
 }
@@ -56,7 +57,10 @@ for await (const line of createInterface({ input: process.stdin })) {
       },
       { ...model, provider: "other" },
     ];
-    answer({ ...response, data: { models } });
+    const available = existsSync(process.argv[1] + ".omit-plain")
+      ? models.filter((item) => item.id !== "plain")
+      : models;
+    answer({ ...response, data: { models: available } });
     continue;
   }
   if (type === "get_state") {
