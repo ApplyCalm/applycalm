@@ -2,6 +2,7 @@
 // or opens it again, and Remove ends every sign-in to the account it removes before it deletes that
 // account's home.
 import type { CodexAccountRef } from "../shared/settings.ts";
+import { oneAtATime, type OneAtATime } from "./one-at-a-time.ts";
 
 interface Running {
   readonly account: CodexAccountRef;
@@ -12,6 +13,7 @@ interface Running {
 }
 
 export interface CodexSignIns {
+  readonly inspecting: OneAtATime;
   /**
    * Runs a sign-in to `account`, or to the person's own Codex when null, ending the one before.
    * The sign-in `offer`s the link to its page once Codex gives it.
@@ -56,7 +58,16 @@ async function removeAfterLogin<T>(
   }
 }
 
+async function stopSignIns(unfinished: Set<Running>, inspecting: OneAtATime) {
+  for (const signIn of unfinished) signIn.controller.abort();
+  // Each sign-in's own caller hears how it ended.
+  await Promise.allSettled([...unfinished].map((signIn) => signIn.finished));
+  // Settings can start an account check without starting a sign-in.
+  await inspecting.idle();
+}
+
 export function codexSignIns(): CodexSignIns {
+  const inspecting = oneAtATime();
   let running: Running | undefined;
   // A cancelled sign-in may still hold its home after a newer one has started.
   const unfinished = new Set<Running>();
@@ -88,6 +99,7 @@ export function codexSignIns(): CodexSignIns {
     if (signingOut) throw new Error("Codex is signing out.");
   };
   return {
+    inspecting,
     run: async (account, signIn) => {
       available();
       return run(account, signIn);
@@ -111,11 +123,9 @@ export function codexSignIns(): CodexSignIns {
       available();
       return removeAfterLogin(unfinished, removals, account, remove);
     },
-    quit: async () => {
+    quit: () => {
       quitting = true;
-      for (const signIn of unfinished) signIn.controller.abort();
-      // Each sign-in's own caller hears how it ended.
-      await Promise.allSettled([...unfinished].map((signIn) => signIn.finished));
+      return stopSignIns(unfinished, inspecting);
     },
   };
 }

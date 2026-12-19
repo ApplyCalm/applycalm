@@ -94,6 +94,8 @@ async function hold(folder: string, cue: string, signal: string): Promise<void> 
 }
 
 async function beforeRead(folder: string): Promise<void> {
+  if (existsSync(join(folder, "slow-stop")))
+    process.once("SIGTERM", () => writeFileSync(join(folder, "stopping"), ""));
   const first = join(folder, "allow-first");
   if (existsSync(first)) unlinkSync(first);
   else await hold(folder, "before-read", "reading");

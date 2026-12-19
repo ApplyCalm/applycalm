@@ -281,7 +281,7 @@ async function signOutOf(
 }
 
 function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices): void {
-  const inspecting = oneAtATime();
+  const { inspecting } = services.signIns;
   const overview = (account: CodexAccountRef, home?: string) =>
     inspecting.inTurn(() => overviewOf(services, account, { home }));
   handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, overview);
