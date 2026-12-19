@@ -247,6 +247,7 @@ async function runSetup(
     runs,
     providers: {
       quitting: quitting.signal,
+      data,
       codexEnv: env,
       piKeys: keys,
       directModels: {},
@@ -373,7 +374,6 @@ async function start(): Promise<void> {
   const window = await openWindow();
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
-  serveCodexAccounts(window, app.getPath("userData"), settings, signIns);
   const folder = join(app.getPath("userData"), "workspace");
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
@@ -399,6 +399,7 @@ async function start(): Promise<void> {
     ...browser,
     held,
   };
+  serveCodexAccounts(window, setup.providers, settings, signIns);
   const imports = importFlow({ ...setup, workspace });
   serveCvImport(window, text, imports);
   serveCvs(window, { workspace, messages: text, faces });
@@ -411,7 +412,6 @@ async function start(): Promise<void> {
   serveSettingsInfo(window, {
     workspace,
     folder,
-    data: app.getPath("userData"),
     runsDir: setup.runs,
     deletionFailed: () => caught.deletionFailed("openCodeCleanupModels"),
     ...setup.providers,

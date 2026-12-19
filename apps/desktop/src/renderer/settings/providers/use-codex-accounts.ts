@@ -14,11 +14,26 @@ export async function readCodex(account: string | null): Promise<CodexView> {
 }
 
 /**
+ * The account ApplyCalm made whose folder holds the default Codex folder, or null. Undefined when
+ * the main process could not say, so Remove waits instead of promising too much.
+ */
+async function readHolder(): Promise<string | null | undefined> {
+  try {
+    return await window.applycalm.getCodexDefaultHolder();
+  } catch {
+    // The same folders fail the Codex checks, and the page says so where those show.
+    return undefined;
+  }
+}
+
+/**
  * Each account's check, read when the page opens and when an account is added. The main process
  * checks one Codex at a time. A sign-in can update a shared folder while a check is running.
  */
 export function useAccountViews(ids: readonly string[]) {
   const [views, setViews] = useState<Readonly<Record<string, CodexView>>>({});
+  // Add and Remove change which account holds the default folder, and both change the list.
+  const [holder, setHolder] = useState<string | null>();
   const pending = useRef(new Set<string>());
   const readAll = useCallback((each: readonly string[]) => {
     const mine = new Set(each);
@@ -29,6 +44,11 @@ export function useAccountViews(ids: readonly string[]) {
       setViews((current) => ({ ...current, [id]: view }));
     };
     for (const id of each) void readOne(id);
+    const readHeld = async () => {
+      const id = await readHolder();
+      if (pending.current === mine) setHolder(id);
+    };
+    void readHeld();
   }, []);
   // The ids as one string, so the check runs again only when the list of accounts changes.
   const listed = ids.join("\n");
@@ -48,7 +68,7 @@ export function useAccountViews(ids: readonly string[]) {
     pending.current.delete(id);
     setViews((current) => ({ ...current, [id]: view }));
   }, []);
-  return { views, checkAll, show };
+  return { known: { views, holder }, checkAll, show };
 }
 
 async function onBrowseHome() {
@@ -109,7 +129,7 @@ function useRemoveAccount(saveWith: SettingsState["saveWith"], checkDefault: () 
   // A second Remove while the first still runs would ask the main process twice.
   const removing = useRef(new Set<string>());
   return useCallback(
-    (id: string, busy: () => void) => {
+    (id: string, busy: () => void, held: boolean) => {
       if (removing.current.has(id)) return;
       removing.current.add(id);
       const remove = async () => {
@@ -122,11 +142,11 @@ function useRemoveAccount(saveWith: SettingsState["saveWith"], checkDefault: () 
             return undefined;
           });
           if (inUse) return busy();
-          if (!removed) return;
-          // The default folder can lose an account sharing it, or go with the account's folder.
-          checkDefault();
+          // The default folder went with the account's, and its last check still shows a sign-in.
+          if (removed && held) checkDefault();
           // The account's page is gone, so the page shows the person's own Codex.
-          if (location.hash === `#settings/codex/${id}`) location.hash = "settings/codex";
+          if (removed && location.hash === `#settings/codex/${id}`)
+            location.hash = "settings/codex";
         } finally {
           removing.current.delete(id);
         }

@@ -38,6 +38,8 @@ export interface AccountsView {
   /** The account runs use, or null for the Codex in the person's own home. */
   readonly inUse: string | null;
   readonly views: Readonly<Record<string, CodexView>>;
+  /** The account whose folder holds the default Codex folder, null for none, undefined unknown. */
+  readonly holder: string | null | undefined;
 }
 
 /** Each Codex action names its account, or null for the person's own Codex. */
@@ -67,7 +69,8 @@ export interface ProvidersActions extends Omit<
   readonly onSignInKey: (account: string | null, apiKey: string) => void;
   readonly onRename: (account: string, name: string) => void;
   readonly onUse: (account: string | null) => void;
-  readonly onRemove: (account: string, busy: () => void) => void;
+  /** `held` says the default Codex folder goes with the account's, so its check is stale. */
+  readonly onRemove: (account: string, busy: () => void, held: boolean) => void;
   readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
   /** A Codex home folder the person picks, or undefined when they cancel. */
   readonly onBrowseHome: () => Promise<string | undefined>;
@@ -229,6 +232,7 @@ function codexPageProps(
     place: {
       account,
       sharing,
+      holdsDefault: accounts.holder === undefined ? undefined : accounts.holder === account?.id,
       anyAccount:
         accounts.list.length > 0 || props.piModel !== undefined || props.openCode !== undefined,
       inUse: !props.piModel && !props.openCode && (inUse?.id ?? null) === ref,
@@ -253,7 +257,7 @@ function codexPageProps(
       onSignInKey: (apiKey) => actions.onSignInKey(ref, apiKey),
       onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
       onUse: () => actions.onUse(ref),
-      onRemove: (onBusy) => (ref === null ? undefined : actions.onRemove(ref, onBusy)),
+      onRemove: (onBusy, held) => (ref === null ? undefined : actions.onRemove(ref, onBusy, held)),
       onStartAdd,
     },
   };

@@ -378,7 +378,7 @@ function CheckedProviders({ state, selected, selectedAccount, visible }: LivePro
       selected={selected}
       selectedAccount={selectedAccount}
       codex={checking ? "loading" : checks.codex}
-      accounts={{ list, inUse: settings.codexAccount ?? null, views: accountViews.views }}
+      accounts={{ list, inUse: settings.codexAccount ?? null, ...accountViews.known }}
       pickerState={state}
       piModel={settings.piModel}
       piEffort={settings.piEffort}
