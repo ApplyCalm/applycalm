@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 314. Merge PR 333.
+Next 315. Check empty, default and Windows Codex paths.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -312,9 +312,10 @@ The stack holds 235 to 246.
 311. Done.
 312. Done.
 313. Done.
-314. Check Codex provider files.
-315. Check default, empty and Windows Codex paths, shared login warnings, sign-out waits, Cancel and Remove during verification or Quit and failed checks.
+314. Done.
+315. Check shared login warnings, sign-out waits, Cancel and Remove during verification or Quit and failed checks. Run the Windows cases on Windows.
 316. Handle provider saves that fail or meet Remove, and named-account folder changes. Keep held forms.
+317. Name an unusable default Codex folder when a job or import ends.
 
 ## Questions
 
@@ -328,4 +329,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Keep the socket test's path short whatever TMPDIR is.
+- 2026-12-20 Refuse an empty Codex account home.
