@@ -1,6 +1,7 @@
 // Starts Codex's app server as a child process and speaks to it over its standard input and output.
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import type { Readable } from "node:stream";
 import { Effect, Option, type Scope, Stream } from "effect";
 import { CodexGone, type Transport } from "./client.ts";
 
@@ -79,6 +80,17 @@ function listenedTo(child: ChildProcessWithoutNullStreams, heard: Heard) {
   return child;
 }
 
+/**
+ * The lines Codex writes on `output`, then `why` it stopped. The iterator listens from the start,
+ * as one made after `output` closed waits forever and Codex can exit before the reader runs.
+ */
+export const linesOf = (output: Readable, why: () => CodexGone) => {
+  const lines = createInterface({ input: output })[Symbol.asyncIterator]();
+  return Stream.fromAsyncIterable({ [Symbol.asyncIterator]: () => lines }, why).pipe(
+    Stream.concat(Stream.suspend(() => Stream.fail(why()))),
+  );
+};
+
 /** Starts Codex's app server, and stops it when the scope closes, once it has exited. */
 export const startCodex = (command: CodexCommand): Effect.Effect<Transport, never, Scope.Scope> =>
   Effect.gen(function* () {
@@ -100,9 +112,7 @@ export const startCodex = (command: CodexCommand): Effect.Effect<Transport, neve
     );
     const why = () =>
       new CodexGone({ message: `Codex stopped: ${heard.ended}. ${heard.said.trim()}`.trim() });
-    const lines = Stream.fromAsyncIterable(createInterface({ input: child.stdout }), why).pipe(
-      Stream.concat(Stream.suspend(() => Stream.fail(why()))),
-    );
+    const lines = linesOf(child.stdout, why);
     const send = (line: string) =>
       Effect.callback<void, CodexGone>((resume) => {
         child.stdin.write(line, (error) => {

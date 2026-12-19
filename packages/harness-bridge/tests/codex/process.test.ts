@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Effect, Exit, Fiber, Scope } from "effect";
+import { Effect, Exit, Fiber, Scope, Stream } from "effect";
 import { TestClock } from "effect/testing";
-import { startCodex } from "../../src/codex/process.ts";
+import { CodexGone } from "../../src/codex/client.ts";
+import { linesOf, startCodex } from "../../src/codex/process.ts";
 import { isGone, until } from "./processes.ts";
 
 const ENV = { PATH: "/usr/bin:/bin" };
@@ -210,6 +213,22 @@ void test("a send to a Codex that closed its input fails, says why, and leaves n
   } finally {
     process.off("uncaughtException", keep);
   }
+});
+
+void test("output that ends before it is read still gives each line, then why Codex stopped", async () => {
+  const output = new PassThrough();
+  const lines = linesOf(output, () => new CodexGone({ message: "Codex stopped: it exited." }));
+  const ended = once(output, "end");
+  output.end('{"id":0}\n{"id":1}\n');
+  await ended;
+  const read: string[] = [];
+  const stopped = await Effect.runPromise(
+    Stream.runForEach(lines, (line) => Effect.sync(() => read.push(line))).pipe(
+      Effect.match({ onSuccess: () => "no reason", onFailure: (gone) => gone.message }),
+    ),
+  );
+  assert.deepEqual(read, ['{"id":0}', '{"id":1}']);
+  assert.equal(stopped, "Codex stopped: it exited.");
 });
 
 void test("a scope whose Codex never started closes with no wait", async () => {
