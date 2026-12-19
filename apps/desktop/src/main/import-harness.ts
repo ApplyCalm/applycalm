@@ -248,9 +248,13 @@ function sessionChecked(
   const use = (task: Effect.Effect<string, unknown>) =>
     Effect.flatMap(
       Effect.tryPromise({
-        try: () => codexHome(envFor(env, accountHome)),
+        try: async () => {
+          // Codex reads an empty CODEX_HOME as the default home, which no account may stand for.
+          if (accountHome === "") throw new UnusableHome();
+          return codexHome(envFor(env, accountHome));
+        },
         catch: (error) =>
-          error instanceof UnusableHome && accountHome
+          error instanceof UnusableHome && accountHome !== undefined
             ? new CodexHomeChanged({ home: accountHome })
             : error,
       }),

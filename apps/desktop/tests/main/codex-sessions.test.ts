@@ -7,6 +7,7 @@ import { Effect, Fiber, Result } from "effect";
 import { CodexHomeChanged, homeHolds } from "../../src/main/codex-accounts.ts";
 import { codexHome, codexSessions, homePath, UnusableHome } from "../../src/main/codex-sessions.ts";
 import { desktopCodexEnv, importHarness } from "../../src/main/import-harness.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 
 void test("Windows uses the profile or an explicit Codex home regardless of casing", () => {
   const shell = { HOME: "D:\\shell", UserProfile: "C:\\Sample" };
@@ -86,6 +87,35 @@ const search = {
   task: "Search",
   found: async () => undefined,
 };
+
+void test("an account with an empty home stops as changed and leaves the default login free", async (t) => {
+  const data = realpathSync(mkdtempSync(join(tmpdir(), "codex-empty-")));
+  t.after(() => rmSync(data, { recursive: true, force: true }));
+  const own = join(data, ".codex");
+  mkdirSync(own, { mode: 0o700 });
+  const sessions = codexSessions();
+  const settings: Settings = {
+    language: "en",
+    appearance: "light",
+    codexAccounts: [{ id: "codex-11111111-1111-4111-8111-111111111111", name: "Work", home: "" }],
+  };
+  const signOuts: string[] = [];
+  const make = importHarness(
+    [{ calls: [] }],
+    { HOME: data },
+    {
+      sessions,
+      codex: () => ({ home: "", program: null }),
+      homeHolds: async (path) => {
+        signOuts.push(await sessions.signOut(own, async () => "signed out"));
+        return homeHolds(data, settings, path);
+      },
+    },
+  );
+  const result = await Effect.runPromise(Effect.result(make(undefined).runSearch(search)));
+  assert.ok(Result.isFailure(result) && result.failure instanceof CodexHomeChanged, String(result));
+  assert.ok(!signOuts.includes("busy"), String(signOuts));
+});
 
 void test("a Codex turn holds its own login until interrupted", async () => {
   const sessions = codexSessions();
