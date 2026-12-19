@@ -38,7 +38,12 @@ export function searchRoots(input: {
   }
   const sep = platform === "win32" ? ";" : delimiter;
   // A folder that is not absolute names one place here and another in the folder a run starts in.
-  const pathDirs = input.path.split(sep).filter((dir) => isAbsoluteOn(platform, dir));
+  const pathDirs = input.path
+    .split(sep)
+    .map((dir) =>
+      platform === "win32" && dir.startsWith('"') && dir.endsWith('"') ? dir.slice(1, -1) : dir,
+    )
+    .filter((dir) => isAbsoluteOn(platform, dir));
   const appDirs = platform === "darwin" ? ["/Applications", join(input.home, "Applications")] : [];
   const dataHome = input.dataHome;
   return {
@@ -50,7 +55,7 @@ export function searchRoots(input: {
   };
 }
 
-function isAbsoluteOn(platform: NodeJS.Platform, path: string): boolean {
+export function isAbsoluteOn(platform: NodeJS.Platform, path: string): boolean {
   return (platform === "win32" ? win32 : posix).isAbsolute(path);
 }
 

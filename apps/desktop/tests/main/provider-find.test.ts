@@ -149,6 +149,11 @@ void test("searchRoots skips PATH folders that are not absolute", () => {
   const windows = { home: "C:\\Users\\maya", providerRoot: undefined, platform: "win32" } as const;
   const win = searchRoots({ ...windows, path: "C:\\tools;.;bin;D:\\bin" });
   assert.deepEqual(win.pathDirs, ["C:\\tools", "D:\\bin"]);
+  const quoted = searchRoots({
+    ...windows,
+    path: '"C:\\Program Files\\Tools";"bin";"C:\\Windows\\System32"',
+  });
+  assert.deepEqual(quoted.pathDirs, ["C:\\Program Files\\Tools", "C:\\Windows\\System32"]);
 });
 
 void test("searchRoots looks only inside a test's folder when the test names one", () => {
