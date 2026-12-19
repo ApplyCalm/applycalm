@@ -28,6 +28,8 @@ const takesKey = Schema.is(
 function answer(method: string, params: unknown) {
   switch (method) {
     case "initialize":
+      if (home !== undefined && existsSync(join(home, "wrong-home")))
+        writeFileSync(join(home, "initialized"), "");
       return {
         userAgent: "codex/0.174.0",
         codexHome:
@@ -40,6 +42,8 @@ function answer(method: string, params: unknown) {
         platformOs: "macos",
       };
     case "account/login/start":
+      if (home !== undefined && existsSync(join(home, "wrong-home")))
+        writeFileSync(join(home, "login-request"), "");
       if (marker === undefined || !takesKey(params)) return undefined;
       if (JSON.stringify([process.argv, process.env]).includes(key)) return undefined;
       writeFileSync(marker, "apiKey");
@@ -104,6 +108,8 @@ else if (process.argv[2] === "debug") {
       await hold(home, "before-save", "saving");
     if (method === "account/read" && home !== undefined) await beforeRead(home);
     const result = answer(method, params);
+    if (method === "account/login/start" && home !== undefined)
+      await hold(home, "after-save", "saved");
     // The account is on disk, but the app can still cancel before receiving the reply.
     if (
       method === "account/login/start" &&

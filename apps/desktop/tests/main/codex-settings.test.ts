@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -153,7 +154,7 @@ void test("a sign-in in a named home that changed starts no Codex and ends showi
 });
 
 void test("a sign-in whose named home changed while it ran ends showing the change, not signed in", async () => {
-  const shell = { PATH: "/usr/bin" };
+  const shell = { PATH: "/usr/bin", CODEX_HOME: "/made-up" };
   const used: unknown[] = [];
   const result = await checkedSignIn({
     method: "chatgpt",
@@ -181,7 +182,7 @@ void test("sign-in succeeds only when the account in that home uses the chosen m
   const check = (overview: typeof CHANGED, method: "apiKey" | "chatgpt" = "apiKey") =>
     checkedSignIn({
       method,
-      env: () => Promise.resolve({}),
+      env: () => Promise.resolve({ CODEX_HOME: "/made-up" }),
       changed: () => CHANGED,
       signIn: () => Promise.resolve("signedIn"),
       overview: () => Promise.resolve(overview),
@@ -244,7 +245,7 @@ void test("runCodexSignIn starts no Codex when Cancel comes while it prepares it
   const controller = new AbortController();
   const outcome = runCodexSignIn({
     binaryPath: codex,
-    env: { PATH: process.env["PATH"] ?? "", STARTED: started },
+    env: { PATH: process.env["PATH"] ?? "", STARTED: started, CODEX_HOME: "/made-up" },
     runsDir,
     login: { kind: "chatgpt", openBrowser: () => Promise.resolve() },
     signal: controller.signal,
@@ -289,7 +290,7 @@ void test(
     const controller = new AbortController();
     const outcome = runCodexSignIn({
       binaryPath: codex,
-      env: { PATH: process.env["PATH"] ?? "", STOPPING: stopping },
+      env: { PATH: process.env["PATH"] ?? "", STOPPING: stopping, CODEX_HOME: "/made-up" },
       runsDir: join(folder, "runs"),
       login: { kind: "chatgpt", openBrowser: () => Promise.resolve() },
       signal: controller.signal,
@@ -307,7 +308,7 @@ async function signInWithKey(folder: string, apiKey: string) {
   const runsDir = join(folder, "runs");
   const outcome = await runCodexSignIn({
     binaryPath: join(here, "..", "key-codex.ts"),
-    env: { PATH: process.env["PATH"] ?? "", CODEX_HOME: folder },
+    env: { PATH: process.env["PATH"] ?? "", CODEX_HOME: realpathSync(folder) },
     runsDir,
     login: { kind: "apiKey", apiKey: Redacted.make(apiKey) },
     signal: new AbortController().signal,

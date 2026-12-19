@@ -23,6 +23,7 @@ import { onSession, readSession, replaySession } from "./replay.ts";
 
 // The sessions were recorded from Codex in stand-in homes, with the network shut.
 const HOME = "/stand-in/home";
+const CODEX_HOME = "/stand-in/home/.codex";
 const here = dirname(fileURLToPath(import.meta.url));
 const stub = join(here, "..", "fixtures", "codex", "record-args.ts");
 
@@ -207,7 +208,7 @@ const INIT_EXCHANGE = [
       id: 0,
       result: {
         userAgent: "codex/0.174.0",
-        codexHome: "/stand-in/home/.codex",
+        codexHome: CODEX_HOME,
         platformFamily: "unix",
         platformOs: "macos",
       },
@@ -247,7 +248,7 @@ void test("startCodexChatGptLogin opens https authUrl and waits for account/logi
           },
         ]);
         const client = yield* makeCodexClient(replay.transport);
-        const result = yield* startCodexChatGptLogin(client, async (url) => {
+        const result = yield* startCodexChatGptLogin(client, CODEX_HOME, async (url) => {
           opened.push(url);
         });
         yield* replay.finished;
@@ -278,7 +279,7 @@ void test("startCodexChatGptLogin rejects non-https authUrl without opening the 
           },
         ]);
         const client = yield* makeCodexClient(replay.transport);
-        return yield* startCodexChatGptLogin(client, async () => {
+        return yield* startCodexChatGptLogin(client, CODEX_HOME, async () => {
           throw new Error("should not open non-https URL");
         });
       }),
@@ -308,7 +309,11 @@ const signInWithKey = (reply: Record<string, unknown>) =>
           { from: "codex", message: { id: 1, ...reply } },
         ]);
         const client = yield* makeCodexClient(replay.transport);
-        const outcome = yield* startCodexApiKeyLogin(client, Redacted.make(MADE_UP_KEY));
+        const outcome = yield* startCodexApiKeyLogin(
+          client,
+          CODEX_HOME,
+          Redacted.make(MADE_UP_KEY),
+        );
         yield* replay.finished;
         return outcome;
       }),

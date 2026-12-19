@@ -185,6 +185,7 @@ async function signIn(
   account: string | null,
   method: "chatgpt" | "apiKey",
   asked: Promise<CodexSignInResult>,
+  defaultId: string | undefined,
 ): Promise<SignInAnswer> {
   const result = await asked.catch((): CodexSignInResult => ({ kind: "failed" }));
   const notice = SIGN_IN_NOTICES[result.kind];
@@ -193,6 +194,15 @@ async function signIn(
   }
   if (method === "apiKey") {
     const view = await readCodex(account);
+    // A different folder cannot tell us whether Codex saved a key in the first one.
+    if (
+      account === null &&
+      defaultId &&
+      typeof view !== "string" &&
+      view.defaultId !== defaultId &&
+      view.accountKind !== "apiKey"
+    )
+      return { view, notice: "keyMayBill" };
     return { view, notice: interruptedKeyNotice(view, result.kind) };
   }
   return result.kind === "failed" ? { view: await readCodex(account), notice } : { notice };
@@ -212,7 +222,7 @@ function useSignInLink(active: PendingSignIn | undefined) {
 }
 
 /** Both sign-in methods share the same Cancel action across accounts. */
-function useSignIn(show: ShowCodex, notify: Notify) {
+function useSignIn(show: ShowCodex, notify: Notify, defaultId: string | undefined) {
   const [active, setActive] = useState(() => pending);
   const signingIn = active === undefined ? undefined : (active.account ?? "codex");
   const [signInPage, setSignInPage] = useState<string | undefined>(undefined);
@@ -243,7 +253,7 @@ function useSignIn(show: ShowCodex, notify: Notify) {
       const progress = signInProgress(account, method);
       const stop =
         method === "chatgpt" ? window.applycalm.onCodexSignInPage(progress.page) : undefined;
-      const next = { account, answer: signIn(account, method, asked), progress };
+      const next = { account, answer: signIn(account, method, asked, defaultId), progress };
       pending = next;
       void next.answer.finally(() => {
         stop?.();
@@ -253,7 +263,7 @@ function useSignIn(show: ShowCodex, notify: Notify) {
       setSignInPage(undefined);
       notify(account ?? "codex", method === "apiKey" ? "signingInKeyHint" : "signingInHint");
     },
-    [notify],
+    [notify, defaultId],
   );
   const onSignIn = useCallback(
     (account: string | null) => begin(account, "chatgpt", window.applycalm.signInCodex(account)),
@@ -346,7 +356,8 @@ function CheckedProviders({ state, selected, selectedAccount, visible }: LivePro
   const { installations, notices, setNotices, notify } = useProviderNotices(checks, visible);
   const show = useSignInOverview(list, checks, accountViews);
   const installs = useInstall(checks, notify);
-  const signIns = useSignIn(show, notify);
+  const defaultId = typeof checks.codex === "string" ? undefined : checks.codex.defaultId;
+  const signIns = useSignIn(show, notify, defaultId);
   const { onSignOut, signingOut } = useSignOut(show, setNotices);
   const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
   return (

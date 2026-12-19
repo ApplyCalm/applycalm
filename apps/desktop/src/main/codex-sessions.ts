@@ -1,33 +1,71 @@
 import { randomUUID } from "node:crypto";
-import { realpath } from "node:fs/promises";
-import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { access, constants, lstat, mkdir, realpath, stat } from "node:fs/promises";
+import { homedir, userInfo } from "node:os";
+import { dirname, isAbsolute, join, win32 } from "node:path";
 import { Effect } from "effect";
-import { isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
+import { isFileError, isMissing } from "./file-errors.ts";
 
 export class UnusableHome extends Error {}
 
-// Codex may create its own folder. Resolve its existing parents before taking the session lock.
-async function resolved(path: string): Promise<string> {
+// A dangling link could redirect a login if its target appears after this check.
+async function absent(path: string) {
   try {
-    return await realpath(path);
+    await lstat(path);
+    return false;
   } catch (error) {
-    const parent = dirname(path);
-    if (isMissing(error) && parent !== path) return join(await resolved(parent), basename(path));
-    if (isLoop(error) || isNotFolder(error) || isRefused(error)) throw new UnusableHome();
+    if (isMissing(error)) return true;
     throw error;
   }
 }
 
-export function homePath(env: Readonly<Record<string, string>>) {
-  return env["CODEX_HOME"] || join(env["HOME"] || homedir(), ".codex");
+export function homePath(
+  env: Readonly<Record<string, string>>,
+  platform: NodeJS.Platform = process.platform,
+  windowsProfile?: string,
+) {
+  if (platform === "win32") {
+    // Codex asks Windows for the profile folder. USERPROFILE can point to a different account.
+    const path = env["CODEX_HOME"] || win32.join(windowsProfile ?? userInfo().homedir, ".codex");
+    // Node on Windows collapses parent components before stat sees them.
+    if (
+      !win32.isAbsolute(path) ||
+      win32.parse(path).root.length < 2 ||
+      path.split(/[\\/]/u).includes("..")
+    )
+      throw new UnusableHome();
+    return path;
+  }
+  return env["CODEX_HOME"] || `${env["HOME"] || homedir()}/.codex`;
 }
 
 // Only resolve a path selected by the app. A path sent by a harness must never cause a file read.
-export async function codexHome(env: Readonly<Record<string, string>>): Promise<string> {
+export async function codexFolder(env: Readonly<Record<string, string>>, login?: AbortSignal) {
   const path = homePath(env);
   if (!isAbsolute(path)) throw new UnusableHome();
-  return resolved(path);
+  try {
+    if (!env["CODEX_HOME"] && (await absent(path))) {
+      const parent = dirname(path);
+      if (!(await stat(parent)).isDirectory()) throw new UnusableHome();
+      const home = join(await realpath(parent), ".codex");
+      // Codex requires an existing folder whenever we pin CODEX_HOME.
+      if (!login || login.aborted) return { home, missing: true };
+      await mkdir(home, { mode: 0o700 });
+      if ((await realpath(path)) !== home) throw new UnusableHome();
+      return { home, missing: false };
+    }
+    // Check the original path before realpath can collapse a file followed by "..".
+    if (!(await stat(path)).isDirectory()) throw new UnusableHome();
+    const home = await realpath(path);
+    await access(home, constants.R_OK | constants.W_OK | constants.X_OK);
+    return { home, missing: false };
+  } catch (error) {
+    if (isFileError(error)) throw new UnusableHome();
+    throw error;
+  }
+}
+
+export async function codexHome(env: Readonly<Record<string, string>>): Promise<string> {
+  return (await codexFolder(env)).home;
 }
 
 export type CodexSessions = ReturnType<typeof codexSessions>;

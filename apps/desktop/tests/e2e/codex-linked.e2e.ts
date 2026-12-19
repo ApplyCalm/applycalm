@@ -4,18 +4,87 @@ import {
   existsSync,
   mkdirSync,
   realpathSync,
+  renameSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
+import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
+import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 const account = "codex-11111111-1111-4111-8111-111111111111";
+
+void test(
+  "first sign-in creates only the default Codex folder under a linked profile",
+  LIMIT,
+  async () => {
+    const user = freshFolder("new-user");
+    const link = join(freshFolder("profile"), "user");
+    symlinkSync(user, link, "dir");
+    const home = join(user, ".codex");
+    const app = await startApp(
+      freshFolder("first-login"),
+      {
+        language: "en",
+        appearance: "light",
+        codexPath,
+      },
+      { HOME: link },
+    );
+    try {
+      const view = await app.page.evaluate(() => window.applycalm.getCodexOverview(null));
+      assert.equal(view.state, "signedOut");
+      assert.equal(existsSync(home), false);
+      const result = await app.page.evaluate(() =>
+        window.applycalm.signInCodexKey(null, "made-up-key-0001"),
+      );
+      assert.equal(result.kind, "signedIn");
+      assert.equal(statSync(home).mode & 0o077, 0);
+      assert.ok(existsSync(join(home, "test-login")));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a managed folder replaced after Codex saves a key needs a new account",
+  LIMIT,
+  async () => {
+    const data = freshFolder("managed-switch");
+    const home = join(data, "codex-accounts", account, "home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    writeFileSync(join(home, "after-save"), "");
+    const app = await startApp(
+      data,
+      {
+        language: "en",
+        appearance: "light",
+        codexPath,
+        codexAccounts: [{ id: account, name: "Work" }],
+      },
+      { HOME: freshFolder("managed-user") },
+    );
+    try {
+      const pending = app.page.evaluate(
+        (id) => window.applycalm.signInCodexKey(id, "made-up-key-0001"),
+        account,
+      );
+      await waitForCue(home, "saved", STEP_MS);
+      renameSync(home, home + "-moved");
+      writeFileSync(home, "");
+      assert.equal((await pending).kind, "homeChanged");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("an app-managed login works below a linked data folder", LIMIT, async () => {
   const data = freshFolder("data");

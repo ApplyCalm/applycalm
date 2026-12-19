@@ -273,7 +273,7 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
     message === undefined ? null : (
       <NoticeLine notice={message} name={t("settings.providers.names.codex")} />
     );
-  const billingWarning = message === "keyUnconfirmed";
+  const billingWarning = message === "keyUnconfirmed" || message === "keyMayBill";
   const billingUnknown =
     props.notice === "keyUnconfirmed" &&
     message === "signInFailed" &&

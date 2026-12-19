@@ -1,7 +1,16 @@
 // A Codex folder the person named for an account, which others on this computer can change after
 // it was added (ARCHITECTURE §3.4): no Codex starts there, and the run and Settings say why.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts codex-home
-import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  realpathSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -83,5 +92,34 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test("Codex reporting a different home receives neither login request", LIMIT, async () => {
+  const home = realpathSync(freshFolder("wrong-home"));
+  chmodSync(home, 0o700);
+  const app = await startApp(freshFolder("wrong-login"), {
+    language: "en",
+    appearance: "light",
+    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexAccounts: [{ id: ID, name: "Work", home }],
+  });
+  try {
+    writeFileSync(join(home, "wrong-home"), "");
+    for (const method of ["chatgpt", "apiKey"] as const) {
+      const result = await app.page.evaluate(
+        ({ account, key }) =>
+          key === null
+            ? window.applycalm.signInCodex(account)
+            : window.applycalm.signInCodexKey(account, key),
+        { account: ID, key: method === "chatgpt" ? null : "made-up-key-0001" },
+      );
+      assert.doesNotThrow(() => unlinkSync(join(home, "initialized")), method);
+      assert.equal(existsSync(join(home, "login-request")), false, method);
+      assert.equal(existsSync(join(home, "test-login")), false);
+      assert.equal(result.kind, "failed");
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

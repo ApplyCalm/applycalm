@@ -141,7 +141,15 @@ export function desktopCodexEnv(
   platform: NodeJS.Platform = process.platform,
 ): Record<string, string> {
   const base = codexEnv(env);
-  if (platform === "win32") return base;
+  if (platform === "win32") {
+    // Node passes only the first spelling to the child. A named home must replace every spelling.
+    return Object.fromEntries(
+      Object.entries(base).map(([name, value]) => [
+        /^(?:CODEX_HOME|USERPROFILE)$/iu.test(name) ? name.toUpperCase() : name,
+        value,
+      ]),
+    );
+  }
   const home = base["HOME"] ?? homedir();
   const extras = [
     ...(home === "" ? [] : [join(home, ".local", "bin")]),
@@ -234,15 +242,16 @@ function sessionChecked(
   harness: Harness<unknown>,
   env: Readonly<Record<string, string>>,
   sessions: CodexSessions | undefined,
+  accountHome: string | undefined,
 ): Harness<unknown> {
   if (!sessions) return harness;
   const use = (task: Effect.Effect<string, unknown>) =>
     Effect.flatMap(
       Effect.tryPromise({
-        try: () => codexHome(env),
+        try: () => codexHome(envFor(env, accountHome)),
         catch: (error) =>
-          error instanceof UnusableHome && env["CODEX_HOME"]
-            ? new CodexHomeChanged({ home: env["CODEX_HOME"] })
+          error instanceof UnusableHome && accountHome
+            ? new CodexHomeChanged({ home: accountHome })
             : error,
       }),
       (home) => sessions.during(home, task),
@@ -330,9 +339,10 @@ export function importHarness(
       settings === undefined || picked === undefined
         ? settings
         : { ...picked, program: settings.program };
+    if (!turns && !choice?.program?.trim()) return noCodex;
     const make = () =>
       turns === undefined ? codexOf(env, choice, confirmed, ownSetup) : nextFake(turns);
     const checked = homeChecked(make, choice?.home, callbacks.homeHolds);
-    return sessionChecked(checked, envFor(env, choice?.home), callbacks.sessions);
+    return sessionChecked(checked, env, callbacks.sessions, choice?.home);
   };
 }
