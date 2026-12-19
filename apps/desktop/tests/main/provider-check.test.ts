@@ -391,3 +391,13 @@ void test("checking the Pi version passes no credentials or personal Pi settings
   const result = await checkProvider({ ...ENTRY, id: "pi" }, roots, env, null);
   assert.equal(result.version, "1.10.0");
 });
+
+void test("a version check keeps custom credentials out of other providers and mise offline", async () => {
+  const roots = rootsIn("private-version");
+  const env = { ...ENV, CUSTOM_PROVIDER_VALUE: "fixture", CODEX_HOME: "sample" };
+  plant(
+    join(roots.pathDirs[0] ?? "", "madeup"),
+    'test -z "$CUSTOM_PROVIDER_VALUE$CODEX_HOME" && test "$MISE_OFFLINE" = 1 && echo 2.1.4',
+  );
+  assert.equal((await checkProvider(ENTRY, roots, env, null)).version, "2.1.4");
+});

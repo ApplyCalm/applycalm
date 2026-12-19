@@ -35,6 +35,16 @@ async function piVersion(pi: PiSetup) {
   }
 }
 
+// Keep custom Codex credentials out of other tools. T3 sets MISE_OFFLINE so a version
+// check cannot make mise download a missing tool.
+function versionEnv(entry: ProviderEntry, env: Readonly<Record<string, string>>) {
+  if (entry.id === "codex") return withoutPiKeys(env);
+  const paths = Object.entries(env).filter(([name]) =>
+    /^(PATH|HOME|USERPROFILE|SYSTEMROOT|TEMP|TMP|TMPDIR|APPDATA|LOCALAPPDATA)$/iu.test(name),
+  );
+  return { ...Object.fromEntries(paths), MISE_OFFLINE: "1" };
+}
+
 /** Finds provider `entry`'s tool and reads its version. Codex takes the path the person set. */
 export async function checkProvider(
   entry: ProviderEntry,
@@ -61,7 +71,7 @@ export async function checkProvider(
       foundIn: found.foundIn,
     };
   }
-  const read = pi ? await piVersion(pi) : await readToolVersion(found.path, withoutPiKeys(env));
+  const read = pi ? await piVersion(pi) : await readToolVersion(found.path, versionEnv(entry, env));
   if (read.kind === "missing") {
     return { ...known, state: "missing", version: "", binaryPath: null, foundIn: null };
   }

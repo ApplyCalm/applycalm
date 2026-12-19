@@ -4,7 +4,13 @@ import { type Redacted, Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
-import { PROVIDER_IDS, ProviderIdSchema, type ProvidersOverview } from "../shared/providers.ts";
+import {
+  PROVIDER_IDS,
+  ProviderIdSchema,
+  type ProvidersOverview,
+  type ReturnScan,
+  ReturnScanSchema,
+} from "../shared/providers.ts";
 import {
   OpenCodeReadSchema,
   type CodexAccountRef,
@@ -266,14 +272,16 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
 function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
   const checking = oneAtATime();
   const { searchRoots, codexEnv } = services;
-  let queued: Promise<ProvidersOverview> | undefined;
-  return (only: "pi" | undefined) => {
-    if (only && queued) return queued;
+  const others = PROVIDER_IDS.filter((id) => id !== "codex" && id !== "pi");
+  const queued = new Map<ReturnScan, Promise<ProvidersOverview>>();
+  return (only: ReturnScan | undefined) => {
+    const waiting = only && queued.get(only);
+    if (waiting) return waiting;
     const scan = checking.inTurn(async () => {
-      if (queued === scan) queued = undefined;
+      if (only && queued.get(only) === scan) queued.delete(only);
       closed.throwIfAborted();
       const configured = only ? null : codexConfig(services).configuredPath;
-      const ids = only ? [only] : PROVIDER_IDS;
+      const ids = only === "others" ? others : only ? [only] : PROVIDER_IDS;
       const providers = await Promise.all(
         ids.map((id) =>
           checkProvider(PROVIDERS[id], searchRoots, codexEnv, id === "codex" ? configured : null),
@@ -282,7 +290,8 @@ function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
       return { providers, checkedAt: new Date().toISOString() };
     });
     // Returns can share a scan until it starts reading the installation.
-    queued = only ? scan : undefined;
+    if (only) queued.set(only, scan);
+    else queued.clear();
     return scan;
   };
 }
@@ -300,15 +309,20 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     piCatalog.read(services, closed.signal, request),
   );
   const models = openCodeReads(services, closed.signal);
-  handle(window, CHANNELS.getOpenCodeModels, OpenCodeReadSchema, models.read);
+  const request = Schema.Union([OpenCodeReadSchema, Schema.Literal("retire")]);
+  handle(window, CHANNELS.getOpenCodeModels, request, (source) => {
+    if (source !== "retire") return models.read(source);
+    models.invalidate();
+    return [];
+  });
   window.webContents.on("did-start-navigation", (event) => {
     if (!event.isMainFrame || event.isSameDocument) return;
     piCatalog.retire();
     models.invalidate("navigation");
   });
-  handle(window, CHANNELS.getProviders, Schema.UndefinedOr(Schema.Literal("pi")), (only) => {
+  handle(window, CHANNELS.getProviders, Schema.UndefinedOr(ReturnScanSchema), (only) => {
     if (!only) models.invalidate();
-    piCatalog.retire();
+    if (only !== "others") piCatalog.retire();
     return scan(only);
   });
   handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) =>

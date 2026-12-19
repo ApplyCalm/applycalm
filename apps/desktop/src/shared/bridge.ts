@@ -52,7 +52,12 @@ import type {
   Settings,
   SettingsChange,
 } from "./settings.ts";
-import type { ProviderId, ProviderInstallResult, ProvidersOverview } from "./providers.ts";
+import type {
+  ProviderId,
+  ProviderInstallResult,
+  ProvidersOverview,
+  ReturnScan,
+} from "./providers.ts";
 import type {
   CodexBinaryChoice,
   CodexOverview,
@@ -328,8 +333,8 @@ export interface ApplyCalmBridge {
   /** A refresh retires the last model list even when Pi has been removed. */
   readonly getPiModels: (mode?: "refresh") => Promise<PiModels>;
   readonly getOpenCodeModels: (request: OpenCodeRead) => Promise<OpenCodeModels>;
-  /** Check all installations or only Pi after returning from setup. */
-  readonly getProviders: (only?: "pi") => Promise<ProvidersOverview>;
+  /** Return scans cover Pi or the other five tools. Codex accounts use manual Refresh. */
+  readonly getProviders: (only?: ReturnScan) => Promise<ProvidersOverview>;
   /** Runs the vendor's own install script for provider `id`, then finds its tool again. */
   readonly installProvider: (id: ProviderId) => Promise<ProviderInstallResult>;
   /** Ends provider `id`'s install, whose Install then answers cancelled. Nothing when none runs. */
