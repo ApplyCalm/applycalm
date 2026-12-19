@@ -356,7 +356,8 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     () => helpers?.stop(),
     ...lastSteps(runs.options, scope.application, run, cwd),
   ]);
-  return completed() && !missing;
+  // Take control can precede a successful exit while the handoff lookup is still pending.
+  return completed() && !missing && begun.owner?.stopped !== "tookControl";
 }
 
 /**

@@ -22,6 +22,7 @@ import { moved } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { takeAtStart } from "./tab-startup.ts";
+import { takeAfterAnswer } from "./tab-answer.ts";
 import {
   activityOf,
   browserActivityOf,
@@ -354,6 +355,8 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   const page = window.webContents;
   await quitAfterFailedStop(page, join(dirname(result), "quit"));
   await takeAtStart(page, join(dirname(result), "startup"));
+  await takeAfterAnswer(page, join(dirname(result), "answer-refresh"), true);
+  await takeAfterAnswer(page, join(dirname(result), "answer"), false);
   await closedWithHeldForm(page);
   for (const handed of [true, false])
     await failedTakeNotice(page, join(dirname(result), "take"), handed);
