@@ -62,6 +62,20 @@ void test("a file that holds something else is an error, not a confirmed provide
   await assert.rejects(providerStore(file).read());
 });
 
+void test("a folder in place of the confirmation stops a turn as an invalid file", async (t) => {
+  const file = fileIn(t);
+  mkdirSync(file);
+  await assert.rejects(providerStore(file).read(), InvalidProviderFile);
+  assert.ok((await providerForTurn(file)) instanceof InvalidProviderFile);
+});
+
+void test("a link to nothing counts as no confirmation", async (t) => {
+  const file = fileIn(t);
+  symlinkSync(join(dirname(file), "gone.json"), file);
+  assert.equal(await providerStore(file).read(), undefined);
+  assert.equal(await providerForTurn(file), undefined);
+});
+
 void test("a turn requested during a save reads the new provider from its own store", async (t) => {
   const file = fileIn(t);
   await providerStore(file).write({ name: "Previous", address: null });
