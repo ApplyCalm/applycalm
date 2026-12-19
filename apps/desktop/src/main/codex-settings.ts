@@ -90,6 +90,7 @@ export interface ProbeOverviewInput {
   readonly runsDir: string;
   readonly signal?: AbortSignal;
   readonly expectedHome?: string;
+  readonly homeStillMatches?: () => Promise<boolean>;
 }
 
 function emptyOverview(
@@ -186,7 +187,10 @@ export async function checkedSignIn(steps: {
   steps.clearPage?.();
   if (outcome !== "signedIn") return { kind: outcome };
   const overview = await steps.overview(env.CODEX_HOME);
-  if (overview.state === "homeChanged") return { kind: "homeChanged", overview };
+  if (overview.state === "homeChanged")
+    return steps.method === "apiKey"
+      ? { kind: "homeChanged", overview, keyMayBill: true }
+      : { kind: "homeChanged", overview };
   // A successful login request can still leave the old account in this home.
   if (!overview.signedIn || overview.accountKind !== steps.method) return { kind: "failed" };
   return { kind: "signedIn", overview };
@@ -200,6 +204,8 @@ function inspectHome(
 ) {
   return Effect.scoped(
     Effect.gen(function* () {
+      if (input.homeStillMatches && !(yield* Effect.tryPromise(input.homeStillMatches)))
+        return undefined;
       const transport = yield* startCodex({
         program: binaryPath,
         args: probeLaunchArguments(),
@@ -209,6 +215,8 @@ function inspectHome(
       const client = yield* makeCodexClient(transport, lockedAnswer);
       const info = yield* inspectCodex(client, cwd, onAccount, input.expectedHome);
       if (!info.signedIn) return { ...info, runnable: [] };
+      if (input.homeStillMatches && !(yield* Effect.tryPromise(input.homeStillMatches)))
+        return undefined;
       const bundled = yield* bundledCatalog(binaryPath, cwd, input.env);
       return { ...info, runnable: runnableModels(info.models, bundled) };
     }),
@@ -243,6 +251,7 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
       return confirmed === null ? error : { ...error, signedIn: true, accountKind: confirmed };
     }
     const info = outcome.success.value;
+    if (!info) return homeChangedOverview(input);
     return {
       state: info.signedIn ? "ready" : "signedOut",
       binaryPath,

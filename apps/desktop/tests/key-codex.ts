@@ -99,8 +99,11 @@ async function beforeRead(folder: string): Promise<void> {
   else await hold(folder, "before-read", "reading");
 }
 
+if (home && existsSync(join(home, "watch-start"))) writeFileSync(join(home, "started"), "");
 if (process.argv[2] === "--version") console.log("codex-cli 0.174.0");
 else if (process.argv[2] === "debug") {
+  if (home && existsSync(join(home, "watch-catalog")))
+    writeFileSync(join(home, "read-catalog"), "");
   if (home && existsSync(join(home, "fail-catalog"))) process.exit(1);
   console.log(JSON.stringify({ models: plain ? [{ slug: model }] : [] }));
 } else {

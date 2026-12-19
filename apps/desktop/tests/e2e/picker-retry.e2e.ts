@@ -98,7 +98,9 @@ void test("a folder warning keeps retry available for another account", LIMIT, a
   const home = realpathSync(freshFolder("changed-home"));
   const [first, second] = ACCOUNTS;
   assert.ok(first && second);
-  const app = await startApp(freshFolder("mixed-accounts"), {
+  const data = freshFolder("mixed-accounts");
+  mkdirSync(join(data, "codex-accounts", second.id, "home"), { recursive: true, mode: 0o700 });
+  const app = await startApp(data, {
     language: "en",
     appearance: "light",
     codexAccounts: [

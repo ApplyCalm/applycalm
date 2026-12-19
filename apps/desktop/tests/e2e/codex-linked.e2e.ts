@@ -229,7 +229,7 @@ void test("an app-managed login works below a linked data folder", LIMIT, async 
   const linked = join(freshFolder("links"), "data");
   symlinkSync(data, linked, "dir");
   const home = join(data, "codex-accounts", account, "home");
-  mkdirSync(home, { recursive: true });
+  mkdirSync(home, { recursive: true, mode: 0o700 });
   const marker = join(home, "test-login");
   writeFileSync(marker, "chatgpt");
   const app = await startApp(

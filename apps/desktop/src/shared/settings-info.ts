@@ -50,7 +50,11 @@ export const CodexSignInResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("checkCancelled"), overview: CodexOverviewSchema }),
   Schema.Struct({ kind: Schema.Literal("cancelled") }),
   Schema.Struct({ kind: Schema.Literal("failed") }),
-  Schema.Struct({ kind: Schema.Literal("homeChanged"), overview: CodexOverviewSchema }),
+  Schema.Struct({
+    kind: Schema.Literal("homeChanged"),
+    overview: CodexOverviewSchema,
+    keyMayBill: Schema.optionalKey(Schema.Literal(true)),
+  }),
 ]);
 export type CodexSignInResult = typeof CodexSignInResultSchema.Type;
 export const parseCodexSignInResult = Schema.decodeUnknownSync(CodexSignInResultSchema);

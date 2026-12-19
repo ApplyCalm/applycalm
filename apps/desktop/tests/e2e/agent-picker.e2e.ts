@@ -354,6 +354,10 @@ for (const language of ["en", "ar"] as const) {
     async () => {
       if (WORK === undefined) throw new Error("The preview has no Work account");
       const userData = freshFolder(`agent-picker-live-${language}`);
+      mkdirSync(join(userData, "codex-accounts", WORK.id, "home"), {
+        recursive: true,
+        mode: 0o700,
+      });
       // Every turn opens the job, then works until it is stopped. The second one's stop lands on
       // the test's cue, so its pressed Stop stays while the picker is measured.
       const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
@@ -426,6 +430,7 @@ for (const language of ["en", "ar"] as const)
     const say = messagesOf(language);
     const name = say("settings.providers.names.codex");
     const userData = freshFolder(`agent-same-name-${language}`);
+    mkdirSync(join(userData, "codex-accounts", WORK.id, "home"), { recursive: true, mode: 0o700 });
     const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
     writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns: [{ calls, waits: true }] }));
     const app = await startApp(userData, {

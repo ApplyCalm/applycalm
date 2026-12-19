@@ -6,17 +6,22 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
+  fakeTasksFile,
   freshFolder,
   LIMIT,
   shown,
@@ -24,6 +29,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { dropFile } from "./cv-drop.ts";
 import { firstTurnCalls, send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -92,6 +98,165 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+for (const installed of [true, false]) {
+  const setup = installed ? "installed" : "missing";
+  void test(`Settings refuses a redirected account with Codex ${setup}`, LIMIT, async () => {
+    const data = freshFolder("redirect-" + setup);
+    const other = freshFolder("second-" + setup);
+    chmodSync(other, 0o700);
+    const folder = join(data, "codex-accounts", ID);
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    symlinkSync(other, join(folder, "home"), "dir");
+    writeFileSync(join(other, "test-login"), "chatgpt");
+    if (installed) writeFileSync(join(other, "watch-start"), "");
+    const language = installed ? "ar" : "en";
+    const say = messagesOf(language);
+    const app = await startApp(data, {
+      language,
+      appearance: "light",
+      ...(installed
+        ? { codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)) }
+        : {}),
+      codexAccounts: [{ id: ID, name: "Work" }],
+      codexAccount: ID,
+    });
+    const { page } = app;
+    try {
+      const view = await page.evaluate((id) => window.applycalm.getCodexOverview(id), ID);
+      assert.equal(view.state, "homeChanged");
+      assert.equal(view.accountKind, null);
+      if (!installed) return;
+      assert.equal(existsSync(join(other, "started")), false);
+      await send(page, say, forms.pageUrl("employer"));
+      await shown(page.getByText(say("run.ended.homeChanged")), { timeout: STEP_MS });
+      await page.goto("applycalm://app/index.html#cv/import");
+      await dropFile(page, "lina.pdf");
+      await page.getByRole("button", { name: say("import.find") }).click();
+      await shown(page.getByText(say("import.refused.homeChanged")), { timeout: STEP_MS });
+      assert.equal(existsSync(fakeTasksFile(data)), false);
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+for (const change of ["removed", "shared"] as const) {
+  void test(
+    `a check discards the login if the account is ${change} during the read`,
+    LIMIT,
+    async () => {
+      const data = freshFolder("during-" + change);
+      const home = realpathSync(freshFolder("private-" + change));
+      chmodSync(home, 0o700);
+      writeFileSync(join(home, "before-read"), "");
+      writeFileSync(join(home, "test-login"), "chatgpt");
+      writeFileSync(join(home, "watch-catalog"), "");
+      const app = await startApp(data, {
+        language: "en",
+        appearance: "light",
+        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexAccounts: [{ id: ID, name: "Work", home }],
+      });
+      try {
+        const changeHome = async () => {
+          await waitForCue(home, "reading", STEP_MS);
+          if (change === "removed")
+            await app.page.evaluate((id) => window.applycalm.removeCodexAccount(id), ID);
+          else chmodSync(home, 0o777);
+          unlinkSync(join(home, "before-read"));
+        };
+        const [view] = await Promise.all([
+          app.page.evaluate((id) => window.applycalm.getCodexOverview(id), ID),
+          changeHome(),
+        ]);
+        assert.equal(existsSync(join(home, "read-catalog")), false);
+        assert.equal(view.state, "homeChanged");
+        assert.equal(view.accountKind, null);
+      } finally {
+        rmSync(join(home, "before-read"), { force: true });
+        chmodSync(home, 0o700);
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("the default folder disappears during an account check", LIMIT, async () => {
+  const user = freshFolder("default-user");
+  const home = join(user, ".codex");
+  mkdirSync(home, { mode: 0o700 });
+  writeFileSync(join(home, "before-read"), "");
+  writeFileSync(join(home, "test-login"), "chatgpt");
+  const app = await startApp(
+    freshFolder("default-check"),
+    {
+      language: "en",
+      appearance: "light",
+      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    },
+    { HOME: user },
+  );
+  try {
+    const move = async () => {
+      await waitForCue(home, "reading", STEP_MS);
+      renameSync(home, join(user, "previous"));
+    };
+    const [view] = await Promise.all([
+      app.page.evaluate(() => window.applycalm.getCodexOverview(null)),
+      move(),
+    ]);
+    assert.equal(view.state, "homeChanged");
+    assert.equal(view.accountKind, null);
+  } finally {
+    rmSync(join(home, "before-read"), { force: true });
+    await app.close();
+  }
+});
+
+void test(
+  "Cancel after a key is saved still warns about billing if the home changes",
+  LIMIT,
+  async () => {
+    const data = freshFolder("cancel-key");
+    const home = join(data, "codex-accounts", ID, "home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    writeFileSync(join(home, "hold-reply"), "");
+    const app = await startApp(data, {
+      language: "en",
+      appearance: "light",
+      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexAccounts: [{ id: ID, name: "Work" }],
+    });
+    const { page } = app;
+    const say = messagesOf("en");
+    try {
+      await page.goto(`applycalm://app/index.html#settings/codex/${ID}`);
+      const status = page.locator("[data-part=provider-detail] [data-part=status]");
+      const start = status.getByRole("button", {
+        name: say("settings.providers.signIn"),
+        exact: true,
+      });
+      await shown(start);
+      await status.locator("[data-part=codex-sign-in-method]").click();
+      await page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
+      await start.click();
+      const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
+      await shown(field);
+      await field.fill("made-up-key-0001");
+      await field.press("Enter");
+      await waitForCue(home, "test-login", STEP_MS);
+      chmodSync(home, 0o777);
+      await status.getByRole("button", { name: say("settings.providers.cancelSignIn") }).click();
+      await shown(status.getByText(say("settings.providers.state.codexHomeChanged")));
+      assert.equal(readFileSync(join(home, "test-login"), "utf8"), "apiKey");
+      assert.equal(await status.getByText(say("settings.providers.keyMayBill")).count(), 1);
+    } finally {
+      chmodSync(home, 0o700);
+      await app.close();
+    }
+  },
+);
 
 void test("Codex reporting a different home receives neither login request", LIMIT, async () => {
   const home = realpathSync(freshFolder("wrong-home"));

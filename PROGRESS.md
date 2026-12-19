@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 311. Check and publish after 209 desktop tests passed.
+Next 312. Publish after two council rounds and 136 desktop tests.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -309,9 +309,11 @@ The stack holds 235 to 246.
 308. Check native focus, Quit, Codex on return and shared scan delays.
 309. Check stuck probes, Windows profile search and cancellation, Codex/agy install paths, diagnostics, notices and offline checks.
 310. Done on main d6a98b8b (PR 328).
-311. Bind both logins to the default Codex path in Settings.
-312. Verify Codex folders on runs and imports and check redirected managed folders during scans.
+311. Done on main b0a03737 (PR 329).
+312. Check managed Codex folders on jobs, CV imports and scans.
 313. Check false key warnings on broken paths and Quit after Codex saves a login.
+314. Check provider files and removal during startup and live tasks.
+315. Check empty and default Codex paths and unrelated sign-out waits.
 
 ## Questions
 
@@ -325,5 +327,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Stop either login if the default Codex folder changed since Settings checked it.
-- 2026-12-19 PR 328 passed 125 desktop tests on main d6a98b8b.
+- 2026-12-19 Refuse a redirected Codex folder before an account check, job or CV import.
