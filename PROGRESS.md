@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 315. Refresh both pages that share a made default home.
+Next 315. Answer the reviews of PR 337, which refreshes both pages sharing a made default home.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
