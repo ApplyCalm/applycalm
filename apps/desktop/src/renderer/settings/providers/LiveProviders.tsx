@@ -189,7 +189,9 @@ async function signIn(
   defaultId: string | undefined,
 ): Promise<SignInAnswer> {
   // If IPC loses the reply, we cannot rule out a saved key.
-  const result = await asked.catch((): CodexSignInResult => ({ kind: "failed", keyMayBill: true }));
+  const result = await asked.catch((): CodexSignInResult =>
+    method === "apiKey" ? { kind: "failed", keyMayBill: true } : { kind: "failed" },
+  );
   const notice = SIGN_IN_NOTICES[result.kind];
   // Cancelling a folder check leaves no key to look for on disk.
   if ("overview" in result) {

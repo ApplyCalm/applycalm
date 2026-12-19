@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 313. Finish council review after 129 desktop tests.
+Next 313. Publish after three council reviews.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -306,14 +306,14 @@ The stack holds 235 to 246.
 305. Done on main 8601dd82 (PR 325).
 306. Done on main 1fe76064 (PR 323).
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
-308. Check native focus, Quit during Settings scans, Codex on return and shared scan delays.
+308. Check native focus, Quit, Codex on return and shared scan delays.
 309. Check stuck probes, Windows profile search and cancellation, Codex/agy install paths, diagnostics, offline checks and warnings if Codex disappears after saving a key.
 310. Done on main d6a98b8b (PR 328).
 311. Done on main b0a03737 (PR 329).
 312. Done on main 0a542edd (PR 330).
-313. Check false key warnings on broken paths and Quit after Codex saves a login.
+313. Check Codex key warnings and Quit.
 314. Check provider files and removal during startup and live tasks.
-315. Check empty and default Codex paths and unrelated sign-out waits.
+315. Check empty and default Codex paths, sign-out waits, Cancel and Remove during verification and wording after a failed check.
 
 ## Questions
 
@@ -327,4 +327,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Warn only if Codex could have saved the key. Stop the check on Quit.
+- 2026-12-19 Quit waits for Codex account checks to clean up.
