@@ -67,8 +67,7 @@ async function savePick(services: JobServices, { application, ...change }: Agent
       changeAgent(Number(application), {}, (stored) => {
         const { openCode: configured, directInPicker } = services.settings();
         const current = services.agentOf(stored).openCode;
-        const saved = model === configured?.model || model === current?.model;
-        const listed = services.directModels.ids?.has(model) ?? saved;
+        const listed = services.directModels.ids?.has(model);
         if (!(directInPicker || configured || current) || !listed)
           throw new Error("Unknown OpenCode direct model.");
         return { ...OWN_CODEX, openCodeModel: model };
