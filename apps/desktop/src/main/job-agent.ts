@@ -12,7 +12,8 @@ function piSelection(services: JobServices, pick: AgentPick, stored: AgentChoice
   const settings = services.settings();
   if (!model || pick.openCode || pick.account !== undefined || pick.serviceTier !== undefined)
     throw new Error("Invalid Pi choice.");
-  const levels = services.piLevels.get(model);
+  const catalog = services.piLevels();
+  const levels = catalog?.get(model);
   if (effort !== undefined) {
     // An effort click from the old column must never switch models or providers.
     if (current.piModel !== model) throw new StalePick();
@@ -21,6 +22,7 @@ function piSelection(services: JobServices, pick: AgentPick, stored: AgentChoice
   }
   if (model === settings.piModel) {
     const saved = settings.piEffort;
+    if (saved && !catalog) throw new StalePick();
     return {
       ...OWN_CODEX,
       piModel: model,

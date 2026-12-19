@@ -22,7 +22,7 @@ export function PiRows(props: PiProps & { installed: boolean; checking: boolean 
   const checking = models === "checking";
   const listed = checking ? previous : models === "failed" ? undefined : models;
   const title = t("settings.providers.modelRow");
-  const available = !checking && !!listed?.length;
+  const available = props.installed && !!listed?.length;
   const why =
     models === "failed" ? t("settings.providers.pi.failed") : t("settings.providers.pi.signIn");
   return (
@@ -49,7 +49,12 @@ export function PiRows(props: PiProps & { installed: boolean; checking: boolean 
           }
         />
       )}
-      <PickerRow pickerState={props.pickerState} provider="pi" available={available} />
+      <PickerRow
+        pickerState={props.pickerState}
+        provider="pi"
+        available={available}
+        checking={checking}
+      />
     </>
   );
 }
@@ -88,6 +93,7 @@ function LoadedPi(props: LoadedProps) {
       label={title}
       part="pi-model"
       disabled={!onPi}
+      keepFocus
       selected={model ?? null}
       onPick={(value) => setDraft({ saved: piModel, choice: value })}
       choices={models.map(({ id, name }) => ({ value: id, label: name, fromCodex: true }))}
@@ -99,7 +105,6 @@ function LoadedPi(props: LoadedProps) {
     />
   );
   const effort = active ? piEffort : pending?.effort;
-  const use = active ? undefined : <UsePi model={selected} piEffort={effort} onPi={onPi} />;
   return (
     <>
       <SettingsRow title={title} control={picker} description={modelId} />
@@ -122,7 +127,7 @@ function LoadedPi(props: LoadedProps) {
         title={t("settings.providers.runsRow")}
         part="pi-use"
         description={active ? t("settings.providers.pi.active") : t("settings.providers.pi.use")}
-        control={use}
+        control={active ? undefined : <UsePi model={selected} piEffort={effort} onPi={onPi} />}
       />
     </>
   );
@@ -147,6 +152,7 @@ function PiReasoning({ model, piEffort, onPi }: PiProps & { model: PiModels[numb
       control={
         <ChoicePicker
           part="pi-effort"
+          keepFocus
           label={title}
           choices={choices}
           selected={row.selected}

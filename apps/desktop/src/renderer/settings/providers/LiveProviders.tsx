@@ -278,6 +278,7 @@ async function browse(state: SettingsState): Promise<void> {
 }
 
 interface LiveProvidersProps {
+  readonly visible: boolean;
   readonly state: SettingsState;
   readonly selected: ProviderId;
   /** The Codex account the address names, if any. */
@@ -324,7 +325,7 @@ function useSignInOverview(
   );
 }
 
-function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersProps) {
+function CheckedProviders({ state, selected, selectedAccount, visible }: LiveProvidersProps) {
   const { settings } = state;
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks();
@@ -341,7 +342,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   return (
     <ProvidersSection
       read={checks.read}
-      pi={usePiOverview(checks.read)}
+      pi={usePiOverview(checks.read, visible)}
       now={useCheckedNow(checks.read)}
       selected={selected}
       selectedAccount={selectedAccount}

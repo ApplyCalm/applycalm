@@ -16,9 +16,11 @@ export function PickerRow({
   pickerState,
   provider,
   available,
+  checking,
 }: PickerAccess & {
   readonly provider: "pi" | "opencode";
   readonly available: boolean;
+  readonly checking?: boolean;
 }) {
   const { t } = useTranslation();
   if (!pickerState) return null;
@@ -26,6 +28,7 @@ export function PickerRow({
   const pi = provider === "pi";
   const kept = pi ? settings.piInPicker : settings.directInPicker;
   if (!available && !kept) return null;
+  const waiting = !kept && checking;
   const name = pi ? t("settings.providers.names.pi") : t("settings.providers.names.opencode");
   const change = () => choose(pi ? { piInPicker: !kept } : { directInPicker: !kept });
   return (
@@ -40,8 +43,10 @@ export function PickerRow({
       control={
         <Button
           size="small"
+          aria-disabled={waiting}
+          className="aria-disabled:bg-sunken aria-disabled:text-ink-muted"
           onClick={(event) => {
-            if (event.detail > 1) return;
+            if (waiting || event.detail > 1) return;
             if (!available && event.detail === 0) pickerState.headingRef?.current?.focus();
             change();
           }}

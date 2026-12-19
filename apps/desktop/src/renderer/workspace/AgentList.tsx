@@ -328,6 +328,8 @@ function EmptyModels({
   const empty = browser.favorites.entries.length
     ? t("composer.missingFavorites")
     : t("composer.noFavorites");
+  if (saved && browser.allUnavailable)
+    return <p className="px-1 py-1.5 text-small text-ink-muted">{empty}</p>;
   return (
     <Combobox.Empty className="px-1 py-1.5 text-small text-ink-muted empty:hidden">
       {saved ? empty : pickerWords(t).none}

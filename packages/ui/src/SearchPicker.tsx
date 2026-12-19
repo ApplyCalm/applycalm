@@ -42,6 +42,8 @@ interface SearchPickerProps {
   readonly open?: boolean | undefined;
   readonly onOpenChange?: OpenChange | undefined;
   readonly disabled?: boolean | undefined;
+  /** Keep keyboard focus while the choices are being checked. */
+  readonly readOnly?: boolean | undefined;
   readonly groups: readonly PickerGroup[];
   readonly words: PickerWords;
   readonly side: "top" | "bottom";
@@ -104,11 +106,12 @@ function Trigger({ props, onLetter, onEscape }: TriggerProps) {
       render={props.render}
       data-part={props.part}
       aria-label={props.label}
+      aria-disabled={props.readOnly || undefined}
       className={`${props.triggerClass} ${FOCUS}`}
       // Base UI would pick the first choice the letter starts, unseen, so the letter searches.
       onKeyDown={(event) => {
         if (event.key === "Escape") onEscape();
-        if (!typesLetter(event)) return;
+        if (props.readOnly || !typesLetter(event)) return;
         event.preventBaseUIHandler();
         event.preventDefault();
         onLetter(event.key);
@@ -201,6 +204,10 @@ function useOpen(props: SearchPickerProps) {
     setOpen,
     actionsRef,
     onOpenChange: (next: boolean, details: Combobox.Root.OpenChangeEventDetails) => {
+      if (next && props.readOnly) {
+        details.cancel();
+        return;
+      }
       setOpen(next, details);
       // Finish Base UI's cleanup before a second Escape reaches the still inert sidebar.
       if (details.reason === "escape-key" && actionsRef.current !== null) {
@@ -236,7 +243,7 @@ export function SearchPicker(props: SearchPickerProps) {
     group.items.filter((item) => props.groups[item.group]?.selected === item.value),
   );
   const pick = (item: Item | undefined, details: { readonly event: Event }) => {
-    if (item !== undefined) props.groups[item.group]?.onPick(item.value);
+    if (!props.readOnly && item !== undefined) props.groups[item.group]?.onPick(item.value);
     setOpen(false, details);
   };
   const shared = {
@@ -251,6 +258,7 @@ export function SearchPicker(props: SearchPickerProps) {
     // hold. Base UI's modal list would add a hidden button named in English.
     modal: false,
     disabled: props.disabled,
+    readOnly: props.readOnly,
     isItemEqualToValue: (item: Item, value: Item) => item.key === value.key,
     itemToStringLabel: (item: Item) => item.label,
     // A name typed with a composed accent matches one stored with a separate mark (T3 Code).

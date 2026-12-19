@@ -222,4 +222,8 @@ const bridge: ApplyCalmBridge = {
   },
 };
 
+// Retire the old catalog before a page asks for its replacement, even with the menu shut.
+window.addEventListener("focus", () => {
+  void done(CHANNELS.getPiModels, "retire");
+});
 contextBridge.exposeInMainWorld("applycalm", bridge);

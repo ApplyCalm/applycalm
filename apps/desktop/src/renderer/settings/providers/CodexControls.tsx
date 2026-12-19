@@ -28,6 +28,7 @@ interface ChoicePickerProps {
   readonly onPick: (value: string) => void;
   /** Off while a sign-in or an install runs, which a new choice would start over. */
   readonly disabled: boolean;
+  readonly keepFocus?: boolean;
 }
 
 /**
@@ -42,6 +43,7 @@ export function ChoicePicker({
   shown,
   onPick,
   disabled,
+  keepFocus,
 }: ChoicePickerProps) {
   const { t } = useTranslation();
   const current = shown ?? choices.find((choice) => choice.value === selected);
@@ -55,7 +57,7 @@ export function ChoicePicker({
     <SearchPicker
       part={part}
       label={label}
-      triggerClass="inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken disabled:bg-sunken disabled:text-ink-muted"
+      triggerClass="inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken disabled:bg-sunken disabled:text-ink-muted aria-disabled:bg-sunken aria-disabled:text-ink-muted"
       trigger={
         <>
           <span className="truncate">
@@ -64,7 +66,8 @@ export function ChoicePicker({
           <Icon icon={ChevronDown} className="text-ink-muted" />
         </>
       }
-      disabled={disabled}
+      disabled={disabled && !keepFocus}
+      readOnly={disabled && keepFocus}
       groups={[{ choices: listed, selected, onPick }]}
       words={pickerWords(t)}
       side="bottom"

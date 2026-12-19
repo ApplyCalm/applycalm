@@ -68,7 +68,14 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
       <SettingsContent
         section={section}
         state={state}
-        providers={<LiveProviders state={state} selected={id} selectedAccount={account} />}
+        providers={
+          <LiveProviders
+            visible={section === "providers"}
+            state={state}
+            selected={id}
+            selectedAccount={account}
+          />
+        }
         sites={<LiveSites />}
         data={<DataSettings actions={window.applycalm} />}
         advanced={<AdvancedSettings state={state} />}

@@ -23,7 +23,7 @@ export function usePiReturn(watching: boolean) {
   return visit;
 }
 
-export function usePiOverview(read: ProvidersRead) {
+export function usePiOverview(read: ProvidersRead, visible: boolean) {
   const visit = usePiReturn(true);
   const checking = read === "checking";
   // A full scan supersedes returns before it started. A return during that scan wins.
@@ -31,8 +31,9 @@ export function usePiOverview(read: ProvidersRead) {
   if (checking !== scan.checking) mark({ checking, visit: checking ? visit : scan.visit });
   const active = visit > scan.visit ? visit : 0;
   const [answer, keep] = useState<{ request: number; read: ProvidersRead }>();
+  const pending = visible && active > 0 && answer?.request !== active;
   useEffect(() => {
-    if (!active) return undefined;
+    if (!pending) return undefined;
     let current = true;
     const receive = (result: ProvidersRead) => {
       if (current) keep({ request: active, read: result });
@@ -41,9 +42,9 @@ export function usePiOverview(read: ProvidersRead) {
     return () => {
       current = false;
     };
-  }, [active]);
+  }, [active, pending]);
   const previous = answer && answer.request > scan.visit ? answer.read : read;
-  return { read: previous, refreshing: !!active && answer?.request !== active };
+  return { read: previous, refreshing: pending };
 }
 
 export function usePiModels(enabled: boolean, model?: string, paused = false, visit = 0) {
@@ -64,9 +65,7 @@ export function usePiModels(enabled: boolean, model?: string, paused = false, vi
     const receive = (models: PiModels | "failed") => {
       if (current) setAnswer({ request, key, models });
     };
-    void window.applycalm
-      .getPiModels(key.visit ? "refresh" : undefined)
-      .then(receive, () => receive("failed"));
+    void window.applycalm.getPiModels("refresh").then(receive, () => receive("failed"));
     return () => {
       current = false;
     };

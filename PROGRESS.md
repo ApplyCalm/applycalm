@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 305. Review Pi refresh and verify on main.
+PR 325. Verify Pi refresh and the merge on main.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -298,14 +298,15 @@ The stack holds 235 to 246.
 297. Check failed form cancellation writes, unreadable form pictures, tab exceptions on review, malformed record links and job warnings under Settings (PR 309).
 298. Done on main 2cb7d6fe (PR 311).
 299. Done on main 937df795 (PR 312).
-300. Check leftover run folders, helper cleanup and lost errors during Hand back or window teardown. Check answers before a ready handoff, answers during a job switch and the status after takeover without questions.
-301. Check tab input during an agent action and after a question, ready card or held form while the person answers (owner.ts, rule 28).
+300. Check leftover runs, helper cleanup, lost errors on Hand back or close, answers before handoff or during a job switch and status after takeover without questions.
+301. Check input during agent actions and while answering after a question, ready card or held form (owner.ts, rule 28).
 302. Done on main dc875f3c (PR 320).
 303. Done on main 293b9a75 (PR 321).
 304. Check OpenCode cleanup on Quit, managed installs and Settings defaults.
-305. Check Pi defaults after removal and late picks with the menu shut.
+305. Pi defaults and late picks (PR 325).
 306. Done on main 1fe76064 (PR 323).
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
+308. Check native tab focus, version checks on Quit and other providers on return.
 
 ## Questions
 
@@ -319,4 +320,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Recheck Pi on return to Settings and the job picker.
+- 2026-12-19 Reject stale Pi picks. Keep focus and stars.

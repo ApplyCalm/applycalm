@@ -18,6 +18,7 @@ import { firstSupportedLanguage, type Language, SettingsChangeSchema } from "../
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
 import { serveAnswers } from "./answers-ipc.ts";
+import { piCatalog } from "./pi-catalog.ts";
 import { serveApplications } from "./applications-ipc.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
 import { homeHolds, runAccount } from "./codex-accounts.ts";
@@ -249,7 +250,7 @@ async function runSetup(
       codexEnv: env,
       piKeys: keys,
       directModels: {},
-      piLevels: new Map<string, readonly string[]>(),
+      piCatalog: piCatalog(),
       searchRoots: roots,
       sessions,
     },
@@ -308,7 +309,7 @@ function serveJobRuns(
   serveJobs(window, {
     ...served,
     directModels: setup.providers.directModels,
-    piLevels: setup.providers.piLevels,
+    piLevels: setup.providers.piCatalog.levels,
     held,
     actionFailed: caught.actionFailed,
   });
