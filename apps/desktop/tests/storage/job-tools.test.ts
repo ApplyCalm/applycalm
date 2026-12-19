@@ -108,6 +108,59 @@ void test("a failed refresh during a job switch still stops the old harness befo
   }
 });
 
+for (const reason of ["byPerson", "otherApplication"]) {
+  const action = reason === "byPerson" ? "Stop" : "a job switch";
+  void test(`${action} during the end write leaves one retry note`, async () => {
+    const { options, workspace } = setup();
+    const application = await workspace(job());
+    const other = await workspace(job());
+    const writing = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let hold = false;
+    let launches = 0;
+    const jobs = jobRuns({
+      ...options,
+      harness: () => {
+        launches += 1;
+        return fakeHarness([], {
+          released: async () => {
+            hold = launches === 1;
+          },
+        });
+      },
+      workspace: async (effect) => {
+        if (hold) {
+          hold = false;
+          writing.resolve();
+          await release.promise;
+        }
+        return workspace(effect);
+      },
+    });
+    const reading = jobs.turnThenFit(scope(application));
+    try {
+      await Promise.race([writing.promise, reading]);
+      assert.ok(jobs.working(application));
+      if (reason === "byPerson") await jobs.stop(application);
+      else await jobs.turnThenFit(scope(other));
+      release.resolve();
+      await reading;
+      const [run] = await workspace(runsOf(application));
+      const notes = run?.events.filter((event) => event.kind === "ended");
+      assert.deepEqual(
+        notes?.map((event) => event.reason),
+        [reason],
+      );
+      await jobs.turnThenFit(scope(application));
+      assert.equal((await workspace(runsOf(application))).length, 2);
+    } finally {
+      release.resolve();
+      await jobs.quit();
+      await reading;
+    }
+  });
+}
+
 for (const stage of ["folder removal", "page refresh"]) {
   void test(`failed ${stage} after a saved turn still allows follow-up work`, async () => {
     const { options, workspace, failures } = setup();

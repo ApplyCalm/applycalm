@@ -3,16 +3,90 @@ import { dropForms } from "@applycalm/browser-engine/held";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { stopChildRuns } from "@applycalm/core/helpers";
-import type { JobRunOptions } from "./job-run.ts";
-import { cancelWaiting, refresh, type Runs } from "./job-tools.ts";
+import { endRun } from "@applycalm/core/runs";
+import type { AnyScope, JobRunOptions } from "./job-run.ts";
+import { cancelWaiting, type Driven, refresh, type Runs, stopDriving } from "./job-tools.ts";
 import { stoppedFor } from "./job-turn-end.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
-import { cleanup, type Step } from "./turn-ends.ts";
+import { cleanup, type Step, type TurnFiber } from "./turn-ends.ts";
 
-// Sweep child rows after the helpers stop. Tell the page only after removing the folder.
+/** Keep listening for input while the app checks whether an answer starts another fill. */
+export interface FillSequence {
+  waiting?: { readonly driven: Driven; readonly release: () => void };
+}
+
+export function savingFill(runs: Runs, application: number, fiber: TurnFiber, driven?: Driven) {
+  if (!driven || runs.working.get(application) !== fiber) return;
+  // The tools are closed to new calls. Keep listening without claiming any more forms.
+  driven.run = "saving";
+  if (runs.stoppedBy.has(fiber)) driven.owner.toPerson();
+}
+
+export async function releaseTurn(
+  runs: Runs,
+  scope: AnyScope,
+  begun: { readonly fiber: TurnFiber; readonly owner: Driven | undefined; readonly run: number },
+  completed: boolean,
+) {
+  const { fiber, owner: driven } = begun;
+  const { application } = scope;
+  const current = runs.working.get(application) === fiber;
+  if (current) runs.working.delete(application);
+  const sequence = "sequence" in scope && scope.sequence;
+  const reason = runs.stoppedBy.get(fiber);
+  if (!current || !completed || !sequence || !driven || driven.owner.isPersons() || reason) {
+    stopDriving(runs, application, driven);
+    // Stop can arrive during the end write. A fill has Hand back. Other follow-ups need Try again.
+    if (
+      completed &&
+      !driven &&
+      !("keepTailoring" in scope) &&
+      (reason === "byPerson" || reason === "otherApplication")
+    )
+      await runs.options.workspace(endRun(begun.run, "ended", { kind: "ended", reason }));
+    return;
+  }
+  // Keep the old button and input listeners until the next fill starts or no answer is due.
+  driven.run = "waiting";
+  sequence.waiting = {
+    driven,
+    release: () => {
+      if (runs.driven.get(application) === driven) stopDriving(runs, application, driven);
+      // A late Stop may have removed the watch before its notification failed.
+      refresh(runs.options, application);
+    },
+  };
+}
+
+// The previous fill may still be watching the tab. A different watch always wins.
+export function idleFor(runs: Runs, scope: AnyScope, anyWorking: () => boolean) {
+  const waiting = "sequence" in scope && scope.sequence?.waiting;
+  if (!waiting) return !anyWorking();
+  return (
+    runs.working.size === 0 &&
+    runs.driven.size === 1 &&
+    runs.driven.get(scope.application) === waiting.driven &&
+    !waiting.driven.owner.isPersons()
+  );
+}
+
+export async function stopByPerson(runs: Runs, application: number) {
+  const driven = runs.driven.get(application);
+  if (!driven || runs.working.has(application)) {
+    if (driven?.run === "saving") driven.owner.toPerson();
+    return stopTurn(runs, application, "byPerson");
+  }
+  driven.stopped = "byPerson";
+  driven.owner.toPerson();
+  runs.taken.set(application, driven.turnId);
+  if (driven.run === "waiting") stopDriving(runs, application, driven);
+  runs.options.changed(application);
+}
+
+// The pending fill refreshes the page when it releases the tab.
 export function lastSteps(
   options: JobRunOptions,
-  application: number,
+  scope: AnyScope,
   run: number,
   cwd?: string,
 ): Step[] {
@@ -23,7 +97,10 @@ export function lastSteps(
       cwd === undefined
         ? undefined
         : rm(cwd, { recursive: true, force: true }).catch(options.cleanupFailed),
-    () => refresh(options, application),
+    () => {
+      if ("sequence" in scope && scope.sequence?.waiting) return;
+      refresh(options, scope.application);
+    },
   ];
 }
 
