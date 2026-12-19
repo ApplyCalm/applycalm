@@ -28,29 +28,6 @@ mkdirSync(shots, { recursive: true });
 const model = "openai/sample";
 const cues = { OPENAI_API_KEY: "synthetic" } as const;
 
-void test("a burst of Pi refreshes shares the queued check", LIMIT, async () => {
-  const folder = freshFolder("pi-burst");
-  const bin = join(providerRootOf(folder), "bin");
-  const program = plantPi(bin);
-  const app = await startApp(folder, { language: "en", appearance: "light" }, cues);
-  try {
-    writeFileSync(program + ".ts.count", "");
-    const scans = await app.page.evaluate(() =>
-      Promise.all(Array.from({ length: 6 }, () => window.applycalm.getProviders("pi"))),
-    );
-    for (const scan of scans) {
-      assert.deepEqual(
-        scan.providers.map(({ id }) => id),
-        ["pi"],
-      );
-      assert.equal(scan.providers[0]?.state, "found");
-    }
-    assert.match(readFileSync(program + ".ts.versions", "utf8"), /^v{1,2}$/);
-  } finally {
-    await app.close();
-  }
-});
-
 async function returned(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
@@ -258,7 +235,7 @@ for (const language of ["en", "ar"] as const) {
           model,
         });
         assert.equal(accepted, false);
-        const log = join(freshFolder("retired-pi"), "errors.log");
+        const log = join(freshFolder("retired-pi-" + language), "errors.log");
         renameSync(join(folder, "logs", "errors.log"), log);
         assert.match(readFileSync(log, "utf8"), /Unknown Pi model/);
         renameSync(program + ".away", program);

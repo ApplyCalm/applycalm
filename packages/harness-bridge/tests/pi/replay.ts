@@ -39,7 +39,10 @@ for await (const line of createInterface({ input: process.stdin })) {
   const response = { type: "response", command: type, id, success: true };
   if (type === "get_available_models") {
     assert.ok(process.env["OPENAI_API_KEY"] === "offline-catalog");
-    if (existsSync(process.argv[1] + ".stall")) continue;
+    if (existsSync(process.argv[1] + ".stall")) {
+      writeFileSync(process.argv[1] + ".waiting", "");
+      continue;
+    }
     const models = [
       {
         ...model,

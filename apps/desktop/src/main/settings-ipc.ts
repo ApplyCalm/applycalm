@@ -1,13 +1,12 @@
 import { app, type BrowserWindow, clipboard, dialog, shell } from "electron";
 import { realpath } from "node:fs/promises";
-import { Effect, type Redacted, Schema } from "effect";
+import { type Redacted, Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
 import { PROVIDER_IDS, ProviderIdSchema, type ProvidersOverview } from "../shared/providers.ts";
 import {
   OpenCodeReadSchema,
-  parsePiModels,
   type CodexAccountRef,
   CodexAccountRefSchema,
   type Settings,
@@ -34,12 +33,12 @@ import {
   unavailableOverview,
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
-import { inspectPi } from "@applycalm/harness-bridge/pi/harness";
+import type { PiCatalog } from "./pi-catalog.ts";
 import { openCodeReads } from "./opencode.ts";
 import { handle } from "./ipc.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
-import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
+import { findTool, type SearchRoots } from "./provider-find.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
 import type { Workspace } from "./workspace.ts";
@@ -54,7 +53,7 @@ export interface SettingsInfoServices {
   readonly deletionFailed: () => void;
   readonly codexEnv: Readonly<Record<string, string>>;
   readonly directModels: { ids?: ReadonlySet<string> };
-  readonly piLevels: Map<string, readonly string[]>;
+  readonly piCatalog: PiCatalog;
   readonly piKeys: Readonly<Record<string, string>>;
   /** Where providers' tools are looked for: the person's own folders, or a test's. */
   readonly searchRoots: SearchRoots;
@@ -294,32 +293,22 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
   const closed = new AbortController();
   window.once("closed", () => closed.abort());
   const installs = providerInstalls(searchRoots, codexEnv, closed.signal);
-  let catalog: AbortController | undefined;
   const scan = providerScans(services, closed.signal);
-  const mode = Schema.UndefinedOr(Schema.Literal("refresh"));
-  handle(window, CHANNELS.getPiModels, mode, async (request) => {
-    catalog?.abort();
-    catalog = new AbortController();
-    const setup = piInstallation(PROVIDERS.pi, searchRoots);
-    if (setup || request === "refresh") services.piLevels.clear();
-    if (!setup) throw new Error("Pi is missing");
-    const signal = AbortSignal.any([closed.signal, catalog.signal]);
-    const read = inspectPi(setup, services.piKeys, services.runsDir);
-    const models = parsePiModels(await Effect.runPromise(read, { signal }));
-    signal.throwIfAborted();
-    for (const model of models) services.piLevels.set(model.id, model.reasoningEfforts);
-    return models;
-  });
+  const { piCatalog } = services;
+  const mode = Schema.UndefinedOr(Schema.Literals(["refresh", "retire"]));
+  handle(window, CHANNELS.getPiModels, mode, (request) =>
+    piCatalog.read(services, closed.signal, request),
+  );
   const models = openCodeReads(services, closed.signal);
   handle(window, CHANNELS.getOpenCodeModels, OpenCodeReadSchema, models.read);
   window.webContents.on("did-start-navigation", (event) => {
-    if (event.isMainFrame && !event.isSameDocument) models.invalidate("navigation");
+    if (!event.isMainFrame || event.isSameDocument) return;
+    piCatalog.retire();
+    models.invalidate("navigation");
   });
   handle(window, CHANNELS.getProviders, Schema.UndefinedOr(Schema.Literal("pi")), (only) => {
     if (!only) models.invalidate();
-    // Settings can replace Pi. A scan retires the job's old list even if Pi is now missing.
-    catalog?.abort();
-    services.piLevels.clear();
+    piCatalog.retire();
     return scan(only);
   });
   handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) =>

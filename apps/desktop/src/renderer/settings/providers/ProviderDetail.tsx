@@ -269,6 +269,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
         <LocationRow provider={provider} />
         {provider.id === "pi" ? (
           <PiRows
+            key={phase === "answered" && provider.state === "missing" ? "missing" : "pi"}
             {...props}
             installed={provider.state === "found"}
             checking={phase === "checking"}

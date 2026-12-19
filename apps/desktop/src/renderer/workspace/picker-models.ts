@@ -142,7 +142,7 @@ function useDirectCatalogs(props: ModelProps, open: boolean, favorites: readonly
   return {
     retryPi,
     retryOpenCode,
-    savedPi: piStatus
+    savedPi: pi
       ? favorites.flatMap(({ source, model }) =>
           source === "pi" && isPiModelId(model) ? [model] : [],
         )
@@ -201,7 +201,8 @@ function keepFavorites(
 ) {
   return entries.filter(({ source, model }) => {
     const group = groups.find(({ id }) => id === source);
-    if (group?.items.some(({ value }) => value === model)) return true;
+    if (group?.items.some((item) => item.value === model && (source !== "pi" || !item.unavailable)))
+      return true;
     if (source !== "pi" && source !== "openCode") return false;
     if (!group) return true;
     const models = source === "pi" ? catalogs.pi : catalogs.openCode;
@@ -268,6 +269,8 @@ export function useModelBrowser(
     sources,
     searchGroups,
     shown: view === "favorites" ? starred : shown,
+    allUnavailable:
+      starred.length > 0 && starred.every((group) => group.items.every((item) => item.unavailable)),
     view,
     browse,
     favorites,
