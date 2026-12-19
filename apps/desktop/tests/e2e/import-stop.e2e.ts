@@ -169,4 +169,41 @@ void test(
   },
 );
 
+void test(
+  "Remove keeps a managed folder used by a CV import through the default login",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const data = freshFolder("import-remove");
+    const id = "codex-33333333-3333-4333-8333-333333333333";
+    const home = join(data, "codex-accounts", id, "home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    const turns = [{ calls: [{ name: PROPOSE, arguments: proposal("lina.pdf") }], waits: true }];
+    writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
+    const app = await startApp(
+      data,
+      {
+        language: "en",
+        appearance: "light",
+        codexAccounts: [{ id, name: "Work" }],
+      },
+      { CODEX_HOME: home },
+    );
+    try {
+      await findEntries(app.page, say, "lina.pdf");
+      await proposed(data);
+      const remove = () =>
+        app.page.evaluate((account) => window.applycalm.removeCodexAccount(account), id);
+      assert.equal(await remove(), "busy");
+      assert.equal(existsSync(home), true);
+      await app.page.getByRole("button", { name: say("import.stop") }).click();
+      await shown(app.page.getByText(say("import.readyNote"), { exact: true }));
+      assert.notEqual(await remove(), "busy");
+      assert.equal(existsSync(home), false);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

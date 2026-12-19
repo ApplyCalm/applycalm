@@ -220,6 +220,7 @@
       "useForApplications": "Use for applications",
       "removeRow": "Remove",
       "removeHelp": "Removes this account from ApplyCalm. Your default Codex sign-in won’t change.",
+      "removeBusy": "Codex was using this folder. Try removing the account again when Codex finishes.",
       "removeAccount": "Remove account",
       "removeTitle": "Remove {{name}}?",
       "removeMade": "ApplyCalm deletes this account's folder and the sign-in kept in it.",

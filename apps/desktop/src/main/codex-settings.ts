@@ -27,6 +27,7 @@ import type {
   CodexModelOption as RunnableModel,
 } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
+import type { CodexSessions } from "./codex-sessions.ts";
 
 const runFile = promisify(execFile);
 const PROBE_TIMEOUT_MS = 15_000;
@@ -157,6 +158,7 @@ export const homeChangedOverview = (
 type LoginEnv = Readonly<Record<string, string>> & { readonly CODEX_HOME: string };
 
 interface SignInSteps {
+  readonly sessions: CodexSessions;
   readonly signal?: AbortSignal;
   readonly method: CodexLogin["kind"];
   /** Codex's environment in the account's home, or undefined when that home no longer holds. */
@@ -191,6 +193,17 @@ async function signInAtHome(
     }
     return { kind: "checkCancelled", overview: steps.changed() };
   }
+  const result = await steps.sessions.using(env.CODEX_HOME, () =>
+    loginAndCheck(steps, env, onKeyRequest),
+  );
+  return result ?? { kind: "homeChanged", overview: steps.changed() };
+}
+
+async function loginAndCheck(
+  steps: SignInSteps,
+  env: LoginEnv,
+  onKeyRequest: () => void,
+): Promise<CodexSignInResult> {
   const outcome = await steps.signIn(env, onKeyRequest);
   steps.clearPage?.();
   if (outcome !== "signedIn") return { kind: outcome };

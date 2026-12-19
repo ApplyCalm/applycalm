@@ -198,8 +198,10 @@ const bridge: ApplyCalmBridge = {
     parseCodexAccountAdded(await ipcRenderer.invoke(CHANNELS.addCodexAccount, request)),
   renameCodexAccount: async (request) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.renameCodexAccount, request)),
-  removeCodexAccount: async (id) =>
-    parseSettings(await ipcRenderer.invoke(CHANNELS.removeCodexAccount, id)),
+  removeCodexAccount: async (id) => {
+    const result: unknown = await ipcRenderer.invoke(CHANNELS.removeCodexAccount, id);
+    return result === "busy" ? result : parseSettings(result);
+  },
   chooseCodexAccount: async (account) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.chooseCodexAccount, account)),
   chooseCodexHome: async () =>

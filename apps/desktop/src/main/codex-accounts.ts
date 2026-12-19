@@ -116,7 +116,7 @@ async function realFolder(path: string): Promise<Folder | { readonly problem: Ho
   }
 }
 
-const within = (folder: string, path: string) => {
+export const within = (folder: string, path: string) => {
   const rest = relative(folder, path);
   return rest === "" || !(rest === ".." || rest.startsWith(`..${sep}`) || isAbsolute(rest));
 };
@@ -271,10 +271,13 @@ export function removeAccount(
   keeper: SettingsKeeper,
   signIns: CodexSignIns,
   id: string,
-): Promise<Settings> {
+): Promise<Settings | "busy"> {
   accountIn(keeper.current(), id);
   return signIns.removing(id, async () => {
-    await deleteAccountFolder(data, id);
-    return keeper.edit((current) => withoutAccount(current, id));
+    const root = await realpath(data);
+    return signIns.sessions.remove(accountFolder(root, id), async () => {
+      await deleteAccountFolder(root, id);
+      return keeper.edit((current) => withoutAccount(current, id));
+    });
   });
 }

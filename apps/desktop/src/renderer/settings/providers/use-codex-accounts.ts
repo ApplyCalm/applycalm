@@ -101,17 +101,30 @@ export function useAccountActions(
     (account: string | null) => void saveWith(() => window.applycalm.chooseCodexAccount(account)),
     [saveWith],
   );
+  const onRemove = useRemoveAccount(saveWith);
+  return { onAddAccount, onRename, onUse, onRemove, onBrowseHome };
+}
+
+function useRemoveAccount(saveWith: SettingsState["saveWith"]) {
   // A second Remove while the first still runs would ask the main process twice.
   const removing = useRef(new Set<string>());
-  const onRemove = useCallback(
-    (id: string) => {
+  return useCallback(
+    (id: string, busy: () => void) => {
       if (removing.current.has(id)) return;
       removing.current.add(id);
       const remove = async () => {
         try {
-          const removed = await saveWith(() => window.applycalm.removeCodexAccount(id));
+          let inUse = false;
+          const removed = await saveWith(async () => {
+            const result = await window.applycalm.removeCodexAccount(id);
+            if (result !== "busy") return result;
+            inUse = true;
+            return undefined;
+          });
+          if (inUse) return busy();
           // The account's page is gone, so the page shows the person's own Codex.
-          if (removed) location.hash = "settings/codex";
+          if (removed && location.hash === `#settings/codex/${id}`)
+            location.hash = "settings/codex";
         } finally {
           removing.current.delete(id);
         }
@@ -120,5 +133,4 @@ export function useAccountActions(
     },
     [saveWith],
   );
-  return { onAddAccount, onRename, onUse, onRemove, onBrowseHome };
 }

@@ -109,6 +109,25 @@ void test("a Codex turn holds its own login until interrupted", async () => {
   assert.equal(await sessions.signOut(process.cwd(), async () => "ran"), "ran");
 });
 
+void test("an account being removed refuses new tasks inside it but allows a sibling", async () => {
+  const sessions = codexSessions();
+  const folder = join(process.cwd(), "work");
+  const home = join(folder, "home");
+  const use = (path: string) =>
+    Effect.runPromise(Effect.result(sessions.during(path, Effect.succeed(path))));
+  await sessions.remove(folder, async () => {
+    const denied = await use(home);
+    assert.ok(Result.isFailure(denied) && denied.failure instanceof CodexHomeChanged);
+    assert.equal(
+      await sessions.using(home, async () => assert.fail("The folder is leaving")),
+      undefined,
+    );
+    assert.ok(Result.isSuccess(await use(folder + "-other")));
+  });
+  assert.ok(Result.isSuccess(await use(home)));
+  assert.equal(await sessions.using(home, async () => "checked"), "checked");
+});
+
 void test("a new turn waits until sign-out releases the login", async () => {
   const sessions = codexSessions();
   const done = Promise.withResolvers<string>();

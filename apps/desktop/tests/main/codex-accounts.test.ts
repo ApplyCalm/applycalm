@@ -322,6 +322,7 @@ void test("a Remove whose delete fails keeps the account, so Remove can run agai
   }
   assert.deepEqual(keeper.current().codexAccounts, [{ id, name: "Work" }]);
   const left = await removeAccount(data, keeper, codexSignIns(), id);
+  assert.ok(left !== "busy");
   assert.deepEqual(left.codexAccounts, []);
   assert.equal(existsSync(join(accounts, id)), false);
 });

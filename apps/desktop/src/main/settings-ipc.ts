@@ -27,7 +27,7 @@ import {
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
-import { folderOf, homePath, type CodexSessions } from "./codex-sessions.ts";
+import { folderOf, homePath } from "./codex-sessions.ts";
 import { accountEnv } from "./codex-accounts.ts";
 import {
   checkedSignIn,
@@ -66,7 +66,6 @@ export interface SettingsInfoServices {
   readonly settings: () => Settings;
   /** The one Codex sign-in at a time, which Remove ends too. */
   readonly signIns: CodexSignIns;
-  readonly sessions: CodexSessions;
 }
 
 /** Codex's environment in `account`'s home, the person's own when null, checked just before use. */
@@ -115,7 +114,7 @@ async function loginEnv(
 ) {
   const env = await envOf(services, account);
   if (!env) return undefined;
-  const matches = (home: string) => services.sessions.defaultId(home) === defaultId;
+  const matches = (home: string) => services.signIns.sessions.defaultId(home) === defaultId;
   const home = (await folderOf(env, (path) => account === null && !signal.aborted && matches(path)))
     ?.home;
   if (!home) return account === null ? ("unavailable" as const) : undefined;
@@ -139,6 +138,7 @@ function serveCodexSignIn(
     const { account } = target;
     return signIns.run(account, (signal, offer) =>
       checkedSignIn({
+        sessions: signIns.sessions,
         method: apiKey === undefined ? "chatgpt" : "apiKey",
         signal,
         env: () => loginEnv(services, target, signal),
@@ -201,21 +201,21 @@ async function overviewOf(
     return current?.home === folder.home && current.missing === folder.missing;
   };
   const { CODEX_HOME: _home, ...profile } = env;
-  const checked = await probeCodexOverview({
-    // Codex reports the profile path without resolving links when it chooses the default itself.
-    expectedHome: folder.missing ? homePath(env) : folder.home,
-    homeStillMatches,
-    ...cfg,
-    env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
-    runsDir: services.runsDir,
-    signal: verification?.signal ?? services.quitting,
-  });
-  if (checked.state === "homeChanged" || !(await homeStillMatches()))
+  const checked = await services.signIns.sessions.using(folder.home, () =>
+    probeCodexOverview({
+      // Codex reports the profile path without resolving links when it chooses the default itself.
+      expectedHome: folder.missing ? homePath(env) : folder.home,
+      homeStillMatches,
+      ...cfg,
+      env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
+      runsDir: services.runsDir,
+      signal: verification?.signal ?? services.quitting,
+    }),
+  );
+  if (!checked || checked.state === "homeChanged" || !(await homeStillMatches()))
     return verification?.home ? unavailable(cfg) : homeChangedOverview(cfg);
-  const overview =
-    account === null
-      ? { ...checked, defaultId: services.sessions.defaultId(folder.home) }
-      : checked;
+  const id = account === null ? services.signIns.sessions.defaultId(folder.home) : undefined;
+  const overview = id === undefined ? checked : { ...checked, defaultId: id };
   const named = services.settings().codexAccounts?.filter((item) => item.home !== undefined);
   if (!named?.length) return overview;
   // A broken default folder has no usable login to share with the named account.
@@ -240,11 +240,11 @@ async function signOutOf(
           ? { kind: "failed", overview: unavailableOverview(cfg) }
           : { kind: "homeChanged", overview: homeChangedOverview(cfg) };
       const home = folder.home;
-      if (account === null && services.sessions.defaultId(home) !== defaultId)
+      if (account === null && services.signIns.sessions.defaultId(home) !== defaultId)
         return { kind: "failed", overview: await overviewOf(services, account, { signal, home }) };
       if (account !== null && env["CODEX_HOME"] !== home)
         return { kind: "homeChanged", overview: homeChangedOverview(cfg) };
-      const result = await services.sessions.signOut(
+      const result = await services.signIns.sessions.signOut(
         home,
         async (): Promise<CodexSignOutResult> => {
           const confirmed = await runCodexSignOut(

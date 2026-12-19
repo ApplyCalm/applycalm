@@ -67,7 +67,7 @@ export interface ProvidersActions extends Omit<
   readonly onSignInKey: (account: string | null, apiKey: string) => void;
   readonly onRename: (account: string, name: string) => void;
   readonly onUse: (account: string | null) => void;
-  readonly onRemove: (account: string) => void;
+  readonly onRemove: (account: string, busy: () => void) => void;
   readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
   /** A Codex home folder the person picks, or undefined when they cancel. */
   readonly onBrowseHome: () => Promise<string | undefined>;
@@ -253,7 +253,7 @@ function codexPageProps(
       onSignInKey: (apiKey) => actions.onSignInKey(ref, apiKey),
       onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
       onUse: () => actions.onUse(ref),
-      onRemove: () => (ref === null ? undefined : actions.onRemove(ref)),
+      onRemove: (onBusy) => (ref === null ? undefined : actions.onRemove(ref, onBusy)),
       onStartAdd,
     },
   };
