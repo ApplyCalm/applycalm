@@ -28,7 +28,7 @@ import {
   SiteIdSchema,
 } from "../shared/settings-info.ts";
 import { folderOf, homePath } from "./codex-sessions.ts";
-import { accountEnv } from "./codex-accounts.ts";
+import { accountEnv, defaultAliases } from "./codex-accounts.ts";
 import {
   checkAccount,
   checkedSignIn,
@@ -216,13 +216,12 @@ async function overviewOf(
     return verification?.home ? unavailable(cfg) : homeChangedOverview(cfg);
   const id = account === null ? services.signIns.sessions.defaultId(folder.home) : undefined;
   const overview = id === undefined ? checked : { ...checked, defaultId: id };
-  const named = services.settings().codexAccounts?.filter((item) => item.home !== undefined);
-  if (!named?.length) return overview;
-  // A broken default folder has no usable login to share with the named account.
+  if (!services.settings().codexAccounts?.length) return overview;
+  // A broken default folder has no usable login to share with an account.
   const own = account === null ? folder.home : (await folderOf(services.codexEnv))?.home;
   if (own === undefined) return overview;
-  const defaultAliases = named.filter((item) => item.home === own).map((item) => item.id);
-  return { ...overview, defaultAliases };
+  const aliases = await defaultAliases(services.data, services.settings(), own);
+  return { ...overview, defaultAliases: aliases };
 }
 
 async function signOutOf(
