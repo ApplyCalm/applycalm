@@ -43,8 +43,9 @@ export function signInProgress(account: string | null, method: "chatgpt" | "apiK
       };
     },
     page: (event: CodexSignInPage) => {
-      if (closed || method !== "chatgpt" || account !== event.account) return;
+      if (closed || account !== event.account) return;
       if (event.opened === null) return closePage("signInChecking");
+      if (method !== "chatgpt") return;
       hasPage = true;
       notice = event.opened ? "signingInHint" : "signInPageNotOpened";
       show?.(notice, hasPage);

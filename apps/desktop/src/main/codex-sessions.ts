@@ -39,7 +39,10 @@ export function homePath(
 }
 
 // Only resolve a path selected by the app. A path sent by a harness must never cause a file read.
-export async function codexFolder(env: Readonly<Record<string, string>>, login?: AbortSignal) {
+async function codexFolder(
+  env: Readonly<Record<string, string>>,
+  canCreate?: (home: string) => boolean,
+) {
   const path = homePath(env);
   if (!isAbsolute(path)) throw new UnusableHome();
   try {
@@ -48,7 +51,7 @@ export async function codexFolder(env: Readonly<Record<string, string>>, login?:
       if (!(await stat(parent)).isDirectory()) throw new UnusableHome();
       const home = join(await realpath(parent), ".codex");
       // Codex requires an existing folder whenever we pin CODEX_HOME.
-      if (!login || login.aborted) return { home, missing: true };
+      if (!canCreate?.(home)) return { home, missing: true };
       await mkdir(home, { mode: 0o700 });
       if ((await realpath(path)) !== home) throw new UnusableHome();
       return { home, missing: false };
@@ -60,6 +63,18 @@ export async function codexFolder(env: Readonly<Record<string, string>>, login?:
     return { home, missing: false };
   } catch (error) {
     if (isFileError(error)) throw new UnusableHome();
+    throw error;
+  }
+}
+
+export async function folderOf(
+  env: Readonly<Record<string, string>>,
+  canCreate?: (home: string) => boolean,
+) {
+  try {
+    return await codexFolder(env, canCreate);
+  } catch (error) {
+    if (error instanceof UnusableHome) return undefined;
     throw error;
   }
 }

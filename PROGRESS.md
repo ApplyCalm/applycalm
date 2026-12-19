@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 310. Check and publish the Codex sign-in fixes.
+Next 311. Check and publish after 209 desktop tests passed.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -308,9 +308,10 @@ The stack holds 235 to 246.
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
 308. Check native focus, Quit, Codex on return and shared scan delays.
 309. Check stuck probes, Windows profile search and cancellation, Codex/agy install paths, diagnostics, notices and offline checks.
-310. Verify Codex home before both sign-ins, including Windows casing and defaults.
-311. Bind Connect and ChatGPT login to the default folder shown in Settings. A link can move before Connect.
+310. Done on main d6a98b8b (PR 328).
+311. Bind both logins to the default Codex path in Settings.
 312. Verify Codex folders on runs and imports and check redirected managed folders during scans.
+313. Check false key warnings on broken paths and Quit after Codex saves a login.
 
 ## Questions
 
@@ -324,5 +325,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Check the Codex folder before either login.
-- 2026-12-19 PR 327 passed 123 desktop tests on main 20764f6f.
+- 2026-12-19 Stop either login if the default Codex folder changed since Settings checked it.
+- 2026-12-19 PR 328 passed 125 desktop tests on main d6a98b8b.

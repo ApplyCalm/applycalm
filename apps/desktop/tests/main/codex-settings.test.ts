@@ -128,12 +128,15 @@ void test("a rejected key stays out of the IPC error and its console output", as
   const marker = "made-up-refused-key";
   const handle = checkedHandler(CodexKeySignInSchema, () => "accepted");
   for (const apiKey of ["  ", marker + "x".repeat(API_KEY_MOST)]) {
-    await assert.rejects(handle(true, { account: null, apiKey }), (error: unknown) => {
-      assert.ok(error instanceof Error);
-      assert.equal(error.message.includes(marker), false);
-      assert.equal(inspect(error).includes(marker), false);
-      return true;
-    });
+    await assert.rejects(
+      handle(true, { account: null, defaultId: "sample", apiKey }),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.equal(error.message.includes(marker), false);
+        assert.equal(inspect(error).includes(marker), false);
+        return true;
+      },
+    );
   }
 });
 
@@ -151,6 +154,23 @@ void test("a sign-in in a named home that changed starts no Codex and ends showi
   });
   assert.deepEqual(result, { kind: "homeChanged", overview: CHANGED });
   assert.equal(started, 0);
+});
+
+void test("Cancel during the first folder check clears an outdated default account", async () => {
+  const controller = new AbortController();
+  const result = await checkedSignIn({
+    method: "apiKey",
+    signal: controller.signal,
+    env: () => {
+      controller.abort();
+      return Promise.resolve(undefined);
+    },
+    changed: () => CHANGED,
+    recheck: () => assert.fail("Cancel must stop the second lookup"),
+    signIn: () => assert.fail("The folder changed"),
+    overview: () => assert.fail("No key was sent"),
+  });
+  assert.deepEqual(result, { kind: "checkCancelled", overview: CHANGED });
 });
 
 void test("a sign-in whose named home changed while it ran ends showing the change, not signed in", async () => {

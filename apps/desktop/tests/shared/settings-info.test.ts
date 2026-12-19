@@ -20,7 +20,7 @@ function refusalOf(raw: unknown): string {
 void test("a key the page sends is refused blank or too long, in words that never quote it", () => {
   const long = "k".repeat(API_KEY_MOST - MADE_UP_KEY.length + 1);
   const refused = ["", " \n ", `${MADE_UP_KEY}${long}`, [MADE_UP_KEY]].map((apiKey) =>
-    refusalOf({ account: null, apiKey }),
+    refusalOf({ account: null, defaultId: "sample", apiKey }),
   );
   assert.equal(refused.length, 4);
   assert.deepEqual(
@@ -33,15 +33,20 @@ void test("a key the page sends is refused blank or too long, in words that neve
 
 void test("a key is taken trimmed, as T3 Code's, at its longest", () => {
   assert.equal(
-    Redacted.value(read({ account: null, apiKey: ` ${MADE_UP_KEY}\n` }).apiKey),
+    Redacted.value(
+      read({ account: null, defaultId: "sample", apiKey: ` ${MADE_UP_KEY}\n` }).apiKey,
+    ),
     MADE_UP_KEY,
   );
   const longest = `${MADE_UP_KEY}${"k".repeat(API_KEY_MOST - MADE_UP_KEY.length)}`;
-  assert.equal(Redacted.value(read({ account: null, apiKey: longest }).apiKey), longest);
+  assert.equal(
+    Redacted.value(read({ account: null, defaultId: "sample", apiKey: longest }).apiKey),
+    longest,
+  );
 });
 
 void test("a key taken prints as hidden, so no answer, log or error shows it", () => {
-  const taken = read({ account: null, apiKey: MADE_UP_KEY });
+  const taken = read({ account: null, defaultId: "sample", apiKey: MADE_UP_KEY });
   assert.equal(JSON.stringify(taken).includes(MADE_UP_KEY), false);
   assert.equal(Redacted.isRedacted(taken.apiKey), true);
 });

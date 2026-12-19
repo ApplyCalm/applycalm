@@ -344,13 +344,20 @@ export interface ApplyCalmBridge {
   /** Opens ChatGPT's data controls, where training on what Codex sends is turned off. */
   readonly openDataControls: () => Promise<void>;
   /** Starts Codex's own sign-in in `account`'s home, in the person's browser, and waits for it. */
-  readonly signInCodex: (account: CodexAccountRef) => Promise<CodexSignInResult>;
+  readonly signInCodex: (
+    account: CodexAccountRef,
+    defaultId?: string,
+  ) => Promise<CodexSignInResult>;
   readonly signOutCodex: (
     account: CodexAccountRef,
     defaultId?: string,
   ) => Promise<CodexSignOutResult>;
   /** Codex keeps the key in the selected account's home. */
-  readonly signInCodexKey: (account: CodexAccountRef, apiKey: string) => Promise<CodexSignInResult>;
+  readonly signInCodexKey: (
+    account: CodexAccountRef,
+    apiKey: string,
+    defaultId?: string,
+  ) => Promise<CodexSignInResult>;
   /** Cancels an active Codex sign-in flow. */
   readonly cancelCodexSignIn: () => Promise<void>;
   /** Reports whether the browser opened the page and when the link expires. */

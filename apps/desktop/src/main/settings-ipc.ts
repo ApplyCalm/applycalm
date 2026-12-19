@@ -20,15 +20,15 @@ import {
 import {
   type CodexBinaryChoice,
   CodexKeySignInSchema,
+  CodexLoginTargetSchema,
   type CodexSignInLinkResult,
   type CodexSignInPage,
   type CodexSignOutResult,
-  CodexSignOutSchema,
   type CodexStatus,
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
-import { codexFolder, homePath, type CodexSessions, UnusableHome } from "./codex-sessions.ts";
+import { folderOf, homePath, type CodexSessions } from "./codex-sessions.ts";
 import { accountEnv, accountUse } from "./codex-accounts.ts";
 import {
   checkedSignIn,
@@ -110,13 +110,16 @@ function serveCodexSignInLink(window: BrowserWindow, signIns: CodexSignIns): voi
 
 async function loginEnv(
   services: SettingsInfoServices,
-  account: CodexAccountRef,
+  { account, defaultId }: typeof CodexLoginTargetSchema.Type,
   signal: AbortSignal,
 ) {
   const env = await envOf(services, account);
   if (!env) return undefined;
-  const home = (await folderOf(env, signal))?.home;
+  const matches = (home: string) => services.sessions.defaultId(home) === defaultId;
+  const home = (await folderOf(env, (path) => account === null && !signal.aborted && matches(path)))
+    ?.home;
   if (!home) return account === null ? ("unavailable" as const) : undefined;
+  if (account === null && !matches(home)) return undefined;
   if (account !== null) {
     const expected = accountUse(await realpath(services.data), services.settings(), account);
     if (expected.home !== home) return undefined;
@@ -135,13 +138,21 @@ function serveCodexSignIn(
   const tell = (page: CodexSignInPage) => {
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.codexSignInPage, page);
   };
-  const start = (account: CodexAccountRef, apiKey?: Redacted.Redacted) =>
-    signIns.run(account, (signal, offer) =>
+  const start = (target: typeof CodexLoginTargetSchema.Type, apiKey?: Redacted.Redacted) => {
+    const { account } = target;
+    return signIns.run(account, (signal, offer) =>
       checkedSignIn({
         method: apiKey === undefined ? "chatgpt" : "apiKey",
         signal,
-        env: () => loginEnv(services, account, signal),
+        env: () => loginEnv(services, target, signal),
         changed: () => homeChangedOverview(codexConfig(services)),
+        recheck:
+          account !== null
+            ? undefined
+            : () => {
+                tell({ account, opened: null });
+                return overviewOf(services, account, { signal });
+              },
         clearPage: () => {
           offer(undefined);
           if (apiKey === undefined && !signal.aborted) tell({ account, opened: null });
@@ -166,53 +177,44 @@ function serveCodexSignIn(
         overview: (home) => overview(account, home),
       }),
     );
-
-  handle(window, CHANNELS.signInCodex, CodexAccountRefSchema, (account) => start(account));
-  handle(window, CHANNELS.signInCodexKey, CodexKeySignInSchema, ({ account, apiKey }) =>
-    start(account, apiKey),
+  };
+  handle(window, CHANNELS.signInCodex, CodexLoginTargetSchema, (target) => start(target));
+  handle(window, CHANNELS.signInCodexKey, CodexKeySignInSchema, ({ apiKey, ...target }) =>
+    start(target, apiKey),
   );
-}
-
-async function folderOf(env: Readonly<Record<string, string>>, login?: AbortSignal) {
-  try {
-    return await codexFolder(env, login);
-  } catch (error) {
-    if (error instanceof UnusableHome) return undefined;
-    throw error;
-  }
 }
 
 async function overviewOf(
   services: SettingsInfoServices,
   account: CodexAccountRef,
-  verification?: { signal?: AbortSignal; home: string },
+  verification?: { signal?: AbortSignal; home?: string },
 ) {
   const cfg = codexConfig(services);
   const env = await envOf(services, account);
   if (env === undefined) return homeChangedOverview(cfg);
   const folder = await folderOf(env);
-  if (!folder || (verification && folder.home !== verification.home))
-    return account === null ? unavailableOverview(cfg) : homeChangedOverview(cfg);
-  const expectedHome = folder.home;
+  if (!folder && !verification && cfg.binaryPath === null) return unavailableOverview(cfg);
+  const unavailable = account === null ? unavailableOverview : homeChangedOverview;
+  if (!folder || (verification?.home && folder.home !== verification.home)) return unavailable(cfg);
   const { CODEX_HOME: _home, ...profile } = env;
   const checked = await probeCodexOverview({
     // Codex reports the profile path without resolving links when it chooses the default itself.
-    expectedHome: folder.missing ? homePath(env) : expectedHome,
+    expectedHome: folder.missing ? homePath(env) : folder.home,
     ...cfg,
-    env: folder.missing ? profile : { ...env, CODEX_HOME: expectedHome },
+    env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
     runsDir: services.runsDir,
     ...(verification?.signal ? { signal: verification.signal } : {}),
   });
-  if (verification && (await folderOf(env))?.home !== verification.home)
-    return account === null ? unavailableOverview(cfg) : homeChangedOverview(cfg);
+  if ((verification || account === null) && (await folderOf(env))?.home !== folder.home)
+    return verification?.home ? unavailable(cfg) : homeChangedOverview(cfg);
   const overview =
     account === null
-      ? { ...checked, defaultId: services.sessions.defaultId(expectedHome) }
+      ? { ...checked, defaultId: services.sessions.defaultId(folder.home) }
       : checked;
   const named = services.settings().codexAccounts?.filter((item) => item.home !== undefined);
   if (!named?.length) return overview;
   // A broken default folder has no usable login to share with the named account.
-  const own = account === null ? expectedHome : (await folderOf(services.codexEnv))?.home;
+  const own = account === null ? folder.home : (await folderOf(services.codexEnv))?.home;
   if (own === undefined) return overview;
   const defaultAliases = named.filter((item) => item.home === own).map((item) => item.id);
   return { ...overview, defaultAliases };
@@ -220,7 +222,7 @@ async function overviewOf(
 
 async function signOutOf(
   services: SettingsInfoServices,
-  { account, defaultId }: typeof CodexSignOutSchema.Type,
+  { account, defaultId }: typeof CodexLoginTargetSchema.Type,
 ): Promise<CodexSignOutResult> {
   try {
     return await services.signIns.signOut(async (signal): Promise<CodexSignOutResult> => {
@@ -283,7 +285,7 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
       overviewOf(services, account, home === undefined ? undefined : { home }),
     );
   handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, overview);
-  handle(window, CHANNELS.signOutCodex, CodexSignOutSchema, (request) =>
+  handle(window, CHANNELS.signOutCodex, CodexLoginTargetSchema, (request) =>
     signOutOf(services, request),
   );
   handle(

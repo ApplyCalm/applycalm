@@ -172,10 +172,18 @@ const bridge: ApplyCalmBridge = {
     parseCodexSignOutResult(
       await ipcRenderer.invoke(CHANNELS.signOutCodex, { account, defaultId: defaultId ?? null }),
     ),
-  signInCodex: async (account) =>
-    parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex, account)),
-  signInCodexKey: async (account, apiKey) =>
-    parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodexKey, { account, apiKey })),
+  signInCodex: async (account, defaultId) =>
+    parseCodexSignInResult(
+      await ipcRenderer.invoke(CHANNELS.signInCodex, { account, defaultId: defaultId ?? null }),
+    ),
+  signInCodexKey: async (account, apiKey, defaultId) =>
+    parseCodexSignInResult(
+      await ipcRenderer.invoke(CHANNELS.signInCodexKey, {
+        account,
+        apiKey,
+        defaultId: defaultId ?? null,
+      }),
+    ),
   cancelCodexSignIn: () => done(CHANNELS.cancelCodexSignIn),
   onCodexSignInPage: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseCodexSignInPage(raw));

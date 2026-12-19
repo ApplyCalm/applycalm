@@ -56,6 +56,7 @@
         "codexSignedOut": "Not signed in. Sign in to run applications with Codex.",
         "codexError": "Found, but it did not answer the connection check.",
         "codexMissingFiles": "Reinstall needed. This installation is missing files it needs to start. Reinstall it to fix it.",
+        "codexDefaultChanged": "Use the refresh button at the top of Providers to see which Codex account is signed in.",
         "codexHomeChanged": "This account's Codex folder changed after you added it, so ApplyCalm does not start Codex in it. Remove the account and add it again.",
         "found": "Installed. ApplyCalm does not read its sign-in yet.",
         "missing": "Not found on this computer.",

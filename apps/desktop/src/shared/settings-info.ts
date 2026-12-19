@@ -24,7 +24,7 @@ export type CodexModelOption = typeof CodexModelOptionSchema.Type;
 export const CodexOverviewSchema = Schema.Struct({
   defaultId: Schema.optionalKey(Schema.String),
   defaultAliases: Schema.optionalKey(Schema.Array(CodexAccountIdSchema)),
-  /** "homeChanged": the account's named home changed since it was added (ARCHITECTURE §3.4). */
+  /** A changed folder invalidates the account details shown in Settings (ARCHITECTURE §3.4). */
   state: Schema.Literals(["ready", "signedOut", "missing", "error", "homeChanged"]),
   binaryPath: Schema.NullOr(Schema.String),
   configuredPath: Schema.NullOr(Schema.String),
@@ -47,6 +47,7 @@ export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);
 
 export const CodexSignInResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("signedIn"), overview: CodexOverviewSchema }),
+  Schema.Struct({ kind: Schema.Literal("checkCancelled"), overview: CodexOverviewSchema }),
   Schema.Struct({ kind: Schema.Literal("cancelled") }),
   Schema.Struct({ kind: Schema.Literal("failed") }),
   Schema.Struct({ kind: Schema.Literal("homeChanged"), overview: CodexOverviewSchema }),
@@ -54,7 +55,7 @@ export const CodexSignInResultSchema = Schema.Union([
 export type CodexSignInResult = typeof CodexSignInResultSchema.Type;
 export const parseCodexSignInResult = Schema.decodeUnknownSync(CodexSignInResultSchema);
 
-export const CodexSignOutSchema = Schema.Struct({
+export const CodexLoginTargetSchema = Schema.Struct({
   account: CodexAccountRefSchema,
   defaultId: Schema.NullOr(Schema.String.check(Schema.isMaxLength(36))),
 });
@@ -78,7 +79,7 @@ export const API_KEY_MOST = 16_384;
  * redacted in main, so no refusal, log or print of the call shows it.
  */
 export const CodexKeySignInSchema = Schema.Struct({
-  account: CodexAccountRefSchema,
+  ...CodexLoginTargetSchema.fields,
   apiKey: Schema.RedactedFromValue(
     Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(API_KEY_MOST)),
   ),
