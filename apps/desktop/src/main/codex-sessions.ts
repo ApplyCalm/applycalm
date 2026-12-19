@@ -3,6 +3,7 @@ import { access, constants, lstat, mkdir, realpath, stat } from "node:fs/promise
 import { homedir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, win32 } from "node:path";
 import { Effect } from "effect";
+import { CodexHomeChanged, within } from "./codex-accounts.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
 
 export class UnusableHome extends Error {}
@@ -85,24 +86,73 @@ export async function codexHome(env: Readonly<Record<string, string>>): Promise<
 
 export type CodexSessions = ReturnType<typeof codexSessions>;
 
+// Confirmations identify the default folder without exposing its path to the renderer.
+function defaultIds() {
+  let current: { home: string; id: string } | undefined;
+  return (home: string) => {
+    if (current?.home !== home) current = { home, id: randomUUID() };
+    return current.id;
+  };
+}
+
+// Settings and a job can use the same folder under different names, including the default.
+function accountFolders(running: ReadonlyMap<string, number>) {
+  const checking = new Set<{ home: string }>();
+  const deleting = new Set<string>();
+  const removed = (home: string) => [...deleting].some((folder) => within(folder, home));
+  const using = async <T>(home: string, task: () => Promise<T>): Promise<T | undefined> => {
+    if (removed(home)) return undefined;
+    const check = { home };
+    checking.add(check);
+    try {
+      return await task();
+    } finally {
+      checking.delete(check);
+    }
+  };
+  const remove = async <T>(folder: string, erase: () => Promise<T>): Promise<T | "busy"> => {
+    const inside = (home: string) => within(folder, home);
+    if (
+      deleting.has(folder) ||
+      [...running.keys()].some(inside) ||
+      [...checking].some(({ home }) => inside(home))
+    )
+      return "busy";
+    deleting.add(folder);
+    try {
+      return await erase();
+    } finally {
+      deleting.delete(folder);
+    }
+  };
+  return { using, remove, removed };
+}
+
 // A running Codex can keep billing with an in-memory key after another process signs out.
 export function codexSessions() {
   const running = new Map<string, number>();
   const ending = new Map<string, Promise<void>>();
-  const during = <A, E>(home: string, task: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+  const { using, remove, removed } = accountFolders(running);
+  const during = <A, E>(
+    home: string,
+    task: Effect.Effect<A, E>,
+  ): Effect.Effect<A, E | CodexHomeChanged> =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
+        if (removed(home)) return new CodexHomeChanged({ home });
         const wait = ending.get(home);
         if (!wait) running.set(home, (running.get(home) ?? 0) + 1);
         return wait;
       }),
-      (wait) =>
-        wait
+      (wait) => {
+        if (wait instanceof CodexHomeChanged) return Effect.fail(wait);
+        return wait
           ? Effect.andThen(
               Effect.promise(() => wait),
               during(home, task),
             )
-          : task,
+          : task;
+      },
       (wait) =>
         Effect.sync(() => {
           if (wait) return;
@@ -122,11 +172,5 @@ export function codexSessions() {
       released.resolve();
     }
   };
-  // Confirmations identify the default folder without exposing its path to the renderer.
-  let current: { home: string; id: string } | undefined;
-  const defaultId = (home: string) => {
-    if (current?.home !== home) current = { home, id: randomUUID() };
-    return current.id;
-  };
-  return { during, signOut, defaultId };
+  return { during, signOut, using, remove, defaultId: defaultIds() };
 }

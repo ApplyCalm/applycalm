@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
 import { Effect, Fiber, Redacted } from "effect";
 import { checkedHandler } from "../../src/main/checked-handler.ts";
+import { codexSessions } from "../../src/main/codex-sessions.ts";
 import { API_KEY_MOST, CodexKeySignInSchema } from "../../src/shared/settings-info.ts";
 import {
   bundledCatalog,
@@ -131,6 +132,7 @@ void test("a rejected key stays out of the IPC error and its console output", as
 void test("a sign-in in a named home that changed starts no Codex and ends showing the change", async () => {
   let started = 0;
   const result = await checkedSignIn({
+    sessions: codexSessions(),
     method: "chatgpt",
     env: () => Promise.resolve(undefined),
     changed: () => CHANGED,
@@ -147,6 +149,7 @@ void test("a sign-in in a named home that changed starts no Codex and ends showi
 void test("Cancel during the first folder check clears an outdated default account", async () => {
   const controller = new AbortController();
   const result = await checkedSignIn({
+    sessions: codexSessions(),
     method: "apiKey",
     signal: controller.signal,
     env: () => {
@@ -165,6 +168,7 @@ void test("a sign-in whose named home changed while it ran ends showing the chan
   const shell = { PATH: "/usr/bin", CODEX_HOME: "/made-up" };
   const used: unknown[] = [];
   const result = await checkedSignIn({
+    sessions: codexSessions(),
     method: "chatgpt",
     env: () => Promise.resolve(shell),
     changed: () => CHANGED,
@@ -177,6 +181,7 @@ void test("a sign-in whose named home changed while it ran ends showing the chan
   assert.deepEqual(result, { kind: "homeChanged", overview: CHANGED });
   assert.deepEqual(used, [shell]);
   const cancelled = await checkedSignIn({
+    sessions: codexSessions(),
     method: "chatgpt",
     env: () => Promise.resolve(shell),
     changed: () => CHANGED,
@@ -189,6 +194,7 @@ void test("a sign-in whose named home changed while it ran ends showing the chan
 void test("sign-in succeeds only when the account in that home uses the chosen method", async () => {
   const check = (overview: typeof CHANGED, method: "apiKey" | "chatgpt" = "apiKey") =>
     checkedSignIn({
+      sessions: codexSessions(),
       method,
       env: () => Promise.resolve({ CODEX_HOME: "/made-up" }),
       changed: () => CHANGED,

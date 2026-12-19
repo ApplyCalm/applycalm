@@ -33,7 +33,6 @@ import { devOrigin } from "./dev-run.ts";
 import { downloadingIn, placeDownloads } from "./downloads.ts";
 import { described, errorLog } from "./error-log.ts";
 import { type HeldLines, heldLines } from "./held-lines.ts";
-import { codexSessions } from "./codex-sessions.ts";
 import { isMissing } from "./file-errors.ts";
 import {
   desktopCodexEnv,
@@ -220,7 +219,7 @@ async function runSetup(
     providerRoot,
     platform: process.platform,
   });
-  const sessions = codexSessions();
+  const { sessions } = signIns;
   const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
   return {
     harness: importHarness(turns, env, {
@@ -253,7 +252,6 @@ async function runSetup(
       directModels: {},
       piCatalog: piCatalog(),
       searchRoots: roots,
-      sessions,
     },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
     settings: currentSettings,

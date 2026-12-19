@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 313. Publish after three council reviews.
+Next 314. Review before publishing.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -311,9 +311,9 @@ The stack holds 235 to 246.
 310. Done on main d6a98b8b (PR 328).
 311. Done on main b0a03737 (PR 329).
 312. Done on main 0a542edd (PR 330).
-313. Check Codex key warnings and Quit.
-314. Check provider files and removal during startup and live tasks.
-315. Check empty and default Codex paths, sign-out waits, Cancel and Remove during verification and wording after a failed check.
+313. Done on main aee2430d (PR 331).
+314. Check provider files at startup, during use and on removal.
+315. Check default, empty and Windows Codex paths, shared login warnings, sign-out waits, Cancel and Remove during verification or Quit and failed checks.
 
 ## Questions
 
@@ -327,4 +327,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Quit waits for Codex account checks to clean up.
+- 2026-12-19 Keep Codex folders while jobs or CV imports use them.

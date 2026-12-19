@@ -87,7 +87,7 @@ export interface CodexActions {
   readonly onRename: (name: string) => void;
   /** Makes runs use this page's Codex. */
   readonly onUse: () => void;
-  readonly onRemove: () => void;
+  readonly onRemove: (busy: () => void) => void;
 }
 
 /** Which Codex this page shows, beside the accounts the person added. */
@@ -338,7 +338,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
       <>
         <HomeRow account={account} />
         {use}
-        <RemoveRow account={account} onRemove={actions.onRemove} disabled={busy} />
+        <RemoveRow key={account.id} account={account} onRemove={actions.onRemove} disabled={busy} />
       </>
     );
   }

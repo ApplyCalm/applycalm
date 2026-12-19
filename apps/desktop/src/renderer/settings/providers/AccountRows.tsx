@@ -94,7 +94,7 @@ export function UseRow({ inUseName, inUse, onUse, disabled }: UseRowProps) {
 
 interface RemoveRowProps {
   readonly account: CodexAccount;
-  readonly onRemove: () => void;
+  readonly onRemove: (busy: () => void) => void;
   readonly disabled: boolean;
 }
 
@@ -102,6 +102,14 @@ interface RemoveRowProps {
 export function RemoveRow({ account, onRemove, disabled }: RemoveRowProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [inUse, setInUse] = useState(false);
+  const description = inUse ? (
+    <p role="alert" className="text-danger" ref={showWarning}>
+      {t("settings.providers.removeBusy")}
+    </p>
+  ) : (
+    t("settings.providers.removeHelp")
+  );
   const what =
     account.home === undefined ? (
       <>
@@ -119,7 +127,7 @@ export function RemoveRow({ account, onRemove, disabled }: RemoveRowProps) {
   return (
     <SettingsRow
       title={t("settings.providers.removeRow")}
-      description={t("settings.providers.removeHelp")}
+      description={description}
       control={
         <Button
           kind="remove"
@@ -141,11 +149,16 @@ export function RemoveRow({ account, onRemove, disabled }: RemoveRowProps) {
         cancel={t("remove.cancel")}
         onConfirm={() => {
           setOpen(false);
-          onRemove();
+          setInUse(false);
+          onRemove(() => setInUse(true));
         }}
       >
         {what}
       </ConfirmDialog>
     </SettingsRow>
   );
+}
+
+function showWarning(node: HTMLParagraphElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
 }

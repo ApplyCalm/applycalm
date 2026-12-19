@@ -220,6 +220,7 @@
       "useForApplications": "استخدامه للطلبات",
       "removeRow": "الحذف",
       "removeHelp": "يزيل هذا الحساب من ApplyCalm دون تغيير حالة تسجيل الدخول إلى حساب Codex الافتراضي.",
+      "removeBusy": "كان Codex يستخدم هذا المجلد. حاول إزالة الحساب مرة أخرى عندما ينتهي.",
       "removeAccount": "حذف الحساب",
       "removeTitle": "حذف {{name}}؟",
       "removeMade": "يحذف ApplyCalm مجلد هذا الحساب وتسجيل الدخول المحفوظ فيه.",

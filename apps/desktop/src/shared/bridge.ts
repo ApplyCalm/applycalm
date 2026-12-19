@@ -370,7 +370,7 @@ export interface ApplyCalmBridge {
   readonly addCodexAccount: (request: CodexAccountAdd) => Promise<CodexAccountAdded>;
   readonly renameCodexAccount: (request: CodexAccountRename) => Promise<Settings>;
   /** Removes an account, and the home and sign-in ApplyCalm made for it. */
-  readonly removeCodexAccount: (id: string) => Promise<Settings>;
+  readonly removeCodexAccount: (id: string) => Promise<Settings | "busy">;
   /** Makes runs use `account`, or the person's own Codex when null. */
   readonly chooseCodexAccount: (account: CodexAccountRef) => Promise<Settings>;
   /** Opens a folder picker for a Codex home the person already has. */

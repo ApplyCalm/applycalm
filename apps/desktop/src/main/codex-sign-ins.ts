@@ -2,6 +2,7 @@
 // or opens it again, and Remove ends every sign-in to the account it removes before it deletes that
 // account's home.
 import type { CodexAccountRef } from "../shared/settings.ts";
+import { codexSessions, type CodexSessions } from "./codex-sessions.ts";
 import { oneAtATime, type OneAtATime } from "./one-at-a-time.ts";
 
 interface Running {
@@ -13,6 +14,7 @@ interface Running {
 }
 
 export interface CodexSignIns {
+  readonly sessions: CodexSessions;
   readonly inspecting: OneAtATime;
   /**
    * Runs a sign-in to `account`, or to the person's own Codex when null, ending the one before.
@@ -66,6 +68,10 @@ async function stopSignIns(unfinished: Set<Running>, inspecting: OneAtATime) {
   await inspecting.idle();
 }
 
+function available(signingOut: boolean) {
+  if (signingOut) throw new Error("Codex is signing out.");
+}
+
 export function codexSignIns(): CodexSignIns {
   const inspecting = oneAtATime();
   let running: Running | undefined;
@@ -95,13 +101,11 @@ export function codexSignIns(): CodexSignIns {
       if (running === mine) running = undefined;
     }
   };
-  const available = () => {
-    if (signingOut) throw new Error("Codex is signing out.");
-  };
   return {
+    sessions: codexSessions(),
     inspecting,
     run: async (account, signIn) => {
-      available();
+      available(signingOut);
       return run(account, signIn);
     },
     signOut: async (logout) => {
@@ -120,7 +124,7 @@ export function codexSignIns(): CodexSignIns {
       if (!signingOut) running?.controller.abort();
     },
     removing: async (account, remove) => {
-      available();
+      available(signingOut);
       return removeAfterLogin(unfinished, removals, account, remove);
     },
     quit: () => {
