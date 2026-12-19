@@ -3,22 +3,27 @@ import type { ModelSource, OpenCodeModels } from "../../../shared/settings.ts";
 
 type Catalog = OpenCodeModels | "failed" | "checking";
 
-type ReadResult = OpenCodeModels | "failed" | "stale";
+type ReadResult = OpenCodeModels | "failed";
 let pending: Promise<ReadResult> | undefined;
+
+// A new page can miss a change of account while the old page's check is still running.
+const read = () =>
+  window.applycalm.getOpenCodeModels("refreshDirect").catch(() => "failed" as const);
 
 // OpenCode can read the old connections before the person returns from sign-in.
 // Keep the focus listener with the shared read even if the picker closes and reopens.
 async function readDirect(): Promise<ReadResult> {
-  let stale = false;
+  let latest = read();
   const returned = () => {
-    stale = true;
+    latest = read();
   };
   window.addEventListener("focus", returned);
   try {
-    const models = await window.applycalm
-      .getOpenCodeModels("direct")
-      .catch(() => "failed" as const);
-    return stale ? "stale" : models;
+    while (true) {
+      const current = latest;
+      const models = await current;
+      if (current === latest) return models;
+    }
   } finally {
     window.removeEventListener("focus", returned);
     pending = undefined;
@@ -36,17 +41,13 @@ export function useOpenCodeModels(source: ModelSource | undefined) {
     let active = true;
     const show = (catalog: ReadResult) => {
       if (!active) return;
-      if (catalog === "stale") {
-        retry();
-        return;
-      }
+      if (request.source === "direct") window.addEventListener("focus", retry);
       if (request.source === "direct" && typeof catalog !== "string") keep(catalog);
       setAnswer({ request, catalog });
     };
     if (request.source === "direct") {
       pending ??= readDirect();
       void pending.then(show);
-      window.addEventListener("focus", retry);
     } else void window.applycalm.getOpenCodeModels(request.source).then(show, () => show("failed"));
     return () => {
       active = false;

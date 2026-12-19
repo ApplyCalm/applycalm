@@ -7,9 +7,9 @@ import {
   plantOpenCode,
   waitForCue,
 } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
-import { freshFolder, LIMIT, providerRootOf, shown, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, STEP_MS, providerRootOf, shown, startApp, watchFront } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
-import { send } from "./job-steps.ts";
+import { send, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 after(watchFront());
@@ -18,7 +18,7 @@ mkdirSync(shots, { recursive: true });
 const openCode = { source: "direct", model: "openai/sample" } as const;
 
 async function signIn(page: Page, bin: string) {
-  await waitForCue(bin, "snapshot");
+  await waitForCue(bin, "snapshot", STEP_MS);
   writeFileSync(join(bin, "mistral"), "");
   await page.evaluate(() => {
     window.dispatchEvent(new Event("focus"));
@@ -54,6 +54,180 @@ void test("the picker keeps a pending OpenCode refresh across reopening", LIMIT,
     await app.close();
   }
 });
+
+for (const when of ["before", "after"] as const)
+  void test(`a disconnect ${when} closing the picker revokes the old model`, LIMIT, async () => {
+    const folder = freshFolder("disconnect-" + when);
+    const bin = join(providerRootOf(folder), "bin");
+    plantOpenCode(bin);
+    for (const cue of ["hold-auth", "connected", "mistral"]) writeFileSync(join(bin, cue), "");
+    const app = await startApp(folder, { language: "en", appearance: "light", openCode });
+    const { page } = app;
+    try {
+      await send(page, messagesOf("en"), "https://sample.example/jobs/7");
+      await page.locator("[data-part=agent-picker]").click();
+      await waitForCue(bin, "snapshot", STEP_MS);
+      const disconnect = async () => {
+        renameSync(join(bin, "mistral"), join(bin, "removed"));
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      };
+      if (when === "before") await disconnect();
+      await page.keyboard.press("Escape");
+      await shown(page.locator("[data-part=agent-popup]"), { state: "hidden" });
+      if (when === "after") await disconnect();
+      const joined = await page.evaluateHandle(() => ({
+        models: window.applycalm.getOpenCodeModels("direct"),
+      }));
+      renameSync(join(bin, "hold-auth"), join(bin, "released"));
+      const ids = await joined.evaluate(async ({ models }) =>
+        (await models).map((model) => model.id),
+      );
+      await joined.dispose();
+      const saved = await page.evaluate(async (application) => {
+        const kept = await window.applycalm.pickJobAgent({
+          application,
+          openCode: true,
+          model: "mistral/example",
+        });
+        return { kept, model: (await window.applycalm.getJob(application)).agent.model };
+      }, shownId(page));
+      assert.deepEqual(saved, { kept: false, model: openCode.model });
+      assert.deepEqual(ids, [openCode.model]);
+      const log = join(freshFolder("revoked-" + when), "expected.log");
+      renameSync(join(folder, "logs", "errors.log"), log);
+      assert.match(readFileSync(log, "utf8"), /Unknown OpenCode direct model/);
+    } finally {
+      await app.close();
+    }
+  });
+
+void test("a new workspace page rechecks a connection lost during reload", LIMIT, async () => {
+  const folder = freshFolder("reload-job");
+  const bin = join(providerRootOf(folder), "bin");
+  plantOpenCode(bin);
+  for (const cue of ["hold-auth", "hold-second", "mistral"]) writeFileSync(join(bin, cue), "");
+  const app = await startApp(folder, { language: "en", appearance: "light", openCode });
+  const { page } = app;
+  const say = messagesOf("en");
+  try {
+    await send(page, say, "https://sample.example/jobs/7");
+    const trigger = page.locator("[data-part=agent-picker]");
+    await trigger.click();
+    await waitForCue(bin, "snapshot", STEP_MS);
+    await page.reload();
+    await shown(trigger);
+    renameSync(join(bin, "hold-auth"), join(bin, "released"));
+    await waitForCue(bin, "second-snapshot", STEP_MS);
+    renameSync(join(bin, "mistral"), join(bin, "removed"));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await trigger.click();
+    const popup = page.locator("[data-part=agent-popup]");
+    await shown(popup.getByText(say("composer.checkingModels")));
+    renameSync(join(bin, "hold-second"), join(bin, "second-released"));
+    const instruction = popup.getByText(say("settings.providers.openCode.signIn"));
+    const revoked = popup.getByRole("option").filter({ hasText: "mistral/example" });
+    await shown(instruction.or(revoked));
+    assert.equal(await revoked.count(), 0, "A fresh page accepted a disconnected model");
+  } finally {
+    await app.close();
+  }
+});
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `a refresh keeps the OpenCode session deletion warning in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder("delete-" + language);
+      const bin = join(providerRootOf(folder), "bin");
+      plantOpenCode(bin);
+      for (const cue of ["hold-auth", "mistral", "reject-delete"])
+        writeFileSync(join(bin, cue), "");
+      const app = await startApp(folder, { language, appearance: "light", openCode });
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await send(page, say, "https://sample.example/jobs/7");
+        await page.locator("[data-part=agent-picker]").click();
+        await waitForCue(bin, "snapshot", STEP_MS);
+        renameSync(join(bin, "mistral"), join(bin, "removed"));
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        renameSync(join(bin, "hold-auth"), join(bin, "released"));
+        await shown(page.getByText(say("settings.providers.openCode.signIn")));
+        await page.keyboard.press("Escape");
+        await shown(page.locator("[data-part=agent-popup]"), { state: "hidden" });
+        const log = join(freshFolder("delete-log-" + language), "expected.log");
+        renameSync(join(folder, "logs", "errors.log"), log);
+        const text = readFileSync(log, "utf8");
+        assert.match(text, /openCodeCleanup/);
+        assert.doesNotMatch(text, /Delete failed/);
+        assert.equal(
+          await page.evaluate(async () => (await window.applycalm.getErrors())?.openCodeCleanup),
+          true,
+        );
+        const notice = page.locator("[data-part=error-notice]");
+        await shown(notice);
+        await attachmentShot(page, join(shots, "delete-" + language + ".png"));
+        assert.equal(await notice.getByText(say("errors.openCodeCleanup")).count(), 0);
+        await shown(notice.getByText(say("errors.openCodeModelCleanup")));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+for (const action of ["quit", "recover"] as const)
+  void test(`a superseded OpenCode check can ${action}`, LIMIT, async () => {
+    const folder = freshFolder(action);
+    const bin = join(providerRootOf(folder), "bin");
+    plantOpenCode(bin);
+    writeFileSync(join(bin, "hold-auth"), "");
+    writeFileSync(join(bin, "fail-held"), "");
+    const app = await startApp(folder, { language: "en", appearance: "light", openCode });
+    const { page } = app;
+    try {
+      await page.goto("applycalm://app/index.html#settings/opencode");
+      await signIn(page, bin);
+      if (action === "recover") {
+        renameSync(join(bin, "hold-auth"), join(bin, "released"));
+        const model = page.locator("[data-part=opencode-model]");
+        await shown(model);
+        assert.ok(await model.isEnabled());
+      }
+    } finally {
+      await app.close();
+    }
+    const calls = readFileSync(join(bin, "calls"), "utf8").trim().split("\n");
+    assert.equal(calls.filter((call) => call === "auth").length, action === "quit" ? 1 : 2);
+    assert.equal(calls.includes("failed"), action === "recover");
+  });
+
+for (const action of ["refresh", "reload"] as const)
+  void test(`Settings ${action} replaces an unfinished OpenCode check`, LIMIT, async () => {
+    const folder = freshFolder(action);
+    const bin = join(providerRootOf(folder), "bin");
+    plantOpenCode(bin);
+    writeFileSync(join(bin, "hold-auth"), "");
+    const app = await startApp(folder, { language: "en", appearance: "light", openCode });
+    const { page } = app;
+    const say = messagesOf("en");
+    try {
+      await page.goto("applycalm://app/index.html#settings/opencode");
+      await waitForCue(bin, "snapshot", STEP_MS);
+      writeFileSync(join(bin, "mistral"), "");
+      if (action === "reload") await page.reload();
+      else await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+      await shown(page.locator("[data-part=opencode-source]"));
+      renameSync(join(bin, "hold-auth"), join(bin, "released"));
+      const old = page.getByText(say("settings.providers.openCode.signIn"));
+      const model = page.locator("[data-part=opencode-model]");
+      await shown(old.or(model));
+      assert.equal(await old.count(), 0, "Settings kept the old connection list");
+      assert.ok(await model.isEnabled());
+    } finally {
+      await app.close();
+    }
+  });
 
 for (const language of ["en", "ar"] as const) {
   const say = messagesOf(language);

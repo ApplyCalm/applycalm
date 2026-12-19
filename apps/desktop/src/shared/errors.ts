@@ -4,6 +4,7 @@ import { Schema } from "effect";
 
 export const ErrorsSeenSchema = Schema.Struct({
   openCodeCleanup: Schema.optionalKey(Schema.Literal(true)),
+  openCodeCheckOnly: Schema.optionalKey(Schema.Literal(true)),
   /** How many came since the app started, or since the person last dismissed them. */
   count: Schema.Number,
   /** When the first and the latest came, as ISO times. */

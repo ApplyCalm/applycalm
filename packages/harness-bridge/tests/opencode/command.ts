@@ -16,8 +16,17 @@ if (process.argv[3] === "auth") {
     accounts.push({ id: "mistral", connections: [{ type: "credential", method: "key" }] });
   const hold = join(root, "hold-auth");
   if (existsSync(hold)) {
+    const released = waitForCue(root, "released", 14_000);
     appendFileSync(join(root, "snapshot"), "");
-    await waitForCue(root, "released");
+    await released;
+    if (existsSync(join(root, "fail-held"))) {
+      log("failed");
+      process.exit(1);
+    }
+  } else if (existsSync(join(root, "hold-second"))) {
+    const released = waitForCue(root, "second-released", 14_000);
+    appendFileSync(join(root, "second-snapshot"), "");
+    await released;
   }
   console.log(JSON.stringify(accounts));
 } else if (process.argv[3] === "acp") {

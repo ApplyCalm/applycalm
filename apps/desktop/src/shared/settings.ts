@@ -41,6 +41,11 @@ export const CodexAccountRenameSchema = Schema.Struct({
 export const CodexAccountRefSchema = Schema.NullOr(CodexAccountIdSchema);
 
 export const ModelSourceSchema = Schema.Literals(["free", "direct"]);
+export const OpenCodeReadSchema = Schema.Union([
+  ModelSourceSchema,
+  Schema.Literal("refreshDirect"),
+]);
+export type OpenCodeRead = typeof OpenCodeReadSchema.Type;
 export const OpenCodeModelId = Schema.String.check(
   Schema.isPattern(/^[a-z0-9-]{1,40}\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,160}$/u),
 );

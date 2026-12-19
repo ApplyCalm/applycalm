@@ -57,7 +57,12 @@ export const connections = (launch: OpenCodeLaunch, cwd: string) =>
     catch: () => new AcpFailure({ step: "sign-in" }),
   });
 
-export const inspectOpenCode = (setup: Installation, runs: string, source: ModelSource) =>
+export const inspectOpenCode = (
+  setup: Installation,
+  runs: string,
+  source: ModelSource,
+  deletionFailed?: () => void,
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       yield* checkPolicy;
@@ -69,12 +74,15 @@ export const inspectOpenCode = (setup: Installation, runs: string, source: Model
       yield* Effect.promise(() => mkdir(launch.configDir, { mode: 0o700 }));
       const keys = source === "free" ? [] : (yield* connections(launch, cwd)).keys;
       if (source === "direct" && !keys.length) return [];
-      const catalog = yield* acpModels({
-        program: launch.program,
-        cwd,
-        args: ["acp"],
-        env: openCodeEnvironment(launch),
-      });
+      const catalog = yield* acpModels(
+        {
+          program: launch.program,
+          cwd,
+          args: ["acp"],
+          env: openCodeEnvironment(launch),
+        },
+        deletionFailed,
+      );
       const allowed = new Set(
         eligibleModels(
           source,

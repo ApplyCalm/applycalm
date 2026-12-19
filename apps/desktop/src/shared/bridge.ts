@@ -46,7 +46,7 @@ import type {
   CodexAccountRef,
   CodexAccountRename,
   LoadedSettings,
-  ModelSource,
+  OpenCodeRead,
   OpenCodeModels,
   PiModels,
   Settings,
@@ -327,7 +327,7 @@ export interface ApplyCalmBridge {
   readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
   /** Every provider Settings lists: where its tool was found, its version and its desktop app. */
   readonly getPiModels: () => Promise<PiModels>;
-  readonly getOpenCodeModels: (source: ModelSource) => Promise<OpenCodeModels>;
+  readonly getOpenCodeModels: (request: OpenCodeRead) => Promise<OpenCodeModels>;
   readonly getProviders: () => Promise<ProvidersOverview>;
   /** Runs the vendor's own install script for provider `id`, then finds its tool again. */
   readonly installProvider: (id: ProviderId) => Promise<ProviderInstallResult>;
