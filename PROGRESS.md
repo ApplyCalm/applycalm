@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 309. 40 provider and 119 desktop tests passed. Check and open the PR.
+Next 310. Check and publish the Codex sign-in fixes.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -288,12 +288,12 @@ The stack holds 235 to 246.
 287. Done (PR 303).
 288. Done (PR 304).
 289. Done (PR 305).
-290. Done on main 3df188bb (PR 306).
-291. Done on main 77cfbf94 (PR 307).
-292. Done on main 5eda673f (PR 304).
-293. Done on main 423311ec (PR 308).
-294. Done on main 003f011a (PR 309).
-295. Done on main db295407 (PR 310).
+290. Done (PR 306).
+291. Done (PR 307).
+292. Done (PR 304).
+293. Done (PR 308).
+294. Done (PR 309).
+295. Done (PR 310).
 296. Check queued actions after a failed Archive (Next 294).
 297. Check failed form cancellation writes, unreadable form pictures, tab exceptions on review, malformed record links and job warnings under Settings (PR 309).
 298. Done on main 2cb7d6fe (PR 311).
@@ -307,8 +307,10 @@ The stack holds 235 to 246.
 306. Done on main 1fe76064 (PR 323).
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
 308. Check native focus, Quit, Codex on return and shared scan delays.
-309. Check stuck probes, Windows cancellation and Codex/agy install paths, diagnostics, Codex notices and offline checks.
+309. Check stuck probes, Windows profile search and cancellation, Codex/agy install paths, diagnostics, notices and offline checks.
 310. Verify Codex home before both sign-ins, including Windows casing and defaults.
+311. Bind Connect and ChatGPT login to the default folder shown in Settings. A link can move before Connect.
+312. Verify Codex folders on runs and imports and check redirected managed folders during scans.
 
 ## Questions
 
@@ -322,6 +324,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Keep account variables out of provider installers.
-- 2026-12-19 PR 326 passed 106 Electron tests on main 8f3824ff.
-- 2026-12-19 Clear stale notices and replaced OpenCode drafts. Keep keyboard focus and tool folders.
+- 2026-12-19 Check the Codex folder before either login.
+- 2026-12-19 PR 327 passed 123 desktop tests on main 20764f6f.

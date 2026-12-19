@@ -1,12 +1,43 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Fiber, Result } from "effect";
 import { CodexHomeChanged, homeHolds } from "../../src/main/codex-accounts.ts";
-import { codexHome, codexSessions } from "../../src/main/codex-sessions.ts";
-import { importHarness } from "../../src/main/import-harness.ts";
+import { codexHome, codexSessions, homePath, UnusableHome } from "../../src/main/codex-sessions.ts";
+import { desktopCodexEnv, importHarness } from "../../src/main/import-harness.ts";
+
+void test("Windows uses the profile or an explicit Codex home regardless of casing", () => {
+  const shell = { HOME: "D:\\shell", UserProfile: "C:\\Sample" };
+  const base = desktopCodexEnv(shell, "win32");
+  assert.equal(base["USERPROFILE"], "C:\\Sample");
+  assert.equal(homePath(base, "win32", "C:\\Sample"), "C:\\Sample\\.codex");
+  assert.equal(homePath(base, "win32", "D:\\Profile"), "D:\\Profile\\.codex");
+  const env = desktopCodexEnv({ ...shell, Codex_Home: "D:\\account" }, "win32");
+  assert.equal(homePath(env, "win32"), "D:\\account");
+  assert.equal(env["Codex_Home"], undefined);
+});
+
+void test("Windows cannot collapse an invalid path into another account before checking it", () => {
+  for (const path of [
+    "C:\\Accounts\\missing\\..",
+    "C:\\Accounts\\file/../work",
+    "\\Accounts\\work",
+  ])
+    assert.throws(() => homePath({ CODEX_HOME: path }, "win32"), UnusableHome);
+});
+
+void test("a file or broken link cannot be used as the Codex home", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "invalid-home-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, "file");
+  const link = join(root, "link");
+  writeFileSync(file, "");
+  symlinkSync(join(root, "missing"), link, "dir");
+  for (const path of [file, link, link + "/", file + "/..", join(root, "missing") + "/.."])
+    await assert.rejects(codexHome({ CODEX_HOME: path }), UnusableHome);
+});
 
 void test("the session key survives first launch under a linked parent", async (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "codex-home-")));

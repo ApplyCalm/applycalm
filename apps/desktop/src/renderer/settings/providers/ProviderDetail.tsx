@@ -22,6 +22,7 @@ export type ProviderNotice =
   | "signInCancelling"
   | "signingInKeyHint"
   | "keyUnconfirmed"
+  | "keyMayBill"
   | "signedInDone"
   | "signInCancelled"
   | "signingOut"
@@ -39,6 +40,7 @@ const FAILURES: ReadonlySet<ProviderNotice> = new Set([
   "signOutFailed",
   "signInFailed",
   "keyUnconfirmed",
+  "keyMayBill",
   "signInHomeChanged",
   "signInPageNotOpened",
   "signInLinkNotCopied",
@@ -62,6 +64,7 @@ export function NoticeLine({
     signInCancelling: t("settings.providers.signInCancelling"),
     signingInKeyHint: t("settings.providers.signingInKeyHint"),
     keyUnconfirmed: t("settings.providers.keyUnconfirmed"),
+    keyMayBill: t("settings.providers.keyMayBill"),
     signedInDone: t("settings.providers.signedInDone"),
     signInCancelled: t("settings.providers.signInCancelled"),
     signingOut: t("settings.providers.signingOut"),

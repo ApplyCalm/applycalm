@@ -156,6 +156,14 @@ export const probeCodex = (
     return yield* modelOf(client, read.config.model ?? null, ownPictures);
   });
 
+// Only compare the reported path. A harness cannot choose a folder for ApplyCalm to read.
+const initializeAccount = (client: CodexClient, home: string | undefined) =>
+  Effect.gen(function* () {
+    const session = yield* initialize(client, CLIENT_INFO);
+    if (home !== undefined && session.codexHome !== home)
+      yield* new CodexGone({ message: "Codex selected another home." });
+  });
+
 /** Reads sign-in status, Codex config model, and available models for Settings. */
 export const inspectCodex = (
   client: CodexClient,
@@ -164,9 +172,7 @@ export const inspectCodex = (
   expectedHome?: string,
 ) =>
   Effect.gen(function* () {
-    const session = yield* initialize(client, CLIENT_INFO);
-    if (expectedHome !== undefined && session.codexHome !== expectedHome)
-      yield* new CodexGone({ message: "Codex selected another home." });
+    yield* initializeAccount(client, expectedHome);
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     const signedIn = !(answer.account === null && answer.requiresOpenaiAuth);
     const accountKind = answer.account?.type ?? null;
@@ -242,12 +248,13 @@ export type CodexLoginOutcome =
 /** Runs Codex's native ChatGPT browser login over app-server without touching tokens. */
 export const startCodexChatGptLogin = (
   client: CodexClient,
+  home: string,
   openBrowser: (url: string) => Promise<void>,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
       const events = yield* client.subscribe;
-      yield* initialize(client, CLIENT_INFO);
+      yield* initializeAccount(client, home);
       const started = yield* client.request(
         "account/login/start",
         { type: "chatgpt" },
@@ -279,9 +286,13 @@ const ApiKeyLoginResponse = Schema.Struct({ type: Schema.Literal("apiKey") });
  * Signs Codex in with an OpenAI API key, which Codex keeps in its home as it keeps a ChatGPT
  * sign-in. The key is in the request, so no word of a refusal is kept, as T3 Code keeps none.
  */
-export const startCodexApiKeyLogin = (client: CodexClient, apiKey: Redacted.Redacted) =>
+export const startCodexApiKeyLogin = (
+  client: CodexClient,
+  home: string,
+  apiKey: Redacted.Redacted,
+) =>
   Effect.gen(function* () {
-    yield* initialize(client, CLIENT_INFO);
+    yield* initializeAccount(client, home);
     const params = { type: "apiKey", apiKey: Redacted.value(apiKey) };
     return yield* client.request("account/login/start", params, ApiKeyLoginResponse).pipe(
       Effect.as<CodexLoginOutcome>({ ok: true }),
@@ -292,9 +303,7 @@ export const startCodexApiKeyLogin = (client: CodexClient, apiKey: Redacted.Reda
 /** Removes the sign-in Codex keeps in this client's home, then verifies its account is gone. */
 export const signOutCodex = (client: CodexClient, home: string) =>
   Effect.gen(function* () {
-    const session = yield* initialize(client, CLIENT_INFO);
-    if (session.codexHome !== home)
-      yield* new CodexGone({ message: "Codex selected another home." });
+    yield* initializeAccount(client, home);
     const { account } = yield* client.request("account/read", {}, AccountAnswer);
     if (account === null) return;
     if (account.type !== "chatgpt" && account.type !== "apiKey")

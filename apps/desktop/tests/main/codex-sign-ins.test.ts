@@ -173,7 +173,7 @@ void test("the sign-in link expires before the account check starts", async () =
   await signIns.run(WORK, (_signal, offer) =>
     checkedSignIn({
       method: "chatgpt",
-      env: () => Promise.resolve({}),
+      env: () => Promise.resolve({ CODEX_HOME: "/made-up" }),
       changed: () => changed,
       signIn: () => {
         offer(LINK);

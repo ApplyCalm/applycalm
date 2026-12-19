@@ -146,34 +146,37 @@ async function readVersionLine(
 
 export const unavailableOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
-) => emptyOverview(input, "error", input.binaryPath, "");
+) => emptyOverview(input, input.binaryPath === null ? "missing" : "error", input.binaryPath, "");
 
 /** The overview of an account whose named home changed since it was added, read with no Codex. */
 export const homeChangedOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
 ) => emptyOverview(input, "homeChanged", input.binaryPath, "");
 
-type Env = Readonly<Record<string, string>>;
+type LoginEnv = Readonly<Record<string, string>> & { readonly CODEX_HOME: string };
 
 /**
  * A sign-in that starts no Codex in a named home that changed, and that ends showing the change,
  * not signed in, when the home changed while it ran (ARCHITECTURE §3.4).
  */
 export async function checkedSignIn(steps: {
+  readonly signal?: AbortSignal;
   readonly method: CodexLogin["kind"];
   /** Codex's environment in the account's home, or undefined when that home no longer holds. */
-  readonly env: () => Promise<Env | undefined>;
+  readonly env: () => Promise<LoginEnv | "unavailable" | undefined>;
   readonly changed: () => CodexOverview;
-  readonly signIn: (env: Env) => Promise<"signedIn" | "cancelled" | "failed">;
+  readonly signIn: (env: LoginEnv) => Promise<"signedIn" | "cancelled" | "failed">;
   readonly clearPage?: () => void;
-  readonly overview: () => Promise<CodexOverview>;
+  readonly overview: (home: string) => Promise<CodexOverview>;
 }): Promise<CodexSignInResult> {
   const env = await steps.env();
+  if (steps.signal?.aborted) return { kind: "cancelled" };
+  if (env === "unavailable") return { kind: "failed" };
   if (env === undefined) return { kind: "homeChanged", overview: steps.changed() };
   const outcome = await steps.signIn(env);
   steps.clearPage?.();
   if (outcome !== "signedIn") return { kind: outcome };
-  const overview = await steps.overview();
+  const overview = await steps.overview(env.CODEX_HOME);
   if (overview.state === "homeChanged") return { kind: "homeChanged", overview };
   // A successful login request can still leave the old account in this home.
   if (!overview.signedIn || overview.accountKind !== steps.method) return { kind: "failed" };
@@ -259,7 +262,7 @@ export type CodexLogin =
 
 export interface SignInCodexInput {
   readonly binaryPath: string | null;
-  readonly env: Readonly<Record<string, string>>;
+  readonly env: LoginEnv;
   readonly runsDir: string;
   readonly login: CodexLogin;
   readonly signal: AbortSignal;
@@ -319,8 +322,8 @@ export async function runCodexSignIn(
       const client = yield* makeCodexClient(transport, lockedAnswer);
       const { login } = input;
       const outcome = yield* login.kind === "chatgpt"
-        ? startCodexChatGptLogin(client, login.openBrowser)
-        : startCodexApiKeyLogin(client, login.apiKey);
+        ? startCodexChatGptLogin(client, input.env.CODEX_HOME, login.openBrowser)
+        : startCodexApiKeyLogin(client, input.env.CODEX_HOME, login.apiKey);
       // Codex has saved the account once it answers, so a Cancel while Codex stops comes too late.
       signedIn = outcome.ok;
       return outcome;
