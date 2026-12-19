@@ -36,7 +36,8 @@ export function useCatalogs(
     const readOne = async (id: string) => {
       if (asked.current.has(id)) return;
       asked.current.add(id);
-      if (catalogs[id]) setCatalogs((current) => ({ ...current, [id]: "loading" }));
+      if (catalogs[id] && catalogs[id] !== "loading")
+        setCatalogs((current) => ({ ...current, [id]: "loading" }));
       const view = await read(accountOf(id));
       setCatalogs((current) => ({ ...current, [id]: view }));
     };

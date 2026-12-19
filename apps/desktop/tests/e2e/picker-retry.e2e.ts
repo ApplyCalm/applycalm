@@ -181,6 +181,43 @@ void test("holding Enter on Retry cannot switch to OpenCode", LIMIT, async () =>
 });
 
 for (const language of ["en", "ar"] as const) {
+  void test("Retry fits beside Pi reasoning in " + language, LIMIT, async () => {
+    const folder = freshFolder("retry-effort-" + language);
+    plantPi(join(providerRootOf(folder), "bin"));
+    const app = await startApp(
+      folder,
+      { language, appearance: "dark", piModel: pi, directInPicker: true },
+      { OPENAI_API_KEY: "synthetic" },
+    );
+    const { page } = app;
+    const say = messagesOf(language);
+    try {
+      await setPageSize(page, { width: 960, height: 640 });
+      await saveFavorites(page);
+      await send(page, say, "https://sample.example/jobs/7");
+      await page.getByRole("textbox", { name: say("composer.label") }).fill("sample\n".repeat(30));
+      await page.locator("[data-part=agent-picker]").click();
+      const menu = page.locator("[data-part=agent-popup]");
+      await shown(
+        menu.getByRole("radio", { name: say("settings.providers.effort.low"), exact: true }),
+      );
+      const retry = menu.getByRole("button", { name: say("settings.providers.openCode.retry") });
+      await shown(retry);
+      await attachmentShot(page, join(shots, language + "-effort.png"));
+      assert.ok(await retry.evaluate((node) => node.scrollHeight <= node.clientHeight));
+      const warning = menu.getByText(say("settings.providers.openCode.failed"));
+      assert.ok(
+        await warning.evaluate((node) => {
+          const panel = node.parentElement;
+          return panel && panel.scrollHeight <= panel.clientHeight;
+        }),
+      );
+      assert.ok(await menu.getByRole("listbox").evaluate((node) => node.clientHeight > 0));
+    } finally {
+      await app.close();
+    }
+  });
+
   void test(
     "a full draft leaves room for saved models during retry in " + language,
     LIMIT,
@@ -319,8 +356,11 @@ void test(
       const retry = menu.getByRole("button", { name: say("settings.providers.openCode.retry") });
       assert.equal(await retry.count(), 1);
       writeFileSync(join(bin, "hold-auth"), "");
+      const previous = await failed.elementHandle();
       await retry.click();
       await shown(failed);
+      assert.equal(await previous.evaluate((node) => node.isConnected), false);
+      await previous.dispose();
       plantPi(bin);
       await retry.click();
       await shown(menu.locator("[role=option]:not([aria-disabled=true])").filter({ hasText: pi }));

@@ -26,7 +26,7 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
   };
   return (
     <>
-      <Combobox.Status className="min-h-0 overflow-y-auto px-1 text-small text-ink-muted not-empty:py-1.5">
+      <Combobox.Status className="min-h-0 overflow-y-auto px-1 text-small text-ink-muted not-empty:my-1.5 has-[>p:only-child]:shrink-0">
         {catalog === "loading" ? <p>{words.checking}</p> : null}
         {direct.homeChanged ? <p>{words.homeChanged}</p> : null}
         {direct.codexFailed ? <p>{words.failed}</p> : null}
@@ -44,7 +44,7 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
       {direct.retry ? (
         <Button
           size="small"
-          className="mx-1 self-start"
+          className="mx-1 h-auto! min-h-8 self-start text-start not-last:mb-1"
           onClick={() => {
             searchRef.current?.focus();
             direct.retry?.();
