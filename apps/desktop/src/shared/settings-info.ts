@@ -1,6 +1,6 @@
 // Shared schemas for Settings Codex setup, confirmed employer sites, diagnostics, and workspace export.
 import { Schema } from "effect";
-import { CodexAccountRefSchema } from "./settings.ts";
+import { CodexAccountIdSchema, CodexAccountRefSchema } from "./settings.ts";
 
 export const CodexStatusSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("ready"), version: Schema.String }),
@@ -22,6 +22,8 @@ export const CodexModelOptionSchema = Schema.Struct({
 export type CodexModelOption = typeof CodexModelOptionSchema.Type;
 
 export const CodexOverviewSchema = Schema.Struct({
+  defaultId: Schema.optionalKey(Schema.String),
+  defaultAliases: Schema.optionalKey(Schema.Array(CodexAccountIdSchema)),
   /** "homeChanged": the account's named home changed since it was added (ARCHITECTURE §3.4). */
   state: Schema.Literals(["ready", "signedOut", "missing", "error", "homeChanged"]),
   binaryPath: Schema.NullOr(Schema.String),
@@ -51,6 +53,22 @@ export const CodexSignInResultSchema = Schema.Union([
 ]);
 export type CodexSignInResult = typeof CodexSignInResultSchema.Type;
 export const parseCodexSignInResult = Schema.decodeUnknownSync(CodexSignInResultSchema);
+
+export const CodexSignOutSchema = Schema.Struct({
+  account: CodexAccountRefSchema,
+  defaultId: Schema.NullOr(Schema.String.check(Schema.isMaxLength(36))),
+});
+export const CodexSignOutResultSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("busy") }),
+  Schema.Struct({ kind: Schema.Literal("signedOut"), overview: CodexOverviewSchema }),
+  Schema.Struct({ kind: Schema.Literal("homeChanged"), overview: CodexOverviewSchema }),
+  Schema.Struct({
+    kind: Schema.Literal("failed"),
+    overview: Schema.optionalKey(CodexOverviewSchema),
+  }),
+]);
+export type CodexSignOutResult = typeof CodexSignOutResultSchema.Type;
+export const parseCodexSignOutResult = Schema.decodeUnknownSync(CodexSignOutResultSchema);
 
 /** The longest OpenAI API key the field takes, as T3 Code's. */
 export const API_KEY_MOST = 16_384;

@@ -19,6 +19,7 @@ import type { Installation } from "@applycalm/harness-bridge/opencode/probe";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Effect, Schema } from "effect";
 import type { OpenCodeChoice } from "../shared/settings.ts";
+import { codexHome, type CodexSessions, UnusableHome } from "./codex-sessions.ts";
 import { CodexHomeChanged, envFor } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 
@@ -193,6 +194,7 @@ export type PickedCodex = Omit<CodexChoice, "program"> & {
 };
 
 export interface HarnessCallbacks {
+  readonly sessions?: CodexSessions;
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
   /** Aborts as the app quits, which ends a stop the fake holds. */
@@ -225,6 +227,29 @@ function homeChecked(
   return {
     runTurn: (turn) => first((held) => held.runTurn(turn)),
     runSearch: (turn) => first((held) => held.runSearch(turn)),
+  };
+}
+
+function sessionChecked(
+  harness: Harness<unknown>,
+  env: Readonly<Record<string, string>>,
+  sessions: CodexSessions | undefined,
+): Harness<unknown> {
+  if (!sessions) return harness;
+  const use = (task: Effect.Effect<string, unknown>) =>
+    Effect.flatMap(
+      Effect.tryPromise({
+        try: () => codexHome(env),
+        catch: (error) =>
+          error instanceof UnusableHome && env["CODEX_HOME"]
+            ? new CodexHomeChanged({ home: env["CODEX_HOME"] })
+            : error,
+      }),
+      (home) => sessions.during(home, task),
+    );
+  return {
+    runTurn: (turn) => use(harness.runTurn(turn)),
+    runSearch: (turn) => use(harness.runSearch(turn)),
   };
 }
 
@@ -307,6 +332,7 @@ export function importHarness(
         : { ...picked, program: settings.program };
     const make = () =>
       turns === undefined ? codexOf(env, choice, confirmed, ownSetup) : nextFake(turns);
-    return homeChecked(make, choice?.home, callbacks.homeHolds);
+    const checked = homeChecked(make, choice?.home, callbacks.homeHolds);
+    return sessionChecked(checked, envFor(env, choice?.home), callbacks.sessions);
   };
 }

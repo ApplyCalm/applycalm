@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { Copy, ExternalLink } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
@@ -28,6 +28,7 @@ import {
 import { codexStatus, type CodexView } from "./provider-status.ts";
 import { ResetCodex } from "./ResetCodex.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
+import { SignOut, offersSignOut } from "./SignOut.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
@@ -60,6 +61,7 @@ function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: 
 
 export interface CodexActions {
   readonly onSignIn: () => void;
+  readonly onSignOut: () => void;
   /** Signs Codex in with the OpenAI API key the person typed. */
   readonly onSignInKey: (apiKey: string) => void;
   readonly onCancelSignIn: () => void;
@@ -89,6 +91,7 @@ export interface CodexActions {
 export interface AccountPlace {
   /** This page's account, or undefined for the Codex in the person's own home. */
   readonly account: CodexAccount | undefined;
+  readonly sharing: readonly Pick<CodexAccount, "id" | "name">[];
   /** Whether the person added any account, which brings the choice of the one runs use. */
   readonly anyAccount: boolean;
   /** Whether runs use this page's Codex, and the name of the one they use. */
@@ -241,6 +244,15 @@ function ModelRows({
 
 // A later check of the same folder can settle an unknown billing method or change it.
 function currentNotice({ notice, codex }: CodexDetailProps): ProviderNotice | undefined {
+  if (notice === "signedInDone" && (typeof codex === "string" || !codex.signedIn)) return undefined;
+  if (
+    typeof codex !== "string" &&
+    (codex.state === "signedOut" || codex.state === "homeChanged") &&
+    (notice === "signOutFailed" ||
+      notice === "signOutBusy" ||
+      (notice === "keyUnconfirmed" && codex.state === "signedOut"))
+  )
+    return undefined;
   if (notice !== "keyUnconfirmed") return notice;
   if (codex === "loading" || codex === "failed") return "signInFailed";
   if (codex.accountKind === "apiKey") return notice;
@@ -251,8 +263,11 @@ function currentNotice({ notice, codex }: CodexDetailProps): ProviderNotice | un
 /** Whether Codex is ready, and the sign-in or the install that would make it so. */
 export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const { t } = useTranslation();
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const words = useCodexWords(props.provider, props.codex, props.savedPath);
   const keySignIn = useKeySignIn(props.busy !== "signingIn" && offersSignIn(props.codex));
+  const control = statusControl(t, props, keySignIn);
+  const canSignOut = !keySignIn.keyOpen && offersSignOut(props);
   const message = currentNotice(props);
   const notice =
     message === undefined ? null : (
@@ -265,7 +280,9 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
     (props.codex === "loading" || props.codex === "failed" || props.codex.state === "error");
   const description = (
     <div className="flex flex-col gap-1">
-      <p>{words}</p>
+      <p ref={statusRef} tabIndex={-1}>
+        {words}
+      </p>
       {billingWarning ? null : notice}
     </div>
   );
@@ -273,9 +290,14 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
     <SettingsRow
       title={t("settings.providers.statusRow")}
       description={description}
-      control={statusControl(t, props, keySignIn)}
+      control={canSignOut ? <SignOut props={props} statusRef={statusRef} /> : control}
       part="status"
     >
+      {canSignOut ? (
+        <div className="flex flex-wrap items-center gap-2 @min-[32rem]/row:justify-end">
+          {control}
+        </div>
+      ) : null}
       {billingWarning ? notice : null}
       {billingUnknown ? (
         <p role="alert" className="text-danger">

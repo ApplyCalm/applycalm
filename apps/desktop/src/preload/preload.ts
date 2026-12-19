@@ -38,6 +38,7 @@ import {
   parseCodexSignInLinkResult,
   parseCodexSignInPage,
   parseCodexSignInResult,
+  parseCodexSignOutResult,
   parseCodexStatus,
   parseConfirmedSites,
   parseDiagnosticsText,
@@ -165,6 +166,10 @@ const bridge: ApplyCalmBridge = {
   cancelProviderInstall: (id) => done(CHANNELS.cancelProviderInstall, id),
   openProviderGuide: (id) => done(CHANNELS.openProviderGuide, id),
   openDataControls: () => done(CHANNELS.openDataControls),
+  signOutCodex: async (account, defaultId) =>
+    parseCodexSignOutResult(
+      await ipcRenderer.invoke(CHANNELS.signOutCodex, { account, defaultId: defaultId ?? null }),
+    ),
   signInCodex: async (account) =>
     parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex, account)),
   signInCodexKey: async (account, apiKey) =>

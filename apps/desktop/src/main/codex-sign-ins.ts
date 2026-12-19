@@ -20,9 +20,11 @@ export interface CodexSignIns {
     account: CodexAccountRef,
     signIn: (signal: AbortSignal, offer: (link: string | undefined) => void) => Promise<T>,
   ) => Promise<T>;
+  readonly signOut: <T>(logout: (signal: AbortSignal) => Promise<T>) => Promise<T>;
   /** The link of the sign-in running now, for Settings to copy or open again. None once cancelled. */
   readonly link: () => string | undefined;
-  /** The person's Cancel, or the window closing. */
+  /** Window close interrupts both operations. Cancel only ends sign-in. */
+  readonly close: () => void;
   readonly cancel: () => void;
   /**
    * Ends every sign-in to `account`, and waits until each has ended, a cancelled one still ending
@@ -34,6 +36,26 @@ export interface CodexSignIns {
   readonly quit: () => Promise<void>;
 }
 
+async function removeAfterLogin<T>(
+  unfinished: Set<Running>,
+  removals: Map<string, number>,
+  account: string,
+  remove: () => Promise<T>,
+): Promise<T> {
+  removals.set(account, (removals.get(account) ?? 0) + 1);
+  try {
+    const ending = [...unfinished].filter((signIn) => signIn.account === account);
+    for (const signIn of ending) signIn.controller.abort();
+    // Each sign-in's own caller hears how it ended. Remove waits only until Codex let the home go.
+    await Promise.allSettled(ending.map((signIn) => signIn.finished));
+    return await remove();
+  } finally {
+    const left = (removals.get(account) ?? 1) - 1;
+    if (left === 0) removals.delete(account);
+    else removals.set(account, left);
+  }
+}
+
 export function codexSignIns(): CodexSignIns {
   let running: Running | undefined;
   // A cancelled sign-in may still hold its home after a newer one has started.
@@ -41,42 +63,53 @@ export function codexSignIns(): CodexSignIns {
   // How many Removes of each account are running. A sign-in is refused until the last has ended.
   const removals = new Map<string, number>();
   let quitting = false;
+  let signingOut = false;
+  const run: CodexSignIns["run"] = async (account, signIn) => {
+    if (quitting) throw new Error("ApplyCalm is quitting.");
+    if (account !== null && removals.has(account))
+      throw new Error(`Codex account ${account} is being removed.`);
+    running?.controller.abort();
+    const controller = new AbortController();
+    let offered: string | undefined;
+    const finished = signIn(controller.signal, (link) => {
+      offered = link;
+    });
+    const mine = { account, controller, finished, link: () => offered };
+    running = mine;
+    unfinished.add(mine);
+    try {
+      return await finished;
+    } finally {
+      unfinished.delete(mine);
+      if (running === mine) running = undefined;
+    }
+  };
+  const available = () => {
+    if (signingOut) throw new Error("Codex is signing out.");
+  };
   return {
     run: async (account, signIn) => {
-      if (quitting) throw new Error("ApplyCalm is quitting.");
-      if (account !== null && removals.has(account))
-        throw new Error(`Codex account ${account} is being removed.`);
-      running?.controller.abort();
-      const controller = new AbortController();
-      let offered: string | undefined;
-      const finished = signIn(controller.signal, (link) => {
-        offered = link;
-      });
-      const mine = { account, controller, finished, link: () => offered };
-      running = mine;
-      unfinished.add(mine);
+      available();
+      return run(account, signIn);
+    },
+    signOut: async (logout) => {
+      // Different names can share a home, including the default home.
+      if (signingOut || unfinished.size || removals.size) throw new Error("Codex is busy.");
+      signingOut = true;
       try {
-        return await finished;
+        return await run(null, logout);
       } finally {
-        unfinished.delete(mine);
-        if (running === mine) running = undefined;
+        signingOut = false;
       }
     },
     link: () => (running?.controller.signal.aborted === false ? running.link() : undefined),
-    cancel: () => running?.controller.abort(),
+    close: () => running?.controller.abort(),
+    cancel: () => {
+      if (!signingOut) running?.controller.abort();
+    },
     removing: async (account, remove) => {
-      removals.set(account, (removals.get(account) ?? 0) + 1);
-      try {
-        const ending = [...unfinished].filter((signIn) => signIn.account === account);
-        for (const signIn of ending) signIn.controller.abort();
-        // Each sign-in's own caller hears how it ended. Remove waits only until Codex let the home go.
-        await Promise.allSettled(ending.map((signIn) => signIn.finished));
-        return await remove();
-      } finally {
-        const left = (removals.get(account) ?? 1) - 1;
-        if (left === 0) removals.delete(account);
-        else removals.set(account, left);
-      }
+      available();
+      return removeAfterLogin(unfinished, removals, account, remove);
     },
     quit: async () => {
       quitting = true;

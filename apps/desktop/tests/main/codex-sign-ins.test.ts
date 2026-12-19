@@ -3,7 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codexSignIns, openSignInPage } from "../../src/main/codex-sign-ins.ts";
-import { checkedSignIn, homeChangedOverview } from "../../src/main/codex-settings.ts";
+import {
+  checkedSignIn,
+  homeChangedOverview,
+  probeCodexOverview,
+} from "../../src/main/codex-settings.ts";
 
 // Made-up account ids (AGENTS.md, rule 8).
 const WORK = "codex-11111111-1111-4111-8111-111111111111";
@@ -253,4 +257,66 @@ void test("a sign-in a newer one to its row ended while its page opened tells Se
   assert.equal(signIns.link(), undefined);
   signIns.cancel();
   assert.equal(await newer, "cancelled");
+});
+
+void test("sign-out excludes all sign-ins and removals, even under another account name", async () => {
+  const accounts = codexSignIns();
+  const release = Promise.withResolvers<void>();
+  const active = accounts.signOut(async (signal) => {
+    await release.promise;
+    return signal.aborted;
+  });
+  accounts.cancel();
+  await assert.rejects(accounts.run(null, async () => "login"));
+  await assert.rejects(accounts.removing(SIDE, async () => "removed"));
+  await assert.rejects(accounts.signOut(async () => "again"));
+  release.resolve();
+  assert.equal(await active, false);
+  assert.equal(await accounts.run(null, async () => "login"), "login");
+  await accounts.removing(WORK, async () => {
+    await assert.rejects(accounts.signOut(async () => "busy"));
+  });
+});
+
+void test("sign-out is refused until a cancelled login finishes", async () => {
+  const accounts = codexSignIns();
+  const end = Promise.withResolvers<void>();
+  const login = accounts.run(WORK, () => end.promise);
+  accounts.cancel();
+  await assert.rejects(accounts.signOut(async () => "overlap"));
+  end.resolve();
+  await login;
+  assert.equal(await accounts.signOut(async () => "ready"), "ready");
+});
+
+void test("Quit cancels sign-out and waits for the process to release its home", async () => {
+  const accounts = codexSignIns();
+  const steps: string[] = [];
+  const end = Promise.withResolvers<void>();
+  const active = accounts.signOut(async (signal) => {
+    await waiting(steps, "aborted")(signal);
+    await end.promise;
+    steps.push("released");
+  });
+  const quit = accounts.quit().then(() => steps.push("quit"));
+  await settled();
+  assert.deepEqual(steps, ["aborted"]);
+  end.resolve();
+  await Promise.all([active, quit]);
+  assert.deepEqual(steps, ["aborted", "released", "quit"]);
+  await assert.rejects(accounts.signOut(async () => "late"));
+});
+
+void test("Quit prevents a waiting sign-out check from launching another process", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const input = {
+    env: {},
+    configuredPath: null,
+    selectedModel: null,
+    runsDir: "unused",
+    binaryPath: null,
+    signal: controller.signal,
+  };
+  await assert.rejects(probeCodexOverview(input), { name: "AbortError" });
 });

@@ -2,7 +2,7 @@
 
 ## Now
 
-Provider picker. Council fixes passed all 91 desktop cases. Verify on main after merge. Next, integrate the seven agents’ work, starting with Codex sign-out. Owner delegated merges and backups on 2026-12-18.
+Codex sign-out. Check the council fixes and verify on main after merge. Next, Pi reasoning. Owner delegated merges and backups on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -314,5 +314,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-19 Sign out of Codex from Settings and check all accounts that share its folder.
+- 2026-12-19 Verified PR 315 on main 69673b95. All 91 desktop cases passed.
 - 2026-12-19 Browse providers, star models by account and choose with the keyboard. The plus button opens Providers.
-- 2026-12-19 Verified PR 314 on main 48342b1b. All 123 storage and 47 desktop tests passed.

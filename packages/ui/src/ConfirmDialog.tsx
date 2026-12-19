@@ -47,7 +47,9 @@ export function ConfirmDialog({
           finalFocus={finalFocus}
           className="fixed inset-0 z-50 m-auto flex h-fit max-h-full w-full max-w-md flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none"
         >
-          <AlertDialog.Title className="text-heading font-medium">{title}</AlertDialog.Title>
+          <AlertDialog.Title className="text-heading font-medium wrap-anywhere">
+            {title}
+          </AlertDialog.Title>
           {/* A long list scrolls here, so the title and both actions stay in the window. */}
           <AlertDialog.Description
             render={<div />}

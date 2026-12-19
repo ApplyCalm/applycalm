@@ -58,6 +58,7 @@ import type {
   CodexSignInLinkResult,
   CodexSignInPage,
   CodexSignInResult,
+  CodexSignOutResult,
   CodexStatus,
   ConfirmedSite,
   ExportResult,
@@ -77,6 +78,7 @@ export const CHANNELS = {
   cancelProviderInstall: "settings:provider-install-cancel",
   openProviderGuide: "settings:provider-guide",
   openDataControls: "settings:data-controls",
+  signOutCodex: "settings:codex-sign-out",
   signInCodex: "settings:codex-sign-in",
   signInCodexKey: "settings:codex-sign-in-key",
   cancelCodexSignIn: "settings:codex-sign-in-cancel",
@@ -336,6 +338,10 @@ export interface ApplyCalmBridge {
   readonly openDataControls: () => Promise<void>;
   /** Starts Codex's own sign-in in `account`'s home, in the person's browser, and waits for it. */
   readonly signInCodex: (account: CodexAccountRef) => Promise<CodexSignInResult>;
+  readonly signOutCodex: (
+    account: CodexAccountRef,
+    defaultId?: string,
+  ) => Promise<CodexSignOutResult>;
   /** Codex keeps the key in the selected account's home. */
   readonly signInCodexKey: (account: CodexAccountRef, apiKey: string) => Promise<CodexSignInResult>;
   /** Cancels an active Codex sign-in flow. */

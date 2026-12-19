@@ -9,6 +9,7 @@ import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
+import { useSignOut } from "./use-sign-out.ts";
 import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
 import { readCodex, useAccountActions, useAccountViews } from "./use-codex-accounts.ts";
@@ -48,7 +49,10 @@ function useChecks() {
     setCodex("loading");
     void readers.current.codex.read(() => readCodex(null));
   }, []);
-  return { read, codex, setCodex, checkProviders, checkCodex };
+  const show = useCallback((view: CodexView) => {
+    void readers.current.codex.read(() => Promise.resolve(view));
+  }, []);
+  return { read, codex, setCodex: show, checkProviders, checkCodex };
 }
 
 type Checks = ReturnType<typeof useChecks>;
@@ -333,7 +337,8 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   const show = useSignInOverview(list, checks, accountViews);
   const installs = useInstall(checks, notify);
   const signIns = useSignIn(show, notify);
-  const accountActions = useAccountActions(state, signIns.actions.onSignIn);
+  const { onSignOut, signingOut } = useSignOut(show, setNotices);
+  const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
   return (
     <ProvidersSection
       read={checks.read}
@@ -351,6 +356,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
       savedEffort={settings.codexEffort ?? ""}
       savedSpeed={settings.codexServiceTier ?? ""}
       signingIn={signIns.signingIn}
+      signingOut={signingOut}
       signInPage={signIns.signInPage}
       installing={installs.installing}
       notices={visibleNotices(notices, installs.installing)}
@@ -364,6 +370,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
         onCancelInstall: installs.onCancelInstall,
         onGuide: installs.onGuide,
         ...signIns.actions,
+        onSignOut,
         onPickModel: (model) => state.choose({ codexModel: model }),
         onPickEffort: (codexEffort) => state.choose({ codexEffort }),
         onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),
