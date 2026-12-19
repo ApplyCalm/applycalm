@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
-import type { ModelSource, OpenCodeChoice, OpenCodeModels } from "../../../shared/settings.ts";
+import type { ModelSource, OpenCodeChoice } from "../../../shared/settings.ts";
+import { useOpenCodeModels } from "./opencode-models.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
@@ -10,39 +11,11 @@ export interface OpenCodeProps {
   readonly onOpenCode?: ((choice: OpenCodeChoice) => void) | undefined;
 }
 
-type Catalog = OpenCodeModels | "failed" | "checking";
 type ModelProps = OpenCodeProps & {
   readonly source: ModelSource;
   readonly selected: string | undefined;
   readonly select: (id: string) => void;
 };
-
-function useModels(source: ModelSource) {
-  const [catalog, setCatalog] = useState<Catalog>("checking");
-  const [request, setRequest] = useState({ source });
-
-  useEffect(() => {
-    let active = true;
-    const show = (value: Catalog) => {
-      if (active) setCatalog(value);
-    };
-    void window.applycalm.getOpenCodeModels(request.source).then(show, () => show("failed"));
-    return () => {
-      active = false;
-    };
-  }, [request]);
-  const retry = useCallback(() => {
-    setCatalog("checking");
-    setRequest({ source });
-  }, [source]);
-  useEffect(() => {
-    // OpenCode saves the API key in its own terminal, outside ApplyCalm.
-    if (source !== "direct") return undefined;
-    window.addEventListener("focus", retry);
-    return () => window.removeEventListener("focus", retry);
-  }, [source, retry]);
-  return { catalog, retry };
-}
 
 function UseModel({
   openCode,
@@ -88,7 +61,7 @@ function UseModel({
 function Models(props: ModelProps) {
   const { t } = useTranslation();
   const { source, selected, select } = props;
-  const { catalog, retry } = useModels(source);
+  const { catalog, retry } = useOpenCodeModels(source);
   const title = t("settings.providers.modelRow");
   if (catalog === "checking")
     return <SettingsRow title={title} description={t("settings.providers.checking")} />;

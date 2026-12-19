@@ -66,6 +66,7 @@ import { saveTabJob } from "./save-tab-job.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices {
+  readonly directModels: { readonly ids?: ReadonlySet<string> };
   readonly piLevels: ReadonlyMap<string, readonly string[]>;
   /** Actions without a reply on the page report failures through the main window's notice. */
   readonly actionFailed: (error: unknown) => void;

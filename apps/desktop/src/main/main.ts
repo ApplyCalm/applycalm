@@ -248,6 +248,7 @@ async function runSetup(
     providers: {
       codexEnv: env,
       piKeys: keys,
+      directModels: {},
       piLevels: new Map<string, readonly string[]>(),
       searchRoots: roots,
       sessions,
@@ -306,6 +307,7 @@ function serveJobRuns(
   const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
   serveJobs(window, {
     ...served,
+    directModels: setup.providers.directModels,
     piLevels: setup.providers.piLevels,
     held,
     actionFailed: caught.actionFailed,

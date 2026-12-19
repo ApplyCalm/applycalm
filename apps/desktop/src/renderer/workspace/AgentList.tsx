@@ -5,10 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Button, Icon, IconButton, SearchBox } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
 import { pickerWords } from "../picker-words.ts";
-import type { CodexView } from "../settings/providers/provider-status.ts";
+import { ModelsStatus } from "./ModelsStatus.tsx";
 import { chordLabel, heldOrComposing, onMac } from "../shortcuts.ts";
 import { HEADING, Note, type PickPart, Words } from "./AgentTraits.tsx";
-import { modelsStatus } from "./agent-pick.ts";
 import { ModelMark, ProviderRail } from "./ProviderRail.tsx";
 import {
   accountOf,
@@ -52,9 +51,10 @@ function ListItem({ item, list }: { readonly item: Item; readonly list: ListProp
     <div className="flex h-8 items-center rounded-control hover:bg-sunken has-data-highlighted:bg-sunken">
       <Combobox.Item
         value={item}
+        disabled={item.unavailable}
         aria-description={model ? name : undefined}
         title={shortcut}
-        className="flex h-full min-w-0 flex-1 items-center gap-1 px-1 text-start text-body outline-none aria-selected:font-medium"
+        className="flex h-full min-w-0 flex-1 items-center gap-1 px-1 text-start text-body outline-none aria-selected:font-medium aria-disabled:text-ink-muted"
       >
         {model ? (
           <span className="hidden shrink-0 text-ink-muted @sm:block">
@@ -96,22 +96,6 @@ function ListItem({ item, list }: { readonly item: Item; readonly list: ListProp
   );
 }
 
-/** Why the models column lists no model of the account, said as it changes. */
-function ModelsStatus({ catalog, pi }: { readonly catalog: CodexView; readonly pi: boolean }) {
-  const { t } = useTranslation();
-  const words = {
-    checking: t("composer.checkingModels"),
-    failed: pi ? t("settings.providers.pi.failed") : t("composer.modelsFailed"),
-    homeChanged: t("composer.homeChanged"),
-  };
-  const why = modelsStatus(catalog);
-  return (
-    <Combobox.Status className="px-1 text-small text-ink-muted empty:hidden not-empty:py-1.5">
-      {why === undefined ? null : words[why]}
-    </Combobox.Status>
-  );
-}
-
 interface AgentListProps {
   readonly codex: ReactNode;
   readonly agent: Agent;
@@ -131,7 +115,7 @@ interface AgentListProps {
 /** What a pick of an item does: the agent takes it, and the picker stays open. */
 function usePick(props: AgentListProps) {
   return (item: Item | undefined) => {
-    if (item === undefined) return;
+    if (!item || item.unavailable) return;
     const { browser } = props;
     if (
       props.search.query &&
@@ -222,10 +206,10 @@ function useVisible(props: AgentListProps) {
   const { browser, search } = props;
   const query = search.query.trim().normalize("NFC");
   const status = query ? browser.searchStatus : browser.status;
+  const waiting =
+    !query && browser.view === "favorites" && browser.directStatus.codex === "loading";
   const groups = (query ? browser.searchGroups : browser.shown)
-    .filter(
-      (group) => status !== "loading" || browser.piStatus === "loading" || group.id === "accounts",
-    )
+    .filter((group) => !waiting || group.id === "pi" || group.id === "openCode")
     .map((group) => ({
       ...group,
       items: group.items.filter(
@@ -240,7 +224,9 @@ function useVisible(props: AgentListProps) {
   const jumps =
     status === "loading"
       ? []
-      : items.filter((item) => item.kind !== "account" && item.value !== "").slice(0, 9);
+      : items
+          .filter((item) => !item.unavailable && item.kind !== "account" && item.value !== "")
+          .slice(0, 9);
   return {
     groups,
     chosen,
@@ -378,14 +364,7 @@ export function AgentList(props: AgentListProps) {
             <EmptyModels browser={browser} searching={!!props.search.query.trim()} />
           )}
           <Groups {...list} />
-          {status === undefined ? null : (
-            <ModelsStatus
-              catalog={status}
-              pi={
-                browser.piStatus === "failed" && (browser.checkingPi || !!props.search.query.trim())
-              }
-            />
-          )}
+          <ModelsStatus browser={browser} searching={!!props.search.query.trim()} />
           <FavoriteStatus browser={browser} searching={!!props.search.query.trim()} />
         </div>
       </Combobox.Root>

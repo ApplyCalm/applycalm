@@ -375,9 +375,13 @@ function PickerNotice({ browser, agent, search }: ChoicesProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const list = search.query.trim() ? browser.searchGroups : browser.shown;
-  const models = list.find((group) => group.id === "pi")?.items ?? [];
-  const vendors = [...new Set(models.map((item) => item.value.split("/")[0] ?? item.value))];
-  const providers = new Intl.ListFormat(language, { type: "disjunction" }).format(vendors);
+  const names = (id: string) => {
+    const models = list.find((group) => group.id === id)?.items ?? [];
+    const vendors = [...new Set(models.map((item) => item.value.split("/")[0] ?? item.value))];
+    return new Intl.ListFormat(language, { type: "disjunction" }).format(vendors);
+  };
+  const providers = names("pi");
+  const direct = names("openCode");
   const retired =
     browser.piModel &&
     agent.effort &&
@@ -386,6 +390,7 @@ function PickerNotice({ browser, agent, search }: ChoicesProps) {
     <div className="px-2 py-1 text-small text-ink-muted">
       {retired ? <p role="alert">{t("settings.providers.pi.retired")}</p> : null}
       {providers ? <p>{t("settings.providers.pi.sharing", { providers })}</p> : null}
+      {direct ? <p>{t("settings.providers.openCode.sharing", { providers: direct })}</p> : null}
       <p>{t("composer.nextTurn")}</p>
     </div>
   );
