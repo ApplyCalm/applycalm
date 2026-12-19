@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 314. Review before publishing.
+Next 314. Verify Remove before publishing.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -327,4 +327,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Keep Codex folders while jobs or CV imports use them.
+- 2026-12-19 Stop the account's own status check on Remove.

@@ -254,6 +254,23 @@ function inspectHome(
     }),
   ).pipe(Effect.timeoutOption(PROBE_TIMEOUT_MS));
 }
+
+// Remove can cancel the account's own check. A check through the default login belongs to another row.
+export function checkAccount(
+  sessions: CodexSessions,
+  home: string,
+  account: string | null,
+  input: ProbeOverviewInput,
+) {
+  const stop = account === null ? undefined : new AbortController();
+  const read = () => {
+    if (!stop) return probeCodexOverview(input);
+    const signal = input.signal ? AbortSignal.any([input.signal, stop.signal]) : stop.signal;
+    return probeCodexOverview({ ...input, signal });
+  };
+  return sessions.using(home, read, stop);
+}
+
 /** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */
 export async function probeCodexOverview(input: ProbeOverviewInput): Promise<CodexOverview> {
   const { binaryPath, signal } = input;

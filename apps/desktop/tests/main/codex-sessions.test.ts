@@ -115,7 +115,7 @@ void test("an account being removed refuses new tasks inside it but allows a sib
   const home = join(folder, "home");
   const use = (path: string) =>
     Effect.runPromise(Effect.result(sessions.during(path, Effect.succeed(path))));
-  await sessions.remove(folder, async () => {
+  const result = await sessions.remove(folder, async () => {
     const denied = await use(home);
     assert.ok(Result.isFailure(denied) && denied.failure instanceof CodexHomeChanged);
     assert.equal(
@@ -123,7 +123,9 @@ void test("an account being removed refuses new tasks inside it but allows a sib
       undefined,
     );
     assert.ok(Result.isSuccess(await use(folder + "-other")));
+    return "removed";
   });
+  assert.equal(result, "removed");
   assert.ok(Result.isSuccess(await use(home)));
   assert.equal(await sessions.using(home, async () => "checked"), "checked");
 });

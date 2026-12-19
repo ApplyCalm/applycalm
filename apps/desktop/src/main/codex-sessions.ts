@@ -95,31 +95,46 @@ function defaultIds() {
   };
 }
 
+interface FolderUse {
+  readonly home: string;
+  readonly stop: AbortController | undefined;
+  readonly done: Promise<void>;
+}
+
 // Settings and a job can use the same folder under different names, including the default.
 function accountFolders(running: ReadonlyMap<string, number>) {
-  const checking = new Set<{ home: string }>();
+  const checking = new Set<FolderUse>();
   const deleting = new Set<string>();
   const removed = (home: string) => [...deleting].some((folder) => within(folder, home));
-  const using = async <T>(home: string, task: () => Promise<T>): Promise<T | undefined> => {
+  const using = async <T>(
+    home: string,
+    task: () => Promise<T>,
+    stop?: AbortController,
+  ): Promise<T | undefined> => {
     if (removed(home)) return undefined;
-    const check = { home };
+    const done = Promise.withResolvers<void>();
+    const check = { home, stop, done: done.promise };
     checking.add(check);
     try {
       return await task();
     } finally {
       checking.delete(check);
+      done.resolve();
     }
   };
   const remove = async <T>(folder: string, erase: () => Promise<T>): Promise<T | "busy"> => {
     const inside = (home: string) => within(folder, home);
+    const checks = [...checking].filter(({ home }) => inside(home));
     if (
       deleting.has(folder) ||
       [...running.keys()].some(inside) ||
-      [...checking].some(({ home }) => inside(home))
+      checks.some(({ stop }) => !stop)
     )
       return "busy";
     deleting.add(folder);
     try {
+      for (const check of checks) check.stop?.abort();
+      await Promise.all(checks.map((check) => check.done));
       return await erase();
     } finally {
       deleting.delete(folder);
