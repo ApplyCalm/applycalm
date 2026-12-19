@@ -56,7 +56,7 @@ async function openUnfollowed(path: string) {
     return await open(path, flags);
   } catch (error) {
     if (isLoop(error)) return undefined;
-    // No system opens a socket, and Windows cannot open a folder or a link to one.
+    // A socket never opens, and a link without O_NOFOLLOW can fail at its target. The name says which.
     const seen = await lstat(path);
     if (seen.isSymbolicLink()) return undefined;
     if (!seen.isFile()) throw new InvalidProviderFile();
