@@ -2,7 +2,7 @@
 
 ## Now
 
-OpenCode. All 64 targeted tests passed after review. Publish and verify on main. Owner delegated merges and backups on 2026-12-18.
+Next 302. Provider menu reviewed in both languages. 118 tests passed. Publish and verify on main. Owner delegated merges and backups on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -300,7 +300,7 @@ The stack holds 235 to 246.
 299. Done on main 937df795 (PR 312).
 300. Check leftover run folders, helper cleanup and lost errors during Hand back or window teardown. Check answers before a ready handoff, answers during a job switch and the status after takeover without questions.
 301. Check tab input during an agent action and after a question, ready card or held form while the person answers (owner.ts, rule 28).
-302. Refresh models after edits in Settings. Keep Pi and OpenCode after switching to Codex. Check malformed names and failed picks.
+302. Refresh stale Pi and OpenCode lists after Settings edits. Check malformed names and clear pending choices after failed picks.
 
 ## Questions
 
@@ -314,5 +314,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Choose and star direct OpenCode models for one job.
-- 2026-12-19 Verified PR 317 on main 4711f5f1. All 65 desktop tests and the offline Pi probe passed.
+- 2026-12-19 Keep Pi and OpenCode in the job menu across changes to the default.
+- 2026-12-19 Verified PR 318 on main de0f1c92. All 92 tests passed.

@@ -30,23 +30,30 @@ export interface ItemGroup {
 export interface ModelProps {
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
+  readonly piInPicker?: boolean | undefined;
+  readonly directInPicker?: boolean | undefined;
   readonly piModel?: string | undefined;
   readonly directModel?: string | undefined;
 }
 
-function useSources({ accounts, agent, piModel, directModel }: ModelProps): Source[] {
+const offersPi = (props: ModelProps) => !!(props.piInPicker || props.agent.pi || props.piModel);
+const offersDirect = (props: ModelProps) =>
+  !!(props.directInPicker || props.agent.openCode || props.directModel);
+
+function useSources(props: ModelProps): Source[] {
+  const { accounts } = props;
   const { t } = useTranslation();
   const sources: Source[] = [
     { id: "codex", name: t("composer.ownCodex"), kind: "model" },
     ...accounts.map(({ id, name }) => ({ id, name, kind: "model" as const })),
   ];
-  if (directModel || agent.openCode)
+  if (offersDirect(props))
     sources.push({
       id: "openCode",
       name: t("settings.providers.names.opencode"),
       kind: "openCode",
     });
-  if (piModel || agent.pi)
+  if (offersPi(props))
     sources.push({ id: "pi", name: t("settings.providers.names.pi"), kind: "pi" });
   return sources;
 }
@@ -147,8 +154,8 @@ function catalogStatus(enabled: boolean, result: OpenCodeModels | "checking" | "
 }
 
 function useDirectCatalogs(props: ModelProps, open: boolean) {
-  const pi = open && !!(props.agent.pi || props.piModel);
-  const direct = open && !!(props.agent.openCode || props.directModel);
+  const pi = open && offersPi(props);
+  const direct = open && offersDirect(props);
   const { models } = usePiModels(pi, props.piModel);
   const { catalog, direct: last } = useOpenCodeModels(direct ? "direct" : undefined);
   const piStatus = catalogStatus(pi, models);
@@ -156,6 +163,7 @@ function useDirectCatalogs(props: ModelProps, open: boolean) {
   return {
     piStatus,
     openCodeStatus,
+    piSignIn: pi && typeof models !== "string" && !models.length,
     signIn: direct && typeof catalog !== "string" && !catalog.length,
     pi: typeof models === "string" ? [] : models,
     openCode: last,
@@ -181,8 +189,26 @@ function viewStatus(
     status: combinedStatus(pi, openCode),
     pi: pi === "failed",
     openCode: openCode === "failed",
+    piSignIn: includes("pi") && catalogs.piSignIn,
     signIn: includes("openCode") && catalogs.signIn,
   };
+}
+
+// A hidden provider or a missing connection tells us nothing about its saved models.
+function keepFavorites(
+  entries: readonly FavoriteModel[],
+  groups: readonly ItemGroup[],
+  catalogs: DirectCatalogs,
+) {
+  return entries.filter(({ source, model }) => {
+    const group = groups.find(({ id }) => id === source);
+    if (group?.items.some(({ value }) => value === model)) return true;
+    if (source !== "pi" && source !== "openCode") return false;
+    if (!group) return true;
+    const models = source === "pi" ? catalogs.pi : catalogs.openCode;
+    const [vendor] = model.split("/");
+    return !models?.some(({ id }) => id.split("/")[0] === vendor);
+  });
 }
 
 export function useModelBrowser(
@@ -220,7 +246,7 @@ export function useModelBrowser(
   const searchDirect = viewStatus("all", saved, direct, statusOf(active, catalogs));
   const status = combinedStatus(directStatus.status, directStatus.codex);
   const searchStatus = combinedStatus(searchDirect.status, searchDirect.codex);
-  const available = starred.flatMap((group) => group.items.map(favoriteOf));
+  const retained = keepFavorites(favorites.entries, groups.models, direct);
   return {
     catalog,
     piModel: props.agent.pi ? direct.pi.find(({ id }) => id === props.agent.model) : undefined,
@@ -235,7 +261,7 @@ export function useModelBrowser(
     view,
     browse,
     favorites,
-    available,
+    retained,
     change,
   };
 }

@@ -238,3 +238,29 @@ void test("Pi effort belongs to its model and clears on default or provider chan
   assert.throws(() => read({ piEffort: "low" }));
   assert.throws(() => read({ piModel, piEffort: "unknown" }));
 });
+
+void test("keeping providers in the job menu leaves the default and its consent alone", async () => {
+  const file = freshFile();
+  const initial = { language: "en", appearance: "light", codexModel: "example" } as const;
+  const keeper = settingsKeeper(file, initial);
+  const read = Schema.decodeUnknownSync(SettingsChangeSchema);
+  await keeper.change(read({ piInPicker: true }));
+  await keeper.change(read({ directInPicker: true }));
+  assert.deepEqual((await readSettings(file, [])).settings, {
+    ...initial,
+    piInPicker: true,
+    directInPicker: true,
+  });
+  assert.equal(keeper.recipientRevision(), 0);
+  await keeper.change({ piModel: "openai/sample" });
+  const openCode = { source: "direct", model: "mistral/example" } as const;
+  await keeper.change({ openCode });
+  await keeper.change(read({ piInPicker: false }));
+  assert.deepEqual((await readSettings(file, [])).settings, {
+    ...initial,
+    openCode,
+    directInPicker: true,
+  });
+  assert.throws(() => read({ piInPicker: "yes" }));
+  assert.throws(() => read({ directInPicker: 1 }));
+});

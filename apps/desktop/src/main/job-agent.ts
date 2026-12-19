@@ -27,7 +27,8 @@ function piSelection(services: JobServices, pick: AgentPick, stored: AgentChoice
       effort: saved && levels?.includes(saved) ? saved : null,
     };
   }
-  if (!levels || (!settings.piModel && !current.piModel)) throw new Error("Unknown Pi model.");
+  if (!levels || (!settings.piInPicker && !settings.piModel && !current.piModel))
+    throw new Error("Unknown Pi model.");
   return { ...OWN_CODEX, piModel: model };
 }
 
@@ -56,11 +57,12 @@ export async function pickAgent(services: JobServices, { application, ...change 
       throw new Error("Invalid OpenCode choice.");
     await services.workspace(
       changeAgent(Number(application), {}, (stored) => {
-        const configured = services.settings().openCode;
+        const { openCode: configured, directInPicker } = services.settings();
         const current = services.agentOf(stored).openCode;
         const saved = model === configured?.model || model === current?.model;
         const listed = services.directModels.ids?.has(model) ?? saved;
-        if (!(configured || current) || !listed) throw new Error("Unknown OpenCode direct model.");
+        if (!(directInPicker || configured || current) || !listed)
+          throw new Error("Unknown OpenCode direct model.");
         return { ...OWN_CODEX, openCodeModel: model };
       }),
     );

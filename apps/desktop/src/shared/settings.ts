@@ -78,7 +78,13 @@ const OpenCodeChoiceSchema = Schema.Struct({
 export type OpenCodeChoice = typeof OpenCodeChoiceSchema.Type;
 export type ModelSource = typeof ModelSourceSchema.Type;
 
+const pickerProviders = {
+  piInPicker: Schema.optionalKey(Schema.Boolean),
+  directInPicker: Schema.optionalKey(Schema.Boolean),
+};
+
 export const SettingsSchema = Schema.Struct({
+  ...pickerProviders,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
@@ -125,6 +131,7 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
+  ...pickerProviders,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),

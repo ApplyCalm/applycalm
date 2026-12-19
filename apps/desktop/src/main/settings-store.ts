@@ -91,6 +91,8 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(browserLook === undefined ? {} : { browserLook }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
+    ...((change.piInPicker ?? current.piInPicker) ? { piInPicker: true } : {}),
+    ...((change.directInPicker ?? current.directInPicker) ? { directInPicker: true } : {}),
     ...(piModel === undefined ? {} : { piModel }),
     ...(piModel && piEffort ? { piEffort } : {}),
     ...(openCode === undefined ? {} : { openCode }),

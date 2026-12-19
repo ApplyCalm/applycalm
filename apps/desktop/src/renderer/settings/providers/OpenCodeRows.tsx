@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
-import type { ModelSource, OpenCodeChoice } from "../../../shared/settings.ts";
+import type { ModelSource, OpenCodeChoice, OpenCodeModels } from "../../../shared/settings.ts";
 import { useOpenCodeModels } from "./opencode-models.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
+import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
-export interface OpenCodeProps {
+export interface OpenCodeProps extends PickerAccess {
   readonly openCode?: OpenCodeChoice | undefined;
   readonly onOpenCode?: ((choice: OpenCodeChoice) => void) | undefined;
 }
@@ -20,15 +21,16 @@ type ModelProps = OpenCodeProps & {
 function UseModel({
   openCode,
   model,
+  checking,
   onOpenCode,
-}: OpenCodeProps & { readonly model: string | undefined }) {
+}: OpenCodeProps & { readonly model: string | undefined; readonly checking: boolean }) {
   const { t } = useTranslation();
   const active = openCode?.source === "direct" && openCode.model === model;
   const control = active ? undefined : (
     <Button
       size="small"
       kind="main"
-      disabled={!model}
+      disabled={checking || !model}
       onClick={() => {
         if (model) onOpenCode?.({ source: "direct", model });
       }}
@@ -60,29 +62,45 @@ function UseModel({
 
 function Models(props: ModelProps) {
   const { t } = useTranslation();
-  const { source, selected, select } = props;
-  const { catalog, retry } = useOpenCodeModels(source);
+  const { source } = props;
+  const { catalog, direct, retry } = useOpenCodeModels(source);
+  const checking = catalog === "checking";
+  const list = checking ? direct : catalog === "failed" ? undefined : catalog;
+  const available = source === "direct" && !checking && !!list?.length;
   const title = t("settings.providers.modelRow");
-  if (catalog === "checking")
-    return <SettingsRow title={title} description={t("settings.providers.checking")} />;
-  if (catalog === "failed" || catalog.length === 0) {
-    const empty =
-      source === "free"
-        ? t("settings.providers.openCode.empty")
-        : t("settings.providers.openCode.signIn");
-    const why = catalog === "failed" ? t("settings.providers.openCode.failed") : empty;
-    return (
-      <SettingsRow
-        title={title}
-        description={why}
-        control={
-          <Button size="small" onClick={retry}>
-            {t("settings.providers.openCode.retry")}
-          </Button>
-        }
-      />
-    );
-  }
+  const empty =
+    source === "free"
+      ? t("settings.providers.openCode.empty")
+      : t("settings.providers.openCode.signIn");
+  const why = catalog === "failed" ? t("settings.providers.openCode.failed") : empty;
+  return (
+    <>
+      {list?.length ? (
+        <ListedModels {...props} catalog={list} checking={checking} />
+      ) : checking ? (
+        <SettingsRow title={title} description={t("settings.providers.checking")} />
+      ) : (
+        <SettingsRow
+          title={title}
+          description={why}
+          control={
+            <Button size="small" onClick={retry}>
+              {t("settings.providers.openCode.retry")}
+            </Button>
+          }
+        />
+      )}
+      <PickerRow pickerState={props.pickerState} provider="opencode" available={available} />
+    </>
+  );
+}
+
+function ListedModels(
+  props: ModelProps & { readonly catalog: OpenCodeModels; readonly checking: boolean },
+) {
+  const { source, selected, select, catalog, checking } = props;
+  const { t } = useTranslation();
+  const title = t("settings.providers.modelRow");
   const model = catalog.find(({ id }) => id === selected)?.id;
   const modelId = model ? (
     <bdi dir="ltr" className="wrap-anywhere">
@@ -96,10 +114,12 @@ function Models(props: ModelProps) {
       choices={catalog.map(({ id, name }) => ({ value: id, label: name, fromCodex: true }))}
       selected={model ?? null}
       onPick={select}
-      disabled={false}
-      {...(model
-        ? {}
-        : { shown: { value: "", label: t("settings.providers.openCode.chooseModel") } })}
+      disabled={checking}
+      {...(checking
+        ? { shown: { value: "", label: t("settings.providers.checking") } }
+        : model
+          ? {}
+          : { shown: { value: "", label: t("settings.providers.openCode.chooseModel") } })}
     />
   );
   return (
@@ -114,7 +134,10 @@ export function OpenCodeRows(props: OpenCodeProps & { readonly available: boolea
   const { t } = useTranslation();
   const [source, setSource] = useState(props.openCode?.source);
   const [selected, select] = useState(props.openCode?.model);
-  if (!props.available) return null;
+  const remove = (
+    <PickerRow pickerState={props.pickerState} provider="opencode" available={false} />
+  );
+  if (!props.available) return remove;
   const title = t("settings.providers.openCode.source");
   const description =
     source === undefined
@@ -146,7 +169,9 @@ export function OpenCodeRows(props: OpenCodeProps & { readonly available: boolea
       <SettingsRow title={title} description={description} control={control} />
       {source ? (
         <Models key={source} {...props} source={source} selected={selected} select={select} />
-      ) : null}
+      ) : (
+        remove
+      )}
     </>
   );
 }

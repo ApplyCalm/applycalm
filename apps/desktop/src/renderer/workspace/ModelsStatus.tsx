@@ -12,6 +12,7 @@ export function ModelsStatus({ browser, searching }: StatusProps) {
   const { t } = useTranslation();
   const direct = searching ? browser.searchDirect : browser.directStatus;
   const catalog = searching ? browser.searchStatus : browser.status;
+  const showPiHelp = browser.view === "pi" || (!searching && browser.view === "favorites");
   const why = direct.codex === undefined ? undefined : modelsStatus(direct.codex);
   const groups = searching ? browser.searchGroups : browser.shown;
   const unavailable = groups.some((group) => group.items.some((item) => item.unavailable));
@@ -25,6 +26,9 @@ export function ModelsStatus({ browser, searching }: StatusProps) {
       {catalog === "loading" ? <p>{words.checking}</p> : null}
       {why && why !== "checking" ? <p>{words[why]}</p> : null}
       {direct.pi ? <p>{t("settings.providers.pi.failed")}</p> : null}
+      {direct.piSignIn && showPiHelp ? (
+        <p className="wrap-anywhere">{t("settings.providers.pi.signIn")}</p>
+      ) : null}
       {direct.openCode ? <p>{t("settings.providers.openCode.failed")}</p> : null}
       {direct.signIn ? (
         <p>{t("settings.providers.openCode.signIn")}</p>

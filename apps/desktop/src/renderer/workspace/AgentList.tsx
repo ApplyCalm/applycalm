@@ -265,12 +265,12 @@ function FavoriteStatus({
   readonly searching: boolean;
 }) {
   const { t } = useTranslation();
-  const { favorites, available } = browser;
+  const { favorites, retained } = browser;
   const missing =
     browser.view === "favorites" &&
     !searching &&
     browser.status === undefined &&
-    available.length < favorites.entries.length;
+    retained.length < favorites.entries.length;
   return (
     <>
       {favorites.error ? (
@@ -289,7 +289,7 @@ function FavoriteStatus({
           className="mx-1 h-auto! min-h-8 px-1! text-start"
           onClick={() => {
             browser.browse("favorites");
-            favorites.save(available);
+            favorites.save(retained);
           }}
         >
           {t("composer.removeMissing")}
@@ -308,6 +308,7 @@ function EmptyModels({
 }) {
   const { t } = useTranslation();
   const saved = browser.view === "favorites" && !searching;
+  if (!searching && (browser.view === "pi" || browser.view === "openCode")) return null;
   if (saved && browser.status !== undefined) return null;
   const empty = browser.favorites.entries.length
     ? t("composer.missingFavorites")
