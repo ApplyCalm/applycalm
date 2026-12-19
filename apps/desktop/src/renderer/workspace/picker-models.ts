@@ -1,0 +1,282 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { Agent } from "../../shared/job.ts";
+import type { CodexAccount } from "../../shared/settings.ts";
+import type { CodexView } from "../settings/providers/provider-status.ts";
+import type { PickChoice } from "./AgentTraits.tsx";
+import { listsModels, modelRows, modelsStatus, onAccount, ready } from "./agent-pick.ts";
+import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
+
+export interface Source {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: "model" | "openCode" | "pi";
+}
+
+export interface Item extends PickChoice {
+  readonly key: string;
+  readonly source: Source;
+  readonly kind: Source["kind"] | "account";
+}
+
+export interface ItemGroup {
+  readonly label: string;
+  readonly id: string;
+  readonly items: readonly Item[];
+}
+
+export interface ModelProps {
+  readonly agent: Agent;
+  readonly accounts: readonly CodexAccount[];
+  readonly piModel?: string | undefined;
+  readonly directModel?: string | undefined;
+}
+
+function useSources({ accounts, agent, piModel, directModel }: ModelProps): Source[] {
+  const { t } = useTranslation();
+  const sources: Source[] = [
+    { id: "codex", name: t("composer.ownCodex"), kind: "model" },
+    ...accounts.map(({ id, name }) => ({ id, name, kind: "model" as const })),
+  ];
+  if (directModel || agent.openCode)
+    sources.push({
+      id: "openCode",
+      name: t("settings.providers.names.opencode"),
+      kind: "openCode",
+    });
+  if (piModel || agent.pi)
+    sources.push({ id: "pi", name: t("settings.providers.names.pi"), kind: "pi" });
+  return sources;
+}
+
+export const sourceOf = (agent: Agent) =>
+  agent.pi ? "pi" : agent.openCode ? "openCode" : (agent.account ?? "codex");
+
+export const accountOf = (source: string) => (source === "codex" ? null : source);
+
+export const favoriteOf = (item: Item): FavoriteModel => ({
+  source: item.source.id,
+  model: item.value,
+});
+
+export const selected = (agent: Agent, item: Item) =>
+  item.source.id === sourceOf(agent) &&
+  (item.kind === "account" || item.value === (agent.model ?? ""));
+
+export function preferred<T extends { readonly id: string }>(
+  items: readonly T[],
+  current: string,
+  tab?: string,
+) {
+  const rank = (item: T) => (item.id === tab ? 0 : item.id === current ? 1 : 2);
+  return items.toSorted((a, b) => rank(a) - rank(b));
+}
+
+export function changeFor(agent: Agent, item: Item, pending?: Agent): Partial<Agent> | undefined {
+  const latest = pending ?? agent;
+  if (selected(latest, item)) return undefined;
+  if (item.kind === "account" && !latest.pi && !latest.openCode)
+    return onAccount(latest, accountOf(item.source.id));
+  const model = item.value || null;
+  if (item.kind === "pi") return { pi: true, model };
+  if (item.kind === "openCode") return { openCode: true, model };
+  return { account: accountOf(item.source.id), model: item.kind === "account" ? null : model };
+}
+
+/** Until storage answers, a second pick can undo the first even if it still looks checked. */
+function usePending(agent: Agent) {
+  const pending = useRef<Agent | undefined>(undefined);
+  useEffect(() => {
+    const next = pending.current;
+    if (next && sourceOf(next) === sourceOf(agent) && next.model === agent.model)
+      pending.current = undefined;
+  }, [agent]);
+  return (item: Item) => {
+    const change = changeFor(agent, item, pending.current);
+    if (change)
+      pending.current = { account: null, model: null, effort: null, serviceTier: null, ...change };
+    return change;
+  };
+}
+
+type Catalogs = Readonly<Record<string, CodexView>>;
+
+/** Read only accounts the person uses, browses or has starred. Retry empty checks on reopening. */
+function useCatalogs(
+  read: (account: string | null) => Promise<CodexView>,
+  sources: readonly Source[],
+  open: boolean,
+) {
+  const [catalogs, setCatalogs] = useState<Catalogs>({});
+  const asked = useRef(new Set<string>());
+  const ids = sources
+    .filter((source) => source.kind === "model")
+    .map(({ id }) => id)
+    .join("\n");
+  useEffect(() => {
+    if (!open) {
+      for (const [id, view] of Object.entries(catalogs))
+        if (!listsModels(view)) asked.current.delete(id);
+      return;
+    }
+    if (!ids) return;
+    const readOne = async (id: string) => {
+      if (asked.current.has(id)) return;
+      asked.current.add(id);
+      if (catalogs[id]) setCatalogs((current) => ({ ...current, [id]: "loading" }));
+      const view = await read(accountOf(id));
+      setCatalogs((current) => ({ ...current, [id]: view }));
+    };
+    for (const id of ids.split("\n")) void readOne(id);
+  }, [ids, open, read, catalogs]);
+  return catalogs;
+}
+
+export function useModelBrowser(
+  props: ModelProps,
+  read: Parameters<typeof useCatalogs>[0],
+  open: boolean,
+) {
+  const sources = useSources(props);
+  const current = sourceOf(props.agent);
+  const favorites = useFavorites();
+  const [tab, browse] = useState<string>();
+  const change = usePending(props.agent);
+  const active = preferred(sources, current).filter(
+    ({ id }) =>
+      id === current || id === tab || favorites.entries.some((entry) => entry.source === id),
+  );
+  const catalogs = useCatalogs(read, active, open);
+  const groups = useGroups(props, sources, catalogs);
+  const starred = groups.models
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => favorites.has(favoriteOf(item))),
+    }))
+    .filter((group) => group.items.length > 0);
+  const saved = sources.filter(({ id }) => favorites.entries.some((entry) => entry.source === id));
+  const initial = favorites.entries.length ? "favorites" : "all";
+  const view =
+    tab && ["all", "favorites", ...sources.map(({ id }) => id)].includes(tab) ? tab : initial;
+  const { searchGroups, shown } = visibleGroups(groups, current, active, view);
+  const catalog = catalogs[current] ?? "loading";
+  const check = view === "all" ? current : view;
+  const status = statusOf(
+    view === "favorites" ? saved : sources.filter(({ id }) => id === check),
+    catalogs,
+  );
+  const searchStatus = statusOf(active, catalogs);
+  const available = starred.flatMap((group) => group.items.map(favoriteOf));
+  return {
+    catalog,
+    status,
+    searchStatus,
+    sources,
+    searchGroups,
+    shown: view === "favorites" ? starred : shown,
+    view,
+    browse,
+    favorites,
+    available,
+    change,
+  };
+}
+
+function visibleGroups(
+  groups: ReturnType<typeof useGroups>,
+  current: string,
+  active: readonly Source[],
+  view: string,
+) {
+  const all = [
+    groups.accounts,
+    ...groups.models
+      .filter(({ id }) => id === current || id === "pi" || id === "openCode")
+      .map((group) =>
+        group.id === current && current !== "pi" && current !== "openCode"
+          ? { ...group, label: groups.label }
+          : group,
+      ),
+  ];
+  const searchGroups = [
+    groups.accounts,
+    ...preferred(groups.models, current, view).filter(
+      (group) =>
+        active.some(({ id }) => id === group.id) || group.id === "pi" || group.id === "openCode",
+    ),
+  ];
+  return {
+    searchGroups,
+    shown: view === "all" ? all : groups.models.filter((group) => group.id === view),
+  };
+}
+
+function statusOf(sources: readonly Source[], catalogs: Catalogs) {
+  const readings = sources
+    .filter(({ kind }) => kind === "model")
+    .map(({ id }) => catalogs[id] ?? "loading");
+  return readings.includes("loading")
+    ? "loading"
+    : readings.find((reading) => modelsStatus(reading) !== undefined);
+}
+
+export type ModelBrowser = ReturnType<typeof useModelBrowser>;
+
+function directChoices(source: Source, props: ModelProps): PickChoice[] {
+  const configured = source.kind === "pi" ? props.piModel : props.directModel;
+  const current = source.id === sourceOf(props.agent) ? props.agent.model : null;
+  return [...new Set([configured, current])].flatMap((value) =>
+    value ? [{ value, label: value, fromCodex: true }] : [],
+  );
+}
+
+function useGroups(props: ModelProps, sources: readonly Source[], catalogs: Catalogs) {
+  const { t } = useTranslation();
+  const choices = (source: Source): PickChoice[] => {
+    if (source.kind !== "model") return directChoices(source, props);
+    const overview = ready(catalogs[source.id] ?? "loading");
+    const model = source.id === sourceOf(props.agent) ? props.agent.model : null;
+    const { named, listed, missing } = modelRows(overview, model);
+    return [
+      {
+        value: "",
+        label:
+          named === null
+            ? t("settings.providers.modelDefault")
+            : t("settings.providers.modelDefaultNamed", { model: named }),
+      },
+      ...listed.map((item) => ({
+        value: item.id,
+        label: item.name,
+        fromCodex: true,
+        ...(item.own ? { note: t("composer.ownModel") } : {}),
+      })),
+      ...(missing === null ? [] : [{ value: missing, label: missing, fromCodex: true }]),
+    ];
+  };
+  const accounts: ItemGroup = {
+    id: "accounts",
+    label: t("composer.account"),
+    items: sources
+      .filter((source) => source.kind === "model")
+      .map((source) => ({
+        key: `account:${source.id}`,
+        source,
+        kind: "account",
+        value: source.id,
+        label: source.name,
+        typed: source.id !== "codex",
+      })),
+  };
+  const models = sources.map((source): ItemGroup => ({
+    id: source.id,
+    label: source.name,
+    items: choices(source).map((choice) => ({
+      ...choice,
+      key: `${source.id}:${choice.value}`,
+      source,
+      kind: source.kind,
+    })),
+  }));
+  return { accounts, models, label: t("composer.model") };
+}

@@ -1,110 +1,98 @@
-// The agent picker's first column: a search box over the accounts and the models of the picked
-// one, as T3 Code's model picker has over its models (ModelPickerContent.tsx). The list stays open
-// inside the picker, and the box keeps the keys while Up and Down light a choice.
 import { Combobox } from "@base-ui/react/combobox";
-import { Check } from "lucide-react";
-import type { KeyboardEvent, RefObject } from "react";
+import { Check, Star } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon, SearchBox } from "@applycalm/ui";
+import { Button, Icon, IconButton, SearchBox } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
-import type { CodexAccount } from "../../shared/settings.ts";
-import type { CodexOverview } from "../../shared/settings-info.ts";
 import { pickerWords } from "../picker-words.ts";
-import type { Choice } from "../settings/providers/CodexControls.tsx";
 import type { CodexView } from "../settings/providers/provider-status.ts";
-import { HEADING, Note, type PickChoice, type PickPart, ROW, Words } from "./AgentTraits.tsx";
-import { modelRows, modelsStatus, onAccount, ready } from "./agent-pick.ts";
+import { chordLabel, heldOrComposing, onMac } from "../shortcuts.ts";
+import { HEADING, Note, type PickPart, Words } from "./AgentTraits.tsx";
+import { modelsStatus } from "./agent-pick.ts";
+import { ModelMark, ProviderRail } from "./ProviderRail.tsx";
+import {
+  accountOf,
+  favoriteOf,
+  type Item,
+  type ItemGroup,
+  type ModelBrowser,
+  selected,
+} from "./picker-models.ts";
 
-/** The value of the person's own Codex, and of Codex's own model. No account id is empty. */
-const OWN = "";
-
-type Kind = "account" | "model" | "openCode" | "pi";
-
-interface Item extends PickChoice {
-  readonly kind: Kind;
-  readonly key: string;
-}
-
-interface ItemGroup {
+interface ListProps {
+  readonly codex: ReactNode;
   readonly label: string;
-  readonly items: readonly Item[];
+  readonly chosen: readonly Item[];
+  readonly jumps: readonly Item[];
+  readonly browser: ModelBrowser;
 }
 
-/**
- * Codex's own model, then the account's models, and a picked model the list lacks by its id. The
- * column is too narrow to name Codex's own model in the first row, so its row in the list says it.
- */
-function useModelChoices(overview: CodexOverview | undefined, model: string | null): Choice[] {
+function useJumpLabel(index: number) {
   const { t } = useTranslation();
-  const { named, listed, missing } = modelRows(overview, model);
-  return [
-    {
-      value: OWN,
-      label:
-        named === null
-          ? t("settings.providers.modelDefault")
-          : t("settings.providers.modelDefaultNamed", { model: named }),
-    },
-    ...listed.map((item): Choice => ({
-      value: item.id,
-      label: item.name,
-      fromCodex: true,
-      ...(item.own ? { note: t("composer.ownModel") } : {}),
-    })),
-    ...(missing === null ? [] : [{ value: missing, label: missing, fromCodex: true }]),
-  ];
+  return index < 0
+    ? undefined
+    : chordLabel({ letter: String(index + 1), shift: false }, onMac(), {
+        ctrl: t("frame.keyCtrl"),
+        shift: t("frame.keyShift"),
+      });
 }
 
-const itemsOf = (kind: Kind, choices: readonly PickChoice[]): Item[] =>
-  choices.map((choice) => ({ ...choice, kind, key: `${kind}:${choice.value}` }));
-
-/** The accounts, then the models of the picked one, each group with its heading. */
-function useGroups({ agent, accounts, catalog, directModel, piModel }: AgentListProps) {
+function ListItem({ item, list }: { readonly item: Item; readonly list: ListProps }) {
   const { t } = useTranslation();
-  const models = useModelChoices(ready(catalog), agent.model);
-  const groups: ItemGroup[] = [
-    {
-      label: t("composer.account"),
-      items: itemsOf("account", [
-        { value: OWN, label: t("composer.ownCodex") },
-        ...accounts.map((account) => ({ value: account.id, label: account.name, typed: true })),
-      ]),
-    },
-  ];
-  if (!agent.pi && !agent.openCode)
-    groups.push({ label: t("composer.model"), items: itemsOf("model", models) });
-  const available = new Set([directModel, agent.openCode ? agent.model : null]);
-  const choices = [...available].flatMap((id) =>
-    id ? [{ value: id, label: id, fromCodex: true }] : [],
-  );
-  if (choices.length)
-    groups.push({
-      label: t("settings.providers.names.opencode"),
-      items: itemsOf("openCode", choices),
-    });
-  const pi = [...new Set([piModel, agent.pi ? agent.model : null])].flatMap((id) =>
-    id ? [{ value: id, label: id, fromCodex: true }] : [],
-  );
-  if (pi.length) groups.push({ label: t("settings.providers.names.pi"), items: itemsOf("pi", pi) });
-  const picked = agent.pi
-    ? [`pi:${agent.model}`]
-    : agent.openCode
-      ? [`openCode:${agent.model}`]
-      : [`account:${agent.account ?? OWN}`, `model:${agent.model ?? OWN}`];
-  const chosen = groups.flatMap((group) => group.items).filter((item) => picked.includes(item.key));
-  return { groups, chosen };
-}
-
-/** A choice of the list, with its note until it is picked, and then its mark. */
-function ListItem({ item, picked }: { readonly item: Item; readonly picked: boolean }) {
+  const picked = list.chosen.some((was) => was.key === item.key);
+  const index = list.jumps.findIndex((candidate) => item.key === candidate.key);
+  const shortcut = useJumpLabel(index);
+  const model = item.kind !== "account" && item.value !== "";
+  const favorite = favoriteOf(item);
+  const starred = list.browser.favorites.has(favorite);
+  const name = starred
+    ? t("composer.unfavorite", { model: item.label })
+    : t("composer.favorite", { model: item.label });
   return (
-    <Combobox.Item value={item} className={`${ROW} data-highlighted:bg-sunken`}>
-      <Words grow choice={item} />
-      <Note choice={item} picked={picked} />
-      <Combobox.ItemIndicator>
-        <Icon icon={Check} />
-      </Combobox.ItemIndicator>
-    </Combobox.Item>
+    <div className="flex h-8 items-center rounded-control hover:bg-sunken has-data-highlighted:bg-sunken">
+      <Combobox.Item
+        value={item}
+        aria-description={model ? name : undefined}
+        title={shortcut}
+        className="flex h-full min-w-0 flex-1 items-center gap-1 px-1 text-start text-body outline-none aria-selected:font-medium"
+      >
+        {model ? (
+          <span className="hidden shrink-0 text-ink-muted @sm:block">
+            <ModelMark source={item.source} codex={list.codex} />
+          </span>
+        ) : null}
+        <Words grow choice={item} />
+        <Note choice={item} picked={picked} />
+        <Combobox.ItemIndicator>
+          <Icon icon={Check} />
+        </Combobox.ItemIndicator>
+        {shortcut ? (
+          <kbd
+            aria-hidden="true"
+            data-shortcut={shortcut}
+            className={`hidden shrink-0 rounded-chip bg-raised px-1 font-sans text-meta text-ink-muted after:content-[attr(data-shortcut)] ${onMac() ? "@min-[22.5rem]:inline" : "@sm:inline"}`}
+          />
+        ) : null}
+      </Combobox.Item>
+      {model ? (
+        <IconButton
+          size="small"
+          icon={Star}
+          name={name}
+          tabIndex={-1}
+          aria-pressed={starred}
+          title={t("frame.withShortcut", { name, shortcut: t("composer.starKey") })}
+          aria-keyshortcuts="Alt+ArrowDown"
+          disabled={list.browser.favorites.unreadable}
+          className="aria-pressed:text-accent-ink aria-pressed:[&_svg]:fill-current"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            list.browser.browse(list.browser.view);
+            list.browser.favorites.toggle(favorite);
+          }}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -118,21 +106,19 @@ function ModelsStatus({ catalog }: { readonly catalog: CodexView }) {
   };
   const why = modelsStatus(catalog);
   return (
-    <Combobox.Status className="px-2 text-small text-ink-muted empty:hidden not-empty:py-1.5">
+    <Combobox.Status className="px-1 text-small text-ink-muted empty:hidden not-empty:py-1.5">
       {why === undefined ? null : words[why]}
     </Combobox.Status>
   );
 }
 
 interface AgentListProps {
-  readonly piModel?: string | undefined;
-  readonly directModel?: string | undefined;
+  readonly codex: ReactNode;
   readonly agent: Agent;
-  readonly accounts: readonly CodexAccount[];
-  readonly catalog: CodexView;
+  readonly browser: ModelBrowser;
   readonly onPick: PickPart;
   /** After a model is picked, the model in use too, so its levels can take the focus (T3 Code). */
-  readonly onModelPicked: (model: string | null) => void;
+  readonly onModelPicked: (model: string | null, account: string | null) => void;
   readonly search: {
     readonly query: string;
     readonly setQuery: (query: string) => void;
@@ -146,24 +132,16 @@ interface AgentListProps {
 function usePick(props: AgentListProps) {
   return (item: Item | undefined) => {
     if (item === undefined) return;
-    const value = item.value === OWN ? null : item.value;
-    if (item.kind === "pi") {
-      if (!props.agent.pi || props.agent.model !== value) props.onPick({ pi: true, model: value });
-      return;
-    }
-    if (item.kind === "openCode") {
-      if (!props.agent.openCode || props.agent.model !== value)
-        props.onPick({ openCode: true, model: value });
-      return;
-    }
-    if (item.kind === "model") {
-      if (value !== props.agent.model) props.onPick({ model: value });
-      props.onModelPicked(value);
-      return;
-    }
-    // Base UI empties the box after a pick, so another account's models all show, as in T3 Code.
-    if (props.agent.pi || props.agent.openCode) props.onPick({ account: value, model: null });
-    else if (value !== props.agent.account) props.onPick(onAccount(props.agent, value));
+    const { browser } = props;
+    if (
+      props.search.query &&
+      browser.view !== "all" &&
+      (browser.view !== "favorites" || !browser.favorites.has(favoriteOf(item)))
+    )
+      browser.browse(item.source.id);
+    const change = browser.change(item);
+    if (change) props.onPick(change);
+    if (item.kind === "model") props.onModelPicked(item.value || null, accountOf(item.source.id));
   };
 }
 
@@ -176,22 +154,22 @@ const pickedOf = (chosen: readonly Item[], next: readonly Item[]): Item | undefi
   chosen.find((was) => !next.some((item) => item.key === was.key));
 
 /** The list's groups, each under its heading. The later group's rule is drawn in its heading. */
-function Groups({ chosen }: { readonly chosen: readonly Item[] }) {
+function Groups(list: ListProps) {
   return (
-    <Combobox.List className="min-h-0 overflow-y-auto">
+    <Combobox.List aria-label={list.label} className="min-h-0 overflow-y-auto">
       {(group: ItemGroup) => (
-        <Combobox.Group key={group.label} items={group.items} className="group/pick">
+        <Combobox.Group key={group.id} items={group.items} className="group/pick">
           <Combobox.GroupLabel className={`${HEADING} border-line group-not-first/pick:border-t`}>
-            {group.label}
+            <span
+              dir={group.id.startsWith("codex-") ? "auto" : undefined}
+              className="truncate"
+              title={group.label}
+            >
+              {group.label}
+            </span>
           </Combobox.GroupLabel>
           <Combobox.Collection>
-            {(item: Item) => (
-              <ListItem
-                key={item.key}
-                item={item}
-                picked={chosen.some((was) => was.key === item.key)}
-              />
-            )}
+            {(item: Item) => <ListItem key={item.key} item={item} list={list} />}
           </Combobox.Collection>
         </Combobox.Group>
       )}
@@ -199,52 +177,201 @@ function Groups({ chosen }: { readonly chosen: readonly Item[] }) {
   );
 }
 
+function useJumps(
+  list: ListProps,
+  props: AgentListProps,
+  select: (id: string) => void,
+  pick: ReturnType<typeof usePick>,
+) {
+  useEffect(() => {
+    const press = (event: globalThis.KeyboardEvent) => {
+      if (
+        heldOrComposing(event) ||
+        event.altKey ||
+        event.metaKey !== onMac() ||
+        event.ctrlKey === onMac()
+      )
+        return;
+      const tabs = ["favorites", "all", ...list.browser.sources.map((source) => source.id)];
+      const offset = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+      if (event.shiftKey && offset) {
+        event.preventDefault();
+        event.stopPropagation();
+        select(
+          tabs[(tabs.indexOf(list.browser.view) + offset + tabs.length) % tabs.length] ?? "all",
+        );
+      } else if (!event.shiftKey && /^Digit[1-9]$/.test(event.code)) {
+        event.preventDefault();
+        event.stopPropagation();
+        const item = list.jumps[Number(event.code.slice(-1)) - 1];
+        if (item) {
+          props.search.setQuery("");
+          pick(item);
+        }
+      }
+    };
+    addEventListener("keydown", press, true);
+    return () => removeEventListener("keydown", press, true);
+  }, [list, props, select, pick]);
+}
+
+function useVisible(props: AgentListProps) {
+  const { t } = useTranslation();
+  const { contains } = Combobox.useFilter();
+  const { browser, search } = props;
+  const query = search.query.trim().normalize("NFC");
+  const status = query ? browser.searchStatus : browser.status;
+  const groups = (query ? browser.searchGroups : browser.shown)
+    .filter((group) => status !== "loading" || group.id === "accounts")
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => contains(item.label.normalize("NFC"), query)),
+    }))
+    .filter((group) => group.items.length);
+  const items = groups.flatMap((group) => group.items);
+  const chosen = items.filter((item) => selected(props.agent, item));
+  const jumps = items.filter((item) => item.kind !== "account" && item.value !== "").slice(0, 9);
+  return {
+    groups,
+    chosen,
+    jumps,
+    browser,
+    status,
+    codex: props.codex,
+    label: t("composer.selectModel"),
+  };
+}
+
+function searchKeys(event: KeyboardEvent<HTMLDivElement>, close: () => void) {
+  if (!(event.target instanceof HTMLInputElement)) return;
+  if (event.nativeEvent.isComposing) return;
+  if (event.shiftKey || event.ctrlKey || event.metaKey) return;
+  const popup = event.currentTarget.closest("[data-part=agent-popup]");
+  const towardRail = event.currentTarget.matches(":dir(rtl)") ? "ArrowRight" : "ArrowLeft";
+  if (event.altKey && event.key === "ArrowDown") {
+    if (!event.repeat) popup?.querySelector<HTMLElement>("[data-highlighted] + button")?.click();
+  } else if (
+    event.altKey ? event.key === "ArrowUp" : !event.target.value && event.key === towardRail
+  ) {
+    popup?.querySelector<HTMLElement>("[role=toolbar] [aria-pressed=true]")?.focus();
+  } else if (event.key === "Escape") {
+    close();
+  } else return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function FavoriteStatus({
+  browser,
+  searching,
+}: {
+  readonly browser: ModelBrowser;
+  readonly searching: boolean;
+}) {
+  const { t } = useTranslation();
+  const { favorites, available } = browser;
+  const missing =
+    browser.view === "favorites" &&
+    !searching &&
+    browser.status === undefined &&
+    available.length < favorites.entries.length;
+  return (
+    <>
+      {favorites.error ? (
+        <p role="alert" className="px-1 text-small text-danger">
+          {favorites.unreadable ? t("composer.favoriteReadError") : t("composer.favoriteError")}
+        </p>
+      ) : null}
+      {favorites.unreadable ? (
+        <Button size="small" className="mx-1 px-1!" onClick={favorites.retry}>
+          {t("composer.retryFavorites")}
+        </Button>
+      ) : null}
+      {missing ? (
+        <Button
+          size="small"
+          className="mx-1 h-auto! min-h-8 px-1! text-start"
+          onClick={() => {
+            browser.browse("favorites");
+            favorites.save(available);
+          }}
+        >
+          {t("composer.removeMissing")}
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
+function EmptyModels({
+  browser,
+  searching,
+}: {
+  readonly browser: ModelBrowser;
+  readonly searching: boolean;
+}) {
+  const { t } = useTranslation();
+  const saved = browser.view === "favorites" && !searching;
+  if (saved && browser.status !== undefined) return null;
+  const empty = browser.favorites.entries.length
+    ? t("composer.missingFavorites")
+    : t("composer.noFavorites");
+  return (
+    <Combobox.Empty className="px-1 py-1.5 text-small text-ink-muted empty:hidden">
+      {saved ? empty : pickerWords(t).none}
+    </Combobox.Empty>
+  );
+}
+
 /** The accounts and the models, under a box that narrows both. A pick keeps the picker open. */
 export function AgentList(props: AgentListProps) {
   const { t } = useTranslation();
-  const { contains } = Combobox.useFilter();
-  const { groups, chosen } = useGroups(props);
+  const list = useVisible(props);
+  const { groups, chosen, browser, status } = list;
   const pick = usePick(props);
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // The list's own Escape would only clear it, so the picker closes, as T3 Code's does. An
-    // Escape that ends a composition is the input method's, as for every popup.
-    if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    event.stopPropagation();
-    props.onClose();
+  const select = (id: string) => {
+    browser.browse(id);
+    props.search.setQuery("");
+    props.searchRef.current?.focus();
   };
+  useJumps(list, props, select, pick);
+
   return (
-    <Combobox.Root
-      inline
-      open
-      multiple
-      items={groups}
-      value={chosen}
-      onValueChange={(next: Item[]) => pick(pickedOf(chosen, next))}
-      inputValue={props.search.query}
-      onInputValueChange={props.search.setQuery}
-      autoHighlight
-      isItemEqualToValue={(item: Item, value: Item) => item.key === value.key}
-      itemToStringLabel={(item: Item) => item.label}
-      // A name typed with a composed accent matches one stored with a separate mark (T3 Code).
-      filter={(item: Item, typed: string) =>
-        contains(item.label.normalize("NFC"), typed.normalize("NFC"))
-      }
-    >
-      <div data-part="agent-models" className="flex min-h-0 min-w-0 flex-1 flex-col p-1">
-        <SearchBox
-          query={props.search.query}
-          words={pickerWords(t)}
-          takeTyped={props.search.takeTyped}
-          inputRef={props.searchRef}
-          onKeyDown={onKeyDown}
-        />
-        <Combobox.Empty className="px-2 py-1.5 text-small text-ink-muted empty:hidden">
-          {pickerWords(t).none}
-        </Combobox.Empty>
-        <Groups chosen={chosen} />
-        {props.agent.pi || props.agent.openCode ? null : <ModelsStatus catalog={props.catalog} />}
-      </div>
-    </Combobox.Root>
+    <>
+      <ProviderRail codex={props.codex} browser={browser} select={select} close={props.onClose} />
+      <Combobox.Root
+        inline
+        open
+        multiple
+        items={groups}
+        value={chosen}
+        onValueChange={(next: Item[]) => pick(pickedOf(chosen, next))}
+        inputValue={props.search.query}
+        onInputValueChange={props.search.setQuery}
+        autoHighlight
+        isItemEqualToValue={(item: Item, value: Item) => item.key === value.key}
+        itemToStringLabel={(item: Item) => item.label}
+        filter={null}
+      >
+        <div
+          data-part="agent-models"
+          onKeyDownCapture={(event) => searchKeys(event, props.onClose)}
+          className="flex min-h-0 min-w-0 flex-1 flex-col p-1"
+        >
+          <SearchBox
+            query={props.search.query}
+            words={pickerWords(t)}
+            takeTyped={props.search.takeTyped}
+            inputRef={props.searchRef}
+          />
+          {status === "loading" ? null : (
+            <EmptyModels browser={browser} searching={!!props.search.query.trim()} />
+          )}
+          <Groups {...list} />
+          {status === undefined ? null : <ModelsStatus catalog={status} />}
+          <FavoriteStatus browser={browser} searching={!!props.search.query.trim()} />
+        </div>
+      </Combobox.Root>
+    </>
   );
 }

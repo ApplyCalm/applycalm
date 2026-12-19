@@ -15,11 +15,11 @@ import { isFast } from "./agent-pick.ts";
 export type PickPart = (change: Partial<Agent>) => void;
 
 /** A group's heading, as tall as an item, so the items of both columns stand on shared lines. */
-export const HEADING = "flex h-8 items-center px-2 text-small text-ink-muted";
+export const HEADING = "flex h-8 items-center px-1 text-small text-ink-muted";
 
 /** An item of the picker: a line of its own, lit under the pointer and the keys. */
 export const ROW =
-  "flex h-8 w-full items-center gap-2 rounded-control px-2 text-start text-body outline-none";
+  "flex h-8 w-full items-center gap-1 rounded-control px-1 text-start text-body outline-none";
 
 /** A choice of the picker. A name the person typed, as an account's, reads in its own direction. */
 export interface PickChoice extends Choice {
@@ -61,7 +61,9 @@ export function Note({
   readonly picked: boolean;
 }) {
   if (choice.note === undefined) return null;
-  return <span className={picked ? "sr-only" : "text-small text-ink-muted"}>{choice.note}</span>;
+  return (
+    <span className={picked ? "sr-only" : "shrink-0 text-meta text-ink-muted"}>{choice.note}</span>
+  );
 }
 
 /**
@@ -102,7 +104,7 @@ function Level({ choice, picked, tabStop, onPick }: LevelProps) {
       aria-checked={picked}
       tabIndex={tabStop ? 0 : -1}
       onClick={onPick}
-      className={`${ROW} hover:bg-sunken focus-visible:bg-sunken`}
+      className={`${ROW} hover:bg-sunken focus-visible:bg-sunken aria-checked:font-medium`}
     >
       <Words grow choice={choice} />
       <Note choice={choice} picked={picked} />
@@ -136,6 +138,7 @@ function EffortLevels({ row, label, onPick }: LevelsProps) {
 }
 
 interface EffortColumnProps {
+  readonly model: string | undefined;
   /** The picked model's levels, null when it offers none, and undefined when none were read. */
   readonly row: EffortRow | null | undefined;
   readonly onPick: PickPart;
@@ -145,25 +148,30 @@ interface EffortColumnProps {
  * The reasoning levels of the picked model, in a column beside the models. Until the catalog
  * tells the model's levels there is no column, so no heading stands over nothing.
  */
-export function EffortColumn({ row, onPick }: EffortColumnProps) {
+export function EffortColumn({ row, onPick, model }: EffortColumnProps) {
   const { t } = useTranslation();
   const label = useId();
   if (row === undefined) return null;
   return (
     <div
       data-part="agent-efforts"
-      className="flex min-h-0 w-36 shrink-0 flex-col border-s border-line p-1"
+      className="flex min-h-0 w-28 @sm:w-32 @md:w-36 shrink-0 flex-col border-s border-line p-1"
     >
-      {/* As tall as the search box beside it, so their rules run along one line. */}
-      <p
-        id={label}
-        className="mx-2 mb-1 flex h-9 shrink-0 items-center border-b border-line-strong text-small text-ink-muted"
-      >
-        {t("composer.reasoning")}
-      </p>
+      <div className="mx-1 mb-1 flex h-9 shrink-0 flex-col justify-center border-b border-line-strong text-small leading-tight text-ink-muted">
+        <p id={label} className="shrink-0 leading-4!">
+          {t("composer.reasoning")}
+        </p>
+        <bdi
+          dir="ltr"
+          title={model}
+          className="shrink-0 truncate text-start text-meta leading-4! rtl:text-end"
+        >
+          {model}
+        </bdi>
+      </div>
       <div className="min-h-0 overflow-y-auto">
         {row === null ? (
-          <p className="flex h-8 items-center px-2 text-small text-ink-muted">
+          <p className="flex min-h-8 items-center px-1 py-1 text-small text-ink-muted">
             {t("composer.noEffort")}
           </p>
         ) : (
