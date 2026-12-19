@@ -315,7 +315,8 @@ function useSignInOverview(
   accountViews: ReturnType<typeof useAccountViews>,
 ) {
   const { setCodex, checkCodex } = checks;
-  const { show: showAccount, checkAll } = accountViews;
+  const { show: showAccount, checkAll, known } = accountViews;
+  const { holder } = known;
   return useCallback<ShowCodex>(
     (account, view) => {
       // A named home can also be the person's default, whose path the page never sees.
@@ -323,25 +324,28 @@ function useSignInOverview(
         view === "failed" || view === "loading" || (view.state === "error" && !view.signedIn);
       if (account === null) {
         setCodex(view);
-        if (!list.some((item) => item.home !== undefined)) return;
+        // So can the home of an account ApplyCalm made, whose folder then holds the default one.
+        if (holder === null && !list.some((item) => item.home !== undefined)) return;
         checkAll();
         if (unconfirmed) checkCodex();
         return;
       }
       showAccount(account, view);
       const home = list.find((item) => item.id === account)?.home;
-      if (home === undefined) return;
+      if (home === undefined && holder !== account) return;
       checkCodex();
       // Codex may have saved the key before the check failed. Read each account afresh.
       if (unconfirmed) {
         checkAll();
         return;
       }
+      const aliases = typeof view === "string" ? [] : (view.defaultAliases ?? []);
       for (const item of list) {
-        if (item.id !== account && item.home === home) showAccount(item.id, view);
+        const shares = home === undefined ? aliases.includes(item.id) : item.home === home;
+        if (item.id !== account && shares) showAccount(item.id, view);
       }
     },
-    [setCodex, checkCodex, showAccount, checkAll, list],
+    [setCodex, checkCodex, showAccount, checkAll, list, holder],
   );
 }
 
