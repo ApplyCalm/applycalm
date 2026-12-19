@@ -159,7 +159,7 @@ for (const language of ["en", "ar"] as const)
         const log = join(freshFolder("delete-log-" + language), "expected.log");
         renameSync(join(folder, "logs", "errors.log"), log);
         const text = readFileSync(log, "utf8");
-        assert.match(text, /openCodeCleanup/);
+        assert.match(text, /openCodeCleanupModels/);
         assert.doesNotMatch(text, /Delete failed/);
         assert.equal(
           await page.evaluate(async () => (await window.applycalm.getErrors())?.openCodeCleanup),
@@ -188,6 +188,8 @@ for (const action of ["quit", "recover"] as const)
     try {
       await page.goto("applycalm://app/index.html#settings/opencode");
       await signIn(page, bin);
+      // A round trip on the same bridge lets the focus requests reach main before Quit.
+      await page.evaluate(() => window.applycalm.getErrors());
       if (action === "recover") {
         renameSync(join(bin, "hold-auth"), join(bin, "released"));
         const model = page.locator("[data-part=opencode-model]");
