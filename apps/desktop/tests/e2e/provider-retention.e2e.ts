@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { freshFolder, LIMIT, providerRootOf, shown, startApp, watchFront } from "./app.ts";
+import { attachmentShot } from "./fit-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -13,6 +14,113 @@ const say = messagesOf("en");
 const key = "applycalm.model.favorites";
 const defaults = { language: "en", appearance: "light" } as const;
 const link = "https://sample.example/jobs/7";
+const shots = join(import.meta.dirname, "../../dist/e2e/provider-retention");
+mkdirSync(shots, { recursive: true });
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    "a saved OpenCode favorite survives a failed first check in " + language,
+    LIMIT,
+    async () => {
+      const folder = freshFolder("restart-favorite-" + language);
+      const bin = join(providerRootOf(folder), "bin");
+      const program = plantOpenCode(bin);
+      writeFileSync(join(bin, "mistral"), "");
+      const words = messagesOf(language);
+      const model = "mistral/example";
+      const settings = { ...defaults, language, directInPicker: true };
+      const first = await startApp(folder, settings);
+      try {
+        await send(first.page, words, link);
+        await first.page.locator("[data-part=agent-picker]").click();
+        const star = first.page.getByRole("button", {
+          name: words("composer.favorite", { model }),
+        });
+        await star.click();
+        await shown(
+          first.page.getByRole("button", { name: words("composer.unfavorite", { model }) }),
+        );
+      } finally {
+        await first.close();
+      }
+      const removed = join(bin, "removed");
+      renameSync(program, removed);
+      const app = await startApp(folder, settings);
+      const { page } = app;
+      try {
+        await send(page, words, "https://sample.example/jobs/8");
+        const trigger = page.locator("[data-part=agent-picker]");
+        await trigger.click();
+        const menu = page.locator("[data-part=agent-popup]");
+        await shown(menu.getByText(words("settings.providers.openCode.failed")));
+        const favorites = { name: words("composer.favorites"), pressed: true, exact: true };
+        await shown(menu.getByRole("button", favorites));
+        assert.equal(await menu.getByText(words("composer.missingFavorites")).count(), 0);
+        assert.equal(await menu.getByText(words("composer.removeMissing")).count(), 0);
+        await attachmentShot(page, join(shots, language + "-restart.png"));
+        const option = menu.getByRole("option").filter({ hasText: model });
+        assert.equal(await option.count(), 1);
+        assert.equal(await option.isDisabled(), true);
+        assert.equal(await option.locator("kbd").count(), 0);
+        await shown(menu.getByRole("button", { name: words("composer.unfavorite", { model }) }));
+        renameSync(removed, program);
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await shown(
+          menu.locator("[role=option]:not([aria-disabled=true])").filter({ hasText: model }),
+        );
+        assert.equal(await option.count(), 1);
+        await option.click();
+        await shown(trigger.filter({ hasText: model }));
+        const agent = await page.evaluate(
+          async (id) => (await window.applycalm.getJob(id)).agent,
+          shownId(page),
+        );
+        assert.equal(agent.model, model);
+        assert.equal(agent.openCode, true);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    "search only warns about unavailable models in the results in " + language,
+    LIMIT,
+    async () => {
+      const folder = freshFolder("filtered-models-" + language);
+      const words = messagesOf(language);
+      const bin = join(providerRootOf(folder), "bin");
+      plantOpenCode(bin);
+      writeFileSync(join(bin, "mistral"), "");
+      const app = await startApp(folder, {
+        ...defaults,
+        language,
+        openCode: { source: "direct", model: "openai/sample" },
+      });
+      const { page } = app;
+      try {
+        await send(page, words, link);
+        await page.locator("[data-part=agent-picker]").click();
+        const menu = page.locator("[data-part=agent-popup]");
+        const warning = menu.getByText(words("settings.providers.openCode.unavailable"));
+        await shown(warning);
+        const search = menu.getByRole("combobox");
+        await search.fill("mistral");
+        await shown(menu.getByRole("option").filter({ hasText: "mistral/example" }));
+        await attachmentShot(page, join(shots, language + "-search.png"));
+        assert.equal(await warning.count(), 0);
+        await search.fill("openai");
+        await shown(warning);
+        assert.equal(
+          await menu.getByRole("option").filter({ hasText: "openai/sample" }).isDisabled(),
+          true,
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 for (const visible of [true, false]) {
   const reason = visible ? "disconnected" : "hidden";

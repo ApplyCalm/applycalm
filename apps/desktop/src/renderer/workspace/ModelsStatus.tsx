@@ -1,20 +1,20 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { useTranslation } from "react-i18next";
 import { modelsStatus } from "./agent-pick.ts";
-import type { ModelBrowser } from "./picker-models.ts";
+import type { ItemGroup, ModelBrowser } from "./picker-models.ts";
 
 interface StatusProps {
   readonly browser: ModelBrowser;
   readonly searching: boolean;
+  readonly groups: readonly ItemGroup[];
 }
 
-export function ModelsStatus({ browser, searching }: StatusProps) {
+export function ModelsStatus({ browser, searching, groups }: StatusProps) {
   const { t } = useTranslation();
   const direct = searching ? browser.searchDirect : browser.directStatus;
   const catalog = searching ? browser.searchStatus : browser.status;
   const showPiHelp = browser.view === "pi" || (!searching && browser.view === "favorites");
   const why = direct.codex === undefined ? undefined : modelsStatus(direct.codex);
-  const groups = searching ? browser.searchGroups : browser.shown;
   const unavailable = groups.some((group) => group.items.some((item) => item.unavailable));
   const words = {
     checking: t("composer.checkingModels"),

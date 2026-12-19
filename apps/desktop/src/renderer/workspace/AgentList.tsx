@@ -6,6 +6,7 @@ import { Button, Icon, IconButton, SearchBox } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
 import { pickerWords } from "../picker-words.ts";
 import { ModelsStatus } from "./ModelsStatus.tsx";
+import { useModelHighlight } from "./model-highlight.ts";
 import { chordLabel, heldOrComposing, onMac } from "../shortcuts.ts";
 import { HEADING, Note, type PickPart, Words } from "./AgentTraits.tsx";
 import { ModelMark, ProviderRail } from "./ProviderRail.tsx";
@@ -332,6 +333,11 @@ export function AgentList(props: AgentListProps) {
   const { t } = useTranslation();
   const list = useVisible(props);
   const { groups, chosen, browser, status } = list;
+  const { revision, highlight } = useModelHighlight(
+    browser.view,
+    props.search.query,
+    props.searchRef,
+  );
   const pick = usePick(props);
   const select = (id: string) => {
     browser.browse(id);
@@ -344,6 +350,8 @@ export function AgentList(props: AgentListProps) {
     <>
       <ProviderRail codex={props.codex} browser={browser} select={select} close={props.onClose} />
       <Combobox.Root
+        key={revision}
+        onItemHighlighted={highlight}
         inline
         open
         multiple
@@ -376,7 +384,7 @@ export function AgentList(props: AgentListProps) {
             <EmptyModels browser={browser} searching={!!props.search.query.trim()} />
           )}
           <Groups {...list} />
-          <ModelsStatus browser={browser} searching={!!props.search.query.trim()} />
+          <ModelsStatus browser={browser} searching={!!props.search.query.trim()} groups={groups} />
           <FavoriteStatus browser={browser} searching={!!props.search.query.trim()} />
         </div>
       </Combobox.Root>

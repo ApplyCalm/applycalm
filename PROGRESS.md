@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 304. All 88 desktop tests passed. Verify on main after CI. Owner delegated merges on 2026-12-18.
+Next 306. Verify on main. Merges delegated.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -302,8 +302,10 @@ The stack holds 235 to 246.
 301. Check tab input during an agent action and after a question, ready card or held form while the person answers (owner.ts, rule 28).
 302. Done on main dc875f3c (PR 320).
 303. Done on main 293b9a75 (PR 321).
-304. Check OpenCode session deletion during Quit, managed installations and default changes in Settings.
-305. Check Pi defaults after discovery fails. Offer a retry in the job model menu.
+304. Check OpenCode cleanup on Quit, managed installs and Settings defaults.
+305. Check Pi defaults and stale lists after removal. Offer retry in the job menu.
+306. OpenCode favorites and search warnings.
+307. Check sharing text, disconnected favorites and Pi and Codex failures.
 
 ## Questions
 
@@ -317,4 +319,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Require a connection before switching a job to a saved OpenCode model.
+- 2026-12-19 Keep OpenCode favorites visible after a failed check and match warnings to search results.

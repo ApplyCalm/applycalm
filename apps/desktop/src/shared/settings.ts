@@ -81,6 +81,7 @@ const OpenCodeChoiceSchema = Schema.Struct({
   ),
 );
 export type OpenCodeChoice = typeof OpenCodeChoiceSchema.Type;
+export const isOpenCodeChoice = Schema.is(OpenCodeChoiceSchema);
 export type ModelSource = typeof ModelSourceSchema.Type;
 
 const pickerProviders = {
