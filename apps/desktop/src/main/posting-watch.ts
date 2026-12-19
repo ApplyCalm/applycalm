@@ -8,6 +8,7 @@ import {
   postingsDue,
   postingToCheck,
 } from "@applycalm/core/postings";
+import { Effect } from "effect";
 import { answerOf, requestable } from "./posting-request.ts";
 import { turnFailure } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
@@ -55,8 +56,11 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
   };
   return {
     opened: async (application) => {
-      if (await askOnce(application, () => workspace(postingToCheck(application))))
-        await options.settle(application);
+      // An old link can open the list without a matching application.
+      const posting = postingToCheck(application).pipe(
+        Effect.catchTag("ApplicationNotFound", () => Effect.succeed(undefined)),
+      );
+      if (await askOnce(application, () => workspace(posting))) await options.settle(application);
     },
     sweep: async () => {
       const failures: unknown[] = [];

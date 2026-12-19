@@ -5,7 +5,7 @@ import { Schema } from "effect";
 import { ListedApplicationSchema, StatusSchema } from "./applications.ts";
 import { ApplicationIdSchema } from "./job.ts";
 
-/** Mark as applied, a status choice or Archive from a job row. */
+/** Only Archive uses fromRow so a failed save can name the job in the sidebar. */
 export const MoveSchema = Schema.Struct({
   application: ApplicationIdSchema,
   status: StatusSchema,
