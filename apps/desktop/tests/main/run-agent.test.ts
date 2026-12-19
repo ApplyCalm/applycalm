@@ -239,3 +239,14 @@ void test("Pi runs only when selected and never accepts a Codex or search confir
   const saved = { ...OWN, piModel };
   assert.deepEqual(setupOf(runAgent(data, SETTINGS, saved)), { piModel });
 });
+
+void test("imports follow the Pi default while job picks can override it or use Pi's own level", () => {
+  const piModel = "openai/sample";
+  const options = { ...SETTINGS, piModel, piEffort: "high" } as const;
+  assert.deepEqual(setupOf(runAgent(data, options, undefined)), { piModel, effort: "high" });
+  const saved = { ...OWN, piModel, effort: "off" };
+  const agent = runAgent(data, options, saved);
+  assert.deepEqual(setupOf(agent), { piModel, effort: "off" });
+  assert.equal(agentUsed(agent).effort, "off");
+  assert.deepEqual(setupOf(runAgent(data, options, { ...saved, effort: null })), { piModel });
+});

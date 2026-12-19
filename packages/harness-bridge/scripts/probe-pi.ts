@@ -106,7 +106,7 @@ async function trial(root: string, program: string) {
     const local = await localModel(command, model.baseURL);
     assert.ok(!command.args.join(" ").includes(tools.authorization.slice(7)));
     assert.ok(!command.args.join(" ").includes("Sample Example"));
-    const run = runPi(local, turn, selected);
+    const run = runPi(local, turn, selected, "high");
     assert.equal(await Effect.runPromise(run.pipe(Effect.timeout("60 seconds"))), "completed");
     model.verify(tools.authorization);
     assert.deepEqual(received, [proposal]);

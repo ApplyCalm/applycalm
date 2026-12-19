@@ -27,6 +27,7 @@ import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
 import {
   parseOpenCodeModels,
+  parsePiModels,
   parseCodexAccountAdded,
   parseLoadedSettings,
   parseSettings,
@@ -157,7 +158,7 @@ const bridge: ApplyCalmBridge = {
     parseCodexOverview(await ipcRenderer.invoke(CHANNELS.getCodexOverview, account)),
   chooseCodexBinary: async () =>
     parseCodexBinaryChoice(await ipcRenderer.invoke(CHANNELS.chooseCodexBinary)),
-  getPiModels: async () => parseOpenCodeModels(await ipcRenderer.invoke(CHANNELS.getPiModels)),
+  getPiModels: async () => parsePiModels(await ipcRenderer.invoke(CHANNELS.getPiModels)),
   getOpenCodeModels: async (source) =>
     parseOpenCodeModels(await ipcRenderer.invoke(CHANNELS.getOpenCodeModels, source)),
   getProviders: async () => parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders)),

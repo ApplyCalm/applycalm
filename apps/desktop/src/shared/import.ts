@@ -67,6 +67,7 @@ export const RefusedReasonSchema = Schema.Literals([
   "openCodeCleanup",
   "openCodeFailed",
   "piFailed",
+  "piEffort",
   "codexMissing",
   "signedOut",
   "provider",

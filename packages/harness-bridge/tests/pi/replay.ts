@@ -13,6 +13,7 @@ const request = Schema.decodeUnknownSync(
       id: Schema.String,
       message: Schema.optionalKey(Schema.String),
       cancelled: Schema.optionalKey(Schema.Boolean),
+      level: Schema.optionalKey(Schema.String),
     }),
   ),
 );
@@ -29,23 +30,39 @@ if (scenario === "catalog" && process.argv[3] === "--version") {
   console.log("1.10.0");
   process.exit(0);
 }
+let thinkingLevel = "low";
 if (scenario !== "missing") writeFileSync("ready", "");
 for await (const line of createInterface({ input: process.stdin })) {
-  const { type, id, message, cancelled } = request(line);
+  const { type, id, message, cancelled, level } = request(line);
   appendFileSync("calls", type + "\n");
   const response = { type: "response", command: type, id, success: true };
   if (type === "get_available_models") {
     assert.ok(process.env["OPENAI_API_KEY"] === "offline-catalog");
     const models = [
-      { ...model, provider: "openai", id: "sample" },
+      {
+        ...model,
+        provider: "openai",
+        id: "sample",
+        reasoning: true,
+        thinkingLevelMap: { minimal: null, xhigh: "xhigh" },
+      },
+      { ...model, provider: "mistral", id: "plain", name: "Plain" },
       { ...model, provider: "other" },
     ];
     answer({ ...response, data: { models } });
     continue;
   }
   if (type === "get_state") {
-    const data = { model: { ...model, input: ["text"] }, autoCompactionEnabled: false };
+    const data = {
+      model: { ...model, input: ["text"], reasoning: true },
+      autoCompactionEnabled: false,
+      thinkingLevel,
+    };
     answer({ ...response, data });
+  } else if (type === "set_thinking_level") {
+    assert.equal(level, "high");
+    if (scenario !== "clamped") thinkingLevel = level;
+    answer(response);
   } else if (type === "prompt") {
     assert.equal(message, "ApplyCalm task:\n/mcp");
     if (scenario === "refused") {

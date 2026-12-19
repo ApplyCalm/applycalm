@@ -33,7 +33,7 @@ export async function localModel(command: Awaited<ReturnType<typeof piCommand>>,
     baseUrl,
     api: "openai-completions",
     apiKey: "$SAMPLE_KEY",
-    models: [{ id: "scripted" }],
+    models: [{ id: "scripted", reasoning: true }],
   };
   await writeFile(join(dir, "models.json"), JSON.stringify({ providers: { sample } }));
   return { ...command, env: { ...command.env, SAMPLE_KEY: "synthetic" } };

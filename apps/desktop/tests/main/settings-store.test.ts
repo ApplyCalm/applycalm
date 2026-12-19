@@ -219,3 +219,22 @@ void test("the active Pi model replaces OpenCode, invalidates consent and can be
   assert.throws(() => read({ piModel: "other/sample" }));
   assert.throws(() => read({ piModel, openCode }));
 });
+
+void test("Pi effort belongs to its model and clears on default or provider change", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "light" });
+  const read = Schema.decodeUnknownSync(SettingsChangeSchema);
+  const piModel = "openai/sample";
+  const pick = read({ piModel, piEffort: "off" });
+  await keeper.change(pick);
+  await keeper.change({ appearance: "dark" });
+  assert.equal((await readSettings(file, [])).settings.piEffort, "off");
+  assert.equal((await keeper.change({ piModel })).piEffort, undefined);
+  await keeper.change(pick);
+  assert.equal((await keeper.change({ piModel: "openai/plain" })).piEffort, undefined);
+  await keeper.change(pick);
+  const openCode = { model: piModel, source: "direct" } as const;
+  assert.equal((await keeper.change({ openCode })).piEffort, undefined);
+  assert.throws(() => read({ piEffort: "low" }));
+  assert.throws(() => read({ piModel, piEffort: "unknown" }));
+});

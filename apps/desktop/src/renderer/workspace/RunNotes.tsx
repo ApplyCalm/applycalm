@@ -26,6 +26,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const pi = useRunActions()?.pi;
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<RunEnd, string> = {
+    piEffort: t("run.ended.piEffort"),
     piFailed: t("run.ended.piFailed"),
     piLink: t("settings.providers.pi.link"),
     piStopped: t("run.ended.piStopped"),

@@ -256,6 +256,7 @@ export type RunEnd =
   | "providerChanged"
   | "openCodeCleanup"
   | "piFailed"
+  | "piEffort"
   | "piLink"
   | "piStopped"
   | "searchEnded"

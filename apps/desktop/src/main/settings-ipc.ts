@@ -54,6 +54,7 @@ export interface SettingsInfoServices {
   readonly data: string;
   readonly runsDir: string;
   readonly codexEnv: Readonly<Record<string, string>>;
+  readonly piLevels: Map<string, readonly string[]>;
   readonly piKeys: Readonly<Record<string, string>>;
   /** Where providers' tools are looked for: the person's own folders, or a test's. */
   readonly searchRoots: SearchRoots;
@@ -277,9 +278,14 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     catalog = new AbortController();
     const setup = piInstallation(PROVIDERS.pi, searchRoots);
     if (!setup) throw new Error("Pi is missing");
-    return Effect.runPromise(inspectPi(setup, services.piKeys, services.runsDir), {
-      signal: AbortSignal.any([closed.signal, catalog.signal]),
+    const signal = AbortSignal.any([closed.signal, catalog.signal]);
+    const models = await Effect.runPromise(inspectPi(setup, services.piKeys, services.runsDir), {
+      signal,
     });
+    signal.throwIfAborted();
+    services.piLevels.clear();
+    for (const model of models) services.piLevels.set(model.id, model.reasoningEfforts);
+    return models;
   });
   handle(window, CHANNELS.getOpenCodeModels, ModelSourceSchema, async (source) => {
     catalog?.abort();

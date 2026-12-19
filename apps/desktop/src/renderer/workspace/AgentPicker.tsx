@@ -22,6 +22,7 @@ import { EffortColumn, type PickPart, SpeedSegments, wrapTab } from "./AgentTrai
 import { CodexMark } from "./ProviderMark.tsx";
 import { useMarkFits } from "./mark-room.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
+import { piEffortRow } from "../settings/providers/pi-models.ts";
 import { useModelBrowser } from "./picker-models.ts";
 
 /**
@@ -45,7 +46,7 @@ interface PickerKeys {
   /** Opens the picker, with the letters typed until its search box takes the keys. */
   readonly openTyping: () => void;
   readonly popup: RefObject<HTMLDivElement | null>;
-  readonly catalog: CodexView;
+  readonly catalog: CodexView | undefined;
 }
 
 /**
@@ -125,24 +126,20 @@ function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
  * The app takes a pick a moment later, and until then the column holds the old model's levels.
  */
 function useLevelsAfterPick(agent: Agent, popup: RefObject<HTMLDivElement | null>) {
-  const { account, model } = agent;
+  const { model } = agent;
+  const account = agent.pi ? "pi" : agent.account;
   const wanted = useRef<{ readonly model: string | null; readonly account: string | null } | null>(
     null,
   );
   useEffect(() => {
-    if (
-      wanted.current?.model !== model ||
-      wanted.current.account !== account ||
-      agent.pi ||
-      agent.openCode
-    )
+    if (wanted.current?.model !== model || wanted.current.account !== account || agent.openCode)
       return;
     wanted.current = null;
     requestAnimationFrame(() => focusLevel(popup.current));
-  }, [model, account, agent.pi, agent.openCode, popup]);
+  }, [model, account, agent.openCode, popup]);
   return {
     picked: (next: string | null, source: string | null) => {
-      const same = next === model && source === account && !agent.pi && !agent.openCode;
+      const same = next === model && source === account && !agent.openCode;
       wanted.current = same ? null : { model: next, account: source };
       if (same) requestAnimationFrame(() => focusLevel(popup.current));
     },
@@ -294,7 +291,7 @@ export function AgentPicker(props: AgentPickerProps) {
     },
     openTyping: () => search.openWith(""),
     popup,
-    catalog,
+    catalog: agent.pi ? browser.piStatus : catalog,
   });
   const { onOpenChange } = keys;
   return (
@@ -333,16 +330,28 @@ export function AgentPicker(props: AgentPickerProps) {
  * in a column beside the models, and its speed in the foot, over the note.
  */
 function AgentChoices(props: ChoicesProps) {
-  const { t } = useTranslation();
   const overview =
     props.agent.pi || props.agent.openCode ? undefined : ready(props.browser.catalog);
+  const pi = props.browser.piModel;
   const speed = overview === undefined ? null : agentTraits(overview, props.agent).speed;
   return (
     <>
       {/* In a short window each column scrolls, and the foot stays in sight. */}
       <div className="flex min-h-0 flex-1">
         <AgentList {...props} />
-        {props.agent.pi || props.agent.openCode ? null : (
+        {pi ? (
+          <EffortColumn
+            row={
+              pi.reasoningEfforts.length || props.agent.effort
+                ? piEffortRow(pi, props.agent.effort)
+                : null
+            }
+            model={pi.name}
+            onPick={({ effort }) =>
+              props.onPick({ pi: true, model: pi.id, effort: effort || null })
+            }
+          />
+        ) : props.agent.pi || props.agent.openCode ? null : (
           <EffortColumn
             row={pickedEffort(overview, props.agent)}
             onPick={props.onPick}
@@ -356,8 +365,28 @@ function AgentChoices(props: ChoicesProps) {
       </div>
       <div className="flex shrink-0 flex-col gap-1 border-t border-line bg-sunken p-1">
         {speed === null ? null : <SpeedSegments row={speed} onPick={props.onPick} />}
-        <p className="px-2 py-1 text-small text-ink-muted">{t("composer.nextTurn")}</p>
+        <PickerNotice {...props} />
       </div>
     </>
+  );
+}
+
+function PickerNotice({ browser, agent, search }: ChoicesProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const list = search.query.trim() ? browser.searchGroups : browser.shown;
+  const models = list.find((group) => group.id === "pi")?.items ?? [];
+  const vendors = [...new Set(models.map((item) => item.value.split("/")[0] ?? item.value))];
+  const providers = new Intl.ListFormat(language, { type: "disjunction" }).format(vendors);
+  const retired =
+    browser.piModel &&
+    agent.effort &&
+    !browser.piModel.reasoningEfforts.some((level) => level === agent.effort);
+  return (
+    <div className="px-2 py-1 text-small text-ink-muted">
+      {retired ? <p role="alert">{t("settings.providers.pi.retired")}</p> : null}
+      {providers ? <p>{t("settings.providers.pi.sharing", { providers })}</p> : null}
+      <p>{t("composer.nextTurn")}</p>
+    </div>
   );
 }

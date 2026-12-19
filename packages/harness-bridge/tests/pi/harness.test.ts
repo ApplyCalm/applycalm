@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Result } from "effect";
-import { piHarness, selectedKey, takePiKeys } from "../../src/pi/harness.ts";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { inspectPi, piHarness, selectedKey, takePiKeys } from "../../src/pi/harness.ts";
+import { plantPi } from "./installation.ts";
 
 const env = {
   OPENAI_API_KEY: "sample",
@@ -61,5 +65,24 @@ await test("Pi refuses search, unsupported models and missing keys before starti
     );
     assert.ok(Result.isFailure(result));
     assert.equal(result.failure.step, reason);
+  }
+});
+
+await test("Pi catalog returns the reasoning choices of configured providers", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "pi-model-options-"));
+  try {
+    const program = plantPi(join(folder, "bin"));
+    const models = await Effect.runPromise(
+      inspectPi({ program, path: join(folder, "bin") }, env, folder),
+    );
+    assert.deepEqual(models, [
+      {
+        id: "openai/sample",
+        name: "openai / Scripted",
+        reasoningEfforts: ["off", "low", "medium", "high", "xhigh"],
+      },
+    ]);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
   }
 });

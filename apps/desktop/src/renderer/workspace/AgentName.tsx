@@ -123,7 +123,9 @@ export function AgentSide({ agent, changed }: SideProps) {
         >
           {index === 0 ? null : <FirstLineDot />}
           {part === "default" ? (
-            <span>{t("settings.providers.modelDefault")}</span>
+            <span>
+              {agent.pi ? t("settings.providers.pi.default") : t("settings.providers.modelDefault")}
+            </span>
           ) : (
             <Part word={wordOf(words[part.part], part.id)} id={part.id} breaks />
           )}

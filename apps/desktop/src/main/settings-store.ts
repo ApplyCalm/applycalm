@@ -81,6 +81,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexServiceTier = trimmedOptional(change.codexServiceTier, current.codexServiceTier);
   const openCode = change.piModel ? undefined : (change.openCode ?? current.openCode);
   const piModel = change.openCode ? undefined : (change.piModel ?? current.piModel);
+  const piEffort = change.piModel ? change.piEffort : current.piEffort;
   const ownSetup = change.ownSetup ?? current.ownSetup;
   const browserLook = change.browserLook ?? current.browserLook;
   const { codexAccounts, codexAccount } = current;
@@ -91,6 +92,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
     ...(piModel === undefined ? {} : { piModel }),
+    ...(piModel && piEffort ? { piEffort } : {}),
     ...(openCode === undefined ? {} : { openCode }),
     ...(ownSetup === undefined ? {} : { ownSetup }),
     ...(codexPath === undefined ? {} : { codexPath }),

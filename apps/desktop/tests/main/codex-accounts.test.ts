@@ -325,3 +325,8 @@ void test("only an explicit Codex choice switches away from OpenCode", async () 
   assert.equal(chooseAccount(selected, id).openCode, undefined);
   assert.deepEqual(withoutAccount(selected, id).openCode, openCode);
 });
+
+void test("switching to Codex clears the Pi level with its model", () => {
+  const pi = { ...BASE, piModel: "openai/sample", piEffort: "off" } as const;
+  assert.deepEqual(chooseAccount(pi, null), BASE);
+});

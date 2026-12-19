@@ -1,47 +1,21 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
-import type { OpenCodeModels } from "../../../shared/settings.ts";
+import { usePiModels, piEffortRow } from "./pi-models.ts";
+import { useEffortChoices, useEffortWords } from "./TraitPickers.tsx";
+import type { PiEffort, PiModels } from "../../../shared/settings.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 export interface PiProps {
   readonly piModel?: string | undefined;
-  readonly onPi?: ((model: string) => void) | undefined;
+  readonly piEffort?: PiEffort | undefined;
+  readonly onPi?: ((model: string, effort?: PiEffort) => void) | undefined;
 }
 
-function usePiModels() {
-  const [models, setModels] = useState<OpenCodeModels | "checking" | "failed">("checking");
-  const [request, refresh] = useState(() => () => window.applycalm.getPiModels());
-  useEffect(() => {
-    let current = true;
-    void request().then(
-      (list) => {
-        if (current) setModels(list);
-        return undefined;
-      },
-      () => {
-        if (current) setModels("failed");
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [request]);
-  return {
-    models,
-    retry: () => {
-      setModels("checking");
-      refresh(() => () => window.applycalm.getPiModels());
-    },
-  };
-}
-
-export function PiRows({ piModel, onPi }: PiProps) {
+export function PiRows(props: PiProps) {
   const { t } = useTranslation();
-  const { models, retry } = usePiModels();
-  const [draft, setDraft] = useState<{ saved: string | undefined; choice: string }>();
-  const choice = draft && draft.saved === piModel ? draft.choice : piModel;
+  const { models, retry } = usePiModels(true);
   const title = t("settings.providers.modelRow");
   if (models === "checking")
     return <SettingsRow title={title} description={t("settings.providers.checking")} />;
@@ -55,7 +29,23 @@ export function PiRows({ piModel, onPi }: PiProps) {
     );
     return <SettingsRow title={title} description={why} control={control} />;
   }
-  const model = models.find((m) => m.id === choice)?.id;
+  return <LoadedPi {...props} models={models} />;
+}
+
+interface PiDraft {
+  readonly saved: string | undefined;
+  readonly choice: string;
+  readonly effort?: PiEffort | undefined;
+}
+
+function LoadedPi({ piModel, piEffort, onPi, models }: PiProps & { models: PiModels }) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<PiDraft>();
+  const pending = draft?.saved === piModel ? draft : undefined;
+  const choice = pending?.choice ?? piModel;
+  const title = t("settings.providers.modelRow");
+  const selected = models.find((m) => m.id === choice);
+  const model = selected?.id;
   const modelId = model ? (
     <bdi dir="ltr" className="wrap-anywhere">
       {model}
@@ -77,10 +67,22 @@ export function PiRows({ piModel, onPi }: PiProps) {
         : { shown: { value: "", label: t("settings.providers.openCode.chooseModel") } })}
     />
   );
-  const use = active ? undefined : <UsePi model={model} onPi={onPi} />;
+  const effort = active ? piEffort : pending?.effort;
+  const use = active ? undefined : <UsePi model={model} piEffort={effort} onPi={onPi} />;
   return (
     <>
       <SettingsRow title={title} control={picker} description={modelId} />
+      {selected && (selected.reasoningEfforts.length || effort) ? (
+        <PiReasoning
+          model={selected}
+          piEffort={effort}
+          onPi={
+            active
+              ? onPi
+              : (value, level) => setDraft({ saved: piModel, choice: value, effort: level })
+          }
+        />
+      ) : null}
       <SettingsRow
         title={t("settings.providers.openCode.searchTitle")}
         description={t("settings.providers.pi.link")}
@@ -95,7 +97,47 @@ export function PiRows({ piModel, onPi }: PiProps) {
   );
 }
 
-function UsePi({ model, onPi }: Pick<PiProps, "onPi"> & { model: string | undefined }) {
+function PiReasoning({ model, piEffort, onPi }: PiProps & { model: PiModels[number] }) {
+  const { t } = useTranslation();
+  const row = piEffortRow(model, piEffort);
+  const choices = useEffortChoices(row);
+  const words = useEffortWords();
+  const retired =
+    piEffort && !model.reasoningEfforts.includes(piEffort)
+      ? { value: piEffort, label: words[piEffort] ?? piEffort }
+      : undefined;
+  const title = t("settings.providers.reasoningRow");
+  return (
+    <SettingsRow
+      title={title}
+      description={
+        retired ? t("settings.providers.pi.retired") : t("settings.providers.reasoningHelp")
+      }
+      control={
+        <ChoicePicker
+          part="pi-effort"
+          label={title}
+          choices={choices}
+          selected={row.selected}
+          {...(retired ? { shown: retired } : {})}
+          onPick={(value) =>
+            onPi?.(
+              model.id,
+              model.reasoningEfforts.find((level) => level === value),
+            )
+          }
+          disabled={!onPi}
+        />
+      }
+    />
+  );
+}
+
+function UsePi({
+  model,
+  piEffort,
+  onPi,
+}: Pick<PiProps, "onPi" | "piEffort"> & { model: string | undefined }) {
   const { t } = useTranslation();
   return (
     <Button
@@ -103,7 +145,7 @@ function UsePi({ model, onPi }: Pick<PiProps, "onPi"> & { model: string | undefi
       kind="main"
       disabled={!model}
       onClick={() => {
-        if (model) onPi?.(model);
+        if (model) onPi?.(model, piEffort);
       }}
     >
       {t("settings.providers.useForApplications")}

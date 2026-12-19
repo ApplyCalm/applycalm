@@ -24,6 +24,7 @@ export const ROW =
 /** A choice of the picker. A name the person typed, as an account's, reads in its own direction. */
 export interface PickChoice extends Choice {
   readonly typed?: boolean;
+  readonly alias?: string | undefined;
 }
 
 interface WordsProps {
@@ -44,7 +45,7 @@ export function Words({ choice, grow = false }: WordsProps) {
           {choice.label}
         </span>
       ) : (
-        <bdi dir={own} title={choice.label} className="truncate">
+        <bdi dir={own} title={choice.alias ?? choice.label} className="truncate">
           {choice.label}
         </bdi>
       )}
