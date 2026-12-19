@@ -50,19 +50,28 @@ function sameFile(opened: BigIntStats, seen: BigIntStats) {
   if (seen.dev !== opened.dev || seen.ino !== opened.ino) throw new InvalidProviderFile();
 }
 
+async function openUnfollowed(path: string) {
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  try {
+    return await open(path, flags);
+  } catch (error) {
+    if (isLoop(error)) return undefined;
+    throw error;
+  }
+}
+
 // A link can carry another account's confirmation. It confirms nothing, so the lockdown asks again
-// and the save replaces the link itself without writing through it.
+// and the save replaces the link itself. The name is checked after the open, as Windows has no
+// O_NOFOLLOW and opens a link's target.
 async function readProvider(file: string) {
   const target = await providerLocation(file);
   await checkFolder(target);
-  const before = await lstat(target.path, { bigint: true });
-  if (before.isSymbolicLink() || (before.isFile() && before.nlink !== 1n)) return undefined;
-  if (!before.isFile()) throw new InvalidProviderFile();
-  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
-  const handle = await open(target.path, flags);
+  const handle = await openUnfollowed(target.path);
+  if (handle === undefined) return undefined;
   try {
     const opened = await handle.stat({ bigint: true });
-    sameFile(opened, before);
+    if (!opened.isFile()) throw new InvalidProviderFile();
+    if (opened.nlink !== 1n || (await lstat(target.path)).isSymbolicLink()) return undefined;
     sameFile(opened, await checkFile(target));
     return parseProvider(await handle.readFile("utf8"));
   } finally {

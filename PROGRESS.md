@@ -328,4 +328,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Keep each Codex account's provider confirmation in its own files.
+- 2026-12-20 Read provider confirmations through the opened file.
