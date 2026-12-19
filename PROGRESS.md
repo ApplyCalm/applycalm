@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 293 on job-shutdown-followups. All 281 macOS Electron tests passed after review. Finish checks and verify the PR on main. The owner delegated merges and backup reviewers on 2026-12-18.
+Next 294 on workspace-action-failures. All 196 Electron tests passed after the Archive fix. Finish review and verify the PR on main. The owner delegated merges and backup reviewers on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -83,7 +83,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 73. The owner moved providers ahead of other Phase 1 polish on 2026-12-17. After 211, start Claude Code if cleared under ARCHITECTURE §3.5, otherwise OpenCode. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in its own pull request (rule 28), from T3 Code's driver. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2).
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
-76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) twice passed 20 s under `bun run check` on 2026-12-06, though it takes 300 ms alone.
+76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) exceeded 20 s under `bun run check` on 2026-12-06 and again on 2026-12-19 (Next 294). It took 300 ms alone.
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
 79. Done.
@@ -291,9 +291,10 @@ The stack holds 235 to 246.
 290. Done on main 3df188bb (PR 306).
 291. Done on main 77cfbf94 (PR 307).
 292. Done on main 5eda673f (PR 304).
-293. Check new jobs, posting sweeps and CV patches after failed shutdown, later choices during Archive and a throwing change callback (Next 290).
+293. Done on main 423311ec (PR 308).
 294. Check failed moves, posting reads and form reviews, and held forms on a failed Hand back (Next 291).
 295. Check missed follow-ups after a failed tool close on fit, fill, pack and email turns. Check failed notifications on Hand back and posting closure (Next 293).
+296. Check queued actions after a failed Archive and job messages hidden by another error notice (Next 294).
 
 ## Questions
 
@@ -307,4 +308,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 293. Keep CV proposals and continue other jobs after a failed tool close. Respect later status choices and clean up failed starts.
+- 2026-12-19 Next 294. Show failed moves and posting checks in the local notice. Verified that a failed Hand back still cancels held forms.

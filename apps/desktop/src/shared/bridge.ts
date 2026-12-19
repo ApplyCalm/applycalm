@@ -297,8 +297,8 @@ export interface ApplyCalmBridge {
   readonly formPicture: (ask: FormPictureAsk) => Promise<string | null>;
   /**
    * The person's Mark as applied or "Move to". A move out of work stops the agent's turn first,
-   * so its end cannot change the status the person chose. Gives whether the move was kept, as a
-   * later move of the same application stands in place of one still waiting.
+   * so its end cannot change the status the person chose. A superseded move or a failure reported
+   * by main gives false. Archive from a row rejects on failure so the menu can name the job.
    */
   readonly moveApplication: (move: Move) => Promise<boolean>;
   /** The record of an application, which the Applications page shows beside its row. */

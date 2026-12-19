@@ -351,7 +351,14 @@ function serveRecord(
   services: JobServices,
   moves: Map<number, number>,
 ): void {
-  handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, moves, move));
+  handle(window, CHANNELS.moveApplication, MoveSchema, (move) =>
+    moved(services, moves, move).catch((error: unknown) => {
+      // The row menu names the job even after the person opens a different one.
+      if (move.fromRow && move.status === "archived") throw error;
+      services.actionFailed(error);
+      return false;
+    }),
+  );
   handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
   handle(window, CHANNELS.getBrowserActivity, Schema.Undefined, services.runs.browserActivity);
   handle(window, CHANNELS.getJobActivity, ApplicationIdSchema, (id) =>
@@ -361,7 +368,7 @@ function serveRecord(
     services.workspace(recordOf(services.files.folder, Number(id))),
   );
   handle(window, CHANNELS.checkPosting, ApplicationIdSchema, (id) =>
-    services.watch.opened(Number(id)),
+    services.watch.opened(Number(id)).catch(services.actionFailed),
   );
   handle(window, CHANNELS.savedCv, ApplicationIdSchema, (id) =>
     savedPrint(services.workspace, services.files.folder, Number(id)),

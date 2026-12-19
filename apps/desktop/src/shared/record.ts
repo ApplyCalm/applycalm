@@ -5,8 +5,12 @@ import { Schema } from "effect";
 import { ListedApplicationSchema, StatusSchema } from "./applications.ts";
 import { ApplicationIdSchema } from "./job.ts";
 
-/** The person's Mark as applied, or their choice in "Move to". */
-export const MoveSchema = Schema.Struct({ application: ApplicationIdSchema, status: StatusSchema });
+/** Mark as applied, a status choice or Archive from a job row. */
+export const MoveSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  status: StatusSchema,
+  fromRow: Schema.optionalKey(Schema.Literal(true)),
+});
 export type Move = typeof MoveSchema.Type;
 
 /** What the record shows beside the application's row. Each part is empty when it has none. */

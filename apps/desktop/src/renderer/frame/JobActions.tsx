@@ -16,7 +16,11 @@ interface Target {
 }
 
 async function archive(id: string, address: PageAddress) {
-  const kept = await window.applycalm.moveApplication({ application: id, status: "archived" });
+  const kept = await window.applycalm.moveApplication({
+    application: id,
+    status: "archived",
+    fromRow: true,
+  });
   if (kept && address.current() === "#workspace/" + id) address.go("#applications/" + id);
 }
 
