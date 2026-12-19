@@ -47,7 +47,7 @@ export async function releaseTurn(
     return;
   }
   // Keep the old button and input listeners until the next fill starts or no answer is due.
-  driven.run = "waiting";
+  driven.run = "continuing";
   sequence.waiting = {
     driven,
     release: () => {
@@ -73,13 +73,17 @@ export function idleFor(runs: Runs, scope: AnyScope, anyWorking: () => boolean) 
 export async function stopByPerson(runs: Runs, application: number) {
   const driven = runs.driven.get(application);
   if (!driven || runs.working.has(application)) {
-    if (driven?.run === "saving") driven.owner.toPerson();
+    if (driven?.run === "saving") {
+      runs.taken.set(application, driven.turnId);
+      cancelWaiting(runs, application, (id) => refresh(runs.options, id));
+    }
     return stopTurn(runs, application, "byPerson");
   }
   driven.stopped = "byPerson";
   driven.owner.toPerson();
   runs.taken.set(application, driven.turnId);
-  if (driven.run === "waiting") stopDriving(runs, application, driven);
+  if (driven.run === "waiting" || driven.run === "continuing")
+    stopDriving(runs, application, driven);
   runs.options.changed(application);
 }
 

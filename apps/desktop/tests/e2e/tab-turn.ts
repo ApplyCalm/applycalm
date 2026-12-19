@@ -327,8 +327,14 @@ async function readingDuringSave(page: WebContents, folder: string) {
   const runs = turnsOnPage(folder, []);
   const reading = Effect.runFork(Effect.never);
   const owner = agentDrives(page, () => undefined);
-  runs.driven.set(1, { turnId: -1, owner, run: "waiting" });
   try {
+    const finished = Effect.runFork(Effect.succeed("completed"));
+    await Effect.runPromise(Fiber.await(finished));
+    runs.working.set(1, finished);
+    runs.driven.set(1, { turnId: -1, owner, run: 1 });
+    assert.deepEqual(browserActivityOf(runs), { application: "1", turnId: -1 });
+    runs.working.delete(1);
+    runs.driven.set(1, { turnId: -1, owner, run: "waiting" });
     assert.equal(heldFor(runs, 2, page.id), 2, "the last reader keeps its own form");
     runs.working.set(2, reading);
     assert.equal(browserActivityOf(runs), "reading");
