@@ -118,6 +118,8 @@ for (const language of ["en", "ar"] as const) {
       const turns = turnsIn(language, FORM, [CHOICE_TURN]);
       const app = await appWith("held-back-error-" + language, language, turns);
       const { page, userData } = app;
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
       const say = messagesOf(language);
       const before = sent();
       const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
@@ -135,6 +137,9 @@ for (const language of ["en", "ar"] as const) {
         await shown(back);
         assert.equal(await card.count(), 0);
         assert.equal(sent(), before);
+        assert.equal(await tabPage(app, FORM).locator("#start").inputValue(), "March");
+        assert.deepEqual(errors, []);
+        assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
         const log = join(userData, "expected.log");
         renameSync(join(userData, "logs", "errors.log"), log);
         assert.match(readFileSync(log, "utf8"), / jobAction\n.*Hand back refused/s);

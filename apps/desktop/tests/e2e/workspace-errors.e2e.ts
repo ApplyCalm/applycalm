@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -47,6 +47,28 @@ async function archiveWorkspace(page: Page, say: Say) {
 }
 
 for (const language of ["en", "ar"] as const) {
+  void test("a missing record has no posting to check in " + language, LIMIT, async () => {
+    const app = await startApp(freshFolder("missing-posting-" + language), {
+      language,
+      appearance: "light",
+    });
+    const { page } = app;
+    const say = messagesOf(language);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await page.evaluate(() => {
+        location.hash = "#applications/999";
+      });
+      await shown(page.getByText(say("applications.none"), { exact: true }));
+      await attachmentShot(page, join(shots, language + "-missing.png"));
+      assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
+      assert.deepEqual(errors, []);
+    } finally {
+      await app.close();
+    }
+  });
+
   void test("two failed Archives keep both messages visible in " + language, LIMIT, async () => {
     const say = messagesOf(language);
     const second = firstTurnCalls(form).map((call) =>
