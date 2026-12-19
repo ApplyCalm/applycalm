@@ -21,33 +21,8 @@ import { AgentName } from "./AgentName.tsx";
 import { EffortColumn, type PickPart, SpeedSegments, wrapTab } from "./AgentTraits.tsx";
 import { CodexMark } from "./ProviderMark.tsx";
 import { useMarkFits } from "./mark-room.ts";
-import { agentTraits, agentWords, listsModels, pickedEffort, ready } from "./agent-pick.ts";
-
-/** The value of the person's own Codex. No account id is empty. */
-const OWN = "";
-
-/** Codex's check in the agent's account, read each time the picker opens until one lists models. */
-function useCatalog(
-  account: string | null,
-  open: boolean,
-  read: (account: string | null) => Promise<CodexView>,
-): CodexView {
-  const [catalogs, setCatalogs] = useState<Readonly<Record<string, CodexView>>>({});
-  const asked = useRef(new Set<string>());
-  useEffect(() => {
-    const key = account ?? OWN;
-    if (!open || asked.current.has(key)) return;
-    asked.current.add(key);
-    const readOne = async () => {
-      const view = await read(account);
-      // A check that lists no models, as when Codex is signed out, is read again next time.
-      if (!listsModels(view)) asked.current.delete(key);
-      setCatalogs((current) => ({ ...current, [key]: view }));
-    };
-    void readOne();
-  }, [account, open, read]);
-  return catalogs[account ?? OWN] ?? "loading";
-}
+import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
+import { useModelBrowser } from "./picker-models.ts";
 
 /**
  * Focuses the picked reasoning level, else the column's first, as T3 Code's focusEffort. False
@@ -128,16 +103,14 @@ function usePickerKeys({ open, setOpen, openTyping, popup, catalog }: PickerKeys
 }
 
 /**
- * The search of the open picker. While it holds words the picker keeps the tallest height it had,
- * so the box does not move as the list narrows under it, as in T3 Code. It still grows, as when
- * the account's models come while the person types.
+ * Keep the search box and provider buttons still as a search or tab narrows the list.
  */
 function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
   const search = useSearch();
   const [height, setHeight] = useState<number | null>(null);
   const setQuery = (next: string) => {
     // offsetHeight rounds to a whole pixel, which would still move the box half of one.
-    setHeight(next === "" ? null : (popup.current?.getBoundingClientRect().height ?? null));
+    setHeight(popup.current?.getBoundingClientRect().height ?? null);
     search.setQuery(next);
   };
   const setOpen = (next: boolean) => {
@@ -151,17 +124,27 @@ function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
  * Gives the focus to the levels of a picked model once the agent has it, as T3 Code's focusEffort.
  * The app takes a pick a moment later, and until then the column holds the old model's levels.
  */
-function useLevelsAfterPick(model: string | null, popup: RefObject<HTMLDivElement | null>) {
-  const wanted = useRef<{ readonly model: string | null } | null>(null);
+function useLevelsAfterPick(agent: Agent, popup: RefObject<HTMLDivElement | null>) {
+  const { account, model } = agent;
+  const wanted = useRef<{ readonly model: string | null; readonly account: string | null } | null>(
+    null,
+  );
   useEffect(() => {
-    if (wanted.current?.model !== model) return;
+    if (
+      wanted.current?.model !== model ||
+      wanted.current.account !== account ||
+      agent.pi ||
+      agent.openCode
+    )
+      return;
     wanted.current = null;
     requestAnimationFrame(() => focusLevel(popup.current));
-  }, [model, popup]);
+  }, [model, account, agent.pi, agent.openCode, popup]);
   return {
-    picked: (next: string | null) => {
-      wanted.current = next === model ? null : { model: next };
-      if (next === model) requestAnimationFrame(() => focusLevel(popup.current));
+    picked: (next: string | null, source: string | null) => {
+      const same = next === model && source === account && !agent.pi && !agent.openCode;
+      wanted.current = same ? null : { model: next, account: source };
+      if (same) requestAnimationFrame(() => focusLevel(popup.current));
     },
     drop: () => {
       wanted.current = null;
@@ -231,7 +214,6 @@ interface PopupProps {
   readonly choices: Omit<ChoicesProps, "searchRef">;
   readonly trigger: RefObject<HTMLButtonElement | null>;
   readonly popupRef: RefObject<HTMLDivElement | null>;
-  /** The height the picker keeps at least while its search holds words. */
   readonly height: number | null;
 }
 
@@ -280,7 +262,7 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
           style={
             height === null ? undefined : { minHeight: `min(${height}px, var(--available-height))` }
           }
-          className="mb-1 flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none"
+          className="@container mb-1 flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none"
         >
           <AgentChoices {...choices} searchRef={searchRef} />
         </Popover.Popup>
@@ -293,34 +275,28 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
  * The agent that runs the application's next turn: the Codex account, model, reasoning and speed,
  * in the message box as T3 Code's model picker is. A pick applies from the next turn.
  */
-export function AgentPicker({
-  agent,
-  accounts,
-  readCatalog,
-  onPick,
-  piModel,
-  directModel,
-}: AgentPickerProps) {
+export function AgentPicker(props: AgentPickerProps) {
+  const { agent, accounts, readCatalog, onPick } = props;
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = usePickerSearch(popup);
-  const catalog = useCatalog(
-    agent.account,
-    search.open && !agent.pi && !agent.openCode,
-    readCatalog,
-  );
-  const levels = useLevelsAfterPick(agent.model, popup);
+  const browser = useModelBrowser(props, readCatalog, search.open);
+  const { catalog } = browser;
+  const levels = useLevelsAfterPick(agent, popup);
   const keys = usePickerKeys({
     open: search.open,
-    setOpen: search.setOpen,
+    setOpen: (next) => {
+      if (!next) {
+        levels.drop();
+        browser.browse(undefined);
+      }
+      search.setOpen(next);
+    },
     openTyping: () => search.openWith(""),
     popup,
     catalog,
   });
-  const onOpenChange = (next: boolean) => {
-    if (!next) levels.drop();
-    keys.onOpenChange(next);
-  };
+  const { onOpenChange } = keys;
   return (
     <Popover.Root
       open={search.open}
@@ -336,11 +312,9 @@ export function AgentPicker({
       />
       <PickerPopup
         choices={{
+          codex: <CodexMark />,
           agent,
-          accounts,
-          piModel,
-          directModel,
-          catalog,
+          browser,
           onPick,
           search,
           onModelPicked: levels.picked,
@@ -360,7 +334,8 @@ export function AgentPicker({
  */
 function AgentChoices(props: ChoicesProps) {
   const { t } = useTranslation();
-  const overview = props.agent.pi || props.agent.openCode ? undefined : ready(props.catalog);
+  const overview =
+    props.agent.pi || props.agent.openCode ? undefined : ready(props.browser.catalog);
   const speed = overview === undefined ? null : agentTraits(overview, props.agent).speed;
   return (
     <>
@@ -368,11 +343,18 @@ function AgentChoices(props: ChoicesProps) {
       <div className="flex min-h-0 flex-1">
         <AgentList {...props} />
         {props.agent.pi || props.agent.openCode ? null : (
-          <EffortColumn row={pickedEffort(overview, props.agent)} onPick={props.onPick} />
+          <EffortColumn
+            row={pickedEffort(overview, props.agent)}
+            onPick={props.onPick}
+            model={
+              overview?.models.find(
+                (model) => model.id === (props.agent.model ?? overview.ownModel),
+              )?.displayName
+            }
+          />
         )}
       </div>
-      {/* The foot's words start on the line the items' words start on. */}
-      <div className="flex shrink-0 flex-col gap-1 border-t border-line p-1">
+      <div className="flex shrink-0 flex-col gap-1 border-t border-line bg-sunken p-1">
         {speed === null ? null : <SpeedSegments row={speed} onPick={props.onPick} />}
         <p className="px-2 py-1 text-small text-ink-muted">{t("composer.nextTurn")}</p>
       </div>

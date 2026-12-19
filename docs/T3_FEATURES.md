@@ -91,7 +91,7 @@ ApplyCalm has less to carry. Each turn starts a new harness thread from the appl
 | Remember last provider and model, and a default model and effort in Settings | Each application keeps its own choice. Settings holds the default for new applications | **P1** |
 | Reasoning menu: effort, Fast and context size, per model | Effort and Fast for Codex, only those the locked run's catalog lists for the model. A default in Settings and a choice per application. Chosen by the owner on 2026-12-06 | **P1** |
 | Fallback model while the default provider is out of usage | Same, once a second account or provider runs | **P3** |
-| Favourite, hide and reorder models | Keeps the picker short | **P3** |
+| Favourite, hide and reorder models | The owner asked for favourites by provider and account on 2026-12-19. Hiding and reordering follow later. | **P1** favourites, **P3** hide and reorder |
 | Long pastes become a text attachment; locked PDF attachments unlock | Paste a long job description; open a locked certificate | **P2** |
 | Structured results: a message asks for data in a schema (`t3_submit_output`) | The `ac_*` tools already take checked data, such as the fit and the CV changes | **P1** |
 | Custom models: the person types a model the list lacks | Not offered: a locked run starts only a model in Codex's bundled catalog, which the lockdown rewrites (a safety rule) | **No** |

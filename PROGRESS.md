@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 183. 182 desktop and 123 storage tests passed. Verify on main after merge. Seven agents compare providers with T3 9f3d7d9e for the new picker, install, sign-in and favourites. Owner delegated merges and backups on 2026-12-18.
+Provider picker. Council fixes passed all 91 desktop cases. Verify on main after merge. Next, integrate the seven agents’ work, starting with Codex sign-out. Owner delegated merges and backups on 2026-12-18.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -190,7 +190,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 180. Done.
 181. Route a fill's first turn to a form framed from another site, and let a confirmed page's about:blank or srcdoc frame take typing (rule 28; `site-origin`).
 182. Mark in a read each page and frame on a site not confirmed, and refuse in `ac_ask_user` a question for a field there, as its words then say (rule 28; `site-origin`).
-183. Keep the tab after Take control, a handoff or a held form. Login and givePersonTab restarted filling after an answer on both builds of PR 312.
+183. Done on main 48342b1b (PR 314).
 184. End a move to a part of the same page, such as `#benefits`, when the tab gets there, not at its time limit.
 185. Catch the last step a read's time limit leaves running, and give no tree from a read whose page's document changed meanwhile (`public-only`).
 186. Have a fill turn whose read gives nothing twice tell the person and end, rather than open the job link and leave the form it filled (rule 28).
@@ -300,6 +300,7 @@ The stack holds 235 to 246.
 299. Done on main 937df795 (PR 312).
 300. Check leftover run folders, helper cleanup and lost errors during Hand back or window teardown. Check answers before a ready handoff, answers during a job switch and the status after takeover without questions.
 301. Check tab input during an agent action and after a question, ready card or held form while the person answers (owner.ts, rule 28).
+302. Refresh cached models after edits in Settings.
 
 ## Questions
 
@@ -313,4 +314,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-19 Next 183. Save answers after Take control or handoff and wait for Hand back. Keep a form held while the asking turn ends.
+- 2026-12-19 Browse providers, star models by account and choose with the keyboard. The plus button opens Providers.
+- 2026-12-19 Verified PR 314 on main 48342b1b. All 123 storage and 47 desktop tests passed.
