@@ -34,8 +34,9 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
   const application = await approvedFill(workspace, folder, [ORCHARD]);
   const agent = askingHarness();
   const lookup = Promise.withResolvers<void>();
-  const resumed = Promise.withResolvers<void>();
-  const failure = new Error("Cannot refresh after saving the answer");
+  const idle = Promise.withResolvers<void>();
+  let originalEnded = false;
+  const failure = new Error("Cannot refresh after the fill ends");
   const failures: unknown[] = [];
   let delay = false;
   const jobs = jobRuns({
@@ -55,47 +56,40 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
       return workspace(effect);
     },
     changed: (id) => {
-      if (jobs.working(id)) return;
-      if (agent.tasks.length === 2) resumed.resolve();
+      if (jobs.activity(id).working) return;
+      if (originalEnded) idle.resolve();
       if (failRefresh && failures.length === 0 && agent.tasks.length === 1) throw failure;
     },
     cleanupFailed: (error) => failures.push(error),
     takeFailed: (error) => assert.fail(String(error)),
   });
-  const take = () => {
+  const take = async (filling: Promise<void>) => {
     delay = true;
     const taking = jobs.takeControl();
-    assert.equal(delay, false);
-    return taking;
+    try {
+      assert.equal(delay, false);
+      assert.ok(jobs.personDrives());
+      agent.finish.resolve();
+      await filling;
+      originalEnded = true;
+    } finally {
+      lookup.resolve();
+      await taking;
+    }
   };
-  return {
-    jobs,
-    application,
-    workspace,
-    ...agent,
-    lookup,
-    resumed,
-    take,
-    failures,
-    failure,
-  };
+  return { jobs, application, workspace, ...agent, idle, take, failures, failure };
 }
 
 export async function takeAfterAnswer(page: WebContents, folder: string, failRefresh: boolean) {
   const turn = await askingTurn(page, folder, failRefresh);
-  const { jobs, application, workspace, finish, lookup } = turn;
+  const { jobs, application, workspace } = turn;
   const filling = jobs.goOn(application, LINK);
   try {
     await Promise.race([turn.asked.promise, filling]);
     await workspace(
       answerQuestion(application, { number: 1, text: "I grow apples.", save: false }),
     );
-    const taking = turn.take();
-    assert.ok(jobs.personDrives());
-    finish.resolve();
-    await filling;
-    lookup.resolve();
-    await taking;
+    await turn.take(filling);
     assert.deepEqual(turn.failures, failRefresh ? [turn.failure] : []);
     assert.equal(
       turn.tasks.length,
@@ -111,13 +105,12 @@ export async function takeAfterAnswer(page: WebContents, folder: string, failRef
       link: LINK,
       current: jobs.stillCurrent(application),
     }));
-    await turn.resumed.promise;
+    if (jobs.activity(application).working) await turn.idle.promise;
     assert.equal(turn.tasks.length, 2);
     assert.match(turn.tasks[1] ?? "", /I grow apples/);
     assert.equal(jobs.browserActivity(), "idle");
   } finally {
-    finish.resolve();
-    lookup.resolve();
+    turn.finish.resolve();
     await jobs.quit();
     await filling;
   }
