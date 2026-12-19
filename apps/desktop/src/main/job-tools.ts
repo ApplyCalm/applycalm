@@ -13,7 +13,7 @@ import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
 import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job.ts";
-import { providerStore } from "./codex-provider.ts";
+import { providerForTurn, providerStore } from "./codex-provider.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import { goOn, type NextTurns } from "./job-next.ts";
@@ -437,10 +437,13 @@ export async function launchTurn(
   const confirmed =
     made.owner?.stopped !== undefined || harnessOf(agent) !== "codex"
       ? undefined
-      : await providerStore(agent.providerFile).read();
+      : await providerForTurn(agent.providerFile);
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  const harness = options.harness(confirmed, setup.useOwnSetup, setupOf(agent));
-  const fiber = Effect.runFork(work(harness));
+  const task =
+    confirmed instanceof Error
+      ? Effect.fail(confirmed)
+      : work(options.harness(confirmed, setup.useOwnSetup, setupOf(agent)));
+  const fiber = Effect.runFork(task);
   runs.ends.keep(fiber, { over: setup.over, tools: made.tools });
   runs.working.set(application, fiber);
   made.fiber = fiber;

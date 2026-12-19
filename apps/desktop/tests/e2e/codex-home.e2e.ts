@@ -99,6 +99,51 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+for (const language of ["en", "ar"] as const) {
+  for (const kind of ["managed", "named"] as const) {
+    void test(
+      `in ${language}, jobs and CV imports explain a linked account folder with a ${kind} home`,
+      LIMIT,
+      async () => {
+        const data = freshFolder(`linked-account-${kind}-${language}`);
+        const accounts = join(data, "codex-accounts");
+        const moved = freshFolder(`moved-account-${kind}-${language}`);
+        mkdirSync(join(moved, "home"), { mode: 0o700 });
+        writeFileSync(
+          join(moved, "provider.json"),
+          JSON.stringify({ name: "Side", address: null }),
+        );
+        mkdirSync(accounts);
+        symlinkSync(moved, join(accounts, ID), "dir");
+        const home = realpathSync(freshFolder(`named-home-${kind}-${language}`));
+        chmodSync(home, 0o700);
+        const account = { id: ID, name: "Work" };
+        const turns = [{ calls: firstTurnCalls(forms.pageUrl("greenhouse")) }];
+        writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
+        const say = messagesOf(language);
+        const app = await startApp(data, {
+          language,
+          appearance: "light",
+          codexAccounts: [kind === "managed" ? account : { ...account, home }],
+          codexAccount: ID,
+        });
+        const { page } = app;
+        try {
+          await send(page, say, forms.pageUrl("employer"));
+          await shown(page.getByText(say("run.ended.homeChanged")), { timeout: STEP_MS });
+          await page.goto("applycalm://app/index.html#cv/import");
+          await dropFile(page, "lina.pdf");
+          await page.getByRole("button", { name: say("import.find") }).click();
+          await shown(page.getByText(say("import.refused.homeChanged")), { timeout: STEP_MS });
+          assert.equal(existsSync(fakeTasksFile(data)), false);
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
+}
+
 for (const installed of [true, false]) {
   const setup = installed ? "installed" : "missing";
   void test(`Settings refuses a redirected account with Codex ${setup}`, LIMIT, async () => {
