@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { waitForCue } from "./installation.ts";
 
 const root = process.argv[2] ?? "";
 const log = (method: string) => appendFileSync(join(root, "calls"), method + "\n");
@@ -13,6 +14,11 @@ if (process.argv[3] === "auth") {
     direct.connections.push({ type: "credential", method: "key" });
   if (existsSync(join(root, "mistral")))
     accounts.push({ id: "mistral", connections: [{ type: "credential", method: "key" }] });
+  const hold = join(root, "hold-auth");
+  if (existsSync(hold)) {
+    appendFileSync(join(root, "snapshot"), "");
+    await waitForCue(root, "released");
+  }
   console.log(JSON.stringify(accounts));
 } else if (process.argv[3] === "acp") {
   const { replay } = await import("./replay.ts");

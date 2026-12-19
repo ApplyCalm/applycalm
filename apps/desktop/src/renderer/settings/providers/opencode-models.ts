@@ -3,6 +3,28 @@ import type { ModelSource, OpenCodeModels } from "../../../shared/settings.ts";
 
 type Catalog = OpenCodeModels | "failed" | "checking";
 
+type ReadResult = OpenCodeModels | "failed" | "stale";
+let pending: Promise<ReadResult> | undefined;
+
+// OpenCode can read the old connections before the person returns from sign-in.
+// Keep the focus listener with the shared read even if the picker closes and reopens.
+async function readDirect(): Promise<ReadResult> {
+  let stale = false;
+  const returned = () => {
+    stale = true;
+  };
+  window.addEventListener("focus", returned);
+  try {
+    const models = await window.applycalm
+      .getOpenCodeModels("direct")
+      .catch(() => "failed" as const);
+    return stale ? "stale" : models;
+  } finally {
+    window.removeEventListener("focus", returned);
+    pending = undefined;
+  }
+}
+
 export function useOpenCodeModels(source: ModelSource | undefined) {
   const [attempt, setAttempt] = useState(0);
   const request = useMemo(() => ({ source, attempt }), [source, attempt]);
@@ -12,14 +34,20 @@ export function useOpenCodeModels(source: ModelSource | undefined) {
   useEffect(() => {
     if (!request.source) return undefined;
     let active = true;
-    const show = (catalog: Catalog) => {
+    const show = (catalog: ReadResult) => {
       if (!active) return;
+      if (catalog === "stale") {
+        retry();
+        return;
+      }
       if (request.source === "direct" && typeof catalog !== "string") keep(catalog);
       setAnswer({ request, catalog });
     };
-    void window.applycalm.getOpenCodeModels(request.source).then(show, () => show("failed"));
-    // OpenCode saves the API key in its own terminal, outside ApplyCalm.
-    if (request.source === "direct") window.addEventListener("focus", retry);
+    if (request.source === "direct") {
+      pending ??= readDirect();
+      void pending.then(show);
+      window.addEventListener("focus", retry);
+    } else void window.applycalm.getOpenCodeModels(request.source).then(show, () => show("failed"));
     return () => {
       active = false;
       window.removeEventListener("focus", retry);

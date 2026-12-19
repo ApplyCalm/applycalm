@@ -1,5 +1,16 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { existsSync, mkdirSync, watch, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+export async function waitForCue(bin: string, name: string) {
+  const changes = watch(bin);
+  const signal = AbortSignal.timeout(12_000);
+  try {
+    while (!existsSync(join(bin, name))) await once(changes, "change", { signal });
+  } finally {
+    changes.close();
+  }
+}
 
 export function plantOpenCode(bin: string) {
   mkdirSync(bin, { recursive: true });
