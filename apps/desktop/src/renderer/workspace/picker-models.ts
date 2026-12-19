@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Agent } from "../../shared/job.ts";
 import { usePiModels } from "../settings/providers/pi-models.ts";
 import { useOpenCodeModels } from "../settings/providers/opencode-models.ts";
-import type { OpenCodeModels, CodexAccount } from "../../shared/settings.ts";
+import { isOpenCodeChoice, type OpenCodeModels, type CodexAccount } from "../../shared/settings.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import type { PickChoice, PickPart } from "./AgentTraits.tsx";
 import { pendingPicks, sourceOf } from "./pending-picks.ts";
@@ -146,14 +146,21 @@ function catalogStatus(enabled: boolean, result: OpenCodeModels | "checking" | "
   return result === "checking" ? ("loading" as const) : ("failed" as const);
 }
 
-function useDirectCatalogs(props: ModelProps, open: boolean) {
+function useDirectCatalogs(props: ModelProps, open: boolean, favorites: readonly FavoriteModel[]) {
   const pi = open && offersPi(props);
   const direct = open && offersDirect(props);
   const { models } = usePiModels(pi, props.piModel, props.settingsOpen);
   const { catalog, direct: last } = useOpenCodeModels(direct ? "direct" : undefined);
   const piStatus = catalogStatus(pi, models);
   const openCodeStatus = catalogStatus(direct, catalog);
+  const savedOpenCode =
+    openCodeStatus && !last
+      ? favorites.flatMap(({ source, model }) =>
+          source === "openCode" && isOpenCodeChoice({ source: "direct", model }) ? [model] : [],
+        )
+      : [];
   return {
+    savedOpenCode,
     piStatus,
     openCodeStatus,
     piSignIn: pi && typeof models !== "string" && !models.length,
@@ -205,6 +212,16 @@ function keepFavorites(
   });
 }
 
+function starredItems(group: ItemGroup, favorites: ReturnType<typeof useFavorites>) {
+  if (group.id !== "openCode") return group.items.filter((item) => favorites.has(favoriteOf(item)));
+  // Keep the keyboard on the same favorite when discovery returns a different order.
+  const items = new Map(group.items.map((item) => [item.value, item]));
+  const order = favorites.entries
+    .filter(({ source }) => source === group.id)
+    .map(({ model }) => model);
+  return [...new Set(order)].flatMap((model) => items.get(model) ?? []);
+}
+
 export function useModelBrowser(
   props: ModelProps,
   read: Parameters<typeof useCatalogs>[0],
@@ -220,12 +237,12 @@ export function useModelBrowser(
       id === current || id === tab || favorites.entries.some((entry) => entry.source === id),
   );
   const catalogs = useCatalogs(read, active, open);
-  const direct = useDirectCatalogs(props, open);
+  const direct = useDirectCatalogs(props, open, favorites.entries);
   const groups = useGroups(props, sources, catalogs, direct);
   const starred = groups.models
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => favorites.has(favoriteOf(item))),
+      items: starredItems(group, favorites),
     }))
     .filter((group) => group.items.length > 0);
   const saved = sources.filter(({ id }) => favorites.entries.some((entry) => entry.source === id));
@@ -307,7 +324,8 @@ function directChoices(source: Source, props: ModelProps, catalogs: DirectCatalo
   const current = source.id === sourceOf(props.agent) ? props.agent.model : null;
   const models = pi ? catalogs.pi : catalogs.openCode;
   const names = new Map((models ?? []).map(({ id, name }) => [id, name]));
-  return [...new Set([configured, current, ...names.keys()])].flatMap((value) => {
+  const saved = pi ? [] : catalogs.savedOpenCode;
+  return [...new Set([configured, current, ...names.keys(), ...saved])].flatMap((value) => {
     if (!value) return [];
     return [
       {

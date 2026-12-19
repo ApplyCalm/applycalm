@@ -16,6 +16,103 @@ after(watchFront());
 const shots = join(import.meta.dirname, "../../dist/e2e/opencode-focus");
 mkdirSync(shots, { recursive: true });
 const openCode = { source: "direct", model: "openai/sample" } as const;
+const first = "mistral/example";
+
+async function openFavorites(page: Page) {
+  await page.evaluate(
+    (models) => {
+      localStorage.setItem(
+        "applycalm.model.favorites",
+        JSON.stringify(models.map((model) => ({ source: "openCode", model }))),
+      );
+    },
+    [first, openCode.model, "opencode/unsupported"],
+  );
+  await send(page, messagesOf("en"), "https://sample.example/jobs/7");
+  await page.locator("[data-part=agent-picker]").click();
+  return page.locator("[data-part=agent-popup]");
+}
+
+for (const listed of [true, false]) {
+  void test(
+    "the highlighted OpenCode favorite " +
+      (listed ? "survives a reorder" : "cannot select its replacement"),
+    LIMIT,
+    async () => {
+      const folder = freshFolder("favorite-order");
+      const bin = join(providerRootOf(folder), "bin");
+      plantOpenCode(bin);
+      for (const cue of ["hold-auth", "connected"]) writeFileSync(join(bin, cue), "");
+      if (listed) writeFileSync(join(bin, "mistral"), "");
+      const app = await startApp(folder, {
+        language: "en",
+        appearance: "light",
+        directInPicker: true,
+      });
+      const { page } = app;
+      try {
+        const menu = await openFavorites(page);
+        const trigger = page.locator("[data-part=agent-picker]");
+        await waitForCue(bin, "snapshot", STEP_MS);
+        const options = menu.getByRole("option");
+        await shown(options.filter({ hasText: first }));
+        assert.equal(await options.filter({ hasText: "opencode/unsupported" }).count(), 0);
+        const search = menu.getByRole("combobox");
+        await search.press("ArrowDown");
+        const highlighted = menu.locator("[role=option][data-highlighted]");
+        assert.equal(await highlighted.textContent(), first);
+        renameSync(join(bin, "hold-auth"), join(bin, "released"));
+        await shown(
+          menu
+            .locator("[role=option]:not([aria-disabled=true])")
+            .filter({ hasText: openCode.model }),
+        );
+        assert.equal(await search.evaluate((input) => input === document.activeElement), true);
+        assert.deepEqual(await highlighted.allTextContents(), listed ? [first] : []);
+        await search.press("Enter");
+        if (listed) await shown(trigger.filter({ hasText: /mistral|openai/ }));
+        const selected = await page.evaluate(
+          async (id) => (await window.applycalm.getJob(id)).agent,
+          shownId(page),
+        );
+        assert.equal(selected.model, listed ? first : null);
+        assert.equal(!!selected.openCode, listed);
+        await search.press("Alt+ArrowDown");
+        assert.equal(
+          await page.evaluate(() =>
+            localStorage.getItem("applycalm.model.favorites")?.includes("openai/sample"),
+          ),
+          true,
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("a recheck keeps disconnected favorites out of the list", LIMIT, async () => {
+  const folder = freshFolder("favorite-recheck");
+  const bin = join(providerRootOf(folder), "bin");
+  plantOpenCode(bin);
+  writeFileSync(join(bin, "connected"), "");
+  const app = await startApp(folder, { language: "en", appearance: "light", directInPicker: true });
+  const { page } = app;
+  try {
+    const menu = await openFavorites(page);
+    await shown(
+      menu.locator("[role=option]:not([aria-disabled=true])").filter({ hasText: openCode.model }),
+    );
+    writeFileSync(join(bin, "hold-auth"), "");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await waitForCue(bin, "snapshot", STEP_MS);
+    const missing = await menu.getByRole("option").filter({ hasText: first }).count();
+    renameSync(join(bin, "hold-auth"), join(bin, "released"));
+    assert.equal(missing, 0);
+  } finally {
+    await app.close();
+  }
+});
 
 async function signIn(page: Page, bin: string) {
   await waitForCue(bin, "snapshot", STEP_MS);
