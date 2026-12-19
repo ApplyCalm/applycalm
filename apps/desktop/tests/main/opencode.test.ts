@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Result } from "effect";
+import {
+  plantOpenCode,
+  waitForCue,
+} from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { importHarness } from "../../src/main/import-harness.ts";
+import { openCodeReads } from "../../src/main/opencode.ts";
 const TURN = {
   cwd: tmpdir(),
   prompt: "",
@@ -36,8 +43,7 @@ void test("missing OpenCode and a saved free choice never reach Codex", async ()
 });
 
 void test("machine-wide OpenCode settings outrank the run folder, so discovery stops before launching", async () => {
-  const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
-  const { join } = await import("node:path");
+  const { mkdirSync } = await import("node:fs");
   const { openCodeInstallation } = await import("../../src/main/opencode.ts");
   const home = mkdtempSync(join(tmpdir(), "oc-managed-"));
   try {
@@ -48,6 +54,98 @@ void test("machine-wide OpenCode settings outrank the run folder, so discovery s
     assert.equal(openCodeInstallation(roots, [settings])?.program, program);
     mkdirSync(settings);
     assert.equal(openCodeInstallation(roots, [settings]), undefined);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+function setupChecks() {
+  const home = mkdtempSync(join(tmpdir(), "oc-list-"));
+  plantOpenCode(home);
+  const directModels: { ids?: ReadonlySet<string> } = {};
+  const stop = new AbortController();
+  const checks = openCodeReads(
+    {
+      searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      runsDir: home,
+      directModels,
+      deletionFailed: () => assert.fail("unexpected session deletion failure"),
+    },
+    stop.signal,
+  );
+  return { home, directModels, checks, stop };
+}
+
+const discovery = { timeout: 30_000 };
+
+void test(
+  "a provider scan retires a completed list even if OpenCode disappeared",
+  discovery,
+  async () => {
+    const { home, directModels, checks } = setupChecks();
+    try {
+      writeFileSync(join(home, "mistral"), "");
+      await checks.read("direct");
+      assert.ok(directModels.ids?.has("mistral/example"));
+      renameSync(join(home, "opencode"), join(home, "removed"));
+      checks.invalidate();
+      assert.equal(directModels.ids?.size, 0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
+void test(
+  "a check left behind by a reload cannot authorize a job selection",
+  discovery,
+  async () => {
+    const { home, directModels, checks } = setupChecks();
+    try {
+      for (const cue of ["hold-auth", "hold-second", "mistral"]) writeFileSync(join(home, cue), "");
+      const old = checks.read("direct");
+      await waitForCue(home, "snapshot", 15_000);
+      checks.invalidate("navigation");
+      renameSync(join(home, "hold-auth"), join(home, "released"));
+      await waitForCue(home, "second-snapshot", 15_000);
+      renameSync(join(home, "mistral"), join(home, "removed"));
+      renameSync(join(home, "hold-second"), join(home, "second-released"));
+      await old;
+      assert.equal(directModels.ids?.size, 0);
+      writeFileSync(join(home, "connected"), "");
+      await checks.read("refreshDirect");
+      assert.deepEqual([...(directModels.ids ?? [])], ["openai/sample"]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
+void test("a scan during a public list check asks the installation again", discovery, async () => {
+  const { home, directModels, checks } = setupChecks();
+  try {
+    const listed = checks.read("free");
+    checks.invalidate();
+    assert.ok((await listed).length > 0);
+    const calls = readFileSync(join(home, "calls"), "utf8");
+    assert.equal(calls.match(/session\/delete/g)?.length, 2);
+    assert.equal(calls.includes("auth"), false);
+    assert.equal(directModels.ids, undefined);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+void test("closing during discovery cannot restore the old list", discovery, async () => {
+  const { home, directModels, checks, stop } = setupChecks();
+  try {
+    writeFileSync(join(home, "hold-auth"), "");
+    const pending = checks.read("direct");
+    await waitForCue(home, "snapshot", 15_000);
+    checks.invalidate();
+    stop.abort();
+    await assert.rejects(pending);
+    assert.equal(directModels.ids, undefined);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

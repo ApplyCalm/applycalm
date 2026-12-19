@@ -62,9 +62,14 @@ interface OpenCodeServices {
 
 export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
   const pending = new Map<ModelSource, Promise<OpenCodeModels>>();
-  let stale = false;
-  const invalidate = () => {
-    if (pending.has("direct")) stale = true;
+  const stale = new Set<ModelSource>();
+  let detached = false;
+  const invalidate = (reason?: "navigation") => {
+    if (services.directModels.ids) services.directModels.ids = new Set();
+    for (const source of pending.keys()) stale.add(source);
+    // After reload the old page no longer hears focus events. Only the new page can
+    // authorize a job choice, even if the previous page's check finishes successfully.
+    if (reason === "navigation" && pending.has("direct")) detached = true;
   };
   const inspect = async (source: ModelSource) => {
     signal.throwIfAborted();
@@ -81,14 +86,16 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
     if (direct) services.directModels.ids = new Set();
     try {
       while (true) {
-        if (direct) stale = false;
+        stale.delete(source);
         const result = await inspect(source).then(
           (models) => ({ models }),
           (error: unknown) => ({ error }),
         );
-        if (direct && stale && !signal.aborted) continue;
+        signal.throwIfAborted();
+        if (stale.has(source)) continue;
         if ("error" in result) throw result.error;
-        if (direct) services.directModels.ids = new Set(result.models.map((model) => model.id));
+        if (direct && !detached)
+          services.directModels.ids = new Set(result.models.map((model) => model.id));
         return result.models;
       }
     } catch (error) {
@@ -99,9 +106,12 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
     }
   };
   const read = (request: OpenCodeRead) => {
-    if (request === "refreshDirect") invalidate();
     const source = request === "refreshDirect" ? "direct" : request;
     const current = pending.get(source);
+    if (source === "direct") {
+      if (current && (detached || request === "refreshDirect")) stale.add(source);
+      detached = false;
+    }
     if (current) return current;
     const next = discover(source);
     pending.set(source, next);

@@ -288,7 +288,7 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
   const models = openCodeReads(services, closed.signal);
   handle(window, CHANNELS.getOpenCodeModels, OpenCodeReadSchema, models.read);
   window.webContents.on("did-start-navigation", (event) => {
-    if (event.isMainFrame && !event.isSameDocument) models.invalidate();
+    if (event.isMainFrame && !event.isSameDocument) models.invalidate("navigation");
   });
   handle(window, CHANNELS.getProviders, Schema.Undefined, () => {
     models.invalidate();
