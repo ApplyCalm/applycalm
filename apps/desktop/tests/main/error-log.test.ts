@@ -57,6 +57,30 @@ void test("a posting opened from the workspace and its turn report a shared stop
   }
 });
 
+void test("Take control keeps refresh and lookup failures without repeating a failed stop", async () => {
+  const ends = turnEnds();
+  const fiber = Effect.runFork(Effect.never);
+  ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
+  const [stop] = await Promise.allSettled([ends.stop(fiber)]);
+  assert.equal(stop.status, "rejected");
+  const failure = turnFailure([
+    new Error("Refresh failed"),
+    new Error("Lookup failed"),
+    stop.reason,
+  ]);
+  for (const first of [true, false]) {
+    const log = errorLog(freshFile());
+    if (first) log.write(stop.reason, "unhandledRejection", AT);
+    log.write(failure, "takeControl", AT);
+    if (!first) log.write(stop.reason, "unhandledRejection", LATER);
+    const text = readFileSync(log.file, "utf8");
+    assert.match(text, /Refresh failed/);
+    assert.match(text, /Lookup failed/);
+    assert.equal(text.match(/Failed to close tools/g)?.length, 1);
+    assert.equal(log.seen()?.count, 3);
+  }
+});
+
 void test("a late Take control report cannot reopen a dismissed shutdown failure", async () => {
   const ends = turnEnds();
   const fiber = Effect.runFork(Effect.never);

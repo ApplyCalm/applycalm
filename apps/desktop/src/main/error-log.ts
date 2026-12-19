@@ -100,7 +100,11 @@ export function errorLog(file: string): ErrorLog {
           return log.write(lookup, kind, at);
       }
       const fromJob = kind === "unhandledRejection" || kind === "jobAction";
-      const shared = fromJob || (kind === "takeControl" && isStopFailure(error));
+      const shared =
+        fromJob ||
+        (kind === "takeControl" &&
+          (isStopFailure(error) ||
+            (error instanceof AggregateError && combinedFailures(error) !== undefined)));
       if (shared && typeof error === "object" && error !== null) {
         const original = reported.get(error);
         if (original !== undefined) {

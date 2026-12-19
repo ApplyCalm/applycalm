@@ -7,9 +7,10 @@ import { setImmediate } from "node:timers/promises";
 import { agentDrives } from "@applycalm/browser-engine/owner";
 import { holdForm } from "@applycalm/browser-engine/held";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, statusOf } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
-import { runsOf } from "@applycalm/core/runs";
+import { runsOf, startRun } from "@applycalm/core/runs";
+import { handOff } from "@applycalm/core/fill";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { Cause, Effect, Exit, Fiber } from "effect";
@@ -17,6 +18,7 @@ import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
 import { settleClosed } from "../../src/main/job-cleanup.ts";
+import { moved } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { takeAtStart } from "./tab-startup.ts";
@@ -104,20 +106,25 @@ function heldOn(page: WebContents, application: number) {
   };
 }
 
-async function closedDuringHandBack(page: WebContents, folder: string) {
+const newJob = () =>
+  addApplication({
+    company: null,
+    roleTitle: null,
+    location: null,
+    sourceUrl: "https://orchard.example/jobs/1",
+    status: "in_progress",
+  });
+
+async function closedDuringHandBack(page: WebContents, folder: string, archive: boolean) {
   const workspace = openWorkspace(folder);
-  const application = await workspace(
-    addApplication({
-      company: null,
-      roleTitle: null,
-      location: null,
-      sourceUrl: "https://orchard.example/jobs/1",
-      status: "in_progress",
-    }),
-  );
+  const application = await workspace(newJob());
   let closing = false;
   const failure = new Error("Cannot notify the page");
   const unexpected = () => assert.fail(`A waiting Hand back for ${application} starts no turn`);
+  const failures: unknown[] = [];
+  const changed = () => {
+    if (closing) throw failure;
+  };
   const jobs = jobRuns({
     workspace,
     folder,
@@ -128,18 +135,36 @@ async function closedDuringHandBack(page: WebContents, folder: string) {
     agentOf: unexpected,
     harness: unexpected,
     takeFailed: unexpected,
-    cleanupFailed: unexpected,
-    changed: () => {
-      if (closing) throw failure;
-    },
+    cleanupFailed: (error) => failures.push(error),
+    changed,
   });
   const ready = Promise.withResolvers<undefined>();
   const waiting = jobs.handBack(application, () => ready.promise);
   const check = heldOn(page, application);
   try {
-    await workspace(keepPostingAnswer(application, "closed"));
+    if (!archive) await workspace(keepPostingAnswer(application, "closed"));
     closing = true;
-    await assert.rejects(async () => jobs.settle(application), failure);
+    if (archive) {
+      const errors: unknown[] = [];
+      const services = {
+        runs: jobs,
+        workspace,
+        changed,
+        actionFailed: (error: unknown) => errors.push(error),
+      };
+      const kept = await moved(services, new Map(), {
+        application: String(application),
+        status: "archived",
+        fromRow: true,
+      });
+      assert.equal(kept, true);
+      assert.equal(await workspace(statusOf(application)), "archived");
+      assert.deepEqual(failures, [failure]);
+      assert.deepEqual(errors, [failure]);
+    } else {
+      await assert.rejects(async () => jobs.settle(application), failure);
+      assert.deepEqual(failures, []);
+    }
     check();
     assert.equal(jobs.browserActivity(), "idle");
   } finally {
@@ -268,6 +293,35 @@ function turnsOnPage(folder: string, changes: number[]) {
   };
 }
 
+async function failedTakeNotice(page: WebContents, folder: string, handed: boolean) {
+  const runs = turnsOnPage(folder, []);
+  const { workspace } = runs.options;
+  const id = await workspace(newJob());
+  const run = await workspace(startRun(id, "codex"));
+  if (handed)
+    await workspace(handOff(run, { reason: "ready_to_submit", message: "Ready to review" }));
+  const turn = Effect.runFork(Effect.never);
+  const over = new AbortController();
+  const driven = { run, turnId: -1, owner: agentDrives(page, () => undefined) };
+  runs.working.set(id, turn);
+  runs.driven.set(id, driven);
+  runs.ends.keep(turn, { over });
+  const failed = new Error("Cannot refresh the fill");
+  runs.options.changed = () => {
+    throw failed;
+  };
+  try {
+    const taking = tookControl(runs, id, driven);
+    assert.equal(driven.owner.isPersons(), true);
+    await assert.rejects(taking, failed);
+    assert.equal(over.signal.aborted, !handed);
+    assert.equal(runs.stoppedBy.get(turn), handed ? undefined : "tookControl");
+  } finally {
+    driven.owner.stop();
+    await runs.ends.stop(turn);
+  }
+}
+
 async function readingDuringSave(page: WebContents, folder: string) {
   const runs = turnsOnPage(folder, []);
   const reading = Effect.runFork(Effect.never);
@@ -301,7 +355,10 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await quitAfterFailedStop(page, join(dirname(result), "quit"));
   await takeAtStart(page, join(dirname(result), "startup"));
   await closedWithHeldForm(page);
-  await closedDuringHandBack(page, join(dirname(result), "closed"));
+  for (const handed of [true, false])
+    await failedTakeNotice(page, join(dirname(result), "take"), handed);
+  await closedDuringHandBack(page, join(dirname(result), "closed"), false);
+  await closedDuringHandBack(page, join(dirname(result), "archive"), true);
   await readingDuringSave(page, dirname(result));
   await failedLookup(page, dirname(result));
   const changes: number[] = [];

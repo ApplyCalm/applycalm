@@ -4,6 +4,23 @@ import { Effect, Fiber } from "effect";
 
 export type TurnFiber = Fiber.Fiber<string, unknown>;
 
+export type Step = () => Promise<unknown> | void;
+
+// A failed step cannot skip the rest. Preserve a single error's identity for the error log.
+export function cleanup(steps: readonly Step[], error: unknown): Promise<never>;
+export function cleanup(steps: readonly Step[]): Promise<void>;
+export async function cleanup(steps: readonly Step[], ...failures: unknown[]): Promise<void> {
+  for (const step of steps) {
+    try {
+      const pending = step();
+      if (pending !== undefined) await pending;
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length) throw turnFailure(failures);
+}
+
 // Quit and the detached turn can report the very same rejection. Other failures may recur.
 const stopFailures = new WeakSet<object>();
 export const isStopFailure = (error: unknown): error is object =>

@@ -1,3 +1,8 @@
+import { AT_WORK } from "@applycalm/core/applications";
+import { moveApplication } from "@applycalm/core/tracking";
+import type { Move } from "../shared/record.ts";
+import { storedStatus } from "./applications-view.ts";
+import type { JobServices } from "./job-ipc.ts";
 import type { StopJobSchema } from "../shared/job.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -32,4 +37,27 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
     }
   }
   return { ordered, stop };
+}
+
+// Moves wait for starting turns. A later choice can finish first and must stand.
+export async function moved(
+  services: Pick<JobServices, "runs" | "workspace" | "changed" | "actionFailed">,
+  moves: Map<number, number>,
+  given: Move,
+): Promise<boolean> {
+  const id = Number(given.application);
+  const to = storedStatus(given.status);
+  const mine = (moves.get(id) ?? 0) + 1;
+  moves.set(id, mine);
+  const move = () => services.workspace(moveApplication(id, to));
+  let kept = true;
+  if (AT_WORK.includes(to)) await move();
+  else kept = await services.runs.leaveWork(id, move, () => moves.get(id) === mine);
+  // The row menu should name a failed save only when the move itself failed.
+  try {
+    services.changed(id);
+  } catch (error) {
+    services.actionFailed(error);
+  }
+  return kept;
 }

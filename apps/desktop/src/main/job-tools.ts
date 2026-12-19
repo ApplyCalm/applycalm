@@ -27,7 +27,7 @@ import {
   setupOf,
   harnessOf,
 } from "./run-agent.ts";
-import { type TurnEnds, turnEnds } from "./turn-ends.ts";
+import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
@@ -171,16 +171,25 @@ async function stopPrevious(runs: Runs, next: number, handBack?: Driven): Promis
   for (const [application, driven] of runs.driven) {
     if (driven === handBack || working.has(application)) continue;
     stopDriving(runs, application, driven);
-    runs.options.changed(application);
+    refresh(runs.options, application);
   }
   // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
   const others = [...working].filter(([application]) => application !== next);
   for (const [id, fiber] of others) {
     runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
     runs.driven.get(id)?.owner.toPerson();
-    runs.options.changed(id);
+    refresh(runs.options, id);
   }
   await Promise.all([...working.values()].map((fiber) => runs.ends.stopForHandover(fiber)));
+}
+
+// A failed refresh of the old job must not block the next turn or a status change.
+export function refresh(options: JobRunOptions, application: number) {
+  try {
+    options.changed(application);
+  } catch (error) {
+    options.cleanupFailed(error);
+  }
 }
 
 /** What a turn that starts has made so far, which a start that fails takes down. */
@@ -219,29 +228,25 @@ export async function tookControl(
   if (runs.driven.get(application) !== driven) return;
   driven.stopped = "tookControl";
   runs.taken.set(application, driven.turnId);
-  runs.options.changed(application);
   // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
   if (driven.run === "waiting") driven.owner.stop();
-  if (fiber === undefined || typeof driven.run !== "number") return;
-  const stop = async () => {
-    if (runs.working.get(application) !== fiber) return;
-    runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "tookControl"));
-    await runs.ends.stop(fiber);
-  };
-  try {
-    if (await runs.options.workspace(handedOver(driven.run))) return;
-  } catch (lookupError) {
-    // Only a confirmed handoff lets the harness finish on its own.
-    await stop().catch((stopError: unknown) => {
-      throw new AggregateError(
-        [lookupError, stopError],
-        "Take control failed to read the handoff and stop the turn",
-      );
-    });
-    throw lookupError;
-  }
-  await stop();
+  const notify = () => runs.options.changed(application);
+  const { run } = driven;
+  if (fiber === undefined || typeof run !== "number") return notify();
+  // Only a confirmed handoff lets the harness finish on its own.
+  let handed = false;
+  await cleanup([
+    notify,
+    async () => {
+      handed = await runs.options.workspace(handedOver(run));
+    },
+    async () => {
+      if (handed || runs.working.get(application) !== fiber) return;
+      runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "tookControl"));
+      await runs.ends.stop(fiber);
+    },
+  ]);
 }
 
 /**
@@ -314,11 +319,11 @@ export function personDrives(runs: Activity): boolean {
   return activity === "person" || activity === "idle";
 }
 
-export function cancelWaiting(runs: Runs, application: number) {
+export function cancelWaiting(runs: Runs, application: number, notify = runs.options.changed) {
   const driven = runs.driven.get(application);
   if (driven?.run !== "waiting") return;
   stopDriving(runs, application, driven);
-  runs.options.changed(application);
+  notify(application);
 }
 
 export function stopStarting(runs: Runs, application: number): boolean {
