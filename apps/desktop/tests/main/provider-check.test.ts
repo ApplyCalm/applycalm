@@ -401,3 +401,30 @@ void test("a version check keeps custom credentials out of other providers and m
   );
   assert.equal((await checkProvider(ENTRY, roots, env, null)).version, "2.1.4");
 });
+
+void test("a version manager finds its tools outside the default folders", async () => {
+  const roots = rootsIn("version-manager");
+  const env = {
+    ...ENV,
+    ASDF_DATA_DIR: "asdf",
+    MISE_DATA_DIR: "mise",
+    VOLTA_HOME: "volta",
+    XDG_DATA_HOME: "xdg",
+    XDG_CONFIG_HOME: "config",
+    XDG_CACHE_HOME: "cache",
+    MISE_CONFIG_DIR: "profiles",
+    LANG: "C",
+    PathExt: ".EXE",
+    ComSpec: "cmd",
+    ProgramData: "data",
+    ProgramFiles: "files",
+    WINDIR: "os",
+    HOMEDRIVE: "C:",
+    HOMEPATH: "home",
+  };
+  plant(
+    join(roots.pathDirs[0] ?? "", "madeup"),
+    'test "$ASDF_DATA_DIR:$MISE_DATA_DIR:$VOLTA_HOME:$XDG_DATA_HOME" = asdf:mise:volta:xdg && test "$XDG_CONFIG_HOME:$XDG_CACHE_HOME:$MISE_CONFIG_DIR:$LANG" = config:cache:profiles:C && test "$PathExt:$ComSpec:$ProgramData:$ProgramFiles:$WINDIR:$HOMEDRIVE:$HOMEPATH" = .EXE:cmd:data:files:os:C::home && echo 2.1.4',
+  );
+  assert.equal((await checkProvider(ENTRY, roots, env, null)).version, "2.1.4");
+});

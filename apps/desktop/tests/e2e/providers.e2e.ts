@@ -121,6 +121,7 @@ void test(
     const root = providerRootOf(folder);
     mkdirSync(join(root, "Applications", "Antigravity.app"), { recursive: true });
     claudeInstaller(root);
+    const bin = join(root, "bin");
     const app = await startApp(folder, { language: "en", appearance: "light" });
     try {
       await app.page.goto("applycalm://app/index.html#settings");
@@ -130,7 +131,6 @@ void test(
       await rowOf(app.page, say, "antigravity").click();
       await shown(detailOf(app.page).getByText(say("settings.providers.state.missingDesktop")));
       await rowOf(app.page, say, "claude").click();
-      const bin = join(root, "bin");
       plantOpenCode(bin);
       writeFileSync(join(bin, "hold-version"), "");
       await detailOf(app.page)
@@ -152,6 +152,7 @@ void test(
       );
       assert.equal(await installed.count(), 0);
     } finally {
+      writeFileSync(join(bin, "version-released"), "");
       await app.close();
     }
   },

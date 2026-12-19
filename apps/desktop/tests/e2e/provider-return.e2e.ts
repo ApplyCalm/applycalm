@@ -28,7 +28,7 @@ import {
 import { attachmentShot } from "./fit-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { detailOf, plant, rowOf } from "./provider-steps.ts";
+import { claudeInstaller, detailOf, plant, rowOf } from "./provider-steps.ts";
 
 after(watchFront());
 const shots = join(import.meta.dirname, "../../dist/e2e/provider-return");
@@ -119,6 +119,7 @@ void test(
       assert.ok(await install.isEnabled());
       assert.equal(existsSync(join(bin, "requested")), false);
     } finally {
+      writeFileSync(join(bin, "version-released"), "");
       await app.close();
     }
   },
@@ -150,6 +151,7 @@ void test("a second return supersedes a slow OpenCode version check", LIMIT, asy
     assert.equal(await picker.count(), 0);
     assert.ok(blocked);
   } finally {
+    writeFileSync(join(bin, "version-released"), "");
     await app.close();
   }
 });
@@ -202,33 +204,45 @@ for (const removed of [true, false])
     },
   );
 
-void test("a replacement OpenCode does not inherit an unsaved source", LIMIT, async () => {
-  const folder = freshFolder("replacement-source");
-  const program = plantOpenCode(join(providerRootOf(folder), "bin"));
-  const app = await startApp(folder, { language: "en", appearance: "light" });
-  const { page } = app;
-  const words = messagesOf("en");
-  try {
-    await page.goto("applycalm://app/index.html#settings/opencode");
-    const source = page.locator("[data-part=opencode-source]");
-    await shown(source);
-    await source.click();
-    await page
-      .getByRole("option")
-      .filter({ hasText: words("settings.providers.openCode.free") })
-      .click();
-    await shown(page.locator("[data-part=opencode-model]"));
-    renameSync(program, program + ".away");
-    await returned(page);
-    await shown(source, { state: "hidden" });
-    renameSync(program + ".away", program);
-    await returned(page);
-    await shown(source);
-    assert.equal(await source.getByText(words("settings.providers.openCode.choose")).count(), 1);
-  } finally {
-    await app.close();
-  }
-});
+for (const gap of [true, false])
+  void test(
+    "a replacement OpenCode does not inherit an unsaved source " +
+      (gap ? "after removal" : "after an upgrade"),
+    LIMIT,
+    async () => {
+      const folder = freshFolder("replacement-source-" + String(gap));
+      const program = plantOpenCode(join(providerRootOf(folder), "bin"));
+      const app = await startApp(folder, { language: "en", appearance: "light" });
+      const { page } = app;
+      const words = messagesOf("en");
+      try {
+        await page.goto("applycalm://app/index.html#settings/opencode");
+        const source = page.locator("[data-part=opencode-source]");
+        await shown(source);
+        await source.click();
+        await page
+          .getByRole("option")
+          .filter({ hasText: words("settings.providers.openCode.free") })
+          .click();
+        await shown(page.locator("[data-part=opencode-model]"));
+        if (gap) {
+          renameSync(program, program + ".away");
+          await returned(page);
+          await shown(source, { state: "hidden" });
+          renameSync(program + ".away", program);
+        } else plant(program, "echo 3.0.1");
+        await returned(page);
+        await shown(rowOf(page, words, "opencode").getByText(gap ? "2.6.1" : "3.0.1"));
+        await shown(source);
+        assert.equal(
+          await source.getByText(words("settings.providers.openCode.choose")).count(),
+          1,
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("a delayed installation check cannot revoke newer OpenCode models", LIMIT, async () => {
   const folder = freshFolder("return-replaced");
@@ -265,6 +279,7 @@ void test("a delayed installation check cannot revoke newer OpenCode models", LI
     });
     assert.equal(kept, true);
   } finally {
+    writeFileSync(join(bin, "version-released"), "");
     await app.close();
   }
 });
@@ -307,3 +322,65 @@ void test("an install starts a new full check even during a pending refresh", LI
     await app.close();
   }
 });
+
+void test("a manual installation retires the earlier cancellation", LIMIT, async () => {
+  const folder = freshFolder("cancel-found");
+  const bin = join(providerRootOf(folder), "bin");
+  const words = messagesOf("en");
+  plant(join(bin, "curl"), "while :; do sleep 0.05; done");
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const { page } = app;
+  try {
+    await page.goto("applycalm://app/index.html#settings/claude");
+    const detail = detailOf(page);
+    await detail.getByRole("button", { name: words("settings.providers.install") }).click();
+    await detail.getByRole("button", { name: words("settings.providers.cancelInstall") }).click();
+    const cancelled = detail.getByText(words("settings.providers.installCancelled"));
+    await shown(cancelled);
+    await shown(rowOf(page, words, "claude").getByText(words("settings.providers.status.missing")));
+    plant(join(bin, "claude"), "echo 2.1.4");
+    await returned(page);
+    await shown(rowOf(page, words, "claude").getByText("2.1.4"));
+    assert.equal(await cancelled.count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+void test(
+  "a later full refresh cannot bring back a contradicted install notice",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("obsolete-notice");
+    const root = providerRootOf(folder);
+    const bin = join(root, "bin");
+    claudeInstaller(root);
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    const { page } = app;
+    const words = messagesOf("en");
+    try {
+      await page.goto("applycalm://app/index.html#settings/claude");
+      const detail = detailOf(page);
+      await detail.getByRole("button", { name: words("settings.providers.install") }).click();
+      const notice = detail.getByText(
+        words("settings.providers.installed", { name: words("settings.providers.names.claude") }),
+      );
+      await shown(notice);
+      const row = rowOf(page, words, "claude");
+      await shown(row.getByText("2.1.4"));
+      renameSync(join(root, "home", ".local", "bin", "claude"), join(bin, "away"));
+      await returned(page);
+      await shown(row.getByText(words("settings.providers.status.missing")));
+      assert.equal(await notice.count(), 0);
+      plantOpenCode(bin);
+      writeFileSync(join(bin, "hold-version"), "");
+      await page.getByRole("button", { name: words("settings.providers.refresh") }).click();
+      await waitForCue(bin, "checking-version", STEP_MS);
+      const reappeared = await notice.count();
+      writeFileSync(join(bin, "version-released"), "");
+      assert.equal(reappeared, 0);
+    } finally {
+      writeFileSync(join(bin, "version-released"), "");
+      await app.close();
+    }
+  },
+);

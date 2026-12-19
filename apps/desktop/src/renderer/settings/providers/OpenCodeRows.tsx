@@ -31,9 +31,11 @@ function UseModel({
     <Button
       size="small"
       kind="main"
-      disabled={checking || !model}
+      disabled={!model}
+      aria-disabled={checking || !model}
+      className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-sunken"
       onClick={() => {
-        if (model) onOpenCode?.({ source: "direct", model });
+        if (!checking && model) onOpenCode?.({ source: "direct", model });
       }}
     >
       {t("settings.providers.useForApplications")}
