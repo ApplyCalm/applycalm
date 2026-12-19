@@ -22,6 +22,7 @@ import { Effect, type Exit, Fiber, Result } from "effect";
 import type { RefusedReason } from "../shared/import.ts";
 import { UnusableHome } from "./codex-sessions.ts";
 import { CodexHomeChanged } from "./codex-accounts.ts";
+import { InvalidProviderFile } from "./codex-provider.ts";
 
 export type FindOutcome =
   | { readonly kind: "found"; readonly proposal: ImportProposal }
@@ -43,6 +44,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [ProviderNotConfirmed, "provider"],
   [ServerNameTaken, "serverName"],
   [CodexHomeChanged, "homeChanged"],
+  [InvalidProviderFile, "stopped"],
   [UnusableHome, "stopped"],
   [CodexGone, "stopped"],
   [CodexRefused, "stopped"],

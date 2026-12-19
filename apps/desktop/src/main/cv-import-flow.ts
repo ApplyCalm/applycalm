@@ -7,9 +7,9 @@ import type { ImportFileText } from "@applycalm/harness-bridge/tools/import-task
 import { Effect, Result } from "effect";
 import type { FindResult, ImportSave, SaveResult } from "../shared/import-review.ts";
 import type { Settings } from "../shared/settings.ts";
-import { providerStore } from "./codex-provider.ts";
+import { providerForTurn } from "./codex-provider.ts";
 import { reviewOf } from "./cv-import-review.ts";
-import { type ConfirmedProvider, findEntries } from "./cv-import-run.ts";
+import { type ConfirmedProvider, findEntries, reasonOf } from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
@@ -103,7 +103,8 @@ async function readEntries(
 ) {
   const revision = options.recipientRevision();
   const confirmed =
-    agent.piModel || agent.openCode ? undefined : await providerStore(agent.providerFile).read();
+    agent.piModel || agent.openCode ? undefined : await providerForTurn(agent.providerFile);
+  if (confirmed instanceof Error) return { kind: "refused", reason: reasonOf(confirmed) } as const;
   const harness = options.harness(confirmed, false, setupOf(agent));
   const outcome = await findEntries(files, harness, options.runs, stop);
   if (outcome.kind === "provider") {

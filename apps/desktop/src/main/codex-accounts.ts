@@ -2,7 +2,7 @@
 // with CODEX_HOME set to its home, where Codex keeps that account's sign-in and settings.
 import { randomUUID } from "node:crypto";
 import { access, chmod, constants, lstat, mkdir, realpath, rm, stat } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { Data } from "effect";
 import {
   type CodexAccount,
@@ -12,6 +12,7 @@ import {
 } from "../shared/settings.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
+import { oneAtATime, type OneAtATime } from "./one-at-a-time.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 
 const accountsFolder = (data: string) => join(data, "codex-accounts");
@@ -20,6 +21,39 @@ const accountsFolder = (data: string) => join(data, "codex-accounts");
 const accountFolder = (data: string, id: string) => join(accountsFolder(data), id);
 
 const madeHome = (data: string, id: string) => join(accountFolder(data, id), "home");
+
+const defaultProvider = (data: string) => join(data, "codex-provider.json");
+const accountProvider = (data: string, id: string) =>
+  join(accountFolder(data, id), "provider.json");
+
+// A job, CV import and Remove can all reach the same confirmation through different stores.
+const pending = new Map<string, OneAtATime>();
+export async function inProviderOrder<T>(file: string, step: () => Promise<T>): Promise<T> {
+  const key = basename(file) === "provider.json" ? basename(dirname(file)) : file;
+  const queue = pending.get(key) ?? oneAtATime();
+  pending.set(key, queue);
+  const result = queue.inTurn(step);
+  const last = queue.idle();
+  try {
+    return await result;
+  } finally {
+    if (queue.idle() === last) pending.delete(key);
+  }
+}
+
+// Resolve only the data folder. The store checks every directory below it for links.
+export async function providerLocation(file: string) {
+  const folder = dirname(file);
+  if (file === defaultProvider(folder)) {
+    const root = await realpath(folder);
+    return { root, path: defaultProvider(root) };
+  }
+  const data = dirname(dirname(folder));
+  const id = basename(folder);
+  if (file !== accountProvider(data, id)) throw new Error("Unknown provider file.");
+  const root = await realpath(data);
+  return { root, path: accountProvider(root, id) };
+}
 
 /** The Codex a run or a check starts, and where the provider the person confirmed for it is kept. */
 export interface CodexAccountUse {
@@ -42,7 +76,7 @@ function accountIn(settings: Settings, id: string): CodexAccount {
 const ownUse = (data: string): CodexAccountUse => ({
   id: null,
   home: undefined,
-  providerFile: join(data, "codex-provider.json"),
+  providerFile: defaultProvider(data),
 });
 
 /** The Codex of the account `id`, or of the person's own home when `id` is null. */
@@ -52,7 +86,7 @@ export function accountUse(data: string, settings: Settings, id: string | null):
   return {
     id,
     home: account.home ?? madeHome(data, id),
-    providerFile: join(accountFolder(data, id), "provider.json"),
+    providerFile: accountProvider(data, id),
   };
 }
 
@@ -250,8 +284,10 @@ export function chooseAccount(settings: Settings, id: string | null): Settings {
 }
 
 /** Deletes an account's folder, with the home ApplyCalm made and the sign-in Codex kept there. */
-export async function deleteAccountFolder(data: string, id: string): Promise<void> {
-  await rm(accountFolder(await accountRoot(data), id), { recursive: true, force: true });
+export function deleteAccountFolder(data: string, id: string): Promise<void> {
+  return inProviderOrder(accountProvider(data, id), async () => {
+    await rm(accountFolder(await accountRoot(data), id), { recursive: true, force: true });
+  });
 }
 
 /** The settings without `id`. Runs that used it go back to the person's own Codex. */

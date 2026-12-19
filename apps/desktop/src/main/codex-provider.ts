@@ -1,10 +1,13 @@
 // The provider the person confirmed for their Codex, kept in the app's data folder. ApplyCalm asks
 // once, and the answer holds until their Codex settings name another (ARCHITECTURE §3.3).
-import { readFile } from "node:fs/promises";
-import { writePrivateFile } from "@applycalm/core/private-file";
+import { type BigIntStats, constants } from "node:fs";
+import { lstat, open, realpath, rename, rm } from "node:fs/promises";
+import { dirname } from "node:path";
+import { PRIVATE_FILE_MODE } from "@applycalm/core/private-file";
 import { Schema } from "effect";
+import { CodexHomeChanged, inProviderOrder, providerLocation } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
-import { isMissing } from "./file-errors.ts";
+import { isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
 
 const ProviderSchema = Schema.Struct({
   name: Schema.NullOr(Schema.String),
@@ -18,17 +21,136 @@ export interface ProviderStore {
   readonly write: (provider: ConfirmedProvider) => Promise<void>;
 }
 
+type Location = Awaited<ReturnType<typeof providerLocation>>;
+
+export class InvalidProviderFile extends Error {}
+
+async function checkFolder({ root, path }: Location) {
+  const folder = dirname(path);
+  if (folder !== root) {
+    for (const parent of [dirname(folder), folder]) {
+      if (!(await lstat(parent)).isDirectory() || (await realpath(parent)) !== parent)
+        throw new CodexHomeChanged({ home: folder });
+    }
+  }
+}
+
+async function regularFile(path: string) {
+  const info = await lstat(path, { bigint: true });
+  if (!info.isFile() || info.nlink !== 1n) throw new InvalidProviderFile();
+  return info;
+}
+
+async function checkFile(target: Location) {
+  await checkFolder(target);
+  return regularFile(target.path);
+}
+
+function sameFile(opened: BigIntStats, seen: BigIntStats) {
+  if (seen.dev !== opened.dev || seen.ino !== opened.ino) throw new InvalidProviderFile();
+}
+
+// A link can carry another account's confirmation. It confirms nothing, so the lockdown asks again
+// and the save replaces the link itself without writing through it.
+async function readProvider(file: string) {
+  const target = await providerLocation(file);
+  await checkFolder(target);
+  const before = await lstat(target.path, { bigint: true });
+  if (before.isSymbolicLink() || (before.isFile() && before.nlink !== 1n)) return undefined;
+  if (!before.isFile()) throw new InvalidProviderFile();
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const handle = await open(target.path, flags);
+  try {
+    const opened = await handle.stat({ bigint: true });
+    sameFile(opened, before);
+    sameFile(opened, await checkFile(target));
+    return parseProvider(await handle.readFile("utf8"));
+  } finally {
+    await handle.close();
+  }
+}
+
+async function checkDestination(target: Location) {
+  try {
+    await checkFolder(target);
+  } catch (error) {
+    if (isMissing(error)) throw new CodexHomeChanged({ home: dirname(target.path) });
+    throw error;
+  }
+  try {
+    const info = await lstat(target.path);
+    if (!info.isFile() && !info.isSymbolicLink()) throw new InvalidProviderFile();
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+  }
+}
+
+async function discard(staged: Location, opened: BigIntStats, failure: unknown) {
+  try {
+    sameFile(opened, await checkFile(staged));
+    await rm(staged.path);
+  } catch (error) {
+    // A file or folder that changed under the save is not ours to delete. Its failure still rises.
+    if (isMissing(error) || error instanceof CodexHomeChanged) return;
+    if (error instanceof InvalidProviderFile) return;
+    throw new AggregateError([failure, error], "Could not discard the provider confirmation.", {
+      cause: error,
+    });
+  }
+}
+
+// Stage beside the confirmation, so the next save or Remove clears a save a crash interrupted.
+async function writeProvider(file: string, provider: ConfirmedProvider) {
+  const target = await providerLocation(file);
+  await checkDestination(target);
+  const staged = { root: target.root, path: `${target.path}.next` };
+  await rm(staged.path, { force: true });
+  const handle = await open(staged.path, "wx", PRIVATE_FILE_MODE);
+  let opened: BigIntStats | undefined;
+  try {
+    try {
+      opened = await handle.stat({ bigint: true });
+      sameFile(opened, await checkFile(staged));
+      await handle.chmod(PRIVATE_FILE_MODE);
+      await handle.writeFile(`${JSON.stringify(provider)}\n`);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await checkDestination(target);
+    sameFile(opened, await checkFile(staged));
+    await rename(staged.path, target.path);
+  } catch (error) {
+    if (opened) await discard(staged, opened, error);
+    throw error;
+  }
+}
+
+// A changed folder can stop the turn before the harness gets to check its home.
+export async function providerForTurn(file: string) {
+  try {
+    return await providerStore(file).read();
+  } catch (error) {
+    if (error instanceof CodexHomeChanged || error instanceof InvalidProviderFile) return error;
+    if (isLoop(error)) return new InvalidProviderFile();
+    if (isNotFolder(error) || isRefused(error))
+      return new CodexHomeChanged({ home: dirname(file) });
+    throw error;
+  }
+}
+
 /** The store in `file`, which holds one provider as JSON. */
 export function providerStore(file: string): ProviderStore {
   return {
-    read: async () => {
-      try {
-        return parseProvider(await readFile(file, "utf8"));
-      } catch (error) {
-        if (isMissing(error)) return undefined;
-        throw error;
-      }
-    },
-    write: (provider) => writePrivateFile(file, `${JSON.stringify(provider)}\n`),
+    read: () =>
+      inProviderOrder(file, async () => {
+        try {
+          return await readProvider(file);
+        } catch (error) {
+          if (isMissing(error)) return undefined;
+          throw error;
+        }
+      }),
+    write: (provider) => inProviderOrder(file, () => writeProvider(file, provider)),
   };
 }

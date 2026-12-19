@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 314. Check Codex provider files.
+Next 314. Open the pull request.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -308,12 +308,13 @@ The stack holds 235 to 246.
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
 308. Check native focus, Quit, Codex on return and shared scan delays.
 309. Check stuck probes, Windows profile search and cancellation, Codex/agy install paths, diagnostics, offline checks and warnings if Codex disappears after saving a key.
-310. Done on main d6a98b8b (PR 328).
-311. Done on main b0a03737 (PR 329).
-312. Done on main 0a542edd (PR 330).
-313. Done on main aee2430d (PR 331).
-314. Check provider files at startup, during use and on removal.
+310. Done.
+311. Done.
+312. Done.
+313. Done.
+314. Check Codex provider files.
 315. Check default, empty and Windows Codex paths, shared login warnings, sign-out waits, Cancel and Remove during verification or Quit and failed checks.
+316. Explain failed provider saves and named-account folder changes. Keep held forms.
 
 ## Questions
 
@@ -327,4 +328,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Stop the scripted Codex reading its first request through readline.
+- 2026-12-20 Keep each Codex account's provider confirmation in its own files.
