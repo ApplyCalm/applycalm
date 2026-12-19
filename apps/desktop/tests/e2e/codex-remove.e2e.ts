@@ -59,6 +59,10 @@ for (const language of ["en", "ar"] as const) {
       await siteCard(page, say, form);
       const job = shownId(page);
       await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+      const status = page.locator("[data-part=provider-detail] [data-part=status]");
+      await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")), {
+        timeout: STEP_MS,
+      });
       const row = page.locator("[data-part=account-remove]");
       const remove = async () => {
         await shown(row);
@@ -153,5 +157,26 @@ for (const action of ["after-save", "before-read"] as const) {
     },
   );
 }
+
+void test("Remove stops the managed account's own background check", LIMIT, async () => {
+  const { app, home } = await setup("en");
+  const hold = join(home, "before-read");
+  try {
+    writeFileSync(hold, "");
+    const checking = app.page.evaluate((key) => window.applycalm.getCodexOverview(key), id);
+    const settled = Promise.allSettled([checking]);
+    try {
+      await waitForCue(home, "reading", STEP_MS);
+      const result = await app.page.evaluate((key) => window.applycalm.removeCodexAccount(key), id);
+      assert.notEqual(result, "busy");
+      assert.equal(existsSync(home), false);
+    } finally {
+      rmSync(hold, { force: true });
+      await settled;
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -30,6 +30,7 @@ import {
 import { folderOf, homePath } from "./codex-sessions.ts";
 import { accountEnv } from "./codex-accounts.ts";
 import {
+  checkAccount,
   checkedSignIn,
   homeChangedOverview,
   probeCodexOverview,
@@ -201,17 +202,15 @@ async function overviewOf(
     return current?.home === folder.home && current.missing === folder.missing;
   };
   const { CODEX_HOME: _home, ...profile } = env;
-  const checked = await services.signIns.sessions.using(folder.home, () =>
-    probeCodexOverview({
-      // Codex reports the profile path without resolving links when it chooses the default itself.
-      expectedHome: folder.missing ? homePath(env) : folder.home,
-      homeStillMatches,
-      ...cfg,
-      env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
-      runsDir: services.runsDir,
-      signal: verification?.signal ?? services.quitting,
-    }),
-  );
+  const checked = await checkAccount(services.signIns.sessions, folder.home, account, {
+    // Codex reports the profile path without resolving links when it chooses the default itself.
+    expectedHome: folder.missing ? homePath(env) : folder.home,
+    homeStillMatches,
+    ...cfg,
+    env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
+    runsDir: services.runsDir,
+    signal: verification?.signal ?? services.quitting,
+  });
   if (!checked || checked.state === "homeChanged" || !(await homeStillMatches()))
     return verification?.home ? unavailable(cfg) : homeChangedOverview(cfg);
   const id = account === null ? services.signIns.sessions.defaultId(folder.home) : undefined;
