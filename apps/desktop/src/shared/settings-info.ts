@@ -41,6 +41,8 @@ export const CodexOverviewSchema = Schema.Struct({
   checkedAt: Schema.String,
   /** Codex said files it needs to start are missing, as T3 Code's "Reinstall needed" reads it. */
   missingFiles: Schema.Boolean,
+  /** ApplyCalm could not use the default Codex folder, so it started no Codex to check. */
+  folderUnusable: Schema.optionalKey(Schema.Literal(true)),
 });
 export type CodexOverview = typeof CodexOverviewSchema.Type;
 export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);

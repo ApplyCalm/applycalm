@@ -44,6 +44,7 @@
         "missing": "Not found",
         "error": "Not answering",
         "homeChanged": "Folder changed",
+        "folderUnusable": "Folder unavailable",
         "checking": "Checking"
       },
       "statusRow": "Status",
@@ -57,6 +58,7 @@
         "codexError": "Found, but it did not answer the connection check.",
         "codexMissingFiles": "Reinstall needed. This installation is missing files it needs to start. Reinstall it to fix it.",
         "codexDefaultChanged": "Use the refresh button at the top of Providers to see which Codex account is signed in.",
+        "codexDefaultUnusable": "ApplyCalm can’t use your Codex folder. Make sure it exists and you can open it, then press Check again.",
         "codexHomeChanged": "ApplyCalm can’t use this Codex folder. Restore the original folder and its permissions, then press Check again.",
         "found": "Installed. ApplyCalm does not read its sign-in yet.",
         "missing": "Not found on this computer.",

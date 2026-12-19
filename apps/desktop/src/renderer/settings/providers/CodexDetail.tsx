@@ -44,6 +44,7 @@ function useCodexWords({ provider, codex, savedPath, place }: CodexDetailProps):
       ? t("settings.providers.state.codexHomeChanged")
       : t("settings.providers.state.codexDefaultChanged");
   if (codex.state === "error") {
+    if (codex.folderUnusable === true) return t("settings.providers.state.codexDefaultUnusable");
     if (codex.accountKind === "apiKey") return t("settings.providers.state.codexKeyModelsFailed");
     if (codex.accountKind === "chatgpt") return t("settings.providers.state.codexChatModelsFailed");
     // As T3 Code's "Reinstall needed", for a Codex whose npm package lost its platform package.

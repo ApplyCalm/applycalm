@@ -155,6 +155,16 @@ export const homeChangedOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
 ) => emptyOverview(input, "homeChanged", input.binaryPath, "");
 
+/** No folder to check: an account's changed, or the default's is a file, a broken link or gone. */
+export const noFolderOverview = (
+  input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
+  account: string | null,
+): CodexOverview => {
+  if (account !== null) return homeChangedOverview(input);
+  const overview = unavailableOverview(input);
+  return overview.state === "error" ? { ...overview, folderUnusable: true } : overview;
+};
+
 type LoginEnv = Readonly<Record<string, string>> & { readonly CODEX_HOME: string };
 
 interface SignInSteps {

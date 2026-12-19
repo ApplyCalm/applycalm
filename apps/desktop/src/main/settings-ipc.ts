@@ -36,6 +36,7 @@ import {
   probeCodexOverview,
   runCodexSignIn,
   runCodexSignOut,
+  noFolderOverview,
   unavailableOverview,
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
@@ -191,10 +192,10 @@ async function overviewOf(
 ) {
   const cfg = codexConfig(services);
   const env = await envOf(services, account);
-  if (env === undefined) return homeChangedOverview(cfg);
-  const folder = await folderOf(env);
+  const folder = env && (await folderOf(env));
+  if (!env || !folder) return noFolderOverview(cfg, account);
   const unavailable = account === null ? unavailableOverview : homeChangedOverview;
-  if (!folder || (verification?.home && folder.home !== verification.home)) return unavailable(cfg);
+  if (verification?.home && folder.home !== verification.home) return unavailable(cfg);
   if (account !== null && env["CODEX_HOME"] !== folder.home) return homeChangedOverview(cfg);
   const homeStillMatches = async () => {
     if (account !== null) return (await envOf(services, account))?.["CODEX_HOME"] === folder.home;
