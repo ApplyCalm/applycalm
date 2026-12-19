@@ -43,7 +43,6 @@ async function setup(language: "en" | "ar") {
   return { app, home, say: messagesOf(language) };
 }
 
-/** Opens the default page, or Work's, from the list of providers. */
 async function open(page: Page, say: Say, account: string | null) {
   await page.locator(`a[href$="settings/codex${account === null ? "" : `/${account}`}"]`).click();
   const name = account === null ? say("settings.providers.names.codex") : "Work";
@@ -88,37 +87,41 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
-// English starts on the default page and Arabic on Work's, so each direction runs once.
+const orders = [
+  ["the default page", null, WORK],
+  ["Work's page", WORK, null],
+] as const;
 for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, signing out and in on one page updates the other that shares its folder`,
-    LIMIT,
-    async () => {
-      const { app, home, say } = await setup(language);
-      const { page } = app;
-      const [first, second] = language === "en" ? [null, WORK] : [WORK, null];
-      try {
-        await page.goto("applycalm://app/index.html#settings/codex");
-        await open(page, say, first);
-        await shown(status(page).getByText(say("settings.providers.state.codexReadyChatGpt")));
-        await ask(page, say);
-        await page
-          .getByRole("alertdialog")
-          .getByRole("button", { name: say("settings.providers.signOut"), exact: true })
-          .click();
-        const signedOut = status(page).getByText(say("settings.providers.state.codexSignedOut"));
-        await shown(signedOut);
-        assert.equal(existsSync(join(home, "test-login")), false);
-        await open(page, say, second);
-        await shown(signedOut);
-        await signInWithKey(page, say);
-        await open(page, say, first);
-        await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
-      } finally {
-        await app.close();
-      }
-    },
-  );
+  for (const [from, first, second] of orders) {
+    void test(
+      `in ${language}, signing out and in on ${from} updates the other`,
+      LIMIT,
+      async () => {
+        const { app, home, say } = await setup(language);
+        const { page } = app;
+        try {
+          await page.goto("applycalm://app/index.html#settings/codex");
+          await open(page, say, first);
+          await shown(status(page).getByText(say("settings.providers.state.codexReadyChatGpt")));
+          await ask(page, say);
+          await page
+            .getByRole("alertdialog")
+            .getByRole("button", { name: say("settings.providers.signOut"), exact: true })
+            .click();
+          const signedOut = status(page).getByText(say("settings.providers.state.codexSignedOut"));
+          await shown(signedOut);
+          assert.equal(existsSync(join(home, "test-login")), false);
+          await open(page, say, second);
+          await shown(signedOut);
+          await signInWithKey(page, say);
+          await open(page, say, first);
+          await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
 }
 
 void test("the app never came to the front while the tests ran", neverInFront);
