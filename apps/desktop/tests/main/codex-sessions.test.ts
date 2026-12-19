@@ -25,8 +25,16 @@ void test("Windows cannot collapse an invalid path into another account before c
     "C:\\Accounts\\missing\\..",
     "C:\\Accounts\\file/../work",
     "\\Accounts\\work",
+    "\\\\?\\C:\\Accounts\\missing\\..",
+    "\\\\?\\C:\\Accounts\\file/../work",
+    "\\\\?\\",
   ])
     assert.throws(() => homePath({ CODEX_HOME: path }, "win32"), UnusableHome);
+});
+
+void test("Windows keeps an extended-length Codex home for the folder checks to resolve", () => {
+  for (const path of ["\\\\?\\C:\\Accounts\\work", "\\\\?\\UNC\\server\\share\\work"])
+    assert.equal(homePath({ CODEX_HOME: path }, "win32"), path);
 });
 
 void test("a file or broken link cannot be used as the Codex home", async (t) => {
