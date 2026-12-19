@@ -323,7 +323,9 @@ void test(
   async () => {
     if (WORK === undefined) throw new Error("The preview has no Work account");
     const say = messagesOf("en");
-    const app = await startApp(freshFolder("codex-accounts-reset"), {
+    const data = freshFolder("codex-accounts-reset");
+    mkdirSync(join(data, "codex-accounts", WORK.id, "home"), { recursive: true, mode: 0o700 });
+    const app = await startApp(data, {
       language: "en",
       appearance: "light",
       codexEffort: "high",

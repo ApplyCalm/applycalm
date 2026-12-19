@@ -57,7 +57,7 @@
         "codexError": "Found, but it did not answer the connection check.",
         "codexMissingFiles": "Reinstall needed. This installation is missing files it needs to start. Reinstall it to fix it.",
         "codexDefaultChanged": "Use the refresh button at the top of Providers to see which Codex account is signed in.",
-        "codexHomeChanged": "This account's Codex folder changed after you added it, so ApplyCalm does not start Codex in it. Remove the account and add it again.",
+        "codexHomeChanged": "ApplyCalm can’t use this Codex folder. Restore the original folder and its permissions, then press Check again.",
         "found": "Installed. ApplyCalm does not read its sign-in yet.",
         "missing": "Not found on this computer.",
         "pathMissing": "Nothing runs at the Codex path you set. Reset it to let ApplyCalm find Codex.",
@@ -737,7 +737,7 @@
     "fastOn": "Fast mode on",
     "checkingModels": "Checking models...",
     "modelsFailed": "Could not read this account's models",
-    "homeChanged": "This account's Codex folder changed. Remove the account in Settings and add it again.",
+    "homeChanged": "Restore this account’s original Codex folder and permissions, then check the account in Settings.",
     "nextTurn": "Applies from the agent's next turn"
   },
   "start": {
@@ -908,7 +908,7 @@
       "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex, then press Find entries again.",
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Find entries again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Find entries again.",
-      "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and press Use for applications, then press Find entries again.",
+      "homeChanged": "Codex couldn’t start. Restore the account’s original Codex folder and permissions, then press Find entries again.",
       "stopped": "Codex stopped before it finished, and nothing was saved. Press Find entries to try again."
     },
     "nothing": "The agent found no entries in these files",
@@ -974,7 +974,7 @@
       "codexVersion": "An older version check stopped this run. Press Try again to continue.",
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Try again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
-      "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and pick it for this application, then press Try again.",
+      "homeChanged": "Codex couldn’t start. Restore the account’s original Codex folder and permissions, then press Try again.",
       "modelNotListed": "The agent works in locked mode here, which needs a model from Codex's own list, and this application's Codex is set to a model that is not on it. Pick a model from Codex's list in the Agent menu by the message box, or in Settings for applications with no pick of their own, then press Try again. When neither lists a model, this Codex offers none that locked mode can run, so the agent cannot work here.",
       "searchEnded": "The search ended without a job link.",
       "piEffort": "Pi couldn’t use this reasoning level. Open the Agent menu by the message box, choose another level or Pi default, then press Try again.",

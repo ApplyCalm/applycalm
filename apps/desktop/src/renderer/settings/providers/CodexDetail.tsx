@@ -259,7 +259,7 @@ function currentNotice({ notice, codex }: CodexDetailProps): ProviderNotice | un
   if (notice !== "keyUnconfirmed") return notice;
   if (codex === "loading" || codex === "failed") return "signInFailed";
   if (codex.accountKind === "apiKey") return notice;
-  if (codex.state === "homeChanged") return "signInHomeChanged";
+  if (codex.state === "homeChanged") return "keyMayBill";
   return codex.accountKind === "chatgpt" ? undefined : "signInFailed";
 }
 

@@ -1,7 +1,7 @@
 // Codex accounts beside the Codex in the person's own home (ARCHITECTURE §3.4). Each one runs Codex
 // with CODEX_HOME set to its home, where Codex keeps that account's sign-in and settings.
 import { randomUUID } from "node:crypto";
-import { access, chmod, constants, mkdir, realpath, rm, stat } from "node:fs/promises";
+import { access, chmod, constants, lstat, mkdir, realpath, rm, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { Data } from "effect";
 import {
@@ -78,8 +78,12 @@ export async function accountEnv(
   id: string | null,
   env: Readonly<Record<string, string>>,
 ): Promise<Readonly<Record<string, string>> | undefined> {
-  const { home } = accountUse(data, settings, id);
-  return (await homeHolds(data, settings, home)) ? envFor(env, home) : undefined;
+  if (id === null) return env;
+  // A Settings check can outlive the account it started with.
+  if (!accountsOf(settings).some((account) => account.id === id)) return undefined;
+  const root = await realpath(data);
+  const { home } = accountUse(root, settings, id);
+  return (await homeHolds(root, settings, home)) ? envFor(env, home) : undefined;
 }
 
 /** Makes `folder` readable by the person alone, as mkdir's mode reaches only a folder it makes. */
@@ -151,16 +155,12 @@ async function namedHome(
   return { real: found.real };
 }
 
-/** A named home is no longer the private folder added, so Codex did not start in it. */
+/** Codex cannot start in a folder that no longer belongs to the selected account. */
 export class CodexHomeChanged extends Data.TaggedError("CodexHomeChanged")<{
   readonly home: string;
 }> {}
 
-/**
- * Whether Codex may start in `home` now. A home an account of `settings` names must still be the
- * folder added: its real path, outside ApplyCalm's data folder, one the person can use, and theirs
- * alone. The homes ApplyCalm made, in its own data folder, and the person's own Codex need no check.
- */
+/** Whether Codex may still start in this home. Only the data folder itself may be a link. */
 export async function homeHolds(
   data: string,
   settings: Settings,
@@ -169,7 +169,11 @@ export async function homeHolds(
   if (home === undefined) return true;
   // Whether ApplyCalm made a home comes from its account, not from where the path points.
   const named = accountsOf(settings).some((account) => account.home === home);
-  if (!named && within(accountsFolder(data), home)) return true;
+  if (!named && within(accountsFolder(data), home)) {
+    const found = await realFolder(home);
+    if ("problem" in found || !personal(found, personNow())) return false;
+    return found.real === join(await realpath(data), relative(data, home));
+  }
   const found = await namedHome(data, home);
   return "real" in found && found.real === home;
 }
@@ -177,6 +181,18 @@ export async function homeHolds(
 export type MadeAccount =
   | { readonly kind: "made"; readonly account: CodexAccount }
   | { readonly kind: HomeProblem };
+
+// Recursive removal follows links above the account folder. Add and Remove must use our own parent.
+async function accountRoot(data: string): Promise<string> {
+  const root = await realpath(data);
+  const parent = accountsFolder(root);
+  try {
+    if (!(await lstat(parent)).isDirectory()) throw new Error("The Codex accounts folder changed.");
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+  }
+  return root;
+}
 
 /**
  * Makes an account's folder in ApplyCalm's data folder. With no home named, ApplyCalm makes it one
@@ -189,8 +205,9 @@ export async function makeAccount(data: string, request: CodexAccountAdd): Promi
   const named = typed === undefined ? undefined : await namedHome(data, typed);
   if (named !== undefined && "problem" in named) return { kind: named.problem };
   const id = `codex-${randomUUID()}`;
-  await makePrivate(accountFolder(data, id));
-  if (named === undefined) await makePrivate(madeHome(data, id));
+  const root = await accountRoot(data);
+  await makePrivate(accountFolder(root, id));
+  if (named === undefined) await makePrivate(madeHome(root, id));
   const account: CodexAccount = {
     id,
     name: request.name.trim(),
@@ -234,7 +251,7 @@ export function chooseAccount(settings: Settings, id: string | null): Settings {
 
 /** Deletes an account's folder, with the home ApplyCalm made and the sign-in Codex kept there. */
 export async function deleteAccountFolder(data: string, id: string): Promise<void> {
-  await rm(accountFolder(data, id), { recursive: true, force: true });
+  await rm(accountFolder(await accountRoot(data), id), { recursive: true, force: true });
 }
 
 /** The settings without `id`. Runs that used it go back to the person's own Codex. */

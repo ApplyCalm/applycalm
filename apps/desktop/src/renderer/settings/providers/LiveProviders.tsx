@@ -175,7 +175,7 @@ let pending: PendingSignIn | undefined;
 // but cannot tell one key from another.
 function interruptedKeyNotice(view: CodexView, outcome: "failed" | "cancelled"): ProviderNotice {
   if (view === "failed" || view === "loading") return "keyUnconfirmed";
-  if (view.state === "homeChanged") return "signInHomeChanged";
+  if (view.state === "homeChanged") return "keyUnconfirmed";
   if (view.accountKind === "chatgpt") return SIGN_IN_NOTICES[outcome];
   if (view.accountKind === "apiKey" || view.state === "error") return "keyUnconfirmed";
   if (view.state !== "ready" && view.state !== "signedOut") return "signInFailed";
@@ -192,6 +192,8 @@ async function signIn(
   const notice = SIGN_IN_NOTICES[result.kind];
   // Cancelling a folder check leaves no key to look for on disk.
   if ("overview" in result) {
+    if (result.kind === "homeChanged" && result.keyMayBill)
+      return { view: result.overview, notice: "keyUnconfirmed" };
     return { view: result.overview, notice };
   }
   if (method === "apiKey") {

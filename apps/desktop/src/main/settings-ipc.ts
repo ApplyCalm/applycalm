@@ -1,5 +1,4 @@
 import { app, type BrowserWindow, clipboard, dialog, shell } from "electron";
-import { realpath } from "node:fs/promises";
 import { type Redacted, Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { backupDatabase } from "@applycalm/core/storage";
@@ -29,7 +28,7 @@ import {
   SiteIdSchema,
 } from "../shared/settings-info.ts";
 import { folderOf, homePath, type CodexSessions } from "./codex-sessions.ts";
-import { accountEnv, accountUse } from "./codex-accounts.ts";
+import { accountEnv } from "./codex-accounts.ts";
 import {
   checkedSignIn,
   homeChangedOverview,
@@ -120,10 +119,7 @@ async function loginEnv(
     ?.home;
   if (!home) return account === null ? ("unavailable" as const) : undefined;
   if (account === null && !matches(home)) return undefined;
-  if (account !== null) {
-    const expected = accountUse(await realpath(services.data), services.settings(), account);
-    if (expected.home !== home) return undefined;
-  }
+  if (account !== null && env["CODEX_HOME"] !== home) return undefined;
   return { ...env, CODEX_HOME: home };
 }
 
@@ -193,19 +189,25 @@ async function overviewOf(
   const env = await envOf(services, account);
   if (env === undefined) return homeChangedOverview(cfg);
   const folder = await folderOf(env);
-  if (!folder && !verification && cfg.binaryPath === null) return unavailableOverview(cfg);
   const unavailable = account === null ? unavailableOverview : homeChangedOverview;
   if (!folder || (verification?.home && folder.home !== verification.home)) return unavailable(cfg);
+  if (account !== null && env["CODEX_HOME"] !== folder.home) return homeChangedOverview(cfg);
+  const homeStillMatches = async () => {
+    if (account !== null) return (await envOf(services, account))?.["CODEX_HOME"] === folder.home;
+    const current = await folderOf(env);
+    return current?.home === folder.home && current.missing === folder.missing;
+  };
   const { CODEX_HOME: _home, ...profile } = env;
   const checked = await probeCodexOverview({
     // Codex reports the profile path without resolving links when it chooses the default itself.
     expectedHome: folder.missing ? homePath(env) : folder.home,
+    homeStillMatches,
     ...cfg,
     env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
     runsDir: services.runsDir,
     ...(verification?.signal ? { signal: verification.signal } : {}),
   });
-  if ((verification || account === null) && (await folderOf(env))?.home !== folder.home)
+  if (checked.state === "homeChanged" || !(await homeStillMatches()))
     return verification?.home ? unavailable(cfg) : homeChangedOverview(cfg);
   const overview =
     account === null
@@ -237,11 +239,8 @@ async function signOutOf(
       const home = folder.home;
       if (account === null && services.sessions.defaultId(home) !== defaultId)
         return { kind: "failed", overview: await overviewOf(services, account, { signal, home }) };
-      if (account !== null) {
-        const expected = accountUse(await realpath(services.data), services.settings(), account);
-        if (expected.home !== home)
-          return { kind: "homeChanged", overview: homeChangedOverview(cfg) };
-      }
+      if (account !== null && env["CODEX_HOME"] !== home)
+        return { kind: "homeChanged", overview: homeChangedOverview(cfg) };
       const result = await services.sessions.signOut(
         home,
         async (): Promise<CodexSignOutResult> => {

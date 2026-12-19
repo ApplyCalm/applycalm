@@ -217,7 +217,9 @@ void test("sign-in succeeds only when the account in that home uses the chosen m
   assert.deepEqual(await check({ ...CHANGED, state: "error" }), { kind: "failed" });
   assert.deepEqual(await check({ ...ready, accountKind: "chatgpt" }), { kind: "failed" });
   assert.deepEqual(await check({ ...ready, accountKind: null }), { kind: "failed" });
-  assert.deepEqual(await check(CHANGED), { kind: "homeChanged", overview: CHANGED });
+  const changed = { kind: "homeChanged", overview: CHANGED };
+  assert.deepEqual(await check(CHANGED, "chatgpt"), changed);
+  assert.deepEqual(await check(CHANGED), { ...changed, keyMayBill: true });
   assert.deepEqual(await check(ready), { kind: "signedIn", overview: ready });
   const chat = { ...ready, accountKind: "chatgpt" };
   assert.deepEqual(await check(chat, "chatgpt"), { kind: "signedIn", overview: chat });

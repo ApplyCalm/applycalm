@@ -142,11 +142,26 @@ void test("Settings starts Codex in an account's home only while that home holds
   assert.equal(await accountEnv(data, settings, id, shell), undefined);
 });
 
-void test("the homes ApplyCalm made and the person's own Codex need no check", async () => {
+void test("the homes ApplyCalm made and the person's own Codex can start a turn", async () => {
   const data = freshData();
   const { settings, id } = await added(data, BASE, "Work");
   assert.equal(await homeHolds(data, settings, accountUse(data, settings, id).home), true);
   assert.equal(await homeHolds(data, settings, undefined), true);
+});
+
+void test("a linked data folder works but a redirected account inside it cannot start Codex", async () => {
+  const original = freshData();
+  const data = original + "-link";
+  symlinkSync(original, data, "dir");
+  const { settings, id } = await added(data, BASE, "Work");
+  const home = join(data, "codex-accounts", id, "home");
+  assert.equal(await homeHolds(data, settings, home), true);
+  assert.deepEqual(await accountEnv(data, settings, id, {}), { CODEX_HOME: realpathSync(home) });
+  const other = freshData();
+  renameSync(home, join(other, "home"));
+  symlinkSync(join(other, "home"), home, "dir");
+  assert.equal(await homeHolds(data, settings, home), false);
+  assert.equal(await accountEnv(data, settings, id, {}), undefined);
 });
 
 void test("a named home kept at a path in ApplyCalm's accounts folder is checked as named", async () => {
@@ -265,6 +280,21 @@ void test("removing an account ApplyCalm made deletes its home and its provider,
   await deleteAccountFolder(data, id);
   assert.deepEqual(left, { ...BASE, codexAccounts: [] });
   assert.equal(existsSync(join(data, "codex-accounts", id)), false);
+});
+
+void test("Add and Remove leave a redirected accounts folder alone", async () => {
+  const data = freshData();
+  const { settings, id } = await added(data, BASE, "Work");
+  const keeper = settingsKeeper(join(data, "settings.json"), settings);
+  const accounts = join(data, "codex-accounts");
+  const other = freshData();
+  renameSync(accounts, join(data, "saved"));
+  mkdirSync(join(other, id));
+  symlinkSync(other, accounts, "dir");
+  await assert.rejects(removeAccount(data, keeper, codexSignIns(), id));
+  assert.deepEqual(keeper.current().codexAccounts, [{ id, name: "Work" }]);
+  await assert.rejects(makeAccount(data, { name: "Side" }));
+  assert.deepEqual(readdirSync(other), [id]);
 });
 
 void test("removing an account with a named home leaves that home as it was", async () => {
