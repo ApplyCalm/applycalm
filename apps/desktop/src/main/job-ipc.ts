@@ -10,7 +10,7 @@ import { keptFormPictures } from "@applycalm/core/form-pictures";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit, NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
-import { answerQuestion } from "@applycalm/core/questions";
+import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
 import { AskChanged, NoSiteAsked, runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
@@ -261,9 +261,8 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
 }
 
 /**
- * Keeps the person's answer on a question card, and writes answers.json in the application's
- * folder. Once none waits, the fill turn goes on, unless a turn is at work, as when the asking turn
- * is still ending: that one goes on when it ends well.
+ * Save the answer even when the person took the tab. If the asking turn is still working,
+ * it decides whether the last answer can start another fill.
  */
 async function answeredQuestion(
   services: JobServices,
@@ -282,7 +281,12 @@ async function answeredQuestion(
   } finally {
     services.changed(id);
   }
-  if (current() && !services.runs.working(id)) await againUnlessAtWork(services, id, current);
+  if (!current()) return;
+  if (services.runs.working(id)) return services.runs.answeredAtWork(id, current);
+  // A handoff or takeover still counts when the person reopens the app to answer.
+  const { application, runs } = await services.workspace(storedJob(id));
+  if (!needsHandBack(runs.at(-1)?.events ?? []))
+    void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
 }
 
 /**

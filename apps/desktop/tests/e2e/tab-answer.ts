@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { BrowserWindow, type WebContents } from "electron";
 import { dropForms, holdForm } from "@applycalm/browser-engine/held";
 import { startFromWords } from "@applycalm/core/messages";
-import { listApplications } from "@applycalm/core/applications";
+import { listApplications, statusOf } from "@applycalm/core/applications";
 import { moveApplication } from "@applycalm/core/tracking";
-import { answerQuestion } from "@applycalm/core/questions";
+import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
 import { dueByAnswers } from "@applycalm/core/fit";
 import { endedEarly, runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -209,6 +209,8 @@ async function inputDuringSave(page: WebContents, folder: string, input: string)
     if (input === "stale") assert.match(turn.tasks[1] ?? "", /I grow apples/);
     assert.equal(jobs.browserActivity(), "idle");
     if (input === "lateStop") assert.deepEqual(turn.refreshed, [application, application]);
+    if (input === "stop" || input === "lateStop")
+      assert.ok(needsHandBack((await workspace(runsOf(application))).at(-1)?.events ?? []));
     assert.deepEqual(turn.failures, []);
     assert.equal(await workspace(dueByAnswers(application)), "fill");
     return turn.tasks.length;
@@ -290,7 +292,7 @@ async function failedFill(page: WebContents, folder: string) {
   }
 }
 
-async function holdDuringCleanup(page: WebContents, turn: Awaited<ReturnType<typeof askingTurn>>) {
+async function holdDuringFill(page: WebContents, turn: Awaited<ReturnType<typeof askingTurn>>) {
   const shown = Promise.withResolvers<void>();
   const ended = Promise.withResolvers<void>();
   const { jobs, application, workspace } = turn;
@@ -335,8 +337,9 @@ async function whileEnding(page: WebContents, folder: string, input: string) {
     const current = jobs.stillCurrent(application);
     const answer = () =>
       workspace(answerQuestion(application, { number: 1, text: "I grow apples.", save: false }));
-    if (input !== "answer") await answer();
-    const saving = ["archive", "close", "quitSaving"].includes(input);
+    const early = input === "active" ? await holdDuringFill(page, turn) : undefined;
+    if (input !== "answer" && input !== "late") await answer();
+    const saving = ["active", "archive", "close", "quitSaving"].includes(input);
     const held = turn.pause(saving ? "now" : input === "answer" ? "cleanup" : "answers");
     turn.finish.resolve();
     await Promise.race([held, filling]);
@@ -354,15 +357,21 @@ async function whileEnding(page: WebContents, folder: string, input: string) {
       turn.release.resolve();
       await quitting;
     }
-    if (input === "bar") await jobs.takeControl();
-    const check = input === "held" ? await holdDuringCleanup(page, turn) : undefined;
+    if (input === "bar" || input === "late") await jobs.takeControl();
+    if (input === "late") await jobs.quit();
+    const check = input === "held" ? await holdDuringFill(page, turn) : early;
     if (input === "answer") await answer();
     const person = jobs.personDrives();
+    if (input === "late") {
+      const run = (await workspace(runsOf(application))).at(-1);
+      assert.ok(run?.events.some((e) => e.kind === "question" && e.needsHandBack));
+    }
     turn.release.resolve();
     await filling;
     // A delayed answer request can arrive after the automatic fill has already finished.
     if (input === "answer" || check) await jobs.goOnUnlessAtWork(application, LINK, current);
     await check?.();
+    if (check) assert.equal(await workspace(statusOf(application)), "needs_you", input);
     if (input === "quitSaving") assert.ok(turn.pending(), "Quit must skip the next answer read");
     assert.equal(jobs.anyWorking(), false);
     return { person, launches: turn.tasks.length, buttons: turn.buttons.size };
@@ -379,7 +388,8 @@ export async function stopWhileEnding(page: WebContents, folder: string) {
   await takeAfterAnswer(page, join(folder, "answer"), false);
   await failedFill(page, join(folder, "failed"));
   assert.equal(await stopSearch(page, join(folder, "search")), 1);
-  const extra = ["archive", "close", "held", "quit", "quitSaving", "answer", "bar"];
+  const holds = ["held", "active"];
+  const extra = ["archive", "close", ...holds, "quit", "quitSaving", "answer", "bar", "late"];
   for (const input of ["stop", "button", "key", "mouse", "lateStop", "switch", "stale", ...extra]) {
     // Each job manager keeps its page reader until its window closes.
     const window = new BrowserWindow({ show: false, webPreferences: { partition: input } });

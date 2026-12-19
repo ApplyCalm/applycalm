@@ -3,7 +3,7 @@
 // while the owner was away (PROGRESS, Questions 14).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { handOff, keepFilled } from "../src/fill.ts";
+import { handBack, handOff, keepFilled } from "../src/fill.ts";
 import { dueTurn } from "../src/fit.ts";
 import {
   AlreadyAnswered,
@@ -12,6 +12,7 @@ import {
   askQuestion,
   givenAnswers,
   lastRunAsked,
+  pauseQuestions,
   NoSuchQuestion,
   QuestionAnswered,
   savedAnswers,
@@ -164,6 +165,24 @@ void test("a question asked with a handoff ready to submit waits on the person, 
     await reply(folder, application, 1, "Maps couriers read.");
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("a late takeover survives reopening and leaves the saved answer for Hand back", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder, { question: WHY }, { question: START });
+    await reply(folder, application, 1, "Maps couriers read.");
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    await inStore(folder, pauseQuestions(application, fill));
+    await reply(folder, application, 2, "From 1 March.");
+    assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
+    assert.equal(await inStore(folder, lastRunAsked(application)), false);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    await inStore(folder, handBack(application));
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    assert.deepEqual(await inStore(folder, givenAnswers(application)), [
+      { question: WHY, answer: "Maps couriers read." },
+      { question: START, answer: "From 1 March." },
+    ]);
   }));
 
 void test("a question asked after a handoff in the same turn waits, and its answer makes the fill turn due", () =>

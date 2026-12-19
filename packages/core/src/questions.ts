@@ -48,6 +48,39 @@ export class QuestionAnswered extends Data.TaggedError("QuestionAnswered")<{
 type Asked = Extract<RunEvent, { kind: "question" }>;
 type Answer = Extract<RunEvent, { kind: "answer" }>;
 
+// A ready form with questions outstanding still needs the answers typed into it (Question 15).
+export const needsHandBack = (events: readonly RunEvent[]) =>
+  events.some(
+    (event) =>
+      (event.kind === "question" && event.needsHandBack) ||
+      (event.kind === "handoff" && event.reason !== "ready_to_submit") ||
+      (event.kind === "ended" && (event.reason === "tookControl" || event.reason === "byPerson")),
+  );
+
+/** A refused button or a late takeover can leave a clean run end and no handoff in the feed. */
+export const pauseQuestions = (
+  application: number,
+  id: number,
+  reason: "person" | "held" = "person",
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const pause = Effect.gen(function* () {
+      const run = (yield* runsOf(application)).at(-1);
+      if (run?.id !== id || !run.events.some((event) => event.kind === "question")) return;
+      // An answer may have arrived before the turn saved its stop reason.
+      yield* changeStatus(application, "needs_you", ["in_progress"]);
+      if (reason === "held" || needsHandBack(run.events)) return;
+      const kept = JSON.stringify(
+        run.events.map((event) =>
+          event.kind === "question" ? { ...event, needsHandBack: true } : event,
+        ),
+      );
+      yield* sql`UPDATE agent_runs SET events_json = ${kept} WHERE id = ${id}`;
+    });
+    yield* sql.withTransaction(pause);
+  });
+
 /** A question of an application, the run that asked it, and the person's answer once given. */
 interface Question {
   readonly run: number;
@@ -81,14 +114,12 @@ export const givenAnswers = (application: number) =>
     ),
   );
 
-/**
- * Whether the latest run of `application` asked the person a question. A fill turn that did, whose
- * questions were answered while it was still ending, goes on (job-next.ts).
- */
+/** Only a question whose answer can resume the latest fill counts here (job-next.ts). */
 export const lastRunAsked = (application: number) =>
-  Effect.map(runsOf(application), (runs) =>
-    (runs.at(-1)?.events ?? []).some((event) => event.kind === "question"),
-  );
+  Effect.map(runsOf(application), (runs) => {
+    const events = runs.at(-1)?.events ?? [];
+    return events.some((event) => event.kind === "question") && !needsHandBack(events);
+  });
 
 /** The application of run `id`, which is at work. */
 const applicationOf = (id: number) =>
@@ -232,7 +263,7 @@ const answerText = (asked: Asked, given: GivenAnswer) => {
 
 /**
  * Keeps the person's answer to question `number` of `application`, and saves it for later
- * applications when they asked and the question allows it. Once no question waits, the fill goes on.
+ * applications when they asked and the question allows it. A paused job still needs Hand back.
  */
 export const answerQuestion = (application: number, given: GivenAnswer) =>
   Effect.gen(function* () {
@@ -246,8 +277,10 @@ export const answerQuestion = (application: number, given: GivenAnswer) =>
       const saved = save && found.asked.saveable;
       if (saved) yield* saveAnswer(found.asked.question, text, happened);
       yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);
-      if (questions.every((question) => question === found || question.answer !== undefined))
-        yield* changeStatus(application, "in_progress");
+      if (questions.every((question) => question === found || question.answer !== undefined)) {
+        const latest = (yield* runsOf(application)).at(-1);
+        if (!needsHandBack(latest?.events ?? [])) yield* changeStatus(application, "in_progress");
+      }
     });
     yield* sql.withTransaction(answering);
   });

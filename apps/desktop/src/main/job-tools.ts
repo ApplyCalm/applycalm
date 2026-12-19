@@ -29,6 +29,7 @@ import {
 } from "./run-agent.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
+import { type FillControl, fillOwner, formHeld } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
@@ -39,6 +40,7 @@ export interface Driven {
   readonly turnId: number;
   readonly owner: TabOwner;
   stopped?: "byPerson" | "tookControl";
+  pause?: () => Promise<void>;
 }
 
 /** What every turn of the runs shares. */
@@ -56,11 +58,11 @@ export interface Runs {
   readonly ends: TurnEnds;
   /** A fill watches for input before its run owns the page and its forms. */
   readonly driven: Map<number, Driven>;
-  /** The last turn taken by the person on each job. A held form alone cancels no requests. */
-  readonly taken: Map<number, number>;
+  /** Each transfer invalidates requests queued before it, even after the person hands back. */
+  readonly control: Map<number, FillControl>;
   readonly readerFor: (application: number) => Promise<PageReader>;
   /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
-  readonly quitting: { now: boolean; readonly turns: Set<Promise<boolean>> };
+  readonly quitting: { now: boolean; readonly turns: Set<Promise<unknown>> };
 }
 
 export function sharedRuns(options: JobRunOptions, readerFor: Runs["readerFor"]): Runs {
@@ -72,7 +74,7 @@ export function sharedRuns(options: JobRunOptions, readerFor: Runs["readerFor"])
     stoppedBy: new WeakMap(),
     ends: turnEnds(),
     driven: new Map(),
-    taken: new Map(),
+    control: new Map(),
     readerFor,
     quitting: { now: false, turns: new Set() },
   };
@@ -222,7 +224,7 @@ export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type)
  */
 export async function tookControl(
   runs: Stops &
-    Pick<Runs, "taken"> & { readonly options: Pick<JobRunOptions, "workspace" | "changed"> },
+    Pick<Runs, "control"> & { readonly options: Pick<JobRunOptions, "workspace" | "changed"> },
   application: number,
   driven: Driven,
 ): Promise<void> {
@@ -230,12 +232,13 @@ export async function tookControl(
   driven.owner.toPerson();
   if (runs.driven.get(application) !== driven) return;
   driven.stopped = "tookControl";
-  runs.taken.set(application, driven.turnId);
+  runs.control.set(application, { owner: "person" });
   // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
   if (driven.run === "waiting") driven.owner.stop();
   const notify = () => runs.options.changed(application);
   const { run } = driven;
+  if (run === "continuing") return cleanup([() => driven.pause?.(), notify]);
   if (fiber === undefined || typeof run !== "number") return notify();
   // Only a confirmed handoff lets the harness finish on its own.
   let handed = false;
@@ -308,11 +311,11 @@ export function heldFor(
 
 /** Gives the person the tab `application`'s turn drives (or all when omitted), and tells the page. */
 export function givePersonTab(runs: Runs, application?: number): void {
+  if (application !== undefined && !runs.driven.has(application)) formHeld(runs, application);
   for (const [id, driven] of runs.driven) {
     if (application !== undefined && application !== id) continue;
     if (typeof driven.run !== "number" && driven.run !== "continuing") continue;
-    // A delayed answer must not start a new fill and drop the form we just held.
-    if (driven.run === "continuing") runs.taken.set(id, driven.turnId);
+    formHeld(runs, id);
     driven.owner.toPerson();
     runs.options.changed(id);
   }
@@ -400,7 +403,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     const driven = made.owner ?? watchFill(runs, application);
     driven.run = run;
     made.owner = driven;
-    return driven.owner;
+    return fillOwner(runs, application, driven, run);
   };
   const reach = oneReach({ browser: openPages, drive, helpers: startHelpers, page: options.tab });
   if (scope.tools === undefined) {

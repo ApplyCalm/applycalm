@@ -84,6 +84,7 @@ async function fill(
   let start = run;
   try {
     while (await start({ ...(await fillingTurn(next, application, link)), sequence })) {
+      if (sequence.afterHold && !sequence.afterHold()) return;
       if (!(await next.workspace(lastRunAsked(application)))) return;
       // A message alone leaves the tab the person's until their Hand back (council on #210).
       if ((await next.workspace(dueByAnswers(application))) !== "fill") return;

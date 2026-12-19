@@ -234,6 +234,8 @@ export const RunEvent = Schema.Union([
     draft: Schema.String,
     saveable: Schema.Boolean,
     yesNo: Schema.optionalKey(Schema.Literal(true)),
+    /** The tab changed hands without a handoff or an early end in the feed. */
+    needsHandBack: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   /** The person's answer to question `number`, and whether they saved it for later applications. */

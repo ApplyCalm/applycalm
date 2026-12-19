@@ -3,7 +3,7 @@
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import type { RunEvent } from "./run-events.ts";
-import { append, runsOf, type StoredRun } from "./runs.ts";
+import { append, changeStatus, runsOf, type StoredRun } from "./runs.ts";
 
 /** A form held: its id, and the site it goes to. */
 export interface HeldNote {
@@ -63,7 +63,11 @@ const noteOn = (application: number, made: (at: string) => RunEvent, noting: Not
       if (run === undefined)
         return yield* Effect.die(new Error("No run to note the held form on."));
       if (replaced !== undefined) yield* dropNote(runs, replaced);
-      return yield* append(run.id, [made(yield* now)]);
+      const event = made(yield* now);
+      // A page can post after the last answer but before the next fill starts.
+      if (event.kind === "held" && run.events.some((entry) => entry.kind === "question"))
+        yield* changeStatus(application, "needs_you", ["in_progress"]);
+      return yield* append(run.id, [event]);
     });
     yield* sql.withTransaction(writing);
   });

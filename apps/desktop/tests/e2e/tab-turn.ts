@@ -20,6 +20,7 @@ import { described } from "../../src/main/error-log.ts";
 import { settleClosed } from "../../src/main/job-cleanup.ts";
 import { moved } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
+import type { FillControl } from "../../src/main/fill-control.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { takeAtStart } from "./tab-startup.ts";
 import { stopWhileEnding } from "./tab-answer.ts";
@@ -254,7 +255,7 @@ async function failedLookup(page: WebContents, folder: string) {
       stoppedBy: new WeakMap<Turn, StoppedBy>(),
       ends: turnEnds(),
       driven: new Map([[1, driven]]),
-      taken: new Map<number, number>(),
+      control: new Map<number, FillControl>(),
     };
     const tools = situation === "close failed" ? await failingServer() : undefined;
     runs.ends.keep(turn, { over, tools });
@@ -290,7 +291,7 @@ function turnsOnPage(folder: string, changes: number[]) {
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
     driven: new Map<number, Driven>(),
-    taken: new Map<number, number>(),
+    control: new Map<number, FillControl>(),
   };
 }
 
