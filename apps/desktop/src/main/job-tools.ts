@@ -135,11 +135,16 @@ export async function startAfterHandover<T>(
   const { application, recipient } = scope;
   const { workspace, agentOf, changed } = runs.options;
   let watching = "handBack" in scope ? scope.handBack : undefined;
-  const handover = () => {
+  const handover = async () => {
     const stopping = stopPrevious(runs, application, watching);
     // An answer or retry can start a fill while another application is still stopping.
     if ("fillSite" in scope && !runs.working.has(application)) {
-      watching ??= watchFill(runs, application);
+      try {
+        watching ??= watchFill(runs, application);
+      } catch (error) {
+        await stopping.catch(runs.options.cleanupFailed);
+        throw error;
+      }
       watching.run = "starting";
     }
     return stopping;
@@ -265,7 +270,12 @@ function watchFill(runs: Runs, application: number): Driven {
   nextFill -= 1;
   const driven: Driven = { turnId: nextFill, owner, run: "waiting" };
   runs.driven.set(application, driven);
-  runs.options.changed(application);
+  try {
+    runs.options.changed(application);
+  } catch (error) {
+    stopDriving(runs, application, driven);
+    throw error;
+  }
   return driven;
 }
 

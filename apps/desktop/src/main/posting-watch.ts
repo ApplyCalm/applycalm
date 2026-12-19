@@ -4,11 +4,13 @@
 import {
   keepPostingAnswer,
   type Posting,
+  type PostingChange,
   postingDue,
   postingsDue,
   postingToCheck,
 } from "@applycalm/core/postings";
 import { Effect } from "effect";
+import { cleanup } from "./job-cleanup.ts";
 import { answerOf, requestable } from "./posting-request.ts";
 import { turnFailure } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
@@ -38,18 +40,23 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
   const ask = async ({ application, address }: Posting) => {
     // A posting whose address is off the web is never asked about, so it stays unchecked.
     const request = requestable(address);
-    if (request === undefined) return false;
-    const change = await workspace(keepPostingAnswer(application, await answerOf(request)));
-    if (change === "kept") return false;
-    options.changed(application);
-    return change === "settled";
+    if (request === undefined) return undefined;
+    return workspace(keepPostingAnswer(application, await answerOf(request)));
+  };
+  const notify = async (application: number, change: PostingChange | undefined) => {
+    if (change === undefined || change === "kept") return;
+    // Once the closure is saved, no later check will stop this job.
+    await cleanup([
+      () => options.changed(application),
+      () => (change === "settled" ? options.settle(application) : undefined),
+    ]);
   };
   const askOnce = async (application: number, posting: () => Promise<Posting | undefined>) => {
-    if (asking.has(application)) return false;
+    if (asking.has(application)) return undefined;
     asking.add(application);
     try {
       const found = await posting();
-      return found !== undefined && (await ask(found));
+      return found === undefined ? undefined : await ask(found);
     } finally {
       asking.delete(application);
     }
@@ -60,16 +67,15 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
       const posting = postingToCheck(application).pipe(
         Effect.catchTag("ApplicationNotFound", () => Effect.succeed(undefined)),
       );
-      if (await askOnce(application, () => workspace(posting))) await options.settle(application);
+      await notify(application, await askOnce(application, () => workspace(posting)));
     },
     sweep: async () => {
       const failures: unknown[] = [];
       // A failed stop belongs to one job. If we cannot record answers, stop contacting sites.
       try {
         for (const { application } of await workspace(postingsDue)) {
-          const closed = await askOnce(application, () => workspace(postingDue(application)));
-          if (closed)
-            await options.settle(application).catch((error: unknown) => failures.push(error));
+          const change = await askOnce(application, () => workspace(postingDue(application)));
+          await notify(application, change).catch((error: unknown) => failures.push(error));
         }
       } catch (error) {
         failures.push(error);

@@ -29,6 +29,7 @@ import {
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { failingServer } from "../failing-server.ts";
 
 async function pressIn(page: WebContents) {
   const noted = once(page, "before-input-event");
@@ -239,6 +240,54 @@ function startupOptions(
   };
 }
 
+async function failedFillClose(page: WebContents, folder: string, workspace: Workspace) {
+  const application = await workspace(addApplication(startupJob));
+  const options = startupOptions(page, folder, workspace);
+  const failures: unknown[] = [];
+  const runs = sharedRuns(
+    {
+      ...options,
+      harness: () => fakeHarness([]),
+      changed: (id) => assert.equal(id, application),
+      cleanupFailed: (error) => failures.push(error),
+    },
+    readerManager(options.tab).readerFor,
+  );
+  const { next } = nextTurnsOf(runs, oneAtATime());
+  const completed = await next.runTurn({
+    ...startupFill(application),
+    tools: async ({ drive }) => {
+      drive();
+      return failingServer();
+    },
+  });
+  assert.equal(completed, true);
+  assert.equal(browserActivityOf(runs), "idle");
+  assert.equal(failures.length, 1);
+  assert.match(String(failures[0]), /Failed to close tools/);
+  assert.equal(await next.runIfIdle(startupFill(application)), true);
+}
+
+async function failedHandBackNotice(page: WebContents, folder: string, workspace: Workspace) {
+  const application = await workspace(addApplication(startupJob));
+  const failed = new Error("Cannot notify the page");
+  const jobs = jobRuns({
+    ...startupOptions(page, folder, workspace),
+    harness: () => fakeHarness([]),
+    changed: () => {
+      throw failed;
+    },
+  });
+  const before = page.listenerCount("before-input-event");
+  await assert.rejects(
+    jobs.handBack(application, async () => undefined),
+    failed,
+  );
+  assert.equal(jobs.browserActivity(), "idle");
+  assert.equal(jobs.anyWorking(), false);
+  assert.equal(page.listenerCount("before-input-event"), before);
+}
+
 async function pendingTurns(page: WebContents, folder: string, workspace: Workspace) {
   const application = await workspace(addApplication(startupJob));
   const other = await workspace(addApplication(startupJob));
@@ -313,6 +362,8 @@ export async function takeAtStart(page: WebContents, folder: string) {
   assert.equal(jobs.browserActivity(), "idle");
   assert.deepEqual(changes, []);
   await page.loadURL("about:blank");
+  await failedFillClose(page, folder, workspace);
+  await failedHandBackNotice(page, folder, workspace);
   await pendingTurns(page, folder, workspace);
   await cancelledBeforeSave(jobs, application);
   await beforeSave(page, jobs, application);

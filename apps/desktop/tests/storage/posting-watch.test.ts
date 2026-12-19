@@ -97,6 +97,30 @@ function watched(clock: { now: number }) {
 
 const timesAsked = (path: string) => asked.filter((seen) => seen === path).length;
 
+for (const mode of ["opened", "sweep"] as const) {
+  void test(`a failed notification cannot leave a closed posting active during ${mode}`, async () => {
+    const { workspace, job } = watched({ now: NOW });
+    const path = "/notify/" + mode;
+    const id = await job(path);
+    answers.set(path, 410);
+    const failed = new Error("Cannot notify the page");
+    const settled: number[] = [];
+    const watch = postingWatch({
+      workspace,
+      changed: () => {
+        throw failed;
+      },
+      settle: async (application) => {
+        settled.push(application);
+      },
+    });
+    await assert.rejects(mode === "opened" ? watch.opened(id) : watch.sweep(), failed);
+    assert.deepEqual(settled, [id]);
+    await watch.opened(id);
+    assert.equal(timesAsked(path), 1);
+  });
+}
+
 void test("the daily check stops asking sites when it cannot record the answers", async () => {
   const { workspace, watch, job } = watched({ now: NOW });
   await job("/unwritable/first");
