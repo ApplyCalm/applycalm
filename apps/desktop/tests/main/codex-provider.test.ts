@@ -217,6 +217,7 @@ void test("a folder replaced during a save stops it as changed and deletes nothi
   await assert.rejects(store.write(swapping), CodexHomeChanged);
   const kept: unknown = JSON.parse(readFileSync(join(moved, "provider.json"), "utf8"));
   assert.deepEqual(kept, confirmed);
+  assert.deepEqual(readdirSync(moved).toSorted(), ["provider.json", "provider.json.next"]);
 });
 
 void test("a data folder link still permits replacing a confirmation until Remove deletes its account", async (t) => {
