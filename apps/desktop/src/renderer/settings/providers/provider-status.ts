@@ -16,5 +16,6 @@ export function providerStatus(provider: ProviderOverview, phase: CheckPhase): P
 /** Codex's status comes from its own check, which also finds its tool, never from the list's. */
 export function codexStatus(codex: CodexView): ProviderStatus {
   if (codex === "loading") return "checking";
-  return codex === "failed" ? "error" : codex.state;
+  if (codex === "failed") return "error";
+  return codex.folderUnusable === true ? "folderUnusable" : codex.state;
 }
