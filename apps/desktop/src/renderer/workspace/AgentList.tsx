@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, Star } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon, IconButton, SearchBox } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
@@ -114,18 +114,34 @@ interface AgentListProps {
 
 /** What a pick of an item does: the agent takes it, and the picker stays open. */
 function usePick(props: AgentListProps) {
-  return (item: Item | undefined) => {
-    if (!item || item.unavailable) return;
+  const latest = useRef<{ view: string; query: string } | undefined>(undefined);
+  const view = props.browser.view;
+  const { query } = props.search;
+  useEffect(
+    () => () => {
+      if (latest.current?.view === view && latest.current.query === query)
+        latest.current = undefined;
+    },
+    [view, query],
+  );
+  const choose = async (item: Item) => {
     const { browser } = props;
+    const attempt = { view, query };
+    latest.current = attempt;
+    const accepted = await browser.change(item, props.onPick);
+    if (!accepted || latest.current !== attempt) return;
+    if (query) props.search.setQuery("");
     if (
-      props.search.query &&
+      query &&
       browser.view !== "all" &&
       (browser.view !== "favorites" || !browser.favorites.has(favoriteOf(item)))
     )
       browser.browse(item.source.id);
-    void browser.change(item, props.onPick);
     if (item.kind === "model" || item.kind === "pi")
       props.onModelPicked(item.value || null, accountOf(item.source.id));
+  };
+  return (item: Item | undefined) => {
+    if (item && !item.unavailable) void choose(item);
   };
 }
 
@@ -161,12 +177,7 @@ function Groups(list: ListProps) {
   );
 }
 
-function useJumps(
-  list: ListProps,
-  props: AgentListProps,
-  select: (id: string) => void,
-  pick: ReturnType<typeof usePick>,
-) {
+function useJumps(list: ListProps, select: (id: string) => void, pick: ReturnType<typeof usePick>) {
   useEffect(() => {
     const press = (event: globalThis.KeyboardEvent) => {
       if (
@@ -188,15 +199,12 @@ function useJumps(
         event.preventDefault();
         event.stopPropagation();
         const item = list.jumps[Number(event.code.slice(-1)) - 1];
-        if (item) {
-          props.search.setQuery("");
-          pick(item);
-        }
+        pick(item);
       }
     };
     addEventListener("keydown", press, true);
     return () => removeEventListener("keydown", press, true);
-  }, [list, props, select, pick]);
+  }, [list, select, pick]);
 }
 
 function useVisible(props: AgentListProps) {
@@ -330,7 +338,7 @@ export function AgentList(props: AgentListProps) {
     props.search.setQuery("");
     props.searchRef.current?.focus();
   };
-  useJumps(list, props, select, pick);
+  useJumps(list, select, pick);
 
   return (
     <>
@@ -341,7 +349,11 @@ export function AgentList(props: AgentListProps) {
         multiple
         items={groups}
         value={chosen}
-        onValueChange={(next: Item[]) => pick(pickedOf(chosen, next))}
+        onValueChange={(next: Item[], details) => {
+          // Keep the search available for another try until the provider accepts the choice.
+          if (props.search.query) details.cancel();
+          pick(pickedOf(chosen, next));
+        }}
         inputValue={props.search.query}
         onInputValueChange={props.search.setQuery}
         autoHighlight

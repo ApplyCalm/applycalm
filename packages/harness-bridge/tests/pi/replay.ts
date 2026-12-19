@@ -45,10 +45,15 @@ for await (const line of createInterface({ input: process.stdin })) {
         provider: "openai",
         id: "sample",
         name: existsSync(process.argv[1] + ".invalid") ? "Invalid\nname" : model.name,
-        reasoning: true,
+        reasoning: !existsSync(process.argv[1] + ".retired"),
         thinkingLevelMap: { minimal: null, xhigh: "xhigh" },
       },
-      { ...model, provider: "mistral", id: "plain", name: "Plain" },
+      {
+        ...model,
+        provider: "mistral",
+        id: "plain",
+        name: existsSync(process.argv[1] + ".retired") ? "Bad\nname" : "Plain",
+      },
       { ...model, provider: "other" },
     ];
     answer({ ...response, data: { models } });

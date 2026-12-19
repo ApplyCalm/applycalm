@@ -1,5 +1,3 @@
-// IPC handlers for Settings live sections: providers, Codex setup, confirmed sites, export and
-// diagnostics.
 import { app, type BrowserWindow, clipboard, dialog, shell } from "electron";
 import { realpath } from "node:fs/promises";
 import { Effect, type Redacted, Schema } from "effect";
@@ -283,9 +281,8 @@ function serveOpenCodeModels(
     try {
       const setup = openCodeInstallation(services.searchRoots);
       if (!setup) throw new Error("OpenCode is missing");
-      const read = Effect.runPromise(inspectOpenCode(setup, services.runsDir, source), {
-        signal,
-      }).then((models) => parseOpenCodeModels(models));
+      const inspect = inspectOpenCode(setup, services.runsDir, source);
+      const read = Effect.runPromise(inspect, { signal }).then(parseOpenCodeModels);
       pending.set(source, read);
       const models = await read;
       if (source === "direct") services.directModels.ids = new Set(models.map((model) => model.id));
@@ -299,7 +296,6 @@ function serveOpenCodeModels(
   });
 }
 
-/** Serves every provider's check, its vendor's install script and its guide. */
 function serveProviders(window: BrowserWindow, services: SettingsInfoServices): void {
   const checking = oneAtATime();
   const { searchRoots, codexEnv } = services;
@@ -313,17 +309,20 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     catalog = new AbortController();
     const setup = piInstallation(PROVIDERS.pi, searchRoots);
     if (!setup) throw new Error("Pi is missing");
+    services.piLevels.clear();
     const signal = AbortSignal.any([closed.signal, catalog.signal]);
     const read = inspectPi(setup, services.piKeys, services.runsDir);
     const models = parsePiModels(await Effect.runPromise(read, { signal }));
     signal.throwIfAborted();
-    services.piLevels.clear();
     for (const model of models) services.piLevels.set(model.id, model.reasoningEfforts);
     return models;
   });
   serveOpenCodeModels(window, services, closed.signal);
-  handle(window, CHANNELS.getProviders, Schema.Undefined, () =>
-    checking.inTurn(async () => {
+  handle(window, CHANNELS.getProviders, Schema.Undefined, () => {
+    // Settings can replace Pi. A scan retires the job's old list even if Pi is now missing.
+    catalog?.abort();
+    services.piLevels.clear();
+    return checking.inTurn(async () => {
       const configured = codexConfig(services).configuredPath;
       const providers = await Promise.all(
         PROVIDER_IDS.map((id) =>
@@ -331,8 +330,8 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
         ),
       );
       return { providers, checkedAt: new Date().toISOString() };
-    }),
-  );
+    });
+  });
   handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) =>
     installs.install(PROVIDERS[id]),
   );

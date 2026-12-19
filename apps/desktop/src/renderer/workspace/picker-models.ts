@@ -97,7 +97,7 @@ function usePending(agent: Agent) {
   useEffect(() => pending.shown(agent), [agent, pending]);
   return async (item: Item, pick: PickPart) => {
     const change = changeFor(agent, item, pending.latest());
-    if (change) await pending.save(change, pick);
+    return change ? pending.save(change, pick) : true;
   };
 }
 

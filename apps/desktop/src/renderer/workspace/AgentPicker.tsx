@@ -16,6 +16,7 @@ import {
   pressedChord,
   withShortcut,
 } from "../shortcuts.ts";
+import { usePickResult } from "./pending-picks.ts";
 import { AgentList } from "./AgentList.tsx";
 import { AgentName } from "./AgentName.tsx";
 import { EffortColumn, type PickPart, SpeedSegments, wrapTab } from "./AgentTraits.tsx";
@@ -128,24 +129,19 @@ function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
 function useLevelsAfterPick(agent: Agent, popup: RefObject<HTMLDivElement | null>) {
   const { model } = agent;
   const account = agent.pi ? "pi" : agent.account;
-  const wanted = useRef<{ readonly model: string | null; readonly account: string | null } | null>(
-    null,
-  );
+  const [wanted, setWanted] = useState<{ model: string | null; account: string | null }>();
   useEffect(() => {
-    if (wanted.current?.model !== model || wanted.current.account !== account || agent.openCode)
-      return;
-    wanted.current = null;
-    requestAnimationFrame(() => focusLevel(popup.current));
-  }, [model, account, agent.openCode, popup]);
+    if (wanted?.model !== model || wanted.account !== account || agent.openCode) return undefined;
+    const frame = requestAnimationFrame(() => {
+      focusLevel(popup.current);
+      setWanted(undefined);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [wanted, model, account, agent.openCode, popup]);
   return {
-    picked: (next: string | null, source: string | null) => {
-      const same = next === model && source === account && !agent.openCode;
-      wanted.current = same ? null : { model: next, account: source };
-      if (same) requestAnimationFrame(() => focusLevel(popup.current));
-    },
-    drop: () => {
-      wanted.current = null;
-    },
+    picked: (next: string | null, source: string | null) =>
+      setWanted({ model: next, account: source }),
+    drop: () => setWanted(undefined),
   };
 }
 
@@ -325,7 +321,10 @@ export function AgentPicker(props: AgentPickerProps) {
  * The picker's parts, laid out as T3 Code's model picker: the reasoning levels of the picked model
  * in a column beside the models, and its speed in the foot, over the note.
  */
-function AgentChoices(props: ChoicesProps) {
+function AgentChoices(input: ChoicesProps) {
+  const { t } = useTranslation();
+  const { onPick, failed } = usePickResult(input.onPick);
+  const props = { ...input, onPick };
   const overview =
     props.agent.pi || props.agent.openCode ? undefined : ready(props.browser.catalog);
   const pi = props.browser.piModel;
@@ -361,6 +360,11 @@ function AgentChoices(props: ChoicesProps) {
       </div>
       <div className="flex shrink-0 flex-col gap-1 border-t border-line bg-sunken p-1">
         {speed === null ? null : <SpeedSegments row={speed} onPick={props.onPick} />}
+        {failed ? (
+          <p role="alert" className="px-2 text-small text-danger">
+            {t("settings.saveFailed")}
+          </p>
+        ) : null}
         <PickerNotice {...props} />
       </div>
     </>

@@ -1,8 +1,26 @@
+import { useRef, useState } from "react";
 import type { Agent } from "../../shared/job.ts";
 import type { PickPart } from "./AgentTraits.tsx";
 
 export const sourceOf = (agent: Agent) =>
   agent.pi ? "pi" : agent.openCode ? "openCode" : (agent.account ?? "codex");
+
+export function usePickResult(pick: PickPart) {
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
+  const onPick: PickPart = async (change) => {
+    const attempt = ++latest.current;
+    setFailed(false);
+    try {
+      return (await pick(change)) !== false;
+    } catch {
+      // An IPC rejection happens before the main process can display its usual notice.
+      if (latest.current === attempt) setFailed(true);
+      return false;
+    }
+  };
+  return { onPick, failed };
+}
 
 export function pendingPicks() {
   const pending: { choice: Agent; accepted: boolean }[] = [];
@@ -22,6 +40,7 @@ export function pendingPicks() {
       pending.push(next);
       try {
         next.accepted = (await pick(change)) !== false;
+        return next.accepted;
       } finally {
         // Only an accepted pick supersedes earlier clicks. The job can refresh before its reply.
         const index = pending.indexOf(next);

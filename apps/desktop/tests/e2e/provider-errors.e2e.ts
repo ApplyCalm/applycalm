@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
+import { freshFolder, LIMIT, providerRootOf, shown, startApp, watchFront } from "./app.ts";
+import { attachmentShot } from "./fit-steps.ts";
+import { send, shownId } from "./job-steps.ts";
+import { messagesOf } from "./messages.ts";
+
+after(watchFront());
+const link = "https://sample.example/jobs/7";
+const shots = join(import.meta.dirname, "../../dist/e2e/provider-errors");
+mkdirSync(shots, { recursive: true });
+
+void test(
+  "a rejected Pi catalog cannot restore an old effort on the configured model",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("pi-old-level");
+    const program = plantPi(join(providerRootOf(folder), "bin"));
+    const piModel = "openai/sample";
+    const app = await startApp(
+      folder,
+      { language: "en", appearance: "light", piModel, piEffort: "high" },
+      { OPENAI_API_KEY: "synthetic", MISTRAL_API_KEY: "synthetic" },
+    );
+    const { page } = app;
+    try {
+      await send(page, messagesOf("en"), link);
+      const id = shownId(page);
+      const models = await page.evaluate(() => window.applycalm.getPiModels());
+      assert.ok(models.find(({ id: name }) => name === piModel)?.reasoningEfforts.includes("high"));
+      assert.ok(
+        await page.evaluate(
+          (application) => window.applycalm.pickJobAgent({ application, account: null }),
+          id,
+        ),
+      );
+      writeFileSync(program + ".ts.retired", "");
+      await assert.rejects(page.evaluate(() => window.applycalm.getPiModels()));
+      const result = await page.evaluate(
+        async ({ application, model }) => {
+          const kept = await window.applycalm.pickJobAgent({ application, pi: true, model });
+          return { kept, agent: (await window.applycalm.getJob(application)).agent };
+        },
+        { application: id, model: piModel },
+      );
+      assert.ok(result.kept);
+      assert.equal(result.agent.model, piModel);
+      assert.equal(result.agent.effort, null);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    "a refused Codex identifier explains the failed save in " + language,
+    LIMIT,
+    async () => {
+      const home = realpathSync(freshFolder("long-home-" + language));
+      writeFileSync(join(home, "test-login"), "apiKey");
+      writeFileSync(join(home, "plain-model"), "");
+      writeFileSync(join(home, "long-model"), "");
+      const app = await startApp(
+        freshFolder("long-job-" + language),
+        {
+          language,
+          appearance: "light",
+          codexPath: join(import.meta.dirname, "../key-codex.ts"),
+        },
+        { CODEX_HOME: home },
+      );
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await send(page, say, link);
+        await page.locator("[data-part=agent-picker]").click();
+        const menu = page.locator("[data-part=agent-popup]");
+        await menu.getByRole("option").filter({ hasText: "Plain" }).click();
+        await shown(menu.getByText(say("settings.saveFailed")), { timeout: 4000 });
+        await attachmentShot(page, join(shots, language + "-pick.png"));
+        assert.deepEqual(errors, []);
+        assert.equal(
+          await page.evaluate(
+            async (id) => (await window.applycalm.getJob(id)).agent.model,
+            shownId(page),
+          ),
+          null,
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
