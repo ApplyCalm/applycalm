@@ -9,6 +9,7 @@ import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
+import { usePiOverview } from "./pi-models.ts";
 import { useSignOut } from "./use-sign-out.ts";
 import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
@@ -327,7 +328,6 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   const { settings } = state;
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks();
-  const now = useCheckedNow(checks.read);
   const accountViews = useAccountViews(list.map((account) => account.id));
   const [notices, setNotices] = useState<Partial<Record<string, ProviderNotice>>>({});
   const notify = useCallback<Notify>((key, notice) => {
@@ -341,7 +341,8 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   return (
     <ProvidersSection
       read={checks.read}
-      now={now}
+      pi={usePiOverview(checks.read)}
+      now={useCheckedNow(checks.read)}
       selected={selected}
       selectedAccount={selectedAccount}
       codex={checks.codex}
@@ -385,8 +386,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
 }
 
 /**
- * Settings' Providers on the person's own computer. A saved Codex path or model starts the checks
- * again, since both change what Codex answers.
+ * A saved Codex path or model starts the checks again, since both change what Codex answers.
  */
 export function LiveProviders(props: LiveProvidersProps) {
   const { codexPath, codexModel } = props.state.settings;

@@ -4,7 +4,7 @@ import { Effect, type Redacted, Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
-import { PROVIDER_IDS, ProviderIdSchema } from "../shared/providers.ts";
+import { PROVIDER_IDS, ProviderIdSchema, type ProvidersOverview } from "../shared/providers.ts";
 import {
   OpenCodeReadSchema,
   parsePiModels,
@@ -264,20 +264,45 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
   serveCodexSignInLink(window, services.signIns);
 }
 
-function serveProviders(window: BrowserWindow, services: SettingsInfoServices): void {
+function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
   const checking = oneAtATime();
+  const { searchRoots, codexEnv } = services;
+  let queued: Promise<ProvidersOverview> | undefined;
+  return (only: "pi" | undefined) => {
+    if (only && queued) return queued;
+    const scan = checking.inTurn(async () => {
+      if (queued === scan) queued = undefined;
+      closed.throwIfAborted();
+      const configured = only ? null : codexConfig(services).configuredPath;
+      const ids = only ? [only] : PROVIDER_IDS;
+      const providers = await Promise.all(
+        ids.map((id) =>
+          checkProvider(PROVIDERS[id], searchRoots, codexEnv, id === "codex" ? configured : null),
+        ),
+      );
+      return { providers, checkedAt: new Date().toISOString() };
+    });
+    // Returns can share a scan until it starts reading the installation.
+    queued = only ? scan : undefined;
+    return scan;
+  };
+}
+
+function serveProviders(window: BrowserWindow, services: SettingsInfoServices): void {
   const { searchRoots, codexEnv } = services;
   // A closed window stops the install it started, with every program its script started.
   const closed = new AbortController();
   window.once("closed", () => closed.abort());
   const installs = providerInstalls(searchRoots, codexEnv, closed.signal);
   let catalog: AbortController | undefined;
-  handle(window, CHANNELS.getPiModels, Schema.Undefined, async () => {
+  const scan = providerScans(services, closed.signal);
+  const mode = Schema.UndefinedOr(Schema.Literal("refresh"));
+  handle(window, CHANNELS.getPiModels, mode, async (request) => {
     catalog?.abort();
     catalog = new AbortController();
     const setup = piInstallation(PROVIDERS.pi, searchRoots);
+    if (setup || request === "refresh") services.piLevels.clear();
     if (!setup) throw new Error("Pi is missing");
-    services.piLevels.clear();
     const signal = AbortSignal.any([closed.signal, catalog.signal]);
     const read = inspectPi(setup, services.piKeys, services.runsDir);
     const models = parsePiModels(await Effect.runPromise(read, { signal }));
@@ -290,20 +315,12 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
   window.webContents.on("did-start-navigation", (event) => {
     if (event.isMainFrame && !event.isSameDocument) models.invalidate("navigation");
   });
-  handle(window, CHANNELS.getProviders, Schema.Undefined, () => {
-    models.invalidate();
+  handle(window, CHANNELS.getProviders, Schema.UndefinedOr(Schema.Literal("pi")), (only) => {
+    if (!only) models.invalidate();
     // Settings can replace Pi. A scan retires the job's old list even if Pi is now missing.
     catalog?.abort();
     services.piLevels.clear();
-    return checking.inTurn(async () => {
-      const configured = codexConfig(services).configuredPath;
-      const providers = await Promise.all(
-        PROVIDER_IDS.map((id) =>
-          checkProvider(PROVIDERS[id], searchRoots, codexEnv, id === "codex" ? configured : null),
-        ),
-      );
-      return { providers, checkedAt: new Date().toISOString() };
-    });
+    return scan(only);
   });
   handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) =>
     installs.install(PROVIDERS[id]),

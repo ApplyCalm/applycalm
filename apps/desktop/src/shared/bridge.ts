@@ -325,10 +325,11 @@ export interface ApplyCalmBridge {
   readonly getCodexOverview: (account: CodexAccountRef) => Promise<CodexOverview>;
   /** Opens a file picker to select a custom Codex executable path. */
   readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
-  /** Every provider Settings lists: where its tool was found, its version and its desktop app. */
-  readonly getPiModels: () => Promise<PiModels>;
+  /** A refresh retires the last model list even when Pi has been removed. */
+  readonly getPiModels: (mode?: "refresh") => Promise<PiModels>;
   readonly getOpenCodeModels: (request: OpenCodeRead) => Promise<OpenCodeModels>;
-  readonly getProviders: () => Promise<ProvidersOverview>;
+  /** Check all installations or only Pi after returning from setup. */
+  readonly getProviders: (only?: "pi") => Promise<ProvidersOverview>;
   /** Runs the vendor's own install script for provider `id`, then finds its tool again. */
   readonly installProvider: (id: ProviderId) => Promise<ProviderInstallResult>;
   /** Ends provider `id`'s install, whose Install then answers cancelled. Nothing when none runs. */

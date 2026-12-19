@@ -32,4 +32,10 @@ if (process.argv[3] === "auth") {
 } else if (process.argv[3] === "acp") {
   const { replay } = await import("./replay.ts");
   await replay(root, log);
-} else console.log("opencode v2.6.1");
+} else {
+  if (existsSync(join(root, "hold-version"))) {
+    appendFileSync(join(root, "checking-version"), "");
+    await waitForCue(root, "version-released", 14_000);
+  }
+  console.log("opencode v2.6.1");
+}

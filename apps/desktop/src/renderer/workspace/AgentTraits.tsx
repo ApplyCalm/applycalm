@@ -100,6 +100,7 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>): void {
 }
 
 interface LevelProps {
+  readonly checking: boolean;
   readonly choice: PickChoice;
   readonly picked: boolean;
   /** The column's one stop for Tab: the picked level, else the first when none is picked. */
@@ -107,15 +108,16 @@ interface LevelProps {
   readonly onPick: () => void;
 }
 
-function Level({ choice, picked, tabStop, onPick }: LevelProps) {
+function Level({ choice, picked, tabStop, onPick, checking }: LevelProps) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={picked}
       tabIndex={tabStop ? 0 : -1}
-      onClick={onPick}
-      className={`${ROW} hover:bg-sunken focus-visible:bg-sunken aria-checked:font-medium`}
+      aria-disabled={checking}
+      onClick={checking ? undefined : onPick}
+      className={`${ROW} hover:bg-sunken focus-visible:bg-sunken aria-checked:font-medium aria-disabled:text-ink-muted`}
     >
       <Words grow choice={choice} />
       <Note choice={choice} picked={picked} />
@@ -125,18 +127,20 @@ function Level({ choice, picked, tabStop, onPick }: LevelProps) {
 }
 
 interface LevelsProps {
+  readonly checking: boolean;
   readonly row: EffortRow;
   readonly label: string;
   readonly onPick: PickPart;
 }
 
-function EffortLevels({ row, label, onPick }: LevelsProps) {
+function EffortLevels({ row, label, onPick, checking }: LevelsProps) {
   const choices = useEffortChoices(row);
   const shown = choices.some((choice) => choice.value === row.selected);
   return (
     <div role="radiogroup" aria-labelledby={label} onKeyDownCapture={moveBetweenRows}>
       {choices.map((choice, index) => (
         <Level
+          checking={checking}
           key={choice.value}
           choice={choice}
           picked={choice.value === row.selected}
@@ -149,6 +153,7 @@ function EffortLevels({ row, label, onPick }: LevelsProps) {
 }
 
 interface EffortColumnProps {
+  readonly checking?: boolean;
   readonly model: string | undefined;
   /** The picked model's levels, null when it offers none, and undefined when none were read. */
   readonly row: EffortRow | null | undefined;
@@ -159,7 +164,7 @@ interface EffortColumnProps {
  * The reasoning levels of the picked model, in a column beside the models. Until the catalog
  * tells the model's levels there is no column, so no heading stands over nothing.
  */
-export function EffortColumn({ row, onPick, model }: EffortColumnProps) {
+export function EffortColumn({ row, onPick, model, checking = false }: EffortColumnProps) {
   const { t } = useTranslation();
   const label = useId();
   if (row === undefined) return null;
@@ -186,7 +191,7 @@ export function EffortColumn({ row, onPick, model }: EffortColumnProps) {
             {t("composer.noEffort")}
           </p>
         ) : (
-          <EffortLevels row={row} label={label} onPick={onPick} />
+          <EffortLevels row={row} label={label} onPick={onPick} checking={checking} />
         )}
       </div>
     </div>
