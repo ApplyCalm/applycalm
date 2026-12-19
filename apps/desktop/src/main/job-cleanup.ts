@@ -3,6 +3,7 @@ import { dropForms } from "@applycalm/browser-engine/held";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { stopChildRuns } from "@applycalm/core/helpers";
+import { pauseQuestions } from "@applycalm/core/questions";
 import { endRun } from "@applycalm/core/runs";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import { cancelWaiting, type Driven, refresh, type Runs, stopDriving } from "./job-tools.ts";
@@ -13,6 +14,7 @@ import { cleanup, type Step, type TurnFiber } from "./turn-ends.ts";
 /** Keep listening for input while the app checks whether an answer starts another fill. */
 export interface FillSequence {
   waiting?: { readonly driven: Driven; readonly release: () => void };
+  afterHold?: () => boolean;
 }
 
 export function savingFill(runs: Runs, application: number, fiber: TurnFiber, driven?: Driven) {
@@ -33,9 +35,18 @@ export async function releaseTurn(
   const current = runs.working.get(application) === fiber;
   if (current) runs.working.delete(application);
   const sequence = "sequence" in scope && scope.sequence;
+  if (sequence) delete sequence.afterHold;
   const reason = runs.stoppedBy.get(fiber);
+  const control = runs.control.get(application);
   if (!current || !completed || !sequence || !driven || driven.owner.isPersons() || reason) {
     stopDriving(runs, application, driven);
+    if (current && driven && (control?.owner === "person" || control?.owner === "posted"))
+      await runs.options.workspace(pauseQuestions(application, begun.run));
+    if (sequence && control?.owner === "held") {
+      sequence.afterHold = control.answer ?? (() => false);
+      if (current && !sequence.afterHold())
+        await runs.options.workspace(pauseQuestions(application, begun.run, "held"));
+    }
     // Stop can arrive during the end write. A fill has Hand back. Other follow-ups need Try again.
     if (
       completed &&
@@ -61,7 +72,10 @@ export async function releaseTurn(
 // The previous fill may still be watching the tab. A different watch always wins.
 export function idleFor(runs: Runs, scope: AnyScope, anyWorking: () => boolean) {
   const waiting = "sequence" in scope && scope.sequence?.waiting;
-  if (!waiting) return !anyWorking();
+  if (!waiting) {
+    const afterHold = "sequence" in scope && scope.sequence?.afterHold;
+    return !anyWorking() && (!afterHold || afterHold());
+  }
   return (
     runs.working.size === 0 &&
     runs.driven.size === 1 &&
@@ -72,19 +86,21 @@ export function idleFor(runs: Runs, scope: AnyScope, anyWorking: () => boolean) 
 
 export async function stopByPerson(runs: Runs, application: number) {
   const driven = runs.driven.get(application);
+  if (driven) runs.control.set(application, { owner: "person" });
   if (!driven || runs.working.has(application)) {
     if (driven?.run === "saving") {
-      runs.taken.set(application, driven.turnId);
       cancelWaiting(runs, application, (id) => refresh(runs.options, id));
     }
     return stopTurn(runs, application, "byPerson");
   }
   driven.stopped = "byPerson";
   driven.owner.toPerson();
-  runs.taken.set(application, driven.turnId);
   if (driven.run === "waiting" || driven.run === "continuing")
     stopDriving(runs, application, driven);
-  runs.options.changed(application);
+  await cleanup([
+    () => (driven.run === "continuing" ? driven.pause?.() : undefined),
+    () => runs.options.changed(application),
+  ]);
 }
 
 // The pending fill refreshes the page when it releases the tab.

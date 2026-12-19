@@ -5,7 +5,8 @@
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { pictureOf } from "@applycalm/browser-engine/look";
-import { PersonsTab, type TabOwner } from "@applycalm/browser-engine/owner";
+import { PersonsTab } from "@applycalm/browser-engine/owner";
+import type { FillOwner } from "./fill-control.ts";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { type FormPictureKey, keepFormPicture } from "@applycalm/core/form-pictures";
@@ -81,7 +82,7 @@ interface FillIds {
  * the person types there (owner, after Claude's review of #115). Each act that filled a field is
  * kept, under the name and the place the agent's latest read gave the field.
  */
-function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwner): BrowserRun {
+function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwner): BrowserRun {
   const { application, run } = ids;
   let tree = "";
   // An agent may call two tools at once. Each waits for the one before to end, so a step after a
@@ -118,7 +119,7 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
     // A button the guard refused is the person's to press, so the tab is theirs at once, as the
     // owner chose on 2026-12-04, with no wait on the agent's handoff (ARCHITECTURE §4.4).
     if ("handoff" in result && result.handoff === "button_needs_human") {
-      owner.toPerson();
+      await owner.refused("pagePosted" in result ? "post" : "button");
       next.changed(application);
     }
     const place = "ref" in action ? placeOf(tree, action.ref) : { field: "" };

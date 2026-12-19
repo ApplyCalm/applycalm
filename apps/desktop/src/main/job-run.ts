@@ -5,7 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
-import type { TabOwner } from "@applycalm/browser-engine/owner";
+import { answeredAtWork, type FillOwner, freeFor } from "./fill-control.ts";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
@@ -105,7 +105,7 @@ export interface TurnTools {
    * Gives the tab to the agent for the turn (ARCHITECTURE §4.3). The person's click or key in
    * it, or their Take control, then gives it back to them and ends the turn.
    */
-  readonly drive: () => TabOwner;
+  readonly drive: () => FillOwner;
   /**
    * Makes the turn's runner of helper sessions, which the turn's end stops. A helper reads the
    * profile, so only a turn that does not reach the tab takes it: the fit turn (Questions 61).
@@ -225,6 +225,7 @@ export interface JobRuns {
   readonly settle: (application: number) => Promise<void>;
   /** Whether a turn of `application` is at work now. */
   readonly working: (application: number) => boolean;
+  readonly answeredAtWork: (application: number, current: () => boolean) => void;
   /** Whether any application's turn is at work now. */
   readonly anyWorking: () => boolean;
   /** The provider the last turn of `application` asked about, with its account's file. */
@@ -426,16 +427,16 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   let latest: { application: number; continuing: boolean } | undefined;
   const stillCurrent = (application: number) => {
     const before = latest;
-    const taken = runs.taken.get(application);
+    const control = runs.control.get(application);
     return () =>
-      runs.taken.get(application) === taken &&
+      runs.control.get(application) === control &&
       (latest === before || (latest?.application === application && !latest.continuing));
   };
   // A later turn may already have stopped by the time the old tools finish closing.
   const pending = new Map<number, { application: number }>();
-  const queued = async (scope: AnyScope, when: () => boolean) => {
+  const queued = async (scope: AnyScope, when: () => boolean, continuing = false) => {
     const { application } = scope;
-    const request = { application, continuing: "sequence" in scope && !!scope.sequence?.waiting };
+    const request = { application, continuing };
     const turn = queuedTurn(runs, starting, scope, () => {
       if (!when()) return false;
       latest = request;
@@ -457,17 +458,15 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     playbooks: options.playbooks,
     appLanguage: options.appLanguage,
     runTurn: (scope) => queued(scope, () => true),
-    runIfIdle: (scope) => queued(scope, () => idleFor(runs, scope, anyWorking)),
+    runIfIdle: (scope) =>
+      queued(scope, () => idleFor(runs, scope, anyWorking), "sequence" in scope),
   };
   const unlessAtWork = (current: () => boolean, handBack?: Driven): NextTurns => ({
     ...next,
     runTurn: (scope) =>
       queued(
         handBack && "fillSite" in scope ? { ...scope, handBack } : scope,
-        () =>
-          !working.has(scope.application) &&
-          runs.driven.get(scope.application)?.run !== "continuing" &&
-          current(),
+        () => freeFor(runs, scope, handBack) && current(),
       ),
   });
   const retry = (current: () => boolean): NextTurns => ({
@@ -513,6 +512,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
         () => settleClosed(runs, starting, application),
       ]),
     working: (application) => working.has(application),
+    answeredAtWork: (id, current) => answeredAtWork(runs, id, current),
     anyWorking,
     asked: (application) => runs.asked.get(application),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),

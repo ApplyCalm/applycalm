@@ -56,6 +56,30 @@ function setup() {
   return { options, workspace, failures };
 }
 
+void test("an idle tab holding a new form cancels only older requests", async () => {
+  const { options, workspace } = setup();
+  const id = await workspace(job());
+  const jobs = jobRuns(options);
+  const older = jobs.stillCurrent(id);
+  jobs.givePersonTab(id);
+  const fresh = jobs.stillCurrent(id);
+  assert.deepEqual([older(), fresh()], [false, true]);
+  jobs.givePersonTab(id);
+  assert.equal(fresh(), false);
+});
+
+void test("a failed automatic fill cannot leave its earlier answer queued", async () => {
+  const { options, workspace } = setup();
+  const id = await workspace(job());
+  const runs = sharedRuns(options, readerManager(options.tab).readerFor);
+  const { next, stillCurrent } = nextTurnsOf(runs, oneAtATime());
+  const current = stillCurrent(id);
+  renameSync(options.runs, join(options.folder, "moved"));
+  const follow = { ...scope(id), sequence: { afterHold: current } };
+  await assert.rejects(next.runIfIdle(follow), /ENOENT/);
+  assert.equal(current(), false);
+});
+
 void test("a failed refresh during a job switch still stops the old harness before starting the next", async () => {
   const { options, workspace, failures } = setup();
   const first = await workspace(job());
