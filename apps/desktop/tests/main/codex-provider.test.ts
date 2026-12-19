@@ -13,6 +13,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -65,6 +66,18 @@ void test("a file that holds something else is an error, not a confirmed provide
 void test("a folder in place of the confirmation stops a turn as an invalid file", async (t) => {
   const file = fileIn(t);
   mkdirSync(file);
+  await assert.rejects(providerStore(file).read(), InvalidProviderFile);
+  assert.ok((await providerForTurn(file)) instanceof InvalidProviderFile);
+});
+
+void test("a socket in place of the confirmation stops a turn as an invalid file", async (t) => {
+  // A socket's path must stay near 100 bytes, so this folder takes a short name.
+  const data = mkdtempSync(join(tmpdir(), "s-"));
+  t.after(() => rmSync(data, { recursive: true, force: true }));
+  const file = join(data, "codex-provider.json");
+  const server = createServer();
+  await new Promise<void>((listening) => server.listen(file, listening));
+  t.after(() => new Promise<void>((closed) => server.close(() => closed())));
   await assert.rejects(providerStore(file).read(), InvalidProviderFile);
   assert.ok((await providerForTurn(file)) instanceof InvalidProviderFile);
 });
