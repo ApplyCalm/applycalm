@@ -36,7 +36,10 @@ export interface CodexSignIns {
    * ended.
    */
   readonly removing: <T>(account: string, remove: () => Promise<T>) => Promise<T>;
-  /** Ends every sign-in, waits until each has ended, and refuses any after, as the app quits. */
+  /**
+   * Ends every sign-in, waits until each has ended and every Remove has ended, and refuses either
+   * after, as the app quits.
+   */
   readonly quit: () => Promise<void>;
 }
 
@@ -60,12 +63,27 @@ async function removeAfterLogin<T>(
   }
 }
 
-async function stopSignIns(unfinished: Set<Running>, inspecting: OneAtATime) {
+/** Keeps `work` in `running` until it has ended, so a quit can wait for it. */
+async function tracked<T>(running: Set<Promise<unknown>>, work: Promise<T>): Promise<T> {
+  running.add(work);
+  try {
+    return await work;
+  } finally {
+    running.delete(work);
+  }
+}
+
+async function stopSignIns(
+  unfinished: Set<Running>,
+  inspecting: OneAtATime,
+  deleting: Set<Promise<unknown>>,
+) {
   for (const signIn of unfinished) signIn.controller.abort();
-  // Each sign-in's own caller hears how it ended.
+  // Each sign-in's and each Remove's own caller hears how it ended.
   await Promise.allSettled([...unfinished].map((signIn) => signIn.finished));
   // Settings can start an account check without starting a sign-in.
   await inspecting.idle();
+  await Promise.allSettled(deleting);
 }
 
 function available(signingOut: boolean) {
@@ -79,6 +97,8 @@ export function codexSignIns(): CodexSignIns {
   const unfinished = new Set<Running>();
   // How many Removes of each account are running. A sign-in is refused until the last has ended.
   const removals = new Map<string, number>();
+  // A Remove cut short by the app's exit leaves the account listed with part of its home.
+  const deleting = new Set<Promise<unknown>>();
   let quitting = false;
   let signingOut = false;
   const run: CodexSignIns["run"] = async (account, signIn) => {
@@ -125,11 +145,12 @@ export function codexSignIns(): CodexSignIns {
     },
     removing: async (account, remove) => {
       available(signingOut);
-      return removeAfterLogin(unfinished, removals, account, remove);
+      if (quitting) throw new Error("ApplyCalm is quitting.");
+      return tracked(deleting, removeAfterLogin(unfinished, removals, account, remove));
     },
     quit: () => {
       quitting = true;
-      return stopSignIns(unfinished, inspecting);
+      return stopSignIns(unfinished, inspecting, deleting);
     },
   };
 }
