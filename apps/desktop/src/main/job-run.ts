@@ -36,6 +36,7 @@ import { cleanup } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startJob, startSent } from "./job-start.ts";
+import { startAfterHandover } from "./job-handover.ts";
 import { readerManager } from "./job-readers.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
 import {
@@ -48,7 +49,6 @@ import {
   type Runs,
   sharedRuns,
   stopDriving,
-  startAfterHandover,
   heldFor,
   takeControl,
   givePersonTab,

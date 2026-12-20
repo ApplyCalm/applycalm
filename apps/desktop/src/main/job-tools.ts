@@ -5,7 +5,6 @@ import { dropForms } from "@applycalm/browser-engine/held";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent } from "@applycalm/core/runs";
@@ -17,17 +16,10 @@ import { providerForTurn, providerStore } from "./codex-provider.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, goOn, type NextTurns } from "./job-next.ts";
-import type { AnyScope, JobRunOptions, JobRuns } from "./job-run.ts";
+import type { JobRunOptions, JobRuns } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
-import {
-  agentAfterHandover,
-  type RunAgent,
-  type ProviderAsk,
-  setupOf,
-  harnessOf,
-  stopFor,
-} from "./run-agent.ts";
+import { type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 import { type FillControl, fillOwner, formHeld } from "./fill-control.ts";
@@ -129,66 +121,6 @@ export function stopDriving(
   runs.driven.delete(application);
 }
 
-export async function startAfterHandover<T>(
-  runs: Runs,
-  scope: AnyScope,
-  when: () => boolean,
-  begin: (runs: Runs, scope: AnyScope, agent: RunAgent) => Promise<T>,
-) {
-  const { application, recipient } = scope;
-  const { workspace, agentOf, changed } = runs.options;
-  let watching = "handBack" in scope ? scope.handBack : undefined;
-  const handover = async () => {
-    // One uninterrupted fill keeps the same buttons, including clicks already on their way.
-    if ("sequence" in scope && scope.sequence?.waiting) watching = scope.sequence.waiting.driven;
-    const stopping = stopPrevious(runs, application, watching);
-    if ("sequence" in scope && scope.sequence) delete scope.sequence.waiting;
-    // An answer or retry can start a fill while another application is still stopping.
-    if ("fillSite" in scope && !runs.working.has(application)) {
-      try {
-        watching ??= watchFill(runs, application);
-      } catch (error) {
-        await stopping.catch(runs.options.cleanupFailed);
-        throw error;
-      }
-      watching.run = "starting";
-    }
-    return stopping;
-  };
-  try {
-    const read = async () => agentOf(await workspace(agentChoiceOf(application)));
-    const agent = await agentAfterHandover(recipient, read, handover, when);
-    if (!agent || runs.quitting.now) return undefined;
-    const begun = await begin(runs, watching ? { ...scope, handBack: watching } : scope, agent);
-    // Once a run exists, finish owns its cleanup.
-    watching = undefined;
-    return begun;
-  } finally {
-    if (watching && typeof watching.run !== "number" && runs.driven.get(application) === watching) {
-      stopDriving(runs, application, watching);
-      changed(application);
-    }
-  }
-}
-
-async function stopPrevious(runs: Runs, next: number, handBack?: Driven): Promise<void> {
-  const { working } = runs;
-  // A queued Hand back may still be waiting for a document. It has no fiber to interrupt.
-  for (const [application, driven] of runs.driven) {
-    if (driven === handBack || working.has(application)) continue;
-    stopDriving(runs, application, driven);
-    refresh(runs.options, application);
-  }
-  // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
-  const others = [...working].filter(([application]) => application !== next);
-  for (const [id, fiber] of others) {
-    runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
-    runs.driven.get(id)?.owner.toPerson();
-    refresh(runs.options, id);
-  }
-  await Promise.all([...working.values()].map((fiber) => runs.ends.stopForHandover(fiber)));
-}
-
 // A failed refresh of the old job must not block the next turn or a status change.
 export function refresh(options: JobRunOptions, application: number) {
   try {
@@ -277,7 +209,7 @@ export function offTheWeb(runs: Stops, application: number, ended: AbortSignal):
 // Fill buttons need an identity before a fiber exists. Other turns use their positive fiber IDs.
 let nextFill = 0;
 
-function watchFill(runs: Runs, application: number): Driven {
+export function watchFill(runs: Runs, application: number): Driven {
   const owner = agentDrives(runs.options.tab(), () => {
     void tookControl(runs, application, driven).catch(runs.options.takeFailed);
   });
@@ -431,28 +363,29 @@ export async function launchTurn(
     runs.stoppedBy.set(fiber, closed ? "postingClosed" : reason);
     return fiber;
   };
+  const started = (task: Effect.Effect<string, unknown>) => {
+    const fiber = Effect.runFork(task);
+    runs.ends.keep(fiber, { over: setup.over, tools: made.tools });
+    runs.working.set(application, fiber);
+    made.fiber = fiber;
+    options.changed(application);
+    return fiber;
+  };
   // Opening the browser would give this job the previous job's page.
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  const work = await turnWork(runs, scope, made);
   const confirmed =
-    made.owner?.stopped !== undefined || harnessOf(agent) !== "codex"
-      ? undefined
-      : stopFor(agent, scope.unsaved ?? (await providerForTurn(agent.providerFile)));
+    harnessOf(agent) === "codex"
+      ? stopFor(agent, scope.unsaved ?? (await providerForTurn(agent.providerFile)))
+      : undefined;
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  // A turn with the tab's tools takes the tab once its provider check passes, so it drops every form
-  // still held, as each keeps the tab loading and holds its reads (§4.4). One the check stops, or one
-  // with no tool on the tab, keeps them.
-  if (made.onTab && !(confirmed instanceof Error)) dropForms();
-  const task =
-    confirmed instanceof Error
-      ? Effect.fail(confirmed)
-      : work(options.harness(confirmed, setup.useOwnSetup, setupOf(agent)));
-  const fiber = Effect.runFork(task);
-  runs.ends.keep(fiber, { over: setup.over, tools: made.tools });
-  runs.working.set(application, fiber);
-  made.fiber = fiber;
-  options.changed(application);
-  return fiber;
+  // A turn its provider check stops starts no tools and opens no page, so held forms stay.
+  if (confirmed instanceof Error) return started(Effect.fail(confirmed));
+  const work = await turnWork(runs, scope, made);
+  if (made.owner?.stopped) return interrupted(made.owner.stopped);
+  // A turn with the tab's tools takes the tab, so it drops every form still held, as each keeps the
+  // tab loading and holds its reads (§4.4). One with no tool on the tab keeps them.
+  if (made.onTab) dropForms();
+  return started(work(options.harness(confirmed, setup.useOwnSetup, setupOf(agent))));
 }
 
 /** A search turn at work: its scope and the folder made for it. */

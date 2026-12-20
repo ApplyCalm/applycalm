@@ -230,7 +230,7 @@ void test("a provider switch during shutdown cancels the handover before sending
   assert.equal(stops, 0);
   assert.equal(await agentAfterHandover(workFile, read, handover), undefined);
   assert.equal(stops, 1);
-  assert.equal(await agentAfterHandover(ownFile, read, handover), own);
+  assert.deepEqual(await agentAfterHandover(ownFile, read, handover), { agent: own });
   assert.equal(stops, 2);
 });
 
@@ -248,8 +248,46 @@ void test("a saved search cannot switch to TinyFish or a different model after T
   const shown = { searchModel: openCode.model };
   assert.equal(await agentAfterHandover(shown, async () => codex, stop), undefined);
   assert.equal(await agentAfterHandover({ searchModel: "mistral/other" }, read, stop), undefined);
-  assert.equal(await agentAfterHandover(shown, read, stop), direct);
+  assert.deepEqual(await agentAfterHandover(shown, read, stop), { agent: direct });
   assert.equal(stops, 1);
+});
+
+void test("a turn its provider check stops asks no turn at work to give way", async () => {
+  const { agentAfterHandover } = await import("../../src/main/run-agent.ts");
+  const agent = runAgent(data, SETTINGS, undefined);
+  let handovers = 0;
+  const handover = async () => {
+    handovers += 1;
+  };
+  const read = async () => agent;
+  const stop = new InvalidProviderFile();
+  const stopped = await agentAfterHandover(undefined, read, handover, { stops: async () => stop });
+  assert.deepEqual(stopped, { agent, stop });
+  assert.equal(handovers, 0);
+  assert.deepEqual(await agentAfterHandover(undefined, read, handover), { agent });
+  assert.equal(handovers, 1);
+});
+
+void test("a Codex turn stops on its provider's read or save before it starts, and Pi's never", async () => {
+  const { providerStop } = await import("../../src/main/run-agent.ts");
+  // A data folder of its own, where Work has confirmed no provider yet.
+  const fresh = join(root, "fresh");
+  const agent = runAgent(fresh, SETTINGS, undefined);
+  mkdirSync(dirname(agent.providerFile), { recursive: true });
+  assert.equal(await providerStop(agent, undefined), undefined);
+  mkdirSync(agent.providerFile);
+  try {
+    assert.ok((await providerStop(agent, undefined)) instanceof InvalidProviderFile);
+    const pi = runAgent(fresh, { ...SETTINGS, piModel: "openai/sample" }, undefined);
+    assert.equal(
+      await providerStop({ ...pi, providerFile: agent.providerFile }, undefined),
+      undefined,
+    );
+  } finally {
+    rmSync(agent.providerFile, { recursive: true });
+  }
+  const unsaved = new CodexHomeChanged({ home: dirname(agent.providerFile) });
+  assert.equal(await providerStop(agent, unsaved), unsaved);
 });
 
 void test("Pi runs only when selected and never accepts a Codex or search confirmation", async () => {

@@ -1,7 +1,8 @@
 // What the end-to-end tests of a job's run share: the job the fake harness records, its first
 // turn's calls, the person's steps on the page, and the application's runs as the workspace keeps
 // them.
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync } from "node:fs";
+import { join } from "node:path";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import type { FeedEvent } from "../../src/shared/job.ts";
@@ -147,3 +148,18 @@ export const heard = (userData: string, tool: string): unknown[] =>
     .map((line) => readReply(line))
     .filter((reply) => reply.tool === tool)
     .map((reply) => reply.reply.result);
+
+/**
+ * Puts a folder where the provider's confirmation goes, which stops the next turn before Codex
+ * starts, and gives back how to undo it. The confirmed provider waits aside meanwhile.
+ */
+export function breakProvider(data: string): () => void {
+  const provider = join(data, "codex-provider.json");
+  const kept = existsSync(provider);
+  if (kept) renameSync(provider, `${provider}.aside`);
+  mkdirSync(provider);
+  return () => {
+    rmdirSync(provider);
+    if (kept) renameSync(`${provider}.aside`, provider);
+  };
+}
