@@ -29,6 +29,11 @@ export function isRefused(error: unknown): boolean {
   );
 }
 
+/** True when another program holds the file a moment, as a Windows scanner can. */
+export function isBusy(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "EBUSY";
+}
+
 /** True when a file operation failed for a reason the system gives, such as a missing file. */
 export function isFileError(error: unknown): boolean {
   return error instanceof Error && "code" in error && typeof error.code === "string";

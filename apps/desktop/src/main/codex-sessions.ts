@@ -70,13 +70,19 @@ async function codexFolder(
   }
 }
 
-// `access` checks no Windows folder rules (ACLs), so Codex's folder must also take a file.
+// `access` checks no Windows folder rules (ACLs), so Codex's folder must also take a file. Any
+// file error there leaves the folder as unusable as one `codexFolder` meets.
 async function usableFolder(
   env: Readonly<Record<string, string>>,
   canCreate?: (home: string) => boolean,
 ) {
   const folder = await codexFolder(env, canCreate);
-  if (!folder.missing && !(await takesFiles(folder.home))) throw new UnusableHome();
+  if (folder.missing) return folder;
+  const takes = await takesFiles(folder.home).catch((error: unknown) => {
+    if (isFileError(error)) return false;
+    throw error;
+  });
+  if (!takes) throw new UnusableHome();
   return folder;
 }
 
