@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 336 is on `thread-look-scrolls`: thread-look checks the feed scrolls before its second fold read. Then Next 337.
+Next 337 is on `sign-in-locked`: run and import notices name a locked Codex sign-in file, and keyring mode stays signed out. Then Next 338.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -335,7 +335,7 @@ The stack holds 235 to 246.
 334. Done.
 335. Done.
 336. Done.
-337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
+337. Done.
 338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353), a link turn's byPerson and persons_tab (PR 359).
 339. Keep a newer build's fields and values on known event kinds; mark hidden events (PR 354).
 340. Say on a held form's card why Send it waits while another application's agent starts (PR 357).
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Answered PR 361's council: thread-look's fold test reads the steps gone, a whole px to scroll and the feed's end in one frame.
+- 2026-12-21 Named a locked Codex sign-in file in run and import notices, but not in keyring, auto or ephemeral mode. PR 361 checked on main: thread-look 14/14.

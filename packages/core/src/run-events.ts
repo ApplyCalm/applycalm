@@ -64,6 +64,7 @@ export const RunEndReason = Schema.Literals([
   "codexMissing",
   "codexVersion",
   "signedOut",
+  "signInLocked",
   "serverName",
   "homeChanged",
   "folderUnusable",

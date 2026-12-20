@@ -70,6 +70,7 @@ export const RefusedReasonSchema = Schema.Literals([
   "piEffort",
   "codexMissing",
   "signedOut",
+  "signInLocked",
   "provider",
   "serverName",
   "homeChanged",

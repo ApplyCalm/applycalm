@@ -264,6 +264,7 @@ export type RunEnd =
   | "codexMissing"
   | "codexVersion"
   | "signedOut"
+  | "signInLocked"
   | "serverName"
   | "homeChanged"
   | "folderUnusable"

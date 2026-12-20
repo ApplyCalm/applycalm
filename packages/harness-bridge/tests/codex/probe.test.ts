@@ -19,11 +19,12 @@ import {
   startCodexChatGptLogin,
 } from "../../src/codex/probe.ts";
 import { isGone, until } from "./processes.ts";
-import { onSession, readSession, replaySession } from "./replay.ts";
+import { onSession, readSession, replaySession, signedOutSession } from "./replay.ts";
 
 // The sessions were recorded from Codex in stand-in homes, with the network shut.
 const HOME = "/stand-in/home";
 const CODEX_HOME = "/stand-in/home/.codex";
+const SIGNED_OUT = signedOutSession(HOME, "file");
 const here = dirname(fileURLToPath(import.meta.url));
 const stub = join(here, "..", "fixtures", "codex", "record-args.ts");
 
@@ -130,9 +131,7 @@ void test("the Agent menu offers a picture model on a later page once, without h
 });
 
 void test("a Codex with no sign-in is refused before any model is chosen", async () => {
-  const failure = await onSession("probe-signed-out", (client) =>
-    Effect.flip(probeCodex(client, HOME)),
-  );
+  const failure = await onSession(SIGNED_OUT, (client) => Effect.flip(probeCodex(client, HOME)));
   assert.ok(failure instanceof CodexSignedOut, String(failure));
 });
 
@@ -167,7 +166,7 @@ void test("probeCodex honors an explicit preferred model when signed in, and sti
   );
   assert.equal(chosen, "gpt-6.2-astra");
 
-  const refused = await onSession("probe-signed-out", (client) =>
+  const refused = await onSession(SIGNED_OUT, (client) =>
     Effect.flip(probeCodex(client, HOME, "gpt-6.2-astra")),
   );
   assert.ok(refused instanceof CodexSignedOut, String(refused));
@@ -185,7 +184,7 @@ void test("inspectCodex reports account status and available models from the rec
     isDefault: true,
   });
 
-  const signedOut = await onSession("probe-signed-out", (client) => inspectCodex(client, HOME));
+  const signedOut = await onSession(SIGNED_OUT, (client) => inspectCodex(client, HOME));
   assert.equal(signedOut.signedIn, false);
   assert.equal(signedOut.accountKind, null);
 });
