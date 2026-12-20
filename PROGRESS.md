@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 325 is in review on `held-until-turn-starts`. Rerun the council, merge, then 326.
+Next 325 is on `held-until-turn-starts`. Merge, then 326.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -333,7 +333,7 @@ The stack holds 235 to 246.
 332. Refresh statuses after a sign-out whose Codex goes before its check (PR 347).
 333. Check the default Codex after a made account's sign-in while its holder loads (PR 347).
 334. Keep another application's held form when a harness fails before its turn starts.
-335. Give the person the tab on Send it before a fill's tools start.
+335. Give the person the tab on Send it before a fill's tools start, and recheck it when a read ends.
 
 ## Questions
 
@@ -347,4 +347,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A failed Send it can be pressed again.
+- 2026-12-20 A stopped fake turn never starts.

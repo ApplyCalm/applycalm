@@ -155,6 +155,8 @@ export function fakeHarness(
     const made = Effect.tryPromise({
       try: async (signal) => {
         await starts?.(signal);
+        // A start that ends after its turn stopped, as a file written on, never starts the turn.
+        signal.throwIfAborted();
         turn.started?.();
         await told?.(turn.task);
         await work();

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { Cause, Effect, Exit, Fiber, Schema } from "effect";
 import { CodexGone } from "../src/codex/client.ts";
 import { ProviderNotConfirmed } from "../src/codex/lockdown.ts";
@@ -43,6 +44,14 @@ const PROPOSAL: ImportProposal = {
   ],
 };
 
+/** What every turn here is given besides its tool server. */
+const TURN = {
+  cwd: "/stand-in/run",
+  prompt: "APPLYCALM_PROMPT",
+  compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+  task: "APPLYCALM_TASK",
+};
+
 /** What a test hears of a fake turn: its task, the agent's words and each call's reply. */
 interface Heard {
   readonly told?: (task: string) => Promise<void>;
@@ -64,10 +73,7 @@ async function turnOf(
   const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
   try {
     const turn: HarnessTurn = {
-      cwd: "/stand-in/run",
-      prompt: "APPLYCALM_PROMPT",
-      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
-      task: "APPLYCALM_TASK",
+      ...TURN,
       server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
       ...(said === undefined ? {} : { said }),
       ...(started === undefined ? {} : { started }),
@@ -149,6 +155,35 @@ void test("a fake turn with starts says it started only once starts resolves", a
   assert.deepEqual(seen, ["ready", "started"]);
 });
 
+void test("a fake turn stopped while it starts never says it started, though its start ends after", async () => {
+  const seen: string[] = [];
+  const { promise: asked, resolve: ask } = Promise.withResolvers<void>();
+  const { promise: ready, resolve: beReady } = Promise.withResolvers<void>();
+  // As a file the start writes is written on after its turn stops.
+  const starts = async () => {
+    ask();
+    await ready;
+  };
+  const turn: HarnessTurn = {
+    ...TURN,
+    server: {
+      url: "http://127.0.0.1:9/mcp",
+      authorization: "Bearer synthetic",
+      toolTimeoutSec: 60,
+    },
+    started: () => {
+      seen.push("started");
+    },
+  };
+  const fiber = Effect.runFork(fakeHarness([], { starts }).runTurn(turn));
+  await asked;
+  await Effect.runPromise(Fiber.interrupt(fiber));
+  beReady();
+  // The start's end and what follows it run before the next turn of the event loop.
+  await nextTurn();
+  assert.deepEqual(seen, []);
+});
+
 const FailedResult = Schema.Struct({ isError: Schema.Literal(true) });
 
 void test("the fake hands each call's reply, with its tool's name, to the test, refusals too", async () => {
@@ -218,10 +253,7 @@ void test("a fake turn can wait after its calls until it is stopped, as a turn a
   const tools = await startImportTools({ files: [FILE], propose });
   try {
     const turn: HarnessTurn = {
-      cwd: "/stand-in/run",
-      prompt: "APPLYCALM_PROMPT",
-      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
-      task: "APPLYCALM_TASK",
+      ...TURN,
       server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
     };
     const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
@@ -243,10 +275,7 @@ void test("a stopped fake turn can hold its end until the test lets it go, as Co
   const tools = await startImportTools({ files: [FILE], propose: () => reach() });
   try {
     const turn: HarnessTurn = {
-      cwd: "/stand-in/run",
-      prompt: "APPLYCALM_PROMPT",
-      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
-      task: "APPLYCALM_TASK",
+      ...TURN,
       server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
     };
     const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
@@ -288,10 +317,7 @@ void test("a fake turn can end after its calls once the test releases it, as a t
   const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
   try {
     const turn: HarnessTurn = {
-      cwd: "/stand-in/run",
-      prompt: "APPLYCALM_PROMPT",
-      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
-      task: "APPLYCALM_TASK",
+      ...TURN,
       server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
     };
     const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
@@ -315,10 +341,7 @@ void test("a fake turn can end after its calls once the test releases it, as a t
 void test("a fake turn can fail as Codex fails, before it calls a tool", async () => {
   const refusal = new ProviderNotConfirmed({ name: null, address: "https://llm.example.com/v1" });
   const turn: HarnessTurn = {
-    cwd: "/stand-in/run",
-    prompt: "APPLYCALM_PROMPT",
-    compactPrompt: "APPLYCALM_COMPACT_PROMPT",
-    task: "APPLYCALM_TASK",
+    ...TURN,
     server: { url: "http://127.0.0.1:9/mcp", authorization: "Bearer none", toolTimeoutSec: 60 },
   };
   const failed = await Effect.runPromise(
@@ -394,10 +417,7 @@ void test("a fake search turn hands on each search's addresses, then its answer,
   );
   const status = await Effect.runPromise(
     harness.runSearch({
-      cwd: "/stand-in/run",
-      prompt: "APPLYCALM_PROMPT",
-      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
-      task: "APPLYCALM_TASK",
+      ...TURN,
       said: hear,
       found: hear,
     }),
@@ -409,10 +429,7 @@ void test("a fake search turn hands on each search's addresses, then its answer,
 /** A search turn of the fake that makes no call and ends as `end` says. */
 const search = (end: FakeEnd) =>
   fakeHarness([], end).runSearch({
-    cwd: "/stand-in/run",
-    prompt: "APPLYCALM_PROMPT",
-    compactPrompt: "APPLYCALM_COMPACT_PROMPT",
-    task: "APPLYCALM_TASK",
+    ...TURN,
     found: () => Promise.resolve(),
   });
 
