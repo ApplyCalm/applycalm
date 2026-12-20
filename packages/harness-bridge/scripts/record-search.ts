@@ -74,9 +74,11 @@ const status = await Effect.runPromise(
       const client = yield* makeCodexClient(recorder.watch(transport), lockedAnswer);
       const threadId = yield* searchThread(client, request);
       const params = turnStartParams(threadId, STAND_INS.task);
-      const ended = yield* runTurn(client, params, undefined, (addresses) => {
-        found.push(addresses);
-        return Promise.resolve();
+      const ended = yield* runTurn(client, params, {
+        found: (addresses) => {
+          found.push(addresses);
+          return Promise.resolve();
+        },
       });
       // Codex starts the person's notify program after a turn ends and reports nothing about it,
       // so Codex keeps running a while for the marker to appear, as the lockdown's record waits.

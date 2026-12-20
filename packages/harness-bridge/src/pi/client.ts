@@ -238,6 +238,7 @@ export const runPi = (command: Command, turn: HarnessTurn, selected: PiModel, ef
       }));
       yield* call("extension", () => unlink(command.ready));
       const result = yield* call("reply", (signal) => {
+        turn.started?.();
         rpc.start({ message: "ApplyCalm task:\n" + turn.task, images });
         return settled(rpc, turn, signal).finally(rpc.readDone);
       });

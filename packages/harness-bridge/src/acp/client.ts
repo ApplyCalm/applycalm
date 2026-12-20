@@ -264,6 +264,7 @@ export const runAcp = (
             yield* call("search", () => access(ready));
           }
           active = opened.sessionId;
+          turn.started?.();
           const result = yield* call("prompt", (signal) =>
             agent.request(
               session.prompt,

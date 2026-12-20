@@ -12,10 +12,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const runs = join(here, "..", "runs");
 const stub = join(here, "..", "fixtures", "codex", "record-args.ts");
 
-void test("codexHarness launches the probe with plugins, analytics and telemetry off", async () => {
+void test("codexHarness launches the probe with plugins, analytics and telemetry off, and a turn whose Codex goes never starts", async () => {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "harness-probe-"));
   const capture = join(folder, "probe-args.json");
+  let starts = 0;
   try {
     const harness = codexHarness({
       program: stub,
@@ -37,12 +38,16 @@ void test("codexHarness launches the probe with plugins, analytics and telemetry
             authorization: "Bearer test",
             toolTimeoutSec: 5,
           },
+          started: () => {
+            starts += 1;
+          },
         }),
       ),
     );
     assert.ok(failure instanceof CodexGone, String(failure));
     const seen: unknown = JSON.parse(readFileSync(capture, "utf8"));
     assert.deepEqual(seen, probeLaunchArguments());
+    assert.equal(starts, 0);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

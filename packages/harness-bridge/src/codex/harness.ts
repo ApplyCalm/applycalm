@@ -57,7 +57,7 @@ const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
       const model = yield* modelFor(codex, turn.cwd, (turn.pictures?.length ?? 0) > 0);
       const { effort, serviceTier, ...setup } = codex;
       const started = yield* startFor({ ...setup, ...turn, model }, { effort, serviceTier });
-      return yield* runTurn(started.client, turnParamsFor(started, turn), turn.said);
+      return yield* runTurn(started.client, turnParamsFor(started, turn), turn);
     }),
   );
 
@@ -71,7 +71,7 @@ const runCodexSearch = (codex: CodexSetup, turn: SearchTurn) =>
       const started = yield* startSearchCodex({ ...setup, ...turn, model });
       const choice = offeredChoice(started.traits, { effort, serviceTier });
       const params = turnStartParams(started.threadId, turn.task, choice);
-      return yield* runTurn(started.client, params, turn.said, turn.found);
+      return yield* runTurn(started.client, params, turn);
     }),
   );
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +7,8 @@ import { test } from "node:test";
 import { Effect, Result } from "effect";
 import { runPi } from "../../src/pi/client.ts";
 
-async function run(scenario: string, effort?: string) {
+/** Runs Pi on `scenario`, and keeps in `starts` what Pi had received each time the turn started. */
+async function run(scenario: string, effort?: string, starts?: string[]) {
   const cwd = await mkdtemp(join(tmpdir(), "pi-rpc-"));
   const command = {
     program: process.execPath,
@@ -31,6 +33,7 @@ async function run(scenario: string, effort?: string) {
       if (scenario === "storage") throw new Error("Sample workspace write failed");
       words.push(text);
     },
+    started: () => starts?.push(readFileSync(join(cwd, "calls"), "utf8")),
   };
   const selected = { provider: "sample", id: scenario === "mismatch" ? "other" : "scripted" };
   try {
@@ -63,6 +66,15 @@ await test("Pi receives text, never a command, refuses approvals and waits for s
     calls: "get_state\nprompt\nextension_ui_response\n",
     words: ["First\u2028line\u2029second", "Finished"],
   });
+});
+
+await test("Pi says the turn started just before the task goes out, and never when it doesn't", async () => {
+  const starts: string[] = [];
+  assert.equal((await run("normal", undefined, starts)).end, "completed");
+  assert.deepEqual(starts, ["get_state\n"]);
+  const none: string[] = [];
+  assert.equal((await run("missing", undefined, none)).end, "extension");
+  assert.deepEqual(none, []);
 });
 
 await test("a text-only Pi model receives no pictures or prompt", async () => {

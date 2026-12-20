@@ -53,6 +53,26 @@ void test("a locked thread starts as recorded, and its turn runs ApplyCalm's too
   assert.equal(status, "completed");
 });
 
+void test("a turn says once that it starts, on a thread that started", async () => {
+  let starts = 0;
+  const status = await onSession(
+    "locked-turn",
+    (client) =>
+      lockThread(client, THREAD).pipe(
+        Effect.flatMap((threadId) =>
+          runTurn(client, turnStartParams(threadId, STAND_INS.task), {
+            started: () => {
+              starts += 1;
+            },
+          }),
+        ),
+      ),
+    lockedAnswer,
+  );
+  assert.equal(status, "completed");
+  assert.equal(starts, 1);
+});
+
 // The search thread the record script started: the locked thread without ApplyCalm's server.
 const SEARCH: SearchRequest = {
   ...SEARCH_REQUEST,
@@ -69,9 +89,11 @@ void test("a search thread starts as recorded, and its turn gives the address of
     (client) =>
       searchThread(client, SEARCH).pipe(
         Effect.flatMap((threadId) =>
-          runTurn(client, turnStartParams(threadId, STAND_INS.task), undefined, (addresses) => {
-            found.push(addresses);
-            return Promise.resolve();
+          runTurn(client, turnStartParams(threadId, STAND_INS.task), {
+            found: (addresses) => {
+              found.push(addresses);
+              return Promise.resolve();
+            },
           }),
         ),
       ),
@@ -162,7 +184,9 @@ void test("the person gets the agent's answers in the turn, and not its commenta
         );
         const client = yield* makeCodexClient(replay.transport, lockedAnswer);
         const threadId = yield* lockThread(client, THREAD);
-        const ended = yield* runTurn(client, turnStartParams(threadId, STAND_INS.task), keep);
+        const ended = yield* runTurn(client, turnStartParams(threadId, STAND_INS.task), {
+          said: keep,
+        });
         yield* replay.finished;
         return ended;
       }),
@@ -211,9 +235,11 @@ void test("the run gets each address a search of the turn lists, and nothing fro
         const client = yield* makeCodexClient(replay.transport, lockedAnswer);
         const threadId = yield* lockThread(client, THREAD);
         const params = turnStartParams(threadId, STAND_INS.task);
-        const ended = yield* runTurn(client, params, undefined, (addresses) => {
-          found.push(addresses);
-          return Promise.resolve();
+        const ended = yield* runTurn(client, params, {
+          found: (addresses) => {
+            found.push(addresses);
+            return Promise.resolve();
+          },
         });
         yield* replay.finished;
         return ended;

@@ -31,7 +31,7 @@ import {
   SkillsAnswer,
   type UserSetup,
 } from "./lockdown.ts";
-import type { HarnessTurn, TurnPicture } from "../harness.ts";
+import type { HarnessTurn, SearchTurn, TurnPicture } from "../harness.ts";
 import { startCodex } from "./process.ts";
 import { checkPictures, modelTraits, type TurnChoice } from "./traits.ts";
 import { CodexTurnFailed, type LastError, lastError, whyFailed } from "./turn-failure.ts";
@@ -313,26 +313,27 @@ export const turnParamsFor = (
 ) => turnStartParams(started.threadId, turn.task, started.choice, turn.pictures);
 
 /**
- * Sends one turn on the thread, and answers how the turn ended. Each answer the agent gives in
- * the turn goes to `said` as it completes, and the addresses each web search lists go to `found`.
+ * Sends one turn on the thread, and answers how the turn ended. `heard.started` hears that the
+ * turn starts, just before Codex gets the task. Each answer the agent gives in the turn goes to
+ * `heard.said` as it completes, and the addresses each web search lists go to `heard.found`.
  * A turn Codex ends as failed fails with `CodexTurnFailed` when Codex said why, in the words
  * T3 Code shows (`whyFailed`).
  */
 export const runTurn = (
   client: CodexClient,
   params: ReturnType<typeof turnStartParams>,
-  said?: Said,
-  found?: Found,
+  heard: Partial<Pick<SearchTurn, "said" | "found" | "started">> = {},
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
       const events = yield* client.subscribe;
+      heard.started?.();
       const started = yield* client.request("turn/start", params, TurnStarted);
       let last: LastError | undefined;
       const ended = Effect.gen(function* () {
         const event = yield* nextEvent(client, events);
         if (event.method === "item/completed") {
-          yield* tell(event.params, started.turn.id, said, found);
+          yield* tell(event.params, started.turn.id, heard.said, heard.found);
           return undefined;
         }
         if (event.method === "error") last = lastError(event.params, started.turn.id) ?? last;
