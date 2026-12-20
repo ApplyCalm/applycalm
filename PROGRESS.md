@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 323 is in review on `later-end`. Run its council, merge, then Next 324.
+Next 323 is in review on `later-end`, with its council's fixes. Merge it, then Next 324.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -257,13 +257,13 @@ The stack holds 235 to 246.
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
 257. Done.
 258. Check whether pressing an open search result step after leaving it for the composer moves its label before the click lands. Focusing links already takes 44 px from the feed (PR 275).
-259. Done (PR 282).
-260. Done (PR 283).
-261. Done (PR 281).
-262. Done (PR 284).
-263. Done (PR 285).
+259. Done.
+260. Done.
+261. Done.
+262. Done.
+263. Done.
 264. Check recovery after power loss between saving the CV files and committing approval. The open card fix merged in PR 286.
-265. Done (PR 293).
+265. Done.
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
 268. Reject duplicate change numbers before printing a CV. Storage already refuses them before saving (Gemini, reviewed-cv-approval).
@@ -272,28 +272,28 @@ The stack holds 235 to 246.
 271. Check how tabs report debugger attachment and colour command failures, including retries while a renderer is still down (Codex and Gemini, PR 289).
 272. Check whether `sentInto` keeps references to closed tabs after cross-tab navigation (Gemini, PR 289).
 273. Check how the action guard attributes a cross-tab POST when Electron omits the frame. Any guard change needs its own review (Gemini, PR 289).
-274. Done (PR 290).
-275. Done (PR 291).
-276. Done (PR 292).
-277. Done (PR 294).
-278. Done (PR 295).
-279. Done (PR 296).
-280. Done (PR 297).
-281. Done (PR 298).
-282. Done (PR 299).
-283. Done (PR 299).
-284. Done (PR 300).
-285. Done (PR 301).
-286. Done (PR 302).
-287. Done (PR 303).
-288. Done (PR 304).
-289. Done (PR 305).
-290. Done (PR 306).
-291. Done (PR 307).
-292. Done (PR 304).
-293. Done (PR 308).
-294. Done (PR 309).
-295. Done (PR 310).
+274. Done.
+275. Done.
+276. Done.
+277. Done.
+278. Done.
+279. Done.
+280. Done.
+281. Done.
+282. Done.
+283. Done.
+284. Done.
+285. Done.
+286. Done.
+287. Done.
+288. Done.
+289. Done.
+290. Done.
+291. Done.
+292. Done.
+293. Done.
+294. Done.
+295. Done.
 296. Check queued actions after a failed Archive (Next 294).
 297. Check failed form cancellation writes, unreadable form pictures, tab exceptions on review, malformed record links and job warnings under Settings (PR 309).
 298. Done.
@@ -328,6 +328,8 @@ The stack holds 235 to 246.
 327. Name a Codex folder Windows won't let ApplyCalm save in (PR 345).
 328. Name a Codex sign-in file another user owns, as after `sudo codex login` (PR 345).
 329. Say in the Agent menu when the Codex folder can't be used (PR 345).
+330. Word a run's end for when Try again is hidden, on a Pi job with no link, or does nothing (PR 346).
+331. Open a run with an event kind a newer build added, and keep a newer build's fields on rewrite (PR 346).
 
 ## Questions
 
@@ -341,4 +343,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 An application whose run a newer build ended for a reason this build doesn't know opens again, says so, and keeps that end as saved.
+- 2026-12-20 PR 346's council: a newer build's end keeps its own fields, a saved end names a known reason, and its words go to the agent.

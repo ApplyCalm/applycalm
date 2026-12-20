@@ -996,6 +996,7 @@
       "codexError": "Codex stopped with an error. What the agent saved is kept. Press Try again to go on.",
       "laterBuild": "A newer version of ApplyCalm ended this run, so this version can’t say why. What the agent saved is kept. Press Try again to go on.",
       "codexSaid": "Codex said",
+      "agentSaid": "The agent said",
       "byPerson": "Your saved work is still here. Press Try again.",
       "otherApplication": "You set the agent to work on another application, so it stopped here. What it saved is kept. Press Try again to go on.",
       "notPublic": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still here. Press Try again to continue. If the job link keeps stopping the agent, start a new application with the public link to the job.",

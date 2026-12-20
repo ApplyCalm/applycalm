@@ -1,6 +1,6 @@
 // The run a job link starts, as the page shows it, and what the page sends about it (ARCHITECTURE
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
-import { DownloadWhy } from "@applycalm/core/run-events";
+import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { SENT_MAX } from "./sent-job.ts";
@@ -184,35 +184,6 @@ export const PatchSchema = Schema.Union([
   }),
 ]);
 
-/** Why a run ended early, for each reason this build has words for. */
-const RunEndReason = Schema.Literals([
-  "tinyfishKey",
-  "openCodeSearch",
-  "openCodeCleanup",
-  "openCodeFailed",
-  "piFailed",
-  "piEffort",
-  "piLink",
-  "codexMissing",
-  "codexVersion",
-  "signedOut",
-  "serverName",
-  "homeChanged",
-  "folderUnusable",
-  "accountFolderChanged",
-  "modelNotListed",
-  "picturesUnsupported",
-  "excludedCv",
-  "stopped",
-  "codexError",
-  "byPerson",
-  "tookControl",
-  "otherApplication",
-  "postingClosed",
-  "notPublic",
-  "noPage",
-  "noResults",
-]);
 /** Whether this build knows the end reason `reason`, which a newer build may not have given. */
 export const knownEnd = Schema.is(RunEndReason);
 
