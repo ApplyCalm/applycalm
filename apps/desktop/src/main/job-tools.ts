@@ -139,8 +139,6 @@ export interface Made {
   helpers?: ManagedHelperRunner;
   /** Set once the turn's tools open the tab, as a fill's and a first turn's do. */
   onTab?: true;
-  /** The application that had the tab before the turn's tools opened it. */
-  from?: number | undefined;
   /** Set once the turn's harness hands its agent the task. */
   took?: true;
 }
@@ -329,7 +327,6 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   const mayDrive = () => made.owner?.owner.agentMay();
   const openPages = async () => {
     made.onTab = true;
-    made.from = runs.readers.currentApplication();
     const offWeb = () => offTheWeb(runs, application, scope.ended);
     const reader = await runs.readers.readerFor(application);
     return browserRun(options, reader, scope, { mayDrive, offWeb });
@@ -373,7 +370,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
  * it, so a form, a download or a new tab there is that application's again (§4.4).
  */
 function leaveTab(runs: Runs, application: number, made: Made): void {
-  if (made.onTab && made.took !== true) runs.readers.giveBack(application, made.from);
+  if (made.onTab && made.took !== true) runs.readers.giveBack(application);
 }
 
 type TurnScope = (TurnRun | SearchRun) & Partial<Confirmed>;

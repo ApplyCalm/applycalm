@@ -139,9 +139,15 @@ export async function stopTurn(
   await runs.ends.stop(fiber);
 }
 
+/** The tab is `application`'s no more, nor goes back to it after another turn's failed start. */
+function forgetTab(readers: Runs["readers"], application: number): void {
+  tabOwners.forgetOwner(application);
+  readers.forget(application);
+}
+
 /** Ends the turn of `application`, whose posting closed, as `JobRuns.settle` says. */
 export async function settleClosed(
-  runs: Stopping & { readonly options: Pick<JobRunOptions, "heldForms"> },
+  runs: Stopping & Pick<Runs, "readers"> & { readonly options: Pick<JobRunOptions, "heldForms"> },
   starting: OneAtATime,
   application: number,
 ): Promise<void> {
@@ -154,7 +160,7 @@ export async function settleClosed(
     () => idle,
     () => (runs.working.get(application) !== current ? stop() : undefined),
     () => dropForms(runs.options.heldForms(application)),
-    () => tabOwners.forgetOwner(application),
+    () => forgetTab(runs.readers, application),
   ]);
 }
 
@@ -176,7 +182,7 @@ export async function leaveWork(
   await move();
   if (leaving) {
     dropForms(runs.options.heldForms(application));
-    tabOwners.forgetOwner(application);
+    forgetTab(runs.readers, application);
   }
   return true;
 }
