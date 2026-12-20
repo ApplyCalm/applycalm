@@ -9,6 +9,7 @@ import { Effect, type Fiber } from "effect";
 import type { OnBeforeRequestListenerDetails, WebContents } from "electron";
 import { heldLines } from "../../src/main/held-lines.ts";
 import { settleClosed } from "../../src/main/job-cleanup.ts";
+import { readerManager } from "../../src/main/job-readers.ts";
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
@@ -21,19 +22,28 @@ export async function closedWithHeldForm(page: WebContents, folder: string) {
   const workspace = openWorkspace(folder);
   const { application, held } = await lineOf(workspace);
   const fiber = Effect.runFork(Effect.never);
+  const readers = readerManager(() => page);
   const runs = {
     working: new Map<number, Turn>([[application, fiber]]),
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
     options: { heldForms: held.formsOf },
+    readers,
   };
   runs.ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
   const check = heldOn(page, application, held.watch);
-  // Another application's turn, whose harness failed before it started, has the tab now.
+  await readers.readerFor(application);
+  // Another application's turn, whose harness has not started yet, has the tab now.
   const other = await workspace(newJob());
-  tabOwners.bindPrimary(page.id, other);
+  await readers.readerFor(other);
   await assert.rejects(settleClosed(runs, oneAtATime(), application), /Failed to close tools/);
   check(other);
+  // Its harness then fails before its agent has the task. The tab stays the other's, as the
+  // first application left work (council on PR 357).
+  readers.giveBack(other);
+  assert.equal(tabOwners.ownerOf(page.id), other);
+  assert.equal(readers.currentApplication(), other);
+  await (await readers.readerFor(other)).close();
   tabOwners.forgetOwner(other);
 }
 
@@ -69,6 +79,7 @@ export async function closedAfterSent(page: WebContents, folder: string) {
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
     options: { heldForms: held.formsOf },
+    readers: readerManager(() => page),
   };
   runs.ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
   await assert.rejects(settleClosed(runs, oneAtATime(), application), /Failed to close tools/);

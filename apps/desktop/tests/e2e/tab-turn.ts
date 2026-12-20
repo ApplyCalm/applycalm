@@ -16,6 +16,7 @@ import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
 import { settleClosed } from "../../src/main/job-cleanup.ts";
+import { readerManager } from "../../src/main/job-readers.ts";
 import { moved } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
 import type { FillControl } from "../../src/main/fill-control.ts";
@@ -51,6 +52,7 @@ async function closedWhileStopping() {
     ends: turnEnds(),
     driven: new Map<number, Driven>(),
     options: { heldForms: () => new Set<string>() },
+    readers: readerManager(() => assert.fail("A closed posting reads no tab")),
   };
   const over = new AbortController();
   runs.ends.keep(fiber, { over });

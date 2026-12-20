@@ -57,6 +57,14 @@ async function heldEnds(page: Page, id: string): Promise<boolean[]> {
   return ends();
 }
 
+/** The forms application `id` held, by the notes its runs keep. */
+async function heldOf(page: Page, id: string): Promise<string[]> {
+  const view = await page.evaluate((application) => window.applycalm.getJob(application), id);
+  return view.runs
+    .flatMap((run) => run.events)
+    .flatMap((event) => (event.kind === "held" ? [event.form] : []));
+}
+
 /** Leaves the open application for the list, and opens application `id` again, as the person does. */
 async function openAgain(page: Page, id: string): Promise<void> {
   await page.evaluate(() => {
@@ -178,11 +186,11 @@ void test(
         if (Date.now() > deadline) throw new Error("The other turn's harness did not start");
         await setImmediate();
       }
-      await openAgain(app.page, id);
-      const card = app.page
-        .getByRole("article")
-        .filter({ hasText: say("feed.held", { site: SITE }) });
-      await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
+      // The card's Send it, awaited until its handler is done, so a form it let go is on its way
+      // before the other turn starts (council on PR 357).
+      const [form = ""] = await heldOf(app.page, id);
+      const press = { application: id, form };
+      await app.page.evaluate((given) => window.applycalm.sendHeldForm(given), press);
       writeFileSync(files.startsWhen, "");
       assert.deepEqual(await heldEnds(app.page, id), [false]);
       assert.equal(sent(), before);
