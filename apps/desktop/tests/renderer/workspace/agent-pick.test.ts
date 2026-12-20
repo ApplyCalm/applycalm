@@ -197,3 +197,9 @@ void test("the models column says why it lists none: checking, a failed check, o
   assert.equal(modelsStatus(OVERVIEW), undefined);
   assert.equal(listsModels(changed), false);
 });
+
+void test("the models column names a default Codex folder ApplyCalm can't use", () => {
+  const error = { ...OVERVIEW, state: "error" as const, signedIn: false, models: [] };
+  assert.equal(modelsStatus({ ...error, folderUnusable: true }), "folderUnusable");
+  assert.equal(modelsStatus(error), "failed");
+});

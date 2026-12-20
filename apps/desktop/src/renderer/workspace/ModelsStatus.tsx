@@ -22,6 +22,7 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
   const words = {
     checking: t("composer.checkingModels"),
     failed: t("composer.modelsFailed"),
+    folderUnusable: t("composer.folderUnusable"),
     homeChanged: t("composer.homeChanged"),
     accountFolderChanged: t("composer.accountFolderChanged"),
   };
@@ -31,6 +32,7 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
         {catalog === "loading" ? <p>{words.checking}</p> : null}
         {direct.homeChanged ? <p>{words.homeChanged}</p> : null}
         {direct.accountFolderChanged ? <p>{words.accountFolderChanged}</p> : null}
+        {direct.folderUnusable ? <p>{words.folderUnusable}</p> : null}
         {direct.codexFailed ? <p>{words.failed}</p> : null}
         {direct.pi ? <p>{t("settings.providers.pi.failed")}</p> : null}
         {direct.piSignIn && showPiHelp ? (

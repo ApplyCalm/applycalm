@@ -18,7 +18,10 @@ const key = "made-up-key-0001";
 const home = process.env["CODEX_HOME"];
 const plain = home !== undefined && existsSync(join(home, "plain-model"));
 const model = home && existsSync(join(home, "long-model")) ? "x".repeat(201) : "plain";
-const marker = home === undefined ? undefined : join(home, "test-login");
+// Beside the home, a sign-in stays removable when the home takes no new file, as on Windows.
+const outside = home !== undefined && existsSync(join(home, "login-outside"));
+const marker =
+  home === undefined ? undefined : outside ? `${home}.test-login` : join(home, "test-login");
 const request = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({

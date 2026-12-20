@@ -747,6 +747,7 @@
     "modelsFailed": "Could not read this account's models",
     "homeChanged": "Restore this account’s original Codex folder and permissions, then check the account in Settings.",
     "accountFolderChanged": "ApplyCalm can’t use the folder it keeps for this account in its data folder. Restore that folder and its permissions, then check the account in Settings.",
+    "folderUnusable": "ApplyCalm can’t use your Codex folder. Make sure it exists and you can open it and save files in it, then press Check models again.",
     "nextTurn": "Applies from the agent's next turn"
   },
   "start": {

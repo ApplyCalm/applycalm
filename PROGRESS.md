@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 328 is on `codex-sign-in-file`. Then 329.
+Next 329 is on `codex-folder-menu`. Then 330.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -327,7 +327,7 @@ The stack holds 235 to 246.
 326. Done.
 327. Done.
 328. Done.
-329. Say in the Agent menu when the Codex folder can't be used (PR 345); let Settings sign out of it (PR 350).
+329. Done.
 330. Word a run's end for when Try again is hidden, on a Pi job with no link, or does nothing (PR 346).
 331. Open a run with a newer build's event kind and keep its fields on rewrite (PR 346).
 332. Refresh statuses after a sign-out whose Codex goes before its check (PR 347).
@@ -349,4 +349,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Answered PR 351's council.
+- 2026-12-20 The Agent menu names an unusable Codex folder, and sign-out needs no new file.

@@ -95,6 +95,14 @@ async function unlessUnusable<T>(folder: Promise<T>): Promise<T | undefined> {
   }
 }
 
+/**
+ * The folder a sign-out may clear, checked by its path and access alone. Removing a sign-in needs
+ * no new file, and Windows can refuse new files in a folder yet let one go.
+ */
+export async function signOutFolderOf(env: Readonly<Record<string, string>>) {
+  return await unlessUnusable(codexFolder(env));
+}
+
 export async function folderOf(
   env: Readonly<Record<string, string>>,
   canCreate?: (home: string) => boolean,
