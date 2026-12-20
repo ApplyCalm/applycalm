@@ -286,6 +286,8 @@ function keepTab(runs: Runs, application: number): void {
 export function sentByPerson(runs: Runs, application: number): void {
   const driven = runs.driven.get(application);
   if (driven === undefined || driven.owner.isPersons() || driven.run === "saving") return;
+  // A Hand back still waiting starts no fill then, so the person hands back again.
+  if (driven.run === "waiting") stopDriving(runs, application, driven);
   toPersonOf(runs, application, driven);
 }
 

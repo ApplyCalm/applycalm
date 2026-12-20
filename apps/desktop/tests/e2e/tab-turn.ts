@@ -310,22 +310,31 @@ async function readingDuringSave(page: WebContents, folder: string) {
   }
 }
 
-/** The cases of held forms and Send it on the host's tab, each in a folder under `folder`. */
-async function formsOnTab(page: WebContents, folder: string) {
+/**
+ * The cases of held forms and Send it on the host's tab, each in a folder under `folder`, where the
+ * agent may read the sites on this computer `local` holds.
+ */
+async function formsOnTab(page: WebContents, folder: string, local: readonly string[]) {
   await heldOnTab(page, folder);
   await lentTab(page, join(folder, "lent"));
-  await sentDuringFill(page, join(folder, "read-after"));
+  await sentDuringFill(page, join(folder, "read-after"), local);
+}
+
+/** Where the turn run writes its result, and the sites on this computer its agent may read. */
+interface TurnRun {
+  readonly result: string;
+  readonly local: readonly string[];
 }
 
 /** Runs the turns in a hidden tab so they never take focus. */
-export async function turnOfTab({ result }: { result: string }): Promise<void> {
+export async function turnOfTab({ result, local }: TurnRun): Promise<void> {
   await closedWhileStopping();
   const window = new BrowserWindow({ show: false });
   const page = window.webContents;
   await quitAfterFailedStop(page, join(dirname(result), "quit"));
   await takeAtStart(page, join(dirname(result), "startup"));
   await stopWhileEnding(page, join(dirname(result), "ending"));
-  await formsOnTab(page, dirname(result));
+  await formsOnTab(page, dirname(result), local);
   for (const handed of [true, false])
     await failedTakeNotice(page, join(dirname(result), "take"), handed);
   await closedDuringHandBack(page, join(dirname(result), "closed"), false);

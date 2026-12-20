@@ -24,8 +24,9 @@ async function pauseFill(runs: Runs, application: number, run: number) {
 }
 
 export function fillOwner(runs: Runs, application: number, driven: Driven, run: number): FillOwner {
-  // The page can post a form before the harness starts.
-  runs.control.set(application, { owner: "agent" });
+  // The page can post a form before the harness starts. A Send it before the tools came up gave
+  // the person the tab, and its hold stands (Next 335).
+  if (!driven.owner.isPersons()) runs.control.set(application, { owner: "agent" });
   const pause = () => pauseFill(runs, application, run);
   driven.pause = pause;
   return {

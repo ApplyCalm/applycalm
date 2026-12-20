@@ -48,7 +48,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "scheme") return (await import("./tab-scheme.ts")).schemeOfTab({ page, result });
       if (run === "look") return (await import("./tab-look.ts")).lookOfTab({ page, result });
       if (run === "public") return (await import("./tab-public.ts")).publicOfTab({ page, result });
-      if (run === "turn") return (await import("./tab-turn.ts")).turnOfTab({ result });
+      if (run === "turn") return (await import("./tab-turn.ts")).turnOfTab({ result, local });
       if (run === "look-all")
         return (await import("./tab-look-all.ts")).lookOfEveryTab({ page, result });
       return (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN });
