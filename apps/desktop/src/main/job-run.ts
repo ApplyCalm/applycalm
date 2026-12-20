@@ -258,8 +258,8 @@ export interface JobRuns {
    * hands the tab over, so the form is cancelled.
    */
   readonly heldFor: (tabId?: number) => number | undefined;
-  /** Gives the person the tab `application`'s turn drives (or all when omitted). */
-  readonly givePersonTab: (application?: number) => void;
+  /** Gives the person the tab `application`'s turn drives (or all when omitted), for a form on `tabId`. */
+  readonly givePersonTab: (application?: number, tabId?: number) => void;
   /** Gives the person the tab of `application`'s turn still starting, as their Send it does. */
   readonly sentByPerson: (application: number) => void;
   /** Ends every turn, waits until each one's end is kept, Codex gone, and starts none after. */

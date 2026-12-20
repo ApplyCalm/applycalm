@@ -34,6 +34,8 @@ export interface Driven {
   readonly owner: TabOwner;
   stopped?: "byPerson" | "tookControl";
   pause?: () => Promise<void>;
+  /** Set once a form on its application's line is held on the first tab, before the tab is lent. */
+  heldOnTab?: true;
 }
 
 /** What every turn of the runs shares. */
@@ -246,8 +248,14 @@ export function heldFor(
   return runs.working.size === 0 ? lastUser : undefined;
 }
 
-/** Gives the person the tab `application`'s turn drives (or all when omitted), and tells the page. */
-export function givePersonTab(runs: Runs, application?: number): void {
+/**
+ * Gives the person the tab `application`'s turn drives (or all when omitted), and tells the page.
+ * A form held on its line on the first tab keeps that tab its own after its turn, as the reply
+ * page its Send it opens is (§4.4).
+ */
+export function givePersonTab(runs: Runs, application?: number, tabId?: number): void {
+  const onFirstTab = tabId !== undefined && tabId === runs.options.tab().id;
+  if (application !== undefined && onFirstTab) keepTab(runs, application);
   if (application !== undefined && !runs.driven.has(application)) formHeld(runs, application);
   for (const [id, driven] of runs.driven) {
     if (application !== undefined && application !== id) continue;
@@ -256,6 +264,13 @@ export function givePersonTab(runs: Runs, application?: number): void {
     driven.owner.toPerson();
     runs.options.changed(id);
   }
+}
+
+/** Keeps the first tab with `application` after its turn, whether lent to it yet or not. */
+function keepTab(runs: Runs, application: number): void {
+  runs.readers.keep(application);
+  const driven = runs.driven.get(application);
+  if (driven !== undefined) driven.heldOnTab = true;
 }
 
 /** Gives the person the tab of `application`'s turn whose tools are up while the tab is the agent's. */
@@ -269,7 +284,8 @@ export function sentByPerson(runs: Runs, application: number): void {
 export function heldTabs(runs: Runs, lastUser: () => number | undefined) {
   return {
     heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId),
-    givePersonTab: (application?: number) => givePersonTab(runs, application),
+    givePersonTab: (application?: number, tabId?: number) =>
+      givePersonTab(runs, application, tabId),
     sentByPerson: (application: number) => sentByPerson(runs, application),
   };
 }
@@ -367,11 +383,11 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
 
 /**
  * A turn whose harness never hands its agent the task leaves the tab to the application that had
- * it, so a form, a download or a new tab there is that application's again (§4.4). A form held
- * there on the turn's own line keeps the tab, so its Send it still sends it.
+ * it, so a form, a download or a new tab there is that application's again (§4.4). A form on the
+ * turn's own line on that tab, held now or held while it was lent, keeps the tab.
  */
 function leaveTab(runs: Runs, application: number, made: Made): void {
-  if (!made.onTab || made.took === true) return;
+  if (!made.onTab || made.took === true || made.owner?.heldOnTab === true) return;
   const { heldForms, tab } = runs.options;
   if (heldForms(application, tab().id).size === 0) runs.readers.giveBack(application);
 }

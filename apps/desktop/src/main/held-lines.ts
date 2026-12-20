@@ -22,8 +22,8 @@ export interface HeldOptions {
   readonly lineFor: (tabId?: number) => number | undefined;
   /** The application whose turn has the tab `tabId` now, or last had it while none works. */
   readonly userOf: (tabId: number) => number | undefined;
-  /** Gives the tab to the person if `application`'s turn drives it. */
-  readonly toPerson: (application: number) => void;
+  /** Gives the tab to the person if `application`'s turn drives it, as its line holds a form on `tabId`. */
+  readonly toPerson: (application: number, tabId: number) => void;
   /** Gives the person the tab of `application`'s turn still starting, as their Send it acts on it. */
   readonly sends: (application: number) => void;
   readonly changed: (application: number) => void;
@@ -156,7 +156,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     const replaced = other ? undefined : prior;
     owners.set(form.id, { application, tab: form.tab });
     if (replaced !== undefined) owners.delete(replaced);
-    options.toPerson(application);
+    options.toPerson(application, form.tab);
     const note = { form: form.id, site: form.site };
     keep(application, noteHeld(application, note, replaced), () => {
       if (replaced !== undefined) shown.delete(replaced);

@@ -38,10 +38,16 @@ export async function lentTab(page: WebContents, folder: string) {
   await pressedAsOtherOpens(page, join(folder, "pressed"));
   await lentAsNoteWritten(page, join(folder, "noting"));
   await sentBeforeOtherFails(page, join(folder, "sent"));
+  await sentDuringOther(page, join(folder, "during"));
+  await sentAsLinkFails(page, join(folder, "link"));
 }
 
-/** What a turn does with the tab: before its tools open it, and once they have. */
+/**
+ * What a turn does with the tab: before its tools open it, and once they have. A turn with
+ * `drives` false never drives the tab, as a job link's turn.
+ */
 interface During {
+  readonly drives?: false;
   readonly beforeOpen?: () => void;
   readonly opened?: () => void;
 }
@@ -73,7 +79,7 @@ function turnsOnTab(
     workspace,
     lineFor: (tabId) => line(tabId ?? page.id),
     userOf: (tabId) => (tabId === page.id ? readers.currentApplication() : line(tabId)),
-    toPerson: (application) => givePersonTab(runs, application),
+    toPerson: (application, tabId) => givePersonTab(runs, application, tabId),
     sends: () => undefined,
     changed,
   });
@@ -83,7 +89,7 @@ function turnsOnTab(
       link: LINK,
       turn: jobTurn(LINK, { messages: [], newMessages: [], appLanguage: "en" }),
       tools: async ({ drive, browser }) => {
-        drive();
+        if (during.drives !== false) drive();
         during.beforeOpen?.();
         await browser();
         during.opened?.();
@@ -297,4 +303,59 @@ async function sentBeforeOtherFails(page: WebContents, folder: string) {
     [[false], [false], first],
   );
   await leave(readers, first);
+}
+
+/**
+ * A form the page sends as the other application's tools open the tab gives that turn's tab to the
+ * person, and its Send it sends the form during the turn. The reply page is that application's, so
+ * the tab stays its own once the turn ends.
+ */
+async function sentDuringOther(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const first = await workspace(newJob());
+  const other = await workspace(newJob());
+  const sending: { form?: ReturnType<typeof holdOn> } = {};
+  const { readers, held, start } = turnsOnTab(page, workspace, folder, {
+    harness: () =>
+      fakeHarness([], {}, async () => {
+        await sending.form?.send(other);
+      }),
+    line: () => other,
+  });
+  await readers.readerFor(first);
+  await start(other, {
+    beforeOpen: () => {
+      sending.form = holdOn(page, held, -11);
+    },
+  });
+  assert.deepEqual([sending.form?.answers, tabOwners.ownerOf(page.id)], [[false], other]);
+  await leave(readers, other);
+}
+
+/**
+ * A turn that never drives the tab, as a job link's, holds a form the page sends once its tools
+ * have the tab. Sent before that turn's harness fails, the form's reply page keeps the tab its own.
+ */
+async function sentAsLinkFails(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const first = await workspace(newJob());
+  const other = await workspace(newJob());
+  const sending: { form?: ReturnType<typeof holdOn> } = {};
+  const { readers, held, start } = turnsOnTab(page, workspace, folder, {
+    harness: () =>
+      fakeHarness([], {
+        starts: async () => {
+          await sending.form?.send(other);
+          throw new Error("Codex stopped before the turn");
+        },
+      }),
+    line: () => other,
+  });
+  await readers.readerFor(first);
+  const opened = () => {
+    sending.form = holdOn(page, held, -12);
+  };
+  await assert.rejects(start(other, { drives: false, opened }), STOPPED);
+  assert.deepEqual([sending.form?.answers, tabOwners.ownerOf(page.id)], [[false], other]);
+  await leave(readers, other);
 }

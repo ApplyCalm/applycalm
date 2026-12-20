@@ -274,6 +274,8 @@ void test("an application's held forms are those its feed shows, until each ends
   const sending = held.send(application, "4f0c");
   assert.deepEqual(held.formsOf(application), new Set(["4f0c"]));
   await sending;
+  // No tab holds this made-up form, so the press let nothing go, and only its end drops it.
+  assert.deepEqual(held.formsOf(application), new Set(["4f0c"]));
   held.watch.ended(form("4f0c"), "sent");
   assert.deepEqual(held.formsOf(application), new Set());
 });

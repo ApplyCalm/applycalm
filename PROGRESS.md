@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 334 is in PR 357 on `held-other-start`, council round 5 next. Then 335.
+Next 334 is in PR 357 on `held-other-start`, council round 6 next. Then 335.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
