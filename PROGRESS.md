@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 335's rest is PR 359 on `persons-tab-link`, merge after its council. Then Next 336.
+Next 335's rest is PR 359 on `persons-tab-link`, merge after its third council. Then Next 336.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
