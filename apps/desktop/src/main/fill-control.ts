@@ -24,8 +24,8 @@ async function pauseFill(runs: Runs, application: number, run: number) {
 }
 
 export function fillOwner(runs: Runs, application: number, driven: Driven, run: number): FillOwner {
-  // The page can post a form before the harness starts. A Send it before the tools came up gave
-  // the person the tab, and its hold stands (Next 335).
+  // The page can post a form before the harness starts. A Send it or Take control before the tools
+  // came up gave the person the tab, and their control stands (Next 335).
   if (!driven.owner.isPersons()) runs.control.set(application, { owner: "agent" });
   const pause = () => pauseFill(runs, application, run);
   driven.pause = pause;
@@ -50,6 +50,12 @@ export function formHeld(runs: Runs, application: number) {
   // An idle tab can post again while an earlier answer is still saving.
   if (runs.control.get(application)?.owner !== "person")
     runs.control.set(application, { owner: "held" });
+}
+
+// A turn asked for before the person's Send it saw the control as it was, so it counts no more, and
+// a fill still to take the tab starts none (Next 335). One asked for after the press starts.
+export function sentWithNoWatch(runs: Runs, application: number) {
+  runs.control.set(application, { owner: runs.control.get(application)?.owner ?? "held" });
 }
 
 // A fresh answer can release a held form. An answer already queued when the form arrived cannot.
