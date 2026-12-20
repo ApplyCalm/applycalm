@@ -45,6 +45,8 @@ export const CodexOverviewSchema = Schema.Struct({
   folderUnusable: Schema.optionalKey(Schema.Literal(true)),
   /** The folder ApplyCalm keeps for a named account changed, so it started no Codex to check. */
   accountFolderChanged: Schema.optionalKey(Schema.Literal(true)),
+  /** Codex said signed out, and its sign-in file in the folder is one this person can't open. */
+  signInFileLocked: Schema.optionalKey(Schema.Literal(true)),
 });
 export type CodexOverview = typeof CodexOverviewSchema.Type;
 export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);

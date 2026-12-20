@@ -28,6 +28,7 @@ import type {
 } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
 import type { CodexSessions } from "./codex-sessions.ts";
+import { lockedNamed } from "./sign-in-file.ts";
 
 const runFile = promisify(execFile);
 const PROBE_TIMEOUT_MS = 15_000;
@@ -283,7 +284,8 @@ export function checkAccount(
     const signal = input.signal ? AbortSignal.any([input.signal, stop.signal]) : stop.signal;
     return probeCodexOverview({ ...input, signal });
   };
-  return sessions.using(home, read, stop);
+  // A missing default folder holds no sign-in file, so Codex's own answer stands.
+  return sessions.using(home, async () => await lockedNamed(await read(), home), stop);
 }
 
 /** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */

@@ -19,6 +19,7 @@ export type ProviderStatus =
   | "error"
   | "homeChanged"
   | "folderUnusable"
+  | "signInLocked"
   | "checking";
 
 export function providerName(t: TFunction, id: ProviderId): string {
@@ -43,6 +44,7 @@ export function statusWord(t: TFunction, status: ProviderStatus): string {
     error: t("settings.providers.status.error"),
     homeChanged: t("settings.providers.status.homeChanged"),
     folderUnusable: t("settings.providers.status.folderUnusable"),
+    signInLocked: t("settings.providers.status.signInLocked"),
     checking: t("settings.providers.status.checking"),
   };
   return words[status];
@@ -57,6 +59,7 @@ export const STATUS_MARKS: Record<ProviderStatus, { icon: LucideIcon; tone: stri
   error: { icon: CircleX, tone: "text-danger" },
   homeChanged: { icon: CircleAlert, tone: "text-attention" },
   folderUnusable: { icon: CircleAlert, tone: "text-attention" },
+  signInLocked: { icon: CircleAlert, tone: "text-attention" },
   checking: { icon: LoaderCircle, tone: "text-ink-muted" },
 };
 

@@ -30,6 +30,8 @@ export function useKeySignIn(available: boolean): KeySignInState {
 /** Whether the row offers a sign-in: Codex is signed out, or has an account to change. */
 export function offersSignIn(codex: CodexView): boolean {
   if (codex === "loading" || codex === "failed") return false;
+  // Codex would fail to save a new sign-in over a file this person can't open.
+  if (codex.signInFileLocked === true) return false;
   return codex.state === "signedOut" || (codex.signedIn && codex.accountKind !== null);
 }
 

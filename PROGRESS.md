@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 327 is on `codex-folder-saves`. Then 328.
+Next 328 is on `codex-sign-in-file`. Then 329.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -326,7 +326,7 @@ The stack holds 235 to 246.
 325. Done.
 326. Done.
 327. Done.
-328. Name a Codex sign-in file another user owns, as after `sudo codex login` (PR 345).
+328. Done.
 329. Say in the Agent menu when the Codex folder can't be used (PR 345); let Settings sign out of it (PR 350).
 330. Word a run's end for when Try again is hidden, on a Pi job with no link, or does nothing (PR 346).
 331. Open a run with a newer build's event kind and keep its fields on rewrite (PR 346).
@@ -335,6 +335,7 @@ The stack holds 235 to 246.
 334. Keep another application's held form when a harness fails before its turn starts.
 335. Give the person the tab on Send it before a fill's tools start or in a link's turn; recheck it after a read.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
+337. Name a locked Codex sign-in file in run and CV import notices (PR 351).
 
 ## Questions
 
@@ -348,4 +349,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A Codex folder ApplyCalm can't save in is named.
+- 2026-12-20 Settings names a locked Codex sign-in file.

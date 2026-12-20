@@ -17,5 +17,6 @@ export function providerStatus(provider: ProviderOverview, phase: CheckPhase): P
 export function codexStatus(codex: CodexView): ProviderStatus {
   if (codex === "loading") return "checking";
   if (codex === "failed") return "error";
+  if (codex.signInFileLocked === true) return "signInLocked";
   return codex.folderUnusable === true ? "folderUnusable" : codex.state;
 }
