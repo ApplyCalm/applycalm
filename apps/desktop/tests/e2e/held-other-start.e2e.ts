@@ -191,11 +191,12 @@ void test(
         if (Date.now() > deadline) throw new Error("The other turn's harness did not start");
         await setImmediate();
       }
-      // The card's Send it, awaited until its handler is done, so a form it let go is on its way
-      // before the other turn starts (council on PR 357).
       // The form is still held as the other turn's tools are up, so Send it has a form to refuse.
       assert.deepEqual(await endsOf(app.page, id), []);
-      const [form = ""] = await heldOf(app.page, id);
+      const [form] = await heldOf(app.page, id);
+      assert.ok(form !== undefined, "The held form has no note to press Send it on");
+      // The card's Send it, awaited until its handler is done, so a form it let go is on its way
+      // before the other turn starts (council on PR 357).
       const press = { application: id, form };
       await app.page.evaluate((given) => window.applycalm.sendHeldForm(given), press);
       writeFileSync(files.startsWhen, "");
