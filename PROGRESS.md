@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 333 is in PR 356 on `codex-holder-loading`. Then 334.
+Next 334 is on `held-other-start`. Then 335.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -332,7 +332,7 @@ The stack holds 235 to 246.
 331. Done.
 332. Done.
 333. Done.
-334. Keep another application's held form when a harness fails before its turn starts.
+334. Done.
 335. Give the person the tab on Send it before a fill's tools start or in a link's turn; recheck it after a read.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
 337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
@@ -351,4 +351,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A made account's sign-in checks the default Codex again while Settings can't yet say which account holds its folder.
+- 2026-12-20 Another application's turn keeps a held form until its harness hands the agent the task; leaving work drops the forms its feed shows.

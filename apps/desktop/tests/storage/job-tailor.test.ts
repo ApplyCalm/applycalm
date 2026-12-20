@@ -182,6 +182,7 @@ void test("Try again and a message during failed shutdown keep one CV proposal w
       cleanupFailed: unused,
       changed: (id) => assert.equal(id, application),
       playbooks: [],
+      heldTabs: () => new Set(),
       appLanguage: () => "en",
     },
     unused,

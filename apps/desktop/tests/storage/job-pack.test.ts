@@ -239,6 +239,7 @@ async function failedClose(
       changed: (id) => assert.equal(id, application),
       appLanguage: () => "en",
       playbooks: [],
+      heldTabs: () => new Set(),
       harness: () => {
         launches += 1;
         return fakeHarness(

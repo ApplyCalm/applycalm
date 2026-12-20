@@ -294,6 +294,7 @@ function serveJobRuns(
   const checkActivity = APPLYCALM_TEST_BUILD ? activityCheck(userData) : undefined;
   const runs = jobRuns({
     ...setup,
+    heldTabs: setup.held.tabsOf,
     workspace,
     folder,
     tab: setup.tab,

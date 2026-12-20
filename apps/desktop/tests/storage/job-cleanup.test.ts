@@ -55,6 +55,7 @@ async function setup(workspace: Workspace, folder: string, harness: JobRunOption
     tab: () => assert.fail("This turn has no browser tools"),
     changed: (id) => assert.equal(id, application),
     playbooks: [],
+    heldTabs: () => new Set(),
     appLanguage: () => "en",
   };
   return { options, application, link };

@@ -34,13 +34,33 @@ export interface HeldLines {
   readonly open: (application: number) => string[];
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
   readonly send: (application: number, form: string) => Promise<void>;
+  /** The tabs holding a form `application`'s feed shows, whichever application has each tab now. */
+  readonly tabsOf: (application: number) => ReadonlySet<number>;
+}
+
+/** Where a form held or on its way shows: its application's line, and the tab that holds it. */
+interface Line {
+  readonly application: number;
+  readonly tab: number;
+}
+
+/** The tabs of the forms on `application`'s line in `owners`, but those Send it let go. */
+function tabsOnLine(
+  owners: ReadonlyMap<string, Line>,
+  letGo: ReadonlySet<string>,
+  application: number,
+) {
+  const on = [...owners].filter(
+    ([form, line]) => line.application === application && !letGo.has(form),
+  );
+  return new Set(on.map(([, line]) => line.tab));
 }
 
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
 export function heldLines(options: HeldOptions): HeldLines {
   const { workspace, changed } = options;
-  // The application of each form held or on its way, from the moment it is held.
-  const owners = new Map<string, number>();
+  // The line of each form held or on its way, from the moment it is held.
+  const owners = new Map<string, Line>();
   // The same, once its note is kept, so the page reads no form open whose note is not there yet.
   const shown = new Map<string, number>();
   // The forms Send it let go, until each ends, so a press on a card still showing does nothing.
@@ -55,7 +75,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     });
   };
   const ended = (form: { readonly id: string }, end: FormEnd) => {
-    const application = owners.get(form.id);
+    const application = owners.get(form.id)?.application;
     if (application === undefined) return;
     owners.delete(form.id);
     letGo.delete(form.id);
@@ -68,10 +88,11 @@ export function heldLines(options: HeldOptions): HeldLines {
     if (application === undefined) throw new Error("A form was held with no line to show it");
     // A form held on another application's line ends there, unsent, as the newer takes no line of
     // that application's.
-    const other = prior !== undefined && owners.has(prior) && owners.get(prior) !== application;
+    const other =
+      prior !== undefined && owners.has(prior) && owners.get(prior)?.application !== application;
     if (other) ended({ id: prior }, "unsent");
     const replaced = other ? undefined : prior;
-    owners.set(form.id, application);
+    owners.set(form.id, { application, tab: form.tab });
     if (replaced !== undefined) owners.delete(replaced);
     options.toPerson(application);
     const note = { form: form.id, site: form.site };
@@ -83,10 +104,11 @@ export function heldLines(options: HeldOptions): HeldLines {
   return {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
+    tabsOf: (application) => tabsOnLine(owners, letGo, application),
     send: async (application, form) => {
       // A form another application's feed shows, one gone since the page drew it, or one already
       // on its way is not sent, and leaves the tab to whichever turn drives it now.
-      if (owners.get(form) === application && !letGo.has(form)) {
+      if (owners.get(form)?.application === application && !letGo.has(form)) {
         // Marked first, so a press while the note is written does nothing.
         letGo.add(form);
         try {
