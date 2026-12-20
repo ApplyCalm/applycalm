@@ -234,6 +234,8 @@ void test("signing out through Side clears Work’s earlier failure", LIMIT, asy
     unlinkSync(refuse);
     await page.locator(`a[href$="settings/codex/${SIDE}"]`).click();
     await shown(page.getByRole("heading", { name: "Side", exact: true }));
+    // Work's answer sends Side, which shares its folder, to check its own again.
+    await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
     await ask(page, say);
     await confirm(page, say);
     await shown(status(page).getByText(say("settings.providers.state.codexSignedOut")));

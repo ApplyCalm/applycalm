@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 323 is in review on `later-end`, with its council's fixes. Merge it, then Next 324.
+Next 324 is in review on `shared-folder-check`. Run its council, merge, then Next 325.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -322,7 +322,7 @@ The stack holds 235 to 246.
 321. Done.
 322. Done.
 323. Done.
-324. Recheck accounts sharing a Codex folder after a sign-in or sign-out (PR 340).
+324. Done.
 325. Keep a held form when a harness fails before its turn starts (PR 341).
 326. Wait for the feed's end at both reads of thread-look's fold test (PR 342 council).
 327. Name a Codex folder Windows won't let ApplyCalm save in (PR 345).
@@ -343,4 +343,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 PR 346's council: a newer build's end keeps its own fields, a saved end names a known reason, and its words go to the agent.
+- 2026-12-20 After a sign-in or sign-out, Settings checks each account sharing the Codex folder again, so one whose own folder moved still says so.
