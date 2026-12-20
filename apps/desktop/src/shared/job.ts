@@ -184,6 +184,38 @@ export const PatchSchema = Schema.Union([
   }),
 ]);
 
+/** Why a run ended early, for each reason this build has words for. */
+const RunEndReason = Schema.Literals([
+  "tinyfishKey",
+  "openCodeSearch",
+  "openCodeCleanup",
+  "openCodeFailed",
+  "piFailed",
+  "piEffort",
+  "piLink",
+  "codexMissing",
+  "codexVersion",
+  "signedOut",
+  "serverName",
+  "homeChanged",
+  "folderUnusable",
+  "accountFolderChanged",
+  "modelNotListed",
+  "picturesUnsupported",
+  "excludedCv",
+  "stopped",
+  "codexError",
+  "byPerson",
+  "tookControl",
+  "otherApplication",
+  "postingClosed",
+  "notPublic",
+  "noPage",
+  "noResults",
+]);
+/** Whether this build knows the end reason `reason`, which a newer build may not have given. */
+export const knownEnd = Schema.is(RunEndReason);
+
 const at = { at: Schema.String };
 /** One event of a run's feed, as core keeps it. */
 export const FeedEventSchema = Schema.Union([
@@ -283,34 +315,14 @@ export const FeedEventSchema = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("ended"),
-    reason: Schema.Literals([
-      "tinyfishKey",
-      "openCodeSearch",
-      "openCodeCleanup",
-      "openCodeFailed",
-      "piFailed",
-      "piEffort",
-      "piLink",
-      "codexMissing",
-      "codexVersion",
-      "signedOut",
-      "serverName",
-      "homeChanged",
-      "folderUnusable",
-      "accountFolderChanged",
-      "modelNotListed",
-      "picturesUnsupported",
-      "excludedCv",
-      "stopped",
-      "codexError",
-      "byPerson",
-      "tookControl",
-      "otherApplication",
-      "postingClosed",
-      "notPublic",
-      "noPage",
-      "noResults",
-    ]),
+    reason: RunEndReason,
+    said: Schema.optionalKey(Schema.String),
+    ...at,
+  }),
+  /** An end a newer build saved, for a reason this build doesn't know, as core reads it. */
+  Schema.Struct({
+    kind: Schema.Literal("ended"),
+    reason: Schema.String,
     said: Schema.optionalKey(Schema.String),
     ...at,
   }),

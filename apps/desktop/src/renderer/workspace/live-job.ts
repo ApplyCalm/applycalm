@@ -1,7 +1,13 @@
 // The Workspace's application from the run a job link started, in the shapes the approved parts
 // draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card,
 // tailored CV, the fill's handoff and ready card (live-fill.ts), held forms (live-held.ts), and notes.
-import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
+import {
+  type FeedEvent,
+  type JobRun,
+  type JobView,
+  knownEnd,
+  type TailoredCv,
+} from "../../shared/job.ts";
 import type { Language } from "../../shared/settings.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
@@ -164,11 +170,12 @@ function noteOf(event: FeedEvent, { view, language, ranPi, last }: Feeding): Fee
     return [{ kind: "site", at, address: withoutScheme(event.address), domain: event.domain }];
   // A turn the posting watch stopped says nothing of its own: the feed ends with the closing.
   if (event.kind === "ended") {
-    if (event.reason === "postingClosed") return [];
-    if (event.reason === "excludedCv" && event !== last) return [];
-    if (ranPi && event.reason === "stopped") return [{ kind: "ended", at, reason: "piStopped" }];
+    const reason = knownEnd(event.reason) ? event.reason : "laterBuild";
+    if (reason === "postingClosed") return [];
+    if (reason === "excludedCv" && event !== last) return [];
+    if (ranPi && reason === "stopped") return [{ kind: "ended", at, reason: "piStopped" }];
     const said = event.said === undefined ? {} : { said: event.said };
-    return [{ kind: "ended", at, reason: event.reason, ...said }];
+    return [{ kind: "ended", at, reason, ...said }];
   }
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);

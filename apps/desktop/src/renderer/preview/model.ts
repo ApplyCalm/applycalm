@@ -282,7 +282,8 @@ export type RunEnd =
   | "notPublicQuestion"
   | "notPublicSaved"
   | "noPage"
-  | "noResults";
+  | "noResults"
+  | "laterBuild";
 
 /** The CV an application uses: the person's CV it came from and the version made for the job. */
 export interface UsedCv {
