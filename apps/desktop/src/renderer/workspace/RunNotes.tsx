@@ -41,6 +41,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     signedOut: t("run.ended.signedOut"),
     serverName: t("run.ended.serverName"),
     homeChanged: t("run.ended.homeChanged"),
+    folderUnusable: t("run.ended.folderUnusable"),
     modelNotListed: t("run.ended.modelNotListed"),
     picturesUnsupported: pi ? t("run.ended.piPictures") : t("run.ended.picturesUnsupported"),
     stopped: t("run.ended.stopped"),

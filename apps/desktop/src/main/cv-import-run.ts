@@ -45,7 +45,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [ServerNameTaken, "serverName"],
   [CodexHomeChanged, "homeChanged"],
   [InvalidProviderFile, "stopped"],
-  [UnusableHome, "stopped"],
+  [UnusableHome, "folderUnusable"],
   [CodexGone, "stopped"],
   [CodexRefused, "stopped"],
   [CodexTurnFailed, "stopped"],

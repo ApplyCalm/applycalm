@@ -7,6 +7,7 @@ import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/p
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { Effect, Fiber } from "effect";
 import { CodexHomeChanged } from "../../src/main/codex-accounts.ts";
+import { UnusableHome } from "../../src/main/codex-sessions.ts";
 import { stoppedFor, turnEnd } from "../../src/main/job-turn-end.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -66,6 +67,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
       new CodexNotFound({ message: "spawn codex ENOENT" }),
       new CodexGone({ message: "Codex stopped" }),
       new CodexHomeChanged({ home: "/made-up/side" }),
+      new UnusableHome(),
     ]
       .map((error) => ended(Effect.fail(error)))
       .map(async (exit) => turnEnd(await exit)),
@@ -75,6 +77,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
     { state: "failed", note: { kind: "ended", reason: "codexMissing" } },
     { state: "failed", note: { kind: "ended", reason: "stopped" } },
     { state: "failed", note: { kind: "ended", reason: "homeChanged" } },
+    { state: "failed", note: { kind: "ended", reason: "folderUnusable" } },
   ]);
 });
 

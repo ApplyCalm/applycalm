@@ -296,6 +296,7 @@ export const FeedEventSchema = Schema.Union([
       "signedOut",
       "serverName",
       "homeChanged",
+      "folderUnusable",
       "modelNotListed",
       "picturesUnsupported",
       "excludedCv",

@@ -151,7 +151,7 @@ void test("each way Codex can refuse a run has a reason the page can show", () =
   assert.equal(reasonOf(new CodexGone({ message: "Codex stopped" })), "stopped");
   assert.equal(reasonOf(new CodexTurnFailed({ message: "Quota exceeded." })), "stopped");
   assert.equal(reasonOf(new CodexHomeChanged({ home: "/made-up/side" })), "homeChanged");
-  assert.equal(reasonOf(new UnusableHome()), "stopped");
+  assert.equal(reasonOf(new UnusableHome()), "folderUnusable");
 });
 
 void test("an error that is not Codex's is the app's own, and rises", () => {
