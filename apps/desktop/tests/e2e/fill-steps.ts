@@ -7,7 +7,7 @@ import { endings, firstTurnCalls, untilKind } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 
 export const SUMMARY = "Frontend engineer who builds the map renderers couriers read.";
-const TAILOR_TURN = {
+export const TAILOR_TURN = {
   calls: [
     {
       name: "ac_resume_propose_diff",
