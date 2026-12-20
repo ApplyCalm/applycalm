@@ -4,7 +4,7 @@
 // work going.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts provider-first
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -34,12 +34,20 @@ const OTHER = forms.pageUrl("greenhouse");
 // The turn opens its job, then works until something stops it.
 const WAITS = { calls: firstTurnCalls(LINK).slice(0, 1), waits: true };
 
-/** Writes text that isn't a provider where the confirmation goes, and gives back how to undo it. */
+/**
+ * Puts text that isn't a provider where the confirmation goes, and gives back how to undo it. The
+ * confirmed provider waits aside meanwhile, and the text moves in whole, as the app saves a file.
+ */
 function garbleProvider(data: string): () => void {
   const provider = join(data, "codex-provider.json");
-  const kept = existsSync(provider) ? readFileSync(provider) : undefined;
-  writeFileSync(provider, "not a provider", { mode: 0o600 });
-  return () => (kept === undefined ? rmSync(provider) : writeFileSync(provider, kept));
+  const kept = existsSync(provider);
+  if (kept) renameSync(provider, `${provider}.aside`);
+  writeFileSync(`${provider}.garbled`, "not a provider", { mode: 0o600 });
+  renameSync(`${provider}.garbled`, provider);
+  return () => {
+    rmSync(provider);
+    if (kept) renameSync(`${provider}.aside`, provider);
+  };
 }
 
 const BREAKS = [
