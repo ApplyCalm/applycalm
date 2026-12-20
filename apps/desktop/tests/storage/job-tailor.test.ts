@@ -16,6 +16,7 @@ import { Statement } from "effect/sql";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { nextTurnsOf, type TurnScope } from "../../src/main/job-run.ts";
+import { readerManager } from "../../src/main/job-readers.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -182,10 +183,10 @@ void test("Try again and a message during failed shutdown keep one CV proposal w
       cleanupFailed: unused,
       changed: (id) => assert.equal(id, application),
       playbooks: [],
-      heldTabs: () => new Set(),
+      heldForms: () => new Set(),
       appLanguage: () => "en",
     },
-    unused,
+    readerManager(unused),
   );
   const { next, retry, unlessAtWork, stillCurrent } = nextTurnsOf(runs, oneAtATime());
   const { runTurn, closing, release } = failingClose(next.runTurn);

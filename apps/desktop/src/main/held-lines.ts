@@ -20,6 +20,8 @@ export interface HeldOptions {
    * the form is then cancelled (§4.4).
    */
   readonly lineFor: (tabId?: number) => number | undefined;
+  /** The application whose turn has the tab `tabId` now, or last had it while none works. */
+  readonly userOf: (tabId: number) => number | undefined;
   /** Gives the tab to the person if `application`'s turn drives it. */
   readonly toPerson: (application: number) => void;
   /** Gives the person the tab of `application`'s turn still starting, as their Send it acts on it. */
@@ -34,8 +36,8 @@ export interface HeldLines {
   readonly open: (application: number) => string[];
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
   readonly send: (application: number, form: string) => Promise<void>;
-  /** The tabs holding a form `application`'s feed shows, whichever application has each tab now. */
-  readonly tabsOf: (application: number) => ReadonlySet<number>;
+  /** The forms `application`'s feed shows that may still end, whichever application has each tab. */
+  readonly formsOf: (application: number) => ReadonlySet<string>;
 }
 
 /** Where a form held or on its way shows: its application's line, and the tab that holds it. */
@@ -44,13 +46,10 @@ interface Line {
   readonly tab: number;
 }
 
-/**
- * The tabs of the forms on `application`'s line in `owners`, with one whose Send it still writes
- * its note, as the tab holds it until then.
- */
-function tabsOnLine(owners: ReadonlyMap<string, Line>, application: number) {
-  const on = [...owners.values()].filter((line) => line.application === application);
-  return new Set(on.map((line) => line.tab));
+/** The forms on `application`'s line in `owners`, with one whose Send it still writes its note. */
+function formsOnLine(owners: ReadonlyMap<string, Line>, application: number) {
+  const on = [...owners].filter(([, line]) => line.application === application);
+  return new Set(on.map(([form]) => form));
 }
 
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
@@ -101,11 +100,14 @@ export function heldLines(options: HeldOptions): HeldLines {
   return {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
-    tabsOf: (application) => tabsOnLine(owners, application),
+    formsOf: (application) => formsOnLine(owners, application),
     send: async (application, form) => {
       // A form another application's feed shows, one gone since the page drew it, or one already
-      // on its way is not sent, and leaves the tab to whichever turn drives it now.
-      if (owners.get(form)?.application === application && !letGo.has(form)) {
+      // on its way is not sent, and leaves the tab to whichever turn drives it now. Nor is one
+      // whose tab another application's turn has, as its harness may hand its agent the tab.
+      const line = owners.get(form);
+      const ours = line?.application === application && options.userOf(line.tab) === application;
+      if (ours && !letGo.has(form)) {
         // Marked first, so a press while the note is written does nothing.
         letGo.add(form);
         try {

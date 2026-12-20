@@ -31,6 +31,7 @@ import { refusalOf } from "@applycalm/harness-bridge/tools/person-reader";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { stopTurn } from "../../src/main/job-cleanup.ts";
 import { nextTurnsOf } from "../../src/main/job-run.ts";
+import { readerManager } from "../../src/main/job-readers.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -239,7 +240,7 @@ async function failedClose(
       changed: (id) => assert.equal(id, application),
       appLanguage: () => "en",
       playbooks: [],
-      heldTabs: () => new Set(),
+      heldForms: () => new Set(),
       harness: () => {
         launches += 1;
         return fakeHarness(
@@ -249,7 +250,7 @@ async function failedClose(
       },
       agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     },
-    unexpectedTab,
+    readerManager(unexpectedTab),
   );
   const { next } = nextTurnsOf(runs, oneAtATime());
   const runTurn: NextTurns["runTurn"] = (scope) => {

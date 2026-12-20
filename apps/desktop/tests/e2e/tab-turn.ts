@@ -36,7 +36,7 @@ import type { StoppedBy } from "../../src/main/job-turn-end.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
-import { closedWithHeldForm, heldOn, lineOf, newJob } from "./tab-held-close.ts";
+import { closedAfterSent, closedWithHeldForm, heldOn, lineOf, newJob } from "./tab-held-close.ts";
 import { failingServer } from "../failing-server.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
@@ -50,7 +50,7 @@ async function closedWhileStopping() {
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
     driven: new Map<number, Driven>(),
-    options: { heldTabs: () => new Set<number>() },
+    options: { heldForms: () => new Set<string>() },
   };
   const over = new AbortController();
   runs.ends.keep(fiber, { over });
@@ -82,7 +82,7 @@ async function closedDuringHandBack(page: WebContents, folder: string, archive: 
     runs: folder,
     tab: () => page,
     playbooks: [],
-    heldTabs: held.tabsOf,
+    heldForms: held.formsOf,
     appLanguage: () => "en",
     agentOf: unexpected,
     harness: unexpected,
@@ -153,7 +153,7 @@ async function quitAfterFailedStop(page: WebContents, folder: string) {
     tab: () => page,
     changed: (id) => assert.equal(id, application),
     playbooks: [],
-    heldTabs: () => new Set(),
+    heldForms: () => new Set(),
     appLanguage: () => "en",
   });
   const turn = jobs.turnThenFit({
@@ -315,6 +315,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await takeAtStart(page, join(dirname(result), "startup"));
   await stopWhileEnding(page, join(dirname(result), "ending"));
   await closedWithHeldForm(page, join(dirname(result), "held"));
+  await closedAfterSent(page, join(dirname(result), "sent"));
   for (const handed of [true, false])
     await failedTakeNotice(page, join(dirname(result), "take"), handed);
   await closedDuringHandBack(page, join(dirname(result), "closed"), false);

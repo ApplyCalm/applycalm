@@ -294,7 +294,7 @@ function serveJobRuns(
   const checkActivity = APPLYCALM_TEST_BUILD ? activityCheck(userData) : undefined;
   const runs = jobRuns({
     ...setup,
-    heldTabs: setup.held.tabsOf,
+    heldForms: setup.held.formsOf,
     workspace,
     folder,
     tab: setup.tab,
@@ -385,6 +385,7 @@ async function start(): Promise<void> {
   const held = heldLines({
     workspace,
     lineFor: (tabId?: number) => runs?.heldFor(tabId),
+    userOf: tabUser,
     toPerson: (application: number) => runs?.givePersonTab(application),
     sends: (application: number) => runs?.sentByPerson(application),
     changed: changedIn(window),
@@ -396,11 +397,7 @@ async function start(): Promise<void> {
   });
   serveSettings(window, loaded, settings, { text, browser });
   serveProfile(window, workspace);
-  const setup = {
-    ...(await runSetup(playbooks, settings)),
-    ...browser,
-    held,
-  };
+  const setup = { ...(await runSetup(playbooks, settings)), ...browser, held };
   serveCodexAccounts(window, setup.providers, settings, signIns);
   const imports = importFlow({ ...setup, workspace });
   serveCvImport(window, text, imports);
