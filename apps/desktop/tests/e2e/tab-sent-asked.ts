@@ -239,6 +239,23 @@ const afterMove: PressAt = (reader, press) => ({
     return done;
   },
 });
+/** Send it as an act asks for the tab's turn. */
+const beforeAct: PressAt = (reader, press) => ({
+  ...reader,
+  inRead: async (use) => {
+    press();
+    return reader.inRead(use);
+  },
+});
+/** Send it once an act's pass through the tab's turn has ended. */
+const afterAct: PressAt = (reader, press) => ({
+  ...reader,
+  inRead: async (use) => {
+    const done = await reader.inRead(use);
+    press();
+    return done;
+  },
+});
 /** Send it as the turn's tools open the tab, before its harness starts. */
 const atToolsUp: PressAt = (reader, press) => {
   press();
@@ -255,6 +272,7 @@ async function sentAsLinkWaits(page: WebContents, folder: string, local: readonl
     await page.loadURL(reply.address);
     await moveWaits(page, join(folder, "move"), reply.address);
     await actWaits(page, join(folder, "act"));
+    await actEnds(page, folder);
     await readEndsAfter(page, join(folder, "read"));
     await moveEndsAfter(page, join(folder, "moved"), reply.address);
     await toolsUpAfter(page, join(folder, "up"));
@@ -295,6 +313,23 @@ async function actWaits(page: WebContents, folder: string) {
     ran.map((done) => done instanceof PersonsTab),
     [true],
   );
+}
+
+/**
+ * An act on a page its turn never read, which skips the check in the tab's turn, and an act that
+ * ends after Send it, each end the turn as the person's, so its agent gets no further.
+ */
+async function actEnds(page: WebContents, folder: string) {
+  const unread = await linkWaits(
+    page,
+    join(folder, "unread"),
+    { calls: [SCROLL], link: LINK },
+    beforeAct,
+  );
+  assert.equal(unread.end, "byPerson");
+  const acts = { calls: [READ, SCROLL], link: LINK };
+  const after = await linkWaits(page, join(folder, "acted"), acts, afterAct);
+  assert.equal(after.end, "byPerson");
 }
 
 /** A read that ends after Send it tells its agent nothing of the page. */
