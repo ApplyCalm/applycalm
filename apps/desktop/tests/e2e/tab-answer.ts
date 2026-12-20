@@ -82,7 +82,7 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
     runs: folder,
     tab: () => page,
     playbooks: [],
-    heldTabs: () => new Set(),
+    heldForms: () => new Set(),
     appLanguage: () => "en",
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     harness: agent.harness,
@@ -234,7 +234,7 @@ async function stopSearch(page: WebContents, folder: string) {
     runs: folder,
     tab: () => page,
     playbooks: [],
-    heldTabs: () => new Set(),
+    heldForms: () => new Set(),
     appLanguage: () => "en",
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     harness: () => {
@@ -301,6 +301,7 @@ async function holdDuringFill(page: WebContents, turn: Awaited<ReturnType<typeof
   const lines = heldLines({
     workspace,
     lineFor: jobs.heldFor,
+    userOf: jobs.tabUser,
     toPerson: jobs.givePersonTab,
     sends: jobs.sentByPerson,
     changed: () => (lines.open(application).length ? shown : ended).resolve(),
@@ -324,7 +325,7 @@ async function holdDuringFill(page: WebContents, turn: Awaited<ReturnType<typeof
   await shown.promise;
   return async () => {
     const open = lines.open(application);
-    dropForms(new Set([page.id]));
+    dropForms(new Set(open));
     await ended.promise;
     assert.equal(open.length, 1, "the held form must stay open for the person");
     assert.deepEqual(answers, [true]);

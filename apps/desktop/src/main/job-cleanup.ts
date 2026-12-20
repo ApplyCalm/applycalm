@@ -141,7 +141,7 @@ export async function stopTurn(
 
 /** Ends the turn of `application`, whose posting closed, as `JobRuns.settle` says. */
 export async function settleClosed(
-  runs: Stopping & { readonly options: Pick<JobRunOptions, "heldTabs"> },
+  runs: Stopping & { readonly options: Pick<JobRunOptions, "heldForms"> },
   starting: OneAtATime,
   application: number,
 ): Promise<void> {
@@ -153,7 +153,7 @@ export async function settleClosed(
     stop,
     () => idle,
     () => (runs.working.get(application) !== current ? stop() : undefined),
-    () => dropForms(runs.options.heldTabs(application)),
+    () => dropForms(runs.options.heldForms(application)),
     () => tabOwners.forgetOwner(application),
   ]);
 }
@@ -175,7 +175,7 @@ export async function leaveWork(
   if (!latest()) return false;
   await move();
   if (leaving) {
-    dropForms(runs.options.heldTabs(application));
+    dropForms(runs.options.heldForms(application));
     tabOwners.forgetOwner(application);
   }
   return true;

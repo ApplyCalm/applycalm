@@ -93,8 +93,8 @@ export interface JobRunOptions {
   readonly ownSetup?: () => boolean;
   /** The app's language, as Settings holds it when a turn starts: the agent writes to the person in it. */
   readonly appLanguage: () => Language;
-  /** The tabs holding a form `application`'s feed shows, which its leaving work or closing drops. */
-  readonly heldTabs: (application: number) => ReadonlySet<number>;
+  /** The forms `application`'s feed shows, which its leaving work or closing drops. */
+  readonly heldForms: (application: number) => ReadonlySet<string>;
 }
 
 /** What a turn with tools of its own makes them from. */
@@ -492,7 +492,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
   const readers = readerManager(options.tab);
-  const runs = sharedRuns(options, readers.readerFor);
+  const runs = sharedRuns(options, readers);
   const { working } = runs;
   const starting = oneAtATime();
   const { next, unlessAtWork, stillCurrent, retry, anyWorking } = nextTurnsOf(runs, starting);

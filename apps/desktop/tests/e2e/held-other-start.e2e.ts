@@ -1,13 +1,18 @@
 // Another application's turn takes the tab only once its harness hands the agent the task, so one
 // whose Codex fails before that leaves the first application's held form held, and Send it still
 // sends it once (ARCHITECTURE §4.4, Next 334). That form stays the first application's, so its move
-// out of work drops it unsent.
+// out of work drops it unsent, and the tab goes back to it, so Review the form shows it. While the
+// other turn starts, its harness may hand its agent the tab at any moment, so Send it sends nothing
+// until that turn ends.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-other-start
 import assert from "node:assert/strict";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { choose, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
 import { send, shownId } from "./job-steps.ts";
@@ -123,6 +128,62 @@ void test(
       // A handoff leaves the application at work but not ready, so Move to, not Mark as applied.
       await app.page.locator('header [data-part="status"]').click();
       await app.page.getByRole("option", { name: say("status.archived") }).click();
+      assert.deepEqual(await heldEnds(app.page, id), [false]);
+      assert.equal(sent(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, Review the form after the other's failed start shows the first application's form",
+  LIMIT,
+  async () => {
+    const turns = [...turnsIn("en", FORM, [CHOICE_TURN]), REFUSED_TURN];
+    const app = await appWith("held-other-review", "en", turns);
+    try {
+      const id = await otherRefused(app.page, messagesOf("en"));
+      // The other application's agent never had the task, so the tab is the first's again, and
+      // so is a form, a download or a new tab its page makes.
+      const shows = await app.page.evaluate((of) => window.applycalm.reviewForm(of), id);
+      assert.equal(shows, true);
+      assert.deepEqual(await endsOf(app.page, id), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, Send it on the held form while another application's harness starts sends nothing, and that turn drops it",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("held-other-starting-cue");
+    const files = { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
+    const turns = [...turnsIn("en", FORM, [CHOICE_TURN]), { calls: [], ...files }];
+    const app = await appWith("held-other-starting", "en", turns);
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "handoff");
+      const id = shownId(app.page);
+      await app.page.evaluate(() => {
+        location.hash = "#workspace";
+      });
+      await send(app.page, say, forms.pageUrl("employer"));
+      // The other application's tools are up, and its harness waits to start.
+      const deadline = Date.now() + STEP_MS;
+      while (!existsSync(files.startAsked)) {
+        if (Date.now() > deadline) throw new Error("The other turn's harness did not start");
+        await setImmediate();
+      }
+      await openAgain(app.page, id);
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
+      writeFileSync(files.startsWhen, "");
       assert.deepEqual(await heldEnds(app.page, id), [false]);
       assert.equal(sent(), before);
     } finally {

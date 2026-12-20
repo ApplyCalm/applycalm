@@ -236,7 +236,7 @@ function startupOptions(
     tab: () => page,
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     playbooks: [],
-    heldTabs: () => new Set(),
+    heldForms: () => new Set(),
     appLanguage: () => "en",
   };
 }
@@ -252,7 +252,7 @@ async function failedFillClose(page: WebContents, folder: string, workspace: Wor
       changed: (id) => assert.equal(id, application),
       cleanupFailed: (error) => failures.push(error),
     },
-    readerManager(options.tab).readerFor,
+    readerManager(options.tab),
   );
   const { next } = nextTurnsOf(runs, oneAtATime());
   const completed = await next.runTurn({
@@ -310,7 +310,7 @@ async function pendingTurns(page: WebContents, folder: string, workspace: Worksp
           taking = takeControl(runs);
       },
     },
-    readers.readerFor,
+    readers,
   );
   const { next, unlessAtWork, retry, stillCurrent } = nextTurnsOf(runs, oneAtATime());
   const scope = startupFill(application);

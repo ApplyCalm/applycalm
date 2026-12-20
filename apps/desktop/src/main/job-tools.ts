@@ -3,7 +3,6 @@
 // ApplyCalm's tools.
 import { dropForms } from "@applycalm/browser-engine/held";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
-import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
@@ -15,6 +14,7 @@ import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job
 import { providerForTurn, providerStore } from "./codex-provider.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
+import type { ReaderManager } from "./job-readers.ts";
 import { type Confirmed, goOn, type NextTurns } from "./job-next.ts";
 import type { JobRunOptions, JobRuns } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
@@ -53,12 +53,12 @@ export interface Runs {
   readonly driven: Map<number, Driven>;
   /** Each transfer invalidates requests queued before it, even after the person hands back. */
   readonly control: Map<number, FillControl>;
-  readonly readerFor: (application: number) => Promise<PageReader>;
+  readonly readers: ReaderManager;
   /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
   readonly quitting: { now: boolean; readonly turns: Set<Promise<unknown>> };
 }
 
-export function sharedRuns(options: JobRunOptions, readerFor: Runs["readerFor"]): Runs {
+export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs {
   return {
     options,
     working: new Map(),
@@ -68,7 +68,7 @@ export function sharedRuns(options: JobRunOptions, readerFor: Runs["readerFor"])
     ends: turnEnds(),
     driven: new Map(),
     control: new Map(),
-    readerFor,
+    readers,
     quitting: { now: false, turns: new Set() },
   };
 }
@@ -139,6 +139,10 @@ export interface Made {
   helpers?: ManagedHelperRunner;
   /** Set once the turn's tools open the tab, as a fill's and a first turn's do. */
   onTab?: true;
+  /** The application that had the tab before the turn's tools opened it. */
+  from?: number | undefined;
+  /** Set once the turn's harness hands its agent the task. */
+  took?: true;
 }
 
 /** What a stop of a turn, by the person or by its tools, works with. */
@@ -325,8 +329,10 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   const mayDrive = () => made.owner?.owner.agentMay();
   const openPages = async () => {
     made.onTab = true;
+    made.from = runs.readers.currentApplication();
     const offWeb = () => offTheWeb(runs, application, scope.ended);
-    return browserRun(options, await runs.readerFor(application), scope, { mayDrive, offWeb });
+    const reader = await runs.readers.readerFor(application);
+    return browserRun(options, reader, scope, { mayDrive, offWeb });
   };
   const startHelpers = () => {
     const runner = createHelperRunner({
@@ -362,16 +368,32 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   return scope.tools({ run, ...reach });
 }
 
+/**
+ * A turn whose harness never hands its agent the task leaves the tab to the application that had
+ * it, so a form, a download or a new tab there is that application's again (§4.4).
+ */
+function leaveTab(runs: Runs, application: number, made: Made): void {
+  if (made.onTab && made.took !== true) runs.readers.giveBack(application, made.from);
+}
+
+type TurnScope = (TurnRun | SearchRun) & Partial<Confirmed>;
+type TurnSetup = { readonly over: AbortController; readonly useOwnSetup: boolean };
+
+export async function launchTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSetup) {
+  try {
+    return await startTurn(runs, scope, made, setup);
+  } catch (error) {
+    leaveTab(runs, scope.application, made);
+    throw error;
+  }
+}
+
 /** A press can reach the tab while its tools or provider settings are still loading. */
-export async function launchTurn(
-  runs: Runs,
-  scope: (TurnRun | SearchRun) & Partial<Confirmed>,
-  made: Made,
-  setup: { readonly over: AbortController; readonly useOwnSetup: boolean },
-) {
+async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSetup) {
   const { agent, application } = scope;
   const { options } = runs;
   const interrupted = async (reason: StoppedBy) => {
+    leaveTab(runs, application, made);
     // The posting watch can settle a closed job before there's a fiber for it to stop.
     const closed = await options.workspace(closedBeforeApplying(application));
     const fiber = Effect.runFork(Effect.interrupt);
@@ -380,7 +402,9 @@ export async function launchTurn(
     return fiber;
   };
   const started = (task: Effect.Effect<string, unknown>) => {
-    const fiber = Effect.runFork(task);
+    const fiber = Effect.runFork(
+      task.pipe(Effect.ensuring(Effect.sync(() => leaveTab(runs, application, made)))),
+    );
     runs.ends.keep(fiber, { over: setup.over, tools: made.tools });
     runs.working.set(application, fiber);
     made.fiber = fiber;
@@ -405,6 +429,7 @@ export async function launchTurn(
   // stops, one whose harness fails before that, or one with no tool on the tab, keeps them, and so
   // does one whose tab a form the page sent while its harness started gave to the person.
   const takeTab = () => {
+    made.took = true;
     if (made.onTab && made.owner?.owner.isPersons() !== true) dropForms();
   };
   return started(

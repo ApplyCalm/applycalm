@@ -51,7 +51,7 @@ function setup() {
     cleanupFailed: (error) => failures.push(error),
     changed: () => undefined,
     playbooks: [],
-    heldTabs: () => new Set(),
+    heldForms: () => new Set(),
     appLanguage: () => "en",
   };
   return { options, workspace, failures };
@@ -72,7 +72,7 @@ void test("an idle tab holding a new form cancels only older requests", async ()
 void test("a failed automatic fill cannot leave its earlier answer queued", async () => {
   const { options, workspace } = setup();
   const id = await workspace(job());
-  const runs = sharedRuns(options, readerManager(options.tab).readerFor);
+  const runs = sharedRuns(options, readerManager(options.tab));
   const { next, stillCurrent } = nextTurnsOf(runs, oneAtATime());
   const current = stillCurrent(id);
   renameSync(options.runs, join(options.folder, "moved"));
@@ -221,7 +221,7 @@ for (const stage of ["folder removal", "page refresh"]) {
             }
           }),
       },
-      readerManager(options.tab).readerFor,
+      readerManager(options.tab),
     );
     const { next } = nextTurnsOf(runs, oneAtATime());
     assert.equal(await next.runTurn(scope(application)), true);

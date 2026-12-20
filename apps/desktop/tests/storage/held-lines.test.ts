@@ -43,6 +43,8 @@ async function lines(line: (application: number) => number | undefined) {
   const sentBy: number[] = [];
   // Set to refuse the next write, as a full disk would, or the next handover of the tab.
   const refusing = { write: false, tab: false };
+  // The application whose turn has the tab, when another's than the one at work.
+  const using: { by?: number } = {};
   const held = heldLines({
     workspace: (effect) => {
       if (!refusing.write) return workspace(effect);
@@ -50,6 +52,7 @@ async function lines(line: (application: number) => number | undefined) {
       return Promise.reject(new Error("The disk is full"));
     },
     lineFor: () => line(application),
+    userOf: () => using.by ?? application,
     toPerson: () => {
       given.times += 1;
     },
@@ -85,6 +88,7 @@ async function lines(line: (application: number) => number | undefined) {
     given,
     sentBy,
     refusing,
+    using,
     untilTold,
     untilToldOf,
     notes,
@@ -189,6 +193,20 @@ void test("Send it gives the person the tab before it notes the form let go, on 
   await sending;
 });
 
+void test("Send it while another application's turn has the form's tab sends nothing, and works once it is back", async () => {
+  const { workspace, application, held, sentBy, using, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  // That turn's harness may hand its agent the tab at any moment, so the form waits.
+  using.by = await atWork(workspace, "Orchard Lane");
+  await held.send(application, "4f0c");
+  assert.deepEqual([sentBy, await notes()], [[], [{ kind: "held", form: "4f0c", site: SITE }]]);
+  delete using.by;
+  await held.send(application, "4f0c");
+  assert.deepEqual(sentBy, [application]);
+  assert.deepEqual((await notes()).at(-1), { kind: "heldLetGo", form: "4f0c" });
+});
+
 void test("a second Send it, at once or later, neither takes the tab nor notes the form again", async () => {
   const { application, held, sentBy, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
@@ -219,18 +237,21 @@ void test("a Send it that fails notes nothing let go, and a press once it can go
   ]);
 });
 
-void test("an application's held tabs are those of the forms its feed shows, until each ends", async () => {
+void test("an application's held forms are those its feed shows, until each ends", async () => {
   const { workspace, application, held, untilTold } = await lines((id) => id);
   const other = await atWork(workspace, "Orchard Lane");
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
-  assert.deepEqual([held.tabsOf(application), held.tabsOf(other)], [new Set([3]), new Set()]);
+  assert.deepEqual(
+    [held.formsOf(application), held.formsOf(other)],
+    [new Set(["4f0c"]), new Set()],
+  );
   // While Send it notes the form let go, the tab still holds it, so leaving work then drops it.
   const sending = held.send(application, "4f0c");
-  assert.deepEqual(held.tabsOf(application), new Set([3]));
+  assert.deepEqual(held.formsOf(application), new Set(["4f0c"]));
   await sending;
   held.watch.ended(form("4f0c"), "sent");
-  assert.deepEqual(held.tabsOf(application), new Set());
+  assert.deepEqual(held.formsOf(application), new Set());
 });
 
 void test("a form that replaces one on another application's line ends that one there, unsent", async () => {
@@ -264,6 +285,7 @@ void test("a child tab routes its held form to the application bound to that tab
   const held = heldLines({
     workspace,
     lineFor: (tabId) => (tabId === 11 ? app1 : app2),
+    userOf: (tabId) => (tabId === 11 ? app1 : app2),
     toPerson: (application) => {
       handedOverTo.push(application);
     },

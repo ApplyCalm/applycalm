@@ -55,7 +55,7 @@ async function setup(workspace: Workspace, folder: string, harness: JobRunOption
     tab: () => assert.fail("This turn has no browser tools"),
     changed: (id) => assert.equal(id, application),
     playbooks: [],
-    heldTabs: () => new Set(),
+    heldForms: () => new Set(),
     appLanguage: () => "en",
   };
   return { options, application, link };
@@ -175,7 +175,7 @@ void test("a failed child update still lets a successful parent continue", () =>
     const reported: unknown[] = [];
     const runs = sharedRuns(
       { ...options, cleanupFailed: (error: unknown) => reported.push(error) },
-      readerManager(options.tab).readerFor,
+      readerManager(options.tab),
     );
     const { next } = nextTurnsOf(runs, oneAtATime());
     const completed = await next.runTurn({
@@ -261,7 +261,7 @@ for (const fail of [true, false]) {
         );
       const runs = sharedRuns(
         { ...options, workspace: timed, cleanupFailed: (error) => errors.push(error) },
-        readerManager(options.tab).readerFor,
+        readerManager(options.tab),
       );
       const { next } = nextTurnsOf(runs, oneAtATime());
       const runIfIdle: NextTurns["runIfIdle"] = (scope) => {
