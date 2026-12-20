@@ -57,7 +57,13 @@ import {
 } from "./job-tools.ts";
 import { type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import { agentUsed, harnessOf, type ProviderAsk, type RunAgent } from "./run-agent.ts";
+import {
+  agentUsed,
+  type HandoverChecks,
+  harnessOf,
+  type ProviderAsk,
+  type RunAgent,
+} from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
@@ -358,14 +364,18 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
   );
 }
 
+/** Whether a queued turn may start, and what it records as it takes over. */
+type StartChecks = Pick<HandoverChecks, "when" | "claim">;
+
 /**
  * Starts the turn of `scope` once every step queued before it has run, so a second press cannot
  * start a turn the first one misses, and answers whether it ended with its work done. `when` is
- * asked just before. A posting closed before the person applied starts none (ARCHITECTURE §6.3),
- * nor an application not at work, nor any once the app quits, which waits until the turn is over.
+ * asked just before, and `claim` runs as it takes over. A posting closed before the person applied
+ * starts none (ARCHITECTURE §6.3), nor an application not at work, nor any once the app quits, which
+ * waits until the turn is over.
  */
-async function queuedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, when: () => boolean) {
-  const turn = startedTurn(runs, starting, scope, when);
+async function queuedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, start: StartChecks) {
+  const turn = startedTurn(runs, starting, scope, start);
   runs.quitting.turns.add(turn);
   try {
     return await turn;
@@ -375,7 +385,7 @@ async function queuedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, whe
 }
 
 /** The steps of `queuedTurn`. */
-async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, when: () => boolean) {
+async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, start: StartChecks) {
   const { workspace } = runs.options;
   const started = await starting.inTurn(async () => {
     if (runs.quitting.now) return undefined;
@@ -385,7 +395,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, wh
     }
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
-    const begun = await startAfterHandover(runs, scope, when, begin);
+    const begun = await startAfterHandover(runs, scope, start, begin);
     if (!begun) return undefined;
     if ("keepTailoring" in scope) runs.tailoring.add(scope.application);
     if (runs.working.get(scope.application) === begun.fiber) return begun;
@@ -431,11 +441,13 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   const queued = async (scope: AnyScope, when: () => boolean, continuing = false) => {
     const { application } = scope;
     const request = { application, continuing };
-    const turn = queuedTurn(runs, starting, scope, () => {
-      if (!when()) return false;
-      latest = request;
-      pending.set(application, request);
-      return true;
+    // A start its provider check stops takes nothing over, so it leaves the latest request as it was.
+    const turn = queuedTurn(runs, starting, scope, {
+      when,
+      claim: () => {
+        latest = request;
+        pending.set(application, request);
+      },
     });
     try {
       return (await turn) && !runs.quitting.now && pending.get(application) === request;

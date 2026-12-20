@@ -5,12 +5,17 @@ import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import type { AnyScope } from "./job-run.ts";
 import { type Driven, type Runs, refresh, stopDriving, watchFill } from "./job-tools.ts";
 import { stoppedFor } from "./job-turn-end.ts";
-import { agentAfterHandover, providerStop, type RunAgent } from "./run-agent.ts";
+import {
+  agentAfterHandover,
+  type HandoverChecks,
+  providerStop,
+  type RunAgent,
+} from "./run-agent.ts";
 
 export async function startAfterHandover<T>(
   runs: Runs,
   scope: AnyScope,
-  when: () => boolean,
+  start: Pick<HandoverChecks, "when" | "claim">,
   begin: (runs: Runs, scope: AnyScope, agent: RunAgent) => Promise<T>,
 ) {
   const { application, recipient } = scope;
@@ -36,10 +41,13 @@ export async function startAfterHandover<T>(
   try {
     const read = async () => agentOf(await workspace(agentChoiceOf(application)));
     // A turn of this application still at work gives way first, as the new run replaces it, and
-    // launchTurn checks the provider then.
+    // launchTurn checks the provider then. So does a read that fails with no stop to name: launchTurn
+    // reads again, ends the run and lets the failure rise.
     const stops = async (agent: RunAgent) =>
-      runs.working.has(application) ? undefined : providerStop(agent, scope.unsaved);
-    const chosen = await agentAfterHandover(recipient, read, handover, { when, stops });
+      runs.working.has(application)
+        ? undefined
+        : providerStop(agent, scope.unsaved).catch(() => undefined);
+    const chosen = await agentAfterHandover(recipient, read, handover, { ...start, stops });
     if (!chosen || runs.quitting.now) return undefined;
     const handBack = watching ? { handBack: watching } : {};
     const unsaved = chosen.stop ? { unsaved: chosen.stop } : {};

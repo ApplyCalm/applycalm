@@ -373,19 +373,26 @@ export async function launchTurn(
   };
   // Opening the browser would give this job the previous job's page.
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  const confirmed =
-    harnessOf(agent) === "codex"
-      ? stopFor(agent, scope.unsaved ?? (await providerForTurn(agent.providerFile)))
-      : undefined;
-  if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  // A turn its provider check stops starts no tools and opens no page, so held forms stay.
-  if (confirmed instanceof Error) return started(Effect.fail(confirmed));
+  const codex = harnessOf(agent) === "codex";
+  // A provider save or read that failed before the handover stops the turn before any tools start,
+  // so held forms stay.
+  if (codex && scope.unsaved) return started(Effect.fail(stopFor(agent, scope.unsaved)));
   const work = await turnWork(runs, scope, made);
+  // Read once the tools are up, so a confirmation that went with a removed account confirms nothing.
+  const confirmed =
+    made.owner?.stopped !== undefined || !codex
+      ? undefined
+      : stopFor(agent, await providerForTurn(agent.providerFile));
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  // A turn with the tab's tools takes the tab, so it drops every form still held, as each keeps the
-  // tab loading and holds its reads (§4.4). One with no tool on the tab keeps them.
-  if (made.onTab) dropForms();
-  return started(work(options.harness(confirmed, setup.useOwnSetup, setupOf(agent))));
+  // A turn with the tab's tools takes the tab once its provider check passes, so it drops every form
+  // still held, as each keeps the tab loading and holds its reads (§4.4). One the check stops, or one
+  // with no tool on the tab, keeps them.
+  if (made.onTab && !(confirmed instanceof Error)) dropForms();
+  return started(
+    confirmed instanceof Error
+      ? Effect.fail(confirmed)
+      : work(options.harness(confirmed, setup.useOwnSetup, setupOf(agent))),
+  );
 }
 
 /** A search turn at work: its scope and the folder made for it. */

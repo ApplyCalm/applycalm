@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 321 is in review on `provider-first`. Run its council, merge, then Next 322.
+Next 321 is in review on `provider-first`, with the council's fixes in. Merge it, then Next 322.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -338,4 +338,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A turn its provider check stops takes nothing over. The turn at work goes on, and held forms stay held.
+- 2026-12-20 A start its provider check stops leaves the newest request alone. A provider file that holds other text stops it the same way.

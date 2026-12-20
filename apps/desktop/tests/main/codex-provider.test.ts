@@ -59,10 +59,13 @@ void test("the provider the person confirmed is read back as they confirmed it, 
   assert.equal(statSync(file).mode & 0o777, 0o600);
 });
 
-void test("a file that holds something else is an error, not a confirmed provider", async (t) => {
+void test("a file that holds something else stops a turn as an invalid file, not a confirmed provider", async (t) => {
   const file = fileIn(t);
-  writeFileSync(file, '{"address": 42}');
-  await assert.rejects(providerStore(file).read());
+  for (const text of ['{"address": 42}', "{}", "not a provider"]) {
+    writeFileSync(file, text);
+    await assert.rejects(providerStore(file).read(), InvalidProviderFile);
+    assert.ok((await providerForTurn(file)) instanceof InvalidProviderFile);
+  }
 });
 
 void test("a folder in place of the confirmation stops a turn as an invalid file", async (t) => {
