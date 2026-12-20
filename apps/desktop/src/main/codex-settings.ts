@@ -337,7 +337,7 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
       checkedAt: new Date().toISOString(),
       missingFiles: false,
     };
-    // Codex keeps no sign-in file in keyring, auto or ephemeral mode, so none is locked then.
+    // Codex reads no sign-in file in keyring or ephemeral mode, so none is locked then.
     return info.signInInFile === true && input.lockedAt !== undefined
       ? await lockedNamed(overview, input.lockedAt)
       : overview;

@@ -18,7 +18,7 @@ import { Effect, Result } from "effect";
 import { checkAccount } from "../../src/main/codex-settings.ts";
 import { codexSessions } from "../../src/main/codex-sessions.ts";
 import { importHarness } from "../../src/main/import-harness.ts";
-import { SignInLocked, signInLocked } from "../../src/main/sign-in-file.ts";
+import { lockedOut, SignInLocked, signInLocked } from "../../src/main/sign-in-file.ts";
 import { longFolder } from "../long-folder.ts";
 
 const PAST = new Date("2026-01-01T00:00:00Z");
@@ -87,6 +87,9 @@ void test("a failure that says nothing of who may open the file rises", async ()
   mkdirSync(home);
   try {
     await assert.rejects(signInLocked(home), { code: "ENAMETOOLONG" });
+    // A run keeps Codex's sign-out, which its end can name, in place of the check's failure.
+    const signedOut = new CodexSignedOut({ inFile: true });
+    assert.equal(await lockedOut(signedOut, home), signedOut);
   } finally {
     rmSync(parent, { recursive: true });
   }
@@ -134,6 +137,8 @@ void test(
   async () => {
     assert.ok((await signedOutRun(0o000)) instanceof SignInLocked);
     assert.ok((await signedOutRun(0o000, "file")) instanceof SignInLocked);
+    // "auto" reads auth.json when the keyring holds no sign-in, as a signed-out one doesn't.
+    assert.ok((await signedOutRun(0o000, "auto")) instanceof SignInLocked);
   },
 );
 
@@ -143,7 +148,7 @@ void test(
   async () => {
     const open = await signedOutRun(0o600);
     assert.ok(open instanceof CodexSignedOut && open.inFile, String(open));
-    for (const store of ["keyring", "auto", "ephemeral"]) {
+    for (const store of ["keyring", "ephemeral"]) {
       const ended = await signedOutRun(0o000, store);
       assert.ok(ended instanceof CodexSignedOut && !ended.inFile, store);
     }
@@ -177,13 +182,14 @@ async function lockedView(name: string, store?: string) {
 void test("Settings names a sign-in file Codex keeps but can't open", PROBE_TEST, async () => {
   assert.equal((await lockedView("locked-unset"))?.signInFileLocked, true);
   assert.equal((await lockedView("locked-file", "file"))?.signInFileLocked, true);
+  assert.equal((await lockedView("locked-auto", "auto"))?.signInFileLocked, true);
 });
 
 void test(
   "Settings names no sign-in file when Codex keeps its sign-in elsewhere",
   PROBE_TEST,
   async () => {
-    for (const store of ["keyring", "auto", "ephemeral"]) {
+    for (const store of ["keyring", "ephemeral"]) {
       const view = await lockedView(`locked-${store}`, store);
       assert.equal(view?.state, "signedOut", store);
       assert.equal(view?.signInFileLocked, undefined, store);

@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Named a locked Codex sign-in file in run and import notices, but not in keyring, auto or ephemeral mode. PR 361 checked on main: thread-look 14/14.
+- 2026-12-21 Answered PR 362's council: auto mode names the locked file, a refused config read or failed file check keeps the sign-out, and the words say to sign in again.

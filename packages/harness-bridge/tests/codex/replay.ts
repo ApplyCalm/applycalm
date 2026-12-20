@@ -99,21 +99,21 @@ export const onSession = <A, E>(
     ),
   );
 
-/**
- * The recorded signed-out probe, then Codex's config as `config/read` gives it in `cwd`, with
- * `store` as its sign-in store. Codex fills an unset one with "file", as probe-config-model shows.
- */
-export const signedOutSession = (cwd: string, store?: unknown) => [
+/** The recorded signed-out probe, then `answer`, Codex's reply to `config/read` in `cwd`. */
+export const signedOutAnswer = (cwd: string, answer: Readonly<Record<string, unknown>>) => [
   ...readSession("probe-signed-out"),
   {
     from: "applycalm" as const,
     message: { id: 2, method: "config/read", params: { cwd, includeLayers: false } },
   },
-  {
-    from: "codex" as const,
-    message: {
-      id: 2,
-      result: { config: store === undefined ? {} : { cli_auth_credentials_store: store } },
-    },
-  },
+  { from: "codex" as const, message: { id: 2, ...answer } },
 ];
+
+/**
+ * The recorded signed-out probe, then Codex's config as `config/read` gives it in `cwd`, with
+ * `store` as its sign-in store. Codex fills an unset one with "file", as probe-config-model shows.
+ */
+export const signedOutSession = (cwd: string, store?: unknown) =>
+  signedOutAnswer(cwd, {
+    result: { config: store === undefined ? {} : { cli_auth_credentials_store: store } },
+  });
