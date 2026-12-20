@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 335's rest is on `persons-tab-link`, merge after council. Then Next 336.
+Next 335's rest is PR 359 on `persons-tab-link`, merge after its council. Then Next 336.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Send it ends a job link's turn and a turn asked before it, and a fill's move rechecks the tab (Next 335).
+- 2026-12-20 Answered PR 359's council: a job link's move, act and start keep the person's tab and form after Send it.

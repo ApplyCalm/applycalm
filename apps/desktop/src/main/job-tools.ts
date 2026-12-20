@@ -366,7 +366,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   const openPages = async () => {
     made.onTab = true;
     const offWeb = () => offTheWeb(runs, application, scope.ended);
-    const sent = () => stoppedBySend(runs, scope);
+    const sent = () => stoppedBySend(runs, scope, made.fiber);
     const reader = await runs.readers.readerFor(application);
     return browserRun(options, reader, scope, { mayDrive, offWeb, sent });
   };
@@ -472,6 +472,8 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   // does one whose tab is the person's by then, as its agent never has the tab.
   const takeTab = () => {
     if (made.owner?.owner.isPersons() === true) return;
+    // A Send it as a job link's harness started stops the turn, and its form stays for the press.
+    if (stoppedBySend(runs, scope, made.fiber)) return;
     made.took = true;
     if (made.onTab) dropForms();
   };

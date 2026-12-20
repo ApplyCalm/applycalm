@@ -8,10 +8,12 @@ import {
   type NavigateResult,
   navigateWithin,
 } from "@applycalm/browser-engine/navigate";
+import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { PageReader, SnapshotResult } from "@applycalm/browser-engine/snapshot";
 import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedSite } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
+import type { Fiber } from "effect";
 import type { AnyScope, JobRunOptions, TurnScope } from "./job-run.ts";
 import type { Runs } from "./job-tools.ts";
 import type { RunAgent } from "./run-agent.ts";
@@ -34,6 +36,12 @@ const shown = (address: string) => {
 
 const PERSONS_TAB = { refused: "persons_tab" } as const;
 
+/** The person's tab refuses a move or an act, which the agent hears; any other failure rises. */
+function personsTab(cause: unknown): typeof PERSONS_TAB {
+  if (cause instanceof PersonsTab) return PERSONS_TAB;
+  throw cause;
+}
+
 /** What the tab's tools ask of the turn they work for. */
 export interface TurnOfTab {
   /** Throws once the tab the turn drives is the person's. */
@@ -55,17 +63,35 @@ export const sentToLink = (scope: AnyScope): boolean =>
   !("search" in scope) && scope.tools === undefined && scope.unsent?.() === false;
 
 /**
- * Ends the job link's turn of `scope` at work as the person's Stop ends it, once they pressed Send
- * it on its application's forms since it was asked, and gives whether they did (Next 335).
+ * Ends `fiber`, the job link's turn of `scope`, as the person's Stop ends it, once they pressed
+ * Send it on its application's forms since it was asked, and gives whether they did (Next 335). A
+ * call still on its way once its turn ended stops no newer turn.
  */
-export function stoppedBySend(runs: Pick<Runs, "working" | "stoppedBy" | "ends">, scope: AnyScope) {
+export function stoppedBySend(
+  runs: Pick<Runs, "working" | "stoppedBy" | "ends">,
+  scope: AnyScope,
+  fiber: Fiber.Fiber<string, unknown> | undefined,
+) {
   if (!sentToLink(scope)) return false;
-  const fiber = runs.working.get(scope.application);
-  if (fiber !== undefined && !runs.stoppedBy.has(fiber)) {
+  const atWork = fiber !== undefined && runs.working.get(scope.application) === fiber;
+  if (atWork && !runs.stoppedBy.has(fiber)) {
     runs.stoppedBy.set(fiber, "byPerson");
     runs.ends.requestStop(fiber);
   }
   return true;
+}
+
+/** `reader`, whose acts run nothing once `sent` says the person pressed Send it (Next 335). */
+function sentChecked(reader: PageReader, sent: () => boolean): PageReader {
+  return {
+    ...reader,
+    inRead: async (use) =>
+      reader.inRead(async (tab, seen, page, guarded) => {
+        // An act waits for the tab behind the reads, and Send it may land while it waits.
+        if (sent()) throw new PersonsTab();
+        return use(tab, seen, page, guarded);
+      }),
+  };
 }
 
 /** The tab's tools for the turn `scope`, through `reader`, the application's own. */
@@ -105,12 +131,14 @@ export function browserRun(
       const mayMove = () => {
         atWork();
         mayDrive();
+        if (turn.sent()) throw new PersonsTab();
       };
       const move = navigateWithin(LOAD_LIMIT_MS, {
         mayMove,
         ...(filling === undefined ? {} : { filling }),
       });
-      const result = await move(options.tab(), reader, link, target);
+      const result = await move(options.tab(), reader, link, target).catch(personsTab);
+      if (result === PERSONS_TAB) return result;
       atWork();
       if (target.kind === "job-link" && "opened" in result) {
         const detail = shown(result.opened.address);
@@ -130,7 +158,7 @@ export function browserRun(
         ended,
       };
       atWork();
-      return actTab(reader, scopeOfAct, action);
+      return actTab(sentChecked(reader, turn.sent), scopeOfAct, action).catch(personsTab);
     },
   };
 }
