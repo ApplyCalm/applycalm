@@ -178,7 +178,8 @@ async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal) {
       }
       started(event.data);
       acknowledged = true;
-      turn.started?.();
+      // Pi can take the task as it is told to stop, and a stopped turn never starts.
+      if (!signal.aborted) turn.started?.();
     }
     if (event.type === "agent_settled") {
       rpc.settled();

@@ -83,7 +83,9 @@ for await (const line of createInterface({ input: process.stdin })) {
       answer({ ...response, success: false });
       continue;
     }
-    if (scenario === "early") reply("Early", "toolUse");
+    if (scenario === "early" || scenario === "late") reply("Early", "toolUse");
+    // Pi takes the task only as it is told to stop, as one whose answer crossed the stop does.
+    if (scenario === "late") continue;
     answer({ ...response, data: { disposition: "started" } });
     answer({ type: "message_end", message: { role: "user", content: "Sample" } });
     reply("First\u2028line\u2029second", "toolUse");
@@ -106,5 +108,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     if (scenario === "crash") process.exit(1);
     answer({ type: "agent_settled", aborted: false });
-  } else if (scenario !== "refused") throw new Error("Unexpected RPC command");
+  } else if (scenario === "late" && type === "abort") {
+    answer({ ...response, command: "prompt", id: "prompt", data: { disposition: "started" } });
+    answer({ type: "agent_settled", aborted: true });
+  } else if (scenario !== "refused" && !(scenario === "late" && type === "clear_queue"))
+    throw new Error("Unexpected RPC command");
 }

@@ -4,11 +4,14 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect, Result } from "effect";
+import { Effect, Fiber, Result } from "effect";
 import { runPi } from "../../src/pi/client.ts";
 
-/** Runs Pi on `scenario`, and keeps in `starts` what Pi had received each time the turn started. */
-async function run(scenario: string, effort?: string, starts?: string[]) {
+/**
+ * Pi on `scenario`: how to start it and the turn it gets, which keeps in `starts` what Pi had
+ * received each time the turn started, and is `heard` once Pi says its first words.
+ */
+async function pi(scenario: string, starts?: string[]) {
   const cwd = await mkdtemp(join(tmpdir(), "pi-rpc-"));
   const command = {
     program: process.execPath,
@@ -18,6 +21,7 @@ async function run(scenario: string, effort?: string, starts?: string[]) {
     ready: join(cwd, "ready"),
   };
   const words: string[] = [];
+  const heard = Promise.withResolvers<void>();
   const turn = {
     cwd,
     pictures: scenario === "pictures" ? [{ kind: "png" as const, bytes: new Uint8Array([1]) }] : [],
@@ -32,10 +36,17 @@ async function run(scenario: string, effort?: string, starts?: string[]) {
     said: async (text: string) => {
       if (scenario === "storage") throw new Error("Sample workspace write failed");
       words.push(text);
+      heard.resolve();
     },
     started: () => starts?.push(readFileSync(join(cwd, "calls"), "utf8")),
   };
   const selected = { provider: "sample", id: scenario === "mismatch" ? "other" : "scripted" };
+  return { cwd, command, turn, selected, words, heard: heard.promise };
+}
+
+/** Runs Pi on `scenario`, and keeps in `starts` what Pi had received each time the turn started. */
+async function run(scenario: string, effort?: string, starts?: string[]) {
+  const { cwd, command, turn, selected, words } = await pi(scenario, starts);
   try {
     const result = await Promise.race([
       Effect.runPromise(Effect.result(runPi(command, turn, selected, effort))),
@@ -79,6 +90,25 @@ await test("Pi says the turn started once it took the task, never when it refuse
     const none: string[] = [];
     assert.equal((await run(scenario, undefined, none)).end, end);
     assert.deepEqual(none, []);
+  }
+});
+
+await test("a turn stopped before Pi took the task never says it started, though Pi takes it then", async () => {
+  const starts: string[] = [];
+  const { cwd, command, turn, selected, heard } = await pi("late", starts);
+  try {
+    const running = Effect.runFork(runPi(command, turn, selected));
+    await heard;
+    await Effect.runPromise(Fiber.interrupt(running));
+    const calls = readFileSync(join(cwd, "calls"), "utf8");
+    assert.equal(
+      calls,
+      "get_state\nprompt\nclear_queue\nabort\n",
+      "Pi took the task as it stopped",
+    );
+    assert.deepEqual(starts, []);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
   }
 });
 
