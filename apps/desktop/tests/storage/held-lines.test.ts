@@ -41,13 +41,23 @@ async function lines(line: (application: number) => number | undefined) {
   const telling = new EventEmitter();
   const given = { times: 0 };
   const sentBy: number[] = [];
+  // Set to refuse the next write, as a full disk would, or the next handover of the tab.
+  const refusing = { write: false, tab: false };
   const held = heldLines({
-    workspace,
+    workspace: (effect) => {
+      if (!refusing.write) return workspace(effect);
+      refusing.write = false;
+      return Promise.reject(new Error("The disk is full"));
+    },
     lineFor: () => line(application),
     toPerson: () => {
       given.times += 1;
     },
     sends: (of) => {
+      if (refusing.tab) {
+        refusing.tab = false;
+        throw new Error("The tab could not be given");
+      }
       sentBy.push(of);
     },
     changed: (changed) => {
@@ -67,7 +77,18 @@ async function lines(line: (application: number) => number | undefined) {
     (await workspace(runsOf(of))).flatMap((run) =>
       run.events.map(({ at: _at, ...event }) => event),
     );
-  return { workspace, application, held, told, given, sentBy, untilTold, untilToldOf, notes };
+  return {
+    workspace,
+    application,
+    held,
+    told,
+    given,
+    sentBy,
+    refusing,
+    untilTold,
+    untilToldOf,
+    notes,
+  };
 }
 
 void test("a form held while a line can show it is noted, gives the person the tab, and is open until it ends", async () => {
@@ -177,6 +198,21 @@ void test("a second Send it, at once or later, neither takes the tab nor notes t
   // A later fill may drive the tab by now, so the old card's press leaves the tab as it is.
   await held.send(application, "4f0c");
   assert.deepEqual(sentBy, [application]);
+  assert.deepEqual(await notes(), [
+    { kind: "held", form: "4f0c", site: SITE },
+    { kind: "heldLetGo", form: "4f0c" },
+  ]);
+});
+
+void test("a Send it that fails sends nothing, and a press once it can go sends the form", async () => {
+  const { application, held, refusing, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.tab = true;
+  await assert.rejects(held.send(application, "4f0c"), /The tab could not be given/);
+  refusing.write = true;
+  await assert.rejects(held.send(application, "4f0c"), /The disk is full/);
+  await held.send(application, "4f0c");
   assert.deepEqual(await notes(), [
     { kind: "held", form: "4f0c", site: SITE },
     { kind: "heldLetGo", form: "4f0c" },
