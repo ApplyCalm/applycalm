@@ -7,7 +7,7 @@ import { PRIVATE_FILE_MODE } from "@applycalm/core/private-file";
 import { Schema } from "effect";
 import { CodexHomeChanged, inProviderOrder, providerLocation } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
-import { isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
+import { isFolder, isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
 
 const ProviderSchema = Schema.Struct({
   name: Schema.NullOr(Schema.String),
@@ -24,6 +24,9 @@ export interface ProviderStore {
 type Location = Awaited<ReturnType<typeof providerLocation>>;
 
 export class InvalidProviderFile extends Error {}
+
+/** What stops a turn before Codex starts: a folder that changed or a file that holds something else. */
+export type TurnStop = CodexHomeChanged | InvalidProviderFile;
 
 async function checkFolder({ root, path }: Location) {
   const folder = dirname(path);
@@ -140,16 +143,32 @@ async function writeProvider(file: string, provider: ConfirmedProvider) {
   }
 }
 
+function turnStop(error: unknown, file: string): TurnStop {
+  if (error instanceof CodexHomeChanged || error instanceof InvalidProviderFile) return error;
+  if (isLoop(error) || isFolder(error)) return new InvalidProviderFile();
+  if (isNotFolder(error) || isRefused(error)) return new CodexHomeChanged({ home: dirname(file) });
+  throw error;
+}
+
 // A changed folder can stop the turn before the harness gets to check its home.
 export async function providerForTurn(file: string) {
   try {
     return await providerStore(file).read();
   } catch (error) {
-    if (error instanceof CodexHomeChanged || error instanceof InvalidProviderFile) return error;
-    if (isLoop(error)) return new InvalidProviderFile();
-    if (isNotFolder(error) || isRefused(error))
-      return new CodexHomeChanged({ home: dirname(file) });
-    throw error;
+    return turnStop(error, file);
+  }
+}
+
+/** Keeps `provider` in `file`, or gives what stops the turn that would have used it. */
+export async function saveForTurn(
+  file: string,
+  provider: ConfirmedProvider,
+): Promise<TurnStop | undefined> {
+  try {
+    await providerStore(file).write(provider);
+    return undefined;
+  } catch (error) {
+    return turnStop(error, file);
   }
 }
 

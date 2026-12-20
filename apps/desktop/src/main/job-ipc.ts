@@ -164,8 +164,9 @@ async function again(
 ): Promise<void> {
   const id = Number(retry.application);
   const { application } = await services.workspace(storedJob(id));
-  const recipient = application.sourceUrl === null ? { searchModel: retry.searchModel } : undefined;
-  if (current()) void services.runs.goOn(id, application.sourceUrl, recipient);
+  const recipient = { searchModel: retry.searchModel };
+  const confirmed = application.sourceUrl === null ? { recipient } : undefined;
+  if (current()) void services.runs.goOn(id, application.sourceUrl, confirmed);
 }
 
 /**
@@ -408,8 +409,9 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
       const job = await services.workspace(storedJob(Number(id)));
       const agent = services.agentOf(job.picked);
       if (agent.piModel || agent.openCode || (ask && agent.providerFile !== ask.file)) return;
-      await confirmAsk(ask, services.settings());
-      if (current()) void runs.goOn(Number(id), job.application.sourceUrl, agent.providerFile);
+      const unsaved = await confirmAsk(ask, services.settings());
+      const confirmed = { recipient: agent.providerFile, unsaved };
+      if (current()) void runs.goOn(Number(id), job.application.sourceUrl, confirmed);
     }).catch(services.actionFailed);
   });
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) =>

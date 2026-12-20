@@ -8,6 +8,15 @@ export function isNotFolder(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOTDIR";
 }
 
+/** True when a file operation met a folder where it needs a file. */
+export function isFolder(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    (error.code === "EISDIR" || error.code === "ERR_FS_EISDIR")
+  );
+}
+
 /** True when a path's links lead round to themselves, so it names no file. */
 export function isLoop(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ELOOP";

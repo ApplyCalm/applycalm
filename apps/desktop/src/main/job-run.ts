@@ -34,7 +34,7 @@ import {
 } from "./job-cleanup.ts";
 import { cleanup } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
-import { confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
+import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startJob, startSent } from "./job-start.ts";
 import { readerManager } from "./job-readers.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
@@ -57,13 +57,7 @@ import {
 } from "./job-tools.ts";
 import { type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import {
-  agentUsed,
-  harnessOf,
-  type ProviderAsk,
-  type Recipient,
-  type RunAgent,
-} from "./run-agent.ts";
+import { agentUsed, harnessOf, type ProviderAsk, type RunAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
@@ -147,7 +141,7 @@ export interface TurnScope {
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
-export type AnyScope = (TurnScope | SearchScope) & { readonly recipient?: Recipient };
+export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed>;
 
 /**
  * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
@@ -186,7 +180,7 @@ export interface JobRuns {
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string) => Promise<StartResult>;
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
-  readonly goOn: (application: number, link: string | null, recipient?: Recipient) => Promise<void>;
+  readonly goOn: (application: number, link: string | null, confirmed?: Confirmed) => Promise<void>;
   /**
    * Runs the turn the application is due, as `goOn` does, unless a turn of it is at work as the
    * turn would start: two messages or answers sent at once start one turn, and the next reads both.
@@ -494,9 +488,9 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   return {
     start: (sent, roleTitle) => startJob(next, sent, roleTitle),
     send: (sent) => startSent(next, sent),
-    goOn: (application, link, recipient) => {
+    goOn: (application, link, confirmed) => {
       const turns = retry(stillCurrent(application));
-      return goOn(recipient ? confirmedTurns(turns, recipient) : turns, application, link);
+      return goOn(confirmed ? confirmedTurns(turns, confirmed) : turns, application, link);
     },
     goOnUnlessAtWork: (application, link, current = stillCurrent(application)) =>
       goOn(unlessAtWork(current), application, link),

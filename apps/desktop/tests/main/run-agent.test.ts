@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { providerStore } from "../../src/main/codex-provider.ts";
 import { agentUsed, confirmAsk, runAgent, setupOf } from "../../src/main/run-agent.ts";
 import type { Settings } from "../../src/shared/settings.ts";
@@ -151,6 +152,14 @@ void test("a provider confirmed for an account removed since its turn asked is k
   await confirmAsk({ provider, account: SIDE.id, file: asking.providerFile }, removed);
   assert.equal(existsSync(asking.providerFile), false);
   assert.equal(existsSync(ownFile), false);
+});
+
+void test("a confirmation whose account folder went gives back the changed folder", async () => {
+  const asking = runAgent(data, SETTINGS, { ...OWN, account: SIDE.id });
+  const provider = { name: "corp", address: "https://llm.example.com/v1" };
+  const ask = { provider, account: SIDE.id, file: asking.providerFile };
+  assert.ok((await confirmAsk(ask, SETTINGS)) instanceof CodexHomeChanged);
+  assert.equal(existsSync(asking.providerFile), false);
 });
 
 void test("OpenCode runs locked with its selected model unless this application picked Codex", () => {

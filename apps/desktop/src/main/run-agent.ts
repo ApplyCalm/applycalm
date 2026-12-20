@@ -2,7 +2,7 @@
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import type { Settings, OpenCodeChoice } from "../shared/settings.ts";
 import { accountUse } from "./codex-accounts.ts";
-import { providerStore } from "./codex-provider.ts";
+import { saveForTurn, type TurnStop } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
 
@@ -124,12 +124,16 @@ export interface ProviderAsk {
 
 /**
  * Keeps the provider the person confirmed for the account whose turn asked, if one asked. An
- * account removed since keeps none, as its folder went with it, and the next turn asks again.
+ * account removed since keeps none, as its folder went with it, and the next turn asks again. A
+ * save that meets a changed folder gives it back, for the next turn to end with.
  */
-export async function confirmAsk(ask: ProviderAsk | undefined, settings: Settings): Promise<void> {
-  if (ask === undefined) return;
+export async function confirmAsk(
+  ask: ProviderAsk | undefined,
+  settings: Settings,
+): Promise<TurnStop | undefined> {
+  if (ask === undefined) return undefined;
   const listed = (settings.codexAccounts ?? []).some(({ id }) => id === ask.account);
-  if (ask.account === null || listed) await providerStore(ask.file).write(ask.provider);
+  return ask.account === null || listed ? saveForTurn(ask.file, ask.provider) : undefined;
 }
 
 export type Recipient = string | { readonly searchModel: string | null };

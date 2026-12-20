@@ -16,7 +16,7 @@ import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job
 import { providerForTurn, providerStore } from "./codex-provider.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
-import { goOn, type NextTurns } from "./job-next.ts";
+import { type Confirmed, goOn, type NextTurns } from "./job-next.ts";
 import type { AnyScope, JobRunOptions, JobRuns } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
@@ -417,7 +417,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
 /** A press can reach the tab while its tools or provider settings are still loading. */
 export async function launchTurn(
   runs: Runs,
-  scope: TurnRun | SearchRun,
+  scope: (TurnRun | SearchRun) & Partial<Confirmed>,
   made: Made,
   setup: { readonly over: AbortController; readonly useOwnSetup: boolean },
 ) {
@@ -437,7 +437,7 @@ export async function launchTurn(
   const confirmed =
     made.owner?.stopped !== undefined || harnessOf(agent) !== "codex"
       ? undefined
-      : await providerForTurn(agent.providerFile);
+      : (scope.unsaved ?? (await providerForTurn(agent.providerFile)));
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   const task =
     confirmed instanceof Error
