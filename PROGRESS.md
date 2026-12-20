@@ -335,7 +335,7 @@ The stack holds 235 to 246.
 334. Keep another application's held form when a harness fails before its turn starts.
 335. Give the person the tab on Send it before a fill's tools start or in a link's turn; recheck it after a read.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
-337. Name a locked Codex sign-in file in run and CV import notices (PR 351).
+337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
 
 ## Questions
 
@@ -349,4 +349,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Settings names a locked Codex sign-in file.
+- 2026-12-20 Answered PR 351's council.
