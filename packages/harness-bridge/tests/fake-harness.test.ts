@@ -48,6 +48,7 @@ interface Heard {
   readonly told?: (task: string) => Promise<void>;
   readonly said?: HarnessTurn["said"];
   readonly heard?: (reply: FakeReply) => Promise<void>;
+  readonly started?: HarnessTurn["started"];
 }
 
 /**
@@ -57,7 +58,7 @@ interface Heard {
 async function turnOf(
   calls: Parameters<typeof fakeHarness>[0],
   end: FakeEnd = {},
-  { told, said, heard }: Heard = {},
+  { told, said, heard, started }: Heard = {},
 ) {
   const received: ImportProposal[] = [];
   const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
@@ -69,6 +70,7 @@ async function turnOf(
       task: "APPLYCALM_TASK",
       server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
       ...(said === undefined ? {} : { said }),
+      ...(started === undefined ? {} : { started }),
     };
     const status = await Effect.runPromise(
       Effect.match(fakeHarness(calls, end, told, heard).runTurn(turn), {
@@ -118,6 +120,20 @@ void test("the fake hands each turn's task to the test that reads what the agent
   );
   assert.equal(status, "completed");
   assert.deepEqual(seen, ["APPLYCALM_TASK"]);
+});
+
+void test("a fake turn says it started before the agent has the task, and one that fails first never does", async () => {
+  const seen: string[] = [];
+  const told = async (task: string) => {
+    seen.push(task);
+  };
+  const started = () => {
+    seen.push("started");
+  };
+  assert.equal((await turnOf([], {}, { told, started })).status, "completed");
+  const refusal = new ProviderNotConfirmed({ name: null, address: "https://llm.example.com/v1" });
+  assert.equal((await turnOf([], { fails: refusal }, { told, started })).status, refusal);
+  assert.deepEqual(seen, ["started", "APPLYCALM_TASK"]);
 });
 
 const FailedResult = Schema.Struct({ isError: Schema.Literal(true) });

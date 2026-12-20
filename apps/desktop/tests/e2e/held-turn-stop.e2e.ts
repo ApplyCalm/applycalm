@@ -1,7 +1,8 @@
 // A turn that stops before Codex starts never used the tab, so the form a page sent before it stays
-// held, and Send it still sends it once (ARCHITECTURE §4.4). So does a turn with no tool on the tab,
-// such as another application's tailoring. A turn whose Codex starts with the tab's tools drops the
-// form, even before it reads the page, and so does another application's turn that takes the tab.
+// held, and Send it still sends it once (ARCHITECTURE §4.4). So does a turn whose Codex fails
+// before it hands the agent the task (Next 325), and a turn with no tool on the tab, such as another
+// application's tailoring. A turn whose Codex starts with the tab's tools drops the form, even
+// before it reads the page, and so does another application's turn that takes the tab.
 // Another application's turn its provider check stops takes nothing over, so the form stays held.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-turn-stop
 import assert from "node:assert/strict";
@@ -48,6 +49,8 @@ const ASKS_ONLY_TURN = {
 const NEXT_TURN = {
   calls: [read, handoff("button_needs_human", "Nothing more to fill. Press Send when ready.")],
 };
+// A turn whose Codex refuses to start, as its setup names a provider the person hasn't confirmed.
+const REFUSED_TURN = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
 
 const sent = () => forms.requests.filter((request) => request.submit).length;
 
@@ -105,6 +108,39 @@ for (const language of ["en", "ar"] as const) {
         await shown(app.page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
         assert.equal(await app.page.getByText(say("feed.heldNotSent", { site: SITE })).count(), 0);
         mend();
+        await card.getByRole("button", { name: say("feed.sendIt") }).click();
+        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        assert.equal(sent(), before + 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a fill turn whose Codex fails before its turn starts keeps the held form, and Send it sends it once`,
+    LIMIT,
+    async () => {
+      const turns = turnsIn(language, FORM, [ASKS_TURN, REFUSED_TURN]);
+      const app = await appWith(`held-refused-${language}`, language, turns);
+      const say = messagesOf(language);
+      const before = sent();
+      try {
+        await toFill(app.page, say, FORM, "question");
+        const card = app.page
+          .getByRole("article")
+          .filter({ hasText: say("feed.held", { site: SITE }) });
+        await shown(card, { timeout: STEP_MS });
+        const id = shownId(app.page);
+        const question = app.page.locator("article").filter({ hasText: WHEN });
+        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+        await question.getByRole("button", { name: say("question.send") }).click();
+        const yes = app.page.getByRole("button", { name: say("import.providerYes") });
+        await shown(yes, { timeout: STEP_MS });
+        // Codex stopped before the agent had the task, so no turn used the tab.
+        assert.deepEqual(await endsOf(app.page, id), []);
         await card.getByRole("button", { name: say("feed.sendIt") }).click();
         await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
         assert.equal(sent(), before + 1);

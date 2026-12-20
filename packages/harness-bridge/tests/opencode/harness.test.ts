@@ -21,6 +21,7 @@ await test("held free models and mismatched direct choices cannot start any proc
 });
 
 await test("a direct run rechecks its key, removes the session, and stops if sign-in disappears", async () => {
+  const { readFileSync } = await import("node:fs");
   const { mkdtemp, rm, writeFile, readFile, mkdir } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
@@ -32,6 +33,8 @@ await test("a direct run rechecks its key, removes the session, and stops if sig
       { program, home: root, path: root },
       { source: "direct", model: "openai/sample" },
     );
+    // What OpenCode had received each time the turn started.
+    const starts: string[] = [];
     const turn = {
       cwd: join(root, "run"),
       prompt: "Sample",
@@ -42,6 +45,7 @@ await test("a direct run rechecks its key, removes the session, and stops if sig
         authorization: "Bearer synthetic",
         toolTimeoutSec: 60,
       },
+      started: () => starts.push(readFileSync(join(root, "calls"), "utf8")),
     };
     await mkdir(turn.cwd);
     await writeFile(join(root, "connected"), "");
@@ -57,6 +61,8 @@ await test("a direct run rechecks its key, removes the session, and stops if sig
       await readFile(join(root, "calls"), "utf8"),
       "auth\ninitialize\nsession/new\nsession/prompt\nsession/delete\nauth\n",
     );
+    // The task went out once, just after the turn started. The run refused at sign-in never started.
+    assert.deepEqual(starts, ["auth\ninitialize\nsession/new\n"]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

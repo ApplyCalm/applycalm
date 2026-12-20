@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 324 is in review on `shared-folder-check`. Merge, then Next 325.
+Next 325 is in review on `held-until-turn-starts`. Merge, then Next 326.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -323,7 +323,7 @@ The stack holds 235 to 246.
 322. Done.
 323. Done.
 324. Done.
-325. Keep a held form when a harness fails before its turn starts (PR 341).
+325. Done.
 326. Wait for the feed's end at both reads of thread-look's fold test (PR 342 council).
 327. Name a Codex folder Windows won't let ApplyCalm save in (PR 345).
 328. Name a Codex sign-in file another user owns, as after `sudo codex login` (PR 345).
@@ -332,6 +332,7 @@ The stack holds 235 to 246.
 331. Open a run with an event kind a newer build added, and keep a newer build's fields on rewrite (PR 346).
 332. Refresh statuses after a sign-out whose Codex goes before its check (PR 347).
 333. Check the default Codex after a made account's sign-in while its holder loads (PR 347).
+334. Keep another application's held form when a harness fails before its turn starts.
 
 ## Questions
 
@@ -345,4 +346,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A sign-in or sign-out checks again only the accounts sharing its Codex folder and lets other checks finish.
+- 2026-12-20 A turn drops held forms only once its harness hands the agent the task.

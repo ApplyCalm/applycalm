@@ -145,13 +145,14 @@ export function fakeHarness(
   const { halted } = end;
   // A turn of either kind: its `work`, then its words and its end.
   const scripted = (
-    turn: Pick<HarnessTurn, "task" | "said" | "pictures">,
+    turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started">,
     work: () => Promise<void>,
   ) => {
     if (fails !== undefined) return Effect.fail(fails);
     if (end.textOnly && turn.pictures?.length) return Effect.fail(new PicturesUnsupported());
     const made = Effect.tryPromise({
       try: async (signal) => {
+        turn.started?.();
         await told?.(turn.task);
         await work();
         if (says !== undefined) await turn.said?.(says);

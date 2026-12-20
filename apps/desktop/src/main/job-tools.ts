@@ -384,14 +384,16 @@ export async function launchTurn(
       ? undefined
       : stopFor(agent, await providerForTurn(agent.providerFile));
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  // A turn with the tab's tools takes the tab once its provider check passes, so it drops every form
-  // still held, as each keeps the tab loading and holds its reads (§4.4). One the check stops, or one
-  // with no tool on the tab, keeps them.
-  if (made.onTab && !(confirmed instanceof Error)) dropForms();
+  // A turn with the tab's tools takes the tab once its harness hands the agent the task, so it drops
+  // every form still held, as each keeps the tab loading and holds its reads (§4.4). One the check
+  // stops, one whose harness fails before that, or one with no tool on the tab, keeps them.
+  const takeTab = () => {
+    if (made.onTab) dropForms();
+  };
   return started(
     confirmed instanceof Error
       ? Effect.fail(confirmed)
-      : work(options.harness(confirmed, setup.useOwnSetup, setupOf(agent))),
+      : work(options.harness(confirmed, setup.useOwnSetup, setupOf(agent)), takeTab),
   );
 }
 
@@ -406,7 +408,7 @@ async function turnWork(
   runs: Runs,
   scope: TurnRun | SearchRun,
   made: Made,
-): Promise<(harness: Harness<unknown>) => Effect.Effect<string, unknown>> {
+): Promise<(harness: Harness<unknown>, started: () => void) => Effect.Effect<string, unknown>> {
   const { cwd } = scope;
   if ("search" in scope) {
     const { said, found } = scope.search;
@@ -423,6 +425,6 @@ async function turnWork(
     await workspace(addRunEvent(scope.run, { kind: "agent", text: words }));
     changed(scope.application);
   };
-  return (harness) =>
-    told.pipe(Effect.flatMap((words) => harness.runTurn({ ...words, cwd, server, said })));
+  return (harness, started) =>
+    told.pipe(Effect.flatMap((words) => harness.runTurn({ ...words, cwd, server, said, started })));
 }
