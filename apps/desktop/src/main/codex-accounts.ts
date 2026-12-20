@@ -14,6 +14,7 @@ import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
 import { oneAtATime, type OneAtATime } from "./one-at-a-time.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
+import { takesFiles } from "./takes-files.ts";
 
 const accountsFolder = (data: string) => join(data, "codex-accounts");
 
@@ -153,6 +154,7 @@ async function realFolder(path: string): Promise<Folder | { readonly problem: Ho
     if (!stats.isDirectory()) return { problem: "noFolder" };
     // Codex reads and writes in its home, so a folder the person cannot use is no home.
     await access(real, constants.R_OK | constants.W_OK | constants.X_OK);
+    if (!(await takesFiles(real))) return { problem: "noAccess" };
     return { real, mode: stats.mode, uid: stats.uid };
   } catch (error) {
     if (isMissing(error) || isNotFolder(error) || isLoop(error)) return { problem: "noFolder" };

@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 326 is on `feed-end-326`. Merge, then 327.
+Next 327 is on `codex-folder-saves`. Merge, then 328.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -325,7 +325,7 @@ The stack holds 235 to 246.
 324. Done.
 325. Done.
 326. Done.
-327. Name a Codex folder Windows won't let ApplyCalm save in (PR 345).
+327. Done.
 328. Name a Codex sign-in file another user owns, as after `sudo codex login` (PR 345).
 329. Say in the Agent menu when the Codex folder can't be used (PR 345).
 330. Word a run's end for when Try again is hidden, on a Pi job with no link, or does nothing (PR 346).
@@ -334,6 +334,7 @@ The stack holds 235 to 246.
 333. Check the default Codex after a made account's sign-in while its holder loads (PR 347).
 334. Keep another application's held form when a harness fails before its turn starts.
 335. Give the person the tab on Send it before a fill's tools start or in a link's turn; recheck it after a read.
+336. Check that the feed scrolls before thread-look's second fold read (PR 349).
 
 ## Questions
 
@@ -347,4 +348,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 thread-look's fold test waits for the feed's end.
+- 2026-12-20 A Codex folder that takes no new file is named.
