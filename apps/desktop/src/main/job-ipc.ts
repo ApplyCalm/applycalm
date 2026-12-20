@@ -137,6 +137,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     ),
     ...runs.activity(id),
     fillDue: stored.due === "fill",
+    turnDue: stored.due !== "none",
     messages: stored.messages,
     takesPictures: stored.takesPictures,
     formPictures: await keptFormPictures(files.folder, id),

@@ -43,6 +43,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   drives: shape.drives ?? false,
   personsTab: shape.personsTab ?? false,
   fillDue: shape.fillDue ?? true,
+  turnDue: true,
   messages: (shape.wrote ?? []).map((message) => ({ ...message, pictures: [] })),
   takesPictures: false,
   formPictures: shape.formPictures ?? [],

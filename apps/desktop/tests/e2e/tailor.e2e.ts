@@ -356,7 +356,7 @@ void test("Approve CV that saves no PDF says so, and the next press saves it", L
 });
 
 void test(
-  "Try again after Codex stopped the tailoring turn after its call starts no turn, and the changes wait on Approve CV",
+  "Codex stopping the tailoring turn after its call offers no Try again, and the changes wait on Approve CV",
   LIMIT,
   async () => {
     const tailoring = {
@@ -377,10 +377,13 @@ void test(
       await importCvs(page);
       const fit = await toFitCard(page, say, { link: FORM, form: FORM });
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-      await shown(page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
+      // No turn is due while the changes wait, so the end offers no Try again, and the person's
+      // Approve CV starts the next one.
+      await shown(page.getByText(say("run.endedWhy.stopped"), { exact: true }), {
+        timeout: STEP_MS,
+      });
       await shown(page.getByText(WRITTEN.en.summary));
-      await page.getByRole("button", { name: say("run.tryAgain") }).click();
-      // No turn is due while the changes wait, so the person's Approve CV starts the next one.
+      assert.equal(await page.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
       await page
         .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
