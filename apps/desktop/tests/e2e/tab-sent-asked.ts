@@ -4,11 +4,12 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { type HeldForm, holdForm, sendForm } from "@applycalm/browser-engine/held";
+import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { runsOf } from "@applycalm/core/runs";
 import { fakeHarness, type FakeReply } from "@applycalm/harness-bridge/fake-harness";
-import { Effect, Fiber, Schema } from "effect";
+import { Effect, Fiber } from "effect";
 import type { WebContents } from "electron";
 import { answeredAtWork } from "../../src/main/fill-control.ts";
 import { stoppedBySend } from "../../src/main/job-browser.ts";
@@ -201,8 +202,6 @@ const SCROLL = {
   name: "ac_browser_act",
   arguments: { action: { kind: "scroll", direction: "down" } },
 };
-/** What an act that ran gives in the tab's turn, whether or not its agent then hears it. */
-const Acted = Schema.Struct({ acted: Schema.Literal(true) });
 /** The title of the page the reply server serves at every address. */
 const APPLIED = "Applied";
 
@@ -272,21 +271,30 @@ async function moveWaits(page: WebContents, folder: string, address: string) {
   assert.equal(page.getURL(), address);
 }
 
-/** An act that waits for the tab as Send it lands doesn't run. */
+/**
+ * An act that waits for the tab as Send it lands is refused in the tab's turn as the person's, so
+ * it doesn't run. Its agent may never hear that, as the stop can close its tools first.
+ */
 async function actWaits(page: WebContents, folder: string) {
   const ran: unknown[] = [];
   const before: PressAt = (reader, press) => ({
     ...reader,
     inRead: async (use) => {
       press();
-      const done = await reader.inRead(use);
+      const done = await reader.inRead(use).catch((cause: unknown) => {
+        ran.push(cause);
+        throw cause;
+      });
       ran.push(done);
       return done;
     },
   });
   const acted = await linkWaits(page, folder, { calls: [READ, SCROLL, READ], link: LINK }, before);
   assert.equal(acted.end, "byPerson");
-  assert.equal(ran.some(Schema.is(Acted)), false);
+  assert.deepEqual(
+    ran.map((done) => done instanceof PersonsTab),
+    [true],
+  );
 }
 
 /** A read that ends after Send it tells its agent nothing of the page. */
