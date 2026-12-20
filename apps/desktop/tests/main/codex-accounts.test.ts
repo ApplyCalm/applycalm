@@ -25,6 +25,7 @@ import {
   envFor,
   homeHolds,
   makeAccount,
+  ownFolderHolds,
   type Person,
   personal,
   removeAccount,
@@ -353,6 +354,44 @@ void test("a Remove whose delete fails keeps the account, so Remove can run agai
   assert.ok(left !== "busy");
   assert.deepEqual(left.codexAccounts, []);
   assert.equal(existsSync(join(accounts, id)), false);
+});
+
+void test("a named account's own folder holds while runs can keep its provider there", async () => {
+  const data = freshData();
+  const named = realpathSync(mkdtempSync(join(root, "named-")));
+  chmodSync(named, 0o700);
+  const side = await added(data, BASE, "Side", named);
+  const both = await added(data, side.settings, "Work");
+  const { settings } = both;
+  const own = join(data, "codex-accounts", side.id);
+  assert.equal(await ownFolderHolds(data, settings, side.id), true);
+  // A run that finds the folder gone keeps no confirmation and asks again.
+  rmSync(own, { recursive: true });
+  assert.equal(await ownFolderHolds(data, settings, side.id), true);
+  writeFileSync(own, "");
+  assert.equal(await ownFolderHolds(data, settings, side.id), false);
+  rmSync(own);
+  const moved = join(root, `moved-${side.id}`);
+  mkdirSync(moved, { mode: 0o700 });
+  symlinkSync(moved, own, "dir");
+  assert.equal(await ownFolderHolds(data, settings, side.id), false);
+  rmSync(own);
+  mkdirSync(own, { mode: 0o700 });
+  for (const mode of [0, 0o500]) {
+    chmodSync(own, mode);
+    try {
+      assert.equal(await ownFolderHolds(data, settings, side.id), false, mode.toString(8));
+    } finally {
+      chmodSync(own, 0o700);
+    }
+  }
+  // A made account keeps its home in that folder, which the home's own check reads.
+  const work = join(data, "codex-accounts", both.id);
+  renameSync(work, `${work}-moved`);
+  symlinkSync(`${work}-moved`, work, "dir");
+  assert.equal(await ownFolderHolds(data, settings, both.id), true);
+  assert.equal(await ownFolderHolds(data, settings, null), true);
+  assert.equal(await ownFolderHolds(data, BASE, side.id), true);
 });
 
 void test("rename trims the new name, and an account that is not there is an error", async () => {

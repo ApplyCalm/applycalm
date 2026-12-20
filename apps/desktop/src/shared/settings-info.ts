@@ -43,6 +43,8 @@ export const CodexOverviewSchema = Schema.Struct({
   missingFiles: Schema.Boolean,
   /** ApplyCalm could not use the default Codex folder, so it started no Codex to check. */
   folderUnusable: Schema.optionalKey(Schema.Literal(true)),
+  /** The folder ApplyCalm keeps for a named account changed, so it started no Codex to check. */
+  accountFolderChanged: Schema.optionalKey(Schema.Literal(true)),
 });
 export type CodexOverview = typeof CodexOverviewSchema.Type;
 export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);

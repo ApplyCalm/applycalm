@@ -28,7 +28,7 @@ import {
   SiteIdSchema,
 } from "../shared/settings-info.ts";
 import { folderOf, homePath } from "./codex-sessions.ts";
-import { accountEnv, defaultAliases } from "./codex-accounts.ts";
+import { accountEnv, defaultAliases, ownFolderHolds } from "./codex-accounts.ts";
 import {
   checkAccount,
   checkedSignIn,
@@ -193,7 +193,8 @@ async function overviewOf(
   const cfg = codexConfig(services);
   const env = await envOf(services, account);
   const folder = env && (await folderOf(env));
-  if (!env || !folder) return noFolderOverview(cfg, account);
+  const held = await ownFolderHolds(services.data, services.settings(), account);
+  if (!env || !folder || !held) return noFolderOverview(cfg, account, held);
   const unavailable = account === null ? unavailableOverview : homeChangedOverview;
   if (verification?.home && folder.home !== verification.home) return unavailable(cfg);
   if (account !== null && env["CODEX_HOME"] !== folder.home) return homeChangedOverview(cfg);

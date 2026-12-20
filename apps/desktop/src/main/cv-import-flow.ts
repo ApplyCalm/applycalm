@@ -18,6 +18,7 @@ import {
   type ProviderAsk,
   type RunAgent,
   setupOf,
+  stopFor,
 } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -103,7 +104,9 @@ async function readEntries(
 ) {
   const revision = options.recipientRevision();
   const confirmed =
-    agent.piModel || agent.openCode ? undefined : await providerForTurn(agent.providerFile);
+    agent.piModel || agent.openCode
+      ? undefined
+      : stopFor(agent, await providerForTurn(agent.providerFile));
   if (confirmed instanceof Error) return { kind: "refused", reason: reasonOf(confirmed) } as const;
   const harness = options.harness(confirmed, false, setupOf(agent));
   const outcome = await findEntries(files, harness, options.runs, stop);

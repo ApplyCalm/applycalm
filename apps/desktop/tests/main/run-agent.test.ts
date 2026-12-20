@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { CodexHomeChanged } from "../../src/main/codex-accounts.ts";
-import { providerStore } from "../../src/main/codex-provider.ts";
-import { agentUsed, confirmAsk, runAgent, setupOf } from "../../src/main/run-agent.ts";
+import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
+import { InvalidProviderFile, providerStore } from "../../src/main/codex-provider.ts";
+import { agentUsed, confirmAsk, runAgent, setupOf, stopFor } from "../../src/main/run-agent.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -158,8 +158,25 @@ void test("a confirmation whose account folder went gives back the changed folde
   const asking = runAgent(data, SETTINGS, { ...OWN, account: SIDE.id });
   const provider = { name: "corp", address: "https://llm.example.com/v1" };
   const ask = { provider, account: SIDE.id, file: asking.providerFile };
-  assert.ok((await confirmAsk(ask, SETTINGS)) instanceof CodexHomeChanged);
+  // Side names a Codex home of its own, so the folder that went is ApplyCalm's.
+  assert.ok((await confirmAsk(ask, SETTINGS)) instanceof AccountFolderChanged);
   assert.equal(existsSync(asking.providerFile), false);
+});
+
+void test("a changed folder of a named account names ApplyCalm's own, as its Codex home is elsewhere", () => {
+  const side = runAgent(data, SETTINGS, { ...OWN, account: SIDE.id });
+  const changed = new CodexHomeChanged({ home: dirname(side.providerFile) });
+  assert.ok(stopFor(side, changed) instanceof AccountFolderChanged);
+  const invalid = new InvalidProviderFile();
+  assert.equal(stopFor(side, invalid), invalid);
+  // A made account's home is inside that folder, and the person's own Codex keeps no account folder.
+  const work = runAgent(data, SETTINGS, { ...OWN, account: WORK.id });
+  const workChanged = new CodexHomeChanged({ home: dirname(work.providerFile) });
+  assert.equal(stopFor(work, workChanged), workChanged);
+  const own = runAgent(data, SETTINGS, OWN);
+  const ownChanged = new CodexHomeChanged({ home: data });
+  assert.equal(stopFor(own, ownChanged), ownChanged);
+  assert.equal(stopFor(side, undefined), undefined);
 });
 
 void test("OpenCode runs locked with its selected model unless this application picked Codex", () => {

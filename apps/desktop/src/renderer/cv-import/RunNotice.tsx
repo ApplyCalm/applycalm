@@ -64,6 +64,7 @@ export function RunRefused({ reason }: { readonly reason: Exclude<RefusedReason,
     serverName: t("import.refused.serverName"),
     homeChanged: t("import.refused.homeChanged"),
     folderUnusable: t("import.refused.folderUnusable"),
+    accountFolderChanged: t("import.refused.accountFolderChanged"),
     stopped: t("import.refused.stopped"),
   };
   const title =

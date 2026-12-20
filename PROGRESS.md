@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 317. Open its pull request, then Next 318.
+Next 318. Open its pull request, then Next 319.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -190,7 +190,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 180. Done.
 181. Route a fill's first turn to a form framed from another site, and let a confirmed page's about:blank or srcdoc frame take typing (rule 28; `site-origin`).
 182. Mark in a read each page and frame on a site not confirmed, and refuse in `ac_ask_user` a question for a field there, as its words then say (rule 28; `site-origin`).
-183. Done on main 48342b1b (PR 314).
+183. Done.
 184. End a move to a part of the same page, such as `#benefits`, when the tab gets there, not at its time limit.
 185. Catch the last step a read's time limit leaves running, and give no tree from a read whose page's document changed meanwhile (`public-only`).
 186. Have a fill turn whose read gives nothing twice tell the person and end, rather than open the job link and leave the form it filled (rule 28).
@@ -267,7 +267,7 @@ The stack holds 235 to 246.
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
 268. Reject duplicate change numbers before printing a CV. Storage already refuses them before saving (Gemini, reviewed-cv-approval).
-269. Done on main 40bb6809 (PR 289).
+269. Done.
 270. Check which colour a popup’s first script sees when Chromium opens it. Search results use a different path (Claude, Next 269).
 271. Check how tabs report debugger attachment and colour command failures, including retries while a renderer is still down (Codex and Gemini, PR 289).
 272. Check whether `sentInto` keeps references to closed tabs after cross-tab navigation (Gemini, PR 289).
@@ -296,15 +296,15 @@ The stack holds 235 to 246.
 295. Done (PR 310).
 296. Check queued actions after a failed Archive (Next 294).
 297. Check failed form cancellation writes, unreadable form pictures, tab exceptions on review, malformed record links and job warnings under Settings (PR 309).
-298. Done on main 2cb7d6fe (PR 311).
-299. Done on main 937df795 (PR 312).
+298. Done.
+299. Done.
 300. Check leftover runs, helper cleanup, lost errors on Hand back or close, answers before handoff or during a job switch and status after takeover without questions.
 301. Check input during agent actions and while answering after a question, ready card or held form (owner.ts, rule 28).
 302. Done.
 303. Done.
 304. Check OpenCode cleanup on Quit, managed installs and Settings defaults.
-305. Done on main 8601dd82 (PR 325).
-306. Done on main 1fe76064 (PR 323).
+305. Done.
+306. Done.
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
 308. Check native focus, Quit, Codex on return and shared scan delays.
 309. Check stuck probes, Windows profile search and cancellation, Codex/agy install paths, diagnostics, offline checks and warnings if Codex disappears after saving a key.
@@ -320,6 +320,8 @@ The stack holds 235 to 246.
 319. Keep a held form until its turn stops.
 320. Steady thread-look's long-message end check under load.
 321. Check the provider before a turn takes over (PR 338).
+322. Say when a Codex folder opens but can't be changed (PR 339).
+323. Read a run whose end reason this build doesn't know (PR 339).
 
 ## Questions
 
@@ -333,4 +335,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A job or import names an unusable default Codex folder.
+- 2026-12-20 A named account's changed ApplyCalm folder is named in runs, imports and Settings.

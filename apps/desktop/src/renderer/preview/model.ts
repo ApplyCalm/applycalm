@@ -267,6 +267,7 @@ export type RunEnd =
   | "serverName"
   | "homeChanged"
   | "folderUnusable"
+  | "accountFolderChanged"
   | "modelNotListed"
   | "picturesUnsupported"
   | "stopped"

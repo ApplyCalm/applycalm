@@ -155,11 +155,16 @@ export const homeChangedOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
 ) => emptyOverview(input, "homeChanged", input.binaryPath, "");
 
-/** No folder to check: an account's changed, or the default's is a file, a broken link or gone. */
+/**
+ * No folder to check: an account's changed, or the one ApplyCalm keeps for a named account, which
+ * says so first, or the default's is a file, a broken link or gone.
+ */
 export const noFolderOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
   account: string | null = null,
+  ownFolder = true,
 ): CodexOverview => {
+  if (!ownFolder) return { ...homeChangedOverview(input), accountFolderChanged: true };
   if (account !== null) return homeChangedOverview(input);
   const overview = unavailableOverview(input);
   return overview.state === "error" ? { ...overview, folderUnusable: true } : overview;

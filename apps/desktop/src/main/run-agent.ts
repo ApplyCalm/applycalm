@@ -1,7 +1,12 @@
 // An explicit Workspace pick stays with the application when the default harness changes.
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import type { Settings, OpenCodeChoice } from "../shared/settings.ts";
-import { accountUse } from "./codex-accounts.ts";
+import {
+  AccountFolderChanged,
+  accountUse,
+  CodexHomeChanged,
+  homeOutside,
+} from "./codex-accounts.ts";
 import { saveForTurn, type TurnStop } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
@@ -125,16 +130,23 @@ export interface ProviderAsk {
 /**
  * Keeps the provider the person confirmed for the account whose turn asked, if one asked. An
  * account removed since keeps none, as its folder went with it, and the next turn asks again. A
- * save that meets a changed folder gives it back, for the next turn to end with.
+ * save that meets a changed folder gives it back, for the next turn to end with, as ApplyCalm's
+ * own for an account that names its Codex home.
  */
 export async function confirmAsk(
   ask: ProviderAsk | undefined,
   settings: Settings,
 ): Promise<TurnStop | undefined> {
   if (ask === undefined) return undefined;
-  const listed = (settings.codexAccounts ?? []).some(({ id }) => id === ask.account);
-  return ask.account === null || listed ? saveForTurn(ask.file, ask.provider) : undefined;
+  const account = (settings.codexAccounts ?? []).find(({ id }) => id === ask.account);
+  if (ask.account !== null && account === undefined) return undefined;
+  const use = { home: account?.home, providerFile: ask.file };
+  return stopFor(use, await saveForTurn(ask.file, ask.provider));
 }
+
+/** A provider's read or save for a turn, where a named account's changed folder is ApplyCalm's own. */
+export const stopFor = <T>(agent: Pick<RunAgent, "home" | "providerFile">, outcome: T) =>
+  outcome instanceof CodexHomeChanged && homeOutside(agent) ? new AccountFolderChanged() : outcome;
 
 export type Recipient = string | { readonly searchModel: string | null };
 

@@ -102,7 +102,7 @@ for (const language of ["en", "ar"] as const) {
 for (const language of ["en", "ar"] as const) {
   for (const kind of ["managed", "named"] as const) {
     void test(
-      `in ${language}, jobs and CV imports explain a linked account folder with a ${kind} home`,
+      `in ${language}, jobs, CV imports and Settings explain a linked account folder with a ${kind} home`,
       LIMIT,
       async () => {
         const data = freshFolder(`linked-account-${kind}-${language}`);
@@ -128,14 +128,29 @@ for (const language of ["en", "ar"] as const) {
           codexAccount: ID,
         });
         const { page } = app;
+        // A named home is outside the linked folder, so only ApplyCalm's own folder changed.
+        const named = kind === "named";
         try {
           await send(page, say, forms.pageUrl("employer"));
-          await shown(page.getByText(say("run.ended.homeChanged")), { timeout: STEP_MS });
+          const ended = named ? "run.ended.accountFolderChanged" : "run.ended.homeChanged";
+          await shown(page.getByText(say(ended)), { timeout: STEP_MS });
           await page.goto("applycalm://app/index.html#cv/import");
           await dropFile(page, "lina.pdf");
           await page.getByRole("button", { name: say("import.find") }).click();
-          await shown(page.getByText(say("import.refused.homeChanged")), { timeout: STEP_MS });
+          const refused = named
+            ? "import.refused.accountFolderChanged"
+            : "import.refused.homeChanged";
+          await shown(page.getByText(say(refused)), { timeout: STEP_MS });
           assert.equal(existsSync(fakeTasksFile(data)), false);
+          const view = await page.evaluate((id) => window.applycalm.getCodexOverview(id), ID);
+          assert.equal(view.state, "homeChanged");
+          assert.equal(view.accountFolderChanged, named ? true : undefined);
+          await page.goto(`applycalm://app/index.html#settings/codex/${ID}`);
+          const words = named
+            ? "settings.providers.state.codexAccountFolderChanged"
+            : "settings.providers.state.codexHomeChanged";
+          const detail = page.locator("[data-part=provider-detail]");
+          await shown(detail.getByText(say(words)), { timeout: STEP_MS });
         } finally {
           await app.close();
         }
