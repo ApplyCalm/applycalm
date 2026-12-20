@@ -35,6 +35,17 @@ const takesKey = Schema.is(
   Schema.Struct({ type: Schema.Literal("apiKey"), apiKey: Schema.Literal(key) }),
 );
 
+function logout() {
+  if (home === undefined || marker === undefined || existsSync(join(home, "refuse-logout")))
+    return undefined;
+  if (existsSync(marker)) unlinkSync(marker);
+  // The person can remove Codex while it signs out, before ApplyCalm checks the folder again.
+  const vanish = join(home, "vanish-on-logout");
+  if (existsSync(vanish)) unlinkSync(readFileSync(vanish, "utf8"));
+  if (existsSync(join(home, "lose-logout"))) return undefined;
+  return {};
+}
+
 function answer(method: string, params: unknown) {
   switch (method) {
     case "initialize":
@@ -66,11 +77,7 @@ function answer(method: string, params: unknown) {
       }
       return { type: "apiKey" };
     case "account/logout":
-      if (home === undefined || marker === undefined || existsSync(join(home, "refuse-logout")))
-        return undefined;
-      if (existsSync(marker)) unlinkSync(marker);
-      if (existsSync(join(home, "lose-logout"))) return undefined;
-      return {};
+      return logout();
     case "account/read":
       if (home !== undefined && existsSync(join(home, "fail-next-read"))) {
         unlinkSync(join(home, "fail-next-read"));

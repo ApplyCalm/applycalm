@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 331 is on `later-events`. Then 332.
+Next 332 is on `codex-gone-sign-out`. Then 333.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -330,7 +330,7 @@ The stack holds 235 to 246.
 329. Done.
 330. Done.
 331. Done.
-332. Refresh statuses after a sign-out whose Codex goes before its check (PR 347).
+332. Done.
 333. Check the default Codex after a made account's sign-in while its holder loads (PR 347).
 334. Keep another application's held form when a harness fails before its turn starts.
 335. Give the person the tab on Send it before a fill's tools start or in a link's turn; recheck it after a read.
@@ -351,4 +351,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Answered PR 354's council with tests of a held note, a helper run and the next turn.
+- 2026-12-20 When Codex goes during a sign-out, Settings shows it gone on the account and on each account sharing its folder.

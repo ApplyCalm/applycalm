@@ -135,7 +135,9 @@ export async function signOutOf(
             return { kind: "failed", overview: current.signedIn ? current : checked };
           }
           if (checked.state === "homeChanged") return { kind: "homeChanged", overview: checked };
-          if (checked.binaryPath !== cfg.binaryPath) return { kind: "failed" };
+          // Codex changed or went before the check, so the page shows the Codex there is now.
+          if (checked.binaryPath !== cfg.binaryPath)
+            return { kind: "failed", overview: await overviewOf(services, account, { signal }) };
           const cleared =
             checked.state === "signedOut" ||
             (checked.state === "ready" && checked.accountKind === null);
