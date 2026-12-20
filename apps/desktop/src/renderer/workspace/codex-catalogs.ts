@@ -11,6 +11,7 @@ export interface AccountStatus {
   readonly codex: CodexView | undefined;
   readonly firstRead: boolean;
   readonly homeChanged: boolean;
+  readonly accountFolderChanged: boolean;
   readonly retry: (() => void) | undefined;
 }
 
@@ -66,6 +67,7 @@ export function useCatalogs(
       codex,
       firstRead: accounts.some(({ id }) => catalogs[id] === undefined),
       homeChanged: readings.some((view) => modelsStatus(view) === "homeChanged"),
+      accountFolderChanged: readings.some((view) => modelsStatus(view) === "accountFolderChanged"),
       retry: failed.length ? retry : undefined,
     };
   };

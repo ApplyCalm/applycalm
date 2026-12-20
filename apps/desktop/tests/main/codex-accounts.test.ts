@@ -356,7 +356,7 @@ void test("a Remove whose delete fails keeps the account, so Remove can run agai
   assert.equal(existsSync(join(accounts, id)), false);
 });
 
-void test("a named account's own folder holds while runs can keep its provider there", async () => {
+void test("a named account's own folder holds while runs can read its provider there", async () => {
   const data = freshData();
   const named = realpathSync(mkdtempSync(join(root, "named-")));
   chmodSync(named, 0o700);
@@ -377,10 +377,15 @@ void test("a named account's own folder holds while runs can keep its provider t
   assert.equal(await ownFolderHolds(data, settings, side.id), false);
   rmSync(own);
   mkdirSync(own, { mode: 0o700 });
-  for (const mode of [0, 0o500]) {
+  // A run still reads the provider in a folder it can't write to. Only a save there fails.
+  for (const [mode, holds] of [
+    [0, false],
+    [0o600, false],
+    [0o500, true],
+  ] as const) {
     chmodSync(own, mode);
     try {
-      assert.equal(await ownFolderHolds(data, settings, side.id), false, mode.toString(8));
+      assert.equal(await ownFolderHolds(data, settings, side.id), holds, mode.toString(8));
     } finally {
       chmodSync(own, 0o700);
     }

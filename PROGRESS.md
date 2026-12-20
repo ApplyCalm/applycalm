@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 318. Open its pull request, then Next 319.
+Next 318. Answer its council on PR 340, merge it, then Next 319.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 

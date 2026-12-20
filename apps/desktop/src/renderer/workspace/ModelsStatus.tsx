@@ -23,12 +23,14 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
     checking: t("composer.checkingModels"),
     failed: t("composer.modelsFailed"),
     homeChanged: t("composer.homeChanged"),
+    accountFolderChanged: t("composer.accountFolderChanged"),
   };
   return (
     <>
       <Combobox.Status className="min-h-0 overflow-y-auto px-1 text-small text-ink-muted not-empty:my-1.5 has-[>p:only-child]:shrink-0">
         {catalog === "loading" ? <p>{words.checking}</p> : null}
         {direct.homeChanged ? <p>{words.homeChanged}</p> : null}
+        {direct.accountFolderChanged ? <p>{words.accountFolderChanged}</p> : null}
         {direct.codexFailed ? <p>{words.failed}</p> : null}
         {direct.pi ? <p>{t("settings.providers.pi.failed")}</p> : null}
         {direct.piSignIn && showPiHelp ? (
