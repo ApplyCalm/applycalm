@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 335's rest is PR 359 on `persons-tab-link`, merge after its third council. Then Next 336.
+The rule that agents move to a fresh thread without asking is on `new-thread-rule`. Then Next 336.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A job link's act checks for Send it as it ends, so an act on an unread page or one a press lands during ends the turn.
+- 2026-12-20 Agents move to a fresh thread at a natural break without asking. PR 359 checked on main: turn-person 2/2.
