@@ -41,6 +41,17 @@ export async function inProviderOrder<T>(file: string, step: () => Promise<T>): 
   }
 }
 
+/** Checks the folders between the data folder and a provider's file: real folders, not links. */
+export async function checkProviderFolder({ root, path }: { root: string; path: string }) {
+  const folder = dirname(path);
+  if (folder !== root) {
+    for (const parent of [dirname(folder), folder]) {
+      if (!(await lstat(parent)).isDirectory() || (await realpath(parent)) !== parent)
+        throw new CodexHomeChanged({ home: folder });
+    }
+  }
+}
+
 // Resolve only the data folder. The store checks every directory below it for links.
 export async function providerLocation(file: string) {
   const folder = dirname(file);
@@ -193,6 +204,32 @@ async function namedHome(
 export class CodexHomeChanged extends Data.TaggedError("CodexHomeChanged")<{
   readonly home: string;
 }> {}
+
+/** The folder ApplyCalm keeps for a named account changed, though the person's own may hold. */
+export class AccountFolderChanged extends Error {}
+
+/** Whether the account's Codex home is outside the folder ApplyCalm keeps for it: one named. */
+export const homeOutside = (use: Pick<CodexAccountUse, "home" | "providerFile">) =>
+  use.home !== undefined && !within(dirname(use.providerFile), use.home);
+
+/** Whether runs can still keep a named account's provider in the folder ApplyCalm keeps for it. */
+export async function ownFolderHolds(data: string, settings: Settings, id: string | null) {
+  const account = accountsOf(settings).find((item) => item.id === id);
+  // A made account keeps its home in this folder, so the home's own check reads it.
+  if (account?.home === undefined) return true;
+  try {
+    const target = await providerLocation(accountProvider(data, account.id));
+    await checkProviderFolder(target);
+    await access(dirname(target.path), constants.R_OK | constants.W_OK | constants.X_OK);
+    return true;
+  } catch (error) {
+    // A run that finds the folder gone keeps no confirmation and asks again.
+    if (isMissing(error)) return true;
+    if (error instanceof CodexHomeChanged || isNotFolder(error) || isRefused(error)) return false;
+    if (isLoop(error)) return false;
+    throw error;
+  }
+}
 
 /** Whether Codex may still start in this home. Only the data folder itself may be a link. */
 export async function homeHolds(

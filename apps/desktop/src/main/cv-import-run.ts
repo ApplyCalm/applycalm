@@ -21,7 +21,7 @@ import { startImportTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Exit, Fiber, Result } from "effect";
 import type { RefusedReason } from "../shared/import.ts";
 import { UnusableHome } from "./codex-sessions.ts";
-import { CodexHomeChanged } from "./codex-accounts.ts";
+import { AccountFolderChanged, CodexHomeChanged } from "./codex-accounts.ts";
 import { InvalidProviderFile } from "./codex-provider.ts";
 
 export type FindOutcome =
@@ -44,6 +44,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [ProviderNotConfirmed, "provider"],
   [ServerNameTaken, "serverName"],
   [CodexHomeChanged, "homeChanged"],
+  [AccountFolderChanged, "accountFolderChanged"],
   [InvalidProviderFile, "stopped"],
   [UnusableHome, "folderUnusable"],
   [CodexGone, "stopped"],

@@ -1,11 +1,17 @@
 // The provider the person confirmed for their Codex, kept in the app's data folder. ApplyCalm asks
 // once, and the answer holds until their Codex settings name another (ARCHITECTURE §3.3).
 import { type BigIntStats, constants } from "node:fs";
-import { lstat, open, realpath, rename, rm } from "node:fs/promises";
+import { lstat, open, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { PRIVATE_FILE_MODE } from "@applycalm/core/private-file";
 import { Schema } from "effect";
-import { CodexHomeChanged, inProviderOrder, providerLocation } from "./codex-accounts.ts";
+import {
+  type AccountFolderChanged,
+  checkProviderFolder as checkFolder,
+  CodexHomeChanged,
+  inProviderOrder,
+  providerLocation,
+} from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { isFolder, isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
 
@@ -26,17 +32,7 @@ type Location = Awaited<ReturnType<typeof providerLocation>>;
 export class InvalidProviderFile extends Error {}
 
 /** What stops a turn before Codex starts: a folder that changed or a file that holds something else. */
-export type TurnStop = CodexHomeChanged | InvalidProviderFile;
-
-async function checkFolder({ root, path }: Location) {
-  const folder = dirname(path);
-  if (folder !== root) {
-    for (const parent of [dirname(folder), folder]) {
-      if (!(await lstat(parent)).isDirectory() || (await realpath(parent)) !== parent)
-        throw new CodexHomeChanged({ home: folder });
-    }
-  }
-}
+export type TurnStop = CodexHomeChanged | AccountFolderChanged | InvalidProviderFile;
 
 async function regularFile(path: string) {
   const info = await lstat(path, { bigint: true });

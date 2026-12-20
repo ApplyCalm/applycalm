@@ -26,6 +26,7 @@ import {
   type ProviderAsk,
   setupOf,
   harnessOf,
+  stopFor,
 } from "./run-agent.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
@@ -437,7 +438,7 @@ export async function launchTurn(
   const confirmed =
     made.owner?.stopped !== undefined || harnessOf(agent) !== "codex"
       ? undefined
-      : (scope.unsaved ?? (await providerForTurn(agent.providerFile)));
+      : stopFor(agent, scope.unsaved ?? (await providerForTurn(agent.providerFile)));
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   const task =
     confirmed instanceof Error

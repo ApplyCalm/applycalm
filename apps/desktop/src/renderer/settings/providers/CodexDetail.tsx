@@ -39,10 +39,13 @@ function useCodexWords({ provider, codex, savedPath, place }: CodexDetailProps):
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
   if (codex.state === "signedOut") return t("settings.providers.state.codexSignedOut");
-  if (codex.state === "homeChanged")
+  if (codex.state === "homeChanged") {
+    if (codex.accountFolderChanged === true)
+      return t("settings.providers.state.codexAccountFolderChanged");
     return place.account
       ? t("settings.providers.state.codexHomeChanged")
       : t("settings.providers.state.codexDefaultChanged");
+  }
   if (codex.state === "error") {
     if (codex.folderUnusable === true) return t("settings.providers.state.codexDefaultUnusable");
     if (codex.accountKind === "apiKey") return t("settings.providers.state.codexKeyModelsFailed");

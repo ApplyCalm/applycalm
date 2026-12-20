@@ -10,7 +10,7 @@ import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
-import { CodexHomeChanged } from "../../src/main/codex-accounts.ts";
+import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { UnusableHome } from "../../src/main/codex-sessions.ts";
 import { findEntries, reasonOf } from "../../src/main/cv-import-run.ts";
 
@@ -152,6 +152,7 @@ void test("each way Codex can refuse a run has a reason the page can show", () =
   assert.equal(reasonOf(new CodexTurnFailed({ message: "Quota exceeded." })), "stopped");
   assert.equal(reasonOf(new CodexHomeChanged({ home: "/made-up/side" })), "homeChanged");
   assert.equal(reasonOf(new UnusableHome()), "folderUnusable");
+  assert.equal(reasonOf(new AccountFolderChanged()), "accountFolderChanged");
 });
 
 void test("an error that is not Codex's is the app's own, and rises", () => {
