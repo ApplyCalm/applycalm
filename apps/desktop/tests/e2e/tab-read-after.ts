@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { runsOf } from "@applycalm/core/runs";
+import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { fakeHarness, type FakeReply } from "@applycalm/harness-bridge/fake-harness";
 import { type BrowserRun, moveRefusal, readRefusal } from "@applycalm/harness-bridge/tools/browser";
@@ -26,7 +27,7 @@ type Tools = NonNullable<TurnScope["tools"]>;
 type Harness = ReturnType<typeof fakeHarness>;
 
 export const READ = { name: "ac_browser_snapshot", arguments: {} };
-const MOVE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
+export const MOVE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 export const REPLY = "Thank you for applying";
 const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
 const Moved = Schema.Struct({ structuredContent: Schema.Struct({ title: Schema.String }) });
@@ -56,9 +57,18 @@ export async function sentDuringFill(page: WebContents, folder: string, local: r
 }
 
 /** The runs of the host's tab, each turn of them on the harness `harness` gives. */
-export function runsOnTab(page: WebContents, folder: string, harness: () => Harness) {
+export function runsOnTab(
+  page: WebContents,
+  folder: string,
+  harness: () => Harness,
+  wrap?: (reader: PageReader) => PageReader,
+) {
   const options = startupOptions(page, folder, openWorkspace(folder));
-  const readers = readerManager(() => page);
+  const manager = readerManager(() => page);
+  const readers =
+    wrap === undefined
+      ? manager
+      : { ...manager, readerFor: async (at: number) => wrap(await manager.readerFor(at)) };
   const runs: Runs = sharedRuns({ ...options, harness, changed: () => undefined }, readers);
   return { runs, readers };
 }
@@ -105,10 +115,13 @@ async function fillOnTab(
 }
 
 /** Serves the employer's reply to the form on this computer, as the host's agent may read it. */
-export async function replyPage(local: readonly string[]) {
+export async function replyPage(
+  local: readonly string[],
+  page = `<!doctype html><title>Applied</title><main><h1>${REPLY}</h1></main>`,
+) {
   const server = createServer((_request, answer) => {
     answer.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    answer.end(`<!doctype html><title>Applied</title><main><h1>${REPLY}</h1></main>`);
+    answer.end(page);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -177,7 +190,8 @@ const sentDuringMove = (runs: Runs, application: number, base: BrowserRun): Brow
   ...base,
   navigate: async (target) => {
     const moved = await base.navigate(target);
-    sentByPerson(runs, application);
+    // Only a page that opened shows the reply, so a load that failed lands no Send it and fails.
+    if ("opened" in moved) sentByPerson(runs, application);
     return moved;
   },
 });
