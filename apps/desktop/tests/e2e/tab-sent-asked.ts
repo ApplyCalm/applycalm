@@ -210,8 +210,11 @@ interface LinkCalls {
   readonly calls: readonly { readonly name: string; readonly arguments: object }[];
   readonly link: string;
 }
-/** Puts the person's Send it at one point of what a job link's turn does with its reader. */
-type PressAt = (reader: PageReader, press: () => void) => PageReader;
+/**
+ * Puts the person's Send it at one point of what a job link's turn does with its reader, and keeps
+ * what the read or act there gave, to show it worked.
+ */
+type PressAt = (reader: PageReader, press: () => void, keep: (gave: unknown) => void) => PageReader;
 
 /** Send it as a move's step waits for the tab. */
 const beforeMove: PressAt = (reader, press) => ({
@@ -222,10 +225,11 @@ const beforeMove: PressAt = (reader, press) => ({
   },
 });
 /** Send it once a read has read the page. */
-const afterRead: PressAt = (reader, press) => ({
+const afterRead: PressAt = (reader, press, keep) => ({
   ...reader,
   snapshot: async () => {
     const read = await reader.snapshot();
+    keep(read);
     press();
     return read;
   },
@@ -240,18 +244,21 @@ const afterMove: PressAt = (reader, press) => ({
   },
 });
 /** Send it as an act asks for the tab's turn. */
-const beforeAct: PressAt = (reader, press) => ({
+const beforeAct: PressAt = (reader, press, keep) => ({
   ...reader,
   inRead: async (use) => {
     press();
-    return reader.inRead(use);
+    const done = await reader.inRead(use);
+    keep(done);
+    return done;
   },
 });
 /** Send it once an act's pass through the tab's turn has ended. */
-const afterAct: PressAt = (reader, press) => ({
+const afterAct: PressAt = (reader, press, keep) => ({
   ...reader,
   inRead: async (use) => {
     const done = await reader.inRead(use);
+    keep(done);
     press();
     return done;
   },
@@ -326,16 +333,20 @@ async function actEnds(page: WebContents, folder: string) {
     { calls: [SCROLL], link: LINK },
     beforeAct,
   );
-  assert.equal(unread.end, "byPerson");
+  assert.deepEqual({ end: unread.end, gave: unread.gave }, { end: "byPerson", gave: [undefined] });
   const acts = { calls: [READ, SCROLL], link: LINK };
   const after = await linkWaits(page, join(folder, "acted"), acts, afterAct);
-  assert.equal(after.end, "byPerson");
+  assert.deepEqual(
+    { end: after.end, gave: after.gave },
+    { end: "byPerson", gave: [{ acted: true }] },
+  );
 }
 
 /** A read that ends after Send it tells its agent nothing of the page. */
 async function readEndsAfter(page: WebContents, folder: string) {
   const read = await linkWaits(page, folder, { calls: [READ, READ], link: LINK }, afterRead);
   assert.equal(read.end, "byPerson");
+  assert.match(JSON.stringify(read.gave), new RegExp(REPLY));
   assert.deepEqual(
     read.outcomes().filter((said) => said.includes(REPLY)),
     [],
@@ -347,6 +358,7 @@ async function moveEndsAfter(page: WebContents, folder: string, address: string)
   const turn = { calls: [MOVE, READ], link: `${address}moved` };
   const moved = await linkWaits(page, folder, turn, afterMove);
   assert.equal(moved.end, "byPerson");
+  assert.equal(page.getURL(), turn.link);
   assert.deepEqual(
     moved.outcomes().filter((said) => said === APPLIED),
     [],
@@ -362,7 +374,7 @@ async function toolsUpAfter(page: WebContents, folder: string) {
 /**
  * A job link's turn to `turn.link` whose harness makes its `calls` and never ends by itself, with
  * the person's Send it once where `at` puts it. Gives how many times its harness started, how
- * the turn's run ended and what its agent heard.
+ * the turn's run ended, what the reads or acts at `at` gave and what its agent heard.
  */
 async function linkWaits(page: WebContents, folder: string, turn: LinkCalls, at: PressAt) {
   const { calls, link } = turn;
@@ -372,13 +384,17 @@ async function linkWaits(page: WebContents, folder: string, turn: LinkCalls, at:
     delete pressing.press;
   };
   const heard: FakeReply[] = [];
+  const gave: unknown[] = [];
+  const keep = (done: unknown) => {
+    gave.push(done);
+  };
   const harness = () =>
     fakeHarness([...calls], { waits: true }, undefined, async (said) => {
       heard.push(said);
     });
-  const due = await dueOnTab(page, folder, harness, (reader) => at(reader, press));
+  const due = await dueOnTab(page, folder, harness, (reader) => at(reader, press, keep));
   const { application, runs, turns } = due;
   pressing.press = () => sentByPerson(runs, application);
   await turns.next.runTurn({ application, link, turn: jobTurnOf(turns.next, application, link) });
-  return { ...(await due.done()), outcomes: () => heard.map(outcomeOf) };
+  return { ...(await due.done()), gave, outcomes: () => heard.map(outcomeOf) };
 }
