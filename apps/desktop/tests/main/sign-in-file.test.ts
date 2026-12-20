@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   utimesSync,
@@ -13,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { signInLocked } from "../../src/main/sign-in-file.ts";
+import { longFolder } from "../long-folder.ts";
 
 const PAST = new Date("2026-01-01T00:00:00Z");
 
@@ -53,8 +55,22 @@ void test("a sign-in file the person can't open or can't change is locked", asyn
     try {
       assert.equal(await signInLocked(home), true, mode.toString(8));
     } finally {
+      chmodSync(file, 0o600);
       rmSync(home, { recursive: true });
     }
+  }
+});
+
+// A full table of open files, say, would come and go, and the file may well be the person's own.
+void test("a failure that says nothing of who may open the file rises", async () => {
+  // The real path, as macOS counts `/var` as `/private/var` against the limit.
+  const parent = realpathSync(codexFolder());
+  const home = join(longFolder(parent), "g".repeat(12));
+  mkdirSync(home);
+  try {
+    await assert.rejects(signInLocked(home), { code: "ENAMETOOLONG" });
+  } finally {
+    rmSync(parent, { recursive: true });
   }
 });
 
