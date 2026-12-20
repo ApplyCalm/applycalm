@@ -5,6 +5,7 @@ import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
+import { followUp } from "./after-answer.ts";
 import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
@@ -319,40 +320,13 @@ function useSignInOverview(
   const { holder } = known;
   return useCallback<ShowCodex>(
     (account, view) => {
-      // A named home can also be the person's default, whose path the page never sees.
-      const unconfirmed =
-        view === "failed" || view === "loading" || (view.state === "error" && !view.signedIn);
       if (account === null) setCodex(view);
       else showAccount(account, view);
-      // Every account runs the same Codex, so a Codex that went is gone for each of them, and from
-      // where Settings last found it.
-      if (typeof view !== "string" && view.state === "missing") {
-        checkProviders();
-        if (account !== null) checkCodex();
-        recheck(list.flatMap((item) => (item.id === account ? [] : [item.id])));
-        return;
-      }
-      if (account === null) {
-        // So can the home of an account ApplyCalm made, whose folder then holds the default one.
-        if (holder === null && !list.some((item) => item.home !== undefined)) return;
-        checkAll();
-        if (unconfirmed) checkCodex();
-        return;
-      }
-      const home = list.find((item) => item.id === account)?.home;
-      if (home === undefined && holder !== account) return;
-      checkCodex();
-      // Codex may have saved the key before the check failed. Read each account afresh.
-      if (unconfirmed) {
-        checkAll();
-        return;
-      }
-      // Each account that shares the Codex folder has a folder of its own here, so it checks again.
-      const aliases = typeof view === "string" ? [] : (view.defaultAliases ?? []);
-      const sharing = list.filter((item) =>
-        home === undefined ? aliases.includes(item.id) : item.home === home,
-      );
-      recheck(sharing.flatMap((item) => (item.id === account ? [] : [item.id])));
+      const next = followUp(account, view, list, holder);
+      if (next.providers) checkProviders();
+      if (next.codex) checkCodex();
+      if (next.all) checkAll();
+      else recheck(next.accounts);
     },
     [setCodex, checkCodex, checkProviders, showAccount, checkAll, recheck, list, holder],
   );
