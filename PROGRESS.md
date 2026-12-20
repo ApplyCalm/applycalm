@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 334 is in PR 357 on `held-other-start`, merge after council round 6. Then 335.
+Next 334 is in PR 357 on `held-other-start`, merge once round 6 is answered. Then 335.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
