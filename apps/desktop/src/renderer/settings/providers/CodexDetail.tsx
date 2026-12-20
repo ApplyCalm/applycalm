@@ -38,7 +38,10 @@ function useCodexWords({ provider, codex, savedPath, place }: CodexDetailProps):
   const { t } = useTranslation();
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
-  if (codex.state === "signedOut") return t("settings.providers.state.codexSignedOut");
+  if (codex.state === "signedOut")
+    return codex.signInFileLocked === true
+      ? t("settings.providers.state.codexSignInLocked")
+      : t("settings.providers.state.codexSignedOut");
   if (codex.state === "homeChanged") {
     if (codex.accountFolderChanged === true)
       return t("settings.providers.state.codexAccountFolderChanged");

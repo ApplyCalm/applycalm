@@ -45,6 +45,7 @@
         "error": "Not answering",
         "homeChanged": "Folder changed",
         "folderUnusable": "Folder unavailable",
+        "signInLocked": "Sign-in file locked",
         "checking": "Checking"
       },
       "statusRow": "Status",
@@ -55,6 +56,7 @@
         "codexChatModelsFailed": "Signed in with ChatGPT. Couldn’t load models.",
         "codexReady": "Ready.",
         "codexSignedOut": "Not signed in. Sign in to run applications with Codex.",
+        "codexSignInLocked": "Codex can’t open its sign-in file, auth.json in this Codex folder. Another user may own it, as sudo codex login can leave it. Make sure you can open and change the file, or delete it, then press Check again.",
         "codexError": "Found, but it did not answer the connection check.",
         "codexMissingFiles": "Reinstall needed. This installation is missing files it needs to start. Reinstall it to fix it.",
         "codexDefaultChanged": "Use the refresh button at the top of Providers to see which Codex account is signed in.",

@@ -48,3 +48,27 @@ void test("an account whose named home changed says so in its row", () => {
   };
   assert.equal(codexStatus(changed), "homeChanged");
 });
+
+// Codex says signed out, but Sign in would fail to save over a file the person can't change.
+void test("a signed-out Codex whose sign-in file is locked names the file in its row", () => {
+  const locked: CodexOverview = {
+    state: "signedOut",
+    binaryPath: "/opt/codex",
+    configuredPath: null,
+    version: "0.80.0",
+    signedIn: false,
+    accountKind: null,
+    selectedModel: null,
+    activeModel: null,
+    ownModel: null,
+    configuredEffort: null,
+    configuredServiceTier: null,
+    models: [],
+    checkedAt: "2026-12-20T09:00:00.000Z",
+    missingFiles: false,
+    signInFileLocked: true,
+  };
+  assert.equal(codexStatus(locked), "signInLocked");
+  const { signInFileLocked: _locked, ...open } = locked;
+  assert.equal(codexStatus(open), "signedOut");
+});
