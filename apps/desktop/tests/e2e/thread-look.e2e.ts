@@ -73,10 +73,26 @@ const folds = (page: Page) =>
     })),
   );
 
-/** Whether the feed holds more than its view shows. */
+/** Whether the feed's list runs a whole px or more past its view, as `atEnd` measures its end. */
 const scrolls = (): boolean => {
   const feed = document.querySelector("[data-part=feed]");
-  return feed !== null && feed.scrollHeight > feed.clientHeight;
+  const list = feed?.querySelector(":scope > ol");
+  if (!(feed instanceof HTMLElement) || !(list instanceof HTMLElement)) return false;
+  return Math.floor(list.getBoundingClientRect().height - feed.getBoundingClientRect().height) >= 1;
+};
+
+/**
+ * Whether the run's steps are folded away and the feed, with a whole px or more still to scroll,
+ * stands on its end, read in one frame. A feed with nothing to scroll is at its end however it acts.
+ */
+const foldedAtEnd = (): boolean => {
+  const feed = document.querySelector("[data-part=feed]");
+  const list = feed?.querySelector(":scope > ol");
+  const steps = document.querySelector("[data-part=run] ol");
+  if (!(feed instanceof HTMLElement) || !(list instanceof HTMLElement)) return false;
+  if (steps !== null && steps.getClientRects().length > 0) return false;
+  const end = Math.floor(list.getBoundingClientRect().height - feed.getBoundingClientRect().height);
+  return end >= 1 && end === feed.scrollTop;
 };
 
 /** `key`'s words with the time left out, to know a fold by. */
@@ -113,8 +129,7 @@ void test(
       const [ended] = await folds(page);
       assert.equal(ended?.open, false);
       assert.ok(ended?.words.startsWith(without(say, "feed.worked")));
-      assert.ok(await page.evaluate(scrolls));
-      await shownWhen(page, atEnd);
+      await shownWhen(page, foldedAtEnd);
     } finally {
       await app.close();
     }

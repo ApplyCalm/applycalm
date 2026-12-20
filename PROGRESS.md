@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 thread-look checks the feed is longer than its view before it reads the folded run at the feed's end. PR 360 merged; it changed only rules.
+- 2026-12-20 Answered PR 361's council: thread-look's fold test reads the steps gone, a whole px to scroll and the feed's end in one frame.
