@@ -386,7 +386,7 @@ async function start(): Promise<void> {
     workspace,
     lineFor: (tabId?: number) => runs?.heldFor(tabId),
     userOf: tabUser,
-    toPerson: (application: number) => runs?.givePersonTab(application),
+    toPerson: (application: number, tabId: number) => runs?.givePersonTab(application, tabId),
     sends: (application: number) => runs?.sentByPerson(application),
     changed: changedIn(window),
   });
