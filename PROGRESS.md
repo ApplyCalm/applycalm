@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 322 is in review on `codex-folder-locked`, with the council answered. Merge it, then Next 323.
+Next 323 is in review on `later-end`. Run its council, merge, then Next 324.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -321,7 +321,7 @@ The stack holds 235 to 246.
 320. Done.
 321. Done.
 322. Done.
-323. Read a run whose end reason this build doesn't know (PR 339).
+323. Done.
 324. Recheck accounts sharing a Codex folder after a sign-in or sign-out (PR 340).
 325. Keep a held form when a harness fails before its turn starts (PR 341).
 326. Wait for the feed's end at both reads of thread-look's fold test (PR 342 council).
@@ -341,4 +341,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 PR 345's council: a stale test comment fixed, three older folder cases put under Next.
+- 2026-12-20 An application whose run a newer build ended for a reason this build doesn't know opens again, says so, and keeps that end as saved.

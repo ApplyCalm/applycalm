@@ -994,6 +994,7 @@
       "picturesUnsupported": "This model can't read the pictures in this application. Choose a model that accepts pictures in the Agent menu by the message box, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "codexError": "Codex stopped with an error. What the agent saved is kept. Press Try again to go on.",
+      "laterBuild": "A newer version of ApplyCalm ended this run, so this version can’t say why. What the agent saved is kept. Press Try again to go on.",
       "codexSaid": "Codex said",
       "byPerson": "Your saved work is still here. Press Try again.",
       "otherApplication": "You set the agent to work on another application, so it stopped here. What it saved is kept. Press Try again to go on.",

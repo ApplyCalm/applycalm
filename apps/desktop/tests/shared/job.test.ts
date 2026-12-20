@@ -36,3 +36,13 @@ void test("a held question's event keeps its yesNo on the way to the page", () =
   };
   assert.deepEqual(event(held), held);
 });
+
+void test("an end a newer build saved, for a reason this build doesn't know, reaches the page as saved", () => {
+  const later = {
+    kind: "ended",
+    reason: "laterReason",
+    said: "Codex stopped.",
+    at: "2026-12-20T09:30:00.000Z",
+  };
+  assert.deepEqual(event(later), later);
+});

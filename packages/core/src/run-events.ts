@@ -250,6 +250,11 @@ export const RunEvent = Schema.Union([
     ...at,
   }),
   Schema.Struct({ ...Ended.fields, ...at }),
+  /**
+   * An end a newer build saved, for a reason this build doesn't know. It reads as saved, so a run
+   * that takes more events writes it back unchanged.
+   */
+  Schema.Struct({ ...Ended.fields, reason: Schema.String, ...at }),
   Schema.Struct({ ...AsksProvider.fields, ...at }),
   /**
    * A file a page in the tab downloaded, by the agent's act or the person's: the name it was kept

@@ -58,6 +58,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     notPublicSaved: t("run.ended.notPublicSaved"),
     noPage: t("run.ended.noPage"),
     noResults: t("run.ended.noResults"),
+    laterBuild: t("run.ended.laterBuild"),
   };
   // The person's own Stop, Take control or work on another application is no fault: a quiet mark.
   const byPerson = ["byPerson", "tookControl", "otherApplication"].includes(item.reason);
