@@ -219,6 +219,20 @@ void test("a Send it that fails notes nothing let go, and a press once it can go
   ]);
 });
 
+void test("an application's held tabs are those of the forms its feed shows, until each ends", async () => {
+  const { workspace, application, held, untilTold } = await lines((id) => id);
+  const other = await atWork(workspace, "Orchard Lane");
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  assert.deepEqual([held.tabsOf(application), held.tabsOf(other)], [new Set([3]), new Set()]);
+  // While Send it notes the form let go, the tab still holds it, so leaving work then drops it.
+  const sending = held.send(application, "4f0c");
+  assert.deepEqual(held.tabsOf(application), new Set([3]));
+  await sending;
+  held.watch.ended(form("4f0c"), "sent");
+  assert.deepEqual(held.tabsOf(application), new Set());
+});
+
 void test("a form that replaces one on another application's line ends that one there, unsent", async () => {
   const shows: { on?: number } = {};
   const { workspace, application, held, told, untilTold, untilToldOf, notes } = await lines(
