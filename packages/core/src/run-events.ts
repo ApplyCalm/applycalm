@@ -158,7 +158,8 @@ export type PauseReason = typeof PauseReason.Type;
 export const FilledFrom = Schema.Literals(["answered", "saved", "profile", "other"]);
 
 const at = { at: Schema.String };
-export const RunEvent = Schema.Union([
+/** An event this build adds to a run's feed. */
+export const NewRunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
   Schema.Struct({ ...Said.fields, ...at }),
   Schema.Struct({ ...OwnSetup.fields, ...at }),
@@ -250,11 +251,6 @@ export const RunEvent = Schema.Union([
     ...at,
   }),
   Schema.Struct({ ...Ended.fields, ...at }),
-  /**
-   * An end a newer build saved, for a reason this build doesn't know. It reads as saved, so a run
-   * that takes more events writes it back unchanged.
-   */
-  Schema.Struct({ ...Ended.fields, reason: Schema.String, ...at }),
   Schema.Struct({ ...AsksProvider.fields, ...at }),
   /**
    * A file a page in the tab downloaded, by the agent's act or the person's: the name it was kept
@@ -310,4 +306,17 @@ export const RunEvent = Schema.Union([
     ...at,
   }),
 ]);
+export type NewRunEvent = typeof NewRunEvent.Type;
+
+/**
+ * An end a newer build saved, for a reason this build doesn't know and with any fields of its own.
+ * It reads as saved, so a run that takes more events writes it back unchanged.
+ */
+const LaterEnd = Schema.StructWithRest(
+  Schema.Struct({ ...Ended.fields, reason: Schema.String, ...at }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+/** An event of a run's feed as saved: one this build adds, or an end a newer build saved. */
+export const RunEvent = Schema.Union([NewRunEvent, LaterEnd]);
 export type RunEvent = typeof RunEvent.Type;

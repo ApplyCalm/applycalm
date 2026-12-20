@@ -16,8 +16,14 @@ const KESTREL = {
   status: "in_progress",
 } as const;
 const AT = "2026-12-20T09:30:00.000Z";
-// An end a newer build saved, for a reason this build has no words for.
-const LATER = { kind: "ended", reason: "laterReason", said: "Codex stopped.", at: AT };
+// An end a newer build saved, for a reason this build has no words for, with a field of its own.
+const LATER = {
+  kind: "ended",
+  reason: "laterReason",
+  said: "Codex stopped.",
+  at: AT,
+  retryAfter: { minutes: 5 },
+};
 
 const inStore = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   run(storageLayer(folder), effect);

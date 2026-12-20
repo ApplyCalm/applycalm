@@ -1,5 +1,5 @@
 // A run a newer build ended, for a reason this build has no words for: the application still
-// opens, its feed says a newer version ended the run and keeps what Codex said, and Try again runs
+// opens, its feed says a newer version ended the run and keeps what the agent said, and Try again runs
 // the turn. The saved end stays as the newer build left it.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts later-end
 import assert from "node:assert/strict";
@@ -97,6 +97,8 @@ for (const [language, appearance] of [
           location.hash = `#workspace/${id}`;
         }, application);
         await shown(page.getByText(say("run.ended.laterBuild")), { timeout: STEP_MS });
+        // A newer build may have ended a run of any agent, so its words are not put to Codex.
+        await shown(page.getByText(say("run.ended.agentSaid")));
         await shown(page.getByText(SAID));
         await attachmentShot(page, join(shots, `${language}.png`));
         await page.getByRole("button", { name: say("run.tryAgain") }).click();

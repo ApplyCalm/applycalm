@@ -73,13 +73,21 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
         />
         <span>{words[item.reason]}</span>
       </p>
-      {item.said === undefined ? null : (
-        <div className="border-s-2 border-line-strong ps-3 text-small">
-          <p className="text-ink-muted">{t("run.ended.codexSaid")}</p>
-          <ContentText className="wrap-anywhere whitespace-pre-wrap">{item.said}</ContentText>
-        </div>
-      )}
+      {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
       {NO_RETRY.includes(item.reason) ? null : <Retry />}
+    </div>
+  );
+}
+
+/** What the agent said as its run ended. A newer build may have ended any agent's run, not Codex's. */
+function Said({ reason, said }: { readonly reason: RunEnd; readonly said: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="border-s-2 border-line-strong ps-3 text-small">
+      <p className="text-ink-muted">
+        {reason === "laterBuild" ? t("run.ended.agentSaid") : t("run.ended.codexSaid")}
+      </p>
+      <ContentText className="wrap-anywhere whitespace-pre-wrap">{said}</ContentText>
     </div>
   );
 }

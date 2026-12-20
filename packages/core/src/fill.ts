@@ -5,7 +5,7 @@ import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
-import type { PauseReason, RunEvent } from "./run-events.ts";
+import type { NewRunEvent, PauseReason } from "./run-events.ts";
 import { append, atWork, changeStatus } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -33,7 +33,7 @@ const profileFacts = Effect.gen(function* () {
 });
 
 /** Adds `event` to run `id` while it is at work, at the time it happened. */
-const keep = (id: number, event: (at: string) => RunEvent) =>
+const keep = (id: number, event: (at: string) => NewRunEvent) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;

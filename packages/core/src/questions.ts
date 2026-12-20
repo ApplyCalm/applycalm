@@ -4,7 +4,7 @@
 // while the owner was away (PROGRESS, Questions 14).
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import type { RunEvent } from "./run-events.ts";
+import type { NewRunEvent, RunEvent } from "./run-events.ts";
 import { append, atWork, changeStatus, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -153,7 +153,7 @@ export const askQuestion = (
         return yield* new AlreadyAnswered({ answer: same.answer.text });
       if (same !== undefined) return yield* new AlreadyAsked({ number: same.asked.number });
       const number = asked.length + 1;
-      const event: RunEvent = {
+      const event: NewRunEvent = {
         kind: "question",
         number,
         question,

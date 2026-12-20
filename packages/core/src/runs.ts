@@ -8,7 +8,7 @@ import {
   AT_WORK,
   keepFoundLink,
 } from "./applications.ts";
-import { RunEndNote, RunEvent, type RunEventInput } from "./run-events.ts";
+import { type NewRunEvent, RunEndNote, RunEvent, type RunEventInput } from "./run-events.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -125,7 +125,7 @@ export const endRun = (id: number, state: "ended" | "failed", note?: RunEndNote)
 const Kept = Schema.Struct({ application: Schema.Int, events: EventsJson });
 
 /** Adds `events` to run `id`, and answers with the run's application. Run it in a transaction. */
-export const append = (id: number, events: readonly RunEvent[]) =>
+export const append = (id: number, events: readonly NewRunEvent[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
@@ -270,11 +270,11 @@ export const proposeRoute = (id: number, route: RouteProposal) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
-    const said: RunEvent = { kind: "agent", text: route.evidence, at: happened };
+    const said: NewRunEvent = { kind: "agent", text: route.evidence, at: happened };
     const found = Effect.gen(function* () {
       if (route.kind !== "employer_site") return [];
       if (route.url === undefined) return yield* new RouteNeedsAddress({ id });
-      const step: RunEvent = {
+      const step: NewRunEvent = {
         kind: "step",
         step: "foundApplyPage",
         detail: route.url,

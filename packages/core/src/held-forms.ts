@@ -2,7 +2,7 @@
 // line for each tab, with Send it (ARCHITECTURE §4.4).
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import type { RunEvent } from "./run-events.ts";
+import type { NewRunEvent, RunEvent } from "./run-events.ts";
 import { append, changeStatus, runsOf, type StoredRun } from "./runs.ts";
 
 /** A form held: its id, and the site it goes to. */
@@ -52,7 +52,7 @@ interface Noting {
  * Notes the event `made` gives at this time on a run of `application`, ended or not, in one
  * transaction, as `append` reads the run's events and writes them back.
  */
-const noteOn = (application: number, made: (at: string) => RunEvent, noting: Noting) =>
+const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: Noting) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const writing = Effect.gen(function* () {
