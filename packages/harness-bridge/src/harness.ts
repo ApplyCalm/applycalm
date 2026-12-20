@@ -20,8 +20,8 @@ export interface HarnessTurn {
   /** Keeps each answer the agent gives the person in the turn, as it gives it. */
   readonly said?: (words: string) => Promise<void>;
   /**
-   * Hears that the harness started and is about to hand the agent the task, before the agent can
-   * call a tool. A harness that fails before that never calls it.
+   * Hears that the turn starts: the harness took the task, or was ready and is about to get it.
+   * A harness that fails before that never calls it.
    */
   readonly started?: () => void;
 }

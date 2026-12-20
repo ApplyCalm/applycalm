@@ -32,7 +32,8 @@ const Calls = Schema.Array(FakeCallSchema);
  * A turn that is stopped makes the file `stopAsked` names, so the test knows the stop began, and
  * ends once the file `stopsWhen` names exists, as Codex takes a while to exit. A turn with
  * `failsWith` fails after its calls, as Codex ends a turn as failed and says those words. A turn
- * with `startsWhen` starts once the file it names exists, as a harness still starting.
+ * with `startsWhen` makes the file `startAsked` names as its harness starts, so the test knows
+ * the turn's tools are up, and starts once the file `startsWhen` names exists.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
@@ -43,6 +44,7 @@ const FakeTurnSchema = Schema.Struct({
   waits: Schema.optionalKey(Schema.Boolean),
   endsWhen: Schema.optionalKey(Schema.String),
   startsWhen: Schema.optionalKey(Schema.String),
+  startAsked: Schema.optionalKey(Schema.String),
   stopsWhen: Schema.optionalKey(Schema.String),
   stopAsked: Schema.optionalKey(Schema.String),
   failsWith: Schema.optionalKey(Schema.String),
@@ -288,15 +290,16 @@ function codexOf(
 
 /** How a scripted turn starts and ends: on the files it names, or failed with the words it gives. */
 function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefined) {
-  const { endsWhen, startsWhen, stopsWhen, stopAsked, failsWith, ...end } = script;
+  const { endsWhen, startsWhen, startAsked, stopsWhen, stopAsked, failsWith, ...end } = script;
   const cue =
     endsWhen === undefined
       ? {}
       : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-  const late =
-    startsWhen === undefined
-      ? {}
-      : { starts: (signal: AbortSignal) => fileAppears(startsWhen, signal) };
+  const starts = async (signal: AbortSignal) => {
+    if (startAsked !== undefined) await writeFile(startAsked, "");
+    if (startsWhen !== undefined) await fileAppears(startsWhen, signal);
+  };
+  const late = startsWhen === undefined && startAsked === undefined ? {} : { starts };
   const halted = async () => {
     if (stopAsked !== undefined) await writeFile(stopAsked, "");
     if (stopsWhen !== undefined) await fileOrQuit(stopsWhen, quitting);
