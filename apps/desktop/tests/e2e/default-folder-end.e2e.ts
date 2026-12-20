@@ -18,6 +18,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { closedFolder, openFolder } from "./closed-folder.ts";
 import { dropFile } from "./cv-drop.ts";
 import { firstTurnCalls, send, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -33,13 +34,15 @@ const NOTICE = {
 } as const;
 const STOPPED = { job: "run.ended.stopped", import: "import.refused.stopped" } as const;
 const NAMED = { job: "a job", import: "an import" } as const;
-// A folder that is gone, and one that opens but can't be changed, as after `sudo codex login`.
+// A folder that is gone, one that opens but can't be changed, as after `sudo codex login`, and one
+// that takes no new file, as Windows can refuse past what `access` checks.
 const FOLDERS = {
   "is gone": { make: () => undefined, mend: (home: string) => mkdirSync(home, { mode: 0o700 }) },
   "is read-only": {
     make: (home: string) => mkdirSync(home, { mode: 0o500 }),
     mend: (home: string) => chmodSync(home, 0o700),
   },
+  "takes no new file": { make: closedFolder, mend: openFolder },
 } as const;
 const CASES = (["en", "ar"] as const).flatMap((language) =>
   (["job", "import"] as const).flatMap((flow) =>
@@ -52,7 +55,7 @@ for (const { language, flow, kind, folder } of CASES) {
     `${NAMED[flow]} on a default Codex folder that ${kind} names the folder in ${language}`,
     LIMIT,
     async () => {
-      const name = `${flow}-${kind.replace(" ", "-")}-${language}`;
+      const name = `${flow}-${kind.replaceAll(" ", "-")}-${language}`;
       const data = freshFolder(`default-folder-end-${name}`);
       const home = join(freshFolder(`default-folder-end-home-${name}`), "codex");
       folder.make(home);

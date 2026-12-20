@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import type { Settings } from "../shared/settings.ts";
 import { CodexHomeChanged, defaultHolder, within } from "./codex-accounts.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
+import { takesFiles } from "./takes-files.ts";
 
 export class UnusableHome extends Error {}
 
@@ -62,6 +63,7 @@ async function codexFolder(
     if (!(await stat(path)).isDirectory()) throw new UnusableHome();
     const home = await realpath(path);
     await access(home, constants.R_OK | constants.W_OK | constants.X_OK);
+    if (!(await takesFiles(home))) throw new UnusableHome();
     return { home, missing: false };
   } catch (error) {
     if (isFileError(error)) throw new UnusableHome();

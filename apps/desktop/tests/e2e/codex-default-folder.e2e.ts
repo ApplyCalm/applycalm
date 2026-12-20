@@ -4,19 +4,22 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
+import { closedFolder, openFolder } from "./closed-folder.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 const SIGN_OUT = "settings.providers.signOut";
 
-// A folder that is gone, and one that opens but can't be changed, as after `sudo codex login`.
+// A folder that is gone, one that opens but can't be changed, as after `sudo codex login`, and one
+// that takes no new file, as Windows can refuse past what `access` checks.
 const FOLDERS = {
   missing: { make: () => undefined, mend: (home: string) => mkdirSync(home, { mode: 0o700 }) },
   "read-only": {
     make: (home: string) => mkdirSync(home, { mode: 0o500 }),
     mend: (home: string) => chmodSync(home, 0o700),
   },
+  "file-refusing": { make: closedFolder, mend: openFolder },
 } as const;
 
 for (const [kind, folder] of Object.entries(FOLDERS)) {
