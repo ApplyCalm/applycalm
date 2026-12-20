@@ -38,6 +38,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { heldOn, heldOnTab, lineOf, newJob } from "./tab-held-close.ts";
+import { lentTab } from "./tab-lent.ts";
 import { failingServer } from "../failing-server.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
@@ -317,6 +318,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await takeAtStart(page, join(dirname(result), "startup"));
   await stopWhileEnding(page, join(dirname(result), "ending"));
   await heldOnTab(page, dirname(result));
+  await lentTab(page, join(dirname(result), "lent"));
   for (const handed of [true, false])
     await failedTakeNotice(page, join(dirname(result), "take"), handed);
   await closedDuringHandBack(page, join(dirname(result), "closed"), false);

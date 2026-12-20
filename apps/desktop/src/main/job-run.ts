@@ -93,8 +93,8 @@ export interface JobRunOptions {
   readonly ownSetup?: () => boolean;
   /** The app's language, as Settings holds it when a turn starts: the agent writes to the person in it. */
   readonly appLanguage: () => Language;
-  /** The forms `application`'s feed shows, which its leaving work or closing drops. */
-  readonly heldForms: (application: number) => ReadonlySet<string>;
+  /** The forms on `application`'s line, on the tab `tabId` if given, which leaving work drops. */
+  readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
 }
 
 /** What a turn with tools of its own makes them from. */

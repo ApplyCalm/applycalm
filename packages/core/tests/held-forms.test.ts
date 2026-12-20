@@ -4,7 +4,7 @@ import { Effect, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, type NewApplication } from "../src/applications.ts";
-import { noteHeld, noteHeldEnded, noteLetGo } from "../src/held-forms.ts";
+import { noteHeld, noteHeldEnded, noteLetGo, takeBackLetGo } from "../src/held-forms.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
@@ -82,6 +82,21 @@ void test("Send it's letting a form go is noted on the run that noted it held, t
       { kind: "heldLetGo", form: "4f0c", at: iso(NOW + 3 * MINUTE) },
     ]);
     assert.deepEqual(second?.events, []);
+  }));
+
+void test("a let-go note taken back leaves the form held, on the run that noted it, as before the press", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
+    await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 3 * MINUTE, noteLetGo(application, "4f0c"));
+    await atTime(folder, NOW + 4 * MINUTE, takeBackLetGo(application, "4f0c"));
+    const [first, second] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(
+      [first?.events, second?.events],
+      [[{ kind: "held", form: "4f0c", site: SITE, at: iso(NOW + MINUTE) }], []],
+    );
   }));
 
 void test("a newer form a tab holds takes the line of the form it replaced, whose note goes from any run", () =>

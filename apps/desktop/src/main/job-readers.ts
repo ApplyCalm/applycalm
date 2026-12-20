@@ -11,8 +11,6 @@ export interface ReaderManager {
   readonly giveBack: (application: number) => void;
   /** Gives the tab back to `application` no more, as it left work. */
   readonly forget: (application: number) => void;
-  /** Keeps the tab with `application` after its turn, as a form on its line holds the tab. */
-  readonly keep: (application: number) => void;
 }
 
 /** Keeps one reader at a time while preserving named hosts per application across switches. */
@@ -25,25 +23,25 @@ export function readerManager(tab: () => WebContents): ReaderManager {
     tabOwners.bindPrimary(tab().id, application);
     user = application;
   };
+  // Lent by the application that has the tab, not one that left work since it last used it.
   const lend = (application: number) => {
-    lent = user === undefined || user === application ? undefined : { from: user, to: application };
+    const from = tabOwners.ownerOf(tab().id);
+    lent = from === undefined || from === application ? undefined : { from, to: application };
     bind(application);
   };
   return {
     currentApplication: () => user,
     readerFor: async (application: number) => {
       const page = tab();
-      if (reading?.application === application) {
-        lend(application);
-        return reading.reader;
-      }
+      // Lent before the reader it had closes, so a Send it pressed meanwhile finds the tab lent.
+      lend(application);
+      if (reading?.application === application) return reading.reader;
       // A form held for another application stays on its line until this turn's harness hands the
       // agent the task, which drops it, so a harness that fails before then leaves it (§4.4).
       if (reading !== undefined) {
         hostsByApp.set(reading.application, new Set(reading.reader.namedHosts()));
         await reading.reader.close();
       }
-      lend(application);
       reading = {
         application,
         reader: pageReaderFor(page, READ_LIMIT_MS, hostsByApp.get(application) ?? [], application),
@@ -58,9 +56,6 @@ export function readerManager(tab: () => WebContents): ReaderManager {
     },
     forget: (application) => {
       if (lent?.from === application) lent = undefined;
-    },
-    keep: (application) => {
-      if (lent?.to === application) lent = undefined;
     },
   };
 }

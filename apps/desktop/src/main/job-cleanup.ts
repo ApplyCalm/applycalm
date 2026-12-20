@@ -140,7 +140,7 @@ export async function stopTurn(
 }
 
 /** The tab is `application`'s no more, nor goes back to it after another turn's failed start. */
-function forgetTab(readers: Runs["readers"], application: number): void {
+export function forgetTab(readers: Runs["readers"], application: number): void {
   tabOwners.forgetOwner(application);
   readers.forget(application);
 }

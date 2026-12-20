@@ -7,7 +7,7 @@ import {
   type HeldForm,
   sendForm,
 } from "@applycalm/browser-engine/held";
-import { noteHeld, noteHeldEnded, noteLetGo } from "@applycalm/core/held-forms";
+import { noteHeld, noteHeldEnded, noteLetGo, takeBackLetGo } from "@applycalm/core/held-forms";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -37,7 +37,7 @@ export interface HeldLines {
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
   readonly send: (application: number, form: string) => Promise<void>;
   /** The forms `application`'s feed shows that may still end, whichever application has each tab. */
-  readonly formsOf: (application: number) => ReadonlySet<string>;
+  readonly formsOf: (application: number, tabId?: number) => ReadonlySet<string>;
 }
 
 /** Where a form held or on its way shows: its application's line, and the tab that holds it. */
@@ -46,15 +46,61 @@ interface Line {
   readonly tab: number;
 }
 
-/** The forms on `application`'s line in `owners`, with one whose Send it still writes its note. */
-function formsOnLine(owners: ReadonlyMap<string, Line>, application: number) {
-  const on = [...owners].filter(([, line]) => line.application === application);
+/**
+ * The forms on `application`'s line in `owners`, on the tab `tabId` if given, with one whose Send it
+ * still writes its note.
+ */
+function formsOnLine(owners: ReadonlyMap<string, Line>, application: number, tabId?: number) {
+  const on = [...owners].filter(
+    ([, line]) => line.application === application && (tabId === undefined || line.tab === tabId),
+  );
   return new Set(on.map(([form]) => form));
 }
 
 /** Whether `line` is `application`'s, on a tab no other application's turn has now. */
 function mayGo(options: HeldOptions, application: number, line: Line | undefined): boolean {
   return line?.application === application && options.userOf(line.tab) === application;
+}
+
+/** What Send it reads and marks: the line of each form held, and the forms let go. */
+interface Sending {
+  readonly options: HeldOptions;
+  readonly owners: ReadonlyMap<string, Line>;
+  readonly letGo: Set<string>;
+  readonly writes: ReturnType<typeof oneAtATime>;
+}
+
+/**
+ * The person's Send it on the form `form` in `application`'s feed. A form another application's
+ * feed shows, one gone since the page drew it, or one already on its way is not sent, and leaves
+ * the tab to whichever turn drives it now. Nor is one whose tab another application's turn has.
+ */
+async function letGoOf(sending: Sending, application: number, form: string): Promise<void> {
+  const { options, letGo, writes } = sending;
+  const line = sending.owners.get(form);
+  if (!mayGo(options, application, line) || letGo.has(form)) return;
+  // Marked first, so a press while the note is written does nothing.
+  letGo.add(form);
+  try {
+    options.sends(application);
+    // The note goes first, so a form on its way when the app quits says no answer, never unsent.
+    await writes.inTurn(() => options.workspace(noteLetGo(application, form)));
+  } catch (error) {
+    // A press that fails sends nothing, and the card's Send it works again.
+    letGo.delete(form);
+    throw error;
+  }
+  // Another application's turn may have taken the tab while the note was written, so the press
+  // takes its note back, and the card's Send it works again after.
+  if (mayGo(options, application, line)) {
+    sendForm(form);
+    return;
+  }
+  try {
+    await writes.inTurn(() => options.workspace(takeBackLetGo(application, form)));
+  } finally {
+    letGo.delete(form);
+  }
 }
 
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
@@ -105,28 +151,9 @@ export function heldLines(options: HeldOptions): HeldLines {
   return {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
-    formsOf: (application) => formsOnLine(owners, application),
+    formsOf: (application, tabId) => formsOnLine(owners, application, tabId),
     send: async (application, form) => {
-      // A form another application's feed shows, one gone since the page drew it, or one already
-      // on its way is not sent, and leaves the tab to whichever turn drives it now. Nor is one
-      // whose tab another application's turn has, as its harness may hand its agent the tab.
-      const line = owners.get(form);
-      if (mayGo(options, application, line) && !letGo.has(form)) {
-        // Marked first, so a press while the note is written does nothing.
-        letGo.add(form);
-        try {
-          options.sends(application);
-          // The note goes first, so a form on its way when the app quits says no answer, never unsent.
-          await writes.inTurn(() => workspace(noteLetGo(application, form)));
-        } catch (error) {
-          // A press that fails sends nothing, and the card's Send it works again.
-          letGo.delete(form);
-          throw error;
-        }
-        // Another application's turn may have taken the tab while the note was written.
-        if (mayGo(options, application, line)) sendForm(form);
-        else letGo.delete(form);
-      }
+      await letGoOf({ options, owners, letGo, writes }, application, form);
       changed(application);
     },
   };
