@@ -374,11 +374,11 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   // A turn that drives the tab moves it only while the tab is still the agent's.
   const mayDrive = () => made.owner?.owner.agentMay();
   // A turn that uses the tab drops every form still held, as each keeps the tab loading and holds
-  // its reads (§4.4).
+  // its reads (§4.4). One that stops before then, as before Codex starts, leaves them held.
   const openPages = async () => {
-    dropForms();
     const offWeb = () => offTheWeb(runs, application, scope.ended);
-    return browserRun(options, await runs.readerFor(application), scope, { mayDrive, offWeb });
+    const reader = await runs.readerFor(application);
+    return browserRun(options, reader, scope, { mayDrive, offWeb, usesTab: dropForms });
   };
   const startHelpers = () => {
     const runner = createHelperRunner({
@@ -432,7 +432,7 @@ export async function launchTurn(
     runs.stoppedBy.set(fiber, closed ? "postingClosed" : reason);
     return fiber;
   };
-  // Opening the browser would drop held forms and give this job the previous job's page.
+  // Opening the browser would give this job the previous job's page.
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   const work = await turnWork(runs, scope, made);
   const confirmed =
