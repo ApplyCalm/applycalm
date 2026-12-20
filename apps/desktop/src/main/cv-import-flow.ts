@@ -7,7 +7,7 @@ import type { ImportFileText } from "@applycalm/harness-bridge/tools/import-task
 import { Effect, Result } from "effect";
 import type { FindResult, ImportSave, SaveResult } from "../shared/import-review.ts";
 import type { Settings } from "../shared/settings.ts";
-import { providerForTurn } from "./codex-provider.ts";
+import { providerForTurn, type TurnStop } from "./codex-provider.ts";
 import { reviewOf } from "./cv-import-review.ts";
 import { type ConfirmedProvider, findEntries, reasonOf } from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
@@ -119,6 +119,13 @@ async function readEntries(
 
 type PendingProvider = ProviderAsk & { readonly revision: number };
 
+// A save that failed ends the run as a turn that read the same file would.
+const refusedBy = (stop: TurnStop) => ({ kind: "refused", reason: reasonOf(stop) }) as const;
+
+// Once the app quits, a run's signal is stopped from the start, and a quit waits for no write.
+const keep = (options: ImportFlowOptions, ask: PendingProvider, stop: AbortSignal) =>
+  stop.aborted ? Promise.resolve(undefined) : confirmAsk(ask, options.settings());
+
 function currentQuestion(options: ImportFlowOptions, ask: PendingProvider, agent: RunAgent) {
   return ask.revision === options.recipientRevision() && acceptsConfirmation(agent, ask.file);
 }
@@ -147,11 +154,12 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     files: readonly ImportFileText[],
     stop: AbortSignal,
     confirmed?: PendingProvider,
+    unsaved?: TurnStop,
   ): Promise<FindResult> => {
     if (files.length === 0) return { kind: "nothing" };
     const agent = options.agentOf(undefined);
     if (confirmed && !currentQuestion(options, confirmed, agent)) return { kind: "cancelled" };
-    const answer = await readEntries(options, agent, files, stop);
+    const answer = unsaved ? refusedBy(unsaved) : await readEntries(options, agent, files, stop);
     // A Stop pressed as the run ended keeps nothing either (owner, 2026-12-07).
     if (answer.kind === "cancelled" || stop.aborted) return { kind: "cancelled" };
     if (answer.kind === "provider") {
@@ -168,9 +176,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     const stop = begin();
     if (!ask || !currentQuestion(options, ask, options.agentOf(undefined)))
       return Promise.resolve({ kind: "cancelled" });
-    // Once the app quits, a run's signal is stopped from the start, and a quit waits for no write.
-    const kept = stop.aborted ? Promise.resolve() : confirmAsk(ask, options.settings());
-    return runs.track(kept.then(() => look(files, stop, ask)));
+    return runs.track(keep(options, ask, stop).then((unsaved) => look(files, stop, ask, unsaved)));
   };
 
   const save = async (input: ImportSave): Promise<SaveResult> => {

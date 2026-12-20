@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   existsSync,
   linkSync,
   lstatSync,
@@ -26,6 +27,7 @@ import {
   InvalidProviderFile,
   providerForTurn,
   providerStore,
+  saveForTurn,
 } from "../../src/main/codex-provider.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
@@ -263,4 +265,25 @@ void test("a data folder link still permits replacing a confirmation until Remov
   assert.equal(await store.read(), undefined);
   assert.equal(existsSync(work), false);
   assert.deepEqual(readdirSync(real), ["codex-accounts"]);
+});
+
+void test("a save that meets a changed folder or a folder in the way gives what stops the turn", async (t) => {
+  const data = fixture(t);
+  const work = join(data, "codex-accounts", id);
+  const file = join(work, "provider.json");
+  assert.ok((await saveForTurn(file, confirmed)) instanceof CodexHomeChanged);
+  mkdirSync(work, { recursive: true, mode: 0o700 });
+  chmodSync(work, 0);
+  try {
+    assert.ok((await saveForTurn(file, confirmed)) instanceof CodexHomeChanged);
+  } finally {
+    chmodSync(work, 0o700);
+  }
+  for (const inTheWay of [file, `${file}.next`]) {
+    mkdirSync(inTheWay);
+    assert.ok((await saveForTurn(file, confirmed)) instanceof InvalidProviderFile, inTheWay);
+    rmSync(inTheWay, { recursive: true });
+  }
+  assert.equal(await saveForTurn(file, confirmed), undefined);
+  assert.deepEqual(await providerStore(file).read(), confirmed);
 });

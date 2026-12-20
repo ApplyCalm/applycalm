@@ -16,6 +16,7 @@ import type { FillSequence } from "./job-cleanup.ts";
 import { emailTurnScope, packTurnScope } from "./job-pack.ts";
 import type { AnyScope, TurnScope, TurnTools } from "./job-run.ts";
 import type { Recipient } from "./run-agent.ts";
+import type { TurnStop } from "./codex-provider.ts";
 import { searchScope } from "./job-search.ts";
 import { tailoringTurn } from "./job-tailor.ts";
 import { messagesTo, toldAfterSiteTo } from "./job-told.ts";
@@ -41,12 +42,21 @@ export interface NextTurns {
   readonly runIfIdle: (scope: AnyScope) => Promise<boolean>;
 }
 
+/**
+ * What the person agreed to: the recipient shown then, and what stopped the save of a provider
+ * they confirmed, which ends the turn as one that read the same file would.
+ */
+export interface Confirmed {
+  readonly recipient: Recipient;
+  readonly unsaved?: TurnStop | undefined;
+}
+
 // A queued retry belongs to the recipient shown when the person agreed.
-export function confirmedTurns(next: NextTurns, recipient: Recipient): NextTurns {
+export function confirmedTurns(next: NextTurns, confirmed: Confirmed): NextTurns {
   return {
     ...next,
-    runTurn: (scope) => next.runTurn({ ...scope, recipient }),
-    runIfIdle: (scope) => next.runIfIdle({ ...scope, recipient }),
+    runTurn: (scope) => next.runTurn({ ...scope, ...confirmed }),
+    runIfIdle: (scope) => next.runIfIdle({ ...scope, ...confirmed }),
   };
 }
 
