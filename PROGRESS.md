@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 329 is on `codex-folder-menu`. Then 330.
+Next 329 is on `codex-folder-menu` (PR 352). Then 330.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -349,4 +349,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 The Agent menu names an unusable Codex folder, and sign-out needs no new file.
+- 2026-12-20 Answered PR 352's council: Settings offers Sign out for an unusable default Codex folder.

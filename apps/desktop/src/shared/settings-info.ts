@@ -41,7 +41,7 @@ export const CodexOverviewSchema = Schema.Struct({
   checkedAt: Schema.String,
   /** Codex said files it needs to start are missing, as T3 Code's "Reinstall needed" reads it. */
   missingFiles: Schema.Boolean,
-  /** ApplyCalm could not use the default Codex folder, so it started no Codex to check. */
+  /** ApplyCalm can't use the default Codex folder. Codex may still read a sign-in there to clear. */
   folderUnusable: Schema.optionalKey(Schema.Literal(true)),
   /** The folder ApplyCalm keeps for a named account changed, so it started no Codex to check. */
   accountFolderChanged: Schema.optionalKey(Schema.Literal(true)),

@@ -1,6 +1,10 @@
 // Settings' check of a Codex account, and its sign-out, which the check confirms.
 import type { CodexAccountRef } from "../shared/settings.ts";
-import type { CodexLoginTargetSchema, CodexSignOutResult } from "../shared/settings-info.ts";
+import type {
+  CodexLoginTargetSchema,
+  CodexOverview,
+  CodexSignOutResult,
+} from "../shared/settings-info.ts";
 import { accountEnv, defaultAliases, ownFolderHolds } from "./codex-accounts.ts";
 import { folderOf, homePath, signOutFolderOf } from "./codex-sessions.ts";
 import {
@@ -27,6 +31,24 @@ export function codexConfig(services: SettingsInfoServices) {
   return { binaryPath: found?.path ?? null, configuredPath, selectedModel };
 }
 
+/**
+ * A default folder ApplyCalm can't use, with the sign-in Codex still reads there. Removing a sign-in
+ * needs no new file, so Settings can still clear it.
+ */
+function folderUnusable(
+  cfg: ReturnType<typeof codexConfig>,
+  checked: CodexOverview,
+): CodexOverview {
+  const { signedIn, accountKind, defaultId, defaultAliases: aliases } = checked;
+  return {
+    ...noFolderOverview(cfg),
+    signedIn,
+    accountKind,
+    ...(defaultId === undefined ? {} : { defaultId }),
+    ...(aliases === undefined ? {} : { defaultAliases: aliases }),
+  };
+}
+
 export async function overviewOf(
   services: SettingsInfoServices,
   account: CodexAccountRef,
@@ -34,9 +56,13 @@ export async function overviewOf(
 ) {
   const cfg = codexConfig(services);
   const env = await envOf(services, account);
-  // Codex's own read confirms a sign-out, whether or not the folder takes a new file.
-  const lookup = verification?.signingOut ? signOutFolderOf : folderOf;
-  const folder = env && (await lookup(env));
+  const signingOut = verification?.signingOut === true;
+  const usable = env && !signingOut ? await folderOf(env) : undefined;
+  // Codex's own read confirms a sign-out, and finds a sign-in to clear from a default folder that
+  // takes no new file.
+  const relaxed = signingOut || (account === null && !usable);
+  const lookup = relaxed ? signOutFolderOf : folderOf;
+  const folder = relaxed ? env && (await signOutFolderOf(env)) : usable;
   const held = await ownFolderHolds(services.data, services.settings(), account);
   if (!env || !folder || !held) return noFolderOverview(cfg, account, held);
   const unavailable = account === null ? unavailableOverview : homeChangedOverview;
@@ -60,7 +86,8 @@ export async function overviewOf(
   if (!checked || checked.state === "homeChanged" || !(await homeStillMatches()))
     return verification?.home ? unavailable(cfg) : homeChangedOverview(cfg);
   const id = account === null ? services.signIns.sessions.defaultId(folder.home) : undefined;
-  const overview = id === undefined ? checked : { ...checked, defaultId: id };
+  const found = relaxed && !signingOut ? folderUnusable(cfg, checked) : checked;
+  const overview = id === undefined ? found : { ...found, defaultId: id };
   if (!services.settings().codexAccounts?.length) return overview;
   // A broken default folder has no usable login to share with an account.
   const own = account === null ? folder.home : (await folderOf(services.codexEnv))?.home;
@@ -112,10 +139,17 @@ export async function signOutOf(
           const cleared =
             checked.state === "signedOut" ||
             (checked.state === "ready" && checked.accountKind === null);
-          if (!confirmed || !cleared) return { kind: "failed", overview: checked };
+          const kind = confirmed && cleared ? "signedOut" : "failed";
           // Settings then shows what a check finds, which names a folder that takes no new file.
-          if (await folderOf(env)) return { kind: "signedOut", overview: checked };
-          return { kind: "signedOut", overview: await overviewOf(services, account) };
+          if (await folderOf(env)) return { kind, overview: checked };
+          // The reply can be lost after Codex removes the login, which the page reads from a signed-out
+          // check that the folder overview no longer shows.
+          if (account === null)
+            return {
+              kind: cleared ? "signedOut" : "failed",
+              overview: folderUnusable(cfg, checked),
+            };
+          return { kind, overview: await overviewOf(services, account, { signal }) };
         },
       );
       return result === "busy" ? { kind: "busy" } : result;
