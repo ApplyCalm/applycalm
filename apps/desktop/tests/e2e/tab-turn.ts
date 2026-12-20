@@ -40,6 +40,7 @@ import { openWorkspace } from "../../src/main/workspace.ts";
 import { heldOn, heldOnTab, lineOf, newJob } from "./tab-held-close.ts";
 import { lentTab } from "./tab-lent.ts";
 import { sentDuringFill } from "./tab-read-after.ts";
+import { sentAfterAsking } from "./tab-sent-asked.ts";
 import { failingServer } from "../failing-server.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
@@ -318,6 +319,7 @@ async function formsOnTab(page: WebContents, folder: string, local: readonly str
   await heldOnTab(page, folder);
   await lentTab(page, join(folder, "lent"));
   await sentDuringFill(page, join(folder, "read-after"), local);
+  await sentAfterAsking(page, join(folder, "asked"), local);
 }
 
 /** Where the turn run writes its result, and the sites on this computer its agent may read. */

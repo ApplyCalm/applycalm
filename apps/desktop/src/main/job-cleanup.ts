@@ -24,6 +24,20 @@ export function savingFill(runs: Runs, application: number, fiber: TurnFiber, dr
   if (runs.stoppedBy.has(fiber)) driven.owner.toPerson();
 }
 
+/** Ends every turn as the app quits, as `JobRuns.quit` says. */
+export async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> {
+  runs.quitting.now = true;
+  // A turn that was starting is at work once the queue is idle, and is stopped with the rest.
+  await starting.idle();
+  for (const [id, driven] of runs.driven) stopDriving(runs, id, driven);
+  try {
+    await Promise.all([...runs.working.values()].map((fiber) => runs.ends.stop(fiber)));
+  } finally {
+    // Even if a tool server fails to close, each turn must save its end and remove its folder.
+    await Promise.allSettled(runs.quitting.turns);
+  }
+}
+
 export async function releaseTurn(
   runs: Runs,
   scope: AnyScope,

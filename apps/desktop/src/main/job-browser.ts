@@ -12,7 +12,8 @@ import type { PageReader, SnapshotResult } from "@applycalm/browser-engine/snaps
 import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedSite } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
-import type { JobRunOptions, TurnScope } from "./job-run.ts";
+import type { AnyScope, JobRunOptions, TurnScope } from "./job-run.ts";
+import type { Runs } from "./job-tools.ts";
 import type { RunAgent } from "./run-agent.ts";
 
 /** A turn at work: its scope, its run in the workspace and the folder made for it. */
@@ -42,6 +43,29 @@ export interface TurnOfTab {
    * it is over: one whose tab is the person's goes on.
    */
   readonly offWeb: () => boolean;
+  /**
+   * Ends a job link's turn as stopped once the person pressed Send it on its application's forms
+   * since the turn was asked, and gives whether they did: the tab is theirs (Next 335).
+   */
+  readonly sent: () => boolean;
+}
+
+/** Whether the person pressed Send it on the forms of a job link's turn since it was asked. */
+export const sentToLink = (scope: AnyScope): boolean =>
+  !("search" in scope) && scope.tools === undefined && scope.unsent?.() === false;
+
+/**
+ * Ends the job link's turn of `scope` at work as the person's Stop ends it, once they pressed Send
+ * it on its application's forms since it was asked, and gives whether they did (Next 335).
+ */
+export function stoppedBySend(runs: Pick<Runs, "working" | "stoppedBy" | "ends">, scope: AnyScope) {
+  if (!sentToLink(scope)) return false;
+  const fiber = runs.working.get(scope.application);
+  if (fiber !== undefined && !runs.stoppedBy.has(fiber)) {
+    runs.stoppedBy.set(fiber, "byPerson");
+    runs.ends.requestStop(fiber);
+  }
+  return true;
 }
 
 /** The tab's tools for the turn `scope`, through `reader`, the application's own. */
@@ -66,12 +90,15 @@ export function browserRun(
     handsOver: false,
     snapshot: async () => {
       atWork();
+      if (turn.sent()) return PERSONS_TAB;
       const read = await reader.snapshot();
       changed(application);
-      return keptOnWeb(read);
+      // A held form holds every read of its tab, so a read Send it let end shows what it opened.
+      return turn.sent() ? PERSONS_TAB : keptOnWeb(read);
     },
     navigate: async (target) => {
       atWork();
+      if (turn.sent()) return PERSONS_TAB;
       const filling = scope.fillSite === undefined ? undefined : await scope.fillSite();
       // Asked in the reader's turn, just before the load: a move that waited while its turn ended
       // or its tab went to the person opens nothing.
@@ -90,9 +117,10 @@ export function browserRun(
         await workspace(addRunEvent(run, { kind: "step", step: "openedJob", detail }));
       }
       changed(application);
-      return keptOnWeb(result);
+      return turn.sent() ? PERSONS_TAB : keptOnWeb(result);
     },
     act: async (action) => {
+      if (turn.sent()) return PERSONS_TAB;
       // Before the job is recorded the application has no folder, so an upload finds no file.
       const dir = await workspace(applicationFolder(application));
       const { sites } = await workspace(confirmedSite(application));

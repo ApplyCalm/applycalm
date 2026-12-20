@@ -17,6 +17,7 @@ import {
   nextTurnsOf,
   type TurnScope,
 } from "../../src/main/job-run.ts";
+import type { Current } from "../../src/main/job-run.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import {
   activityOf,
@@ -144,7 +145,7 @@ async function beforeSave(
   application: number,
   other?: () => Promise<void>,
 ) {
-  const ready = Promise.withResolvers<{ link: string; current: () => boolean }>();
+  const ready = Promise.withResolvers<{ link: string; current: Current }>();
   const current = jobs.stillCurrent(application);
   const waiting = jobs.handBack(application, () => ready.promise);
   const activity = jobs.browserActivity();

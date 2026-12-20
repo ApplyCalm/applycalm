@@ -12,17 +12,17 @@ import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/
 import { Effect, type Fiber } from "effect";
 import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job.ts";
 import { providerForTurn, providerStore } from "./codex-provider.ts";
-import { browserRun, type TurnRun } from "./job-browser.ts";
+import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import { type Confirmed, goOn, type NextTurns } from "./job-next.ts";
-import type { JobRunOptions, JobRuns } from "./job-run.ts";
+import type { Current, JobRunOptions, JobRuns } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
-import { type FillControl, fillOwner, formHeld } from "./fill-control.ts";
+import { currentWhile, type FillControl, fillOwner, formHeld } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
@@ -55,6 +55,8 @@ export interface Runs {
   readonly driven: Map<number, Driven>;
   /** Each transfer invalidates requests queued before it, even after the person hands back. */
   readonly control: Map<number, FillControl>;
+  /** How many times the person pressed Send it on each application's forms (Next 335). */
+  readonly sent: Map<number, number>;
   readonly readers: ReaderManager;
   /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
   readonly quitting: { now: boolean; readonly turns: Set<Promise<unknown>> };
@@ -70,6 +72,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     ends: turnEnds(),
     driven: new Map(),
     control: new Map(),
+    sent: new Map(),
     readers,
     quitting: { now: false, turns: new Set() },
   };
@@ -284,6 +287,8 @@ function keepTab(runs: Runs, application: number): void {
  * starting starts no harness. A turn saving its end has closed its tools.
  */
 export function sentByPerson(runs: Runs, application: number): void {
+  // Counted first, so a turn asked before the press takes no tab once it starts (Next 335).
+  runs.sent.set(application, (runs.sent.get(application) ?? 0) + 1);
   const driven = runs.driven.get(application);
   if (driven === undefined || driven.owner.isPersons() || driven.run === "saving") return;
   // A fill whose harness hasn't started ends as Take control ends it, before it has the task.
@@ -324,7 +329,7 @@ export async function watchHandBack(
   runs: Runs,
   application: number,
   ready: Parameters<JobRuns["handBack"]>[1],
-  unlessAtWork: (current: () => boolean, driven: Driven) => NextTurns,
+  unlessAtWork: (current: Current, driven: Driven) => NextTurns,
 ) {
   if (runs.driven.get(application)?.stopped) cancelWaiting(runs, application);
   if (
@@ -343,7 +348,7 @@ export async function watchHandBack(
   try {
     const request = await ready();
     if (!request || driven.stopped) return;
-    const current = () => runs.driven.get(application) === driven && request.current();
+    const current = currentWhile(request.current, () => runs.driven.get(application) === driven);
     if (!current()) return;
     queuedFill = true;
     void goOn(unlessAtWork(current, driven), application, request.link).finally(release);
@@ -361,8 +366,9 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   const openPages = async () => {
     made.onTab = true;
     const offWeb = () => offTheWeb(runs, application, scope.ended);
+    const sent = () => stoppedBySend(runs, scope);
     const reader = await runs.readers.readerFor(application);
-    return browserRun(options, reader, scope, { mayDrive, offWeb });
+    return browserRun(options, reader, scope, { mayDrive, offWeb, sent });
   };
   const startHelpers = () => {
     const runner = createHelperRunner({
@@ -446,6 +452,8 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   };
   // Opening the browser would give this job the previous job's page.
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
+  // A Send it since a job link's turn was asked gave the person the tab, so no harness starts.
+  if (sentToLink(scope)) return interrupted("byPerson");
   const codex = harnessOf(agent) === "codex";
   // A provider save or read that failed before the handover stops the turn before any tools start,
   // so held forms stay.
@@ -457,6 +465,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
       ? undefined
       : stopFor(agent, await providerForTurn(agent.providerFile));
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
+  if (sentToLink(scope)) return interrupted("byPerson");
   // A turn with the tab's tools takes the tab once its harness hands the agent the task, so it drops
   // every form still held, as each keeps the tab loading and holds its reads (§4.4). One the check
   // stops, one whose harness fails before that, or one with no tool on the tab, keeps them, and so

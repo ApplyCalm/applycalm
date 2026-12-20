@@ -5,7 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
-import { answeredAtWork, type FillOwner, freeFor } from "./fill-control.ts";
+import { answeredAtWork, type FillOwner, freeFor, unsentSince } from "./fill-control.ts";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
@@ -27,6 +27,7 @@ import {
   idleFor,
   lastSteps,
   leaveWork,
+  quitRuns,
   releaseTurn,
   savingFill,
   settleClosed,
@@ -145,10 +146,21 @@ export interface TurnScope {
    * job link, the form the person confirmed and pages on the sites they confirmed (ARCHITECTURE §4.4).
    */
   readonly fillSite?: () => Promise<Filling>;
+  /**
+   * Whether the person pressed no Send it on the application's forms since the turn was asked. A
+   * fill asked before one ends as it starts, as Take control ends it (Next 335).
+   */
+  readonly unsent?: () => boolean;
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
 export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed>;
+
+/**
+ * Whether a request still stands, as a save asks, and whether the person pressed no Send it on its
+ * application's forms since it was asked, as a turn that would take the tab asks too (Next 335).
+ */
+export type Current = (() => boolean) & { readonly unsent: () => boolean };
 
 /**
  * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
@@ -187,7 +199,12 @@ export interface JobRuns {
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string) => Promise<StartResult>;
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
-  readonly goOn: (application: number, link: string | null, confirmed?: Confirmed) => Promise<void>;
+  readonly goOn: (
+    application: number,
+    link: string | null,
+    confirmed?: Confirmed,
+    current?: Current,
+  ) => Promise<void>;
   /**
    * Runs the turn the application is due, as `goOn` does, unless a turn of it is at work as the
    * turn would start: two messages or answers sent at once start one turn, and the next reads both.
@@ -195,14 +212,14 @@ export interface JobRuns {
   readonly goOnUnlessAtWork: (
     application: number,
     link: string | null,
-    current?: () => boolean,
+    current?: Current,
   ) => Promise<void>;
   /** Another job or a fill already using the answer takes precedence over a delayed request. */
-  readonly stillCurrent: (application: number) => () => boolean;
+  readonly stillCurrent: (application: number) => Current;
   /** Watch for input from Hand back until the fill takes over or the request falls through. */
   readonly handBack: (
     application: number,
-    ready: () => Promise<{ link: string | null; current: () => boolean } | undefined>,
+    ready: () => Promise<{ link: string | null; current: Current } | undefined>,
   ) => Promise<void>;
   /** Runs a first or look-again turn, then the fit turn when it is due. */
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
@@ -226,7 +243,7 @@ export interface JobRuns {
   readonly settle: (application: number) => Promise<void>;
   /** Whether a turn of `application` is at work now. */
   readonly working: (application: number) => boolean;
-  readonly answeredAtWork: (application: number, current: () => boolean) => void;
+  readonly answeredAtWork: (application: number, current: Current) => void;
   /** Whether any application's turn is at work now. */
   readonly anyWorking: () => boolean;
   /** The provider the last turn of `application` asked about, with its account's file. */
@@ -378,7 +395,9 @@ type StartChecks = Pick<HandoverChecks, "when" | "claim">;
  * waits until the turn is over.
  */
 async function queuedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, start: StartChecks) {
-  const turn = startedTurn(runs, starting, scope, start);
+  // A turn no request asked for counts the presses of Send it from here.
+  const asked = { unsent: unsentSince(runs, scope.application), ...scope };
+  const turn = startedTurn(runs, starting, asked, start);
   runs.quitting.turns.add(turn);
   try {
     return await turn;
@@ -410,20 +429,6 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
   return finish(runs, scope, started);
 }
 
-/** Ends every turn as the app quits, as `JobRuns.quit` says. */
-async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> {
-  runs.quitting.now = true;
-  // A turn that was starting is at work once the queue is idle, and is stopped with the rest.
-  await starting.idle();
-  for (const [id, driven] of runs.driven) stopDriving(runs, id, driven);
-  try {
-    await Promise.all([...runs.working.values()].map((fiber) => runs.ends.stop(fiber)));
-  } finally {
-    // Even if a tool server fails to close, each turn must save its end and remove its folder.
-    await Promise.allSettled(runs.quitting.turns);
-  }
-}
-
 /**
  * The turns of `runs`, each started once every start queued in `starting` before it has run: when
  * asked, when no turn works, or when no turn of its own application works. Each is asked in the
@@ -432,12 +437,13 @@ async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> {
 export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   const { options, working } = runs;
   let latest: { application: number; continuing: boolean } | undefined;
-  const stillCurrent = (application: number) => {
+  const stillCurrent = (application: number): Current => {
     const before = latest;
     const control = runs.control.get(application);
-    return () =>
+    const still = () =>
       runs.control.get(application) === control &&
       (latest === before || (latest?.application === application && !latest.continuing));
+    return Object.assign(still, { unsent: unsentSince(runs, application) });
   };
   // A later turn may already have stopped by the time the old tools finish closing.
   const pending = new Map<number, { application: number }>();
@@ -470,19 +476,19 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     runIfIdle: (scope) =>
       queued(scope, () => idleFor(runs, scope, anyWorking), "sequence" in scope),
   };
-  const unlessAtWork = (current: () => boolean, handBack?: Driven): NextTurns => ({
+  const unlessAtWork = (current: Current, handBack?: Driven): NextTurns => ({
     ...next,
-    runTurn: (scope) =>
-      queued(
-        handBack && "fillSite" in scope ? { ...scope, handBack } : scope,
-        () => freeFor(runs, scope, handBack) && current(),
-      ),
+    runTurn: (scope) => {
+      const asked = { ...scope, unsent: current.unsent };
+      const fill = handBack && "fillSite" in scope ? { ...asked, handBack } : asked;
+      return queued(fill, () => freeFor(runs, scope, handBack) && current());
+    },
   });
-  const retry = (current: () => boolean): NextTurns => ({
+  const retry = (current: Current): NextTurns => ({
     ...next,
     runTurn: (scope) => {
       const free = () => current() && !activityOf(runs, scope.application).working;
-      return queued(scope, () => !("fillSite" in scope) || free());
+      return queued({ ...scope, unsent: current.unsent }, () => !("fillSite" in scope) || free());
     },
   });
   return { next, unlessAtWork, stillCurrent, retry, anyWorking };
@@ -503,8 +509,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   return {
     start: (sent, roleTitle) => startJob(next, sent, roleTitle),
     send: (sent) => startSent(next, sent),
-    goOn: (application, link, confirmed) => {
-      const turns = retry(stillCurrent(application));
+    goOn: (application, link, confirmed, current = stillCurrent(application)) => {
+      const turns = retry(current);
       return goOn(confirmed ? confirmedTurns(turns, confirmed) : turns, application, link);
     },
     goOnUnlessAtWork: (application, link, current = stillCurrent(application)) =>

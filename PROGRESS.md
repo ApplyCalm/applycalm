@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 335's fills are on `persons-tab-early`, merge after council. Then its link turn.
+Next 335's rest is on `persons-tab-link`, merge after council. Then Next 336.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -333,7 +333,7 @@ The stack holds 235 to 246.
 332. Done.
 333. Done.
 334. Done.
-335. Give the person the tab on Send it in a link turn or for a fill asked for before it; recheck a fill's move after load.
+335. Done.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
 337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
 338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353).
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Answered Next 335's third council: Send it ends a fill until its harness starts.
+- 2026-12-20 Send it ends a job link's turn and a turn asked before it, and a fill's move rechecks the tab (Next 335).
