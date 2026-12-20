@@ -113,6 +113,7 @@ void test(
       const [ended] = await folds(page);
       assert.equal(ended?.open, false);
       assert.ok(ended?.words.startsWith(without(say, "feed.worked")));
+      assert.ok(await page.evaluate(scrolls));
       await shownWhen(page, atEnd);
     } finally {
       await app.close();

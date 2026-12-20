@@ -2,7 +2,7 @@
 
 ## Now
 
-The rule that agents move to a fresh thread without asking is on `new-thread-rule`. Then Next 336.
+Next 336 is on `thread-look-scrolls`: thread-look checks the feed scrolls before its second fold read. Then Next 337.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -334,7 +334,7 @@ The stack holds 235 to 246.
 333. Done.
 334. Done.
 335. Done.
-336. Check the feed scrolls before thread-look's second fold read (PR 349).
+336. Done.
 337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
 338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353), a link turn's byPerson and persons_tab (PR 359).
 339. Keep a newer build's fields and values on known event kinds; mark hidden events (PR 354).
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Agents move to a fresh thread at a natural break without asking. PR 359 checked on main: turn-person 2/2.
+- 2026-12-20 thread-look checks the feed is longer than its view before it reads the folded run at the feed's end. PR 360 merged; it changed only rules.
