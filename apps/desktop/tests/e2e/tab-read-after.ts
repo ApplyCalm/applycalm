@@ -1,7 +1,7 @@
-// Send it gives the person the tab of the fill turn of its application, whether the turn's tools
-// are up, still to start or the fill only asked for, and a read the turn let in before then can end
-// after it. The agent then hears that the tab is the person's, or never has the task, and reads
-// nothing of what the page shows by then, such as the employer's reply (ARCHITECTURE §4.3, Next 335).
+// Send it gives the person the tab of the fill turn of its application, whether the turn's harness
+// works or is still to start, and a read the turn let in before then can end after it. The agent
+// then hears that the tab is the person's, or never has the task, and reads nothing of what the
+// page shows by then, such as the employer's reply (ARCHITECTURE §4.3, Next 335).
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -15,13 +15,7 @@ import type { WebContents } from "electron";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { nextTurnsOf, type TurnScope } from "../../src/main/job-run.ts";
-import {
-  givePersonTab,
-  type Runs,
-  sentByPerson,
-  sharedRuns,
-  watchHandBack,
-} from "../../src/main/job-tools.ts";
+import { type Runs, sentByPerson, sharedRuns, watchHandBack } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK, ORCHARD } from "../storage/approved-fill.ts";
@@ -52,9 +46,8 @@ const outcomeOf = ({ reply }: FakeReply): string =>
 export async function sentDuringFill(page: WebContents, folder: string, local: readonly string[]) {
   await readTakenMidway(page, join(folder, "read"), local);
   await page.loadURL("about:blank");
-  await sentBeforeToolsUp(page, join(folder, "start"));
+  await sentBeforeHarness(page, join(folder, "start"));
   await sentWhileHandBackWaits(page, join(folder, "waiting"));
-  await sentBeforeWatch(page, join(folder, "asked"));
 }
 
 /** The runs of the host's tab, each turn of them on the harness `harness` gives. */
@@ -140,7 +133,7 @@ async function readTakenMidway(page: WebContents, folder: string, local: readonl
         return base.snapshot();
       },
     });
-    const { outcomes } = await fillOnTab(
+    const { outcomes, started, end } = await fillOnTab(
       page,
       folder,
       2,
@@ -152,6 +145,9 @@ async function readTakenMidway(page: WebContents, folder: string, local: readonl
     );
     const [first, second] = outcomes;
     assert.equal(outcomes.length, 2);
+    // The turn goes on to its end with the tab the person's, as Send it stops no harness at work.
+    assert.equal(started, 1);
+    assert.equal(end, undefined);
     assert.match(first ?? "", new RegExp(REPLY));
     assert.equal(second, readRefusal("persons_tab"));
   } finally {
@@ -160,18 +156,22 @@ async function readTakenMidway(page: WebContents, folder: string, local: readonl
 }
 
 /**
- * Send it as the fill starts, before its tools are up, ends the fill as Take control does, before
- * its harness has the task, so the person hands back.
+ * Send it as the fill starts, before its tools are up or once they are but before its harness,
+ * ends the fill as Take control does, before the harness has the task, so the person hands back.
  */
-async function sentBeforeToolsUp(page: WebContents, folder: string) {
-  const ran = await fillOnTab(page, folder, 1, (runs, application, tools) => {
-    return (reach) => {
-      assert.equal(runs.driven.get(application)?.run, "starting");
-      sentByPerson(runs, application);
-      return tools(reach);
-    };
-  });
-  assert.deepEqual(ran, { outcomes: [], started: 0, control: "person", end: "tookControl" });
+async function sentBeforeHarness(page: WebContents, folder: string) {
+  for (const toolsUp of [false, true]) {
+    const at = join(folder, toolsUp ? "tools" : "starting");
+    const ran = await fillOnTab(page, at, 1, (runs, application, tools) => async (reach) => {
+      if (!toolsUp) sentByPerson(runs, application);
+      const served = await tools(reach);
+      assert.equal(typeof runs.driven.get(application)?.run, "number");
+      if (toolsUp) sentByPerson(runs, application);
+      return served;
+    });
+    const taken = { outcomes: [], started: 0, control: "person", end: "tookControl" };
+    assert.deepEqual(ran, taken, toolsUp ? "with the tools up" : "as the fill starts");
+  }
 }
 
 /**
@@ -203,30 +203,4 @@ async function sentWhileHandBackWaits(page: WebContents, folder: string) {
     assert.equal(runs.driven.has(application), false, took ? "after Take control" : "fresh");
     assert.equal(started, 0);
   }
-}
-
-/**
- * Send it after a fill was asked for, while that fill waits to take the tab, leaves the tab the
- * person's, so that fill starts no harness. A fill asked for after the press starts.
- */
-async function sentBeforeWatch(page: WebContents, folder: string) {
-  const application = await approvedFill(openWorkspace(folder), folder, [ORCHARD]);
-  let started = 0;
-  const { runs, readers } = runsOnTab(page, folder, () => {
-    started += 1;
-    return fakeHarness([]);
-  });
-  // The form the tab holds on the application's line while no turn works.
-  givePersonTab(runs, application);
-  const { unlessAtWork, stillCurrent } = nextTurnsOf(runs, oneAtATime());
-  const asked = unlessAtWork(stillCurrent(application));
-  const before = await fillingTurn(asked, application, LINK);
-  sentByPerson(runs, application);
-  assert.equal(await asked.runTurn(before), false);
-  assert.equal(started, 0, "a fill asked for before Send it");
-  const later = unlessAtWork(stillCurrent(application));
-  await later.runTurn(await fillingTurn(later, application, LINK));
-  await (await readers.readerFor(application)).close();
-  tabOwners.forgetOwner(application);
-  assert.equal(started, 1, "a fill asked for after Send it");
 }

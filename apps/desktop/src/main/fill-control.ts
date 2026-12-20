@@ -52,12 +52,6 @@ export function formHeld(runs: Runs, application: number) {
     runs.control.set(application, { owner: "held" });
 }
 
-// A turn asked for before the person's Send it saw the control as it was, so it counts no more, and
-// a fill still to take the tab starts none (Next 335). One asked for after the press starts.
-export function sentWithNoWatch(runs: Runs, application: number) {
-  runs.control.set(application, { owner: runs.control.get(application)?.owner ?? "held" });
-}
-
 // A fresh answer can release a held form. An answer already queued when the form arrived cannot.
 export function answeredAtWork(runs: Runs, application: number, current: () => boolean) {
   const control = runs.control.get(application);

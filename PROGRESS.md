@@ -333,7 +333,7 @@ The stack holds 235 to 246.
 332. Done.
 333. Done.
 334. Done.
-335. Give the person the tab on Send it in a link turn; recheck a fill's move after load.
+335. Give the person the tab on Send it in a link turn or for a fill asked for before it; recheck a fill's move after load.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
 337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
 338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353).
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Answered Next 335's second council: Send it ends a starting fill before its harness and drops one asked for before it.
+- 2026-12-20 Answered Next 335's third council: Send it ends a fill until its harness starts.

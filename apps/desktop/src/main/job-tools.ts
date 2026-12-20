@@ -22,7 +22,7 @@ import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
-import { type FillControl, fillOwner, formHeld, sentWithNoWatch } from "./fill-control.ts";
+import { type FillControl, fillOwner, formHeld } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
@@ -280,15 +280,15 @@ function keepTab(runs: Runs, application: number): void {
 
 /**
  * Gives the person the tab of `application`'s fill while it is the agent's, as their Send it acts
- * on it, with the turn's tools up, still to start, asked for or between two turns. A turn saving
- * its end has closed its tools.
+ * on it: a fill at work or between two turns goes on with the tab theirs, and one waiting or
+ * starting starts no harness. A turn saving its end has closed its tools.
  */
 export function sentByPerson(runs: Runs, application: number): void {
   const driven = runs.driven.get(application);
-  if (driven === undefined) return sentWithNoWatch(runs, application);
-  if (driven.owner.isPersons() || driven.run === "saving") return;
-  // A fill still starting ends as Take control ends it, before its harness has the task.
-  if (driven.run === "starting") {
+  if (driven === undefined || driven.owner.isPersons() || driven.run === "saving") return;
+  // A fill whose harness hasn't started ends as Take control ends it, before it has the task.
+  const unstarted = typeof driven.run === "number" && !runs.working.has(application);
+  if (driven.run === "starting" || unstarted) {
     void tookControl(runs, application, driven).catch(runs.options.takeFailed);
     return;
   }
