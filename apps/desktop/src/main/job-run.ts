@@ -49,9 +49,8 @@ import {
   type Runs,
   sharedRuns,
   stopDriving,
-  heldFor,
+  heldTabs,
   takeControl,
-  givePersonTab,
   personDrives,
   watchHandBack,
 } from "./job-tools.ts";
@@ -259,6 +258,8 @@ export interface JobRuns {
   readonly heldFor: (tabId?: number) => number | undefined;
   /** Gives the person the tab `application`'s turn drives (or all when omitted). */
   readonly givePersonTab: (application?: number) => void;
+  /** Gives the person the tab of `application`'s turn still starting, as their Send it does. */
+  readonly sentByPerson: (application: number) => void;
   /** Ends every turn, waits until each one's end is kept, Codex gone, and starts none after. */
   readonly quit: () => Promise<void>;
 }
@@ -535,8 +536,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
         ? tabOwners.ownerOf(tabId)
         : readers.currentApplication(),
     personDrives: () => personDrives(runs),
-    heldFor: (tabId) => heldFor(runs, readers.currentApplication(), tabId),
-    givePersonTab: (application) => givePersonTab(runs, application),
+    ...heldTabs(runs, () => readers.currentApplication()),
     quit: () => quitRuns(runs, starting),
   };
 }

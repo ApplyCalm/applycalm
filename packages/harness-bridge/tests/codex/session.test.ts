@@ -53,24 +53,32 @@ void test("a locked thread starts as recorded, and its turn runs ApplyCalm's too
   assert.equal(status, "completed");
 });
 
-void test("a turn says once that it starts, on a thread that started", async () => {
-  let starts = 0;
-  const status = await onSession(
-    "locked-turn",
-    (client) =>
-      lockThread(client, THREAD).pipe(
-        Effect.flatMap((threadId) =>
-          runTurn(client, turnStartParams(threadId, STAND_INS.task), {
-            started: () => {
-              starts += 1;
-            },
-          }),
-        ),
-      ),
-    lockedAnswer,
+void test("a turn says once that it starts, on a thread that started, before the agent says a word", async () => {
+  const heard: string[] = [];
+  const status = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(
+          withMessages([message("msg_1", "Your profile holds no phone number.", null)]),
+        );
+        const client = yield* makeCodexClient(replay.transport, lockedAnswer);
+        const threadId = yield* lockThread(client, THREAD);
+        const ended = yield* runTurn(client, turnStartParams(threadId, STAND_INS.task), {
+          started: () => {
+            heard.push("started");
+          },
+          said: (words) => {
+            heard.push(words);
+            return Promise.resolve();
+          },
+        });
+        yield* replay.finished;
+        return ended;
+      }),
+    ),
   );
   assert.equal(status, "completed");
-  assert.equal(starts, 1);
+  assert.deepEqual(heard, ["started", "Your profile holds no phone number."]);
 });
 
 // The search thread the record script started: the locked thread without ApplyCalm's server.

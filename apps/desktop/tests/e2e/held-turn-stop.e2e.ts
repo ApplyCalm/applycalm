@@ -6,12 +6,24 @@
 // Another application's turn its provider check stops takes nothing over, so the form stays held.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-turn-stop
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
-import { choose, handoff, read, SUMMARY, TAILOR_TURN, toFill, turnsIn } from "./fill-steps.ts";
+import {
+  choose,
+  handoff,
+  read,
+  browserBar,
+  SUMMARY,
+  TAILOR_TURN,
+  tabPage,
+  toFill,
+  turnsIn,
+} from "./fill-steps.ts";
 import { breakProvider, firstTurnCalls, send, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -26,13 +38,8 @@ const FORM = forms.pageUrl("choice-posts-here");
 const SITE = new URL(FORM).host;
 // Made-up data only (AGENTS.md, rule 8).
 const WHEN = "When could you start at Orchard Lane?";
-const ASKS_TURN = {
-  calls: [
-    read,
-    choose("Start date", "March"),
-    { name: "ac_ask_user", arguments: { question: WHEN, draft: "In March." } },
-  ],
-};
+const ASK_WHEN = { name: "ac_ask_user", arguments: { question: WHEN, draft: "In March." } };
+const ASKS_TURN = { calls: [read, choose("Start date", "March"), ASK_WHEN] };
 const LEFT = "I chose March as your start date. The page wants to send the form: send it yourself.";
 const CHOICE_TURN = {
   calls: [read, choose("Start date", "March"), handoff("button_needs_human", LEFT)],
@@ -49,6 +56,9 @@ const ASKS_ONLY_TURN = {
 const NEXT_TURN = {
   calls: [read, handoff("button_needs_human", "Nothing more to fill. Press Send when ready.")],
 };
+// A page that sends its form only when the test runs its script, here while a harness starts.
+const LATE = forms.pageUrl("choice-posts-later");
+const ASKS_LATE_TURN = { calls: [read, choose("Start date", "March"), ASK_WHEN] };
 // A turn whose Codex refuses to start, as its setup names a provider the person hasn't confirmed.
 const REFUSED_TURN = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
 
@@ -143,6 +153,84 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(await endsOf(app.page, id), []);
         await card.getByRole("button", { name: say("feed.sendIt") }).click();
         await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        assert.equal(sent(), before + 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a form the page sends while the fill turn's harness starts stays held, and Send it sends it once`,
+    LIMIT,
+    async () => {
+      const cue = join(freshFolder(`held-starting-cue-${language}`), "start");
+      const done = "Nothing more to fill.";
+      const starting = { calls: [], startsWhen: cue, says: done };
+      const turns = turnsIn(language, LATE, [ASKS_LATE_TURN, starting]);
+      const app = await appWith(`held-starting-${language}`, language, turns);
+      const say = messagesOf(language);
+      const before = sent();
+      try {
+        await toFill(app.page, say, LATE, "question");
+        const id = shownId(app.page);
+        const question = app.page.locator("article").filter({ hasText: WHEN });
+        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+        await question.getByRole("button", { name: say("question.send") }).click();
+        // The next turn's tools are up, and its harness waits to start.
+        const stop = app.page.getByRole("button", { name: say("composer.stop"), exact: true });
+        await shown(stop, { timeout: STEP_MS });
+        await tabPage(app, LATE).evaluate(() => document.querySelector("form")?.requestSubmit());
+        const card = app.page
+          .getByRole("article")
+          .filter({ hasText: say("feed.held", { site: SITE }) });
+        await shown(card, { timeout: STEP_MS });
+        writeFileSync(cue, "");
+        await shown(app.page.getByText(done), { timeout: STEP_MS });
+        // The form gave the tab to the person before the agent had the task, so it stays theirs.
+        assert.deepEqual(await endsOf(app.page, id), []);
+        await card.getByRole("button", { name: say("feed.sendIt") }).click();
+        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        assert.equal(sent(), before + 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, Send it while the fill turn's harness starts gives the person the tab, and the form goes once`,
+    LIMIT,
+    async () => {
+      const cue = join(freshFolder(`held-send-starting-cue-${language}`), "start");
+      const done = "Nothing more to fill.";
+      const starting = { calls: [read], startsWhen: cue, says: done };
+      const turns = turnsIn(language, FORM, [ASKS_TURN, starting]);
+      const app = await appWith(`held-send-starting-${language}`, language, turns);
+      const say = messagesOf(language);
+      const before = sent();
+      try {
+        await toFill(app.page, say, FORM, "question");
+        const card = app.page
+          .getByRole("article")
+          .filter({ hasText: say("feed.held", { site: SITE }) });
+        await shown(card, { timeout: STEP_MS });
+        const question = app.page.locator("article").filter({ hasText: WHEN });
+        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+        await question.getByRole("button", { name: say("question.send") }).click();
+        // The next turn's tools are up and drive the tab, and its harness waits to start.
+        const take = browserBar(app.page).getByRole("button", { name: say("browser.takeControl") });
+        await shown(take, { timeout: STEP_MS });
+        await card.getByRole("button", { name: say("feed.sendIt") }).click();
+        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        // The person acted on the tab, so the turn finds it theirs once its harness starts.
+        await shown(take, { state: "hidden", timeout: STEP_MS });
+        writeFileSync(cue, "");
+        await shown(app.page.getByText(done), { timeout: STEP_MS });
         assert.equal(sent(), before + 1);
       } finally {
         await app.close();

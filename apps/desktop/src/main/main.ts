@@ -385,6 +385,7 @@ async function start(): Promise<void> {
     workspace,
     lineFor: (tabId?: number) => runs?.heldFor(tabId),
     toPerson: (application: number) => runs?.givePersonTab(application),
+    sends: (application: number) => runs?.sentByPerson(application),
     changed: changedIn(window),
   });
   const browser = serveBrowser(window, workspace, {

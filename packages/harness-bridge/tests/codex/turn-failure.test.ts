@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, Effect, Exit, Option } from "effect";
-import { makeCodexClient } from "../../src/codex/client.ts";
+import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer } from "../../src/codex/lockdown.ts";
 import { lockThread, runTurn, turnStartParams } from "../../src/codex/session.ts";
 import { CodexTurnFailed } from "../../src/codex/turn-failure.ts";
@@ -120,4 +120,38 @@ void test("a turn that ends with other words than the error before it fails with
   ];
   const error = turnError("Quota exceeded.", '{"error":{"code":"insufficient_quota"}}');
   assert.deepEqual(await runOf(endedAs("failed", error, said)), { said: "Quota exceeded." });
+});
+
+/** The recording, cut off just before ApplyCalm asks `turn/start`, as when Codex exits first. */
+function cutBeforeTurnStart() {
+  const session = readSession("locked-turn");
+  const asked = session.findIndex(
+    (line) =>
+      line.from === "applycalm" && JSON.stringify(line.message).includes('"method":"turn/start"'),
+  );
+  assert.ok(asked > 0, "the recording asks turn/start");
+  return session.slice(0, asked);
+}
+
+void test("a turn whose Codex stopped before it had the task never says it starts", async () => {
+  let starts = 0;
+  const heard = {
+    started: () => {
+      starts += 1;
+    },
+  };
+  const stopped = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(cutBeforeTurnStart());
+        const client = yield* makeCodexClient(replay.transport, lockedAnswer);
+        const threadId = yield* lockThread(client, THREAD);
+        yield* client.stopped;
+        const params = turnStartParams(threadId, STAND_INS.task);
+        return yield* Effect.flip(runTurn(client, params, heard));
+      }),
+    ),
+  );
+  assert.ok(stopped instanceof CodexGone, String(stopped));
+  assert.equal(starts, 0);
 });

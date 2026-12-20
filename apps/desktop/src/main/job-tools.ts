@@ -256,6 +256,22 @@ export function givePersonTab(runs: Runs, application?: number): void {
   }
 }
 
+/** Gives the person the tab of `application`'s turn whose tools are up while the tab is the agent's. */
+export function sentByPerson(runs: Runs, application: number): void {
+  const driven = runs.driven.get(application);
+  if (typeof driven?.run === "number" && !driven.owner.isPersons())
+    givePersonTab(runs, application);
+}
+
+/** What the held lines ask of the turns, the last tab user read from `lastUser`. */
+export function heldTabs(runs: Runs, lastUser: () => number | undefined) {
+  return {
+    heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId),
+    givePersonTab: (application?: number) => givePersonTab(runs, application),
+    sentByPerson: (application: number) => sentByPerson(runs, application),
+  };
+}
+
 /** Whether no turn is at work, or the tab a turn drives is the person's, as its owner says. */
 export function personDrives(runs: Activity): boolean {
   const activity = browserActivityOf(runs);
@@ -386,9 +402,10 @@ export async function launchTurn(
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   // A turn with the tab's tools takes the tab once its harness hands the agent the task, so it drops
   // every form still held, as each keeps the tab loading and holds its reads (§4.4). One the check
-  // stops, one whose harness fails before that, or one with no tool on the tab, keeps them.
+  // stops, one whose harness fails before that, or one with no tool on the tab, keeps them, and so
+  // does one whose tab a form the page sent while its harness started gave to the person.
   const takeTab = () => {
-    if (made.onTab) dropForms();
+    if (made.onTab && made.owner?.owner.isPersons() !== true) dropForms();
   };
   return started(
     confirmed instanceof Error

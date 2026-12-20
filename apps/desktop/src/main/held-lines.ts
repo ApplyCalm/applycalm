@@ -22,6 +22,8 @@ export interface HeldOptions {
   readonly lineFor: (tabId?: number) => number | undefined;
   /** Gives the tab to the person if `application`'s turn drives it. */
   readonly toPerson: (application: number) => void;
+  /** Gives the person the tab of `application`'s turn still starting, as their Send it acts on it. */
+  readonly sends: (application: number) => void;
   readonly changed: (application: number) => void;
 }
 
@@ -81,6 +83,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     send: async (application, form) => {
       // A form another application's feed shows, or one gone since the page drew it, is not sent.
       if (owners.get(form) === application) {
+        options.sends(application);
         // The note goes first, so a form on its way when the app quits says no answer, never unsent.
         await writes.inTurn(() => workspace(noteLetGo(application, form)));
         sendForm(form);
