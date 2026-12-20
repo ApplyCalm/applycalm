@@ -106,14 +106,14 @@ void test(
       assert.ok(working[0]?.words.startsWith(without(say, "feed.working")));
       // The feed is longer than its view here, so its end is a place it could leave.
       assert.ok(await page.evaluate(scrolls));
-      assert.ok(await page.evaluate(atEnd));
+      await shownWhen(page, atEnd);
       writeFileSync(cue, "");
       const worked = page.locator("[data-part=run] > button");
       await shown(worked.filter({ hasText: without(say, "feed.worked") }), { timeout: STEP_MS });
       const [ended] = await folds(page);
       assert.equal(ended?.open, false);
       assert.ok(ended?.words.startsWith(without(say, "feed.worked")));
-      assert.ok(await page.evaluate(atEnd));
+      await shownWhen(page, atEnd);
     } finally {
       await app.close();
     }

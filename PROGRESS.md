@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 325 is on `held-until-turn-starts`. Merge, then 326.
+Next 326 is on `feed-end-326`. Merge, then 327.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -324,7 +324,7 @@ The stack holds 235 to 246.
 323. Done.
 324. Done.
 325. Done.
-326. Wait for the feed's end at both reads of thread-look's fold test (PR 342).
+326. Done.
 327. Name a Codex folder Windows won't let ApplyCalm save in (PR 345).
 328. Name a Codex sign-in file another user owns, as after `sudo codex login` (PR 345).
 329. Say in the Agent menu when the Codex folder can't be used (PR 345).
@@ -347,4 +347,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Renamed a Send it test.
+- 2026-12-20 thread-look's fold test waits for the feed's end.
