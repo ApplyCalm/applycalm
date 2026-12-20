@@ -36,7 +36,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { Effect } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
@@ -218,4 +218,29 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
       Effect.flip(startHelperRun(parentA, { harness: "codex" })),
     );
     assert.equal(endedErr instanceof RunEnded, true);
+  }));
+
+void test("a helper run holding an event of a kind this build doesn't know still answers with its result", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const parent = await store(folder, startRun(application, "codex"));
+    const child = await store(folder, startHelperRun(parent, { harness: "codex" }));
+    await store(folder, endHelperRun(child.id, "ended", "Summary looks concise and factual."));
+    // An event a newer build saved, of a kind this build has no schema for.
+    const later = JSON.stringify({
+      kind: "laterKind",
+      at: "2026-12-20T09:30:00.000Z",
+      note: "Kept.",
+    });
+    const addLater = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        UPDATE agent_runs SET events_json = json_insert(events_json, '$[#]', json(${later}))
+        WHERE id = ${child.id}
+      `;
+    });
+    await store(folder, addLater);
+    const done = await store(folder, helperRunStatus(parent, child.id));
+    assert.equal(done.status, "ended");
+    assert.equal(done.result, "Summary looks concise and factual.");
   }));
