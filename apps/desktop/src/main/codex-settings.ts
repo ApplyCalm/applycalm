@@ -93,6 +93,8 @@ export interface ProbeOverviewInput {
   readonly signal?: AbortSignal;
   readonly expectedHome?: string;
   readonly homeStillMatches?: () => Promise<boolean>;
+  /** The folder whose sign-in file a signed-out answer names when Codex keeps it and can't open it. */
+  readonly lockedAt?: string;
 }
 
 function emptyOverview(
@@ -279,13 +281,14 @@ export function checkAccount(
   input: ProbeOverviewInput,
 ) {
   const stop = account === null ? undefined : new AbortController();
-  const read = () => {
-    if (!stop) return probeCodexOverview(input);
-    const signal = input.signal ? AbortSignal.any([input.signal, stop.signal]) : stop.signal;
-    return probeCodexOverview({ ...input, signal });
-  };
   // A missing default folder holds no sign-in file, so Codex's own answer stands.
-  return sessions.using(home, async () => await lockedNamed(await read(), home), stop);
+  const asked = { ...input, lockedAt: home };
+  const read = () => {
+    if (!stop) return probeCodexOverview(asked);
+    const signal = input.signal ? AbortSignal.any([input.signal, stop.signal]) : stop.signal;
+    return probeCodexOverview({ ...asked, signal });
+  };
+  return sessions.using(home, read, stop);
 }
 
 /** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */
@@ -318,7 +321,7 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
     }
     const info = outcome.success.value;
     if (!info) return homeChangedOverview(input);
-    return {
+    const overview: CodexOverview = {
       state: info.signedIn ? "ready" : "signedOut",
       binaryPath,
       configuredPath: input.configuredPath,
@@ -334,6 +337,10 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
       checkedAt: new Date().toISOString(),
       missingFiles: false,
     };
+    // Codex keeps no sign-in file in keyring, auto or ephemeral mode, so none is locked then.
+    return info.signInInFile === true && input.lockedAt !== undefined
+      ? await lockedNamed(overview, input.lockedAt)
+      : overview;
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }

@@ -9,6 +9,7 @@ import { Effect, Fiber } from "effect";
 import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { UnusableHome } from "../../src/main/codex-sessions.ts";
 import { stoppedFor, turnEnd } from "../../src/main/job-turn-end.ts";
+import { SignInLocked } from "../../src/main/sign-in-file.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ended = (turn: Effect.Effect<string, unknown>) => Effect.runPromiseExit(turn);
@@ -63,7 +64,8 @@ void test("a turn Codex ended as failed fails the run with what Codex said of wh
 void test("each of Codex's refusals fails the run with its reason, as CV import names it", async () => {
   const reasons = await Promise.all(
     [
-      new CodexSignedOut(),
+      new CodexSignedOut({ inFile: true }),
+      new SignInLocked(),
       new CodexNotFound({ message: "spawn codex ENOENT" }),
       new CodexGone({ message: "Codex stopped" }),
       new CodexHomeChanged({ home: "/made-up/side" }),
@@ -75,6 +77,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
   );
   assert.deepEqual(reasons, [
     { state: "failed", note: { kind: "ended", reason: "signedOut" } },
+    { state: "failed", note: { kind: "ended", reason: "signInLocked" } },
     { state: "failed", note: { kind: "ended", reason: "codexMissing" } },
     { state: "failed", note: { kind: "ended", reason: "stopped" } },
     { state: "failed", note: { kind: "ended", reason: "homeChanged" } },

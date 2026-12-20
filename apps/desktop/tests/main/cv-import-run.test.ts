@@ -13,6 +13,7 @@ import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { UnusableHome } from "../../src/main/codex-sessions.ts";
 import { findEntries, reasonOf } from "../../src/main/cv-import-run.ts";
+import { SignInLocked } from "../../src/main/sign-in-file.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const FILES = [{ name: "rana-support.pdf", text: "Rana Example\nSupport engineer, Orchard Lane" }];
@@ -145,7 +146,8 @@ void test("a turn asked for after a Stop ends as it begins", async () => {
 
 void test("each way Codex can refuse a run has a reason the page can show", () => {
   assert.equal(reasonOf(new CodexNotFound({ message: "spawn codex ENOENT" })), "codexMissing");
-  assert.equal(reasonOf(new CodexSignedOut()), "signedOut");
+  assert.equal(reasonOf(new CodexSignedOut({ inFile: true })), "signedOut");
+  assert.equal(reasonOf(new SignInLocked()), "signInLocked");
   assert.equal(reasonOf(new ProviderNotConfirmed({ name: null, address: "x" })), "provider");
   assert.equal(reasonOf(new ServerNameTaken({ name: "applycalm" })), "serverName");
   assert.equal(reasonOf(new CodexGone({ message: "Codex stopped" })), "stopped");

@@ -23,6 +23,7 @@ import type { RefusedReason } from "../shared/import.ts";
 import { UnusableHome } from "./codex-sessions.ts";
 import { AccountFolderChanged, CodexHomeChanged } from "./codex-accounts.ts";
 import { InvalidProviderFile } from "./codex-provider.ts";
+import { SignInLocked } from "./sign-in-file.ts";
 
 export type FindOutcome =
   | { readonly kind: "found"; readonly proposal: ImportProposal }
@@ -40,6 +41,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [AcpFailure, "openCodeFailed"],
   [PiFailure, "piFailed"],
   [CodexNotFound, "codexMissing"],
+  [SignInLocked, "signInLocked"],
   [CodexSignedOut, "signedOut"],
   [ProviderNotConfirmed, "provider"],
   [ServerNameTaken, "serverName"],

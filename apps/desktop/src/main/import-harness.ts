@@ -22,6 +22,7 @@ import type { OpenCodeChoice } from "../shared/settings.ts";
 import { codexHome, type CodexSessions, UnusableHome } from "./codex-sessions.ts";
 import { CodexHomeChanged, envFor } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
+import { lockedOut } from "./sign-in-file.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
 /**
@@ -242,6 +243,13 @@ function homeChecked(
   };
 }
 
+// Codex reads a sign-in file it can't open as none, so its sign-out names the file then.
+const lockedFail = (error: unknown, home: string) =>
+  Effect.flatMap(
+    Effect.tryPromise({ try: () => lockedOut(error, home), catch: (failure) => failure }),
+    Effect.fail,
+  );
+
 function sessionChecked(
   harness: Harness<unknown>,
   env: Readonly<Record<string, string>>,
@@ -262,7 +270,7 @@ function sessionChecked(
             ? new CodexHomeChanged({ home: accountHome })
             : error,
       }),
-      (home) => sessions.during(home, task),
+      (home) => sessions.during(home, task.pipe(Effect.catch((error) => lockedFail(error, home)))),
     );
   return {
     runTurn: (turn) => use(harness.runTurn(turn)),

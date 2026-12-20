@@ -1,7 +1,11 @@
 import { open } from "node:fs/promises";
+import { CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { join } from "node:path";
 import type { CodexOverview } from "../shared/settings-info.ts";
 import { isFolder, isLoop, isMissing, isRefused } from "./file-errors.ts";
+
+/** Codex said signed out at the sign-in file it keeps in its folder, which it can't open. */
+export class SignInLocked extends Error {}
 
 /**
  * Whether Codex's sign-in file in `home` is there but this person can't open it to read and
@@ -26,4 +30,10 @@ export async function signInLocked(home: string): Promise<boolean> {
 export async function lockedNamed(overview: CodexOverview, home: string): Promise<CodexOverview> {
   if (overview.state !== "signedOut" || !(await signInLocked(home))) return overview;
   return { ...overview, signInFileLocked: true };
+}
+
+/** `error`, or the locked file when it is Codex's sign-out at a sign-in file it keeps in `home`. */
+export async function lockedOut(error: unknown, home: string): Promise<unknown> {
+  if (!(error instanceof CodexSignedOut) || !error.inFile) return error;
+  return (await signInLocked(home)) ? new SignInLocked() : error;
 }

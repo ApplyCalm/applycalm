@@ -94,7 +94,10 @@ function answer(method: string, params: unknown) {
         requiresOpenaiAuth: !home || !existsSync(join(home, "custom-provider")),
       };
     case "config/read":
-      return { config: {} };
+      // Codex's sign-in store, as `cli_auth_credentials_store` in its config names it.
+      return home !== undefined && existsSync(join(home, "auth-store"))
+        ? { config: { cli_auth_credentials_store: readFileSync(join(home, "auth-store"), "utf8") } }
+        : { config: {} };
     case "model/list":
       if (home !== undefined && existsSync(join(home, "no-models"))) return undefined;
       return { data: plain ? [{ model, displayName: "Plain", isDefault: true }] : [] };

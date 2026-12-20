@@ -12,8 +12,13 @@ export class CodexNotFound extends Data.TaggedError("CodexNotFound")<{
   readonly message: string;
 }> {}
 
-/** The person's Codex has no sign-in, so a run could not reach a model. */
-export class CodexSignedOut extends Data.TaggedError("CodexSignedOut")<{}> {}
+/**
+ * The person's Codex has no sign-in, so a run could not reach a model. `inFile` says Codex keeps
+ * its sign-in in auth.json in its folder, where a file it can't open reads as no sign-in.
+ */
+export class CodexSignedOut extends Data.TaggedError("CodexSignedOut")<{
+  readonly inFile: boolean;
+}> {}
 
 /** Neither the person's config nor Codex's own list names a model to run. */
 export class NoModel extends Data.TaggedError("NoModel")<{}> {}
@@ -56,6 +61,20 @@ const ModelConfig = Schema.Struct({
     service_tier: Schema.optionalKey(Schema.Unknown),
   }),
 });
+// Codex's `cli_auth_credentials_store`: "file", its default, or "keyring", "auto" or "ephemeral".
+const StoreConfig = Schema.Struct({
+  config: Schema.Struct({ cli_auth_credentials_store: Schema.optionalKey(Schema.Unknown) }),
+});
+
+/** Whether Codex keeps its sign-in in auth.json in its folder. "auto" uses a keyring if any. */
+const signInInFile = (client: CodexClient, cwd: string) =>
+  Effect.map(
+    client.request("config/read", { cwd, includeLayers: false }, StoreConfig),
+    ({ config }) => {
+      const store = config.cli_auth_credentials_store;
+      return store === undefined || store === null || store === "file";
+    },
+  );
 const textOrNull = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 const ModelList = Schema.Struct({
   nextCursor: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -86,6 +105,8 @@ export interface CodexInspection {
   readonly configuredEffort: string | null;
   readonly configuredServiceTier: string | null;
   readonly models: readonly CodexModelOption[];
+  /** Read only when signed out: whether Codex keeps its sign-in in auth.json in its folder. */
+  readonly signInInFile?: boolean;
 }
 
 type ListedModel = (typeof ModelList.Type)["data"][number];
@@ -149,7 +170,7 @@ export const probeCodex = (
     yield* initialize(client, CLIENT_INFO);
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     if (answer.account === null && answer.requiresOpenaiAuth)
-      return yield* Effect.fail(new CodexSignedOut());
+      return yield* Effect.fail(new CodexSignedOut({ inFile: yield* signInInFile(client, cwd) }));
     const chosen = preferredModel?.trim() ?? "";
     if (chosen !== "") return yield* modelOf(client, chosen, ownPictures);
     const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
@@ -185,6 +206,7 @@ export const inspectCodex = (
         configuredEffort: null,
         configuredServiceTier: null,
         models: [],
+        signInInFile: yield* signInInFile(client, cwd),
       };
       return result;
     }
