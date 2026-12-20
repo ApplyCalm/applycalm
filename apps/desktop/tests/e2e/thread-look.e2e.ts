@@ -225,10 +225,11 @@ for (const language of ["en", "ar"] as const)
       await onMessages(`thread-look-cut-${language}`, language, async (page, say) => {
         const full = page.getByRole("button", { name: say("feed.showFull") });
         const less = page.getByRole("button", { name: say("feed.showLess") });
-        // In a window this tall the feed stands on its end with the message's button in view.
+        // In a window this tall the feed stands on its end with the message's button in view. The
+        // window's growth leaves the feed half a pixel past its end until the feed's next frame.
         await setPageSize(page, TALL);
         await shown(full);
-        assert.ok(await page.evaluate(atEnd));
+        await shownWhen(page, atEnd);
         const reach = await page.evaluate(buttonInView, say("feed.showFull"));
         assert.ok(reach.fromTop >= 0 && reach.fromFoot >= 0, JSON.stringify(reach));
         const long = await page.evaluate(messageFacts, 0);
