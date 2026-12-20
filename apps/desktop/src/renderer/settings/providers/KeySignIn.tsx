@@ -32,6 +32,8 @@ export function offersSignIn(codex: CodexView): boolean {
   if (codex === "loading" || codex === "failed") return false;
   // Codex would fail to save a new sign-in over a file this person can't open.
   if (codex.signInFileLocked === true) return false;
+  // Nor can it save one in a folder that takes no new file.
+  if (codex.folderUnusable === true) return false;
   return codex.state === "signedOut" || (codex.signedIn && codex.accountKind !== null);
 }
 
