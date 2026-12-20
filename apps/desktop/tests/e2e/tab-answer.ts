@@ -300,6 +300,7 @@ async function holdDuringFill(page: WebContents, turn: Awaited<ReturnType<typeof
     workspace,
     lineFor: jobs.heldFor,
     toPerson: jobs.givePersonTab,
+    sends: jobs.sentByPerson,
     changed: () => (lines.open(application).length ? shown : ended).resolve(),
   });
   assert.ok(lines.watch.takes(page.id));

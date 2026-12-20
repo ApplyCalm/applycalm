@@ -136,6 +136,19 @@ void test("a fake turn says it started before the agent has the task, and one th
   assert.deepEqual(seen, ["started", "APPLYCALM_TASK"]);
 });
 
+void test("a fake turn with starts says it started only once starts resolves", async () => {
+  const seen: string[] = [];
+  const starts = async () => {
+    await Promise.resolve();
+    seen.push("ready");
+  };
+  const started = () => {
+    seen.push("started");
+  };
+  assert.equal((await turnOf([], { starts }, { started })).status, "completed");
+  assert.deepEqual(seen, ["ready", "started"]);
+});
+
 const FailedResult = Schema.Struct({ isError: Schema.Literal(true) });
 
 void test("the fake hands each call's reply, with its tool's name, to the test, refusals too", async () => {

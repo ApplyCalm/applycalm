@@ -40,11 +40,15 @@ async function lines(line: (application: number) => number | undefined) {
   const told: number[] = [];
   const telling = new EventEmitter();
   const given = { times: 0 };
+  const sentBy: number[] = [];
   const held = heldLines({
     workspace,
     lineFor: () => line(application),
     toPerson: () => {
       given.times += 1;
+    },
+    sends: (of) => {
+      sentBy.push(of);
     },
     changed: (changed) => {
       told.push(changed);
@@ -63,7 +67,7 @@ async function lines(line: (application: number) => number | undefined) {
     (await workspace(runsOf(of))).flatMap((run) =>
       run.events.map(({ at: _at, ...event }) => event),
     );
-  return { workspace, application, held, told, given, untilTold, untilToldOf, notes };
+  return { workspace, application, held, told, given, sentBy, untilTold, untilToldOf, notes };
 }
 
 void test("a form held while a line can show it is noted, gives the person the tab, and is open until it ends", async () => {
@@ -152,6 +156,18 @@ void test("Send it on another application's form notes nothing", async () => {
   assert.deepEqual(await notes(other), []);
 });
 
+void test("Send it gives the person the tab before it notes the form let go, on its own line only", async () => {
+  const { workspace, application, held, sentBy, untilTold } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  await held.send(await atWork(workspace, "Orchard Lane"), "4f0c");
+  assert.deepEqual(sentBy, []);
+  const sending = held.send(application, "4f0c");
+  // Before the note's write, so a turn whose harness starts meanwhile finds the tab the person's.
+  assert.deepEqual(sentBy, [application]);
+  await sending;
+});
+
 void test("a form that replaces one on another application's line ends that one there, unsent", async () => {
   const shows: { on?: number } = {};
   const { workspace, application, held, told, untilTold, untilToldOf, notes } = await lines(
@@ -186,6 +202,7 @@ void test("a child tab routes its held form to the application bound to that tab
     toPerson: (application) => {
       handedOverTo.push(application);
     },
+    sends: () => undefined,
     changed: (changed) => {
       told.push(changed);
       telling.emit("told");

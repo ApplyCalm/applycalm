@@ -36,11 +36,12 @@ export interface CodexEvent {
 }
 
 export interface CodexClient {
-  /** Sends one request, and reads Codex's answer with `answer`. */
+  /** Sends one request, and reads Codex's answer with `answer`. `sent` hears that it went out. */
   readonly request: <A>(
     method: string,
     params: unknown,
     answer: Schema.Decoder<A>,
+    sent?: () => void,
   ) => Effect.Effect<A, CodexGone | CodexRefused | Schema.SchemaError>;
   /** Sends one notification, which Codex does not answer. */
   readonly notify: (method: string) => Effect.Effect<void, CodexGone>;
@@ -132,7 +133,7 @@ const receive = (session: Session) => (line: string) =>
 
 const requestOn =
   (session: Session, transport: Transport) =>
-  <A>(method: string, params: unknown, answer: Schema.Decoder<A>) =>
+  <A>(method: string, params: unknown, answer: Schema.Decoder<A>, sent?: () => void) =>
     Effect.gen(function* () {
       if (session.stopped !== undefined) return yield* session.stopped;
       const id = session.nextId;
@@ -140,6 +141,7 @@ const requestOn =
       const reply = yield* Deferred.make<unknown, CodexGone | CodexRefused>();
       session.waiting.set(id, { method, answer: reply });
       yield* transport.send(`${JSON.stringify({ id, method, params })}\n`);
+      sent?.();
       return yield* Schema.decodeUnknownEffect(answer)(yield* Deferred.await(reply));
     });
 

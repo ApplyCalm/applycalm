@@ -25,7 +25,8 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * at work, or once `released` resolves, as a turn that ends when the test says. After its calls it
  * says `says` to the turn, as Codex hands on the agent's answer. A search turn makes no call: it
  * hands on the addresses of `finds`, one list for each web search, then says `says`. A turn that
- * is stopped ends once `halted` resolves, as Codex takes a while to exit.
+ * is stopped ends once `halted` resolves, as Codex takes a while to exit. A turn with `starts`
+ * waits for it before it starts, as a harness still starting.
  */
 export interface FakeEnd {
   readonly textOnly?: boolean;
@@ -37,6 +38,7 @@ export interface FakeEnd {
   readonly waits?: boolean;
   readonly released?: (signal: AbortSignal) => Promise<void>;
   readonly halted?: () => Promise<void>;
+  readonly starts?: (signal: AbortSignal) => Promise<void>;
 }
 
 // An act whose element, or a move whose link, the script names by role and name, since a ref is
@@ -142,7 +144,7 @@ export function fakeHarness(
   heard?: (reply: FakeReply) => Promise<void>,
 ): Harness<Error> {
   const { says, finds = [], ended = "completed", fails, stops, waits = false, released } = end;
-  const { halted } = end;
+  const { halted, starts } = end;
   // A turn of either kind: its `work`, then its words and its end.
   const scripted = (
     turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started">,
@@ -152,6 +154,7 @@ export function fakeHarness(
     if (end.textOnly && turn.pictures?.length) return Effect.fail(new PicturesUnsupported());
     const made = Effect.tryPromise({
       try: async (signal) => {
+        await starts?.(signal);
         turn.started?.();
         await told?.(turn.task);
         await work();

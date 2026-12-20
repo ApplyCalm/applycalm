@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 325 is in review on `held-until-turn-starts`. Merge, then Next 326.
+Next 325 is in review on `held-until-turn-starts`. Rerun the council, merge, then Next 326.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -346,4 +346,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A turn drops held forms only once its harness hands the agent the task.
+- 2026-12-20 Send it gives the person the tab while a turn's harness starts.

@@ -31,7 +31,8 @@ const Calls = Schema.Array(FakeCallSchema);
  * turn is to end. The turn ends with Codex's word `ended`, completed unless it names another.
  * A turn that is stopped makes the file `stopAsked` names, so the test knows the stop began, and
  * ends once the file `stopsWhen` names exists, as Codex takes a while to exit. A turn with
- * `failsWith` fails after its calls, as Codex ends a turn as failed and says those words.
+ * `failsWith` fails after its calls, as Codex ends a turn as failed and says those words. A turn
+ * with `startsWhen` starts once the file it names exists, as a harness still starting.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
@@ -41,6 +42,7 @@ const FakeTurnSchema = Schema.Struct({
   says: Schema.optionalKey(Schema.String),
   waits: Schema.optionalKey(Schema.Boolean),
   endsWhen: Schema.optionalKey(Schema.String),
+  startsWhen: Schema.optionalKey(Schema.String),
   stopsWhen: Schema.optionalKey(Schema.String),
   stopAsked: Schema.optionalKey(Schema.String),
   failsWith: Schema.optionalKey(Schema.String),
@@ -284,6 +286,27 @@ function codexOf(
   });
 }
 
+/** How a scripted turn starts and ends: on the files it names, or failed with the words it gives. */
+function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefined) {
+  const { endsWhen, startsWhen, stopsWhen, stopAsked, failsWith, ...end } = script;
+  const cue =
+    endsWhen === undefined
+      ? {}
+      : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
+  const late =
+    startsWhen === undefined
+      ? {}
+      : { starts: (signal: AbortSignal) => fileAppears(startsWhen, signal) };
+  const halted = async () => {
+    if (stopAsked !== undefined) await writeFile(stopAsked, "");
+    if (stopsWhen !== undefined) await fileOrQuit(stopsWhen, quitting);
+  };
+  const hold = stopsWhen === undefined && stopAsked === undefined ? {} : { halted };
+  const failed =
+    failsWith === undefined ? {} : { stops: new CodexTurnFailed({ message: failsWith }) };
+  return { ...end, ...cue, ...late, ...hold, ...failed };
+}
+
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
  * `told` and each call's reply to `heard`, otherwise the selected OpenCode or Codex installation. A missing
@@ -306,24 +329,8 @@ export function importHarness(
       return fakeHarness([], {
         fails: new ProviderNotConfirmed({ name: null, address: turn.unconfirmedProvider }),
       });
-    const { calls, endsWhen, stopsWhen, stopAsked, failsWith, ...end } = turn;
-    const cue =
-      endsWhen === undefined
-        ? {}
-        : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-    const halted = async () => {
-      if (stopAsked !== undefined) await writeFile(stopAsked, "");
-      if (stopsWhen !== undefined) await fileOrQuit(stopsWhen, callbacks.quitting);
-    };
-    const hold = stopsWhen === undefined && stopAsked === undefined ? {} : { halted };
-    const failed =
-      failsWith === undefined ? {} : { stops: new CodexTurnFailed({ message: failsWith }) };
-    return fakeHarness(
-      calls,
-      { ...end, ...cue, ...hold, ...failed },
-      callbacks.told,
-      callbacks.heard,
-    );
+    const { calls, ...script } = turn;
+    return fakeHarness(calls, fakeEnd(script, callbacks.quitting), callbacks.told, callbacks.heard);
   };
   return (confirmed, ownSetup = false, picked) => {
     if (picked?.piModel) {
