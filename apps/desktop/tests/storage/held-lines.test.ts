@@ -204,7 +204,7 @@ void test("a second Send it, at once or later, neither takes the tab nor notes t
   ]);
 });
 
-void test("a Send it that fails sends nothing, and a press once it can go sends the form", async () => {
+void test("a Send it that fails notes nothing let go, and a press once it can go notes it", async () => {
   const { application, held, refusing, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
