@@ -66,6 +66,13 @@ void test("the made account holding the default folder checks the default Codex"
 void test("a made account checks the default Codex while Settings can't yet say what holds it", () => {
   const view = overview({ defaultAliases: [OWN] });
   assert.equal(followUp(OWN, view, made, undefined).codex, true);
+  // A default folder that changed or can't be read names no account that shares it.
+  assert.equal(followUp(OWN, overview({}), made, undefined).codex, true);
+});
+
+void test("a made account whose folder isn't the default leaves the accounts that share it", () => {
+  const view = overview({ defaultAliases: [WORK, SIDE] });
+  assert.deepEqual(followUp(OWN, view, named, undefined).accounts, []);
 });
 
 void test("the default's answer checks every account unless none can share its folder", () => {
