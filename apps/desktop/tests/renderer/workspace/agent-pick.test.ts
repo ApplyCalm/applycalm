@@ -192,6 +192,8 @@ void test("the models column says why it lists none: checking, a failed check, o
   assert.equal(modelsStatus("failed"), "failed");
   assert.equal(modelsStatus({ ...OVERVIEW, state: "error", models: [] }), "failed");
   assert.equal(modelsStatus(changed), "homeChanged");
+  const own = { ...changed, accountFolderChanged: true as const };
+  assert.equal(modelsStatus(own), "accountFolderChanged");
   assert.equal(modelsStatus(OVERVIEW), undefined);
   assert.equal(listsModels(changed), false);
 });

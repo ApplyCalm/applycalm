@@ -212,7 +212,7 @@ export class AccountFolderChanged extends Error {}
 export const homeOutside = (use: Pick<CodexAccountUse, "home" | "providerFile">) =>
   use.home !== undefined && !within(dirname(use.providerFile), use.home);
 
-/** Whether runs can still keep a named account's provider in the folder ApplyCalm keeps for it. */
+/** Whether runs can still read a named account's provider in the folder ApplyCalm keeps for it. */
 export async function ownFolderHolds(data: string, settings: Settings, id: string | null) {
   const account = accountsOf(settings).find((item) => item.id === id);
   // A made account keeps its home in this folder, so the home's own check reads it.
@@ -220,7 +220,7 @@ export async function ownFolderHolds(data: string, settings: Settings, id: strin
   try {
     const target = await providerLocation(accountProvider(data, account.id));
     await checkProviderFolder(target);
-    await access(dirname(target.path), constants.R_OK | constants.W_OK | constants.X_OK);
+    await access(dirname(target.path), constants.X_OK);
     return true;
   } catch (error) {
     // A run that finds the folder gone keeps no confirmation and asks again.

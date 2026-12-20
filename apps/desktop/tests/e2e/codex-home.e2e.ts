@@ -134,6 +134,11 @@ for (const language of ["en", "ar"] as const) {
           await send(page, say, forms.pageUrl("employer"));
           const ended = named ? "run.ended.accountFolderChanged" : "run.ended.homeChanged";
           await shown(page.getByText(say(ended)), { timeout: STEP_MS });
+          await page.locator("[data-part=agent-picker]").click();
+          const models = page.locator("[data-part=agent-popup] [data-part=agent-models]");
+          const why = named ? "composer.accountFolderChanged" : "composer.homeChanged";
+          await shown(models.getByText(say(why)), { timeout: STEP_MS });
+          await page.keyboard.press("Escape");
           await page.goto("applycalm://app/index.html#cv/import");
           await dropFile(page, "lina.pdf");
           await page.getByRole("button", { name: say("import.find") }).click();

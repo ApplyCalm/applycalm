@@ -176,6 +176,7 @@ function viewStatus(
     codex: account.codex,
     firstRead: account.firstRead,
     homeChanged: account.homeChanged,
+    accountFolderChanged: account.accountFolderChanged,
     codexFailed: !!account.retry,
     retry:
       account.retry || pi === "failed" || openCode === "failed"

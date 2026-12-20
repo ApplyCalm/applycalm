@@ -90,10 +90,13 @@ export const ready = (view: CodexView): CodexOverview | undefined =>
     ? undefined
     : view;
 
+type ModelsStatus = "checking" | "failed" | "homeChanged" | "accountFolderChanged";
+
 /** Why the models column lists none: a check under way, one that failed, or a folder that changed. */
-export function modelsStatus(view: CodexView): "checking" | "failed" | "homeChanged" | undefined {
+export function modelsStatus(view: CodexView): ModelsStatus | undefined {
   if (view === "loading") return "checking";
-  if (typeof view !== "string" && view.state === "homeChanged") return "homeChanged";
+  if (typeof view !== "string" && view.state === "homeChanged")
+    return view.accountFolderChanged === true ? "accountFolderChanged" : "homeChanged";
   return ready(view) === undefined ? "failed" : undefined;
 }
 
