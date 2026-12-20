@@ -39,7 +39,7 @@ for (const [kind, folder] of Object.entries(FOLDERS)) {
         try {
           await page.goto("applycalm://app/index.html#settings/codex");
           await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")));
-          // ApplyCalm started no Codex in the missing folder, so Codex did not fail a check.
+          // ApplyCalm started no Codex in the folder, so Codex did not fail a check.
           assert.equal(
             await status.getByText(say("settings.providers.state.codexError")).count(),
             0,
