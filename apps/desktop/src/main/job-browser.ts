@@ -94,6 +94,21 @@ function sentChecked(reader: PageReader, sent: () => boolean): PageReader {
   };
 }
 
+type ActArgs = Parameters<typeof actTab>;
+
+/** Takes `action` on the tab `reader` reads, refused as the person's once `sent` says Send it. */
+async function actUnlessSent(
+  reader: PageReader,
+  scope: ActArgs[1],
+  action: ActArgs[2],
+  sent: () => boolean,
+) {
+  const acted = await actTab(sentChecked(reader, sent), scope, action).catch(personsTab);
+  // An act on a page its turn never read skips the check in the tab's turn, and Send it can land
+  // as an act ends, so either still ends the turn as the person's.
+  return sent() ? PERSONS_TAB : acted;
+}
+
 /** The tab's tools for the turn `scope`, through `reader`, the application's own. */
 export function browserRun(
   options: JobRunOptions,
@@ -158,7 +173,7 @@ export function browserRun(
         ended,
       };
       atWork();
-      return actTab(sentChecked(reader, turn.sent), scopeOfAct, action).catch(personsTab);
+      return actUnlessSent(reader, scopeOfAct, action, turn.sent);
     },
   };
 }
