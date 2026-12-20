@@ -14,6 +14,11 @@ after(() => {
 /** Makes `folder` append-only. */
 export function appendOnlyFolder(folder: string): void {
   mkdirSync(folder, { mode: 0o700 });
+  closeFolder(folder);
+}
+
+/** Makes `folder`, which is already there, append-only. */
+export function closeFolder(folder: string): void {
   flagged.add(folder);
   execFileSync("chflags", ["uappnd", folder]);
 }

@@ -177,7 +177,8 @@ function viewStatus(
     firstRead: account.firstRead,
     homeChanged: account.homeChanged,
     accountFolderChanged: account.accountFolderChanged,
-    codexFailed: !!account.retry,
+    folderUnusable: account.folderUnusable,
+    codexFailed: account.failed,
     retry:
       account.retry || pi === "failed" || openCode === "failed"
         ? () => {

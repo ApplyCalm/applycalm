@@ -22,22 +22,17 @@ import {
   CodexLoginTargetSchema,
   type CodexSignInLinkResult,
   type CodexSignInPage,
-  type CodexSignOutResult,
   type CodexStatus,
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
-import { folderOf, homePath } from "./codex-sessions.ts";
-import { accountEnv, defaultAliases, ownFolderHolds } from "./codex-accounts.ts";
+import { codexConfig, envOf, overviewOf, signOutOf } from "./codex-overview.ts";
+import { folderOf } from "./codex-sessions.ts";
 import {
-  checkAccount,
   checkedSignIn,
   homeChangedOverview,
   probeCodexOverview,
   runCodexSignIn,
-  runCodexSignOut,
-  noFolderOverview,
-  unavailableOverview,
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import type { PiCatalog } from "./pi-catalog.ts";
@@ -45,7 +40,7 @@ import { openCodeReads } from "./opencode.ts";
 import { handle } from "./ipc.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
-import { findTool, type SearchRoots } from "./provider-find.ts";
+import type { SearchRoots } from "./provider-find.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
 import type { Workspace } from "./workspace.ts";
@@ -68,19 +63,6 @@ export interface SettingsInfoServices {
   readonly settings: () => Settings;
   /** The one Codex sign-in at a time, which Remove ends too. */
   readonly signIns: CodexSignIns;
-}
-
-/** Codex's environment in `account`'s home, the person's own when null, checked just before use. */
-const envOf = (services: SettingsInfoServices, account: CodexAccountRef) =>
-  accountEnv(services.data, services.settings(), account, services.codexEnv);
-
-/** The Codex Settings and the runs use: the path the person set, or the one ApplyCalm finds. */
-function codexConfig(services: SettingsInfoServices) {
-  const current = services.settings();
-  const configuredPath = current.codexPath?.trim() || null;
-  const selectedModel = current.codexModel?.trim() || null;
-  const found = findTool(PROVIDERS.codex, services.searchRoots, configuredPath);
-  return { binaryPath: found?.path ?? null, configuredPath, selectedModel };
 }
 
 // A failure to open or copy says only that, since its words may hold the link.
@@ -183,101 +165,6 @@ function serveCodexSignIn(
   handle(window, CHANNELS.signInCodexKey, CodexKeySignInSchema, ({ apiKey, ...target }) =>
     start(target, apiKey),
   );
-}
-
-async function overviewOf(
-  services: SettingsInfoServices,
-  account: CodexAccountRef,
-  verification?: { signal?: AbortSignal; home?: string | undefined },
-) {
-  const cfg = codexConfig(services);
-  const env = await envOf(services, account);
-  const folder = env && (await folderOf(env));
-  const held = await ownFolderHolds(services.data, services.settings(), account);
-  if (!env || !folder || !held) return noFolderOverview(cfg, account, held);
-  const unavailable = account === null ? unavailableOverview : homeChangedOverview;
-  if (verification?.home && folder.home !== verification.home) return unavailable(cfg);
-  if (account !== null && env["CODEX_HOME"] !== folder.home) return homeChangedOverview(cfg);
-  const homeStillMatches = async () => {
-    if (account !== null) return (await envOf(services, account))?.["CODEX_HOME"] === folder.home;
-    const current = await folderOf(env);
-    return current?.home === folder.home && current.missing === folder.missing;
-  };
-  const { CODEX_HOME: _home, ...profile } = env;
-  const checked = await checkAccount(services.signIns.sessions, folder.home, account, {
-    // Codex reports the profile path without resolving links when it chooses the default itself.
-    expectedHome: folder.missing ? homePath(env) : folder.home,
-    homeStillMatches,
-    ...cfg,
-    env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
-    runsDir: services.runsDir,
-    signal: verification?.signal ?? services.quitting,
-  });
-  if (!checked || checked.state === "homeChanged" || !(await homeStillMatches()))
-    return verification?.home ? unavailable(cfg) : homeChangedOverview(cfg);
-  const id = account === null ? services.signIns.sessions.defaultId(folder.home) : undefined;
-  const overview = id === undefined ? checked : { ...checked, defaultId: id };
-  if (!services.settings().codexAccounts?.length) return overview;
-  // A broken default folder has no usable login to share with an account.
-  const own = account === null ? folder.home : (await folderOf(services.codexEnv))?.home;
-  if (own === undefined) return overview;
-  const aliases = await defaultAliases(services.data, services.settings(), own);
-  return { ...overview, defaultAliases: aliases };
-}
-
-async function signOutOf(
-  services: SettingsInfoServices,
-  { account, defaultId }: typeof CodexLoginTargetSchema.Type,
-): Promise<CodexSignOutResult> {
-  try {
-    return await services.signIns.signOut(async (signal): Promise<CodexSignOutResult> => {
-      const cfg = codexConfig(services);
-      const env = await envOf(services, account);
-      if (env === undefined) return { kind: "homeChanged", overview: homeChangedOverview(cfg) };
-      const folder = await folderOf(env);
-      if (!folder || folder.missing)
-        return account === null
-          ? { kind: "failed", overview: folder ? unavailableOverview(cfg) : noFolderOverview(cfg) }
-          : { kind: "homeChanged", overview: homeChangedOverview(cfg) };
-      const home = folder.home;
-      if (account === null && services.signIns.sessions.defaultId(home) !== defaultId)
-        return { kind: "failed", overview: await overviewOf(services, account, { signal, home }) };
-      if (account !== null && env["CODEX_HOME"] !== home)
-        return { kind: "homeChanged", overview: homeChangedOverview(cfg) };
-      const result = await services.signIns.sessions.signOut(
-        home,
-        async (): Promise<CodexSignOutResult> => {
-          const confirmed = await runCodexSignOut(
-            {
-              binaryPath: cfg.binaryPath,
-              env: { ...env, CODEX_HOME: home },
-              runsDir: services.runsDir,
-              signal,
-            },
-            home,
-          );
-          if (signal.aborted) return { kind: "failed" };
-          // A fresh process checks the saved login without waiting for unrelated model catalogs.
-          const checked = await overviewOf(services, account, { signal, home });
-          if (account === null && checked.state === "error" && !checked.defaultId) {
-            const current = await overviewOf(services, account);
-            return { kind: "failed", overview: current.signedIn ? current : checked };
-          }
-          if (checked.state === "homeChanged") return { kind: "homeChanged", overview: checked };
-          if (checked.binaryPath !== cfg.binaryPath) return { kind: "failed" };
-          const cleared =
-            checked.state === "signedOut" ||
-            (checked.state === "ready" && checked.accountKind === null);
-          if (!confirmed || !cleared) return { kind: "failed", overview: checked };
-          return { kind: "signedOut", overview: checked };
-        },
-      );
-      return result === "busy" ? { kind: "busy" } : result;
-    });
-  } catch {
-    // A Codex error can quote account details.
-    return { kind: "failed" };
-  }
 }
 
 function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices): void {

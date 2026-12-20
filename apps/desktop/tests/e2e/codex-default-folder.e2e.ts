@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
-import { appendOnlyFolder, openFolder } from "./append-only.ts";
+import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import { appendOnlyFolder, closeFolder, openFolder } from "./append-only.ts";
+import { send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -83,5 +84,74 @@ void test("Sign out names a default Codex folder removed after the check", LIMIT
     await app.close();
   }
 });
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `the Agent menu names a default Codex folder it can't use, in ${language}`,
+    LIMIT,
+    async () => {
+      const home = join(freshFolder(`default-menu-${language}`), "codex");
+      mkdirSync(home, { mode: 0o500 });
+      const app = await startApp(
+        freshFolder(`default-menu-app-${language}`),
+        { language, appearance: "light", codexPath },
+        { CODEX_HOME: home },
+      );
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await send(page, say, "https://sample.example/jobs/7");
+        await shown(page.getByText(say("run.ended.folderUnusable")), { timeout: STEP_MS });
+        await page.locator("[data-part=agent-picker]").click();
+        const menu = page.locator("[data-part=agent-popup]");
+        const folder = menu.getByText(say("composer.folderUnusable"));
+        await shown(folder);
+        assert.equal(await menu.getByText(say("composer.modelsFailed")).count(), 0);
+        chmodSync(home, 0o700);
+        await menu.getByRole("button", { name: say("settings.providers.openCode.retry") }).click();
+        await shown(folder, { state: "detached", timeout: STEP_MS });
+      } finally {
+        chmodSync(home, 0o700);
+        await app.close();
+      }
+    },
+  );
+
+  // Windows can refuse new files yet let one go. The test Codex keeps its sign-in beside the folder.
+  void test(
+    `Sign out clears a sign-in from a default folder that takes no new file, in ${language}`,
+    LIMIT,
+    async () => {
+      const home = realpathSync(freshFolder(`default-closed-${language}`));
+      chmodSync(home, 0o700);
+      writeFileSync(join(home, "login-outside"), "");
+      const login = `${home}.test-login`;
+      writeFileSync(login, "chatgpt");
+      const app = await startApp(
+        freshFolder(`default-closed-app-${language}`),
+        { language, appearance: "light", codexPath },
+        { CODEX_HOME: home },
+      );
+      const { page } = app;
+      const say = messagesOf(language);
+      const status = page.locator("[data-part=provider-detail] [data-part=status]");
+      try {
+        await page.goto("applycalm://app/index.html#settings/codex");
+        await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+        await page.getByRole("button", { name: say(SIGN_OUT), exact: true }).click();
+        const dialog = page.getByRole("alertdialog");
+        await shown(dialog);
+        closeFolder(home);
+        await dialog.getByRole("button", { name: say(SIGN_OUT), exact: true }).click();
+        await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")));
+        assert.equal(existsSync(login), false);
+        assert.equal(await page.getByText(say("settings.providers.signOutFailed")).count(), 0);
+      } finally {
+        openFolder(home);
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

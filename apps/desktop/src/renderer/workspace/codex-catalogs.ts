@@ -12,6 +12,9 @@ export interface AccountStatus {
   readonly firstRead: boolean;
   readonly homeChanged: boolean;
   readonly accountFolderChanged: boolean;
+  readonly folderUnusable: boolean;
+  /** Whether a check failed for a reason Codex's own folder doesn't explain. */
+  readonly failed: boolean;
   readonly retry: (() => void) | undefined;
 }
 
@@ -50,8 +53,9 @@ export function useCatalogs(
   const statusOf = (visible: readonly Source[]): AccountStatus => {
     const accounts = visible.filter(({ kind }) => kind === "model");
     const readings = accounts.map(({ id }) => catalogs[id] ?? "loading");
-    const failed = accounts.filter(
-      ({ id }) => modelsStatus(catalogs[id] ?? "loading") === "failed",
+    // Try again reads a folder the person may since have mended, as well as a failed check.
+    const failed = accounts.filter(({ id }) =>
+      ["failed", "folderUnusable"].includes(modelsStatus(catalogs[id] ?? "loading") ?? ""),
     );
     const codex = readings.includes("loading")
       ? ("loading" as const)
@@ -68,6 +72,8 @@ export function useCatalogs(
       firstRead: accounts.some(({ id }) => catalogs[id] === undefined),
       homeChanged: readings.some((view) => modelsStatus(view) === "homeChanged"),
       accountFolderChanged: readings.some((view) => modelsStatus(view) === "accountFolderChanged"),
+      folderUnusable: readings.some((view) => modelsStatus(view) === "folderUnusable"),
+      failed: readings.some((view) => modelsStatus(view) === "failed"),
       retry: failed.length ? retry : undefined,
     };
   };
