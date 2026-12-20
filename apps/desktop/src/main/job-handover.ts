@@ -1,0 +1,74 @@
+// How a turn takes over from the one at work: one application is worked on at a time (PRD §2), so
+// the turn at work gives way first. A turn its provider check stops takes nothing over, so the turn
+// at work goes on and the forms the tab holds stay held.
+import { agentChoiceOf } from "@applycalm/core/agent-choices";
+import type { AnyScope } from "./job-run.ts";
+import { type Driven, type Runs, refresh, stopDriving, watchFill } from "./job-tools.ts";
+import { stoppedFor } from "./job-turn-end.ts";
+import { agentAfterHandover, providerStop, type RunAgent } from "./run-agent.ts";
+
+export async function startAfterHandover<T>(
+  runs: Runs,
+  scope: AnyScope,
+  when: () => boolean,
+  begin: (runs: Runs, scope: AnyScope, agent: RunAgent) => Promise<T>,
+) {
+  const { application, recipient } = scope;
+  const { workspace, agentOf, changed } = runs.options;
+  let watching = "handBack" in scope ? scope.handBack : undefined;
+  const handover = async () => {
+    // One uninterrupted fill keeps the same buttons, including clicks already on their way.
+    if ("sequence" in scope && scope.sequence?.waiting) watching = scope.sequence.waiting.driven;
+    const stopping = stopPrevious(runs, application, watching);
+    if ("sequence" in scope && scope.sequence) delete scope.sequence.waiting;
+    // An answer or retry can start a fill while another application is still stopping.
+    if ("fillSite" in scope && !runs.working.has(application)) {
+      try {
+        watching ??= watchFill(runs, application);
+      } catch (error) {
+        await stopping.catch(runs.options.cleanupFailed);
+        throw error;
+      }
+      watching.run = "starting";
+    }
+    return stopping;
+  };
+  try {
+    const read = async () => agentOf(await workspace(agentChoiceOf(application)));
+    // A turn of this application still at work gives way first, as the new run replaces it, and
+    // launchTurn checks the provider then.
+    const stops = async (agent: RunAgent) =>
+      runs.working.has(application) ? undefined : providerStop(agent, scope.unsaved);
+    const chosen = await agentAfterHandover(recipient, read, handover, { when, stops });
+    if (!chosen || runs.quitting.now) return undefined;
+    const handBack = watching ? { handBack: watching } : {};
+    const unsaved = chosen.stop ? { unsaved: chosen.stop } : {};
+    const begun = await begin(runs, { ...scope, ...handBack, ...unsaved }, chosen.agent);
+    // Once a run exists, finish owns its cleanup.
+    watching = undefined;
+    return begun;
+  } finally {
+    if (watching && typeof watching.run !== "number" && runs.driven.get(application) === watching) {
+      stopDriving(runs, application, watching);
+      changed(application);
+    }
+  }
+}
+
+async function stopPrevious(runs: Runs, next: number, handBack?: Driven): Promise<void> {
+  const { working } = runs;
+  // A queued Hand back may still be waiting for a document. It has no fiber to interrupt.
+  for (const [application, driven] of runs.driven) {
+    if (driven === handBack || working.has(application)) continue;
+    stopDriving(runs, application, driven);
+    refresh(runs.options, application);
+  }
+  // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
+  const others = [...working].filter(([application]) => application !== next);
+  for (const [id, fiber] of others) {
+    runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
+    runs.driven.get(id)?.owner.toPerson();
+    refresh(runs.options, id);
+  }
+  await Promise.all([...working.values()].map((fiber) => runs.ends.stopForHandover(fiber)));
+}

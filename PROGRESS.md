@@ -2,7 +2,7 @@
 
 ## Now
 
-The council rule change is in review on `council-sol-neon`. Merge it, then Next 321.
+Next 321 is in review on `provider-first`. Run its council, merge, then Next 322.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -319,7 +319,7 @@ The stack holds 235 to 246.
 318. Done.
 319. Done.
 320. Done.
-321. Check the provider before a turn takes over (PR 338).
+321. Done.
 322. Say when a Codex folder opens but can't be changed (PR 339).
 323. Read a run whose end reason this build doesn't know (PR 339).
 324. Recheck accounts sharing a Codex folder after a sign-in or sign-out (PR 340).
@@ -338,4 +338,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 The council runs GPT 6.2 Sol and Gemini Neon at high, with OpenCode in place of one that fails.
+- 2026-12-20 A turn its provider check stops takes nothing over. The turn at work goes on, and held forms stay held.

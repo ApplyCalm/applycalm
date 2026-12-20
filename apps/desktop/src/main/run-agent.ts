@@ -7,7 +7,7 @@ import {
   CodexHomeChanged,
   homeOutside,
 } from "./codex-accounts.ts";
-import { saveForTurn, type TurnStop } from "./codex-provider.ts";
+import { providerForTurn, saveForTurn, type TurnStop } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
 
@@ -157,17 +157,33 @@ export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | unde
   return (agent.openCode?.model ?? null) === recipient.searchModel;
 }
 
-// A stale confirmation must leave other applications alone. The account can also change
-// while the previous turn releases its tab and tools.
+/** What stops a Codex turn before it starts: its provider's failed save, or a read that fails now. */
+export async function providerStop(agent: RunAgent, unsaved: TurnStop | undefined) {
+  if (harnessOf(agent) !== "codex") return undefined;
+  const read = stopFor(agent, unsaved ?? (await providerForTurn(agent.providerFile)));
+  return read instanceof Error ? read : undefined;
+}
+
+/** What a turn asks before it takes over: whether to start at all, and what stops it first. */
+export interface HandoverChecks {
+  readonly when?: () => boolean;
+  readonly stops?: (agent: RunAgent) => Promise<TurnStop | undefined>;
+}
+
+// A stale confirmation must leave other applications alone, and so must a turn that stops before
+// it starts. The account can also change while the previous turn releases its tab and tools.
 export async function agentAfterHandover(
   recipient: Recipient | undefined,
   read: () => Promise<RunAgent>,
   handover: () => Promise<void>,
-  when: () => boolean = () => true,
-): Promise<RunAgent | undefined> {
-  if (recipient !== undefined && !acceptsConfirmation(await read(), recipient)) return undefined;
+  { when = () => true, stops }: HandoverChecks = {},
+): Promise<{ readonly agent: RunAgent; readonly stop?: TurnStop } | undefined> {
+  const before = await read();
+  if (!acceptsConfirmation(before, recipient)) return undefined;
+  const stop = await stops?.(before);
   if (!when()) return undefined;
+  if (stop) return { agent: before, stop };
   await handover();
   const agent = await read();
-  return acceptsConfirmation(agent, recipient) ? agent : undefined;
+  return acceptsConfirmation(agent, recipient) ? { agent } : undefined;
 }

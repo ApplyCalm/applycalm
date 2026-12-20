@@ -2,17 +2,16 @@
 // held, and Send it still sends it once (ARCHITECTURE §4.4). So does a turn with no tool on the tab,
 // such as another application's tailoring. A turn whose Codex starts with the tab's tools drops the
 // form, even before it reads the page, and so does another application's turn that takes the tab.
+// Another application's turn its provider check stops takes nothing over, so the form stays held.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-turn-stop
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, renameSync, rmdirSync } from "node:fs";
-import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
 import { choose, handoff, read, SUMMARY, TAILOR_TURN, toFill, turnsIn } from "./fill-steps.ts";
-import { firstTurnCalls, send, shownId, untilKind } from "./job-steps.ts";
+import { breakProvider, firstTurnCalls, send, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -51,21 +50,6 @@ const NEXT_TURN = {
 };
 
 const sent = () => forms.requests.filter((request) => request.submit).length;
-
-/**
- * Puts a folder where the provider's confirmation goes, which stops the next turn before Codex
- * starts, and gives back how to undo it. The confirmed provider waits aside meanwhile.
- */
-function breakProvider(data: string): () => void {
-  const provider = join(data, "codex-provider.json");
-  const kept = existsSync(provider);
-  if (kept) renameSync(provider, `${provider}.aside`);
-  mkdirSync(provider);
-  return () => {
-    rmdirSync(provider);
-    if (kept) renameSync(`${provider}.aside`, provider);
-  };
-}
 
 /** Whether each form application `id` held, and that has ended, was sent. */
 async function endsOf(page: Page, id: string): Promise<boolean[]> {
@@ -133,7 +117,7 @@ for (const language of ["en", "ar"] as const) {
 
 for (const language of ["en", "ar"] as const) {
   void test(
-    `in ${language}, another application's turn drops the held form unsent, though it stops before Codex starts`,
+    `in ${language}, another application's turn its provider check stops keeps the held form, and Send it sends it once`,
     LIMIT,
     async () => {
       const turns = turnsIn(language, FORM, [CHOICE_TURN]);
@@ -153,10 +137,13 @@ for (const language of ["en", "ar"] as const) {
         });
         await send(app.page, say, forms.pageUrl("employer"));
         await shown(app.page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
-        // The tab is the new application's now, so the first one's feed can no longer send its form.
-        assert.deepEqual(await heldEnds(app.page, id), [false]);
-        assert.equal(sent(), before);
+        // The turn that stopped took nothing over, so the first application still holds its form.
+        assert.deepEqual(await endsOf(app.page, id), []);
         mend();
+        await openAgain(app.page, id);
+        await card.getByRole("button", { name: say("feed.sendIt") }).click();
+        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        assert.equal(sent(), before + 1);
       } finally {
         await app.close();
       }
