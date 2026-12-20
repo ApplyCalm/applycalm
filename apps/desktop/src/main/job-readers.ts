@@ -11,6 +11,8 @@ export interface ReaderManager {
   readonly giveBack: (application: number) => void;
   /** Gives the tab back to `application` no more, as it left work. */
   readonly forget: (application: number) => void;
+  /** Keeps the tab with `application` after its turn, as a form on its line holds the tab. */
+  readonly keep: (application: number) => void;
 }
 
 /** Keeps one reader at a time while preserving named hosts per application across switches. */
@@ -56,6 +58,9 @@ export function readerManager(tab: () => WebContents): ReaderManager {
     },
     forget: (application) => {
       if (lent?.from === application) lent = undefined;
+    },
+    keep: (application) => {
+      if (lent?.to === application) lent = undefined;
     },
   };
 }

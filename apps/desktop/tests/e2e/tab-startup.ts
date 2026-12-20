@@ -218,7 +218,7 @@ function startupFill(application: number): TurnScope {
   };
 }
 
-function startupOptions(
+export function startupOptions(
   page: WebContents,
   folder: string,
   workspace: Workspace,
