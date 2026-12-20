@@ -1,6 +1,13 @@
 #!/usr/bin/env bun
 // The test Codex marks a successful login in the selected home so a fresh process can read it.
-import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -94,6 +101,8 @@ async function hold(folder: string, cue: string, signal: string): Promise<void> 
 }
 
 async function beforeRead(folder: string): Promise<void> {
+  // Each read leaves a mark, so a test can count how often the app asked.
+  if (existsSync(join(folder, "count-reads"))) appendFileSync(join(folder, "reads"), ".");
   if (existsSync(join(folder, "slow-stop")))
     process.once("SIGTERM", () => writeFileSync(join(folder, "stopping"), ""));
   const first = join(folder, "allow-first");
