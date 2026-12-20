@@ -3,7 +3,14 @@
 // at work goes on and the forms the tab holds stay held.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import type { AnyScope } from "./job-run.ts";
-import { type Driven, type Runs, refresh, stopDriving, watchFill } from "./job-tools.ts";
+import {
+  type Driven,
+  type Runs,
+  refresh,
+  stopDriving,
+  tookControl,
+  watchFill,
+} from "./job-tools.ts";
 import { stoppedFor } from "./job-turn-end.ts";
 import {
   agentAfterHandover,
@@ -35,6 +42,10 @@ export async function startAfterHandover<T>(
         throw error;
       }
       watching.run = "starting";
+      // A Send it since the fill was asked gave the person the tab, so it ends as Take control ends
+      // a fill still starting, before its harness has the task (Next 335).
+      if (scope.unsent?.() === false)
+        void tookControl(runs, application, watching).catch(runs.options.takeFailed);
     }
     return stopping;
   };

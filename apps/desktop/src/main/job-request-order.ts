@@ -4,7 +4,8 @@ import type { Move } from "../shared/record.ts";
 import { storedStatus } from "./applications-view.ts";
 import type { JobServices } from "./job-ipc.ts";
 import type { StopJobSchema } from "../shared/job.ts";
-import type { JobRuns } from "./job-run.ts";
+import type { Current, JobRuns } from "./job-run.ts";
+import { currentWhile } from "./fill-control.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 
 // A slow read must precede the next turn. Stop takes effect immediately, even for
@@ -19,7 +20,7 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
     stops.set(id, (stops.get(id) ?? 0) + 1);
     await runs.stop(id);
   }
-  async function ordered<T>(application: string, step: (current: () => boolean) => Promise<T>) {
+  async function ordered<T>(application: string, step: (current: Current) => Promise<T>) {
     const id = Number(application);
     const move = moves.get(id);
     const stopped = stops.get(id);
@@ -27,7 +28,7 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
     const queue = pending.get(id) ?? oneAtATime();
     pending.set(id, queue);
     const result = queue.inTurn(() =>
-      step(() => stops.get(id) === stopped && moves.get(id) === move && current()),
+      step(currentWhile(current, () => stops.get(id) === stopped && moves.get(id) === move)),
     );
     const last = queue.idle();
     try {

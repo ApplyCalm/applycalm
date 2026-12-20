@@ -116,8 +116,10 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwn
       steps.inTurn(async () => {
         const refused = personsNow(owner);
         if (refused !== undefined) return refused;
-        // The move asks again as it loads, and the tab may be the person's by then.
-        return base.navigate(target).catch(personsTab);
+        // The move asks again as it loads, and the tab may be the person's by then. Send it can
+        // give them the tab during the load, so the agent hears nothing of the page (Next 335).
+        const moved = await base.navigate(target).catch(personsTab);
+        return personsNow(owner) ?? moved;
       }),
     act: (action) => steps.inTurn(() => actFor(action)),
   };

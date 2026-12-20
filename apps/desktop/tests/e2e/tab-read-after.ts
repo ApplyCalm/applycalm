@@ -9,9 +9,10 @@ import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { runsOf } from "@applycalm/core/runs";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { fakeHarness, type FakeReply } from "@applycalm/harness-bridge/fake-harness";
-import { type BrowserRun, readRefusal } from "@applycalm/harness-bridge/tools/browser";
+import { type BrowserRun, moveRefusal, readRefusal } from "@applycalm/harness-bridge/tools/browser";
 import { Schema } from "effect";
 import type { WebContents } from "electron";
+import type { Current } from "../../src/main/job-run.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { nextTurnsOf, type TurnScope } from "../../src/main/job-run.ts";
@@ -24,20 +25,23 @@ import { startupOptions } from "./tab-startup.ts";
 type Tools = NonNullable<TurnScope["tools"]>;
 type Harness = ReturnType<typeof fakeHarness>;
 
-const READ = { name: "ac_browser_snapshot", arguments: {} };
-const REPLY = "Thank you for applying";
+export const READ = { name: "ac_browser_snapshot", arguments: {} };
+const MOVE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
+export const REPLY = "Thank you for applying";
 const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
+const Moved = Schema.Struct({ structuredContent: Schema.Struct({ title: Schema.String }) });
 const Refused = Schema.Struct({
   isError: Schema.Literal(true),
   content: Schema.Tuple([
     Schema.Struct({ text: Schema.fromJsonString(Schema.Struct({ message: Schema.String })) }),
   ]),
 });
-/** The tree a read gave, or the words it was refused with. */
-const outcomeOf = ({ reply }: FakeReply): string =>
-  Schema.is(Read)(reply.result)
-    ? reply.result.structuredContent.tree
-    : Schema.decodeUnknownSync(Refused)(reply.result).content[0].text.message;
+/** The tree a read gave, the title of the page a move opened, or the words either was refused with. */
+export function outcomeOf({ reply }: FakeReply): string {
+  if (Schema.is(Read)(reply.result)) return reply.result.structuredContent.tree;
+  if (Schema.is(Moved)(reply.result)) return reply.result.structuredContent.title;
+  return Schema.decodeUnknownSync(Refused)(reply.result).content[0].text.message;
+}
 
 /**
  * The cases of Send it during a fill turn's start or read, each in its own folder. `local` holds
@@ -45,49 +49,51 @@ const outcomeOf = ({ reply }: FakeReply): string =>
  */
 export async function sentDuringFill(page: WebContents, folder: string, local: readonly string[]) {
   await readTakenMidway(page, join(folder, "read"), local);
+  await movedAfterSend(page, join(folder, "move"), local);
   await page.loadURL("about:blank");
   await sentBeforeHarness(page, join(folder, "start"));
   await sentWhileHandBackWaits(page, join(folder, "waiting"));
 }
 
 /** The runs of the host's tab, each turn of them on the harness `harness` gives. */
-function runsOnTab(page: WebContents, folder: string, harness: () => Harness) {
+export function runsOnTab(page: WebContents, folder: string, harness: () => Harness) {
   const options = startupOptions(page, folder, openWorkspace(folder));
   const readers = readerManager(() => page);
   const runs: Runs = sharedRuns({ ...options, harness, changed: () => undefined }, readers);
   return { runs, readers };
 }
 
+/** What a fill turn's harness calls, in order, and the job link the turn opens. */
+interface FillCalls {
+  readonly calls: readonly { readonly name: string; readonly arguments: object }[];
+  readonly link: string;
+}
+
 /**
- * Runs a fill turn of a new application on the host's tab, whose harness reads the page `reads`
- * times, with the tools `toolsOf` makes from the turn's own. Gives what each read gave, how many
+ * Runs a fill turn of a new application on the host's tab, whose harness makes the calls `turn`
+ * gives, with the tools `toolsOf` makes from the turn's own. Gives what each read gave, how many
  * times the harness started, who has the application's tab by its control once the turn is over,
  * and how the turn's run ended.
  */
 async function fillOnTab(
   page: WebContents,
   folder: string,
-  reads: number,
+  turn: FillCalls,
   toolsOf: (runs: Runs, application: number, tools: Tools) => Tools,
 ) {
   const workspace = openWorkspace(folder);
   const application = await approvedFill(workspace, folder, [ORCHARD]);
   const heard: FakeReply[] = [];
   let started = 0;
-  const harness = fakeHarness(
-    Array.from({ length: reads }, () => READ),
-    {},
-    undefined,
-    async (reply) => {
-      heard.push(reply);
-    },
-  );
+  const harness = fakeHarness([...turn.calls], {}, undefined, async (reply) => {
+    heard.push(reply);
+  });
   const { runs, readers } = runsOnTab(page, folder, () => {
     started += 1;
     return harness;
   });
   const { next } = nextTurnsOf(runs, oneAtATime());
-  const fill = await fillingTurn(next, application, LINK);
+  const fill = await fillingTurn(next, application, turn.link);
   assert.ok(fill.tools);
   await next.runTurn({ ...fill, tools: toolsOf(runs, application, fill.tools) });
   await (await readers.readerFor(application)).close();
@@ -99,7 +105,7 @@ async function fillOnTab(
 }
 
 /** Serves the employer's reply to the form on this computer, as the host's agent may read it. */
-async function replyPage(local: readonly string[]) {
+export async function replyPage(local: readonly string[]) {
   const server = createServer((_request, answer) => {
     answer.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     answer.end(`<!doctype html><title>Applied</title><main><h1>${REPLY}</h1></main>`);
@@ -133,16 +139,9 @@ async function readTakenMidway(page: WebContents, folder: string, local: readonl
         return base.snapshot();
       },
     });
-    const { outcomes, started, end } = await fillOnTab(
-      page,
-      folder,
-      2,
-      (runs, application, tools) => (reach) =>
-        tools({
-          ...reach,
-          browser: async () => sentDuringRead(runs, application, await reach.browser()),
-        }),
-    );
+    const twice = { calls: [READ, READ], link: LINK };
+    const ran = await fillOnTab(page, folder, twice, wrapped(sentDuringRead));
+    const { outcomes, started, end } = ran;
     const [first, second] = outcomes;
     assert.equal(outcomes.length, 2);
     // The turn goes on to its end with the tab the person's, as Send it stops no harness at work.
@@ -156,13 +155,49 @@ async function readTakenMidway(page: WebContents, folder: string, local: readonl
 }
 
 /**
+ * A move whose page loads as Send it gives the person the tab is refused as the person's, so the
+ * agent hears nothing of the page it opened, such as the employer's reply as its title.
+ */
+async function movedAfterSend(page: WebContents, folder: string, local: readonly string[]) {
+  const reply = await replyPage(local);
+  try {
+    await page.loadURL("about:blank");
+    const opening = { calls: [MOVE], link: reply.address };
+    const ran = await fillOnTab(page, folder, opening, wrapped(sentDuringMove));
+    assert.deepEqual(ran.outcomes, [moveRefusal("persons_tab")]);
+    assert.equal(ran.started, 1);
+    assert.equal(ran.end, undefined);
+  } finally {
+    await reply.close();
+  }
+}
+
+/** The tab of a fill turn, on which Send it lands once a move's page loaded. */
+const sentDuringMove = (runs: Runs, application: number, base: BrowserRun): BrowserRun => ({
+  ...base,
+  navigate: async (target) => {
+    const moved = await base.navigate(target);
+    sentByPerson(runs, application);
+    return moved;
+  },
+});
+
+/** The tools of a fill turn, whose tab `wrap` makes from the turn's own. */
+function wrapped(wrap: (runs: Runs, application: number, base: BrowserRun) => BrowserRun) {
+  return (runs: Runs, application: number, tools: Tools): Tools =>
+    (reach) =>
+      tools({ ...reach, browser: async () => wrap(runs, application, await reach.browser()) });
+}
+
+/**
  * Send it as the fill starts, before its tools are up or once they are but before its harness,
  * ends the fill as Take control does, before the harness has the task, so the person hands back.
  */
 async function sentBeforeHarness(page: WebContents, folder: string) {
   for (const toolsUp of [false, true]) {
     const at = join(folder, toolsUp ? "tools" : "starting");
-    const ran = await fillOnTab(page, at, 1, (runs, application, tools) => async (reach) => {
+    const once = { calls: [READ], link: LINK };
+    const ran = await fillOnTab(page, at, once, (runs, application, tools) => async (reach) => {
       if (!toolsUp) sentByPerson(runs, application);
       const served = await tools(reach);
       assert.equal(typeof runs.driven.get(application)?.run, "number");
@@ -190,7 +225,7 @@ async function sentWhileHandBackWaits(page: WebContents, folder: string) {
     // Take control leaves this control behind until a fill starts.
     if (took) runs.control.set(application, { owner: "person" });
     const { unlessAtWork, stillCurrent } = nextTurnsOf(runs, oneAtATime());
-    const ready = Promise.withResolvers<{ link: string; current: () => boolean }>();
+    const ready = Promise.withResolvers<{ link: string; current: Current }>();
     const current = stillCurrent(application);
     const waiting = watchHandBack(runs, application, () => ready.promise, unlessAtWork);
     const driven = runs.driven.get(application);

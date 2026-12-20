@@ -1,11 +1,21 @@
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { pauseQuestions } from "@applycalm/core/questions";
 import type { Driven, Runs } from "./job-tools.ts";
-import type { AnyScope } from "./job-run.ts";
+import type { AnyScope, Current } from "./job-run.ts";
 
 export interface FillControl {
   readonly owner: "person" | "agent" | "held" | "posted";
   answer?: () => boolean;
+}
+
+/** `current`, standing only while `still` holds too. */
+export const currentWhile = (current: Current, still: () => boolean): Current =>
+  Object.assign(() => still() && current(), { unsent: current.unsent });
+
+/** Whether the person pressed no Send it on the forms of `application` since this was asked. */
+export function unsentSince(runs: Pick<Runs, "sent">, application: number): () => boolean {
+  const sends = runs.sent.get(application);
+  return () => runs.sent.get(application) === sends;
 }
 
 export interface FillOwner extends TabOwner {
@@ -52,10 +62,11 @@ export function formHeld(runs: Runs, application: number) {
     runs.control.set(application, { owner: "held" });
 }
 
-// A fresh answer can release a held form. An answer already queued when the form arrived cannot.
-export function answeredAtWork(runs: Runs, application: number, current: () => boolean) {
+// A fresh answer can release a held form. An answer already queued when the form arrived cannot,
+// nor one given before the person sent it (Next 335).
+export function answeredAtWork(runs: Runs, application: number, current: Current) {
   const control = runs.control.get(application);
-  if (control?.owner === "held") control.answer = current;
+  if (control?.owner === "held") control.answer = () => current() && current.unsent();
 }
 
 export function freeFor(runs: Runs, scope: AnyScope, handBack?: Driven) {

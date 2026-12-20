@@ -57,7 +57,7 @@ import { jobDocument } from "./job-document.ts";
 import { messagesTo } from "./job-told.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
-import type { JobRuns } from "./job-run.ts";
+import type { Current, JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { notePausedApproval } from "./job-next.ts";
 import type { PostingWatch } from "./posting-watch.ts";
@@ -161,13 +161,13 @@ async function linkOf({ workspace }: JobServices, id: number) {
 async function again(
   services: JobServices,
   retry: typeof RetrySchema.Type,
-  current: () => boolean,
+  current: Current,
 ): Promise<void> {
   const id = Number(retry.application);
   const { application } = await services.workspace(storedJob(id));
   const recipient = { searchModel: retry.searchModel };
   const confirmed = application.sourceUrl === null ? { recipient } : undefined;
-  if (current()) void services.runs.goOn(id, application.sourceUrl, confirmed);
+  if (current()) void services.runs.goOn(id, application.sourceUrl, confirmed, current);
 }
 
 /**
@@ -177,7 +177,7 @@ async function again(
 async function againUnlessAtWork(
   services: JobServices,
   id: number,
-  current?: () => boolean,
+  current?: Current,
 ): Promise<void> {
   const { application } = await services.workspace(storedJob(id));
   void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
@@ -212,11 +212,7 @@ function handedBack(services: JobServices, application: string, ordered: Ordered
  * the starting words alone, and the person's Try again repeats it (owner, 2026-12-08). Only a
  * search that never began starts, as after a quit before it, since no Try again shows then.
  */
-async function afterMessage(
-  services: JobServices,
-  id: number,
-  current: () => boolean,
-): Promise<void> {
+async function afterMessage(services: JobServices, id: number, current: Current): Promise<void> {
   services.changed(id);
   if (!current() || services.runs.working(id)) return;
   if (await services.workspace(startsOnMessage(id))) await againUnlessAtWork(services, id, current);
@@ -229,7 +225,7 @@ async function afterMessage(
 async function messaged(
   services: JobServices,
   { application, text }: AgentMessage,
-  current: () => boolean,
+  current: Current,
 ) {
   const id = Number(application);
   const starts = await services.workspace(keepMessageStarts(id, text));
@@ -272,7 +268,7 @@ async function answeredQuestion(
   services: JobServices,
   answering: OneAtATime,
   reply: QuestionAnswer,
-  current: () => boolean,
+  current: Current,
 ) {
   const id = Number(reply.application);
   // Answers are kept one at a time, so answers.json is written from the latest of them. An answer
@@ -319,7 +315,7 @@ async function answer(services: JobServices, { application, ...given }: SiteAnsw
 async function tailorAndFill(
   services: JobServices,
   { application, cv }: CvChoice,
-  current: () => boolean,
+  current: Current,
 ) {
   const id = Number(application);
   const { link } = await linkOf(services, id);
@@ -412,7 +408,7 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
       if (agent.piModel || agent.openCode || (ask && agent.providerFile !== ask.file)) return;
       const unsaved = await confirmAsk(ask, services.settings());
       const confirmed = { recipient: agent.providerFile, unsaved };
-      if (current()) void runs.goOn(Number(id), job.application.sourceUrl, confirmed);
+      if (current()) void runs.goOn(Number(id), job.application.sourceUrl, confirmed, current);
     }).catch(services.actionFailed);
   });
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) =>
