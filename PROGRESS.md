@@ -336,4 +336,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A turn that stops before Codex starts keeps the form ApplyCalm held, so Send it still sends it.
+- 2026-12-20 A turn that stops before Codex starts keeps the form ApplyCalm held, unless it is another application's turn.
