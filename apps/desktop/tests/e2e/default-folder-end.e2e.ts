@@ -1,8 +1,9 @@
-// The default Codex folder, gone where CODEX_HOME names it: a job and a CV import end with words
-// that name the folder, as Settings does, and pressing again once it exists runs the turn.
+// The default Codex folder, gone where CODEX_HOME names it or there but read-only: a job and a CV
+// import end with words that name the folder, as Settings does, and pressing again once it can be
+// used runs the turn.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts default-folder-end
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
@@ -32,47 +33,60 @@ const NOTICE = {
 } as const;
 const STOPPED = { job: "run.ended.stopped", import: "import.refused.stopped" } as const;
 const NAMED = { job: "a job", import: "an import" } as const;
+// A folder that is gone, and one that opens but can't be changed, as after `sudo codex login`.
+const FOLDERS = {
+  "is gone": { make: () => undefined, mend: (home: string) => mkdirSync(home, { mode: 0o700 }) },
+  "is read-only": {
+    make: (home: string) => mkdirSync(home, { mode: 0o500 }),
+    mend: (home: string) => chmodSync(home, 0o700),
+  },
+} as const;
+const CASES = (["en", "ar"] as const).flatMap((language) =>
+  (["job", "import"] as const).flatMap((flow) =>
+    Object.entries(FOLDERS).map(([kind, folder]) => ({ language, flow, kind, folder })),
+  ),
+);
 
-for (const language of ["en", "ar"] as const) {
-  for (const flow of ["job", "import"] as const) {
-    void test(
-      `${NAMED[flow]} on a default Codex folder that is gone names the folder in ${language}`,
-      LIMIT,
-      async () => {
-        const data = freshFolder(`default-folder-end-${flow}-${language}`);
-        const home = join(freshFolder(`default-folder-end-home-${flow}-${language}`), "gone");
-        const form = forms.pageUrl("greenhouse");
-        const calls = flow === "job" ? firstTurnCalls(form) : [];
-        writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns: [{ calls }] }));
-        const app = await startApp(data, { language, appearance: "light" }, { CODEX_HOME: home });
-        const say = messagesOf(language);
-        const { page } = app;
-        const find = page.getByRole("button", { name: say("import.find") });
-        try {
-          await setPageSize(page, { width: 1280, height: 800 });
-          if (flow === "job") await send(page, say, forms.pageUrl("employer"));
-          else {
-            await page.goto("applycalm://app/index.html#cv/import");
-            await dropFile(page, "lina.pdf");
-            await find.click();
-          }
-          await shown(page.getByText(say(NOTICE[flow])), { timeout: STEP_MS });
-          assert.equal(await page.getByText(say(STOPPED[flow])).count(), 0);
-          // No turn started in the missing folder, so the agent was told nothing.
-          assert.equal(existsSync(fakeTasksFile(data)), false);
-          mkdirSync(home, { mode: 0o700 });
-          if (flow === "job") {
-            await page.getByRole("button", { name: say("run.tryAgain") }).click();
-            await siteCard(page, say, form);
-          } else {
-            await find.click();
-            await shown(page.getByText(say("import.nothing")), { timeout: STEP_MS });
-          }
-        } finally {
-          await app.close();
+for (const { language, flow, kind, folder } of CASES) {
+  void test(
+    `${NAMED[flow]} on a default Codex folder that ${kind} names the folder in ${language}`,
+    LIMIT,
+    async () => {
+      const name = `${flow}-${kind.replace(" ", "-")}-${language}`;
+      const data = freshFolder(`default-folder-end-${name}`);
+      const home = join(freshFolder(`default-folder-end-home-${name}`), "codex");
+      folder.make(home);
+      const form = forms.pageUrl("greenhouse");
+      const calls = flow === "job" ? firstTurnCalls(form) : [];
+      writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns: [{ calls }] }));
+      const app = await startApp(data, { language, appearance: "light" }, { CODEX_HOME: home });
+      const say = messagesOf(language);
+      const { page } = app;
+      const find = page.getByRole("button", { name: say("import.find") });
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        if (flow === "job") await send(page, say, forms.pageUrl("employer"));
+        else {
+          await page.goto("applycalm://app/index.html#cv/import");
+          await dropFile(page, "lina.pdf");
+          await find.click();
         }
-      },
-    );
-  }
+        await shown(page.getByText(say(NOTICE[flow])), { timeout: STEP_MS });
+        assert.equal(await page.getByText(say(STOPPED[flow])).count(), 0);
+        // No turn started in the folder, so the agent was told nothing.
+        assert.equal(existsSync(fakeTasksFile(data)), false);
+        folder.mend(home);
+        if (flow === "job") {
+          await page.getByRole("button", { name: say("run.tryAgain") }).click();
+          await siteCard(page, say, form);
+        } else {
+          await find.click();
+          await shown(page.getByText(say("import.nothing")), { timeout: STEP_MS });
+        }
+      } finally {
+        await app.close();
+      }
+    },
+  );
 }
 void test("the app stayed in the background", neverInFront);
