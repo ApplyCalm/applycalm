@@ -336,7 +336,7 @@ The stack holds 235 to 246.
 335. Done.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
 337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
-338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353).
+338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353), a link turn's byPerson and persons_tab (PR 359).
 339. Keep a newer build's fields and values on known event kinds; mark hidden events (PR 354).
 340. Say on a held form's card why Send it waits while another application's agent starts (PR 357).
 341. Forget a tab's last user when its application leaves work (PR 357).
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Answered PR 359's council: a job link's move, act and start keep the person's tab and form after Send it.
+- 2026-12-20 Tested PR 359's checks after a link turn's read, move and tools-up, and that a waiting act runs nothing.

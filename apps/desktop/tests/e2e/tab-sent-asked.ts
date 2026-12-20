@@ -80,7 +80,7 @@ async function fillAskedBefore(page: WebContents, folder: string) {
   }
 }
 
-/** An answer given while a form is held starts no fill once the person sends that form. */
+/** An answer given while a form is held can no longer release it once the person sends that form. */
 async function answerAskedBefore(page: WebContents, folder: string) {
   const due = await dueOnTab(page, folder, () => fakeHarness([]));
   const { application, runs, turns } = due;
@@ -201,64 +201,141 @@ const SCROLL = {
   name: "ac_browser_act",
   arguments: { action: { kind: "scroll", direction: "down" } },
 };
-/** Whether an act the agent heard of ran. A hidden tab shows no scroll, so its answer tells. */
-const Acted = Schema.Struct({ structuredContent: Schema.Struct({ acted: Schema.Literal(true) }) });
+/** What an act that ran gives in the tab's turn, whether or not its agent then hears it. */
+const Acted = Schema.Struct({ acted: Schema.Literal(true) });
+/** The title of the page the reply server serves at every address. */
+const APPLIED = "Applied";
+
+/** What a job link's harness calls, in order, and the job link its turn opens. */
+interface LinkCalls {
+  readonly calls: readonly { readonly name: string; readonly arguments: object }[];
+  readonly link: string;
+}
+/** Puts the person's Send it at one point of what a job link's turn does with its reader. */
+type PressAt = (reader: PageReader, press: () => void) => PageReader;
+
+/** Send it as a move's step waits for the tab. */
+const beforeMove: PressAt = (reader, press) => ({
+  ...reader,
+  inTurn: async (step) => {
+    press();
+    return reader.inTurn(step);
+  },
+});
+/** Send it once a read has read the page. */
+const afterRead: PressAt = (reader, press) => ({
+  ...reader,
+  snapshot: async () => {
+    const read = await reader.snapshot();
+    press();
+    return read;
+  },
+});
+/** Send it once a move's step has ended. */
+const afterMove: PressAt = (reader, press) => ({
+  ...reader,
+  inTurn: async (step) => {
+    const done = await reader.inTurn(step);
+    press();
+    return done;
+  },
+});
+/** Send it as the turn's tools open the tab, before its harness starts. */
+const atToolsUp: PressAt = (reader, press) => {
+  press();
+  return reader;
+};
 
 /**
- * A move or an act of a job link's turn that waits for the tab as Send it lands does nothing to
- * the page the person drives: the move loads nothing over it and the act doesn't run.
+ * Send it as a job link's turn moves, acts, reads or starts leaves the person's page alone: what
+ * waited for the tab does nothing to it, and its agent hears nothing of the page after the press.
  */
 async function sentAsLinkWaits(page: WebContents, folder: string, local: readonly string[]) {
   const reply = await replyPage(local);
   try {
     await page.loadURL(reply.address);
-    const moved = `${reply.address}moved`;
-    const move = await linkWaits(
-      page,
-      join(folder, "move"),
-      { calls: [MOVE], link: moved },
-      "inTurn",
-    );
-    assert.deepEqual(move, { end: "byPerson", acted: false });
-    assert.equal(page.getURL(), reply.address);
-    const acts = { calls: [READ, SCROLL, READ], link: LINK };
-    const act = await linkWaits(page, join(folder, "act"), acts, "inRead");
-    assert.deepEqual(act, { end: "byPerson", acted: false });
+    await moveWaits(page, join(folder, "move"), reply.address);
+    await actWaits(page, join(folder, "act"));
+    await readEndsAfter(page, join(folder, "read"));
+    await moveEndsAfter(page, join(folder, "moved"), reply.address);
+    await toolsUpAfter(page, join(folder, "up"));
   } finally {
     await reply.close();
   }
 }
 
-/**
- * A job link's turn to `turn.link` whose harness makes its `calls` and never ends by itself. The person
- * presses Send it as the first call waits for the tab by `way`. Gives how the turn's run ended
- * and whether any act ran.
- */
-async function linkWaits(
-  page: WebContents,
-  folder: string,
-  turn: { readonly calls: readonly { name: string; arguments: object }[]; readonly link: string },
-  way: "inTurn" | "inRead",
-) {
-  const { calls, link } = turn;
-  const at: { press?: () => void } = {};
-  const heard: FakeReply[] = [];
-  const wrap = (reader: PageReader): PageReader => ({
+/** A move that waits for the tab as Send it lands loads nothing over the person's page. */
+async function moveWaits(page: WebContents, folder: string, address: string) {
+  const turn = { calls: [MOVE], link: `${address}moved` };
+  const moved = await linkWaits(page, folder, turn, beforeMove);
+  assert.equal(moved.end, "byPerson");
+  assert.equal(page.getURL(), address);
+}
+
+/** An act that waits for the tab as Send it lands doesn't run. */
+async function actWaits(page: WebContents, folder: string) {
+  const ran: unknown[] = [];
+  const before: PressAt = (reader, press) => ({
     ...reader,
-    [way]: async (step: never) => {
-      at.press?.();
-      delete at.press;
-      return reader[way](step);
+    inRead: async (use) => {
+      press();
+      const done = await reader.inRead(use);
+      ran.push(done);
+      return done;
     },
   });
+  const acted = await linkWaits(page, folder, { calls: [READ, SCROLL, READ], link: LINK }, before);
+  assert.equal(acted.end, "byPerson");
+  assert.equal(ran.some(Schema.is(Acted)), false);
+}
+
+/** A read that ends after Send it tells its agent nothing of the page. */
+async function readEndsAfter(page: WebContents, folder: string) {
+  const read = await linkWaits(page, folder, { calls: [READ, READ], link: LINK }, afterRead);
+  assert.equal(read.end, "byPerson");
+  assert.deepEqual(
+    read.outcomes().filter((said) => said.includes(REPLY)),
+    [],
+  );
+}
+
+/** A move that ends after Send it tells its agent nothing of the page it opened. */
+async function moveEndsAfter(page: WebContents, folder: string, address: string) {
+  const turn = { calls: [MOVE, READ], link: `${address}moved` };
+  const moved = await linkWaits(page, folder, turn, afterMove);
+  assert.equal(moved.end, "byPerson");
+  assert.deepEqual(
+    moved.outcomes().filter((said) => said === APPLIED),
+    [],
+  );
+}
+
+/** A job link's turn whose tools come up as Send it lands starts no harness. */
+async function toolsUpAfter(page: WebContents, folder: string) {
+  const turn = await linkWaits(page, folder, { calls: [READ], link: LINK }, atToolsUp);
+  assert.deepEqual({ started: turn.started, end: turn.end }, { started: 0, end: "byPerson" });
+}
+
+/**
+ * A job link's turn to `turn.link` whose harness makes its `calls` and never ends by itself, with
+ * the person's Send it once where `at` puts it. Gives how many times its harness started, how
+ * the turn's run ended and what its agent heard.
+ */
+async function linkWaits(page: WebContents, folder: string, turn: LinkCalls, at: PressAt) {
+  const { calls, link } = turn;
+  const pressing: { press?: () => void } = {};
+  const press = () => {
+    pressing.press?.();
+    delete pressing.press;
+  };
+  const heard: FakeReply[] = [];
   const harness = () =>
     fakeHarness([...calls], { waits: true }, undefined, async (said) => {
       heard.push(said);
     });
-  const due = await dueOnTab(page, folder, harness, wrap);
+  const due = await dueOnTab(page, folder, harness, (reader) => at(reader, press));
   const { application, runs, turns } = due;
-  at.press = () => sentByPerson(runs, application);
+  pressing.press = () => sentByPerson(runs, application);
   await turns.next.runTurn({ application, link, turn: jobTurnOf(turns.next, application, link) });
-  const { end } = await due.done();
-  return { end, acted: heard.some(({ reply }) => Schema.is(Acted)(reply.result)) };
+  return { ...(await due.done()), outcomes: () => heard.map(outcomeOf) };
 }
