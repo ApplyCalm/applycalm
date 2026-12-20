@@ -4,7 +4,7 @@ import { type BigIntStats, constants } from "node:fs";
 import { lstat, open, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { PRIVATE_FILE_MODE } from "@applycalm/core/private-file";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import {
   type AccountFolderChanged,
   checkProviderFolder as checkFolder,
@@ -19,7 +19,7 @@ const ProviderSchema = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   address: Schema.NullOr(Schema.String),
 });
-const parseProvider = Schema.decodeUnknownSync(Schema.fromJsonString(ProviderSchema));
+const parseProvider = Schema.decodeUnknownOption(Schema.fromJsonString(ProviderSchema));
 
 export interface ProviderStore {
   /** The confirmed provider, or undefined when the person has confirmed none. */
@@ -77,7 +77,10 @@ async function readProvider(file: string) {
     if (!opened.isFile()) throw new InvalidProviderFile();
     if (opened.nlink !== 1n) return undefined;
     sameFile(opened, await checkFile(target));
-    return parseProvider(await handle.readFile("utf8"));
+    const parsed = parseProvider(await handle.readFile("utf8"));
+    // Text that holds no provider confirms nothing, as a folder in its place does.
+    if (Option.isNone(parsed)) throw new InvalidProviderFile();
+    return parsed.value;
   } finally {
     await handle.close();
   }

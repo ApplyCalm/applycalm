@@ -164,9 +164,13 @@ export async function providerStop(agent: RunAgent, unsaved: TurnStop | undefine
   return read instanceof Error ? read : undefined;
 }
 
-/** What a turn asks before it takes over: whether to start at all, and what stops it first. */
+/**
+ * What a turn asks before it takes over: whether to start at all, and what stops it first. `claim`
+ * runs just before the handover, so a start that stops first leaves every earlier one current.
+ */
 export interface HandoverChecks {
   readonly when?: () => boolean;
+  readonly claim?: () => void;
   readonly stops?: (agent: RunAgent) => Promise<TurnStop | undefined>;
 }
 
@@ -176,13 +180,14 @@ export async function agentAfterHandover(
   recipient: Recipient | undefined,
   read: () => Promise<RunAgent>,
   handover: () => Promise<void>,
-  { when = () => true, stops }: HandoverChecks = {},
+  { when = () => true, claim, stops }: HandoverChecks = {},
 ): Promise<{ readonly agent: RunAgent; readonly stop?: TurnStop } | undefined> {
   const before = await read();
   if (!acceptsConfirmation(before, recipient)) return undefined;
   const stop = await stops?.(before);
   if (!when()) return undefined;
   if (stop) return { agent: before, stop };
+  claim?.();
   await handover();
   const agent = await read();
   return acceptsConfirmation(agent, recipient) ? { agent } : undefined;

@@ -268,6 +268,33 @@ void test("a turn its provider check stops asks no turn at work to give way", as
   assert.equal(handovers, 1);
 });
 
+void test("a start its provider check stops claims nothing, so no earlier start stops being current", async () => {
+  const { agentAfterHandover } = await import("../../src/main/run-agent.ts");
+  const agent = runAgent(data, SETTINGS, undefined);
+  const steps: string[] = [];
+  const read = async () => agent;
+  const handover = async () => {
+    steps.push("handover");
+  };
+  const claim = () => {
+    steps.push("claim");
+  };
+  const stop = new InvalidProviderFile();
+  const stopped = await agentAfterHandover(undefined, read, handover, {
+    claim,
+    stops: async () => stop,
+  });
+  assert.deepEqual(stopped, { agent, stop });
+  assert.deepEqual(steps, []);
+  assert.equal(
+    await agentAfterHandover(undefined, read, handover, { claim, when: () => false }),
+    undefined,
+  );
+  assert.deepEqual(steps, []);
+  await agentAfterHandover(undefined, read, handover, { claim });
+  assert.deepEqual(steps, ["claim", "handover"]);
+});
+
 void test("a Codex turn stops on its provider's read or save before it starts, and Pi's never", async () => {
   const { providerStop } = await import("../../src/main/run-agent.ts");
   // A data folder of its own, where Work has confirmed no provider yet.
