@@ -70,6 +70,16 @@ function personsTab(cause: unknown): typeof PERSONS_TAB {
   throw cause;
 }
 
+/** The person's tab's refusal once `owner` says the tab is theirs, else nothing. */
+function personsNow(owner: FillOwner): typeof PERSONS_TAB | undefined {
+  try {
+    owner.agentMay();
+    return undefined;
+  } catch (cause) {
+    return personsTab(cause);
+  }
+}
+
 /** The application a fill turn fills in, and its run. */
 interface FillIds {
   readonly application: number;
@@ -92,22 +102,20 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwn
     handsOver: true,
     snapshot: () =>
       steps.inTurn(async () => {
-        try {
-          owner.agentMay();
-        } catch (cause) {
-          return personsTab(cause);
-        }
+        const refused = personsNow(owner);
+        if (refused !== undefined) return refused;
         const read = await base.snapshot();
+        // Send it can give the person the tab while the page is read, so the agent reads nothing
+        // of the page they drive from then on, such as the employer's reply (Next 335).
+        const late = personsNow(owner);
+        if (late !== undefined) return late;
         if ("read" in read) tree = read.read.tree;
         return read;
       }),
     navigate: (target) =>
       steps.inTurn(async () => {
-        try {
-          owner.agentMay();
-        } catch (cause) {
-          return personsTab(cause);
-        }
+        const refused = personsNow(owner);
+        if (refused !== undefined) return refused;
         // The move asks again as it loads, and the tab may be the person's by then.
         return base.navigate(target).catch(personsTab);
       }),

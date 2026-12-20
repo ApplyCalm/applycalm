@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 334 is in PR 357 on `held-other-start`, merge once round 6 is answered. Then 335.
+Next 335 is on `persons-tab-early`, merge after the council. Then 336.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -302,7 +302,7 @@ The stack holds 235 to 246.
 301. Check input during agent actions and while answering after a question, ready card or held form (owner.ts, rule 28).
 302. Done.
 303. Done.
-304. Check OpenCode cleanup on Quit, managed installs and Settings defaults.
+304. Check OpenCode cleanup on Quit, managed installs and Settings defaults, and held forms when its turn fails to start (PR 357).
 305. Done.
 306. Done.
 307. Check sharing text, disconnected favorites, focus after effort and sign-in recovery.
@@ -333,12 +333,12 @@ The stack holds 235 to 246.
 332. Done.
 333. Done.
 334. Done.
-335. Give the person the tab on Send it before a fill's tools start or in a link's turn; recheck it after a read.
+335. Done.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
 337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
 338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353).
 339. Keep a newer build's fields and values on known event kinds; mark hidden events (PR 354).
-340. Say on a held form's card why Send it waits while another application's agent starts (PR 357).
+340. Say on a held form's card why Send it waits while an agent starts; settle Send it as its own application's link turn starts (PR 357, Next 335).
 341. Forget a tab's last user when its application leaves work (PR 357).
 
 ## Questions
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 Another application's turn keeps a held form until its harness hands the agent the task; leaving work drops the forms its feed shows.
+- 2026-12-20 Send it before a fill's tools are up gives the person the tab; a fill's read that ends after Send it reads nothing.
