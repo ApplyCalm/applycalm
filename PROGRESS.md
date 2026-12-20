@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 319 is in review. Answer its council, merge, then Next 320.
+Next 319 is in review. Held forms now drop as a turn's Codex starts. Rerun its council, merge, then Next 320.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 

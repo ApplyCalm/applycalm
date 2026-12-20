@@ -42,8 +42,6 @@ export interface TurnOfTab {
    * it is over: one whose tab is the person's goes on.
    */
   readonly offWeb: () => boolean;
-  /** Runs once, before the turn first reads, moves or acts on the tab. */
-  readonly usesTab: () => void;
 }
 
 /** The tab's tools for the turn `scope`, through `reader`, the application's own. */
@@ -56,12 +54,8 @@ export function browserRun(
   const { workspace, folder, changed } = options;
   const { application, link, run, cwd, ended } = scope;
   const { mayDrive } = turn;
-  let used = false;
   const atWork = () => {
     if (ended.aborted) throw new Error("The turn has ended.");
-    if (used) return;
-    used = true;
-    turn.usesTab();
   };
   // The tools end the turn themselves, so no wording the agent reads can keep it going. A turn
   // whose tab is the person's goes on, so its agent hears that, not that its turn ended.

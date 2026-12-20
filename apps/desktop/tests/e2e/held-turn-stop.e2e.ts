@@ -1,6 +1,6 @@
 // A turn that stops before Codex starts never used the tab, so the form a page sent before it stays
-// held, and Send it still sends it once (ARCHITECTURE §4.4). A turn for another application takes
-// the tab all the same, so it drops the form.
+// held, and Send it still sends it once (ARCHITECTURE §4.4). A turn that starts Codex takes the tab
+// and drops the form, even before it reads the page, and so does a turn for another application.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-turn-stop
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, renameSync, rmdirSync } from "node:fs";
@@ -35,6 +35,15 @@ const ASKS_TURN = {
 const LEFT = "I chose March as your start date. The page wants to send the form: send it yourself.";
 const CHOICE_TURN = {
   calls: [read, choose("Start date", "March"), handoff("button_needs_human", LEFT)],
+};
+// A turn that starts Codex but only asks the person something, with no read of the page.
+const ASKS_ONLY_TURN = {
+  calls: [
+    {
+      name: "ac_ask_user",
+      arguments: { question: "Which office would you work from?", draft: "The main office." },
+    },
+  ],
 };
 const NEXT_TURN = {
   calls: [read, handoff("button_needs_human", "Nothing more to fill. Press Send when ready.")],
@@ -104,28 +113,61 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, another application's turn drops the held form unsent, though it stops before Codex starts`,
+    LIMIT,
+    async () => {
+      const turns = turnsIn(language, FORM, [CHOICE_TURN]);
+      const app = await appWith(`held-other-stop-${language}`, language, turns);
+      const say = messagesOf(language);
+      const before = sent();
+      try {
+        await toFill(app.page, say, FORM, "handoff");
+        const card = app.page
+          .getByRole("article")
+          .filter({ hasText: say("feed.held", { site: SITE }) });
+        await shown(card, { timeout: STEP_MS });
+        const id = shownId(app.page);
+        const mend = breakProvider(app.userData);
+        await app.page.evaluate(() => {
+          location.hash = "#workspace";
+        });
+        await send(app.page, say, forms.pageUrl("employer"));
+        await shown(app.page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
+        // The tab is the new application's now, so the first one's feed can no longer send its form.
+        assert.deepEqual(await heldEnds(app.page, id), [false]);
+        assert.equal(sent(), before);
+        mend();
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
 void test(
-  "in en, another application's turn drops the held form unsent, though it stops before Codex starts",
+  "in en, a fill turn that starts Codex drops the held form unsent, though it only asks the person",
   LIMIT,
   async () => {
-    const app = await appWith("held-other-stop", "en", turnsIn("en", FORM, [CHOICE_TURN]));
+    const turns = turnsIn("en", FORM, [ASKS_TURN, ASKS_ONLY_TURN]);
+    const app = await appWith("held-asks-only", "en", turns);
     const say = messagesOf("en");
     const before = sent();
     try {
-      await toFill(app.page, say, FORM, "handoff");
+      await toFill(app.page, say, FORM, "question");
       const card = app.page
         .getByRole("article")
         .filter({ hasText: say("feed.held", { site: SITE }) });
       await shown(card, { timeout: STEP_MS });
       const id = shownId(app.page);
-      breakProvider(app.userData);
-      await app.page.evaluate(() => {
-        location.hash = "#workspace";
-      });
-      await send(app.page, say, forms.pageUrl("employer"));
-      await shown(app.page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
-      // The tab is the new application's now, so the first one's feed can no longer send its form.
+      const question = app.page.locator("article").filter({ hasText: WHEN });
+      await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+      await question.getByRole("button", { name: say("question.send") }).click();
+      await shown(app.page.getByText("Which office would you work from?"), { timeout: STEP_MS });
+      // Codex had the tab from its start, so the form dropped before the agent asked anything.
       assert.deepEqual(await heldEnds(app.page, id), [false]);
+      assert.equal(await card.count(), 0, "the card gives way to its line");
       assert.equal(sent(), before);
     } finally {
       await app.close();
