@@ -1,6 +1,7 @@
 // A turn that stops before Codex starts never used the tab, so the form a page sent before it stays
-// held, and Send it still sends it once (ARCHITECTURE §4.4). A turn that starts Codex takes the tab
-// and drops the form, even before it reads the page, and so does a turn for another application.
+// held, and Send it still sends it once (ARCHITECTURE §4.4). So does a turn with no tool on the tab,
+// such as another application's tailoring. A turn whose Codex starts with the tab's tools drops the
+// form, even before it reads the page, and so does another application's turn that takes the tab.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-turn-stop
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, renameSync, rmdirSync } from "node:fs";
@@ -9,9 +10,9 @@ import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
-import { appWith } from "./fit-steps.ts";
-import { choose, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
-import { send, shownId } from "./job-steps.ts";
+import { appWith, FIT_TURN, fitCard, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
+import { choose, handoff, read, SUMMARY, TAILOR_TURN, toFill, turnsIn } from "./fill-steps.ts";
+import { firstTurnCalls, send, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -66,19 +67,36 @@ function breakProvider(data: string): () => void {
   };
 }
 
+/** Whether each form application `id` held, and that has ended, was sent. */
+async function endsOf(page: Page, id: string): Promise<boolean[]> {
+  const view = await page.evaluate((application) => window.applycalm.getJob(application), id);
+  return view.runs
+    .flatMap((run) => run.events)
+    .flatMap((event) => (event.kind === "heldEnded" ? [event.sent] : []));
+}
+
 /** Reads application `id` until a form it held ended, and gives whether each that ended was sent. */
 async function heldEnds(page: Page, id: string): Promise<boolean[]> {
   const deadline = Date.now() + STEP_MS;
   const ends = async (): Promise<boolean[]> => {
-    const view = await page.evaluate((application) => window.applycalm.getJob(application), id);
-    const each = view.runs
-      .flatMap((run) => run.events)
-      .flatMap((event) => (event.kind === "heldEnded" ? [event.sent] : []));
+    const each = await endsOf(page, id);
     if (each.length > 0) return each;
     if (Date.now() > deadline) throw new Error("No form the application held ended in time");
     return ends();
   };
   return ends();
+}
+
+/** Leaves the open application for the list, and opens application `id` again, as the person does. */
+async function openAgain(page: Page, id: string): Promise<void> {
+  await page.evaluate(() => {
+    location.hash = "#applications";
+  });
+  await shown(page.locator("main li").first(), { timeout: STEP_MS });
+  await page.evaluate((application) => {
+    location.hash = `#workspace/${application}`;
+  }, id);
+  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -146,33 +164,87 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
-void test(
-  "in en, a fill turn that starts Codex drops the held form unsent, though it only asks the person",
-  LIMIT,
-  async () => {
-    const turns = turnsIn("en", FORM, [ASKS_TURN, ASKS_ONLY_TURN]);
-    const app = await appWith("held-asks-only", "en", turns);
-    const say = messagesOf("en");
-    const before = sent();
-    try {
-      await toFill(app.page, say, FORM, "question");
-      const card = app.page
-        .getByRole("article")
-        .filter({ hasText: say("feed.held", { site: SITE }) });
-      await shown(card, { timeout: STEP_MS });
-      const id = shownId(app.page);
-      const question = app.page.locator("article").filter({ hasText: WHEN });
-      await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
-      await question.getByRole("button", { name: say("question.send") }).click();
-      await shown(app.page.getByText("Which office would you work from?"), { timeout: STEP_MS });
-      // Codex had the tab from its start, so the form dropped before the agent asked anything.
-      assert.deepEqual(await heldEnds(app.page, id), [false]);
-      assert.equal(await card.count(), 0, "the card gives way to its line");
-      assert.equal(sent(), before);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a fill turn that starts Codex drops the held form unsent, though it only asks the person`,
+    LIMIT,
+    async () => {
+      const turns = turnsIn(language, FORM, [ASKS_TURN, ASKS_ONLY_TURN]);
+      const app = await appWith(`held-asks-only-${language}`, language, turns);
+      const say = messagesOf(language);
+      const before = sent();
+      try {
+        await toFill(app.page, say, FORM, "question");
+        const card = app.page
+          .getByRole("article")
+          .filter({ hasText: say("feed.held", { site: SITE }) });
+        await shown(card, { timeout: STEP_MS });
+        const id = shownId(app.page);
+        const question = app.page.locator("article").filter({ hasText: WHEN });
+        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+        await question.getByRole("button", { name: say("question.send") }).click();
+        await shown(app.page.getByText("Which office would you work from?"), { timeout: STEP_MS });
+        // Codex had the tab from its start, so the form dropped before the agent asked anything.
+        assert.deepEqual(await heldEnds(app.page, id), [false]);
+        assert.equal(await card.count(), 0, "the card gives way to its line");
+        assert.equal(sent(), before);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, another application's tailoring turn keeps the held form, as it has no tool on the tab`,
+    LIMIT,
+    async () => {
+      const other = forms.pageUrl("employer");
+      // The other application reaches its fit card first, and its tailoring turn comes last.
+      const toForm = turnsIn(language, FORM, [CHOICE_TURN]).slice(1);
+      const first = [importTurn(language), { calls: firstTurnCalls(other) }, FIT_TURN];
+      const app = await appWith(`held-other-tailor-${language}`, language, [
+        ...first,
+        ...toForm,
+        TAILOR_TURN,
+      ]);
+      const { page } = app;
+      const say = messagesOf(language);
+      const before = sent();
+      try {
+        await importCvs(page);
+        await toFitCard(page, say, { link: other, form: other });
+        const tailoring = shownId(page);
+        await page.evaluate(() => {
+          location.hash = "#workspace";
+        });
+        const fit = await toFitCard(page, say, { link: FORM, form: FORM });
+        await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+        const feed = page.locator("[data-part=feed]");
+        await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
+        await untilKind(page, "handoff");
+        const card = page
+          .getByRole("article")
+          .filter({ hasText: say("feed.held", { site: SITE }) });
+        await shown(card, { timeout: STEP_MS });
+        const holding = shownId(page);
+        await openAgain(page, tailoring);
+        const otherFit = await fitCard(page, say);
+        await otherFit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+        // Codex started for the tailoring turn before it proposed the summary, and nothing ended.
+        assert.deepEqual(await endsOf(page, holding), []);
+        await openAgain(page, holding);
+        await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
+        await shown(page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        assert.equal(sent(), before + 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -205,6 +205,8 @@ export interface Made {
   tools?: ToolServer;
   owner?: Driven;
   helpers?: ManagedHelperRunner;
+  /** Set once the turn's tools open the tab, as a fill's and a first turn's do. */
+  onTab?: true;
 }
 
 /** What a stop of a turn, by the person or by its tools, works with. */
@@ -374,6 +376,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   // A turn that drives the tab moves it only while the tab is still the agent's.
   const mayDrive = () => made.owner?.owner.agentMay();
   const openPages = async () => {
+    made.onTab = true;
     const offWeb = () => offTheWeb(runs, application, scope.ended);
     return browserRun(options, await runs.readerFor(application), scope, { mayDrive, offWeb });
   };
@@ -398,9 +401,8 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     return runner;
   };
   const drive = () => {
-    const driven = made.owner ?? watchFill(runs, application);
+    const driven = (made.owner ??= watchFill(runs, application));
     driven.run = run;
-    made.owner = driven;
     return fillOwner(runs, application, driven, run);
   };
   const reach = oneReach({ browser: openPages, drive, helpers: startHelpers, page: options.tab });
@@ -437,9 +439,10 @@ export async function launchTurn(
       ? undefined
       : stopFor(agent, scope.unsaved ?? (await providerForTurn(agent.providerFile)));
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  // A turn whose Codex starts with the tab's tools takes the tab, so it drops every form still held,
-  // as each keeps the tab loading and holds its reads (§4.4). One that stops before then keeps them.
-  if (made.tools !== undefined && !(confirmed instanceof Error)) dropForms();
+  // A turn with the tab's tools takes the tab once its provider check passes, so it drops every form
+  // still held, as each keeps the tab loading and holds its reads (§4.4). One the check stops, or one
+  // with no tool on the tab, keeps them.
+  if (made.onTab && !(confirmed instanceof Error)) dropForms();
   const task =
     confirmed instanceof Error
       ? Effect.fail(confirmed)
@@ -473,9 +476,8 @@ async function turnWork(
   const told =
     typeof turn === "function" ? Effect.promise((signal) => turn(signal)) : Effect.succeed(turn);
   const { workspace, changed } = runs.options;
-  const tools = await toolsOf(runs, scope, made);
-  made.tools = tools;
-  const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
+  made.tools = await toolsOf(runs, scope, made);
+  const server = { ...made.tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
   // Each answer the agent gives shows in the feed as it comes (PROGRESS, Questions 21).
   const said = async (words: string) => {
     await workspace(addRunEvent(scope.run, { kind: "agent", text: words }));

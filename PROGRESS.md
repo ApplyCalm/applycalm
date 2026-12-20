@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 319 is in review. Held forms now drop as a turn's Codex starts. Rerun its council, merge, then Next 320.
+Next 319 is in review. Answer its council, merge, then Next 320.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -323,6 +323,7 @@ The stack holds 235 to 246.
 322. Say when a Codex folder opens but can't be changed (PR 339).
 323. Read a run whose end reason this build doesn't know (PR 339).
 324. Recheck accounts sharing a Codex folder after a sign-in or sign-out (PR 340).
+325. Keep a held form when a harness fails before its turn starts (PR 341).
 
 ## Questions
 
@@ -336,4 +337,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A turn that stops before Codex starts keeps the form ApplyCalm held, unless it is another application's turn.
+- 2026-12-20 A held form outlasts a turn that never opens the tab, or its own turn the provider check stops.
