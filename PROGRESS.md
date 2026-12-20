@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 320 is in review on `steady-long-end`. Run its council, merge, then Next 321.
+The council rule change is in review on `council-sol-neon`. Merge it, then Next 321.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -170,7 +170,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 160. Done. The picker uses `wordOf` for reasoning and speed.
 161. Done.
 162. Done.
-163. Done on main 78edb1e6. The first site saw the chosen colour from its first script.
+163. Done.
 164. Investigate timeouts under load in Codex overview (20 s) and launch (10 s) on 2026-12-17. PRs 292 and 297 hit the OpenCode sign-in limit at 10 s. PR 297 now loads the session fixture only for ACP.
 165. Done with 221.
 166. Keep Providers whole when a saved Codex path or model changes. It loses a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
@@ -255,7 +255,7 @@ The stack holds 235 to 246.
 254. Provide recovery when a saved attachment becomes unreadable or corrupt. A turn must not silently omit the file (PR 272).
 255. Check folder link handling on Windows. On macOS, Electron omitted file and directory links through both the picker and drop (PR 272).
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
-257. Done on main at 9bd08ac1. All 137 Activity and navigation tests passed. Checked the links and heading in English and Arabic.
+257. Done.
 258. Check whether pressing an open search result step after leaving it for the composer moves its label before the click lands. Focusing links already takes 44 px from the feed (PR 275).
 259. Done (PR 282).
 260. Done (PR 283).
@@ -324,6 +324,7 @@ The stack holds 235 to 246.
 323. Read a run whose end reason this build doesn't know (PR 339).
 324. Recheck accounts sharing a Codex folder after a sign-in or sign-out (PR 340).
 325. Keep a held form when a harness fails before its turn starts (PR 341).
+326. Wait for the feed's end at both reads of thread-look's fold test (PR 342 council).
 
 ## Questions
 
@@ -337,4 +338,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 The long-message test waits for the feed's end after the window grows.
+- 2026-12-20 The council runs GPT 6.2 Sol and Gemini Neon at high, with OpenCode in place of one that fails.
