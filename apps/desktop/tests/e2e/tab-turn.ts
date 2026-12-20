@@ -39,6 +39,7 @@ import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { heldOn, heldOnTab, lineOf, newJob } from "./tab-held-close.ts";
 import { lentTab } from "./tab-lent.ts";
+import { sentDuringFill } from "./tab-read-after.ts";
 import { failingServer } from "../failing-server.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
@@ -309,6 +310,13 @@ async function readingDuringSave(page: WebContents, folder: string) {
   }
 }
 
+/** The cases of held forms and Send it on the host's tab, each in a folder under `folder`. */
+async function formsOnTab(page: WebContents, folder: string) {
+  await heldOnTab(page, folder);
+  await lentTab(page, join(folder, "lent"));
+  await sentDuringFill(page, join(folder, "read-after"));
+}
+
 /** Runs the turns in a hidden tab so they never take focus. */
 export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await closedWhileStopping();
@@ -317,8 +325,7 @@ export async function turnOfTab({ result }: { result: string }): Promise<void> {
   await quitAfterFailedStop(page, join(dirname(result), "quit"));
   await takeAtStart(page, join(dirname(result), "startup"));
   await stopWhileEnding(page, join(dirname(result), "ending"));
-  await heldOnTab(page, dirname(result));
-  await lentTab(page, join(dirname(result), "lent"));
+  await formsOnTab(page, dirname(result));
   for (const handed of [true, false])
     await failedTakeNotice(page, join(dirname(result), "take"), handed);
   await closedDuringHandBack(page, join(dirname(result), "closed"), false);

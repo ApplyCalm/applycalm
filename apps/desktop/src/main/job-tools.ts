@@ -260,10 +260,15 @@ export function givePersonTab(runs: Runs, application?: number, tabId?: number):
   for (const [id, driven] of runs.driven) {
     if (application !== undefined && application !== id) continue;
     if (typeof driven.run !== "number" && driven.run !== "continuing") continue;
-    formHeld(runs, id);
-    driven.owner.toPerson();
-    runs.options.changed(id);
+    toPersonOf(runs, id, driven);
   }
+}
+
+/** Gives the person the tab `driven`, the turn of `application`, drives, and tells the page. */
+function toPersonOf(runs: Runs, application: number, driven: Driven): void {
+  formHeld(runs, application);
+  driven.owner.toPerson();
+  runs.options.changed(application);
 }
 
 /** Keeps the first tab with `application` after its turn, whether lent to it yet or not. */
@@ -273,11 +278,15 @@ function keepTab(runs: Runs, application: number): void {
   if (driven !== undefined) driven.heldOnTab = true;
 }
 
-/** Gives the person the tab of `application`'s turn whose tools are up while the tab is the agent's. */
+/**
+ * Gives the person the tab of `application`'s fill while it is the agent's, as their Send it acts
+ * on it, with the turn's tools up, still to start or between two turns. A turn saving its end has
+ * closed its tools.
+ */
 export function sentByPerson(runs: Runs, application: number): void {
   const driven = runs.driven.get(application);
-  if (typeof driven?.run === "number" && !driven.owner.isPersons())
-    givePersonTab(runs, application);
+  if (driven === undefined || driven.owner.isPersons() || driven.run === "saving") return;
+  toPersonOf(runs, application, driven);
 }
 
 /** What the held lines ask of the turns, the last tab user read from `lastUser`. */
