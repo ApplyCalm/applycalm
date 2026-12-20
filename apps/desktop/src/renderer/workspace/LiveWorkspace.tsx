@@ -38,7 +38,7 @@ import type { DraftAttachment } from "./picture-draft.ts";
 import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Status } from "../preview/model.ts";
-import { type RunActions, RunActionsContext } from "./run-actions.ts";
+import { type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
 
 interface ReadFailure {
   readonly error: unknown;
@@ -331,10 +331,10 @@ function useRunActionsFor(id: string, view: JobView | undefined) {
   const searchModel =
     view?.application.sourceUrl === null && view.agent.openCode ? view.agent.model : null;
   const pi = view?.agent.pi === true;
-  const piNeedsLink = view?.application.sourceUrl === null && pi;
+  const retryOff = view !== undefined && retryOffFor(view, pi);
   return useMemo(
-    () => ({ ...actionsFor(id, address, searchModel), pi, piNeedsLink }),
-    [id, address, searchModel, pi, piNeedsLink],
+    () => ({ ...actionsFor(id, address, searchModel), pi, retryOff }),
+    [id, address, searchModel, pi, retryOff],
   );
 }
 
