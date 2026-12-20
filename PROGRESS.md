@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 319 is in review. Answer its council, merge, then Next 320.
+Next 320 is in review on `steady-long-end`. Run its council, merge, then Next 321.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -318,7 +318,7 @@ The stack holds 235 to 246.
 317. Done.
 318. Done.
 319. Done.
-320. Steady thread-look's long-message end check under load.
+320. Done.
 321. Check the provider before a turn takes over (PR 338).
 322. Say when a Codex folder opens but can't be changed (PR 339).
 323. Read a run whose end reason this build doesn't know (PR 339).
@@ -337,4 +337,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A held form outlasts a turn that never opens the tab, or its own turn the provider check stops.
+- 2026-12-20 The long-message test waits for the feed's end after the window grows.
