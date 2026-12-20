@@ -315,7 +315,7 @@ function useSignInOverview(
   accountViews: ReturnType<typeof useAccountViews>,
 ) {
   const { setCodex, checkCodex } = checks;
-  const { show: showAccount, checkAll, known } = accountViews;
+  const { show: showAccount, checkAll, recheck, known } = accountViews;
   const { holder } = known;
   return useCallback<ShowCodex>(
     (account, view) => {
@@ -339,13 +339,14 @@ function useSignInOverview(
         checkAll();
         return;
       }
+      // Each account that shares the Codex folder has a folder of its own here, so it checks again.
       const aliases = typeof view === "string" ? [] : (view.defaultAliases ?? []);
-      for (const item of list) {
-        const shares = home === undefined ? aliases.includes(item.id) : item.home === home;
-        if (item.id !== account && shares) showAccount(item.id, view);
-      }
+      const sharing = list.filter((item) =>
+        home === undefined ? aliases.includes(item.id) : item.home === home,
+      );
+      recheck(sharing.flatMap((item) => (item.id === account ? [] : [item.id])));
     },
-    [setCodex, checkCodex, showAccount, checkAll, list, holder],
+    [setCodex, checkCodex, showAccount, checkAll, recheck, list, holder],
   );
 }
 

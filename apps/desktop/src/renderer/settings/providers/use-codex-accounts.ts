@@ -68,7 +68,19 @@ export function useAccountViews(ids: readonly string[]) {
     pending.current.delete(id);
     setViews((current) => ({ ...current, [id]: view }));
   }, []);
-  return { known: { views, holder }, checkAll, show };
+  /** Reads `each` again with the reads still under way, so each account shows its newest check. */
+  const recheck = useCallback(
+    (each: readonly string[]) => {
+      const again = new Set([...pending.current, ...each]);
+      setViews((current) => ({
+        ...current,
+        ...Object.fromEntries(each.map((id) => [id, "loading"])),
+      }));
+      readAll([...again]);
+    },
+    [readAll],
+  );
+  return { known: { views, holder }, checkAll, show, recheck };
 }
 
 async function onBrowseHome() {
