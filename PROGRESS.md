@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 324 is in review on `shared-folder-check`. Run its council, merge, then Next 325.
+Next 324 is in review on `shared-folder-check`. Merge, then Next 325.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -330,6 +330,8 @@ The stack holds 235 to 246.
 329. Say in the Agent menu when the Codex folder can't be used (PR 345).
 330. Word a run's end for when Try again is hidden, on a Pi job with no link, or does nothing (PR 346).
 331. Open a run with an event kind a newer build added, and keep a newer build's fields on rewrite (PR 346).
+332. Refresh statuses after a sign-out whose Codex goes before its check (PR 347).
+333. Check the default Codex after a made account's sign-in while its holder loads (PR 347).
 
 ## Questions
 
@@ -343,4 +345,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 After a sign-in or sign-out, Settings checks each account sharing the Codex folder again, so one whose own folder moved still says so.
+- 2026-12-20 A sign-in or sign-out checks again only the accounts sharing its Codex folder and lets other checks finish.

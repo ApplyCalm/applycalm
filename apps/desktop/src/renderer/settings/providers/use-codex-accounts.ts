@@ -34,22 +34,32 @@ export function useAccountViews(ids: readonly string[]) {
   const [views, setViews] = useState<Readonly<Record<string, CodexView>>>({});
   // Add and Remove change which account holds the default folder, and both change the list.
   const [holder, setHolder] = useState<string | null>();
-  const pending = useRef(new Set<string>());
-  const readAll = useCallback((each: readonly string[]) => {
-    const mine = new Set(each);
-    pending.current = mine;
+  // Each account's newest read. A read that answers after a newer one started is dropped.
+  const pending = useRef(new Map<string, symbol>());
+  const readEach = useCallback((each: readonly string[]) => {
     const readOne = async (id: string) => {
+      const mine = Symbol(id);
+      pending.current.set(id, mine);
       const view = await readCodex(id);
-      if (pending.current !== mine || !mine.delete(id)) return;
+      if (pending.current.get(id) !== mine) return;
+      pending.current.delete(id);
       setViews((current) => ({ ...current, [id]: view }));
     };
     for (const id of each) void readOne(id);
-    const readHeld = async () => {
-      const id = await readHolder();
-      if (pending.current === mine) setHolder(id);
-    };
-    void readHeld();
   }, []);
+  const readAll = useCallback(
+    (each: readonly string[]) => {
+      const reads = new Map<string, symbol>();
+      pending.current = reads;
+      readEach(each);
+      const readHeld = async () => {
+        const id = await readHolder();
+        if (pending.current === reads) setHolder(id);
+      };
+      void readHeld();
+    },
+    [readEach],
+  );
   // The ids as one string, so the check runs again only when the list of accounts changes.
   const listed = ids.join("\n");
   useEffect(() => {
@@ -68,17 +78,17 @@ export function useAccountViews(ids: readonly string[]) {
     pending.current.delete(id);
     setViews((current) => ({ ...current, [id]: view }));
   }, []);
-  /** Reads `each` again with the reads still under way, so each account shows its newest check. */
+  /** Reads `each` again. The other accounts' reads under way still show when they answer. */
   const recheck = useCallback(
     (each: readonly string[]) => {
-      const again = new Set([...pending.current, ...each]);
+      if (each.length === 0) return;
       setViews((current) => ({
         ...current,
         ...Object.fromEntries(each.map((id) => [id, "loading"])),
       }));
-      readAll([...again]);
+      readEach(each);
     },
-    [readAll],
+    [readEach],
   );
   return { known: { views, holder }, checkAll, show, recheck };
 }

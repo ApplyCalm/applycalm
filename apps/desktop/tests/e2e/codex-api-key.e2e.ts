@@ -331,10 +331,8 @@ void test(
       await shown(statusOf(page).getByText(say("settings.providers.signedInDone")));
       await side.click();
       await shown(page.getByRole("heading", { name: "Side", exact: true }));
-      assert.equal(
-        await statusOf(page).getByText(say("settings.providers.state.codexReadyApiKey")).count(),
-        1,
-      );
+      // Work's answer sends Side, which shares its folder, to check its own again.
+      await shown(statusOf(page).getByText(say("settings.providers.state.codexReadyApiKey")));
     } finally {
       await app.close();
     }
