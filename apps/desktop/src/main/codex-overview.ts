@@ -135,12 +135,12 @@ export async function signOutOf(
             return { kind: "failed", overview: current.signedIn ? current : checked };
           }
           if (checked.state === "homeChanged") return { kind: "homeChanged", overview: checked };
-          // Codex changed or went before the check, so the page shows the Codex there is now.
-          if (checked.binaryPath !== cfg.binaryPath)
-            return { kind: "failed", overview: await overviewOf(services, account, { signal }) };
+          // A Codex that changed or went before the check can't confirm the sign-out, but the page still
+          // shows the Codex there is now.
           const cleared =
-            checked.state === "signedOut" ||
-            (checked.state === "ready" && checked.accountKind === null);
+            checked.binaryPath === cfg.binaryPath &&
+            (checked.state === "signedOut" ||
+              (checked.state === "ready" && checked.accountKind === null));
           const kind = confirmed && cleared ? "signedOut" : "failed";
           // Settings then shows what a check finds, which names a folder that takes no new file.
           if (await folderOf(env)) return { kind, overview: checked };
