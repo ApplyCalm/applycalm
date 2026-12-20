@@ -36,7 +36,10 @@ export interface HeldLines {
   readonly open: (application: number) => string[];
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
   readonly send: (application: number, form: string) => Promise<void>;
-  /** The forms `application`'s feed shows that may still end, whichever application has each tab. */
+  /**
+   * The forms `application`'s feed shows that Send it may still send, whichever application has
+   * each tab: held, or pressed and still writing the note.
+   */
   readonly formsOf: (application: number, tabId?: number) => ReadonlySet<string>;
 }
 
@@ -48,11 +51,19 @@ interface Line {
 
 /**
  * The forms on `application`'s line in `owners`, on the tab `tabId` if given, with one whose Send it
- * still writes its note.
+ * still writes its note, but none in `sent`, which went on their way and need no tab.
  */
-function formsOnLine(owners: ReadonlyMap<string, Line>, application: number, tabId?: number) {
+function formsOnLine(
+  owners: ReadonlyMap<string, Line>,
+  sent: ReadonlySet<string>,
+  application: number,
+  tabId?: number,
+) {
   const on = [...owners].filter(
-    ([, line]) => line.application === application && (tabId === undefined || line.tab === tabId),
+    ([form, line]) =>
+      line.application === application &&
+      (tabId === undefined || line.tab === tabId) &&
+      !sent.has(form),
   );
   return new Set(on.map(([form]) => form));
 }
@@ -67,6 +78,7 @@ interface Sending {
   readonly options: HeldOptions;
   readonly owners: ReadonlyMap<string, Line>;
   readonly letGo: Set<string>;
+  readonly sent: Set<string>;
   readonly writes: ReturnType<typeof oneAtATime>;
 }
 
@@ -93,7 +105,7 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
   // Another application's turn may have taken the tab while the note was written, so the press
   // takes its note back, and the card's Send it works again after.
   if (mayGo(options, application, line)) {
-    sendForm(form);
+    if (sendForm(form)) sending.sent.add(form);
     return;
   }
   try {
@@ -112,6 +124,8 @@ export function heldLines(options: HeldOptions): HeldLines {
   const shown = new Map<string, number>();
   // The forms Send it let go, until each ends, so a press on a card still showing does nothing.
   const letGo = new Set<string>();
+  // The forms of those that left this computer, until each ends.
+  const sent = new Set<string>();
   // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
   const writes = oneAtATime();
   const keep = (application: number, write: Parameters<Workspace>[0], kept: () => void) => {
@@ -126,6 +140,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     if (application === undefined) return;
     owners.delete(form.id);
     letGo.delete(form.id);
+    sent.delete(form.id);
     const noted = { form: form.id, sent: end === "sent" };
     const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
     keep(application, noteHeldEnded(application, note), () => shown.delete(form.id));
@@ -151,9 +166,9 @@ export function heldLines(options: HeldOptions): HeldLines {
   return {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
-    formsOf: (application, tabId) => formsOnLine(owners, application, tabId),
+    formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
     send: async (application, form) => {
-      await letGoOf({ options, owners, letGo, writes }, application, form);
+      await letGoOf({ options, owners, letGo, sent, writes }, application, form);
       changed(application);
     },
   };

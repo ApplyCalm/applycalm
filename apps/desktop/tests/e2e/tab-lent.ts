@@ -37,6 +37,7 @@ export async function lentTab(page: WebContents, folder: string) {
   await takenAsOtherStarts(page, join(folder, "taken"));
   await pressedAsOtherOpens(page, join(folder, "pressed"));
   await lentAsNoteWritten(page, join(folder, "noting"));
+  await sentBeforeOtherFails(page, join(folder, "sent"));
 }
 
 /** What a turn does with the tab: before its tools open it, and once they have. */
@@ -265,5 +266,35 @@ async function lentAsNoteWritten(page: WebContents, folder: string) {
   readers.giveBack(other);
   await form.send(first);
   assert.deepEqual([form.answers, await letGoNotes(saved, first)], [[false], 1]);
+  await leave(readers, first);
+}
+
+/**
+ * The other application's form went on its Send it before the first held one on the same tab. A
+ * form on its way needs no tab, so the other's failed start gives the tab back for the first's.
+ */
+async function sentBeforeOtherFails(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const first = await workspace(newJob());
+  await workspace(startRun(first, "codex"));
+  const other = await workspace(newJob());
+  await workspace(startRun(other, "codex"));
+  const lines = { of: other };
+  const { readers, held, start } = turnsOnTab(page, workspace, folder, {
+    harness: failing,
+    line: () => lines.of,
+  });
+  await readers.readerFor(other);
+  const sent = holdOn(page, held, -9);
+  await sent.send(other);
+  await readers.readerFor(first);
+  lines.of = first;
+  const form = holdOn(page, held, -10);
+  await assert.rejects(start(other), STOPPED);
+  await form.send(first);
+  assert.deepEqual(
+    [sent.answers, form.answers, tabOwners.ownerOf(page.id)],
+    [[false], [false], first],
+  );
   await leave(readers, first);
 }
