@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 330 is PR 353, on `retry-words`. Then 331.
+Next 331 is on `later-events`. Then 332.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -329,7 +329,7 @@ The stack holds 235 to 246.
 328. Done.
 329. Done.
 330. Done.
-331. Open a run with a newer build's event kind and keep its fields on rewrite (PR 346).
+331. Done.
 332. Refresh statuses after a sign-out whose Codex goes before its check (PR 347).
 333. Check the default Codex after a made account's sign-in while its holder loads (PR 347).
 334. Keep another application's held form when a harness fails before its turn starts.
@@ -350,4 +350,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A run's end tells the person to press Try again only where Try again can start a turn.
+- 2026-12-20 A run holding an event a newer build added opens, and keeps that event when written again.

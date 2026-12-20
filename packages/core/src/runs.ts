@@ -8,11 +8,16 @@ import {
   AT_WORK,
   keepFoundLink,
 } from "./applications.ts";
-import { type NewRunEvent, RunEndNote, RunEvent, type RunEventInput } from "./run-events.ts";
+import {
+  isKnownEvent,
+  type NewRunEvent,
+  RunEndNote,
+  RunEvent,
+  type RunEventInput,
+  SavedEventsJson,
+} from "./run-events.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
-
-const EventsJson = Schema.fromJsonString(Schema.Array(RunEvent));
 
 export const RunState = Schema.Literals(["working", "ended", "failed"]);
 
@@ -122,10 +127,11 @@ export const endRun = (id: number, state: "ended" | "failed", note?: RunEndNote)
     yield* sql.withTransaction(ending);
   });
 
-const Kept = Schema.Struct({ application: Schema.Int, events: EventsJson });
+const Kept = Schema.Struct({ application: Schema.Int, events: SavedEventsJson });
+type Saved = (typeof Kept.Type)["events"];
 
-/** Adds `events` to run `id`, and answers with the run's application. Run it in a transaction. */
-export const append = (id: number, events: readonly NewRunEvent[]) =>
+/** Writes run `id`'s saved events as `change` gives them back, and answers with its application. */
+const rewrite = (id: number, change: (saved: Saved) => Saved) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
@@ -138,10 +144,23 @@ export const append = (id: number, events: readonly NewRunEvent[]) =>
     });
     const found = yield* find(id);
     if (Option.isNone(found)) return yield* new RunNotFound({ id });
-    const kept = JSON.stringify([...found.value.events, ...events]);
+    const kept = JSON.stringify(change(found.value.events));
     yield* sql`UPDATE agent_runs SET events_json = ${kept} WHERE id = ${id}`;
     return found.value.application;
   });
+
+/** Adds `events` to run `id`, and answers with the run's application. Run it in a transaction. */
+export const append = (id: number, events: readonly NewRunEvent[]) =>
+  rewrite(id, (saved) => [...saved, ...events]);
+
+/**
+ * Writes run `id`'s events again: each this build knows as `change` gives it back, or not at all
+ * where it gives none, and each a newer build added as saved. Run it in a transaction.
+ */
+export const rewriteEvents = (id: number, change: (event: RunEvent) => RunEvent | undefined) =>
+  rewrite(id, (saved) =>
+    saved.flatMap((event) => (isKnownEvent(event) ? (change(event) ?? []) : event)),
+  );
 
 /** Adds a step or the agent's words to run `id`'s feed, at the time it happened. Answers its application. */
 export const addRunEvent = (id: number, event: RunEventInput) =>
@@ -197,13 +216,15 @@ export const runsOf = (application: number) =>
     const sql = yield* SqlClient.SqlClient;
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
-      Result: Schema.Struct({ ...StoredRun.fields, events: EventsJson }),
+      Result: Schema.Struct({ ...StoredRun.fields, events: SavedEventsJson }),
       execute: (key) => sql`
         SELECT id, state, started_at AS startedAt, ended_at AS endedAt, events_json AS events
         FROM agent_runs WHERE application_id = ${key} AND parent_run_id IS NULL ORDER BY id
       `,
     });
-    return yield* findAll(application);
+    // A newer build's events of kinds this build doesn't know stay saved, out of what it reads.
+    const runs = yield* findAll(application);
+    return runs.map((run) => ({ ...run, events: run.events.filter(isKnownEvent) }));
   });
 
 /** The site ask of `application` that waits on the person, in whichever run asked it. */

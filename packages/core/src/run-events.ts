@@ -320,3 +320,27 @@ const LaterEnd = Schema.StructWithRest(
 /** An event of a run's feed as saved: one this build adds, or an end a newer build saved. */
 export const RunEvent = Schema.Union([NewRunEvent, LaterEnd]);
 export type RunEvent = typeof RunEvent.Type;
+
+/** Whether this build knows the saved event `event`. */
+export const isKnownEvent = Schema.is(RunEvent);
+
+const KNOWN_KINDS: ReadonlySet<string> = new Set(
+  NewRunEvent.members.map((member) => member.fields.kind.literal),
+);
+
+/**
+ * An event a newer build saved, of a kind this build doesn't know, with any fields of its own. A
+ * malformed event of a kind this build knows is no such event, so it still fails to read.
+ */
+const LaterEvent = Schema.StructWithRest(
+  Schema.Struct({ kind: Schema.String.check(Schema.makeFilter((kind) => !KNOWN_KINDS.has(kind))) }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+/**
+ * A run's events as saved, as JSON: those this build knows, which `isKnownEvent` picks out, and
+ * those a newer build added, which a run writes back as they were.
+ */
+export const SavedEventsJson = Schema.fromJsonString(
+  Schema.Array(Schema.Union([RunEvent, LaterEvent])),
+);

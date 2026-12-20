@@ -6,7 +6,7 @@ import { ApplicationNotFound, ApplicationRoute, ApplicationStatus } from "./appl
 import { listCvs } from "./cvs.ts";
 import { messagesOf } from "./messages.ts";
 import { givenAnswers, waitingQuestions } from "./questions.ts";
-import { RunEvent } from "./run-events.ts";
+import { isKnownEvent, SavedEventsJson } from "./run-events.ts";
 import { append, confirmedHosts, RunEnded, RunNotFound, runsOf, RunState } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -66,7 +66,6 @@ export const HandoverBrief = Schema.Struct({
 export type HandoverBrief = typeof HandoverBrief.Type;
 
 const HandoverBriefJson = Schema.fromJsonString(HandoverBrief);
-const EventsJson = Schema.fromJsonString(Schema.Array(RunEvent));
 
 const AppBriefRow = Schema.Struct({
   id: Schema.Int,
@@ -267,7 +266,7 @@ const HelperRow = Schema.Struct({
   state: RunState,
   harness: Schema.String,
   modelLabel: Schema.NullOr(Schema.String),
-  events: EventsJson,
+  events: SavedEventsJson,
 });
 
 /** Reads one helper run's status and result, strictly scoped to `parentRunId`. */
@@ -286,8 +285,9 @@ export const helperRunStatus = (parentRunId: number, helperRunId: number) =>
     const found = yield* find();
     if (Option.isNone(found)) return yield* new HelperNotFound({ helperRunId });
     const row = found.value;
+    const said = row.events.filter(isKnownEvent);
     const result =
-      row.events.flatMap((event) => (event.kind === "agent" ? [event.text] : [])).at(-1) ?? null;
+      said.flatMap((event) => (event.kind === "agent" ? [event.text] : [])).at(-1) ?? null;
     return {
       taskId: row.id,
       status: row.state,

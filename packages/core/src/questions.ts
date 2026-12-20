@@ -5,7 +5,7 @@
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
-import { append, atWork, changeStatus, runsOf } from "./runs.ts";
+import { append, atWork, changeStatus, rewriteEvents, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -71,12 +71,9 @@ export const pauseQuestions = (
       // An answer may have arrived before the turn saved its stop reason.
       yield* changeStatus(application, "needs_you", ["in_progress"]);
       if (reason === "held" || needsHandBack(run.events)) return;
-      const kept = JSON.stringify(
-        run.events.map((event) =>
-          event.kind === "question" ? { ...event, needsHandBack: true } : event,
-        ),
+      yield* rewriteEvents(id, (event) =>
+        event.kind === "question" ? { ...event, needsHandBack: true } : event,
       );
-      yield* sql`UPDATE agent_runs SET events_json = ${kept} WHERE id = ${id}`;
     });
     yield* sql.withTransaction(pause);
   });
