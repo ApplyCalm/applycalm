@@ -3,7 +3,7 @@
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
-import { append, changeStatus, runsOf, type StoredRun } from "./runs.ts";
+import { append, changeStatus, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
 
 /** A form held: its id, and the site it goes to. */
 export interface HeldNote {
@@ -32,12 +32,9 @@ const runThatHeld = (runs: readonly StoredRun[], form: string) =>
 /** Removes the notes of the held form `form`, held and ended, from the runs of `runs`. */
 const dropNote = (runs: readonly StoredRun[], form: string) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
     const noted = notesForm(form);
-    for (const run of runs.filter((each) => each.events.some(noted))) {
-      const kept = JSON.stringify(run.events.filter((event) => !noted(event)));
-      yield* sql`UPDATE agent_runs SET events_json = ${kept} WHERE id = ${run.id}`;
-    }
+    for (const run of runs.filter((each) => each.events.some(noted)))
+      yield* rewriteEvents(run.id, (event) => (noted(event) ? undefined : event));
   });
 
 /** How a note is written. */
