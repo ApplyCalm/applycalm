@@ -25,6 +25,10 @@ const notesForm = (form: string) => (event: RunEvent) =>
   (event.kind === "held" || event.kind === "heldLetGo" || event.kind === "heldEnded") &&
   event.form === form;
 
+/** Whether an event notes that Send it let the form `form` go. */
+const letGoOf = (form: string) => (event: RunEvent) =>
+  event.kind === "heldLetGo" && event.form === form;
+
 /** The run of `runs` that noted the form `form` held. */
 const runThatHeld = (runs: readonly StoredRun[], form: string) =>
   runs.find((run) => run.events.some((event) => event.kind === "held" && event.form === form));
@@ -90,3 +94,18 @@ export const noteHeldEnded = (application: number, end: HeldEnd) =>
  */
 export const noteLetGo = (application: number, form: string) =>
   noteOn(application, (at) => ({ kind: "heldLetGo", form, at }), { heldOn: form });
+
+/**
+ * Takes back the note that Send it let the form `form` go, as another application's turn took its
+ * tab before it went, so the form shows held, and not sent if the app quits before it goes (§4.4).
+ */
+export const takeBackLetGo = (application: number, form: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const letGo = letGoOf(form);
+    const writing = Effect.gen(function* () {
+      for (const run of (yield* runsOf(application)).filter((each) => each.events.some(letGo)))
+        yield* rewriteEvents(run.id, (event) => (letGo(event) ? undefined : event));
+    });
+    yield* sql.withTransaction(writing);
+  });

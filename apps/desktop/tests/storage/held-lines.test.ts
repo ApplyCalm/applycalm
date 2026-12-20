@@ -213,7 +213,7 @@ void test("Send it while another application's turn has the form's tab sends not
 });
 
 void test("Send it whose tab another application's turn takes while its note is written sends nothing, and works once it is back", async () => {
-  const { workspace, application, held, sentBy, using, during, untilTold } = await lines(
+  const { workspace, application, held, sentBy, using, during, untilTold, notes } = await lines(
     (id) => id,
   );
   held.watch.held(form("4f0c"), undefined);
@@ -223,10 +223,12 @@ void test("Send it whose tab another application's turn takes while its note is 
     using.by = other;
   };
   await held.send(application, "4f0c");
+  // The first press let nothing go, so its note is taken back and the form shows held.
+  assert.deepEqual(await notes(), [{ kind: "held", form: "4f0c", site: SITE }]);
   delete using.by;
-  // The first press let nothing go, so this one sends the form.
   await held.send(application, "4f0c");
   assert.deepEqual(sentBy, [application, application]);
+  assert.deepEqual((await notes()).slice(1), [{ kind: "heldLetGo", form: "4f0c" }]);
 });
 
 void test("a second Send it, at once or later, neither takes the tab nor notes the form again", async () => {

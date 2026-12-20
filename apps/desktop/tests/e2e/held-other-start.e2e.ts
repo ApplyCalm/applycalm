@@ -188,6 +188,8 @@ void test(
       }
       // The card's Send it, awaited until its handler is done, so a form it let go is on its way
       // before the other turn starts (council on PR 357).
+      // The form is still held as the other turn's tools are up, so Send it has a form to refuse.
+      assert.deepEqual(await endsOf(app.page, id), []);
       const [form = ""] = await heldOf(app.page, id);
       const press = { application: id, form };
       await app.page.evaluate((given) => window.applycalm.sendHeldForm(given), press);

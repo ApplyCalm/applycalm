@@ -248,11 +248,7 @@ export function heldFor(
 
 /** Gives the person the tab `application`'s turn drives (or all when omitted), and tells the page. */
 export function givePersonTab(runs: Runs, application?: number): void {
-  if (application !== undefined) {
-    // The tab stays that application's after its turn, so Send it sends a form held there.
-    runs.readers.keep(application);
-    if (!runs.driven.has(application)) formHeld(runs, application);
-  }
+  if (application !== undefined && !runs.driven.has(application)) formHeld(runs, application);
   for (const [id, driven] of runs.driven) {
     if (application !== undefined && application !== id) continue;
     if (typeof driven.run !== "number" && driven.run !== "continuing") continue;
@@ -371,10 +367,13 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
 
 /**
  * A turn whose harness never hands its agent the task leaves the tab to the application that had
- * it, so a form, a download or a new tab there is that application's again (§4.4).
+ * it, so a form, a download or a new tab there is that application's again (§4.4). A form held
+ * there on the turn's own line keeps the tab, so its Send it still sends it.
  */
 function leaveTab(runs: Runs, application: number, made: Made): void {
-  if (made.onTab && made.took !== true) runs.readers.giveBack(application);
+  if (!made.onTab || made.took === true) return;
+  const { heldForms, tab } = runs.options;
+  if (heldForms(application, tab().id).size === 0) runs.readers.giveBack(application);
 }
 
 type TurnScope = (TurnRun | SearchRun) & Partial<Confirmed>;
