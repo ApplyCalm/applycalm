@@ -27,3 +27,19 @@ void test("a folder that refuses a new file says so", async () => {
     rmSync(parent, { recursive: true });
   }
 });
+
+void test("a failure that says nothing of the folder's rules rises", async () => {
+  const parent = mkdtempSync(join(tmpdir(), "takes-files-"));
+  // A folder path so long that the check file's own path passes the system's limit.
+  const limit = process.platform === "darwin" ? 1024 : 4096;
+  let folder = parent;
+  while (folder.length < limit - 20) {
+    folder = join(folder, "f".repeat(Math.max(1, Math.min(200, limit - 21 - folder.length))));
+    mkdirSync(folder);
+  }
+  try {
+    await assert.rejects(takesFiles(folder), { code: "ENAMETOOLONG" });
+  } finally {
+    rmSync(parent, { recursive: true });
+  }
+});

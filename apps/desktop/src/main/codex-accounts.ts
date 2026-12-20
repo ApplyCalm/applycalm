@@ -154,7 +154,6 @@ async function realFolder(path: string): Promise<Folder | { readonly problem: Ho
     if (!stats.isDirectory()) return { problem: "noFolder" };
     // Codex reads and writes in its home, so a folder the person cannot use is no home.
     await access(real, constants.R_OK | constants.W_OK | constants.X_OK);
-    if (!(await takesFiles(real))) return { problem: "noAccess" };
     return { real, mode: stats.mode, uid: stats.uid };
   } catch (error) {
     if (isMissing(error) || isNotFolder(error) || isLoop(error)) return { problem: "noFolder" };
@@ -199,6 +198,9 @@ async function namedHome(
   if ("problem" in found) return found;
   if (within(await realpath(data), found.real)) return { problem: "inData" };
   if (!personal(found, personNow())) return { problem: "shared" };
+  // `access` checks no Windows folder rules (ACLs), so the home must also take a file. Only the
+  // person's own folder gets one.
+  if (!(await takesFiles(found.real))) return { problem: "noAccess" };
   return { real: found.real };
 }
 
@@ -245,7 +247,8 @@ export async function homeHolds(
   if (!named && within(accountsFolder(data), home)) {
     const found = await realFolder(home);
     if ("problem" in found || !personal(found, personNow())) return false;
-    return found.real === join(await realpath(data), relative(data, home));
+    if (found.real !== join(await realpath(data), relative(data, home))) return false;
+    return await takesFiles(found.real);
   }
   const found = await namedHome(data, home);
   return "real" in found && found.real === home;
