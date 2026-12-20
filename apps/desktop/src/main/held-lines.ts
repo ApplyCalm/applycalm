@@ -87,10 +87,11 @@ export function heldLines(options: HeldOptions): HeldLines {
       // A form another application's feed shows, one gone since the page drew it, or one already
       // on its way is not sent, and leaves the tab to whichever turn drives it now.
       if (owners.get(form) === application && !letGo.has(form)) {
+        // Marked first, so a press while the note is written does nothing. A failed note sends nothing.
+        letGo.add(form);
         options.sends(application);
         // The note goes first, so a form on its way when the app quits says no answer, never unsent.
         await writes.inTurn(() => workspace(noteLetGo(application, form)));
-        letGo.add(form);
         sendForm(form);
       }
       changed(application);
