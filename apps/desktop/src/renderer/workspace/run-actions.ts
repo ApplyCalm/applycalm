@@ -1,13 +1,15 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext } from "react";
-import type { OpenEmailResult } from "../../shared/job.ts";
+import type { JobView, OpenEmailResult } from "../../shared/job.ts";
+import { atWork } from "../applications/live-record.ts";
 import type { Status } from "../preview/model.ts";
 
 export interface RunActions {
   /** The person's answer on the site card, about the host it showed. */
   readonly answerSite: (domain: string, confirmed: boolean) => void;
   readonly pi?: boolean;
-  readonly piNeedsLink?: boolean;
+  /** Try again would start no turn, so a run's end neither offers it nor tells the person to press it. */
+  readonly retryOff?: boolean;
   readonly searchModel?: string | null;
   readonly tryAgain: () => void;
   /** The person sends the run to the provider their Codex names (ARCHITECTURE §3.3). */
@@ -43,6 +45,15 @@ export interface RunActions {
   /** The picture of the form run `run` handed over at its handoff `handoff`, or null when none is kept. */
   readonly formPicture?: (run: number, handoff: number) => Promise<string | null>;
 }
+
+/**
+ * Whether Try again would start no turn: the main process starts none once the posting closed or
+ * the application left work, and Pi can't search for a job with no link.
+ */
+export const retryOffFor = ({ application }: JobView, pi: boolean): boolean =>
+  !atWork(application.status) ||
+  application.postingClosedAt !== null ||
+  (pi && application.sourceUrl === null);
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);
 

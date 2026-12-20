@@ -19,13 +19,37 @@ const NO_RETRY: readonly RunEnd[] = [
 /**
  * The run ended before its work was done: why, what to do, and Try again, as the owner chose on
  * 2026-12-02. Codex's reasons take CV import's approved words. An error Codex ended on shows what
- * Codex said, as T3 Code shows a provider's failure: as text, never as a link.
+ * Codex said, as T3 Code shows a provider's failure: as text, never as a link. Where Try again
+ * would start no turn, the end says only why.
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
+  const actions = useRunActions();
+  const words = useEndWords(actions?.pi);
+  const why = useWhyWords(words, actions?.pi);
+  const retryOff = actions?.retryOff === true;
+  // The person's own Stop, Take control or work on another application is no fault: a quiet mark.
+  const byPerson = ["byPerson", "tookControl", "otherApplication"].includes(item.reason);
+  const mark = item.reason === "tookControl" ? Hand : byPerson ? Square : CircleAlert;
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p className="flex items-baseline gap-2 text-small">
+        <When at={item.at} />
+        <Icon
+          icon={mark}
+          className={`mt-0.5 self-start ${byPerson ? "text-ink-muted" : "text-attention"}`}
+        />
+        <span>{(retryOff ? why : words)[item.reason]}</span>
+      </p>
+      {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
+      {retryOff || NO_RETRY.includes(item.reason) ? null : <Retry />}
+    </div>
+  );
+}
+
+/** Each reason's words by its whole key, so every message is found where it is used. */
+function useEndWords(pi: boolean | undefined): Record<RunEnd, string> {
   const { t } = useTranslation();
-  const pi = useRunActions()?.pi;
-  // Each reason's words by its whole key, so every message is found where it is used.
-  const words: Record<RunEnd, string> = {
+  return {
     piEffort: t("run.ended.piEffort"),
     piFailed: t("run.ended.piFailed"),
     piLink: t("settings.providers.pi.link"),
@@ -60,23 +84,38 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     noResults: t("run.ended.noResults"),
     laterBuild: t("run.ended.laterBuild"),
   };
-  // The person's own Stop, Take control or work on another application is no fault: a quiet mark.
-  const byPerson = ["byPerson", "tookControl", "otherApplication"].includes(item.reason);
-  const mark = item.reason === "tookControl" ? Hand : byPerson ? Square : CircleAlert;
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <p className="flex items-baseline gap-2 text-small">
-        <When at={item.at} />
-        <Icon
-          icon={mark}
-          className={`mt-0.5 self-start ${byPerson ? "text-ink-muted" : "text-attention"}`}
-        />
-        <span>{words[item.reason]}</span>
-      </p>
-      {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
-      {NO_RETRY.includes(item.reason) ? null : <Retry />}
-    </div>
-  );
+}
+
+/** Each reason's words without the step of pressing Try again, for an end Try again can't follow. */
+function useWhyWords(
+  words: Record<RunEnd, string>,
+  pi: boolean | undefined,
+): Record<RunEnd, string> {
+  const { t } = useTranslation();
+  return {
+    ...words,
+    codexMissing: t("run.endedWhy.codexMissing"),
+    codexVersion: t("run.endedWhy.codexVersion"),
+    signedOut: t("run.endedWhy.signedOut"),
+    serverName: t("run.endedWhy.serverName"),
+    homeChanged: t("run.endedWhy.homeChanged"),
+    folderUnusable: t("run.endedWhy.folderUnusable"),
+    accountFolderChanged: t("run.endedWhy.accountFolderChanged"),
+    modelNotListed: t("run.endedWhy.modelNotListed"),
+    piEffort: t("run.endedWhy.piEffort"),
+    piStopped: t("run.endedWhy.piStopped"),
+    picturesUnsupported: pi ? t("run.endedWhy.piPictures") : t("run.endedWhy.picturesUnsupported"),
+    stopped: t("run.endedWhy.stopped"),
+    codexError: t("run.endedWhy.codexError"),
+    laterBuild: t("run.endedWhy.laterBuild"),
+    byPerson: t("run.endedWhy.byPerson"),
+    otherApplication: t("run.endedWhy.otherApplication"),
+    notPublic: t("run.ended.notPublicSaved"),
+    noCv: t("run.endedWhy.noCv"),
+    noPage: t("run.endedWhy.noPage"),
+    providerChanged: t("run.endedWhy.providerChanged"),
+    noResults: t("run.endedWhy.noResults"),
+  };
 }
 
 /** What the agent said as its run ended. A newer build may have ended any agent's run, not Codex's. */
@@ -95,7 +134,6 @@ function Said({ reason, said }: { readonly reason: RunEnd; readonly said: string
 function Retry() {
   const { t } = useTranslation();
   const actions = useRunActions();
-  if (actions?.piNeedsLink) return null;
   return (
     <>
       {actions?.searchModel ? (
