@@ -314,7 +314,7 @@ function useSignInOverview(
   checks: Checks,
   accountViews: ReturnType<typeof useAccountViews>,
 ) {
-  const { setCodex, checkCodex } = checks;
+  const { setCodex, checkCodex, checkProviders } = checks;
   const { show: showAccount, checkAll, recheck, known } = accountViews;
   const { holder } = known;
   return useCallback<ShowCodex>(
@@ -322,15 +322,23 @@ function useSignInOverview(
       // A named home can also be the person's default, whose path the page never sees.
       const unconfirmed =
         view === "failed" || view === "loading" || (view.state === "error" && !view.signedIn);
+      if (account === null) setCodex(view);
+      else showAccount(account, view);
+      // Every account runs the same Codex, so a Codex that went is gone for each of them, and from
+      // where Settings last found it.
+      if (typeof view !== "string" && view.state === "missing") {
+        checkProviders();
+        if (account !== null) checkCodex();
+        recheck(list.flatMap((item) => (item.id === account ? [] : [item.id])));
+        return;
+      }
       if (account === null) {
-        setCodex(view);
         // So can the home of an account ApplyCalm made, whose folder then holds the default one.
         if (holder === null && !list.some((item) => item.home !== undefined)) return;
         checkAll();
         if (unconfirmed) checkCodex();
         return;
       }
-      showAccount(account, view);
       const home = list.find((item) => item.id === account)?.home;
       if (home === undefined && holder !== account) return;
       checkCodex();
@@ -346,7 +354,7 @@ function useSignInOverview(
       );
       recheck(sharing.flatMap((item) => (item.id === account ? [] : [item.id])));
     },
-    [setCodex, checkCodex, showAccount, checkAll, recheck, list, holder],
+    [setCodex, checkCodex, checkProviders, showAccount, checkAll, recheck, list, holder],
   );
 }
 
