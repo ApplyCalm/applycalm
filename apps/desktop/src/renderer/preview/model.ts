@@ -266,6 +266,7 @@ export type RunEnd =
   | "signedOut"
   | "serverName"
   | "homeChanged"
+  | "folderUnusable"
   | "modelNotListed"
   | "picturesUnsupported"
   | "stopped"

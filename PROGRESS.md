@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 316. Open the pull request for failed provider saves, then Next 317.
+Next 317. Open its pull request, then Next 318.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -315,10 +315,11 @@ The stack holds 235 to 246.
 314. Done.
 315. Done.
 316. Done.
-317. Name an unusable default Codex folder when a job or import ends.
+317. Done.
 318. Name ApplyCalm's own folder when a named account's folder changes, and show it in Settings.
 319. Keep a held form until its turn stops.
 320. Steady thread-look's long-message end check under load.
+321. Check the provider before a turn takes over (PR 338).
 
 ## Questions
 
@@ -332,4 +333,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A provider save that meets a changed folder ends the job or import with the folder notice.
+- 2026-12-20 A job or import names an unusable default Codex folder.
