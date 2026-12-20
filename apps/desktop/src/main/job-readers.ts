@@ -22,8 +22,8 @@ export function readerManager(tab: () => WebContents): ReaderManager {
         tabOwners.bindPrimary(page.id, application);
         return reading.reader;
       }
-      // A form the tab holds for another application drops unsent, as its feed loses the tab (§4.4).
-      dropForms(new Set([page.id]));
+      // A form held for another application drops unsent, as its feed loses the tab (§4.4).
+      dropForms();
       if (reading !== undefined) {
         hostsByApp.set(reading.application, new Set(reading.reader.namedHosts()));
         await reading.reader.close();
