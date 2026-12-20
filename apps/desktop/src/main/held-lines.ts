@@ -43,6 +43,8 @@ export function heldLines(options: HeldOptions): HeldLines {
   const owners = new Map<string, number>();
   // The same, once its note is kept, so the page reads no form open whose note is not there yet.
   const shown = new Map<string, number>();
+  // The forms Send it let go, until each ends, so a press on a card still showing does nothing.
+  const letGo = new Set<string>();
   // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
   const writes = oneAtATime();
   const keep = (application: number, write: Parameters<Workspace>[0], kept: () => void) => {
@@ -56,6 +58,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     const application = owners.get(form.id);
     if (application === undefined) return;
     owners.delete(form.id);
+    letGo.delete(form.id);
     const noted = { form: form.id, sent: end === "sent" };
     const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
     keep(application, noteHeldEnded(application, note), () => shown.delete(form.id));
@@ -81,11 +84,13 @@ export function heldLines(options: HeldOptions): HeldLines {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
     send: async (application, form) => {
-      // A form another application's feed shows, or one gone since the page drew it, is not sent.
-      if (owners.get(form) === application) {
+      // A form another application's feed shows, one gone since the page drew it, or one already
+      // on its way is not sent, and leaves the tab to whichever turn drives it now.
+      if (owners.get(form) === application && !letGo.has(form)) {
         options.sends(application);
         // The note goes first, so a form on its way when the app quits says no answer, never unsent.
         await writes.inTurn(() => workspace(noteLetGo(application, form)));
+        letGo.add(form);
         sendForm(form);
       }
       changed(application);

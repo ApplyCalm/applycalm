@@ -314,7 +314,7 @@ export const turnParamsFor = (
 
 /**
  * Sends one turn on the thread, and answers how the turn ended. `heard.started` hears that the
- * turn starts, once the task went to a Codex still running. Each answer the agent gives goes to
+ * turn starts, once Codex took the task. Each answer the agent gives goes to
  * `heard.said` as it completes, and the addresses each web search lists go to `heard.found`.
  * A turn Codex ends as failed fails with `CodexTurnFailed` when Codex said why, in the words
  * T3 Code shows (`whyFailed`).
@@ -327,7 +327,8 @@ export const runTurn = (
   Effect.scoped(
     Effect.gen(function* () {
       const events = yield* client.subscribe;
-      const started = yield* client.request("turn/start", params, TurnStarted, heard.started);
+      const started = yield* client.request("turn/start", params, TurnStarted);
+      heard.started?.();
       let last: LastError | undefined;
       const ended = Effect.gen(function* () {
         const event = yield* nextEvent(client, events);

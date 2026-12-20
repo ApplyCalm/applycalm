@@ -3,8 +3,8 @@
 // review of 2026-12-13, finding 22). The recorded locked turn plays back, ended as failed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Cause, Effect, Exit, Option } from "effect";
-import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
+import { Cause, Effect, Exit, Option, Schema } from "effect";
+import { CodexGone, CodexRefused, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer } from "../../src/codex/lockdown.ts";
 import { lockThread, runTurn, turnStartParams } from "../../src/codex/session.ts";
 import { CodexTurnFailed } from "../../src/codex/turn-failure.ts";
@@ -153,5 +153,37 @@ void test("a turn whose Codex stopped before it had the task never says it start
     ),
   );
   assert.ok(stopped instanceof CodexGone, String(stopped));
+  assert.equal(starts, 0);
+});
+
+/** The recording to ApplyCalm's `turn/start`, which Codex refuses, as it refuses an unknown effort. */
+function refusedTurnStart() {
+  const cut = cutBeforeTurnStart();
+  const asked = readSession("locked-turn")[cut.length];
+  assert.ok(asked !== undefined);
+  const { id } = Schema.decodeUnknownSync(Schema.Struct({ id: Schema.Number }))(asked.message);
+  const refusal = { id, error: { code: -32600, message: "unknown variant `extreme`" } };
+  return [...cut, asked, { from: "codex" as const, message: refusal }];
+}
+
+void test("a turn whose Codex refused the task never says it starts", async () => {
+  let starts = 0;
+  const heard = {
+    started: () => {
+      starts += 1;
+    },
+  };
+  const refused = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(refusedTurnStart());
+        const client = yield* makeCodexClient(replay.transport, lockedAnswer);
+        const threadId = yield* lockThread(client, THREAD);
+        const params = turnStartParams(threadId, STAND_INS.task);
+        return yield* Effect.flip(runTurn(client, params, heard));
+      }),
+    ),
+  );
+  assert.ok(refused instanceof CodexRefused, String(refused));
   assert.equal(starts, 0);
 });

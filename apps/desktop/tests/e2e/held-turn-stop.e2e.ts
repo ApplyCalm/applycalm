@@ -6,8 +6,9 @@
 // Another application's turn its provider check stops takes nothing over, so the form stays held.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-turn-stop
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -58,6 +59,21 @@ const NEXT_TURN = {
 };
 // A page that sends its form only when the test runs its script, here while a harness starts.
 const LATE = forms.pageUrl("choice-posts-later");
+
+/** The files of a turn whose harness waits to start: the one it makes, and the one it waits for. */
+function startFiles(name: string) {
+  const folder = freshFolder(name);
+  return { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
+}
+
+/** Waits until the scripted harness made `asked`, as its turn's tools are up and it starts. */
+async function harnessStarting(asked: string) {
+  const deadline = Date.now() + STEP_MS;
+  while (!existsSync(asked)) {
+    if (Date.now() > deadline) throw new Error("The next turn's harness did not start");
+    await setImmediate();
+  }
+}
 const ASKS_LATE_TURN = { calls: [read, choose("Start date", "March"), ASK_WHEN] };
 // A turn whose Codex refuses to start, as its setup names a provider the person hasn't confirmed.
 const REFUSED_TURN = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
@@ -166,9 +182,9 @@ for (const language of ["en", "ar"] as const) {
     `in ${language}, a form the page sends while the fill turn's harness starts stays held, and Send it sends it once`,
     LIMIT,
     async () => {
-      const cue = join(freshFolder(`held-starting-cue-${language}`), "start");
+      const files = startFiles(`held-starting-cue-${language}`);
       const done = "Nothing more to fill.";
-      const starting = { calls: [], startsWhen: cue, says: done };
+      const starting = { calls: [], ...files, says: done };
       const turns = turnsIn(language, LATE, [ASKS_LATE_TURN, starting]);
       const app = await appWith(`held-starting-${language}`, language, turns);
       const say = messagesOf(language);
@@ -180,14 +196,13 @@ for (const language of ["en", "ar"] as const) {
         await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
         await question.getByRole("button", { name: say("question.send") }).click();
         // The next turn's tools are up, and its harness waits to start.
-        const stop = app.page.getByRole("button", { name: say("composer.stop"), exact: true });
-        await shown(stop, { timeout: STEP_MS });
+        await harnessStarting(files.startAsked);
         await tabPage(app, LATE).evaluate(() => document.querySelector("form")?.requestSubmit());
         const card = app.page
           .getByRole("article")
           .filter({ hasText: say("feed.held", { site: SITE }) });
         await shown(card, { timeout: STEP_MS });
-        writeFileSync(cue, "");
+        writeFileSync(files.startsWhen, "");
         await shown(app.page.getByText(done), { timeout: STEP_MS });
         // The form gave the tab to the person before the agent had the task, so it stays theirs.
         assert.deepEqual(await endsOf(app.page, id), []);
@@ -206,9 +221,9 @@ for (const language of ["en", "ar"] as const) {
     `in ${language}, Send it while the fill turn's harness starts gives the person the tab, and the form goes once`,
     LIMIT,
     async () => {
-      const cue = join(freshFolder(`held-send-starting-cue-${language}`), "start");
+      const files = startFiles(`held-send-starting-cue-${language}`);
       const done = "Nothing more to fill.";
-      const starting = { calls: [read], startsWhen: cue, says: done };
+      const starting = { calls: [read], ...files, says: done };
       const turns = turnsIn(language, FORM, [ASKS_TURN, starting]);
       const app = await appWith(`held-send-starting-${language}`, language, turns);
       const say = messagesOf(language);
@@ -223,13 +238,14 @@ for (const language of ["en", "ar"] as const) {
         await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
         await question.getByRole("button", { name: say("question.send") }).click();
         // The next turn's tools are up and drive the tab, and its harness waits to start.
+        await harnessStarting(files.startAsked);
         const take = browserBar(app.page).getByRole("button", { name: say("browser.takeControl") });
         await shown(take, { timeout: STEP_MS });
         await card.getByRole("button", { name: say("feed.sendIt") }).click();
         await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
         // The person acted on the tab, so the turn finds it theirs once its harness starts.
         await shown(take, { state: "hidden", timeout: STEP_MS });
-        writeFileSync(cue, "");
+        writeFileSync(files.startsWhen, "");
         await shown(app.page.getByText(done), { timeout: STEP_MS });
         assert.equal(sent(), before + 1);
       } finally {
