@@ -175,6 +175,11 @@ void test(
     const before = sent();
     try {
       await toFill(app.page, say, FORM, "handoff");
+      // The form is held before the other application starts, as in otherRefused.
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
       const id = shownId(app.page);
       await app.page.evaluate(() => {
         location.hash = "#workspace";
