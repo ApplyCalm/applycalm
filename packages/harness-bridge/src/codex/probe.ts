@@ -13,8 +13,8 @@ export class CodexNotFound extends Data.TaggedError("CodexNotFound")<{
 }> {}
 
 /**
- * The person's Codex has no sign-in, so a run could not reach a model. `inFile` says Codex keeps
- * its sign-in in auth.json in its folder, where a file it can't open reads as no sign-in.
+ * The person's Codex has no sign-in, so a run could not reach a model. `inFile` says Codex reads
+ * its sign-in from auth.json in its folder, where a file it can't open reads as no sign-in.
  */
 export class CodexSignedOut extends Data.TaggedError("CodexSignedOut")<{
   readonly inFile: boolean;
@@ -66,14 +66,19 @@ const StoreConfig = Schema.Struct({
   config: Schema.Struct({ cli_auth_credentials_store: Schema.optionalKey(Schema.Unknown) }),
 });
 
-/** Whether Codex keeps its sign-in in auth.json in its folder. "auto" uses a keyring if any. */
+/**
+ * Whether Codex reads its sign-in from auth.json in its folder: in "file" mode, or in "auto" mode
+ * once its keyring holds none, as when it says signed out. A Codex that won't say names no file.
+ */
 const signInInFile = (client: CodexClient, cwd: string) =>
-  Effect.map(
-    client.request("config/read", { cwd, includeLayers: false }, StoreConfig),
-    ({ config }) => {
+  client.request("config/read", { cwd, includeLayers: false }, StoreConfig).pipe(
+    Effect.map(({ config }) => {
       const store = config.cli_auth_credentials_store;
-      return store === undefined || store === null || store === "file";
-    },
+      return store === undefined || store === null || store === "file" || store === "auto";
+    }),
+    // Codex's sign-out stands, read before, so a refused or garbled store names no file.
+    Effect.catchTag("CodexRefused", () => Effect.succeed(false)),
+    Effect.catchTag("SchemaError", () => Effect.succeed(false)),
   );
 const textOrNull = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 const ModelList = Schema.Struct({
@@ -105,7 +110,7 @@ export interface CodexInspection {
   readonly configuredEffort: string | null;
   readonly configuredServiceTier: string | null;
   readonly models: readonly CodexModelOption[];
-  /** Read only when signed out: whether Codex keeps its sign-in in auth.json in its folder. */
+  /** Read only when signed out: whether Codex reads its sign-in from auth.json in its folder. */
   readonly signInInFile?: boolean;
 }
 

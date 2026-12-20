@@ -32,8 +32,13 @@ export async function lockedNamed(overview: CodexOverview, home: string): Promis
   return { ...overview, signInFileLocked: true };
 }
 
-/** `error`, or the locked file when it is Codex's sign-out at a sign-in file it keeps in `home`. */
+/** `error`, or the locked file when it is Codex's sign-out at a sign-in file it reads in `home`. */
 export async function lockedOut(error: unknown, home: string): Promise<unknown> {
   if (!(error instanceof CodexSignedOut) || !error.inFile) return error;
-  return (await signInLocked(home)) ? new SignInLocked() : error;
+  try {
+    return (await signInLocked(home)) ? new SignInLocked() : error;
+  } catch {
+    // The run ends on Codex's own sign-out, which its end names, as no end names this check's.
+    return error;
+  }
 }
