@@ -17,6 +17,7 @@ import {
 } from "./app.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { untilNoCheck } from "./posting-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -28,18 +29,21 @@ const STOPS = { turns: [{ calls: [], ended: "interrupted" }] };
 // Each test's job has a posting of its own, so closing one leaves the others open.
 const postingOf = (name: string) => `${forms.pageUrl("employer")}?posting=${name}`;
 
-/** Starts an application whose one turn stops, and waits for its end, which offers Try again. */
-async function stoppedRun(name: string, language: "en" | "ar", text: string) {
+/** Starts the app in `language`, where Codex stops each run before it finishes. */
+async function appThatStops(name: string, language: "en" | "ar") {
   const folder = freshFolder(name);
   writeFileSync(fakeHarnessFile(folder), JSON.stringify(STOPS));
   const app = await startApp(folder, { language, appearance: "light" });
-  const say = messagesOf(language);
-  await setPageSize(app.page, { width: 1280, height: 800 });
-  await send(app.page, say, text);
-  const feed = app.page.locator("[data-part=feed]");
+  return { app, say: messagesOf(language) };
+}
+
+/** Starts an application from `text` and waits for its run's end, which offers Try again. */
+async function stoppedRun(page: Page, say: Say, text: string): Promise<void> {
+  await setPageSize(page, { width: 1280, height: 800 });
+  await send(page, say, text);
+  const feed = page.locator("[data-part=feed]");
   await shown(feed.getByRole("button", { name: say("run.tryAgain") }), { timeout: STEP_MS });
   await shown(feed.getByText(say("run.ended.stopped"), { exact: true }));
-  return { app, say };
 }
 
 /** The stopped run's end says why it ended, with no Try again to press or read. */
@@ -69,8 +73,12 @@ for (const language of ["en", "ar"] as const) {
     LIMIT,
     async () => {
       const posting = postingOf("closed-" + language);
-      const { app, say } = await stoppedRun("retry-closed-" + language, language, posting);
+      const since = forms.requests.length;
+      const { app, say } = await appThatStops("retry-closed-" + language, language);
       try {
+        await stoppedRun(app.page, say, posting);
+        // The watch drops a check asked while the workspace's own check still runs.
+        await untilNoCheck(app.page, forms.requests, shownId(app.page), since);
         forms.closePosting(posting);
         await openAgain(app.page);
         await shown(app.page.getByText(say("feed.postingClosed"), { exact: true }), {
@@ -88,8 +96,9 @@ for (const language of ["en", "ar"] as const) {
     LIMIT,
     async () => {
       const posting = postingOf("applied-" + language);
-      const { app, say } = await stoppedRun("retry-applied-" + language, language, posting);
+      const { app, say } = await appThatStops("retry-applied-" + language, language);
       try {
+        await stoppedRun(app.page, say, posting);
         const id = shownId(app.page);
         await app.page.evaluate(
           (application) => window.applycalm.moveApplication({ application, status: "applied" }),
@@ -107,12 +116,9 @@ for (const language of ["en", "ar"] as const) {
     `a run's end on a Pi job with no link offers no Try again, in ${language}`,
     LIMIT,
     async () => {
-      const { app, say } = await stoppedRun(
-        "retry-pi-" + language,
-        language,
-        "Sample Shop support",
-      );
+      const { app, say } = await appThatStops("retry-pi-" + language, language);
       try {
+        await stoppedRun(app.page, say, "Sample Shop support");
         await app.page.evaluate(() =>
           window.applycalm.changeSettings({ piModel: "openai/sample" }),
         );

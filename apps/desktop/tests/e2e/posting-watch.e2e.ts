@@ -28,6 +28,7 @@ import {
   siteCard,
 } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { employerAsked, untilNoCheck } from "./posting-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -74,15 +75,6 @@ async function untilIdle(page: Page): Promise<void> {
   };
   await idle();
 }
-
-/** The requests for the employer's page since `since`, the tab's or the posting watch's. */
-const employerAsked = (since: number, by: "tab" | "watch") =>
-  forms.requests
-    .slice(since)
-    .filter(
-      (request) =>
-        request.path === "/employer" && request.agent.includes("Chrome/") === (by === "tab"),
-    );
 
 void test(
   "a posting that closes while the fit card waits settles the application once the person opens it again",
@@ -184,19 +176,22 @@ void test(
       // Each look reads the application through the page, so the watch's answer has time to come.
       const asked = async (): Promise<void> => {
         await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
-        const both = [employerAsked(since, "tab"), employerAsked(since, "watch")];
+        const both = [
+          employerAsked(forms.requests, since, "tab"),
+          employerAsked(forms.requests, since, "watch"),
+        ];
         if (both.every((requests) => requests.length > 0)) return;
         if (Date.now() > deadline) throw new Error("The tab or the watch never asked");
         await asked();
       };
       await asked();
-      const tab = employerAsked(since, "tab");
+      const tab = employerAsked(forms.requests, since, "tab");
       assert.ok(
         tab.every((request) => request.cookie),
         "the tab was not signed in",
       );
       assert.deepEqual(
-        employerAsked(since, "watch").map(({ method, cookie, agent }) => ({
+        employerAsked(forms.requests, since, "watch").map(({ method, cookie, agent }) => ({
           method,
           cookie,
           agent,
@@ -210,26 +205,6 @@ void test(
     }
   },
 );
-
-/**
- * Waits until no check of application `id`'s posting runs, as the watch drops a check asked while
- * one does. Once the workspace's own check has reached the form server, a check of the test's that
- * reaches it too ran alone, and has kept its answer by the time it returns.
- */
-async function untilNoCheck(page: Page, id: string, since: number): Promise<void> {
-  const deadline = Date.now() + STEP_MS;
-  const heard = () => employerAsked(since, "watch").length;
-  const alone = async (): Promise<void> => {
-    const before = heard();
-    if (before > 0) {
-      await page.evaluate((application) => window.applycalm.checkPosting(application), id);
-      if (heard() > before) return;
-    } else await page.evaluate((application) => window.applycalm.getJob(application), id);
-    if (Date.now() > deadline) throw new Error(`A check of application ${id} still runs`);
-    await alone();
-  };
-  await alone();
-}
 
 void test(
   "a posting that closes after the person applied keeps the day in the record, and the status stays",
@@ -249,7 +224,7 @@ void test(
         (application) => window.applycalm.moveApplication({ application, status: "applied" }),
         id,
       );
-      await untilNoCheck(page, id, since);
+      await untilNoCheck(page, forms.requests, id, since);
       // Opening the record asks about the posting, which now answers closed.
       forms.closePosting(posting);
       await page.evaluate((application) => {

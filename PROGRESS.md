@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 330 is on `retry-words`. Then 331.
+Next 330 is PR 353, on `retry-words`. Then 331.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -336,6 +336,7 @@ The stack holds 235 to 246.
 335. Give the person the tab on Send it before a fill's tools start or in a link's turn; recheck it after a read.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
 337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
+338. Offer no Try again where no turn is due, as while tailored changes wait for Approve CV (PR 353).
 
 ## Questions
 
