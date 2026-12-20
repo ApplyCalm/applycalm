@@ -52,6 +52,11 @@ function formsOnLine(owners: ReadonlyMap<string, Line>, application: number) {
   return new Set(on.map(([form]) => form));
 }
 
+/** Whether `line` is `application`'s, on a tab no other application's turn has now. */
+function mayGo(options: HeldOptions, application: number, line: Line | undefined): boolean {
+  return line?.application === application && options.userOf(line.tab) === application;
+}
+
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
 export function heldLines(options: HeldOptions): HeldLines {
   const { workspace, changed } = options;
@@ -106,8 +111,7 @@ export function heldLines(options: HeldOptions): HeldLines {
       // on its way is not sent, and leaves the tab to whichever turn drives it now. Nor is one
       // whose tab another application's turn has, as its harness may hand its agent the tab.
       const line = owners.get(form);
-      const ours = line?.application === application && options.userOf(line.tab) === application;
-      if (ours && !letGo.has(form)) {
+      if (mayGo(options, application, line) && !letGo.has(form)) {
         // Marked first, so a press while the note is written does nothing.
         letGo.add(form);
         try {
@@ -119,7 +123,9 @@ export function heldLines(options: HeldOptions): HeldLines {
           letGo.delete(form);
           throw error;
         }
-        sendForm(form);
+        // Another application's turn may have taken the tab while the note was written.
+        if (mayGo(options, application, line)) sendForm(form);
+        else letGo.delete(form);
       }
       changed(application);
     },

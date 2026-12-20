@@ -45,8 +45,12 @@ async function lines(line: (application: number) => number | undefined) {
   const refusing = { write: false, tab: false };
   // The application whose turn has the tab, when another's than the one at work.
   const using: { by?: number } = {};
+  // What happens as the next write starts, as another turn taking the tab meanwhile.
+  const during: { write?: () => void } = {};
   const held = heldLines({
     workspace: (effect) => {
+      during.write?.();
+      delete during.write;
       if (!refusing.write) return workspace(effect);
       refusing.write = false;
       return Promise.reject(new Error("The disk is full"));
@@ -89,6 +93,7 @@ async function lines(line: (application: number) => number | undefined) {
     sentBy,
     refusing,
     using,
+    during,
     untilTold,
     untilToldOf,
     notes,
@@ -205,6 +210,23 @@ void test("Send it while another application's turn has the form's tab sends not
   await held.send(application, "4f0c");
   assert.deepEqual(sentBy, [application]);
   assert.deepEqual((await notes()).at(-1), { kind: "heldLetGo", form: "4f0c" });
+});
+
+void test("Send it whose tab another application's turn takes while its note is written sends nothing, and works once it is back", async () => {
+  const { workspace, application, held, sentBy, using, during, untilTold } = await lines(
+    (id) => id,
+  );
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const other = await atWork(workspace, "Orchard Lane");
+  during.write = () => {
+    using.by = other;
+  };
+  await held.send(application, "4f0c");
+  delete using.by;
+  // The first press let nothing go, so this one sends the form.
+  await held.send(application, "4f0c");
+  assert.deepEqual(sentBy, [application, application]);
 });
 
 void test("a second Send it, at once or later, neither takes the tab nor notes the form again", async () => {
