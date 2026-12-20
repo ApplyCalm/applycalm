@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,6 +17,7 @@ import { CodexHomeChanged, homeHolds } from "../../src/main/codex-accounts.ts";
 import { codexHome, codexSessions, homePath, UnusableHome } from "../../src/main/codex-sessions.ts";
 import { desktopCodexEnv, importHarness } from "../../src/main/import-harness.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { longFolder } from "../long-folder.ts";
 
 void test("Windows uses the profile or an explicit Codex home regardless of casing", () => {
   const shell = { HOME: "D:\\shell", UserProfile: "C:\\Sample" };
@@ -46,6 +56,41 @@ void test("a file or broken link cannot be used as the Codex home", async (t) =>
   symlinkSync(join(root, "missing"), link, "dir");
   for (const path of [file, link, link + "/", file + "/..", join(root, "missing") + "/.."])
     await assert.rejects(codexHome({ CODEX_HOME: path }), UnusableHome);
+});
+
+void test("a Codex folder whose check file fails for any reason of the system's is unusable", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "codex-long-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  await assert.rejects(codexHome({ CODEX_HOME: longFolder(root) }), UnusableHome);
+});
+
+void test("a run in a named home now linked elsewhere saves no check file where the link leads", async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "codex-moved-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const [data, home, moved] = [join(root, "data"), join(root, "home"), join(root, "moved")];
+  mkdirSync(data);
+  mkdirSync(moved, { mode: 0o700 });
+  symlinkSync(moved, home, "dir");
+  // Saving a file in a folder and removing it changes the folder's time.
+  const past = new Date("2026-01-01T00:00:00Z");
+  utimesSync(moved, past, past);
+  const settings: Settings = {
+    language: "en",
+    appearance: "light",
+    codexAccounts: [{ id: "codex-11111111-1111-4111-8111-111111111111", name: "Side", home }],
+  };
+  const make = importHarness(
+    [{ calls: [] }],
+    {},
+    {
+      sessions: codexSessions(),
+      codex: () => ({ home, program: null }),
+      homeHolds: (path) => homeHolds(data, settings, path),
+    },
+  );
+  const result = await Effect.runPromise(Effect.result(make(undefined).runSearch(search)));
+  assert.ok(Result.isFailure(result) && result.failure instanceof CodexHomeChanged, String(result));
+  assert.equal(statSync(moved).mtimeMs, past.getTime());
 });
 
 void test("the session key survives first launch under a linked parent", async (t) => {

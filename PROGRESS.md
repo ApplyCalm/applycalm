@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 327 is on `codex-folder-saves`. Merge, then 328.
+Next 327 is on `codex-folder-saves`. Then 328.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -327,14 +327,14 @@ The stack holds 235 to 246.
 326. Done.
 327. Done.
 328. Name a Codex sign-in file another user owns, as after `sudo codex login` (PR 345).
-329. Say in the Agent menu when the Codex folder can't be used (PR 345).
+329. Say in the Agent menu when the Codex folder can't be used (PR 345); let Settings sign out of it (PR 350).
 330. Word a run's end for when Try again is hidden, on a Pi job with no link, or does nothing (PR 346).
 331. Open a run with a newer build's event kind and keep its fields on rewrite (PR 346).
 332. Refresh statuses after a sign-out whose Codex goes before its check (PR 347).
 333. Check the default Codex after a made account's sign-in while its holder loads (PR 347).
 334. Keep another application's held form when a harness fails before its turn starts.
 335. Give the person the tab on Send it before a fill's tools start or in a link's turn; recheck it after a read.
-336. Check that the feed scrolls before thread-look's second fold read (PR 349).
+336. Check the feed scrolls before thread-look's second fold read (PR 349).
 
 ## Questions
 

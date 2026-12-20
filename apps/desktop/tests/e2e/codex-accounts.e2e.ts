@@ -28,6 +28,7 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
+import { appendOnlyFolder, openFolder } from "./append-only.ts";
 import { drawn } from "./find-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -272,11 +273,13 @@ void test(
 );
 
 void test(
-  "live Codex accounts: a folder not there, in ApplyCalm's data, or others can change, adds no account",
+  "live Codex accounts: a folder not there, in ApplyCalm's data, others can change or ApplyCalm can't save in adds no account",
   LIMIT,
   async () => {
     const say = messagesOf("en");
     const folder = freshFolder("codex-accounts-no-folder");
+    const appendOnly = join(freshFolder("codex-accounts-append-only"), "home");
+    appendOnlyFolder(appendOnly);
     const app = await startApp(folder, { language: "en", appearance: "light" });
     try {
       await app.page.goto("applycalm://app/index.html#settings/codex");
@@ -305,6 +308,10 @@ void test(
       await next.click();
       await shown(dialog.getByText(say("settings.providers.homeShared")));
       await dialog.screenshot({ path: join(shots, "en-shared.png") });
+      // A folder `access` passes that won't let ApplyCalm's check file go, as Windows' rules can.
+      await homeField.fill(appendOnly);
+      await next.click();
+      await shown(dialog.getByText(say("settings.providers.homeNoAccess")));
       // Cancel adds nothing, and gives the focus back to Add account.
       await dialog.getByRole("button", { name: say("settings.providers.cancelAdd") }).click();
       await shown(dialog, { state: "hidden" });
@@ -313,6 +320,7 @@ void test(
       assert.equal(savedIn(folder).codexAccounts, undefined);
     } finally {
       await app.close();
+      openFolder(appendOnly);
     }
   },
 );

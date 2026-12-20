@@ -188,20 +188,25 @@ export function personal(
   return folder.uid === person.uid && (folder.mode & 0o022) === 0;
 }
 
+type NamedHome = { readonly real: string } | { readonly problem: HomeProblem };
+
 /** The real path of the folder `path` names as a home, or what keeps it from being one. */
-async function namedHome(
-  data: string,
-  path: string,
-): Promise<{ readonly real: string } | { readonly problem: HomeProblem }> {
+async function namedFolder(data: string, path: string): Promise<NamedHome> {
   if (!isAbsolute(path)) return { problem: "noFolder" };
   const found = await realFolder(path);
   if ("problem" in found) return found;
   if (within(await realpath(data), found.real)) return { problem: "inData" };
   if (!personal(found, personNow())) return { problem: "shared" };
-  // `access` checks no Windows folder rules (ACLs), so the home must also take a file. Only the
-  // person's own folder gets one.
-  if (!(await takesFiles(found.real))) return { problem: "noAccess" };
   return { real: found.real };
+}
+
+/** As `namedFolder`, once the home also takes a file. */
+async function namedHome(data: string, path: string): Promise<NamedHome> {
+  const found = await namedFolder(data, path);
+  // `access` checks no Windows folder rules (ACLs), so the home must also take a file. Only a
+  // folder past the checks above gets one.
+  if ("problem" in found || (await takesFiles(found.real))) return found;
+  return { problem: "noAccess" };
 }
 
 /** Codex cannot start in a folder that no longer belongs to the selected account. */
@@ -247,10 +252,9 @@ export async function homeHolds(
   if (!named && within(accountsFolder(data), home)) {
     const found = await realFolder(home);
     if ("problem" in found || !personal(found, personNow())) return false;
-    if (found.real !== join(await realpath(data), relative(data, home))) return false;
-    return await takesFiles(found.real);
+    return found.real === join(await realpath(data), relative(data, home));
   }
-  const found = await namedHome(data, home);
+  const found = await namedFolder(data, home);
   return "real" in found && found.real === home;
 }
 
