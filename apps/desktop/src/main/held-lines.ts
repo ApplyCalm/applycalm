@@ -44,16 +44,13 @@ interface Line {
   readonly tab: number;
 }
 
-/** The tabs of the forms on `application`'s line in `owners`, but those Send it let go. */
-function tabsOnLine(
-  owners: ReadonlyMap<string, Line>,
-  letGo: ReadonlySet<string>,
-  application: number,
-) {
-  const on = [...owners].filter(
-    ([form, line]) => line.application === application && !letGo.has(form),
-  );
-  return new Set(on.map(([, line]) => line.tab));
+/**
+ * The tabs of the forms on `application`'s line in `owners`, with one whose Send it still writes
+ * its note, as the tab holds it until then.
+ */
+function tabsOnLine(owners: ReadonlyMap<string, Line>, application: number) {
+  const on = [...owners.values()].filter((line) => line.application === application);
+  return new Set(on.map((line) => line.tab));
 }
 
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
@@ -104,7 +101,7 @@ export function heldLines(options: HeldOptions): HeldLines {
   return {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
-    tabsOf: (application) => tabsOnLine(owners, letGo, application),
+    tabsOf: (application) => tabsOnLine(owners, application),
     send: async (application, form) => {
       // A form another application's feed shows, one gone since the page drew it, or one already
       // on its way is not sent, and leaves the tab to whichever turn drives it now.

@@ -18,7 +18,8 @@ import { failingServer } from "../failing-server.ts";
 type Turn = Fiber.Fiber<string, unknown>;
 
 export async function closedWithHeldForm(page: WebContents, folder: string) {
-  const { application, held } = await lineOf(openWorkspace(folder));
+  const workspace = openWorkspace(folder);
+  const { application, held } = await lineOf(workspace);
   const fiber = Effect.runFork(Effect.never);
   const runs = {
     working: new Map<number, Turn>([[application, fiber]]),
@@ -28,8 +29,12 @@ export async function closedWithHeldForm(page: WebContents, folder: string) {
   };
   runs.ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
   const check = heldOn(page, application, held.watch);
+  // Another application's turn, whose harness failed before it started, has the tab now.
+  const other = await workspace(newJob());
+  tabOwners.bindPrimary(page.id, other);
   await assert.rejects(settleClosed(runs, oneAtATime(), application), /Failed to close tools/);
-  check();
+  check(other);
+  tabOwners.forgetOwner(other);
 }
 
 /** A new application with a run, and the line its held forms show on. */
@@ -74,10 +79,10 @@ export function heldOn(page: WebContents, application: number, line: FormWatch) 
       },
     },
   );
-  return () => {
+  return (owner?: number) => {
     assert.deepEqual(answers, [true]);
     assert.deepEqual(outcomes, ["unsent"]);
-    assert.equal(tabOwners.ownerOf(page.id), undefined);
+    assert.equal(tabOwners.ownerOf(page.id), owner);
   };
 }
 
