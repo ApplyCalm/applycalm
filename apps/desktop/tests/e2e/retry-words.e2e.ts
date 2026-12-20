@@ -1,5 +1,6 @@
-// A run's end tells the person to press Try again only where Try again can start a turn: not once
-// the posting closed, the application left work, or Pi has no job link to work from (PR 346).
+// A run's end tells the person to press Try again only where Try again can start a turn: not where
+// no turn is due, as once the posting closed, the application left work or a card waits on the
+// person, nor where Pi has no job link to work from (PR 346).
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
@@ -15,7 +16,8 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { send, shownId } from "./job-steps.ts";
+import { appWith, FIT_TURN, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
+import { firstTurnCalls, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { untilNoCheck } from "./posting-steps.ts";
 
@@ -28,6 +30,7 @@ after(async () => {
 const STOPS = { turns: [{ calls: [], ended: "interrupted" }] };
 // Each test's job has a posting of its own, so closing one leaves the others open.
 const postingOf = (name: string) => `${forms.pageUrl("employer")}?posting=${name}`;
+const FORM = forms.pageUrl("greenhouse");
 
 /** Starts the app in `language`, where Codex stops each run before it finishes. */
 async function appThatStops(name: string, language: "en" | "ar") {
@@ -128,6 +131,24 @@ for (const language of ["en", "ar"] as const) {
         await endsWithoutRetry(app.page, say);
         const notice = app.page.getByText(say("settings.providers.pi.link"), { exact: true });
         assert.equal(await notice.count(), 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `a run's end while the fit card waits offers no Try again, in ${language}`,
+    LIMIT,
+    async () => {
+      const fitStops = { ...FIT_TURN, ended: "interrupted" };
+      const turns = [importTurn(language), { calls: firstTurnCalls(FORM) }, fitStops];
+      const app = await appWith("retry-fit-" + language, language, turns);
+      const say = messagesOf(language);
+      try {
+        await importCvs(app.page);
+        await toFitCard(app.page, say, { link: FORM, form: FORM });
+        await endsWithoutRetry(app.page, say);
       } finally {
         await app.close();
       }

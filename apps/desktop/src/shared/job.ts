@@ -422,6 +422,8 @@ export const JobViewSchema = Schema.Struct({
   ),
   /** Whether the fill turn is due, which Hand back starts while no turn works. */
   fillDue: Schema.Boolean,
+  /** Whether any turn is due, which Try again starts while no turn works. */
+  turnDue: Schema.Boolean,
   /**
    * What the person wrote to the agent, the first first, each with when they sent it and the
    * pictures they attached to it, by number and name. A picture's bytes are asked for one by one.
