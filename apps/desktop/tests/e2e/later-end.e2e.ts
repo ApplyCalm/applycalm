@@ -146,7 +146,7 @@ for (const [language, appearance] of [
     async () => {
       const data = freshFolder(`later-event-${language}`);
       const form = forms.pageUrl("greenhouse");
-      const turns = [{ calls: firstTurnCalls(form) }, { calls: [] }];
+      const turns = [{ calls: firstTurnCalls(form) }];
       writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
       const say = messagesOf(language);
       const first = await startApp(data, { language, appearance });
@@ -169,6 +169,8 @@ for (const [language, appearance] of [
         const card = await siteCard(page, say, form);
         await card.getByRole("button", { name: say("site.confirm") }).click();
         await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
+        // The person has no CV, so the run goes on to its next step, which ends it and says so.
+        await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
       } finally {
         await again.close();
       }

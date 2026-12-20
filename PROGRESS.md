@@ -337,6 +337,7 @@ The stack holds 235 to 246.
 336. Check the feed scrolls before thread-look's second fold read (PR 349).
 337. Name a locked Codex sign-in file in run and import notices; not in keyring mode (PR 351).
 338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353).
+339. Keep a newer build's fields and values on known event kinds; mark hidden events (PR 354).
 
 ## Questions
 
@@ -350,4 +351,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A run holding an event a newer build added opens, and keeps that event when written again.
+- 2026-12-20 Answered PR 354's council with tests of a held note, a helper run and the next turn.

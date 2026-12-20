@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication } from "../src/applications.ts";
+import { noteHeld } from "../src/held-forms.ts";
 import { pauseQuestions } from "../src/questions.ts";
 import { addRunEvent, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
@@ -116,6 +117,19 @@ void test("a run keeps an event of a kind this build doesn't know as it was save
       LATER_KIND,
       { ...ASKED, needsHandBack: true },
     ]);
+  }));
+
+void test("a run keeps an event of a kind this build doesn't know as it was saved, when a held form's note goes", () =>
+  inFolder(async (folder) => {
+    const site = "careers.kestrel-maps.example";
+    const held = { kind: "held", form: "4f0c", site, at: AT };
+    const { application, id } = await savedBy(folder, [LATER_KIND, held]);
+    await inStore(folder, noteHeld(application, { form: "9a1b", site }, "4f0c"));
+    const events = await savedEvents(folder, id);
+    assert.ok(Array.isArray(events));
+    assert.deepEqual(events[0], LATER_KIND);
+    assert.equal(events.length, 2);
+    assert.match(JSON.stringify(events[1]), /"form":"9a1b"/);
   }));
 
 void test("a run whose saved event of a kind this build knows doesn't parse still fails to read", () =>
