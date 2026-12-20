@@ -10,6 +10,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,6 +54,8 @@ function freshData(): string {
 }
 
 const BASE: Settings = { language: "en", appearance: "system" };
+// Saving a file in a folder and removing it changes the folder's time, so one left alone keeps this.
+const PAST = new Date("2026-01-01T00:00:00Z");
 
 /** A folder's mode and owner, as stat gives them. */
 const folder = (mode: number, uid: number) => ({ mode: 0o40000 | mode, uid });
@@ -110,8 +113,10 @@ void test("a named home others may write in adds no account", async () => {
   const shared = join(root, "shared-home");
   mkdirSync(shared);
   chmodSync(shared, 0o777);
+  utimesSync(shared, PAST, PAST);
   assert.deepEqual(await makeAccount(data, { name: "Side", home: shared }), { kind: "shared" });
   assert.equal(existsSync(join(data, "codex-accounts")), false);
+  assert.equal(statSync(shared).mtimeMs, PAST.getTime());
 });
 
 void test("a named home passes its check while it stays the private folder added, and fails once it changes", async () => {
@@ -163,8 +168,10 @@ void test("a linked data folder works but a redirected account inside it cannot 
   const other = freshData();
   renameSync(home, join(other, "home"));
   symlinkSync(join(other, "home"), home, "dir");
+  utimesSync(join(other, "home"), PAST, PAST);
   assert.equal(await homeHolds(data, settings, home), false);
   assert.equal(await accountEnv(data, settings, id, {}), undefined);
+  assert.equal(statSync(join(other, "home")).mtimeMs, PAST.getTime());
 });
 
 void test("a named home kept at a path in ApplyCalm's accounts folder is checked as named", async () => {
@@ -232,12 +239,14 @@ void test("a named home in ApplyCalm's data folder, even through a link, adds no
   const { id } = await added(data, BASE, "Work");
   const made = join(data, "codex-accounts", id, "home");
   mkdirSync(join(data, "workspace"));
+  utimesSync(join(data, "workspace"), PAST, PAST);
   const link = join(root, `link-${folders}`);
   symlinkSync(made, link);
   for (const home of [data, made, join(data, "workspace"), link]) {
     assert.deepEqual(await makeAccount(data, { name: "Side", home }), { kind: "inData" });
   }
   assert.deepEqual(readdirSync(join(data, "codex-accounts")), [id]);
+  assert.equal(statSync(join(data, "workspace")).mtimeMs, PAST.getTime());
 });
 
 void test("a 21st account is refused before ApplyCalm makes it a folder", async () => {

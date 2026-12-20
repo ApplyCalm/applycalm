@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { startFormServer } from "../forms/server.ts";
+import { appendOnlyFolder, openFolder } from "./append-only.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -245,6 +246,41 @@ void test(
       assert.equal(existsSync(home), false);
     } finally {
       await app.close();
+    }
+  },
+);
+
+void test(
+  "Remove warns about the default sign-in in a folder Codex can't save in",
+  LIMIT,
+  async () => {
+    const data = freshFolder("remove-default-append-only");
+    const home = join(data, "codex-accounts", id, "home");
+    mkdirSync(dirname(home), { recursive: true, mode: 0o700 });
+    appendOnlyFolder(home);
+    writeFileSync(join(home, "test-login"), "chatgpt");
+    const app = await startApp(
+      data,
+      {
+        language: "en",
+        appearance: "light",
+        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexAccounts: [{ id, name: "Work" }],
+      },
+      { CODEX_HOME: home },
+    );
+    const { page } = app;
+    const say = messagesOf("en");
+    try {
+      await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+      // The sign-in is still in the folder, so the person learns Remove takes it.
+      const row = page.locator("[data-part=account-remove]");
+      await shown(row.getByText(say("settings.providers.removeHelpDefault")), {
+        timeout: STEP_MS,
+      });
+    } finally {
+      await app.close();
+      openFolder(home);
     }
   },
 );

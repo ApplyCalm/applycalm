@@ -63,10 +63,28 @@ async function codexFolder(
     if (!(await stat(path)).isDirectory()) throw new UnusableHome();
     const home = await realpath(path);
     await access(home, constants.R_OK | constants.W_OK | constants.X_OK);
-    if (!(await takesFiles(home))) throw new UnusableHome();
     return { home, missing: false };
   } catch (error) {
     if (isFileError(error)) throw new UnusableHome();
+    throw error;
+  }
+}
+
+// `access` checks no Windows folder rules (ACLs), so Codex's folder must also take a file.
+async function usableFolder(
+  env: Readonly<Record<string, string>>,
+  canCreate?: (home: string) => boolean,
+) {
+  const folder = await codexFolder(env, canCreate);
+  if (!folder.missing && !(await takesFiles(folder.home))) throw new UnusableHome();
+  return folder;
+}
+
+async function unlessUnusable<T>(folder: Promise<T>): Promise<T | undefined> {
+  try {
+    return await folder;
+  } catch (error) {
+    if (error instanceof UnusableHome) return undefined;
     throw error;
   }
 }
@@ -75,12 +93,7 @@ export async function folderOf(
   env: Readonly<Record<string, string>>,
   canCreate?: (home: string) => boolean,
 ) {
-  try {
-    return await codexFolder(env, canCreate);
-  } catch (error) {
-    if (error instanceof UnusableHome) return undefined;
-    throw error;
-  }
+  return await unlessUnusable(usableFolder(env, canCreate));
 }
 
 /**
@@ -92,13 +105,14 @@ export async function defaultHolderOf(place: {
   readonly settings: () => Settings;
   readonly codexEnv: Readonly<Record<string, string>>;
 }): Promise<string | null> {
-  // A broken default folder holds no sign-in for Remove to take with it.
-  const own = (await folderOf(place.codexEnv))?.home;
+  // A missing or unreadable default folder holds no sign-in for Remove to take with it. One Codex
+  // can't save in still can.
+  const own = (await unlessUnusable(codexFolder(place.codexEnv)))?.home;
   return own === undefined ? null : defaultHolder(place.data, place.settings(), own);
 }
 
 export async function codexHome(env: Readonly<Record<string, string>>): Promise<string> {
-  return (await codexFolder(env)).home;
+  return (await usableFolder(env)).home;
 }
 
 export type CodexSessions = ReturnType<typeof codexSessions>;
