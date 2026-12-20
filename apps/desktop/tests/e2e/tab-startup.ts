@@ -236,6 +236,7 @@ function startupOptions(
     tab: () => page,
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     playbooks: [],
+    heldTabs: () => new Set(),
     appLanguage: () => "en",
   };
 }

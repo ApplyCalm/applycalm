@@ -82,6 +82,7 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
     runs: folder,
     tab: () => page,
     playbooks: [],
+    heldTabs: () => new Set(),
     appLanguage: () => "en",
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     harness: agent.harness,
@@ -233,6 +234,7 @@ async function stopSearch(page: WebContents, folder: string) {
     runs: folder,
     tab: () => page,
     playbooks: [],
+    heldTabs: () => new Set(),
     appLanguage: () => "en",
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     harness: () => {

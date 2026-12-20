@@ -51,6 +51,7 @@ function setup() {
     cleanupFailed: (error) => failures.push(error),
     changed: () => undefined,
     playbooks: [],
+    heldTabs: () => new Set(),
     appLanguage: () => "en",
   };
   return { options, workspace, failures };
