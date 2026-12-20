@@ -68,13 +68,18 @@ await test("Pi receives text, never a command, refuses approvals and waits for s
   });
 });
 
-await test("Pi says the turn started just before the task goes out, and never when it doesn't", async () => {
+await test("Pi says the turn started once it took the task, never when it refused or never had it", async () => {
   const starts: string[] = [];
   assert.equal((await run("normal", undefined, starts)).end, "completed");
-  assert.deepEqual(starts, ["get_state\n"]);
-  const none: string[] = [];
-  assert.equal((await run("missing", undefined, none)).end, "extension");
-  assert.deepEqual(none, []);
+  assert.deepEqual(starts, ["get_state\nprompt\n"]);
+  for (const [scenario, end] of [
+    ["missing", "extension"],
+    ["refused", "prompt"],
+  ] as const) {
+    const none: string[] = [];
+    assert.equal((await run(scenario, undefined, none)).end, end);
+    assert.deepEqual(none, []);
+  }
 });
 
 await test("a text-only Pi model receives no pictures or prompt", async () => {

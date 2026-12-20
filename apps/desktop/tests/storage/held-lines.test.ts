@@ -168,11 +168,12 @@ void test("Send it gives the person the tab before it notes the form let go, on 
   await sending;
 });
 
-void test("a second Send it on a form already let go neither takes the tab nor notes it again", async () => {
+void test("a second Send it, at once or later, neither takes the tab nor notes the form again", async () => {
   const { application, held, sentBy, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
-  await held.send(application, "4f0c");
+  // The second press comes while the first one's note is still being written.
+  await Promise.all([held.send(application, "4f0c"), held.send(application, "4f0c")]);
   // A later fill may drive the tab by now, so the old card's press leaves the tab as it is.
   await held.send(application, "4f0c");
   assert.deepEqual(sentBy, [application]);

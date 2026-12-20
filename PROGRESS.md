@@ -347,4 +347,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 A Codex turn starts once Codex takes it.
+- 2026-12-20 A Pi turn starts once Pi takes it.
