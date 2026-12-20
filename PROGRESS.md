@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 321 is in review on `provider-first`, with the council's and CodeQL's fixes in. Merge it, then Next 322.
+Next 322 is in review on `codex-folder-locked`. Run its council, merge, then Next 323.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -320,7 +320,7 @@ The stack holds 235 to 246.
 319. Done.
 320. Done.
 321. Done.
-322. Say when a Codex folder opens but can't be changed (PR 339).
+322. Done.
 323. Read a run whose end reason this build doesn't know (PR 339).
 324. Recheck accounts sharing a Codex folder after a sign-in or sign-out (PR 340).
 325. Keep a held form when a harness fails before its turn starts (PR 341).
@@ -338,4 +338,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-20 provider-first's garbled provider moves into place whole, so CodeQL sees no file system race.
+- 2026-12-20 Settings, CV import and a job's end say the Codex folder must also take saved files, as after `sudo codex login` it may not.

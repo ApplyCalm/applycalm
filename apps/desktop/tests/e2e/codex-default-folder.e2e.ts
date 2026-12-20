@@ -10,34 +10,49 @@ const neverInFront = watchFront();
 const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 const SIGN_OUT = "settings.providers.signOut";
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `Settings names a missing default Codex folder as the problem, in ${language}`,
-    LIMIT,
-    async () => {
-      const data = freshFolder(`default-folder-${language}`);
-      const home = join(freshFolder(`default-home-${language}`), "gone");
-      const app = await startApp(
-        data,
-        { language, appearance: "light", codexPath },
-        { CODEX_HOME: home },
-      );
-      const { page } = app;
-      const say = messagesOf(language);
-      const status = page.locator("[data-part=provider-detail] [data-part=status]");
-      try {
-        await page.goto("applycalm://app/index.html#settings/codex");
-        await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")));
-        // ApplyCalm started no Codex in the missing folder, so Codex did not fail a check.
-        assert.equal(await status.getByText(say("settings.providers.state.codexError")).count(), 0);
-        mkdirSync(home, { mode: 0o700 });
-        await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
-        await shown(status.getByText(say("settings.providers.state.codexSignedOut")));
-      } finally {
-        await app.close();
-      }
-    },
-  );
+// A folder that is gone, and one that opens but can't be changed, as after `sudo codex login`.
+const FOLDERS = {
+  missing: { make: () => undefined, mend: (home: string) => mkdirSync(home, { mode: 0o700 }) },
+  "read-only": {
+    make: (home: string) => mkdirSync(home, { mode: 0o500 }),
+    mend: (home: string) => chmodSync(home, 0o700),
+  },
+} as const;
+
+for (const [kind, folder] of Object.entries(FOLDERS)) {
+  for (const language of ["en", "ar"] as const) {
+    void test(
+      `Settings names a ${kind} default Codex folder as the problem, in ${language}`,
+      LIMIT,
+      async () => {
+        const data = freshFolder(`default-folder-${kind}-${language}`);
+        const home = join(freshFolder(`default-home-${kind}-${language}`), "codex");
+        folder.make(home);
+        const app = await startApp(
+          data,
+          { language, appearance: "light", codexPath },
+          { CODEX_HOME: home },
+        );
+        const { page } = app;
+        const say = messagesOf(language);
+        const status = page.locator("[data-part=provider-detail] [data-part=status]");
+        try {
+          await page.goto("applycalm://app/index.html#settings/codex");
+          await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")));
+          // ApplyCalm started no Codex in the missing folder, so Codex did not fail a check.
+          assert.equal(
+            await status.getByText(say("settings.providers.state.codexError")).count(),
+            0,
+          );
+          folder.mend(home);
+          await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+          await shown(status.getByText(say("settings.providers.state.codexSignedOut")));
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
 }
 
 void test("Sign out names a default Codex folder removed after the check", LIMIT, async () => {
