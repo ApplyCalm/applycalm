@@ -45,10 +45,13 @@ export function followUp(
   if (home === undefined && holder !== undefined && holder !== account) return NONE;
   // Codex may have saved the key before the check failed. Read each account afresh.
   if (unconfirmed) return { ...NONE, codex: true, all: true };
-  // Each account that shares the Codex folder has a folder of its own here, so it checks again.
+  // Each account that shares the Codex folder has a folder of its own here, so it checks again. A
+  // made account shares the default's login only when its home is the default folder.
   const aliases = typeof view === "string" ? [] : (view.defaultAliases ?? []);
   const sharing = list.filter((item) =>
-    home === undefined ? aliases.includes(item.id) : item.home === home,
+    home === undefined
+      ? aliases.includes(account) && aliases.includes(item.id)
+      : item.home === home,
   );
   return {
     ...NONE,
