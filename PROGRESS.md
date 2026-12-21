@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 373 on `held-send-recovery`. Check the new head with council and CI before merging.
+PR 373. Desktop suites passed in two groups. Check the branch and run council again.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -362,6 +362,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-21 Quit waits for a pending correction. A late hold precedes a later stop.
 
 - 2026-12-21 A held form keeps its run ID, so a clock change cannot move it to another run.
 

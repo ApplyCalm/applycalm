@@ -423,7 +423,7 @@ async function start(): Promise<void> {
     signIns,
   });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
-  stops.push(imports.quit, runs.quit);
+  stops.push(imports.quit, runs.quit, held.quit);
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 

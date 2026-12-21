@@ -72,6 +72,27 @@ void test("a correction already reported to the caller gives no second notice on
   assert.deepEqual(await lined.notes(), [heldNote("4f0c")]);
 });
 
+void test("Quit saves a pending correction before the timer fires and accepts no more presses", async () => {
+  const { application, held, untilTold, notes, sentBy } = await pendingCorrection(2);
+  await untilTold(2);
+  assert.equal((await notes()).at(-1)?.kind, "heldLetGo");
+  await held.quit();
+  assert.equal(held.watch.takes(3), false);
+  await held.send(application, "4f0c");
+  assert.deepEqual(sentBy, [application]);
+  assert.deepEqual(await notes(), [heldNote("4f0c")]);
+});
+
+void test("Quit waits for a Send it still saving its choice and cancels that release", async () => {
+  const { application, held, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const sending = held.send(application, "4f0c");
+  await held.quit();
+  assert.deepEqual(await notes(), [heldNote("4f0c")]);
+  await sending;
+});
+
 void test("a failed hold stays on the run that received it when a new run starts before the retry", async () => {
   const lined = await lines((id) => id);
   const { application, held, workspace, refusing, untilTold } = lined;

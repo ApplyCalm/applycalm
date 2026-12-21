@@ -48,6 +48,8 @@ export interface HeldLines {
   readonly open: (application: number) => string[];
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
   readonly send: (application: number, form: string) => Promise<void>;
+  /** Stop accepting forms and presses, then save outstanding notes before exit. */
+  readonly quit: () => Promise<void>;
   /**
    * The forms `application`'s feed shows that Send it may still send, whichever application has
    * each tab: held, or pressed and still writing the note.
@@ -232,6 +234,7 @@ type Release = "pressed" | "correcting";
 
 /** What Send it reads and marks: the line of each form held, and the forms let go. */
 interface Sending {
+  closing: boolean;
   readonly notes: Notes;
   readonly owners: ReadonlyMap<string, Line>;
   readonly letGo: Map<string, Release>;
@@ -260,7 +263,7 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     throw error;
   }
   // The page can replace or drop the form while its release is being saved.
-  if (mayGo(options, application, sending.owners.get(form))) {
+  if (!sending.closing && mayGo(options, application, sending.owners.get(form))) {
     if (sendForm(form)) sending.sent.add(form);
     return;
   }
@@ -278,9 +281,32 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
   letGo.delete(form);
 }
 
+/** A press can queue a correction after its first write. Quit waits for both. */
+function actions(sending: Sending) {
+  const presses = new Set<Promise<void>>();
+  const { notes } = sending;
+  return {
+    send: async (application: number, form: string) => {
+      if (sending.closing) return;
+      const press = letGoOf(sending, application, form);
+      presses.add(press);
+      try {
+        await press;
+        notes.options.changed(application);
+      } finally {
+        presses.delete(press);
+      }
+    },
+    quit: async () => {
+      sending.closing = true;
+      await Promise.allSettled(presses);
+      await notes.writes.inTurn(() => keepAll(notes));
+    },
+  };
+}
+
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
 export function heldLines(options: HeldOptions): HeldLines {
-  const { changed } = options;
   // The line of each form held or on its way, from the moment it is held.
   const owners = new Map<string, Line>();
   // The same, once its note is kept, so the page reads no form open whose note is not there yet.
@@ -292,7 +318,7 @@ export function heldLines(options: HeldOptions): HeldLines {
   // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
   const writes = oneAtATime();
   const notes: Notes = { options, writes, pending: new Set(), retry: { set: false } };
-  const sending = { notes, owners, letGo, sent };
+  const sending = { notes, owners, letGo, sent, closing: false };
   const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id)?.application;
     if (application === undefined) return;
@@ -327,7 +353,12 @@ export function heldLines(options: HeldOptions): HeldLines {
     });
   };
   return {
-    watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
+    ...actions(sending),
+    watch: {
+      takes: (tabId) => !sending.closing && options.lineFor(tabId) !== undefined,
+      held,
+      ended,
+    },
     open: (application) =>
       [...shown]
         .filter(
@@ -342,9 +373,5 @@ export function heldLines(options: HeldOptions): HeldLines {
         await keepAll(notes);
         return read();
       }),
-    send: async (application, form) => {
-      await letGoOf(sending, application, form);
-      changed(application);
-    },
   };
 }

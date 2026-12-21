@@ -136,7 +136,7 @@ const Kept = Schema.Struct({ application: Schema.Int, events: SavedEventsJson })
 type Saved = (typeof Kept.Type)["events"];
 
 /** Writes run `id`'s saved events as `change` gives them back, and answers with its application. */
-const rewrite = (id: number, change: (saved: Saved) => Saved) =>
+export const rewrite = (id: number, change: (saved: Saved) => Saved) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
