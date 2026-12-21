@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "electron": "45.6.1"
+    "electron": "45.7.0"
   }
 }
