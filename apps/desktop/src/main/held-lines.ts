@@ -137,6 +137,7 @@ interface NoteTarget {
   readonly form: string;
   readonly replaced?: string | undefined;
   readonly correction?: true;
+  readonly cancelledDuringCorrection?: boolean;
 }
 
 interface Note extends NoteTarget {
@@ -166,7 +167,7 @@ interface Notes {
 }
 
 /** Writes `note`, and says whether that ended well. Its first failure is reported. */
-async function written(notes: Notes, note: Note): Promise<boolean> {
+async function written(notes: Notes, note: Note, retryLate = true): Promise<boolean> {
   const { options } = notes;
   try {
     await options.workspace(note.write());
@@ -175,7 +176,7 @@ async function written(notes: Notes, note: Note): Promise<boolean> {
     note.reported = true;
     options.failed(error);
     // A late answer may get its first write only after an older note succeeds.
-    if (notes.phase === "last") return written(notes, note);
+    if (retryLate && notes.phase === "last") return written(notes, note);
     return false;
   }
   return true;
@@ -190,11 +191,18 @@ function tellFeed(options: HeldOptions, application: number) {
   }
 }
 
+function finishNote(notes: Notes, note: Note) {
+  notes.pending.delete(note);
+  note.kept();
+  tellFeed(notes.options, note.application);
+}
+
 /** Keep holds and ends in order. A correction removes only its own form's release marker. */
 async function keepPending(notes: Notes): Promise<void> {
   const { options, pending } = notes;
   const stuck = new Set<number>();
   const correcting = new Map<string, number>();
+  const cancellations: Note[] = [];
   for (const note of pending) {
     // The notes after one whose turn has not come are newer still.
     if (!note.due) break;
@@ -203,16 +211,20 @@ async function keepPending(notes: Notes): Promise<void> {
       correcting.get(note.form) === note.application ||
       (note.replaced !== undefined && correcting.get(note.replaced) === note.application);
     if (!waits && !stuck.has(note.application) && (await written(notes, note))) {
-      pending.delete(note);
-      note.kept();
-      tellFeed(options, note.application);
+      finishNote(notes, note);
       continue;
     }
+    if (waits && note.cancelledDuringCorrection && notes.phase === "last" && !note.reported)
+      cancellations.push(note);
     if (waits || note.correction) correcting.set(note.form, note.application);
     else stuck.add(note.application);
     const first = !note.told;
     note.told = true;
     if (first) tellFeed(options, note.application);
+  }
+  // The feed trusts a confirmed end over a stale release. Try it once after the other saves.
+  for (const note of cancellations) {
+    if (await written(notes, note, false)) finishNote(notes, note);
   }
   if (stuck.size > 0 || correcting.size > 0) retryLater(notes);
   if (pending.size === 0 && notes.retry) {
@@ -394,6 +406,14 @@ function actions(sending: Sending) {
   };
 }
 
+function queueEnd(notes: Notes, target: NoteTarget, end: FormEnd, shown: Map<string, number>) {
+  const { application, form } = target;
+  const noted = { form, sent: end === "sent", at: new Date().toISOString() };
+  const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
+  const write = () => noteHeldEnded(application, note);
+  keepNote(notes, target, write, () => shown.delete(form));
+}
+
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
 export function heldLines(options: HeldOptions): HeldLines {
   // The line of each form held or on its way, from the moment it is held.
@@ -411,13 +431,11 @@ export function heldLines(options: HeldOptions): HeldLines {
   const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id)?.application;
     if (application === undefined) return;
+    const cancelledDuringCorrection = end === "unsent" && letGo.get(form.id) === "correcting";
     owners.delete(form.id);
     letGo.delete(form.id);
     sent.delete(form.id);
-    const noted = { form: form.id, sent: end === "sent", at: new Date().toISOString() };
-    const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
-    const write = () => noteHeldEnded(application, note);
-    keepNote(notes, { application, form: form.id }, write, () => shown.delete(form.id));
+    queueEnd(notes, { application, form: form.id, cancelledDuringCorrection }, end, shown);
   };
   const held = (form: HeldForm, prior: string | undefined) => {
     const application = options.lineFor(form.tab);
