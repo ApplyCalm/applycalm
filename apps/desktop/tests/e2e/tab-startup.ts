@@ -10,6 +10,7 @@ import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect, Layer } from "effect";
 import type { WebContents } from "electron";
+import { heldBy } from "../../src/main/held-lines.ts";
 import {
   type JobRunOptions,
   type JobRuns,
@@ -383,9 +384,12 @@ export async function takeAtStart(page: WebContents, folder: string) {
       application,
       link,
       turn,
-      tools: async ({ drive }) => {
+      tools: async ({ drive, run }) => {
         const owner = drive();
         assert.equal(jobs.working(application), false);
+        const forms = heldBy(() => jobs);
+        assert.equal(forms.lineFor(page.id), application);
+        assert.deepEqual(forms.runForHold(application), { run, working: true });
         await duringStart(jobs, application, page, input);
         assert.equal(owner.isPersons(), input !== "resume");
         return serveTools(Layer.empty);
