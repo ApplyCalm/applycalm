@@ -52,14 +52,13 @@ void test(
   LIMIT,
   async () => {
     const cv = PRINT_CVS.mixed;
-    const bullets = cv.sections.flatMap((section) =>
-      section.entries.flatMap((entry) => entry.bullets),
-    );
-    // As the CV card shows them (Next 345).
+    const entries = cv.sections.flatMap((section) => section.entries);
+    // As the CV card shows them, with the head's org and a skill that end in a mark (Next 345).
     assertInOrder(await textOf({ kind: "pdf", bytes: await printed("mixed") }), [
       cv.title,
       cv.summary,
-      ...bullets.slice(0, 1),
+      ...entries.flatMap((entry) => [entry.org, ...entry.bullets.slice(0, 1)]),
+      ...cv.skills,
     ]);
   },
 );

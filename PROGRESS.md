@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 345 is on `cv-print-direction`: fix and tests in, then the PR.
+Next 345 is PR 370: council fixes in, then the merge.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -346,6 +346,7 @@ The stack holds 235 to 246.
 345. Done.
 346. Give the fit card's reasons and points their own direction, as agent messages have (council on PR 368).
 347. Keep a held form's card true when its notes lag: a failed end or replacement note, which nothing logs, leaves Send it off until restart, and a job read during a note's write can say not sent (council on PR 369).
+348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has (council on PR 370).
 
 ## Questions
 
@@ -359,4 +360,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 An Arabic CV's PDF prints each English line in its own direction, as the CV card shows it, so the line ends with its full stop (Next 345). PR 369 checked on main: held-other-start 9/9, held-line 12/12, held 24/24.
+- 2026-12-21 An Arabic CV's PDF prints each English line in its own direction, an entry's head and each skill too, so the line ends with its full stop (Next 345). PR 369 checked on main: held e2e 45/45.

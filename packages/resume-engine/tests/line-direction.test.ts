@@ -21,3 +21,9 @@ void test("a line in its sheet's own letters, or with no letter at all, keeps it
   assert.equal(lineDirection("2021 – 2024", "rtl"), "rtl");
   assert.equal(lineDirection("", "ltr"), "ltr");
 });
+
+void test("a line of another right-to-left script, such as Syriac or Thaana, runs right to left", () => {
+  assert.equal(lineDirection("ܫܠܡܐ.", "rtl"), "rtl");
+  assert.equal(lineDirection("ދިވެހި.", "ltr"), "rtl");
+  assert.equal(lineDirection("ܫܠܡܐ سلام.", "rtl"), "rtl");
+});
