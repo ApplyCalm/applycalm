@@ -6,7 +6,6 @@ import { join } from "node:path";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { answeredAtWork, type FillOwner, freeFor, unsentSince } from "./fill-control.ts";
-import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
@@ -261,6 +260,8 @@ export interface JobRuns {
   readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
   /** The application owning `tabId` (child tab or primary), or undefined when none did since start. */
   readonly tabUser: (tabId?: number) => number | undefined;
+  /** The application whose Send it may send a form held on `tabId` now. */
+  readonly sendsOn: (tabId: number) => number | undefined;
   /**
    * Whether no turn is at work, or the tab the one that drives it is the person's: they took it,
    * the agent handed it over, or a button the guard refused gave it to them. A turn that does not
@@ -538,10 +539,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       options.checkActivity?.();
       return browserActivityOf(runs);
     },
-    tabUser: (tabId) =>
-      tabId !== undefined && tabOwners.isChild(tabId)
-        ? tabOwners.ownerOf(tabId)
-        : readers.currentApplication(),
+    tabUser: readers.userOf,
+    sendsOn: readers.sendsOn,
     personDrives: () => personDrives(runs),
     ...heldTabs(runs, () => readers.currentApplication()),
     quit: () => quitRuns(runs, starting),

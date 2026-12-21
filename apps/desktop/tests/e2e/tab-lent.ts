@@ -216,7 +216,7 @@ async function takenAsOtherStarts(page: WebContents, folder: string) {
 }
 
 /** How many notes on the runs of `application` say Send it let a form go. */
-async function letGoNotes(workspace: Workspace, application: number) {
+export async function letGoNotes(workspace: Workspace, application: number) {
   const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
   return events.filter((event) => event.kind === "heldLetGo").length;
 }

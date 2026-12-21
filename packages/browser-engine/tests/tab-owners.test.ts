@@ -46,6 +46,7 @@ void test("child tabs inherit their opener's application and keep it after the p
   // New popup opened from primary tab now inherits application 2.
   owners.inheritChild(10, 13);
   assert.equal(owners.ownerOf(13), 2);
+  assert.deepEqual([...owners.childOwners()], [1, 2]);
 
   // Dropping a closed child tab forgets it cleanly.
   owners.forget(11);

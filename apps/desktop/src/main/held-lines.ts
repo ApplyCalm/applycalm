@@ -20,7 +20,10 @@ export interface HeldOptions {
    * the form is then cancelled (§4.4).
    */
   readonly lineFor: (tabId?: number) => number | undefined;
-  /** The application whose turn has the tab `tabId` now, or last had it while none works. */
+  /**
+   * The application whose turn has the tab `tabId` now, or last had it while none works. While
+   * another application's turn starts on the first tab, that one, for a tab a page opened too.
+   */
   readonly userOf: (tabId: number) => number | undefined;
   /** Gives the tab to the person if `application`'s turn drives it, as its line holds a form on `tabId`. */
   readonly toPerson: (application: number, tabId: number) => void;
