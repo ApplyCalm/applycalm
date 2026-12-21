@@ -59,6 +59,25 @@ void test("a held form and how it ended are noted on the application's last run,
     ]);
   }));
 
+void test("turning back the clock keeps the hold on the current run and marks its question as waiting", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    const current = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      askQuestion(current, { question: "Can you work in Lisbon?" }),
+    );
+    await atTime(folder, NOW + 2 * MINUTE, changeStatus(application, "in_progress"));
+    const held = { form: "4f0c", site: SITE, at: iso(NOW + MINUTE) };
+    await atTime(folder, NOW + MINUTE, noteHeld(application, { ...held, run: current }));
+    const [first, second] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(first?.events, []);
+    assert.deepEqual(second?.events.at(-1), { kind: "held", ...held });
+    assert.equal(await run(storageLayer(folder), statusOf(application)), "needs_you");
+  }));
+
 void test("a late hold and end keep their original times and leave the newer run at work", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(ORCHARD));
@@ -68,7 +87,7 @@ void test("a late hold and end keep their original times and leave the newer run
     await atTime(folder, NOW + 2 * MINUTE, changeStatus(application, "in_progress"));
     const held = { form: "4f0c", site: SITE, at: iso(NOW + MINUTE) };
     const end = { form: held.form, sent: false, at: iso(NOW + 3 * MINUTE) };
-    await atTime(folder, NOW + 4 * MINUTE, noteHeld(application, held));
+    await atTime(folder, NOW + 4 * MINUTE, noteHeld(application, { ...held, run: runId }));
     await atTime(folder, NOW + 5 * MINUTE, noteHeldEnded(application, end));
     const [first, second] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(first?.events.slice(-2), [

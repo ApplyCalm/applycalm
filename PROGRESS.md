@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 373 on `held-send-recovery`. Both recovery tests now pass. Run council again and check CI.
+PR 373 on `held-send-recovery`. Check the new head with council and CI before merging.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -124,7 +124,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
-117. During concurrent checks, three composer suites on Next 278 and fill-posted on Next 123 timed out on exit. All passed separately. The cause remains unknown.
+117. Investigate exit timeouts during concurrent checks. Three composer suites on Next 278, fill-posted on Next 123 and fill and held-line on PR 373 passed separately.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Hold a provider's address in the confirmation ApplyCalm asks for, on every locked thread. Today the check reads `model_provider` and `openai_base_url` alone: a `[model_providers.<name>]` whose `base_url` changes keeps its name and so its confirmation, and `chatgpt_base_url` and a changed `[model_providers.openai]` are not read at all. Read Codex's source for each first. A lockdown change, and its own task (rule 28; council of `search-turn`).
 120. Read Codex's source for the settings of a person's `config.toml` that the lockdown neither sets nor plants a canary for, and set or plant each one that can carry the person's text or reach another service: `personality`, `project_doc_fallback_filenames` in the Codex home, `features.remote_control`, `experimental_thread_store_endpoint`, `responses_api_metadata`, `features.network_proxy` and `otel.headers_helper`. Have the record scripts read each request's headers, not only its body (rule 28; council of `search-turn`).
@@ -363,6 +363,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Send it stays disabled until a failed correction is saved. The retry leaves the original error notice alone.
+- 2026-12-21 A held form keeps its run ID, so a clock change cannot move it to another run.
 
-- 2026-12-21 Send it corrects a cancelled release even after a failed save. Delayed form notes keep their time and run. PR 372 passed six suites on main.
+- 2026-12-21 Send it stays disabled until a failed correction is saved. The retry leaves the original error notice alone.

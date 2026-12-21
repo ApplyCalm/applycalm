@@ -10,6 +10,7 @@ export interface HeldNote {
   readonly form: string;
   readonly site: string;
   readonly at?: string;
+  readonly run?: number | undefined;
 }
 
 /** How the held form `form` ended: sent after Send it, or not, and whether its site gave no answer. */
@@ -45,6 +46,8 @@ const dropNote = (runs: readonly StoredRun[], form: string) =>
 
 /** How a note is written. */
 interface Noting {
+  /** A delayed hold still belongs to the run that received it, regardless of the system clock. */
+  readonly run?: number | undefined;
   /** The held form whose notes go first, as the note takes its line. */
   readonly replaced?: string | undefined;
   /** The note goes on the run that noted this form held, or else on the last run. */
@@ -65,12 +68,11 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
       const { heldOn, replaced, waits = true } = noting;
       const holding = heldOn === undefined ? undefined : runThatHeld(runs, heldOn);
       const event = made(yield* now);
-      // A retry can arrive after the next run starts. The hold belongs to the run at that instant.
       const latest = runs.at(-1);
       const run =
-        event.kind === "held"
-          ? (runs.findLast((candidate) => candidate.startedAt <= event.at) ?? latest)
-          : (holding ?? latest);
+        noting.run === undefined
+          ? (holding ?? latest)
+          : runs.find((candidate) => candidate.id === noting.run);
       if (run === undefined)
         return yield* Effect.die(new Error("No run to note the held form on."));
       if (replaced !== undefined) yield* dropNote(runs, replaced);
@@ -90,7 +92,11 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
  * unless it is gone (`waits` false) as a note kept late is written.
  */
 export const noteHeld = (application: number, held: HeldNote, replaced?: string, waits = true) =>
-  noteOn(application, (at) => ({ kind: "held", ...held, at: held.at ?? at }), { replaced, waits });
+  noteOn(
+    application,
+    (at) => ({ kind: "held", form: held.form, site: held.site, at: held.at ?? at }),
+    { replaced, waits, run: held.run },
+  );
 
 /**
  * Notes how a form `application` held ended, on the run that noted it held, though a newer run
