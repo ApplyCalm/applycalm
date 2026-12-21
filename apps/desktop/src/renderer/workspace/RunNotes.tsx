@@ -1,4 +1,5 @@
 import { Ban, CircleAlert, CirclePause, Globe, Hand, RotateCcw, Send, Square } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, ContentText, Icon } from "@applycalm/ui";
@@ -199,6 +200,7 @@ export function ProviderCard({ item }: { readonly item: Item<"provider"> }) {
 export function HeldForm({ item }: { readonly item: Item<"held"> }) {
   const { t } = useTranslation();
   const actions = useRunActions();
+  const waitsId = useId();
   if (item.sent !== undefined)
     return (
       <p className="flex items-baseline gap-2 text-small">
@@ -231,8 +233,21 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
       </h2>
       <p className="mt-2 text-body">{t("feed.heldBody")}</p>
       <p className="mt-1 text-small text-ink-muted">{t("feed.heldAsThen")}</p>
+      {item.waits ? (
+        <p id={waitsId} className="mt-1 text-small">
+          {t("feed.heldWaits")}
+        </p>
+      ) : null}
       <div className="mt-4">
-        <Button icon={Send} pointing onClick={() => actions?.sendHeldForm(item.form)}>
+        <Button
+          icon={Send}
+          pointing
+          // Another application's turn has the tab, so a press would send nothing (Next 340).
+          disabled={item.waits}
+          aria-describedby={item.waits ? waitsId : undefined}
+          className="disabled:bg-sunken disabled:text-ink-muted"
+          onClick={() => actions?.sendHeldForm(item.form)}
+        >
           {t("feed.sendIt")}
         </Button>
       </div>

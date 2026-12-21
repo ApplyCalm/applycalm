@@ -552,6 +552,7 @@
     "held": "{{site}} tried to send a form",
     "heldBody": "No one pressed to send it, so ApplyCalm held it, and the browser is yours now. Read the form, and send it if you meant to.",
     "heldAsThen": "Send it sends the form as it was then. To send your changes, press the form's own button.",
+    "heldWaits": "Send it waits while another application's agent starts in the browser, as that agent would read the site's reply. If it stops first, Send it works again. If it starts work, this form isn't sent.",
     "sendIt": "Send it",
     "heldSent": "Sent on your press: the form {{site}} tried to send",
     "heldNotSent": "Not sent: the form {{site}} tried to send",

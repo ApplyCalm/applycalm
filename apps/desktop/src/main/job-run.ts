@@ -497,7 +497,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
-  const readers = readerManager(options.tab);
+  const readers = readerManager(options.tab, changed);
   const runs = sharedRuns(options, readers);
   const { working } = runs;
   const starting = oneAtATime();

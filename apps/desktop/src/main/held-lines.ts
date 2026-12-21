@@ -41,6 +41,11 @@ export interface HeldLines {
    * each tab: held, or pressed and still writing the note.
    */
   readonly formsOf: (application: number, tabId?: number) => ReadonlySet<string>;
+  /**
+   * The forms held on `application`'s line whose tab another application's turn has now, so
+   * Send it sends nothing until the tab is back, and the card says why (Next 340).
+   */
+  readonly waiting: (application: number) => string[];
 }
 
 /** Where a form held or on its way shows: its application's line, and the tab that holds it. */
@@ -71,6 +76,11 @@ function formsOnLine(
 /** Whether `line` is `application`'s, on a tab no other application's turn has now. */
 function mayGo(options: HeldOptions, application: number, line: Line | undefined): boolean {
   return line?.application === application && options.userOf(line.tab) === application;
+}
+
+/** Whether `line` is `application`'s, on a tab another application's turn has now. */
+function waits(options: HeldOptions, application: number, line: Line): boolean {
+  return line.application === application && !mayGo(options, application, line);
 }
 
 /** What Send it reads and marks: the line of each form held, and the forms let go. */
@@ -167,6 +177,10 @@ export function heldLines(options: HeldOptions): HeldLines {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
     formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
+    waiting: (application) =>
+      [...owners]
+        .filter(([form, line]) => !letGo.has(form) && waits(options, application, line))
+        .map(([form]) => form),
     send: async (application, form) => {
       await letGoOf({ options, owners, letGo, sent, writes }, application, form);
       changed(application);

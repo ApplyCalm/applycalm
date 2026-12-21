@@ -230,6 +230,8 @@ export type FeedItem =
       readonly sent?: Date;
       readonly notSent?: Date;
       readonly noAnswer?: Date;
+      /** Another application's turn has the form's tab now, so Send it waits (Next 340). */
+      readonly waits?: true;
     }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | { readonly kind: "provider"; readonly at: Date; readonly provider: string }

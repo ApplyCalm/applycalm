@@ -65,7 +65,10 @@ function turnsOnTab(
     line,
   }: { harness: (runs: Runs) => ReturnType<typeof fakeHarness>; line: (tabId: number) => number },
 ) {
-  const readers = readerManager(() => page);
+  const readers = readerManager(
+    () => page,
+    () => undefined,
+  );
   const runs: Runs = sharedRuns(
     {
       ...startupOptions(page, folder, workspace),

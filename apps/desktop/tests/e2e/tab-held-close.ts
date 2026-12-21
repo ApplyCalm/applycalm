@@ -29,7 +29,10 @@ async function closedWithHeldForm(page: WebContents, folder: string) {
   const workspace = openWorkspace(folder);
   const { application, held } = await lineOf(workspace);
   const fiber = Effect.runFork(Effect.never);
-  const readers = readerManager(() => page);
+  const readers = readerManager(
+    () => page,
+    () => undefined,
+  );
   const runs = {
     working: new Map<number, Turn>([[application, fiber]]),
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
@@ -86,7 +89,10 @@ async function closedAfterSent(page: WebContents, folder: string) {
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
     options: { heldForms: held.formsOf },
-    readers: readerManager(() => page),
+    readers: readerManager(
+      () => page,
+      () => undefined,
+    ),
   };
   runs.ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
   await assert.rejects(settleClosed(runs, oneAtATime(), application), /Failed to close tools/);

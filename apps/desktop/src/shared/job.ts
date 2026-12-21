@@ -453,6 +453,8 @@ export const JobViewSchema = Schema.Struct({
   formPictures: Schema.Array(Schema.Struct({ run: Schema.Int, handoff: Schema.Int })),
   /** The ids of the forms its tabs hold, or Send it let go and that have not reached their site. */
   heldOpen: Schema.Array(Schema.String),
+  /** Those whose tab another application's turn has now, so Send it waits (Next 340). */
+  heldWaiting: Schema.Array(Schema.String),
   /** The agent its next turn runs with: the person's pick, or Settings' while there is none. */
   agent: AgentSchema,
 });

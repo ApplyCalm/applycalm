@@ -55,7 +55,10 @@ async function closedWhileStopping() {
     ends: turnEnds(),
     driven: new Map<number, Driven>(),
     options: { heldForms: () => new Set<string>() },
-    readers: readerManager(() => assert.fail("A closed posting reads no tab")),
+    readers: readerManager(
+      () => assert.fail("A closed posting reads no tab"),
+      () => undefined,
+    ),
   };
   const over = new AbortController();
   runs.ends.keep(fiber, { over });

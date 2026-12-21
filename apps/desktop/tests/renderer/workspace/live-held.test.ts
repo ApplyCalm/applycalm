@@ -30,6 +30,14 @@ void test("a form held now, or let go by Send it and on its way, shows its line 
   ]);
 });
 
+void test("a form held whose tab another application's turn has shows its line with Send it waiting (Next 340)", () => {
+  const shown = view([run([held("4f0c", 12)])], { heldOpen: ["4f0c"], heldWaiting: ["4f0c"] });
+  const lines = applicationOf(shown, WORDS, NOW).feed.filter((item) => item.kind === "held");
+  assert.deepEqual(lines, [
+    { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c", waits: true },
+  ]);
+});
+
 void test("a form sent, or dropped, says so at the time it ended, in a later run too", () => {
   const first = [held("4f0c", 12), ended("4f0c", true, 18), held("9a1b", 20)];
   assert.deepEqual(helds([first, [ended("9a1b", false, 30)]], []), [
