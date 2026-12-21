@@ -75,7 +75,7 @@ export function stoppedBySend(
   if (!sentToLink(scope)) return false;
   const atWork = fiber !== undefined && runs.working.get(scope.application) === fiber;
   if (atWork && !runs.stoppedBy.has(fiber)) {
-    runs.stoppedBy.set(fiber, "byPerson");
+    runs.stoppedBy.set(fiber, "sentForm");
     runs.ends.requestStop(fiber);
   }
   return true;

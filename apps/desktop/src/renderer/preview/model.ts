@@ -202,8 +202,17 @@ export type FeedItem =
       readonly kept: boolean;
       readonly why?: DownloadWhy;
     }
-  /** The run ended before its work was done, with what Codex `said` of an error it ended on. */
-  | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd; readonly said?: string }
+  /**
+   * The run ended before its work was done, with what Codex `said` of an error it ended on.
+   * `retryOff`: Try again would only end the same way with the agent picked now.
+   */
+  | {
+      readonly kind: "ended";
+      readonly at: Date;
+      readonly reason: RunEnd;
+      readonly said?: string;
+      readonly retryOff?: true;
+    }
   /**
    * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the
    * person's. Send it sends that form once, and `sent` is when (ARCHITECTURE §4.4). `notSent` is
@@ -250,11 +259,13 @@ export type FeedItem =
  * off the public web, or on a site ApplyCalm could not check. "noPage": the search for a job named in
  * words ended with no page a result listed. "noResults": its searches listed no page at all.
  * "piPictures": a model Pi ran could not read the pictures. "sentForm": the person's Send it on a
- * held form stopped a job link's turn.
+ * held form stopped a job link's turn. "excludedCvLeftWork": a CV kept an excluded entry, and the
+ * application has left work, so nothing waits on its fix.
  */
 export type RunEnd =
   | "piPictures"
   | "sentForm"
+  | "excludedCvLeftWork"
   | "tinyfishKey"
   | "openCodeSearch"
   | "providerChanged"

@@ -154,7 +154,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   if (event.kind === "fit") return [fitCard(event, view)];
   if (event.kind === "tailor")
     return view.tailored === null
-      ? [{ kind: "ended", at, reason: "excludedCvCard" }]
+      ? [{ kind: "ended", at, reason: feeding.workOn ? "excludedCvCard" : "excludedCvLeftWork" }]
       : [cvCard(at, view.tailored, language)];
   if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv" }];
   if (event.kind === "agent")
@@ -230,10 +230,7 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
         : [],
     );
     if (!feeding.retryRefusal || asked.length > 0) {
-      const waiting =
-        closing === undefined &&
-        atWork(feeding.view.application.status) &&
-        asked.some((number) => feeding.unanswered.has(number));
+      const waiting = feeding.workOn && asked.some((number) => feeding.unanswered.has(number));
       const reason = waiting ? "notPublicQuestion" : "notPublicSaved";
       return [...items, { kind: "ended", at: date(event.at), reason } satisfies FeedItem];
     }
@@ -345,6 +342,7 @@ function feedOf(
     closing === undefined &&
     unanswered.size === 0 &&
     siteOf(view).waiting === undefined;
+  const workOn = closing === undefined && atWork(view.application.status);
 
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
@@ -357,7 +355,7 @@ function feedOf(
       unanswered,
       retryRefusal,
       ranPi,
-      started: run.startedAt,
+      workOn,
     };
     const before = withMessages(view, kept, upTo(run.startedAt));
     return run.events.reduce<Placed>(

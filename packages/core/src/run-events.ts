@@ -88,6 +88,8 @@ const Ended = Schema.Struct({
   kind: Schema.Literal("ended"),
   reason: RunEndReason,
   said: Schema.optionalKey(Schema.String),
+  /** The person's Send it on a held form stopped this job link's turn. An older build reads a Stop. */
+  sentForm: Schema.optionalKey(Schema.Literal(true)),
 });
 /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
 const AsksProvider = Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String });

@@ -2,7 +2,6 @@
 import { createContext, useContext } from "react";
 import type { JobView, OpenEmailResult } from "../../shared/job.ts";
 import type { Status } from "../preview/model.ts";
-import { drivingOf } from "./live-fill.ts";
 
 export interface RunActions {
   /** The person's answer on the site card, about the host it showed. */
@@ -48,14 +47,11 @@ export interface RunActions {
 }
 
 /**
- * The steps a run's end of `view` can't name. Try again would start no turn: the main process
- * starts none while no turn is due, and Pi can't search for a job with no link. Hand back shows
- * only while no turn works and the fill is due.
+ * Whether Try again would start no turn: the main process starts none while no turn is due, and Pi
+ * can't search for a job with no link.
  */
-export const stepsOffFor = (view: JobView): Pick<RunActions, "retryOff" | "handBackOff"> => ({
-  retryOff: !view.turnDue || (view.agent.pi === true && view.application.sourceUrl === null),
-  handBackOff: drivingOf(view).handBack !== true,
-});
+export const retryOffFor = ({ application, turnDue }: JobView, pi: boolean): boolean =>
+  !turnDue || (pi && application.sourceUrl === null);
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);
 

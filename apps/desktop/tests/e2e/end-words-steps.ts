@@ -42,7 +42,7 @@ export const CASES = {
     { kind: "held", form: FORM_ID, site: SITE, at: end },
     { kind: "heldLetGo", form: FORM_ID, at: later(end, 1) },
     { kind: "heldEnded", form: FORM_ID, sent: true, at: later(end, 2) },
-    ended("byPerson", later(end, 3)),
+    { ...ended("byPerson", later(end, 3)), sentForm: true },
   ],
 } as const;
 export type Case = keyof typeof CASES;
@@ -72,8 +72,8 @@ function saveAs(userData: string, id: string, name: Case): void {
 }
 
 /**
- * Starts one application for each case from a posting of `postingOf`, where Codex stops each
- * first run, then saves each run again as its case left it. Gives each case's application.
+ * Starts one application for each case from what `postingOf` gives it to send, where Codex stops
+ * each first run, then saves each run again as its case left it. Gives each case's application.
  */
 export async function savedEnds(
   language: "en" | "ar",
@@ -100,12 +100,12 @@ export async function savedEnds(
   return { userData, idOf };
 }
 
-/** Starts an application from `link` on a new application's page, and waits for its stopped run. */
-async function stoppedApplication(page: Page, say: Say, link: string): Promise<string> {
+/** Starts an application from `sent` on a new application's page, and waits for its stopped run. */
+async function stoppedApplication(page: Page, say: Say, sent: string): Promise<string> {
   await page.evaluate(() => {
     location.hash = "#workspace";
   });
-  await send(page, say, link);
+  await send(page, say, sent);
   await shown(page.getByText(say("run.ended.stopped"), { exact: true }), { timeout: STEP_MS });
   return shownId(page);
 }

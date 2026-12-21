@@ -33,10 +33,11 @@ export async function sentAfterAsking(page: WebContents, folder: string, local: 
   await sentAsLinkWaits(page, join(folder, "link-waits"), local);
 }
 
-/** How the last run of `application` ended, if it did. */
+/** How the last run of `application` ended, if it did: "sentForm" where Send it stopped it. */
 async function lastEnd(workspace: Workspace, application: number) {
   const run = (await workspace(runsOf(application))).at(-1);
-  return run?.events.find((event) => event.kind === "ended")?.reason;
+  const end = run?.events.find((event) => event.kind === "ended");
+  return end?.sentForm === true ? "sentForm" : end?.reason;
 }
 
 /** A new application whose fill is due, and its runs on the host's tab, whose harness counts. */
@@ -103,7 +104,7 @@ async function linkAskedBefore(page: WebContents, folder: string) {
   await turns
     .retry(current)
     .runTurn({ application, link: LINK, turn: jobTurnOf(turns.next, application, LINK) });
-  assert.deepEqual(await due.done(), { started: 0, end: "byPerson" });
+  assert.deepEqual(await due.done(), { started: 0, end: "sentForm" });
 }
 
 /**
@@ -134,7 +135,7 @@ async function sentDuringLinkTurn(page: WebContents, folder: string, local: read
       link: LINK,
       turn: jobTurnOf(turns.next, application, LINK),
     });
-    assert.deepEqual(await due.done(), { started: 1, end: "byPerson" });
+    assert.deepEqual(await due.done(), { started: 1, end: "sentForm" });
     assert.ok(!heard.map(outcomeOf).some((outcome) => outcome.includes(REPLY)));
   } finally {
     await reply.close();
@@ -176,7 +177,7 @@ async function sentAsLinkStarts(page: WebContents, folder: string) {
   sends.resolve(() => sentByPerson(runs, application));
   const turn = jobTurnOf(turns.next, application, LINK);
   await turns.next.runTurn({ application, link: LINK, turn });
-  assert.deepEqual(await due.done(), { started: 1, end: "byPerson" });
+  assert.deepEqual(await due.done(), { started: 1, end: "sentForm" });
   // The press lets the form go once its note is written, after the harness started.
   assert.equal(sendForm(forms[0] ?? ""), true);
   assert.deepEqual(answers, [false]);
@@ -292,7 +293,7 @@ async function sentAsLinkWaits(page: WebContents, folder: string, local: readonl
 async function moveWaits(page: WebContents, folder: string, address: string) {
   const turn = { calls: [MOVE], link: `${address}moved` };
   const moved = await linkWaits(page, folder, turn, beforeMove);
-  assert.equal(moved.end, "byPerson");
+  assert.equal(moved.end, "sentForm");
   assert.equal(page.getURL(), address);
 }
 
@@ -315,7 +316,7 @@ async function actWaits(page: WebContents, folder: string) {
     },
   });
   const acted = await linkWaits(page, folder, { calls: [READ, SCROLL, READ], link: LINK }, before);
-  assert.equal(acted.end, "byPerson");
+  assert.equal(acted.end, "sentForm");
   assert.deepEqual(
     ran.map((done) => done instanceof PersonsTab),
     [true],
@@ -333,19 +334,19 @@ async function actEnds(page: WebContents, folder: string) {
     { calls: [SCROLL], link: LINK },
     beforeAct,
   );
-  assert.deepEqual({ end: unread.end, gave: unread.gave }, { end: "byPerson", gave: [undefined] });
+  assert.deepEqual({ end: unread.end, gave: unread.gave }, { end: "sentForm", gave: [undefined] });
   const acts = { calls: [READ, SCROLL], link: LINK };
   const after = await linkWaits(page, join(folder, "acted"), acts, afterAct);
   assert.deepEqual(
     { end: after.end, gave: after.gave },
-    { end: "byPerson", gave: [{ acted: true }] },
+    { end: "sentForm", gave: [{ acted: true }] },
   );
 }
 
 /** A read that ends after Send it tells its agent nothing of the page. */
 async function readEndsAfter(page: WebContents, folder: string) {
   const read = await linkWaits(page, folder, { calls: [READ, READ], link: LINK }, afterRead);
-  assert.equal(read.end, "byPerson");
+  assert.equal(read.end, "sentForm");
   assert.match(JSON.stringify(read.gave), new RegExp(REPLY));
   assert.deepEqual(
     read.outcomes().filter((said) => said.includes(REPLY)),
@@ -357,7 +358,7 @@ async function readEndsAfter(page: WebContents, folder: string) {
 async function moveEndsAfter(page: WebContents, folder: string, address: string) {
   const turn = { calls: [MOVE, READ], link: `${address}moved` };
   const moved = await linkWaits(page, folder, turn, afterMove);
-  assert.equal(moved.end, "byPerson");
+  assert.equal(moved.end, "sentForm");
   assert.equal(page.getURL(), turn.link);
   assert.deepEqual(
     moved.outcomes().filter((said) => said === APPLIED),
@@ -368,7 +369,7 @@ async function moveEndsAfter(page: WebContents, folder: string, address: string)
 /** A job link's turn whose tools come up as Send it lands starts no harness. */
 async function toolsUpAfter(page: WebContents, folder: string) {
   const turn = await linkWaits(page, folder, { calls: [READ], link: LINK }, atToolsUp);
-  assert.deepEqual({ started: turn.started, end: turn.end }, { started: 0, end: "byPerson" });
+  assert.deepEqual({ started: turn.started, end: turn.end }, { started: 0, end: "sentForm" });
 }
 
 /**
