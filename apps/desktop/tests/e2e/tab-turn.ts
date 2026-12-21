@@ -39,6 +39,7 @@ import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { heldOn, heldOnTab, lineOf, newJob } from "./tab-held-close.ts";
 import { lentTab } from "./tab-lent.ts";
+import { failedTabNotice } from "./tab-told.ts";
 import { sentDuringFill } from "./tab-read-after.ts";
 import { sentAfterAsking } from "./tab-sent-asked.ts";
 import { failingServer } from "../failing-server.ts";
@@ -338,6 +339,7 @@ export async function turnOfTab({ result, local }: TurnRun): Promise<void> {
   const page = window.webContents;
   await quitAfterFailedStop(page, join(dirname(result), "quit"));
   await takeAtStart(page, join(dirname(result), "startup"));
+  await failedTabNotice(page, join(dirname(result), "told"));
   await stopWhileEnding(page, join(dirname(result), "ending"));
   await formsOnTab(page, dirname(result), local);
   for (const handed of [true, false])

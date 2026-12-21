@@ -224,6 +224,21 @@ void test("a form whose tab another application's turn has waits on its line, an
   assert.deepEqual(held.waiting(application), []);
 });
 
+void test("a form whose Send it is noting it let go waits once another application's turn takes its tab", async () => {
+  const { workspace, application, held, using, during, untilTold } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const other = await atWork(workspace, "Orchard Lane");
+  const seen: string[][] = [];
+  during.write = () => {
+    using.by = other;
+    seen.push(held.waiting(application));
+  };
+  await held.send(application, "4f0c");
+  // That press is taken back, so the card says why Send it waits from the moment the tab is lent.
+  assert.deepEqual([seen, held.waiting(application)], [[["4f0c"]], ["4f0c"]]);
+});
+
 void test("Send it whose tab another application's turn takes while its note is written sends nothing, and works once it is back", async () => {
   const { workspace, application, held, sentBy, using, during, untilTold, notes } = await lines(
     (id) => id,

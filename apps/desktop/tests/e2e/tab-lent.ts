@@ -65,9 +65,11 @@ function turnsOnTab(
     line,
   }: { harness: (runs: Runs) => ReturnType<typeof fakeHarness>; line: (tabId: number) => number },
 ) {
+  // Each application the tab passes from or to, as the page is told so their Send it can wait.
+  const told: number[] = [];
   const readers = readerManager(
     () => page,
-    () => undefined,
+    (application) => told.push(application),
   );
   const runs: Runs = sharedRuns(
     {
@@ -99,7 +101,7 @@ function turnsOnTab(
         return serveTools(Layer.empty);
       },
     });
-  return { readers, runs, held, start };
+  return { readers, runs, held, start, told };
 }
 
 /** Holds a form the page sends on the host's tab, on the line `held` gives it. */
@@ -114,7 +116,7 @@ function holdOn(page: WebContents, held: HeldLines, request: number) {
     },
     ended: held.watch.ended,
   });
-  return { answers, send: (application: number) => held.send(application, ids[0] ?? "") };
+  return { answers, ids, send: (application: number) => held.send(application, ids[0] ?? "") };
 }
 
 /** Ends a case: the reader of `application` closes, and the tab is no application's. */
@@ -228,17 +230,20 @@ async function pressedAsOtherOpens(page: WebContents, folder: string) {
   const first = await workspace(newJob());
   await workspace(startRun(first, "codex"));
   const other = await workspace(newJob());
-  const { readers, held } = turnsOnTab(page, workspace, folder, {
+  const { readers, held, told } = turnsOnTab(page, workspace, folder, {
     harness: failing,
     line: () => first,
   });
   await readers.readerFor(first);
   const form = holdOn(page, held, -7);
   const opening = readers.readerFor(other);
+  // Told of both applications as the tab is lent, so the first one's card says why Send it waits.
+  assert.deepEqual([told, held.waiting(first)], [[first, first, other], form.ids]);
   await form.send(first);
   await opening;
   assert.deepEqual([form.answers, await letGoNotes(workspace, first)], [[], 0]);
   readers.giveBack(other);
+  assert.deepEqual([told.slice(3), held.waiting(first)], [[other, first], []]);
   await form.send(first);
   assert.deepEqual([form.answers, await letGoNotes(workspace, first)], [[false], 1]);
   await leave(readers, first);
@@ -297,6 +302,7 @@ async function sentBeforeOtherFails(page: WebContents, folder: string) {
   const sent = holdOn(page, held, -9);
   await sent.send(other);
   await readers.readerFor(first);
+  assert.deepEqual(held.waiting(other), []);
   lines.of = first;
   const form = holdOn(page, held, -10);
   await assert.rejects(start(other), STOPPED);
