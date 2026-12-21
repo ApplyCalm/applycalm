@@ -184,6 +184,8 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     // A second press must wait or the correction could erase the next release.
     letGo.set(form, "correcting");
     const closeHeld = {
+      attempted: false,
+      write: () => noteHeldEnded(application, { form, sent: false }),
       held: () => sending.owners.has(form),
       saved: () => sending.owners.delete(form),
     };

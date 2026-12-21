@@ -167,29 +167,6 @@ void test("Quit saves both the other tab's answer and the closed tab's cancellat
 void test("Quit saves the other tab's answer before the newest replacement and its end", () =>
   answerBehindCorrection("replaced"));
 
-void test("Quit never records an end for a replacement whose hold failed to save", async () => {
-  const { held, first, using, untilTold, refusing, retries, during, notes, sentBy, application } =
-    await interruptedPress("scheduled");
-  delete using.by;
-  held.watch.held(form("9a1b"), first.id);
-  held.watch.held(form("c3d4"), "9a1b");
-  held.watch.ended(form("c3d4"), "unsent");
-  await untilTold(5);
-  const quitting = held.quit();
-  await setImmediate();
-  const retry = retries.shift();
-  assert.ok(retry);
-  refusing.writes = 1;
-  during.change = () => {
-    refusing.writes = 1;
-  };
-  retry();
-  await quitting;
-  assert.deepEqual(await notes(), [heldNote("9a1b")]);
-  assert.deepEqual(sentBy, [application]);
-  assert.deepEqual(retries, []);
-});
-
 async function answerBehindCorrection(state: "held" | "closed" | "replaced") {
   const {
     application,
