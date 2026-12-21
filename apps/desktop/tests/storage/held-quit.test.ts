@@ -3,6 +3,50 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { atWork, form, heldNote, lines } from "./held-setup.ts";
 
+async function cancelledForm(timer: "scheduled" | "none") {
+  const setup = await lines((id) => id, timer);
+  const { application, workspace, held, untilTold, using, during, refusing } = setup;
+  const other = await atWork(workspace, "Orchard Lane");
+  const first = form("4f0c");
+  held.watch.held(first, undefined);
+  await untilTold(1);
+  during.write = () => {
+    using.by = other;
+    queueMicrotask(() => {
+      refusing.writes = Infinity;
+    });
+  };
+  await assert.rejects(held.send(application, first.id), /The disk is full/);
+  await untilTold(2);
+  held.watch.ended(first, "unsent");
+  await untilTold(3);
+  return { ...setup, first };
+}
+
+void test("a read while Quit waits cannot use up the last save of a cancellation", async () => {
+  const { held, refusing, retries, notes, first, failures } = await cancelledForm("scheduled");
+  const quitting = held.quit();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  const before = await held.betweenNotes(notes);
+  assert.deepEqual(before.at(-1), { kind: "heldLetGo", form: first.id });
+  refusing.writes = 1;
+  retry();
+  await quitting;
+  assert.deepEqual((await notes()).at(-1), { kind: "heldEnded", form: first.id, sent: false });
+  assert.deepEqual(failures, []);
+  assert.deepEqual(retries, []);
+});
+
+void test("without a retry timer Quit still saves a confirmed cancellation after a failed correction", async () => {
+  const { held, refusing, retries, notes, first } = await cancelledForm("none");
+  refusing.writes = 1;
+  await held.quit();
+  assert.deepEqual((await notes()).at(-1), { kind: "heldEnded", form: first.id, sent: false });
+  assert.deepEqual(retries, []);
+});
+
 void test("Quit saves a new job's hold and end when the previous job's correction fails on the same tab", async () => {
   const shows: { on?: number } = {};
   const setup = await lines((id) => shows.on ?? id);
