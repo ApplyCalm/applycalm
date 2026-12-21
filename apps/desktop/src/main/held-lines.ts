@@ -119,7 +119,9 @@ function waitingForms(sending: Sending, shown: ReadonlyMap<string, number>, appl
       ([form, line]) =>
         line.application === application &&
         !sent.has(form) &&
-        (letGo.get(form) === "correcting" || !mayGo(notes.options, application, line)),
+        (notes.phase !== "open" ||
+          letGo.get(form) === "correcting" ||
+          !mayGo(notes.options, application, line)),
     )
     .map(([form]) => form);
   // The feed must also disable Send it for a form that ended before its note was saved.
@@ -150,7 +152,7 @@ interface Notes {
   readonly writes: OneAtATime;
   readonly pending: Set<Note>;
   // Quit can wait for one scheduled retry without waiting forever on a failed disk.
-  retry?: Promise<void>;
+  retry?: { readonly ready: Promise<void>; readonly failed: readonly Note[] };
 }
 
 /** Writes `note`, and says whether that ended well. Its first failure is reported. */
@@ -210,30 +212,38 @@ async function keepAll(notes: Notes): Promise<void> {
 }
 
 /** Keeps the notes not kept yet in turn, and reports what goes wrong there, as nothing waits on it. */
-function inTurn(notes: Notes, note?: Note) {
+function inTurn(notes: Notes, note: Note) {
   void notes.writes
     .inTurn(async () => {
-      if (note) note.due = true;
+      note.due = true;
       await keepAll(notes);
       // Give an older failure one more chance to unblock this answer.
-      if (note && notes.phase === "last" && !note.reported && notes.pending.has(note))
-        await keepAll(notes);
+      if (notes.phase === "last" && !note.reported && notes.pending.has(note)) await keepAll(notes);
     })
     .catch(notes.options.failed);
 }
 
-/** Tries the notes not kept again a while later, if `later` was given and no retry is set yet. */
+/** A timer for notes already saved must not consume a later failure's retry. */
 function retryLater(notes: Notes) {
   const { later } = notes.options;
-  if (later === undefined || notes.retry || notes.phase === "last") return;
+  if (later === undefined || notes.phase === "last") return;
+  const pending = (note: Note) => notes.pending.has(note);
+  if (notes.retry?.failed.some(pending)) return;
   const next = Promise.withResolvers<void>();
-  notes.retry = next.promise;
+  const failed = [...notes.pending].filter((note) => note.reported);
+  const retry = { ready: next.promise, failed };
+  notes.retry = retry;
   later(() => {
-    delete notes.retry;
-    // A read may already have saved every failed note before this timer fires.
-    if (notes.phase === "flushing" && [...notes.pending].some((note) => note.reported))
-      notes.phase = "last";
-    inTurn(notes);
+    const flushing = notes.phase === "flushing";
+    // A save already in progress may clear this timer's entire batch.
+    void notes.writes
+      .inTurn(async () => {
+        if (notes.retry !== retry) return;
+        delete notes.retry;
+        if (flushing && failed.some(pending)) notes.phase = "last";
+        await keepAll(notes);
+      })
+      .catch(notes.options.failed);
     next.resolve();
   });
 }
@@ -319,6 +329,20 @@ async function drain(writes: OneAtATime) {
   } while (tail !== writes.idle());
 }
 
+/** The window can stay visible while a turn stops or storage recovers. */
+function disablePresses({ owners, sent, notes }: Sending) {
+  const applications = new Set(
+    [...owners].filter(([form]) => !sent.has(form)).map(([, line]) => line.application),
+  );
+  for (const id of applications) {
+    try {
+      notes.options.changed(id);
+    } catch (error) {
+      notes.options.failed(error);
+    }
+  }
+}
+
 /** A press can queue a correction after its first write. Quit waits for both. */
 function actions(sending: Sending) {
   const presses = new Set<Promise<void>>();
@@ -338,6 +362,7 @@ function actions(sending: Sending) {
     quit: async (stopping?: Promise<void>) => {
       notes.phase = "stopping";
       try {
+        disablePresses(sending);
         await stopping;
       } finally {
         await Promise.allSettled(presses);
@@ -346,7 +371,7 @@ function actions(sending: Sending) {
         await notes.writes.inTurn(() => keepAll(notes));
         await drain(notes.writes);
         notes.phase = "last";
-        if (notes.pending.size > 0) await notes.retry;
+        if (notes.pending.size > 0) await notes.retry?.ready;
         await drain(notes.writes);
       }
     },
@@ -400,6 +425,8 @@ export function heldLines(options: HeldOptions): HeldLines {
       shown.set(form.id, application);
     });
   };
+  const open = (form: string) =>
+    sent.has(form) || (notes.phase === "open" && letGo.get(form) !== "correcting");
   return {
     ...actions(sending),
     watch: {
@@ -409,10 +436,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     },
     open: (application) =>
       [...shown]
-        .filter(
-          ([form, of]) =>
-            of === application && owners.has(form) && letGo.get(form) !== "correcting",
-        )
+        .filter(([form, of]) => of === application && owners.has(form) && open(form))
         .map(([form]) => form),
     formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
     waiting: (application) => waitingForms(sending, shown, application),
