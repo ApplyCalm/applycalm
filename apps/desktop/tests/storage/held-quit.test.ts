@@ -1,7 +1,135 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { form, heldNote, lines } from "./held-setup.ts";
+import { atWork, form, heldNote, lines } from "./held-setup.ts";
+
+void test("a failed feed notification cannot interrupt the last save of three answers", async () => {
+  const { held, untilTold, refusing, retries, during, notes, failures } = await lines((id) => id);
+  const forms = [form("4f0c"), { ...form("f9c2"), tab: 4 }, { ...form("9a1b"), tab: 5 }];
+  for (const item of forms) held.watch.held(item, undefined);
+  await untilTold(3);
+  refusing.writes = Infinity;
+  for (const item of forms) held.watch.ended(item, "sent");
+  await untilTold(6);
+  const quitting = held.quit();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 0;
+  during.change = () => {
+    throw new Error("The page is gone");
+  };
+  retry();
+  await quitting;
+  assert.deepEqual(
+    (await notes()).slice(3),
+    forms.map(({ id }) => ({
+      kind: "heldEnded",
+      form: id,
+      sent: true,
+    })),
+  );
+  assert.deepEqual(failures, ["Error: The disk is full", "Error: The page is gone"]);
+  assert.deepEqual(retries, []);
+});
+
+void test("a failed notification after a successful save schedules no storage retry", async () => {
+  const { held, during, retries, failures, notes } = await lines((id) => id);
+  during.change = () => {
+    throw new Error("The page is gone");
+  };
+  held.watch.held(form("4f0c"), undefined);
+  assert.deepEqual(await held.betweenNotes(notes), [heldNote("4f0c")]);
+  assert.deepEqual(failures, ["Error: The page is gone"]);
+  assert.deepEqual(retries, []);
+});
+
+void test("Quit finishes when a read saves the last answer before the timer fires", async () => {
+  const { held, untilTold, refusing, retries, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.writes = Infinity;
+  held.watch.ended(form("4f0c"), "sent");
+  await untilTold(2);
+  let finished = false;
+  const quitting = held.quit().finally(() => {
+    finished = true;
+  });
+  await setImmediate();
+  assert.equal(finished, false);
+  refusing.writes = 0;
+  const saved = await held.betweenNotes(notes);
+  await setImmediate();
+  assert.deepEqual(saved.at(-1), { kind: "heldEnded", form: "4f0c", sent: true });
+  assert.equal(finished, true);
+  await quitting;
+  retries.shift()?.();
+  assert.deepEqual(await held.betweenNotes(notes), saved);
+});
+
+void test("Quit saves another tab's answer even when the last correction fails", () =>
+  answerBehindCorrection("held"));
+
+void test("an end waiting on its own correction does not block another tab's answer", () =>
+  answerBehindCorrection("closed"));
+
+void test("replacements wait for the correction while another tab's answer is saved", () =>
+  answerBehindCorrection("replaced"));
+
+async function answerBehindCorrection(state: "held" | "closed" | "replaced") {
+  const {
+    application,
+    workspace,
+    held,
+    untilTold,
+    using,
+    during,
+    refusing,
+    retries,
+    notes,
+    failures,
+  } = await lines((id) => id);
+  const other = await atWork(workspace, "Orchard Lane");
+  const cancelled = form("4f0c");
+  const released = { ...form("f9c2"), tab: 4 };
+  held.watch.held(cancelled, undefined);
+  held.watch.held(released, undefined);
+  await untilTold(2);
+  await held.send(application, released.id);
+  during.write = () => {
+    using.by = other;
+    queueMicrotask(() => {
+      refusing.writes = Infinity;
+    });
+  };
+  await assert.rejects(held.send(application, cancelled.id), /The disk is full/);
+  await untilTold(4);
+  if (state === "closed") held.watch.ended(cancelled, "unsent");
+  if (state === "replaced") {
+    held.watch.held(form("9a1b"), cancelled.id);
+    held.watch.held(form("c3d4"), "9a1b");
+    held.watch.ended(form("c3d4"), "unsent");
+  }
+  held.watch.ended(released, "sent");
+  const changes = { held: 5, closed: 6, replaced: 8 };
+  await untilTold(changes[state]);
+  const quitting = held.quit();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 1;
+  retry();
+  await quitting;
+  assert.deepEqual(await notes(), [
+    heldNote(cancelled.id),
+    heldNote(released.id),
+    { kind: "heldLetGo", form: released.id },
+    { kind: "heldLetGo", form: cancelled.id },
+    { kind: "heldEnded", form: released.id, sent: true },
+  ]);
+  assert.equal(failures.length, 1);
+  assert.deepEqual(retries, []);
+}
 
 void test("Quit tells the feed to disable Send it while a turn is stopping", async () => {
   const { application, held, untilTold, told, sentBy, notes } = await lines((id) => id);
