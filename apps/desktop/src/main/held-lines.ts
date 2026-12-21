@@ -123,37 +123,46 @@ interface Note {
 interface Notes {
   readonly options: HeldOptions;
   readonly writes: OneAtATime;
-  readonly pending: Note[];
+  readonly pending: Set<Note>;
 }
 
 /**
- * Keeps the notes not kept yet, oldest first. One that fails is reported, and stays first to be
- * tried again before the next note and each read of the job, so a card waits for its note: it
- * never says an end the notes lost, nor drops a form for one kept out of turn (Next 347).
+ * Keeps the notes not kept yet, oldest first. One that fails is reported, and its page told, once.
+ * It stays to be tried again before the next note and each read of the job, and holds up the later
+ * notes of its application only. So a card waits for its note: it never says an end the notes
+ * lost, nor drops a form for one kept out of turn (Next 347).
  */
 async function keepPending({ options, pending }: Notes): Promise<void> {
-  for (let note = pending[0]; note !== undefined; note = pending[0]) {
+  // The applications whose note failed now: their later notes wait, as they may need it first.
+  const stuck = new Set<number>();
+  for (const note of pending) {
+    if (stuck.has(note.application)) continue;
     try {
       await options.workspace(note.write);
     } catch (error) {
-      if (!note.reported) options.failed(error);
+      stuck.add(note.application);
+      // The page is told, so its card stops offering Send it on a form gone.
+      if (!note.reported) {
+        options.failed(error);
+        options.changed(note.application);
+      }
       note.reported = true;
-      return;
+      continue;
     }
-    pending.shift();
+    pending.delete(note);
     note.kept();
     options.changed(note.application);
   }
 }
 
-/** Keeps the note `write` of `application`'s line after every note before it, then runs `kept`. */
+/** Keeps the note `write` of `application`'s line after its earlier notes, then runs `kept`. */
 function keepNote(
   notes: Notes,
   application: number,
   write: Parameters<Workspace>[0],
   kept: () => void,
 ) {
-  notes.pending.push({ application, write, kept, reported: false });
+  notes.pending.add({ application, write, kept, reported: false });
   void notes.writes.inTurn(() => keepPending(notes));
 }
 
@@ -212,7 +221,7 @@ export function heldLines(options: HeldOptions): HeldLines {
   const sent = new Set<string>();
   // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
   const writes = oneAtATime();
-  const notes: Notes = { options, writes, pending: [] };
+  const notes: Notes = { options, writes, pending: new Set() };
   const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id)?.application;
     if (application === undefined) return;
