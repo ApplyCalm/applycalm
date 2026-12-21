@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 340 is on `held-wait-note`, its council answered, waiting for CI and the merge: a held form's card says why Send it waits while another application's agent starts, and Send it is off until then. Then Next 341.
+Next 341 is on `forget-tab-user`, from main 52415f9, its fix and test committed, before its pictures and council: an application that leaves work is the tab's last user no more. Then Next 342.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -339,7 +339,7 @@ The stack holds 235 to 246.
 338. Done.
 339. Done.
 340. Done.
-341. Forget a tab's last user when its application leaves work (PR 357).
+341. Done.
 342. Make Send it on a held form in a tab the page opened wait while another application's agent starts, as it does on the main tab (PR 365).
 
 ## Questions
@@ -354,4 +354,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 A held form's card says why Send it waits while another application's agent starts in the browser, and Send it is off until that start stops or drops the form (Next 340). PR 364 checked on main: later-end 5/5, questions 13/13.
+- 2026-12-21 An application moved out of work is no longer the tab's last user, so a form its page sends later is cancelled and a download there goes to no application (Next 341). PR 365 checked on main: held-other-start 8/8, turn-person 2/2.

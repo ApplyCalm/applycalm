@@ -9,7 +9,7 @@ export interface ReaderManager {
   readonly readerFor: (application: number) => Promise<PageReader>;
   /** Gives the tab `application`'s turn opened back to the application that had it before. */
   readonly giveBack: (application: number) => void;
-  /** Gives the tab back to `application` no more, as it left work. */
+  /** Names `application` the tab's last user no more, nor gives the tab back to it, as it left work. */
   readonly forget: (application: number) => void;
   /** Keeps the tab lent to `application` its own after its turn, as a form on its line came from it. */
   readonly keep: (application: number) => void;
@@ -69,6 +69,7 @@ export function readerManager(
     },
     forget: (application) => {
       if (lent?.from === application) lent = undefined;
+      if (user === application) user = undefined;
     },
     keep: (application) => {
       if (lent?.to === application) lent = undefined;
