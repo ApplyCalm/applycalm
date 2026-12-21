@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 337 is on `sign-in-locked`: run and import notices name a locked Codex sign-in file, and keyring mode stays signed out. Then Next 338.
+Next 338 is on `end-words`, waiting for its council: run end words fit the agent that ran and the work left. Then Next 339.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -336,7 +336,7 @@ The stack holds 235 to 246.
 335. Done.
 336. Done.
 337. Done.
-338. Fit end words to the run's agent and ended work: tookControl, excludedCv, notPublicQuestion, pictures, tinyfishKey (PR 353), a link turn's byPerson and persons_tab (PR 359).
+338. Done.
 339. Keep a newer build's fields and values on known event kinds; mark hidden events (PR 354).
 340. Say on a held form's card why Send it waits while another application's agent starts (PR 357).
 341. Forget a tab's last user when its application leaves work (PR 357).
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Answered PR 362's council: auto mode names the locked file, a refused config read or failed file check keeps the sign-out, and the words say to sign in again.
+- 2026-12-21 Run end words follow the agent that ran and the work left, and a Send it that stopped a link turn says so (Next 338). PR 362 checked on main: codex-sign-in-file 6/6.

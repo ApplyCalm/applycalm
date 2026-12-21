@@ -9,36 +9,43 @@ import { When } from "./When.tsx";
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
 // A pending proposal returns after the person corrects the CV. Only a failed start needs a retry.
+// A search stopped for OpenCode's TinyFish connection goes on in a new application with the link.
 const NO_RETRY: readonly RunEnd[] = [
   "tookControl",
   "notPublicQuestion",
   "notPublicSaved",
   "excludedCvCard",
+  "tinyfishKey",
 ];
+
+// The person's own Stop, Take control, Send it or work on another application is no fault.
+const BY_PERSON: readonly RunEnd[] = ["byPerson", "tookControl", "sentForm", "otherApplication"];
 
 /**
  * The run ended before its work was done: why, what to do, and Try again, as the owner chose on
  * 2026-12-02. Codex's reasons take CV import's approved words. An error Codex ended on shows what
  * Codex said, as T3 Code shows a provider's failure: as text, never as a link. Where Try again
- * would start no turn, the end says only why.
+ * would start no turn, or Hand back is not offered after Take control, the end says only why.
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const actions = useRunActions();
-  const words = useEndWords(actions?.pi);
-  const why = useWhyWords(words, actions?.pi);
+  const words = useEndWords();
+  const why = useWhyWords(words);
   const retryOff = actions?.retryOff === true;
-  // The person's own Stop, Take control or work on another application is no fault: a quiet mark.
-  const byPerson = ["byPerson", "tookControl", "otherApplication"].includes(item.reason);
-  const mark = item.reason === "tookControl" ? Hand : byPerson ? Square : CircleAlert;
+  const whyOnly = retryOff || (item.reason === "tookControl" && actions?.handBackOff === true);
+  // The person's own end takes a quiet mark.
+  const byPerson = BY_PERSON.includes(item.reason);
+  const mark = markOf(item.reason);
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="flex items-baseline gap-2 text-small">
         <When at={item.at} />
         <Icon
           icon={mark}
+          pointing={mark === Send}
           className={`mt-0.5 self-start ${byPerson ? "text-ink-muted" : "text-attention"}`}
         />
-        <span>{(retryOff ? why : words)[item.reason]}</span>
+        <span>{(whyOnly ? why : words)[item.reason]}</span>
       </p>
       {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
       {retryOff || NO_RETRY.includes(item.reason) ? null : <Retry />}
@@ -46,10 +53,19 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   );
 }
 
+/** The mark of an end: the person's Take control, Send it or Stop, or a fault. */
+const markOf = (reason: RunEnd) => {
+  if (reason === "tookControl") return Hand;
+  if (reason === "sentForm") return Send;
+  return BY_PERSON.includes(reason) ? Square : CircleAlert;
+};
+
 /** Each reason's words by its whole key, so every message is found where it is used. */
-function useEndWords(pi: boolean | undefined): Record<RunEnd, string> {
+function useEndWords(): Record<RunEnd, string> {
   const { t } = useTranslation();
   return {
+    piPictures: t("run.ended.piPictures"),
+    sentForm: t("run.ended.sentForm"),
     piEffort: t("run.ended.piEffort"),
     piFailed: t("run.ended.piFailed"),
     piLink: t("settings.providers.pi.link"),
@@ -69,7 +85,7 @@ function useEndWords(pi: boolean | undefined): Record<RunEnd, string> {
     folderUnusable: t("run.ended.folderUnusable"),
     accountFolderChanged: t("run.ended.accountFolderChanged"),
     modelNotListed: t("run.ended.modelNotListed"),
-    picturesUnsupported: pi ? t("run.ended.piPictures") : t("run.ended.picturesUnsupported"),
+    picturesUnsupported: t("run.ended.picturesUnsupported"),
     stopped: t("run.ended.stopped"),
     codexError: t("run.ended.codexError"),
     byPerson: t("run.ended.byPerson"),
@@ -87,14 +103,18 @@ function useEndWords(pi: boolean | undefined): Record<RunEnd, string> {
   };
 }
 
-/** Each reason's words without the step of pressing Try again, for an end Try again can't follow. */
-function useWhyWords(
-  words: Record<RunEnd, string>,
-  pi: boolean | undefined,
-): Record<RunEnd, string> {
+/**
+ * Each reason's words without a step the person can't take: pressing Try again where it starts no
+ * turn, Hand back where it is not offered, or a return once the application left work.
+ */
+function useWhyWords(words: Record<RunEnd, string>): Record<RunEnd, string> {
   const { t } = useTranslation();
   return {
     ...words,
+    sentForm: t("run.endedWhy.sentForm"),
+    tookControl: t("run.endedWhy.tookControl"),
+    excludedCv: t("run.endedWhy.excludedCv"),
+    piPictures: t("run.endedWhy.piPictures"),
     codexMissing: t("run.endedWhy.codexMissing"),
     codexVersion: t("run.endedWhy.codexVersion"),
     signedOut: t("run.endedWhy.signedOut"),
@@ -106,7 +126,7 @@ function useWhyWords(
     modelNotListed: t("run.endedWhy.modelNotListed"),
     piEffort: t("run.endedWhy.piEffort"),
     piStopped: t("run.endedWhy.piStopped"),
-    picturesUnsupported: pi ? t("run.endedWhy.piPictures") : t("run.endedWhy.picturesUnsupported"),
+    picturesUnsupported: t("run.endedWhy.picturesUnsupported"),
     stopped: t("run.endedWhy.stopped"),
     codexError: t("run.endedWhy.codexError"),
     laterBuild: t("run.endedWhy.laterBuild"),
