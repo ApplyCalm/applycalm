@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { Effect, Fiber, Result } from "effect";
 import { runPi } from "../../src/pi/client.ts";
 
@@ -63,37 +63,7 @@ async function run(scenario: string, effort?: string, starts?: string[]) {
   }
 }
 
-await test("Pi gets no prompt when the model or prompt extension is wrong", async () => {
-  for (const [scenario, end] of [
-    ["mismatch", "selection"],
-    ["missing", "extension"],
-  ] as const)
-    assert.deepEqual(await run(scenario), { end, calls: "get_state\n", words: [] });
-});
-
-await test("Pi receives text, never a command, refuses approvals and waits for settlement", async () => {
-  assert.deepEqual(await run("normal"), {
-    end: "completed",
-    calls: "get_state\nprompt\nextension_ui_response\n",
-    words: ["First\u2028line\u2029second", "Finished"],
-  });
-});
-
-await test("Pi says the turn started once it took the task, never when it refused or never had it", async () => {
-  const starts: string[] = [];
-  assert.equal((await run("normal", undefined, starts)).end, "completed");
-  assert.deepEqual(starts, ["get_state\nprompt\n"]);
-  for (const [scenario, end] of [
-    ["missing", "extension"],
-    ["refused", "prompt"],
-  ] as const) {
-    const none: string[] = [];
-    assert.equal((await run(scenario, undefined, none)).end, end);
-    assert.deepEqual(none, []);
-  }
-});
-
-await test("a turn stopped before Pi took the task never says it started, though Pi takes it then", async () => {
+async function testStoppedBeforeStart() {
   const starts: string[] = [];
   const { cwd, command, turn, selected, heard } = await pi("late", starts);
   try {
@@ -110,69 +80,107 @@ await test("a turn stopped before Pi took the task never says it started, though
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
-});
+}
 
-await test("a text-only Pi model receives no pictures or prompt", async () => {
-  assert.deepEqual(await run("pictures"), { end: "pictures", calls: "get_state\n", words: [] });
-});
+async function testTurnStartedSignal() {
+  const starts: string[] = [];
+  assert.equal((await run("normal", undefined, starts)).end, "completed");
+  assert.deepEqual(starts, ["get_state\nprompt\n"]);
+  for (const [scenario, end] of [
+    ["missing", "extension"],
+    ["refused", "prompt"],
+  ] as const) {
+    const none: string[] = [];
+    assert.equal((await run(scenario, undefined, none)).end, end);
+    assert.deepEqual(none, []);
+  }
+}
 
-await test("Pi keeps an answer received before the prompt acknowledgment", async () => {
-  assert.deepEqual((await run("early")).words, [
-    "Early",
-    "First\u2028line\u2029second",
-    "Finished",
-  ]);
-});
+async function testWrongModelOrExtension() {
+  for (const [scenario, end] of [
+    ["mismatch", "selection"],
+    ["missing", "extension"],
+  ] as const)
+    assert.deepEqual(await run(scenario), { end, calls: "get_state\n", words: [] });
+}
 
-await test("an inherited stderr pipe cannot keep a finished Pi run alive", async () => {
-  assert.equal((await run("pipe")).end, "completed");
-});
-
-await test("a crash before settlement fails the turn even when a descendant holds stdout", async () => {
-  assert.notEqual((await run("crash")).end, "completed");
-});
-
-await test("a rejected prompt closes stdin without waiting for a run to settle", async () => {
-  assert.deepEqual(await run("refused"), {
-    end: "prompt",
-    calls: "get_state\nprompt\n",
-    words: [],
+async function testNormalSettlement() {
+  assert.deepEqual(await run("normal"), {
+    end: "completed",
+    calls: "get_state\nprompt\nextension_ui_response\n",
+    words: ["First\u2028line\u2029second", "Finished"],
   });
-});
+}
 
-await test("an error saving Pi's words reaches the workspace", async () => {
-  await assert.rejects(run("storage"), /Sample workspace write failed/);
-});
-
-await test("Pi omits partial text from errors and aborted messages", async () => {
-  for (const scenario of ["failure", "aborted"])
-    assert.deepEqual((await run(scenario)).words, ["First\u2028line\u2029second"]);
-});
-
-await test("Pi settling after a model error does not complete the turn", async () => {
-  assert.equal((await run("failure")).end, "incomplete");
-});
-
-await test("Pi sets a supported thinking level before sending the task", async () => {
+async function testSupportedEffort() {
   assert.deepEqual(await run("normal", "high"), {
     end: "completed",
     calls: "get_state\nset_thinking_level\nget_state\nprompt\nextension_ui_response\n",
     words: ["First\u2028line\u2029second", "Finished"],
   });
-});
+}
 
-await test("Pi refuses an unsupported thinking level before sending the task", async () => {
-  assert.deepEqual(await run("normal", "xhigh"), {
-    end: "effort",
-    calls: "get_state\n",
-    words: [],
-  });
-});
+async function testUnsupportedOrClampedEffort(scenario: string, effort: string, calls: string) {
+  assert.deepEqual(await run(scenario, effort), { end: "effort", calls, words: [] });
+}
 
-await test("Pi must confirm the effort before the prompt goes out", async () => {
-  assert.deepEqual(await run("clamped", "high"), {
-    end: "effort",
-    calls: "get_state\nset_thinking_level\nget_state\n",
-    words: [],
+void describe("Pi RPC client", { concurrency: true }, () => {
+  void test(
+    "Pi gets no prompt when the model or prompt extension is wrong",
+    testWrongModelOrExtension,
+  );
+  void test(
+    "Pi receives text, never a command, refuses approvals and waits for settlement",
+    testNormalSettlement,
+  );
+  void test(
+    "Pi says the turn started once it took the task, never when it refused or never had it",
+    testTurnStartedSignal,
+  );
+  void test(
+    "a turn stopped before Pi took the task never says it started, though Pi takes it then",
+    testStoppedBeforeStart,
+  );
+  void test("a text-only Pi model receives no pictures or prompt", async () => {
+    assert.deepEqual(await run("pictures"), { end: "pictures", calls: "get_state\n", words: [] });
   });
+  void test("Pi keeps an answer received before the prompt acknowledgment", async () => {
+    assert.deepEqual((await run("early")).words, [
+      "Early",
+      "First\u2028line\u2029second",
+      "Finished",
+    ]);
+  });
+  void test("an inherited stderr pipe cannot keep a finished Pi run alive", async () => {
+    assert.equal((await run("pipe")).end, "completed");
+  });
+  void test("a crash before settlement fails the turn even when a descendant holds stdout", async () => {
+    assert.notEqual((await run("crash")).end, "completed");
+  });
+  void test("a rejected prompt closes stdin without waiting for a run to settle", async () => {
+    assert.deepEqual(await run("refused"), {
+      end: "prompt",
+      calls: "get_state\nprompt\n",
+      words: [],
+    });
+  });
+  void test("an error saving Pi's words reaches the workspace", async () => {
+    await assert.rejects(run("storage"), /Sample workspace write failed/);
+  });
+  void test("Pi omits partial text from errors and aborted messages", async () => {
+    for (const scenario of ["failure", "aborted"])
+      assert.deepEqual((await run(scenario)).words, ["First\u2028line\u2029second"]);
+  });
+  void test("Pi settling after a model error does not complete the turn", async () => {
+    assert.equal((await run("failure")).end, "incomplete");
+  });
+  void test("Pi sets a supported thinking level before sending the task", testSupportedEffort);
+  void test("Pi refuses an unsupported thinking level before sending the task", () =>
+    testUnsupportedOrClampedEffort("normal", "xhigh", "get_state\n"));
+  void test("Pi must confirm the effort before the prompt goes out", () =>
+    testUnsupportedOrClampedEffort(
+      "clamped",
+      "high",
+      "get_state\nset_thinking_level\nget_state\n",
+    ));
 });

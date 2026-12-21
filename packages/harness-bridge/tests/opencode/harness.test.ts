@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { Effect, Result } from "effect";
 import { openCodeHarness } from "../../src/opencode/harness.ts";
 
-await test("held free models and mismatched direct choices cannot start any process", async () => {
+async function testMismatchedSelection() {
   const setup = { program: "missing", path: "", home: "none" };
   const turn = {
     cwd: "none",
@@ -18,9 +18,9 @@ await test("held free models and mismatched direct choices cannot start any proc
     assert.ok(Result.isFailure(result));
     assert.equal(result.failure.step, "selection");
   }
-});
+}
 
-await test("a direct run rechecks its key, removes the session, and stops if sign-in disappears", async () => {
+async function testDirectRunRechecksKey() {
   const { readFileSync } = await import("node:fs");
   const { mkdtemp, rm, writeFile, readFile, mkdir } = await import("node:fs/promises");
   const { join } = await import("node:path");
@@ -66,9 +66,9 @@ await test("a direct run rechecks its key, removes the session, and stops if sig
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
+}
 
-await test("deletion failure stays typed and the completed replies stay separate", async () => {
+async function testDeletionFailure() {
   const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
@@ -109,7 +109,7 @@ await test("deletion failure stays typed and the completed replies stay separate
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
+}
 
 async function waitForCall(root: string, name: string) {
   const { watch, readFile } = await import("node:fs/promises");
@@ -122,7 +122,7 @@ async function waitForCall(root: string, name: string) {
   assert.fail("Missing call: " + name);
 }
 
-await test("Stop reaches a stalled ACP handshake", async () => {
+async function testStopStalledHandshake() {
   const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
@@ -146,9 +146,9 @@ await test("Stop reaches a stalled ACP handshake", async () => {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
+}
 
-await test("Stop rejects permission, cancels the active ACP request and deletes the session", async () => {
+async function testStopCancelsActiveRequest() {
   const { mkdtemp, rm, readFile, writeFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
@@ -194,4 +194,24 @@ await test("Stop rejects permission, cancels the active ACP request and deletes 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+}
+
+void describe("OpenCode harness", { concurrency: true }, () => {
+  void test(
+    "held free models and mismatched direct choices cannot start any process",
+    testMismatchedSelection,
+  );
+  void test(
+    "a direct run rechecks its key, removes the session, and stops if sign-in disappears",
+    testDirectRunRechecksKey,
+  );
+  void test(
+    "deletion failure stays typed and the completed replies stay separate",
+    testDeletionFailure,
+  );
+  void test("Stop reaches a stalled ACP handshake", testStopStalledHandshake);
+  void test(
+    "Stop rejects permission, cancels the active ACP request and deletes the session",
+    testStopCancelsActiveRequest,
+  );
 });

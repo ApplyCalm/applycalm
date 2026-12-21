@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { Cause, Effect, Exit, Fiber, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
@@ -340,28 +340,6 @@ async function startWithCatalog(catalog: string, start: typeof startLockedCodex)
   }
 }
 
-void test("a picture stops a locked run before the server starts for text-only or empty inputs", async () => {
-  for (const inputs of [["text"], []]) {
-    const catalog = JSON.stringify({ models: [{ slug: THREAD.model, input_modalities: inputs }] });
-    const { ended, served } = await startWithCatalog(catalog, (run) =>
-      startLockedCodex({ ...run, pictures: [{ kind: "png", bytes: new Uint8Array([1]) }] }),
-    );
-    assert.equal(served, false);
-    assert.ok(Result.isFailure(ended) && ended.failure instanceof PicturesUnsupported);
-  }
-});
-
-void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, and no app server starts", async () => {
-  for (const start of [startLockedCodex, startSearchCodex]) {
-    for (const catalog of ["not a catalog", '{"models": 7}']) {
-      const { ended, printed, served } = await startWithCatalog(catalog, start);
-      assert.equal(printed, true);
-      assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
-      assert.equal(served, false);
-    }
-  }
-});
-
 /**
  * Starts a locked run on a made-up Codex whose catalog command hangs, and once that command runs,
  * moves the clock past the time limit or stops the run. The command marks a SIGTERM before it
@@ -415,20 +393,47 @@ async function hangOnCatalog(then: "time limit" | "stop") {
 }
 
 // A Codex that hangs on its catalog must fail the run with a reason, never hold it open.
-void test("a catalog Codex does not print in 15 s fails as unread, its command stops, and no app server starts", async () => {
-  const { ended, stopped, served } = await hangOnCatalog("time limit");
-  const failure =
-    Exit.isSuccess(ended) && Result.isFailure(ended.value) ? ended.value.failure : undefined;
-  assert.ok(failure instanceof CatalogUnread, String(ended));
-  // The time limit ended it: a command that ended by itself would fail with its own exit.
-  assert.match(failure.message, /^No catalog in 15000 ms$/);
-  assert.equal(stopped, true);
-  assert.equal(served, false);
-});
-
-void test("a run stopped while Codex prints its catalog stops the catalog command, and no app server starts", async () => {
-  const { ended, stopped, served } = await hangOnCatalog("stop");
-  assert.ok(Exit.isFailure(ended) && Cause.hasInterruptsOnly(ended.cause), String(ended));
-  assert.equal(stopped, true);
-  assert.equal(served, false);
+void describe("Codex catalog startup", { concurrency: true }, () => {
+  void test("a picture stops a locked run before the server starts for text-only or empty inputs", async () => {
+    await Promise.all(
+      [["text"], []].map(async (inputs) => {
+        const catalog = JSON.stringify({
+          models: [{ slug: THREAD.model, input_modalities: inputs }],
+        });
+        const { ended, served } = await startWithCatalog(catalog, (run) =>
+          startLockedCodex({ ...run, pictures: [{ kind: "png", bytes: new Uint8Array([1]) }] }),
+        );
+        assert.equal(served, false);
+        assert.ok(Result.isFailure(ended) && ended.failure instanceof PicturesUnsupported);
+      }),
+    );
+  });
+  void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, and no app server starts", async () => {
+    const cases = [startLockedCodex, startSearchCodex].flatMap((start) =>
+      ["not a catalog", '{"models": 7}'].map((catalog) => [start, catalog] as const),
+    );
+    await Promise.all(
+      cases.map(async ([start, catalog]) => {
+        const { ended, printed, served } = await startWithCatalog(catalog, start);
+        assert.equal(printed, true);
+        assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
+        assert.equal(served, false);
+      }),
+    );
+  });
+  void test("a catalog Codex does not print in 15 s fails as unread, its command stops, and no app server starts", async () => {
+    const { ended, stopped, served } = await hangOnCatalog("time limit");
+    const failure =
+      Exit.isSuccess(ended) && Result.isFailure(ended.value) ? ended.value.failure : undefined;
+    assert.ok(failure instanceof CatalogUnread, String(ended));
+    assert.match(failure.message, /^No catalog in 15000 ms$/);
+    assert.equal(stopped, true);
+    assert.equal(served, false);
+  });
+  void test("a run stopped while Codex prints its catalog stops the catalog command, and no app server starts", async () => {
+    const { ended, stopped, served } = await hangOnCatalog("stop");
+    assert.ok(Exit.isFailure(ended) && Cause.hasInterruptsOnly(ended.cause), String(ended));
+    assert.equal(stopped, true);
+    assert.equal(served, false);
+  });
 });

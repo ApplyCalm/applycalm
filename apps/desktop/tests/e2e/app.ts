@@ -155,7 +155,7 @@ export function watchFront(bundleId: string = BUNDLE_ID): () => void {
     await tick();
     sampler = setInterval(() => {
       void tick();
-    }, 100);
+    }, 500);
   }, LIMIT);
   afterEach(async () => {
     await pending;

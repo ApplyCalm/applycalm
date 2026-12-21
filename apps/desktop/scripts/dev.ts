@@ -21,14 +21,16 @@ if (typeof electron !== "string") throw new Error("electron gave no path to its 
 const electronBinary = electron;
 
 async function bundleMain(): Promise<boolean> {
+  rmSync(join(out, "chunks"), { recursive: true, force: true });
   const define = { APPLYCALM_TEST_BUILD: "false", APPLYCALM_DEV_BUILD: "true" };
   const results = await Promise.all([
     Bun.build({
       entrypoints: [src("main/main.ts")],
       outdir: out,
-      naming: "main.js",
+      naming: { entry: "main.js", chunk: "chunks/[name]-[hash].js" },
       target: "node",
       format: "esm",
+      splitting: true,
       external: ["electron"],
       define,
     }),

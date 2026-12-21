@@ -8,8 +8,9 @@ import { clearOldRuns, selectE2eFiles } from "../../scripts/e2e.ts";
 
 const ALL = ["first-run.e2e.ts", "held.e2e.ts", "profile.e2e.ts"];
 
-void test("selectE2eFiles returns all e2e files in order when no filter is passed", () => {
-  assert.deepEqual(selectE2eFiles(ALL, []), ALL);
+void test("selectE2eFiles returns functional e2e files in order when no filter is passed and keeps measured on demand", () => {
+  assert.deepEqual(selectE2eFiles([...ALL, "measured.e2e.ts"], []), ALL);
+  assert.deepEqual(selectE2eFiles([...ALL, "measured.e2e.ts"], ["measured"]), ["measured.e2e.ts"]);
 });
 
 void test("selectE2eFiles matches requested basenames or stems without duplicates", () => {

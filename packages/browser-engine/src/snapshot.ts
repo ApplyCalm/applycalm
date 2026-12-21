@@ -1,7 +1,7 @@
 // What the agent reads of a tab: its page as an accessibility tree, each element with a ref
 // (ARCHITECTURE §4.2). Playwright connects through the relay at the first read.
 import type { WebContents } from "electron";
-import { type Browser, chromium, type Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { elementsOf, type Seen } from "./elements.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
@@ -130,6 +130,7 @@ async function connect(
   limit: number,
   application?: number,
 ): Promise<Connection> {
+  const { chromium } = await import("playwright-core");
   const browser = await chromium.connectOverCDP(
     await openRelay(relayTabOf(page), childrenOf(page, application)),
     { timeout: limit },

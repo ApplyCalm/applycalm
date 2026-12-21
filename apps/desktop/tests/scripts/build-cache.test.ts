@@ -3,7 +3,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { canReuseTestApp, stampOf, syncTestApp } from "../../scripts/build-cache.ts";
+import {
+  canReuseTestApp,
+  collectWorkspaceDeps,
+  inputsHash,
+  inputsUnchanged,
+  readCachedDeps,
+  rendererBaseInputs,
+  reuseCachedDir,
+  stampOf,
+  syncTestApp,
+} from "../../scripts/build-cache.ts";
 
 function withTempDir(run: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), "applycalm-build-cache-"));
@@ -51,5 +61,118 @@ void test("syncTestApp atomically swaps resources/app and invalidates stamp if c
 
     assert.throws(() => syncTestApp(join(dir, "missing"), appDir, stampFile, "v1"));
     assert.equal(canReuseTestApp(stampFile, "v1", appDir), false);
+  });
+});
+
+void test("inputsHash changes on file edits, additions, removals and ignores node_modules or dist", () => {
+  withTempDir((dir) => {
+    const src = join(dir, "src");
+    mkdirSync(join(src, "node_modules"), { recursive: true });
+    mkdirSync(join(src, "dist"), { recursive: true });
+    const appFile = join(src, "App.tsx");
+    writeFileSync(appFile, "export const v = 1;");
+    const first = inputsHash([src]);
+    assert.equal(inputsHash([src]), first);
+
+    writeFileSync(join(src, "node_modules", "ignored.js"), "change");
+    writeFileSync(join(src, "dist", "ignored.js"), "change");
+    assert.equal(inputsHash([src]), first);
+
+    writeFileSync(appFile, "export const v = 2;");
+    const edited = inputsHash([src]);
+    assert.notEqual(edited, first);
+
+    const added = join(src, "Extra.tsx");
+    writeFileSync(added, "export const x = 1;");
+    const withAdded = inputsHash([src]);
+    assert.notEqual(withAdded, edited);
+
+    rmSync(added);
+    assert.equal(inputsHash([src]), edited);
+  });
+});
+
+void test("collectWorkspaceDeps extracts sorted workspace file paths outside node_modules", () => {
+  withTempDir((dir) => {
+    const kept = join(dir, "packages", "core", "src", "a.ts");
+    const ignoredNm = join(dir, "node_modules", "pkg", "index.js");
+    mkdirSync(join(dir, "packages", "core", "src"), { recursive: true });
+    mkdirSync(join(dir, "node_modules", "pkg"), { recursive: true });
+    writeFileSync(kept, "");
+    writeFileSync(ignoredNm, "");
+    const output = {
+      output: [
+        {
+          type: "chunk",
+          modules: {
+            [kept]: {},
+            [ignoredNm]: {},
+            "\0virtual:module": {},
+            "/elsewhere/outside.ts": {},
+          },
+        },
+        { type: "asset", fileName: "styles.css" },
+      ],
+    };
+    assert.deepEqual(collectWorkspaceDeps(output, dir), [kept]);
+  });
+});
+
+void test("reuseCachedDir copies cached output only when stamp matches and readCachedDeps validates JSON", () => {
+  withTempDir((dir) => {
+    const source = join(dir, "built");
+    const cache = join(dir, "cache");
+    const target = join(dir, "stage-renderer");
+    const stampFile = join(dir, ".renderer-stamp");
+    const depsFile = join(dir, ".renderer-deps.json");
+    mkdirSync(source, { recursive: true });
+    writeFileSync(join(source, "index.html"), "<div/>");
+
+    assert.equal(readCachedDeps(depsFile), undefined);
+    assert.equal(reuseCachedDir(stampFile, "s1", cache, target), false);
+
+    syncTestApp(source, cache, stampFile, "s1");
+    writeFileSync(depsFile, JSON.stringify(["/a.ts", "/b.ts"]));
+    assert.deepEqual(readCachedDeps(depsFile), ["/a.ts", "/b.ts"]);
+    assert.equal(reuseCachedDir(stampFile, "s2", cache, target), false);
+    assert.equal(reuseCachedDir(stampFile, "s1", cache, target), true);
+    assert.equal(readFileSync(join(target, "index.html"), "utf8"), "<div/>");
+
+    writeFileSync(depsFile, "{bad json");
+    assert.equal(readCachedDeps(depsFile), undefined);
+  });
+});
+
+void test("rendererBaseInputs includes repo assets so SVG edits invalidate the renderer cache", () => {
+  withTempDir((repo) => {
+    const desktop = join(repo, "apps", "desktop");
+    const asset = join(repo, "assets", "brand", "applycalm-mark-mono.svg");
+    mkdirSync(join(repo, "assets", "brand"), { recursive: true });
+    writeFileSync(asset, "<svg>v1</svg>");
+    const inputs = rendererBaseInputs(desktop, repo);
+    const first = inputsHash(inputs);
+    writeFileSync(asset, "<svg>v2</svg>");
+    assert.notEqual(inputsHash(inputs), first);
+  });
+});
+
+void test("inputsUnchanged returns false if a base input or discovered dependency changes during the build", () => {
+  withTempDir((dir) => {
+    const src = join(dir, "src");
+    const dep = join(dir, "dep.ts");
+    mkdirSync(src, { recursive: true });
+    const appFile = join(src, "App.tsx");
+    writeFileSync(appFile, "export const v = 1;");
+    writeFileSync(dep, "export const d = 1;");
+    const before = inputsHash([src]);
+    const startedMs = Date.now() + 1000;
+    assert.equal(inputsUnchanged(before, [src], [dep], startedMs), true);
+
+    writeFileSync(appFile, "export const v = 2;");
+    assert.equal(inputsUnchanged(before, [src], [dep], startedMs), false);
+
+    writeFileSync(appFile, "export const v = 1;");
+    assert.equal(inputsUnchanged(before, [src], [dep], Date.now() - 5000), false);
+    assert.equal(inputsUnchanged(before, [src], [join(dir, "missing.ts")], startedMs), false);
   });
 });
