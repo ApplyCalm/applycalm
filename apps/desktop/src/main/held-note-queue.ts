@@ -1,7 +1,11 @@
-import { noteHeldEnded } from "@applycalm/core/held-forms";
 import type { HeldOptions } from "./held-lines.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
+
+interface PendingWrite {
+  readonly write: () => Parameters<Workspace>[0];
+  attempted: boolean;
+}
 
 /** A replacement depends on the form whose history it removes. */
 export interface NoteTarget {
@@ -9,12 +13,10 @@ export interface NoteTarget {
   readonly form: string;
   readonly replaced?: string | undefined;
   /** A failed correction can still close a form that Quit stopped before release. */
-  readonly closeHeld?: { held: () => boolean; saved: () => void };
+  readonly closeHeld?: PendingWrite & { held: () => boolean; saved: () => void };
 }
 
-interface Note extends NoteTarget {
-  // Made at its turn, so it notes what holds then, as whether its form still waits.
-  readonly write: () => Parameters<Workspace>[0];
+interface Note extends NoteTarget, PendingWrite {
   readonly kept: () => void;
   // Whether its turn came, so it is never written before a write queued ahead of it, as a Send it's.
   due: boolean;
@@ -37,19 +39,25 @@ export interface Notes {
   };
 }
 
-/** Report a different failure on a replacement without repeating the original notice. */
-async function written(notes: Notes, note: Note, fallback?: Note["write"]): Promise<boolean> {
+/** Two writes can share an error notice while each still needs its own first attempt. */
+async function written(
+  notes: Notes,
+  attempt: PendingWrite,
+  reported: Set<string>,
+): Promise<boolean> {
   const { options } = notes;
+  const first = !attempt.attempted;
+  attempt.attempted = true;
   try {
-    await options.workspace((fallback ?? note.write)());
+    await options.workspace(attempt.write());
   } catch (error) {
-    const first = note.reported.size === 0;
     const message = String(error);
-    if (note.reported.has(message)) return false;
-    note.reported.add(message);
-    options.failed(error);
+    if (!reported.has(message)) {
+      reported.add(message);
+      options.failed(error);
+    }
     // A late answer may get its first write only after an older note succeeds.
-    if (first && !fallback && notes.phase === "last") return written(notes, note);
+    if (first && notes.phase === "last") return written(notes, attempt, reported);
     return false;
   }
   return true;
@@ -74,8 +82,7 @@ function finishNote(notes: Notes, note: Note) {
 async function saveCancellation(notes: Notes, note: Note) {
   const { application, form, closeHeld } = note;
   if (!closeHeld?.held()) return;
-  const write = () => noteHeldEnded(application, { form, sent: false });
-  if (!(await written(notes, note, write))) return;
+  if (!(await written(notes, closeHeld, note.reported))) return;
   closeHeld.saved();
   // The browser may have queued the same end while the transaction was open.
   for (const queued of notes.pending) {
@@ -98,21 +105,17 @@ async function saveAfterCorrections(notes: Notes, waiting: readonly Note[], fina
       missing.add(note.form);
       continue;
     }
-    if (
-      note.replaced === undefined &&
-      !finalSave &&
-      byForm.get(note.form)?.some((old) => old.closeHeld)
-    )
-      continue;
-    const prior = note.replaced === undefined ? [] : (byForm.get(note.replaced) ?? []);
-    // The caller has already reported the failed release that this replacement corrects.
+    // A saved end settles the form even if its release marker remains in history.
+    const prior = byForm.get(note.replaced ?? note.form) ?? [];
     const correction = prior.find((old) => old.closeHeld);
-    if (!(await written(notes, correction ?? note, note.write))) {
+    const reportEnd = finalSave && note.replaced === undefined;
+    const reported = reportEnd ? note.reported : (correction?.reported ?? note.reported);
+    if (!(await written(notes, note, reported))) {
       if (note.replaced !== undefined) missing.add(note.form);
       continue;
     }
     for (const old of prior) {
-      if (notes.pending.delete(old)) old.kept();
+      if (old !== note && notes.pending.delete(old)) old.kept();
     }
     finishNote(notes, note);
   }
@@ -133,7 +136,7 @@ async function keepPending(notes: Notes): Promise<void> {
     const waits =
       correcting.get(note.form) === note.application ||
       (note.replaced !== undefined && correcting.get(note.replaced) === note.application);
-    if (!waits && !stuck.has(note.application) && (await written(notes, note))) {
+    if (!waits && !stuck.has(note.application) && (await written(notes, note, note.reported))) {
       finishNote(notes, note);
       continue;
     }
@@ -171,7 +174,7 @@ function inTurn(notes: Notes, note: Note) {
       note.due = true;
       await keepAll(notes);
       // Give an older failure one more chance to unblock this answer.
-      if (notes.phase === "last" && note.reported.size === 0 && notes.pending.has(note))
+      if (notes.phase === "last" && !note.attempted && notes.pending.has(note))
         await keepAll(notes);
     })
     .catch(notes.options.failed);
@@ -184,7 +187,7 @@ function retryLater(notes: Notes) {
   const pending = (note: Note) => notes.pending.has(note);
   if (notes.retry?.failed.some(pending)) return;
   const next = Promise.withResolvers<void>();
-  const failed = [...notes.pending].filter((note) => note.reported.size > 0);
+  const failed = [...notes.pending].filter((note) => note.attempted);
   const retry = { ready: next.promise, finish: next.resolve, failed };
   notes.retry = retry;
   later(() => {
@@ -209,7 +212,17 @@ export function keepNote(
   write: () => Parameters<Workspace>[0],
   kept: () => void,
 ) {
-  const note: Note = { ...target, write, kept, due: false, reported: new Set(), told: false };
+  // The first correction already ran in the write queue, ahead of any waiting read.
+  const attempted = target.closeHeld !== undefined;
+  const note: Note = {
+    ...target,
+    write,
+    kept,
+    due: attempted,
+    attempted,
+    reported: new Set(),
+    told: false,
+  };
   notes.pending.add(note);
   inTurn(notes, note);
   return note;

@@ -3,6 +3,72 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { form, heldNote, interruptedPress, lines } from "./held-setup.ts";
 
+void test("a read queued during a failed correction sees the other tab's waiting answer", async () => {
+  const { held, application, untilTold, during, refusing, notes } = await lines((id) => id, "none");
+  const first = form("4f0c");
+  const other = { ...form("f9c2"), tab: 4 };
+  held.watch.held(first, undefined);
+  held.watch.held(other, undefined);
+  await untilTold(2);
+  await held.send(application, other.id);
+  const read = Promise.withResolvers<Awaited<ReturnType<typeof notes>>>();
+  during.write = () => {
+    held.watch.ended(first, "unsent");
+    held.watch.ended(other, "sent");
+    queueMicrotask(() => {
+      refusing.writes = 3;
+    });
+  };
+  during.change = () => {
+    during.change = () => {
+      during.write = () => read.resolve(held.betweenNotes(notes));
+    };
+  };
+  await assert.rejects(held.send(application, first.id), /The disk is full/);
+  assert.deepEqual((await read.promise).at(-1), { kind: "heldEnded", form: other.id, sent: true });
+});
+
+void test("an open job saves a confirmed cancellation even while the release correction fails", async () => {
+  const { held, application, first, refusing, notes, untilTold, sentBy } =
+    await interruptedPress("none");
+  refusing.writes = 1;
+  held.watch.ended(first, "unsent");
+  await untilTold(3);
+  await setImmediate();
+  assert.deepEqual((await notes()).at(-1), { kind: "heldEnded", form: first.id, sent: false });
+  assert.deepEqual(held.waiting(application), []);
+  assert.deepEqual(sentBy, [application]);
+});
+
+for (const state of ["confirmed", "stopped", "replaced", "unavailable"]) {
+  void test(`Quit bounds the retry of a first fallback write when the form is ${state}`, async () => {
+    const { held, application, using, first, refusing, retries, notes, sentBy } =
+      await interruptedPress("scheduled");
+    const stop = Promise.withResolvers<void>();
+    if (state === "replaced") {
+      delete using.by;
+      held.watch.held(form("9a1b"), first.id);
+    }
+    const quitting = held.quit(stop.promise);
+    if (state === "confirmed") held.watch.ended(first, "unsent");
+    stop.resolve();
+    await setImmediate();
+    const retry = retries.shift();
+    assert.ok(retry);
+    refusing.writes = state === "unavailable" ? 5 : 2;
+    retry();
+    await quitting;
+    const saved = await notes();
+    if (state === "unavailable") {
+      assert.equal(refusing.writes, 2, "one correction and at most two cancellation writes");
+      assert.deepEqual(saved.at(-1), { kind: "heldLetGo", form: first.id });
+    } else if (state === "replaced") assert.deepEqual(saved, [heldNote("9a1b")]);
+    else assert.deepEqual(saved.at(-1), { kind: "heldEnded", form: first.id, sent: false });
+    assert.deepEqual(retries, []);
+    assert.deepEqual(sentBy, [application]);
+  });
+}
+
 for (const fails of [true, false]) {
   void test(`a browser cancellation during the final save is recorded once if that save ${fails ? "fails" : "succeeds"}`, async () => {
     const { held, first, during, refusing, retries, notes } = await interruptedPress("scheduled");
@@ -91,4 +157,41 @@ for (const replaced of [true, false]) {
     else assert.deepEqual(saved.at(-1), { kind: "heldEnded", form: first.id, sent: false });
     assert.deepEqual(retries, []);
   });
+}
+
+void test("Quit never records an end for a replacement whose hold failed to save", async () => {
+  const { notes, refusing } = await replaceTwice(2);
+  assert.deepEqual(await notes(), [heldNote("9a1b")]);
+  assert.equal(refusing.writes, 0);
+});
+
+void test("Quit saves the latest replacement and its end if the second hold recovers", async () => {
+  const { notes } = await replaceTwice(1);
+  assert.deepEqual(await notes(), [
+    heldNote("c3d4"),
+    { kind: "heldEnded", form: "c3d4", sent: false },
+  ]);
+});
+
+async function replaceTwice(failedWrites: number) {
+  const { held, first, using, untilTold, refusing, retries, during, notes, sentBy, application } =
+    await interruptedPress("scheduled");
+  delete using.by;
+  held.watch.held(form("9a1b"), first.id);
+  held.watch.held(form("c3d4"), "9a1b");
+  held.watch.ended(form("c3d4"), "unsent");
+  await untilTold(5);
+  const quitting = held.quit();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 1;
+  during.change = () => {
+    refusing.writes = failedWrites;
+  };
+  retry();
+  await quitting;
+  assert.deepEqual(sentBy, [application]);
+  assert.deepEqual(retries, []);
+  return { notes, refusing };
 }
