@@ -115,8 +115,12 @@ interface Note {
   readonly application: number;
   readonly write: Parameters<Workspace>[0];
   readonly kept: () => void;
+  // Whether its turn came, so it is never written before a write queued ahead of it, as a Send it's.
+  due: boolean;
   // Whether a write of it failed and was reported, so trying it again reports nothing more.
   reported: boolean;
+  // Whether its page was told it is not kept, so its card offers no Send it on a form gone.
+  told: boolean;
 }
 
 /** The notes of the forms held, kept one at a time, and those not kept yet, oldest first. */
@@ -126,32 +130,39 @@ interface Notes {
   readonly pending: Set<Note>;
 }
 
+/** Writes `note`, and says whether that ended well. Its first failure is reported. */
+async function written(options: HeldOptions, note: Note): Promise<boolean> {
+  try {
+    await options.workspace(note.write);
+  } catch (error) {
+    if (!note.reported) options.failed(error);
+    note.reported = true;
+    return false;
+  }
+  return true;
+}
+
 /**
- * Keeps the notes not kept yet, oldest first. One that fails is reported, and its page told, once.
- * It stays to be tried again before the next note and each read of the job, and holds up the later
- * notes of its application only. So a card waits for its note: it never says an end the notes
- * lost, nor drops a form for one kept out of turn (Next 347).
+ * Keeps the notes whose turn came and are not kept yet, oldest first. One that fails stays, to be
+ * tried again before the next note and each read of the job, and holds up the later notes of its
+ * application only. So a card waits for its note: it never says an end the notes lost, nor drops
+ * a form for one kept out of turn (Next 347).
  */
 async function keepPending({ options, pending }: Notes): Promise<void> {
   // The applications whose note failed now: their later notes wait, as they may need it first.
   const stuck = new Set<number>();
   for (const note of pending) {
-    if (stuck.has(note.application)) continue;
-    try {
-      await options.workspace(note.write);
-    } catch (error) {
-      stuck.add(note.application);
-      // The page is told, so its card stops offering Send it on a form gone.
-      if (!note.reported) {
-        options.failed(error);
-        options.changed(note.application);
-      }
-      note.reported = true;
+    // The notes after one whose turn has not come are newer still.
+    if (!note.due) return;
+    if (!stuck.has(note.application) && (await written(options, note))) {
+      pending.delete(note);
+      note.kept();
+      options.changed(note.application);
       continue;
     }
-    pending.delete(note);
-    note.kept();
-    options.changed(note.application);
+    stuck.add(note.application);
+    if (!note.told) options.changed(note.application);
+    note.told = true;
   }
 }
 
@@ -162,8 +173,12 @@ function keepNote(
   write: Parameters<Workspace>[0],
   kept: () => void,
 ) {
-  notes.pending.add({ application, write, kept, reported: false });
-  void notes.writes.inTurn(() => keepPending(notes));
+  const note: Note = { application, write, kept, due: false, reported: false, told: false };
+  notes.pending.add(note);
+  void notes.writes.inTurn(() => {
+    note.due = true;
+    return keepPending(notes);
+  });
 }
 
 /** What Send it reads and marks: the line of each form held, and the forms let go. */
@@ -246,7 +261,8 @@ export function heldLines(options: HeldOptions): HeldLines {
     options.toPerson(application, form.tab);
     const note = { form: form.id, site: form.site };
     keepNote(notes, application, noteHeld(application, note, replaced), () => {
-      if (replaced !== undefined) shown.delete(replaced);
+      // Its note drops the notes of this application's line only.
+      if (replaced !== undefined && shown.get(replaced) === application) shown.delete(replaced);
       shown.set(form.id, application);
     });
   };

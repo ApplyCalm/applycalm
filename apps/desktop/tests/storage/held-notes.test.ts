@@ -47,6 +47,64 @@ void test("a note that is never kept holds up the later notes of its own applica
   assert.equal(failures.length, 1);
 });
 
+void test("a note not kept holds up its application's later notes, so they are kept in the order told", async () => {
+  const lined = await lines((id) => id);
+  lined.held.watch.held(form("4f0c"), undefined);
+  await lined.untilTold(1);
+  lined.refusing.writes = 2;
+  lined.held.watch.held(form("9a1b"), "4f0c");
+  lined.held.watch.held(form("c3d4"), "9a1b");
+  assert.deepEqual(await readOf(lined), [["c3d4"], [], [heldNote("c3d4")]]);
+});
+
+void test("a newer form's note waits for a Send it pressed before it, so no let-go note outlives its form", async () => {
+  const lined = await lines((id) => id);
+  const { application, held, during, untilTold } = lined;
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const pressed: { send?: Promise<void> } = {};
+  // As another form's note is written, the person presses Send it, and a newer form replaces it.
+  during.write = () => {
+    pressed.send = held.send(application, "4f0c");
+    held.watch.held(form("9a1b"), "4f0c");
+  };
+  held.watch.held({ id: "c3d4", tab: 4, site: SITE }, undefined);
+  await untilTold(2);
+  await pressed.send;
+  const both = [heldNote("c3d4"), heldNote("9a1b")];
+  assert.deepEqual(await readOf(lined), [["c3d4", "9a1b"], [], both]);
+});
+
+void test("a note held up by one not kept tells its page once, so its card offers no Send it", async () => {
+  const lined = await lines((id) => id);
+  const { held, told, refusing, untilTold } = lined;
+  const onTab4 = { id: "9a1b", tab: 4, site: SITE };
+  held.watch.held(form("4f0c"), undefined);
+  held.watch.held(onTab4, undefined);
+  await untilTold(2);
+  refusing.writes = 3;
+  held.watch.ended(form("4f0c"), "sent");
+  held.watch.ended(onTab4, "sent");
+  const notes = [heldNote("4f0c"), heldNote("9a1b")];
+  assert.deepEqual(await readOf(lined), [[], ["4f0c", "9a1b"], notes]);
+  assert.equal(told.length, 4);
+});
+
+void test("a newer form on another application's line leaves the end of the one before it waiting", async () => {
+  const shows: { on?: number } = {};
+  const lined = await lines((id) => shows.on ?? id);
+  const { workspace, application, held, refusing, untilTold, untilToldOf } = lined;
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.writes = 2;
+  held.watch.ended(form("4f0c"), "unsent");
+  shows.on = await atWork(workspace, "Orchard Lane");
+  // The tab names the form it last let lapse, though another application's line showed it.
+  held.watch.held(form("9a1b"), "4f0c");
+  await untilToldOf(shows.on);
+  assert.deepEqual(held.waiting(application), ["4f0c"]);
+});
+
 void test("a read between the notes finds no note written while it reads", async () => {
   const { held, during, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
