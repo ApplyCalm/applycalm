@@ -2,12 +2,13 @@ import { Switch } from "@base-ui/react/switch";
 import { FileCheck, RotateCw } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { directionOf } from "../../shared/settings.ts";
+import { type Direction, directionOf } from "../../shared/settings.ts";
 import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
 import { useCvKeep } from "./cv-keep.ts";
-import { Button, ContentText, FOCUS } from "@applycalm/ui";
+import { lineDirection } from "./line-direction.ts";
+import { Button, FOCUS } from "@applycalm/ui";
 
 type CvItem = Extract<FeedItem, { kind: "cv" }>;
 type Change = NonNullable<CvLine["change"]>;
@@ -16,18 +17,30 @@ const ADDED = "underline decoration-success decoration-2 underline-offset-4";
 const REMOVED = "text-danger line-through decoration-danger";
 // A line the person dropped is quieter, and still struck, so the page shows what was offered.
 const DROPPED = "text-ink-muted line-through decoration-line-strong";
-// A line runs in its own direction, as one in another language than its CV's may, and starts at
-// the sheet's start edge (ARCHITECTURE §12). Chromium knows match-parent only by its -webkit- name.
+// A line in another language than its CV's runs in its own direction (lineDirection) and starts at
+// the sheet's start edge. Chromium knows match-parent only by its -webkit- name.
 const OWN = "[text-align:-webkit-match-parent]";
 
+/** How a line is laid out: as a block or inline, on a sheet that runs `sheet`. */
+interface Laid {
+  readonly lay: string;
+  readonly sheet: Direction;
+}
+
+/** A line of the CV on a sheet that runs `sheet`. */
+interface Shown {
+  readonly line: CvLine;
+  readonly sheet: Direction;
+}
+
 /** The line a change offers: an insertion while it is kept, and a struck line once dropped. */
-function Offered({ text, kept, lay }: { text: string; kept: boolean; lay: string }) {
+function Offered({ text, kept, lay, sheet }: Laid & { text: string; kept: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
   // no-underline would take a dropped line's strike away too, so only a kept line has it.
   if (kept) {
     return (
-      <ins dir="auto" className={`${lay} no-underline ${ADDED} ${OWN}`}>
+      <ins dir={lineDirection(text, sheet)} className={`${lay} no-underline ${ADDED} ${OWN}`}>
         {text}
       </ins>
     );
@@ -36,7 +49,7 @@ function Offered({ text, kept, lay }: { text: string; kept: boolean; lay: string
   // The word is the app's own, as the note below is, and no part of the line to copy.
   const after = ` ${text}`;
   return (
-    <span dir="auto" className={`${lay} ${DROPPED} ${OWN}`}>
+    <span dir={lineDirection(text, sheet)} className={`${lay} ${DROPPED} ${OWN}`}>
       <span lang={language} dir={directionOf(language)} className="sr-only select-none">
         {t("cv.droppedLine")}
       </span>
@@ -45,24 +58,26 @@ function Offered({ text, kept, lay }: { text: string; kept: boolean; lay: string
   );
 }
 
-function Marked({ line, change }: { readonly line: CvLine; readonly change: Change }) {
-  if (change.kind === "added") return <Offered text={line.text} kept={change.kept} lay="" />;
+function Marked({ line, change, sheet }: Shown & { readonly change: Change }) {
+  if (change.kind === "added") {
+    return <Offered text={line.text} kept={change.kept} lay="" sheet={sheet} />;
+  }
   // A line that stays in the CV reads plain: the one a dropped removal or a dropped rewrite leaves.
   const Old = change.kept ? "del" : "span";
   const removed = change.kept ? REMOVED : "";
   if (change.kind === "removed") {
     return (
-      <Old dir="auto" className={removed}>
+      <Old dir={lineDirection(line.text, sheet)} className={removed}>
         {line.text}
       </Old>
     );
   }
   return (
     <>
-      <Old dir="auto" className={`block ${removed} ${OWN}`}>
+      <Old dir={lineDirection(line.was ?? "", sheet)} className={`block ${removed} ${OWN}`}>
         {line.was}
       </Old>
-      <Offered text={line.text} kept={change.kept} lay="block" />
+      <Offered text={line.text} kept={change.kept} lay="block" sheet={sheet} />
     </>
   );
 }
@@ -100,14 +115,14 @@ function Keep({
   );
 }
 
-function Line({ line, approved }: { readonly line: CvLine; readonly approved: boolean }) {
+function Line({ line, approved, sheet }: Shown & { readonly approved: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const id = useId();
   const live = useCvKeep();
   if (line.change === undefined) {
     return (
-      <li dir="auto" className={OWN}>
+      <li dir={lineDirection(line.text, sheet)} className={OWN}>
         {line.text}
       </li>
     );
@@ -121,7 +136,7 @@ function Line({ line, approved }: { readonly line: CvLine; readonly approved: bo
   return (
     <li className="-ms-3 border-s-2 border-accent ps-2.5">
       <span id={id}>
-        <Marked line={line} change={change} />
+        <Marked line={line} change={change} sheet={sheet} />
       </span>
       <span className="mt-1 flex items-start justify-between gap-3">
         {/* The note is the app's own words, so it reads in the app's language over any CV. */}
@@ -177,6 +192,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const approved = item.approvedAt !== undefined;
+  const sheet = directionOf(item.language);
   const unchanged = item.sections.every((section) =>
     section.lines.every((line) => line.change === undefined),
   );
@@ -195,18 +211,27 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
       ) : null}
       <div
         lang={item.language}
-        dir={item.language === "ar" ? "rtl" : "ltr"}
+        dir={sheet}
         className="rounded-sheet bg-paper px-6 py-5 text-small shadow-sheet"
       >
-        <ContentText className="text-heading font-medium">{item.name}</ContentText>
-        <ContentText className="text-ink-muted">{item.headline}</ContentText>
+        <p dir={lineDirection(item.name, sheet)} className={`text-heading font-medium ${OWN}`}>
+          {item.name}
+        </p>
+        <p dir={lineDirection(item.headline, sheet)} className={`text-ink-muted ${OWN}`}>
+          {item.headline}
+        </p>
         {item.sections.map((section) => (
           <section key={section.heading} className="mt-4">
             <h3 className="border-b border-line pb-1 font-medium">{section.heading}</h3>
             <ul className="mt-2 flex flex-col gap-2">
               {section.lines.map((line) => (
                 // A line moved is one removed and one added with the same words, so the change counts.
-                <Line key={`${line.change?.index} ${line.text}`} line={line} approved={approved} />
+                <Line
+                  key={`${line.change?.index} ${line.text}`}
+                  line={line}
+                  approved={approved}
+                  sheet={sheet}
+                />
               ))}
             </ul>
           </section>
