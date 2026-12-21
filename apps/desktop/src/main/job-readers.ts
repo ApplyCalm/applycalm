@@ -80,9 +80,11 @@ export function readerManager(
   const lend = (application: number) => {
     const from = tabOwners.ownerOf(tab().id);
     lent = from === undefined || from === application ? undefined : { from, to: application };
-    if (starting === undefined) tell();
+    // Told once the start is noted, so an application that reads its forms then finds them waiting.
+    const begins = starting === undefined;
     starting = application;
     bind(application);
+    if (begins) tell();
   };
   const userOf = (tabId?: number) =>
     tabId !== undefined && tabOwners.isChild(tabId) ? tabOwners.ownerOf(tabId) : user;

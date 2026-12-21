@@ -45,14 +45,19 @@ export async function childWaits(page: WebContents, folder: string) {
 
 /**
  * Turns on the host's tab, each with the next of `harnesses`, the held lines wired as main.ts wires
- * them, each application the page is told of, a move out of work, and the end of a case, which
- * closes its reader so the host's tab keeps no listener of it.
+ * them, each application the page is told of, the forms it read as waiting when the tab's turns
+ * last told it, a move out of work, and the end of a case, which closes its reader so the host's
+ * tab keeps no listener of it.
  */
 function runsOnTab(page: WebContents, folder: string, workspace: Workspace, harnesses: Harness[]) {
   const told: number[] = [];
+  const heard = new Map<number, readonly string[]>();
   const readers = readerManager(
     () => page,
-    (application) => told.push(application),
+    (application) => {
+      told.push(application);
+      heard.set(application, held.waiting(application));
+    },
   );
   const runs: Runs = sharedRuns(
     {
@@ -92,7 +97,7 @@ function runsOnTab(page: WebContents, folder: string, workspace: Workspace, harn
         return serveTools(Layer.empty);
       },
     });
-  return { held, told, turn, leave, done };
+  return { held, told, heard, turn, leave, done };
 }
 
 /**
@@ -147,18 +152,18 @@ function childOf(page: WebContents, apps: Pick<OnTab, "third" | "held" | "done">
 /** The third holds a form in its own tab as the other's turn starts and then fails. */
 async function waitsWhileOtherStarts(page: WebContents, folder: string, had: Had) {
   const apps = await threeOnTab(page, folder, had === "none" ? 0 : 1);
-  const { workspace, third, gate, held, told } = apps;
+  const { workspace, third, gate, held, told, heard } = apps;
   if (had !== "none") await apps.turn(had === "first" ? apps.first : apps.other);
   const close = childOf(page, apps);
   const { ended } = await otherStarting(apps);
-  // Told as the tab is lent, so the third application's card says why Send it waits.
+  // Told as the tab is lent, so the third application's card, read then, says why Send it waits.
   const toldThird = () => told.filter((application) => application === third).length;
-  assert.deepEqual([held.waiting(third), toldThird()], [[FORM.id], 1]);
+  assert.deepEqual([held.waiting(third), toldThird(), heard.get(third)], [[FORM.id], 1, [FORM.id]]);
   await held.send(third, FORM.id);
   assert.equal(await letGoNotes(workspace, third), 0);
   gate.resolve();
   await ended;
-  assert.deepEqual([held.waiting(third), toldThird()], [[], 2]);
+  assert.deepEqual([held.waiting(third), toldThird(), heard.get(third)], [[], 2, []]);
   await held.send(third, FORM.id);
   assert.equal(await letGoNotes(workspace, third), 1);
   await close();
@@ -203,7 +208,10 @@ async function waitsOnceLenderLeft(page: WebContents, folder: string) {
   await close();
 }
 
-/** The other application's turn took the tab, so a form held after it in the third's tab may go. */
+/**
+ * The other application's agent took the tab, so a form held in the third's tab while that turn goes
+ * on may go (council on PR 367).
+ */
 async function goesOnceOtherTook(page: WebContents, folder: string) {
   const workspace = openWorkspace(folder);
   const [first, other, third] = [
@@ -212,11 +220,18 @@ async function goesOnceOtherTook(page: WebContents, folder: string) {
     await workspace(newJob()),
   ];
   await workspace(startRun(third, "codex"));
-  const apps = runsOnTab(page, folder, workspace, [fakeHarness([]), fakeHarness([])]);
+  const [handed, release] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  const going = fakeHarness([], { released: () => release.promise }, () =>
+    Promise.resolve(handed.resolve()),
+  );
+  const apps = runsOnTab(page, folder, workspace, [fakeHarness([]), going]);
   await apps.turn(first);
-  await apps.turn(other);
+  const turned = apps.turn(other);
+  await handed.promise;
   const close = childOf(page, { ...apps, third });
   assert.deepEqual(apps.held.waiting(third), []);
+  release.resolve();
+  await turned;
   await close();
 }
 

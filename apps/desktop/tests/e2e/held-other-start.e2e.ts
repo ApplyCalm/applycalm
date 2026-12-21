@@ -3,7 +3,8 @@
 // sends it once (ARCHITECTURE §4.4, Next 334). That form stays the first application's, so its move
 // out of work drops it unsent, and the tab goes back to it, so Review the form shows it. While the
 // other turn starts, its harness may hand its agent the tab at any moment, so Send it sends nothing
-// until that turn ends, and its card says why (Next 340).
+// until that turn ends, and its card says why (Next 340). So does a form held in a tab a page
+// opened, which that turn drops once its agent has the task (Next 342).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-other-start
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
-import { choose, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
+import { choose, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -31,6 +32,10 @@ const SITE = new URL(FORM).host;
 const LEFT = "I chose March as your start date. The page wants to send the form: send it yourself.";
 const CHOICE_TURN = {
   calls: [read, choose("Start date", "March"), handoff("button_needs_human", LEFT)],
+};
+// A turn that reads the form and leaves its start date to the person, so the page sends nothing.
+const READ_TURN = {
+  calls: [read, handoff("button_needs_human", "I read the form. Choose your start date yourself.")],
 };
 // A turn whose Codex refuses to start, as its setup names a provider the person hasn't confirmed.
 const REFUSED_TURN = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
@@ -264,5 +269,51 @@ for (const [language, appearance] of [
     },
   );
 }
+
+void test(
+  "in en, a form held in a tab a page opened waits while another application's harness starts, and that turn drops it",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("held-other-child-cue");
+    const files = { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
+    const turns = [...turnsIn("en", FORM, [READ_TURN]), { calls: [], ...files }];
+    const app = await appWith("held-other-child", "en", turns);
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "handoff");
+      const id = shownId(app.page);
+      // The first application's page opens a tab of its own, and that tab's page sends its form.
+      const tab = tabPage(app, FORM);
+      const opened = tab.waitForEvent("popup", { timeout: STEP_MS });
+      await tab.evaluate(() => {
+        window.open("/choice-posts-here", "helper");
+      });
+      const popup = await opened;
+      await popup.waitForLoadState("domcontentloaded", { timeout: STEP_MS });
+      await popup.evaluate(() => document.querySelector("form")?.requestSubmit());
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      const link = forms.pageUrl("employer");
+      const started = await app.page.evaluate((job) => window.applycalm.startJob(job), link);
+      if (started.kind !== "started") throw new Error("The other application did not start");
+      await untilMade(files.startAsked);
+      await shown(card.getByText(say("feed.heldWaits"), { exact: true }), { timeout: STEP_MS });
+      const press = card.getByRole("button", { name: say("feed.sendIt") });
+      assert.equal(await press.isDisabled(), true);
+      // The other harness hands its agent the task, so its turn takes the tab and drops the form.
+      writeFileSync(files.startsWhen, "");
+      assert.deepEqual(await heldEnds(app.page, id), [false]);
+      // The card on screen hears of the drop once its end is noted, and says not sent.
+      const notSent = say("feed.heldNotSent", { site: SITE });
+      await shown(app.page.getByText(notSent), { timeout: STEP_MS });
+      assert.equal(sent(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
