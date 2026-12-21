@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 373. 77 focused and 92 desktop tests passed. Check CI and council.
+PR 373. 78 focused and 92 desktop tests passed. Check CI and council.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -351,7 +351,7 @@ The stack holds 235 to 246.
 350. Done.
 351. Investigate the ten-second timeout in Pi's turn start test on PR 373.
 352. Explain on the form card why Send it waits for a failed save (PR 373).
-353. Keep an old form's end from moving messages above a later run (PR 373).
+353. Keep late holds and ends in order with agent and user messages (PR 373).
 
 ## Questions
 
@@ -365,6 +365,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Quit retries late site answers and waits for only one timer.
-
-- 2026-12-21 Quit gives all notes one last retry. Holds count while a fill starts.
+- 2026-12-21 A retry while turns stop leaves one for Quit's final save.
