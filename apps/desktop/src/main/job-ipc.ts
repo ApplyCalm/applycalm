@@ -121,12 +121,13 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
   const agent = shownAgent(services.agentOf(stored.picked));
   return {
     application: listedOf(stored.application),
-    runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events }) => ({
+    runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events, hidden }) => ({
       id: run,
       state,
       startedAt,
       endedAt,
       events,
+      ...(hidden === undefined ? {} : { hidden }),
     })),
     fit: stored.fit,
     cvs: stored.cvs,

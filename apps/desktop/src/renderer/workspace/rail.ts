@@ -27,6 +27,7 @@ const MARKS = {
   run: false,
   agent: false,
   closed: false,
+  hidden: false,
   tookOver: false,
   download: false,
   ended: false,

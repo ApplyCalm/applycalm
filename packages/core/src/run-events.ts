@@ -327,23 +327,29 @@ export type RunEvent = typeof RunEvent.Type;
 /** Whether this build knows the saved event `event`. */
 export const isKnownEvent = Schema.is(RunEvent);
 
-const KNOWN_KINDS: ReadonlySet<string> = new Set(
-  NewRunEvent.members.map((member) => member.fields.kind.literal),
-);
-
 /**
- * An event a newer build saved, of a kind this build doesn't know, with any fields of its own. A
- * malformed event of a kind this build knows is no such event, so it still fails to read.
+ * An event a newer build saved that this build can't read, of a kind it doesn't know or of one it
+ * knows with a value it doesn't, such as a new step, with any fields of its own (Next 339).
  */
-const LaterEvent = Schema.StructWithRest(
-  Schema.Struct({ kind: Schema.String.check(Schema.makeFilter((kind) => !KNOWN_KINDS.has(kind))) }),
-  [Schema.Record(Schema.String, Schema.Unknown)],
-);
+const LaterEvent = Schema.StructWithRest(Schema.Struct({ kind: Schema.String }), [
+  Schema.Record(Schema.String, Schema.Unknown),
+]);
+
+const SavedEvent = Schema.Union([RunEvent, LaterEvent]);
+type SavedEvent = typeof SavedEvent.Type;
 
 /**
  * A run's events as saved, as JSON: those this build knows, which `isKnownEvent` picks out, and
- * those a newer build added, which a run writes back as they were.
+ * those it can't read. Each is checked, not rebuilt, so it keeps every field it was written with,
+ * and a run writes back the fields a newer build added too (Next 339).
  */
 export const SavedEventsJson = Schema.fromJsonString(
-  Schema.Array(Schema.Union([RunEvent, LaterEvent])),
+  Schema.Array(Schema.declare(Schema.is(SavedEvent))),
 );
+
+/** The events of `saved` this build can show, and how many it can't, where there are any. */
+export function shownOf(saved: readonly SavedEvent[]) {
+  const events = saved.filter(isKnownEvent);
+  const hidden = saved.length - events.length;
+  return hidden === 0 ? { events } : { events, hidden };
+}

@@ -354,6 +354,8 @@ export const JobRunSchema = Schema.Struct({
   startedAt: Schema.String,
   endedAt: Schema.NullOr(Schema.String),
   events: Schema.Array(FeedEventSchema),
+  /** How many events a newer build saved in the run that this build can't show, where it saved any. */
+  hidden: Schema.optionalKey(Schema.Int),
 });
 export type JobRun = typeof JobRunSchema.Type;
 
