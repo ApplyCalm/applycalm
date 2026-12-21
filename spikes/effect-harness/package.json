@@ -6,7 +6,7 @@
     "spike": "bun run run.ts"
   },
   "dependencies": {
-    "@agentclientprotocol/sdk": "2.13.2",
+    "@agentclientprotocol/sdk": "2.15.0",
     "@effect/platform-node": "4.2.1",
     "effect": "4.2.1"
   }
