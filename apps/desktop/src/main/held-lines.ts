@@ -42,7 +42,7 @@ export interface HeldOptions {
 export interface HeldLines {
   /** What the tabs tell of each form they hold. */
   readonly watch: FormWatch;
-  /** The forms of `application` that may still end: held, or let go by Send it and on their way. */
+  /** The forms still held or on their way, except those waiting on a correction. */
   readonly open: (application: number) => string[];
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
   readonly send: (application: number, form: string) => Promise<void>;
@@ -55,7 +55,7 @@ export interface HeldLines {
    * The forms held on `application`'s line, and not on their way, whose tab another application's
    * turn has now, so Send it sends nothing until the tab is back, and the card says why (Next 340).
    * With them, the forms gone whose end is not kept yet, which `open` leaves out, so a feed read
-   * then offers no Send it on them (Next 344).
+   * then offers no Send it on them (Next 344). A correction pending after Send it also disables it.
    */
   readonly waiting: (application: number) => string[];
   /**
@@ -96,23 +96,22 @@ function mayGo(options: HeldOptions, application: number, line: Line | undefined
   return line?.application === application && options.userOf(line.tab) === application;
 }
 
-/** Whether `line` is `application`'s, on a tab another application's turn has now. */
-function waits(options: HeldOptions, application: number, line: Line): boolean {
-  return line.application === application && !mayGo(options, application, line);
-}
-
-/**
- * The forms on `application`'s line in `shown` that no tab holds now, as each ended or a newer one
- * took its line, but whose note says so only once it is kept (Next 344).
- */
-function gone(
-  shown: ReadonlyMap<string, number>,
-  owners: ReadonlyMap<string, Line>,
-  application: number,
-) {
-  return [...shown]
+/** A correction must finish before another press, even if the tab has come back. */
+function waitingForms(sending: Sending, shown: ReadonlyMap<string, number>, application: number) {
+  const { owners, sent, letGo, notes } = sending;
+  const waiting = [...owners]
+    .filter(
+      ([form, line]) =>
+        line.application === application &&
+        !sent.has(form) &&
+        (letGo.get(form) === "correcting" || !mayGo(notes.options, application, line)),
+    )
+    .map(([form]) => form);
+  // The feed must also disable Send it for a form that ended before its note was saved.
+  const gone = [...shown]
     .filter(([form, of]) => of === application && !owners.has(form))
     .map(([form]) => form);
+  return [...waiting, ...gone];
 }
 
 /** A note of `application`'s line not kept yet, and what keeping it changes. */
@@ -224,13 +223,16 @@ function keepNote(
   inTurn(notes, () => {
     note.due = true;
   });
+  return note;
 }
+
+type Release = "pressed" | "correcting";
 
 /** What Send it reads and marks: the line of each form held, and the forms let go. */
 interface Sending {
   readonly notes: Notes;
   readonly owners: ReadonlyMap<string, Line>;
-  readonly letGo: Set<string>;
+  readonly letGo: Map<string, Release>;
   readonly sent: Set<string>;
 }
 
@@ -245,7 +247,7 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
   const line = sending.owners.get(form);
   if (!mayGo(options, application, line) || letGo.has(form)) return;
   // Marked first, so a press while the note is written does nothing.
-  letGo.add(form);
+  letGo.set(form, "pressed");
   try {
     options.sends(application);
     // The note goes first, so a form on its way when the app quits says no answer, never unsent.
@@ -265,7 +267,10 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     await writes.inTurn(() => options.workspace(undo()));
   } catch (error) {
     // A second press must wait or the correction could erase the next release.
-    keepNote(notes, application, undo, () => letGo.delete(form));
+    letGo.set(form, "correcting");
+    const correction = keepNote(notes, application, undo, () => letGo.delete(form));
+    // The caller reports this error. The retry must not repeat the notice.
+    correction.reported = true;
     throw error;
   }
   letGo.delete(form);
@@ -279,12 +284,13 @@ export function heldLines(options: HeldOptions): HeldLines {
   // The same, once its note is kept, so the page reads no form open whose note is not there yet.
   const shown = new Map<string, number>();
   // The forms Send it let go, until each ends, so a press on a card still showing does nothing.
-  const letGo = new Set<string>();
+  const letGo = new Map<string, Release>();
   // The forms of those that left this computer, until each ends.
   const sent = new Set<string>();
   // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
   const writes = oneAtATime();
   const notes: Notes = { options, writes, pending: new Set(), retry: { set: false } };
+  const sending = { notes, owners, letGo, sent };
   const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id)?.application;
     if (application === undefined) return;
@@ -321,23 +327,20 @@ export function heldLines(options: HeldOptions): HeldLines {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) =>
       [...shown]
-        .filter(([form, of]) => of === application && owners.has(form))
+        .filter(
+          ([form, of]) =>
+            of === application && owners.has(form) && letGo.get(form) !== "correcting",
+        )
         .map(([form]) => form),
     formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
-    // A press still noting its form let go is taken back once the tab is lent, so that form waits.
-    waiting: (application) => [
-      ...[...owners]
-        .filter(([form, line]) => !sent.has(form) && waits(options, application, line))
-        .map(([form]) => form),
-      ...gone(shown, owners, application),
-    ],
+    waiting: (application) => waitingForms(sending, shown, application),
     betweenNotes: (read) =>
       writes.inTurn(async () => {
         await keepAll(notes);
         return read();
       }),
     send: async (application, form) => {
-      await letGoOf({ notes, owners, letGo, sent }, application, form);
+      await letGoOf(sending, application, form);
       changed(application);
     },
   };
