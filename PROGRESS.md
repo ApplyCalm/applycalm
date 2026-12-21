@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 350 on `held-send-recovery` passed 16 desktop suites and the repository checks. Run council, merge after the checks and verify on main.
+PR 373 on `held-send-recovery`. Both recovery tests now pass. Run council again and check CI.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -349,6 +349,7 @@ The stack holds 235 to 246.
 348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has (council on PR 370).
 349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
 350. Done.
+351. Investigate the ten-second timeout in Pi's turn start test on PR 373.
 
 ## Questions
 
@@ -361,5 +362,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 68. On 2026-12-08 the owner said to go on without them, using the recommendation, T3 Code and what works with the app. The owner can change [Claude's choices](./docs/log/owner-answers.md).
 
 ## Log
+
+- 2026-12-21 Send it stays disabled until a failed correction is saved. The retry leaves the original error notice alone.
 
 - 2026-12-21 Send it corrects a cancelled release even after a failed save. Delayed form notes keep their time and run. PR 372 passed six suites on main.

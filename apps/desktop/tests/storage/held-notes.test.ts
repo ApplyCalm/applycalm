@@ -28,23 +28,48 @@ void test("a form replaced during Send it leaves no release note even if its rep
 });
 
 void test("a failed correction after another job takes the tab is retried before a new Send it", async () => {
+  const lined = await pendingCorrection(1);
+  const { application, held, notes } = lined;
+  assert.deepEqual(await readOf(lined), [["4f0c"], [], [heldNote("4f0c")]]);
+  await held.send(application, "4f0c");
+  await readOf(lined);
+  assert.deepEqual(await notes(), [heldNote("4f0c"), { kind: "heldLetGo", form: "4f0c" }]);
+});
+
+async function pendingCorrection(failedWrites: number) {
   const lined = await lines((id) => id);
-  const { application, held, workspace, during, using, refusing, untilTold, notes } = lined;
+  const { application, held, workspace, during, using, refusing, untilTold } = lined;
   const other = await atWork(workspace, "Orchard Lane");
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
   during.write = () => {
     using.by = other;
     queueMicrotask(() => {
-      refusing.writes = 1;
+      refusing.writes = failedWrites;
     });
   };
   await assert.rejects(held.send(application, "4f0c"), /The disk is full/);
   delete using.by;
+  return lined;
+}
+
+void test("Send it stays disabled while the correction waits even after the other job returns the tab", async () => {
+  const lined = await pendingCorrection(3);
+  const { application, held, sentBy } = lined;
+  const events = [heldNote("4f0c"), { kind: "heldLetGo", form: "4f0c" }];
+  assert.deepEqual(await readOf(lined), [[], ["4f0c"], events]);
   assert.deepEqual(await readOf(lined), [["4f0c"], [], [heldNote("4f0c")]]);
+  assert.deepEqual(sentBy, [application]);
   await held.send(application, "4f0c");
+  assert.deepEqual(sentBy, [application, application]);
+});
+
+void test("a correction already reported to the caller gives no second notice on retry", async () => {
+  const lined = await pendingCorrection(3);
   await readOf(lined);
-  assert.deepEqual(await notes(), [heldNote("4f0c"), { kind: "heldLetGo", form: "4f0c" }]);
+  assert.deepEqual(lined.failures, []);
+  await readOf(lined);
+  assert.deepEqual(await lined.notes(), [heldNote("4f0c")]);
 });
 
 void test("a failed hold stays on the run that received it when a new run starts before the retry", async () => {
