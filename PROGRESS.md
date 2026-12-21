@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 341 is on `forget-tab-user`, from main 52415f9, its fix and test committed, before its pictures and council: an application that leaves work is the tab's last user no more. Then Next 342.
+Next 341 is on `forget-tab-user`, from main 52415f9, its pictures in, its council answered, waiting for CI and the merge: an application that leaves work is the tab's last user no more. Then Next 342.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -341,6 +341,7 @@ The stack holds 235 to 246.
 340. Done.
 341. Done.
 342. Make Send it on a held form in a tab the page opened wait while another application's agent starts, as it does on the main tab (PR 365).
+343. Give text in the application's language its own direction in the Arabic interface, such as the CV's lines in the feed: today English there shows its full stop at the start of the line (council on PR 366).
 
 ## Questions
 
