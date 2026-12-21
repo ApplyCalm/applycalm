@@ -39,6 +39,7 @@ import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { heldOn, heldOnTab, lineOf, newJob } from "./tab-held-close.ts";
 import { lentTab } from "./tab-lent.ts";
+import { leftWork } from "./tab-left.ts";
 import { failedTabNotice } from "./tab-told.ts";
 import { sentDuringFill } from "./tab-read-after.ts";
 import { sentAfterAsking } from "./tab-sent-asked.ts";
@@ -322,6 +323,7 @@ async function readingDuringSave(page: WebContents, folder: string) {
 async function formsOnTab(page: WebContents, folder: string, local: readonly string[]) {
   await heldOnTab(page, folder);
   await lentTab(page, join(folder, "lent"));
+  await leftWork(page, join(folder, "left-work"));
   await sentDuringFill(page, join(folder, "read-after"), local);
   await sentAfterAsking(page, join(folder, "asked"), local);
 }
