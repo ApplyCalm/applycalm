@@ -38,7 +38,12 @@ void test("Quit saves a new job's hold and end when the previous job's correctio
     heldNote(next.id),
     { kind: "heldEnded", form: next.id, sent: false },
   ]);
-  assert.deepEqual(await notes(), [heldNote(first.id), { kind: "heldLetGo", form: first.id }]);
+  assert.deepEqual(await notes(), [
+    heldNote(first.id),
+    { kind: "heldLetGo", form: first.id },
+    { kind: "heldEnded", form: first.id, sent: false },
+  ]);
+  assert.deepEqual(setup.sentBy, [application]);
   assert.deepEqual(retries, []);
 });
 
@@ -109,7 +114,7 @@ void test("Quit finishes when a read saves the last answer before the timer fire
 void test("Quit saves another tab's answer even when the last correction fails", () =>
   answerBehindCorrection("held"));
 
-void test("an end waiting on its own correction does not block another tab's answer", () =>
+void test("Quit saves both the other tab's answer and the closed tab's cancellation", () =>
   answerBehindCorrection("closed"));
 
 void test("replacements wait for the correction while another tab's answer is saved", () =>
@@ -165,6 +170,7 @@ async function answerBehindCorrection(state: "held" | "closed" | "replaced") {
     { kind: "heldLetGo", form: released.id },
     { kind: "heldLetGo", form: cancelled.id },
     { kind: "heldEnded", form: released.id, sent: true },
+    ...(state === "closed" ? [{ kind: "heldEnded", form: cancelled.id, sent: false }] : []),
   ]);
   assert.equal(failures.length, 1);
   assert.deepEqual(retries, []);

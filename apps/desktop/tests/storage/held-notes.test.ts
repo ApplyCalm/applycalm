@@ -114,6 +114,25 @@ void test("Quit waits for the end queued behind a failed correction", async () =
   assert.equal(told.length, 5, "the correction and the end both finished");
 });
 
+void test("Quit tries a blocked cancellation once after the final correction fails", async () => {
+  const { held, retries, untilTold, refusing, failures, sentBy, application } =
+    await pendingCorrection(Infinity);
+  await untilTold(2);
+  held.watch.ended(form("4f0c"), "unsent");
+  await untilTold(3);
+  const quitting = held.quit();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 3;
+  retry();
+  await quitting;
+  assert.equal(refusing.writes, 1, "one correction and one cancellation attempt");
+  assert.deepEqual(failures, ["Error: The disk is full"]);
+  assert.deepEqual(sentBy, [application]);
+  assert.deepEqual(retries, []);
+});
+
 void test("Quit waits for the scheduled retry if the disk still refuses the correction", async () => {
   const { held, untilTold, notes, retries } = await pendingCorrection(3);
   await untilTold(2);
