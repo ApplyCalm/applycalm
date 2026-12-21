@@ -348,6 +348,7 @@ The stack holds 235 to 246.
 347. Done.
 348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has (council on PR 370).
 349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
+350. Take back a Send it's let-go note when its form does not go, so a restart never says no answer for it (council on PR 372).
 
 ## Questions
 
@@ -361,4 +362,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 A held form's note that is not kept is reported, and its card says what the notes do, not ending until restart. A newer form whose note is not kept is cancelled, and a job is read between notes (Next 347). PR 371 checked on main: fit-direction 3/3, fit-card 14/14, cv-direction 4/4, tailor 10/10, drafts-cards 6/6.
+- 2026-12-21 A held form's note that is not kept is reported once and saved again before the next note and each job read, so its card waits, and a job is read between notes (Next 347). PR 371 checked on main: fit-direction 3/3, fit-card 14/14, cv-direction 4/4, tailor 10/10, drafts-cards 6/6.
