@@ -2,6 +2,99 @@
 // (combobox.ts). Runs in Chromium via Playwright evaluate; walks open shadow roots and slotted
 // elements, keeps raw odd characters intact, and fails closed if prototypes or bounds fail.
 // A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import type { ElementHandle, JSHandle } from "playwright-core";
+import { parentOfOption } from "./combobox-page.ts";
+import type { Element as Control } from "./guard/act.ts";
+import { holdsOdd } from "./guard/odd.ts";
+import { isSensitive } from "./guard/sensitive.ts";
+import { writtenOf } from "./written.ts";
+
+/**
+ * Whether any option word source, `writtenOf` text, or enclosing listbox, fieldset, landmark, or
+ * control group (including group-to-group pairs like `"Number"` + `"Passport"`) is sensitive or
+ * holds odd characters. Passes `role: "option"` on option and written strings so standalone
+ * `"Bank"` or `"بنك"` industry options stay allowed.
+ */
+export function isUnsafeOptionText(
+  groups: readonly string[],
+  optionTexts: readonly string[],
+  written: readonly string[] = [],
+): boolean {
+  const nonEmptyGroups = groups.filter(Boolean);
+  const nonEmptyParts = optionTexts.filter(Boolean);
+  const nonEmptyWritten = written.filter(Boolean);
+  if (
+    nonEmptyGroups.some(holdsOdd) ||
+    nonEmptyParts.some(holdsOdd) ||
+    nonEmptyWritten.some(holdsOdd)
+  )
+    return true;
+  if (
+    nonEmptyGroups.some((group, index) =>
+      isSensitive({
+        name: group,
+        groups: nonEmptyGroups.filter((_, other) => other !== index),
+      }),
+    )
+  )
+    return true;
+  const joined = nonEmptyParts.join(" ");
+  const candidates = nonEmptyParts.length > 1 ? [...nonEmptyParts, joined] : nonEmptyParts;
+  return [...candidates, ...nonEmptyWritten].some((part) =>
+    isSensitive({ name: part, role: "option", groups: nonEmptyGroups }),
+  );
+}
+
+/** Reads ancestor `writtenOf(..., "group")` text for an option's composed parent element. */
+export async function readAncestorWritten(
+  optionEl: ElementHandle,
+): Promise<readonly string[] | "unread"> {
+  const parent = await optionEl.evaluateHandle(parentOfOption);
+  try {
+    const el = parent.asElement();
+    return el === null ? "unread" : await writtenOf(el, "group");
+  } finally {
+    await parent.dispose();
+  }
+}
+
+async function readTargetWords(
+  targets: JSHandle<unknown>,
+  index: number,
+): Promise<readonly string[] | null> {
+  const item = await targets.evaluateHandle(
+    (list, idx) => (Array.isArray(list) ? list[idx] : null),
+    index,
+  );
+  try {
+    const el = item.asElement();
+    if (el === null) return null;
+    const labels = await el.evaluate(readAncestorLabels, false);
+    const refs = await el.evaluate(readAncestorLabelledBy, true);
+    const written = await writtenOf(el, "group");
+    return labels === null || refs === null || written === "unread"
+      ? null
+      : [...labels, ...refs, ...written];
+  } finally {
+    await item.dispose();
+  }
+}
+
+/** Checks whether any handle in `targets` (or its ancestors) carries sensitive or odd words. */
+export async function handlesAreSensitive(
+  targets: JSHandle<unknown>,
+  control: Control,
+): Promise<boolean> {
+  const count = await targets.evaluate((list) => (Array.isArray(list) ? list.length : -1));
+  if (count < 0) return true;
+  const words: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const part = await readTargetWords(targets, i);
+    if (part === null) return true;
+    words.push(...part);
+  }
+  return isUnsafeOptionText([...words, control.name, ...(control.groups ?? [])], []);
+}
 
 /**
  * Verifies an option is enabled, does not itself match an interactive control, and has no

@@ -67,6 +67,7 @@ const ResultSchema = Schema.Struct({
   arBankSensitive: Schema.Unknown,
   enPassSensitive: Schema.Unknown,
   plainBankSensitive: Schema.Unknown,
+  lazyBankSensitive: Schema.Unknown,
   sensitive: Schema.Unknown,
   stubbedTimeoutRes: Schema.Unknown,
   outerSubmitBtn: Schema.Unknown,
@@ -76,6 +77,9 @@ const ResultSchema = Schema.Struct({
   innerSubmitBtn: Schema.Unknown,
   iframeBtn: Schema.Unknown,
   checkboxBtn: Schema.Unknown,
+  checkboxAncestorBtn: Schema.Unknown,
+  prefixedSubmitBtn: Schema.Unknown,
+  svgLinkBtn: Schema.Unknown,
   slotSubmitBtn: Schema.Unknown,
   shadowedSubmitBtn: Schema.Unknown,
   svgBtn: Schema.Unknown,
@@ -103,6 +107,7 @@ const ResultSchema = Schema.Struct({
     preWrapInputs: Schema.Number,
     arBankInputs: Schema.Number,
     enPassInputs: Schema.Number,
+    lazyBankInputs: Schema.Number,
     mutatedClicks: Schema.Number,
     dupClicks: Schema.Number,
     ambiguousClosed: Schema.Boolean,
@@ -139,6 +144,7 @@ function assertSensitiveRefusals(outcome: typeof ResultSchema.Type): void {
       outcome.arBankSensitive,
       outcome.enPassSensitive,
       outcome.plainBankSensitive,
+      outcome.lazyBankSensitive,
       outcome.sensitive,
     ],
     { refused: "sensitive_field" },
@@ -171,6 +177,7 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
       outcome.innerSubmitBtn,
       outcome.iframeBtn,
       outcome.checkboxBtn,
+      outcome.checkboxAncestorBtn,
       outcome.slotSubmitBtn,
     ],
     { refused: "acts_elsewhere" },
@@ -189,7 +196,14 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
   assert.deepEqual(outcome.arabicTakenOver, { refused: "persons_tab" });
   assert.equal(outcome.arabicCityAfterTakeover, "");
   assertAll(
-    [outcome.labelRoleBtn, outcome.shadowedSubmitBtn, outcome.submit, outcome.multiStepSubmit],
+    [
+      outcome.labelRoleBtn,
+      outcome.shadowedSubmitBtn,
+      outcome.prefixedSubmitBtn,
+      outcome.svgLinkBtn,
+      outcome.submit,
+      outcome.multiStepSubmit,
+    ],
     { handoff: "button_needs_human" },
   );
 }
@@ -215,6 +229,7 @@ const EXPECTED_VALUES = {
   preWrapInputs: 0,
   arBankInputs: 0,
   enPassInputs: 0,
+  lazyBankInputs: 0,
   mutatedClicks: 0,
   dupClicks: 0,
   ambiguousClosed: true,

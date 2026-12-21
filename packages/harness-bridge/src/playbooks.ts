@@ -59,16 +59,19 @@ function globMatches(pattern: string, text: string): boolean {
 
 /**
  * Matches a playbook URL pattern against a parsed HTTP(S) URL. When the pattern has a `/` before
- * any `?`, its host glob is matched strictly against `url.host` so `*` never crosses host/path/query
- * boundaries (e.g. `*.stepwise.example/apply/*` cannot match `?ref=.stepwise.example/apply/1`).
+ * any `?`, its host glob is matched strictly against `url.host` and its path glob against
+ * `url.pathname` (plus `url.search` only when the pattern has `?`), so `*` never crosses host,
+ * path, or query boundaries.
  */
 function patternMatches(pattern: string, url: URL): boolean {
   const slash = pattern.indexOf("/");
   const query = pattern.indexOf("?");
   if (slash !== -1 && (query === -1 || slash < query)) {
+    if (!globMatches(pattern.slice(0, slash), url.host)) return false;
+    if (query === -1) return globMatches(pattern.slice(slash), url.pathname);
     return (
-      globMatches(pattern.slice(0, slash), url.host) &&
-      globMatches(pattern.slice(slash), `${url.pathname}${url.search}`)
+      globMatches(pattern.slice(slash, query), url.pathname) &&
+      globMatches(pattern.slice(query), url.search)
     );
   }
   return globMatches(pattern, `${url.host}${url.pathname}${url.search}`);

@@ -3,7 +3,7 @@
 // rule 28).
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
-import { type ElementHandle, errors, type Frame, type Page } from "playwright-core";
+import type { ElementHandle, Frame, Page } from "playwright-core";
 import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
 import { controlOf } from "./control.ts";
 import { elementLinesOf, type Seen } from "./elements.ts";
@@ -208,9 +208,9 @@ async function liveSeen(tab: Page, ref: string): Promise<Seen | undefined> {
   try {
     const tree = await tab.locator(`aria-ref=${ref}`).ariaSnapshot({ timeout: ACT_MS });
     return elementLinesOf(tree)[0]?.seen;
-  } catch (cause) {
-    if (cause instanceof errors.TimeoutError) return undefined;
-    throw cause;
+  } catch {
+    // Frame navigated, detached, or timed out while re-reading; fail closed as unknown_element.
+    return undefined;
   }
 }
 
@@ -308,7 +308,10 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     // Chromium asks for a new window while the act's events run, so before the act ends (§4.5).
     const posted = postsRefused(page);
     const handed = (answer: ActResult): ActResult =>
-      "acted" in answer && postsRefused(page) > posted ? PAGE_POSTED : answer;
+      ("acted" in answer || ("refused" in answer && answer.refused !== "persons_tab")) &&
+      postsRefused(page) > posted
+        ? PAGE_POSTED
+        : answer;
     if (act.kind === "scroll")
       return handed(await asAgent(page, () => scroll(tab, act.direction, scope)));
     const shown = seen.get(act.ref);
