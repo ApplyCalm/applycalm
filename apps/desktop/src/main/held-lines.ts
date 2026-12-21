@@ -131,9 +131,15 @@ function waitingForms(sending: Sending, shown: ReadonlyMap<string, number>, appl
   return [...waiting, ...gone];
 }
 
-/** A note of `application`'s line not kept yet, and what keeping it changes. */
-interface Note {
+/** A replacement depends on the form whose history it removes. */
+interface NoteTarget {
   readonly application: number;
+  readonly form: string;
+  readonly replaced?: string | undefined;
+  readonly correction?: true;
+}
+
+interface Note extends NoteTarget {
   // Made at its turn, so it notes what holds then, as whether its form still waits.
   readonly write: () => Parameters<Workspace>[0];
   readonly kept: () => void;
@@ -152,7 +158,11 @@ interface Notes {
   readonly writes: OneAtATime;
   readonly pending: Set<Note>;
   // Quit can wait for one scheduled retry without waiting forever on a failed disk.
-  retry?: { readonly ready: Promise<void>; readonly failed: readonly Note[] };
+  retry?: {
+    readonly ready: Promise<void>;
+    readonly finish: () => void;
+    readonly failed: readonly Note[];
+  };
 }
 
 /** Writes `note`, and says whether that ended well. Its first failure is reported. */
@@ -171,37 +181,46 @@ async function written(notes: Notes, note: Note): Promise<boolean> {
   return true;
 }
 
-/**
- * Keeps the notes whose turn came and are not kept yet, oldest first. One that fails stays, to be
- * tried again before the next note and each read of the job, and holds up the later notes of its
- * application only. So a card waits for its note: it never says an end the notes lost, nor drops
- * a form for one kept out of turn (Next 347).
- */
+/** A closed feed must not interrupt the remaining saves. */
+function tellFeed(options: HeldOptions, application: number) {
+  try {
+    options.changed(application);
+  } catch (error) {
+    options.failed(error);
+  }
+}
+
+/** Keep holds and ends in order. A correction removes only its own form's release marker. */
 async function keepPending(notes: Notes): Promise<void> {
   const { options, pending } = notes;
-  // The applications whose note failed now: their later notes wait, as they may need it first.
   const stuck = new Set<number>();
+  const correcting = new Set<string>();
   for (const note of pending) {
     // The notes after one whose turn has not come are newer still.
     if (!note.due) break;
-    if (!stuck.has(note.application) && (await written(notes, note))) {
+    // A replacement and its own end must wait too, even across several replacements.
+    const waits =
+      correcting.has(note.form) || (note.replaced !== undefined && correcting.has(note.replaced));
+    if (!waits && !stuck.has(note.application) && (await written(notes, note))) {
       pending.delete(note);
       note.kept();
-      options.changed(note.application);
+      tellFeed(options, note.application);
       continue;
     }
-    stuck.add(note.application);
+    if (waits || note.correction) correcting.add(note.form);
+    else stuck.add(note.application);
     const first = !note.told;
     note.told = true;
-    if (first) options.changed(note.application);
+    if (first) tellFeed(options, note.application);
   }
-  if (stuck.size > 0) retryLater(notes);
+  if (stuck.size > 0 || correcting.size > 0) retryLater(notes);
+  if (pending.size === 0 && notes.retry) {
+    notes.retry.finish();
+    delete notes.retry;
+  }
 }
 
-/**
- * Keeps the notes not kept yet. What goes wrong there, as a page that cannot be told, is reported
- * and sets a retry, so the notes after it are still kept and a read still reads.
- */
+/** A read of the job can still return saved history if a write fails. */
 async function keepAll(notes: Notes): Promise<void> {
   try {
     await keepPending(notes);
@@ -231,7 +250,7 @@ function retryLater(notes: Notes) {
   if (notes.retry?.failed.some(pending)) return;
   const next = Promise.withResolvers<void>();
   const failed = [...notes.pending].filter((note) => note.reported);
-  const retry = { ready: next.promise, failed };
+  const retry = { ready: next.promise, finish: next.resolve, failed };
   notes.retry = retry;
   later(() => {
     const flushing = notes.phase === "flushing";
@@ -244,18 +263,18 @@ function retryLater(notes: Notes) {
         await keepAll(notes);
       })
       .catch(notes.options.failed);
-    next.resolve();
+    retry.finish();
   });
 }
 
-/** Keeps the note `write` of `application`'s line after its earlier notes, then runs `kept`. */
+/** Queue the write and update the feed once it succeeds. */
 function keepNote(
   notes: Notes,
-  application: number,
+  target: NoteTarget,
   write: () => Parameters<Workspace>[0],
   kept: () => void,
 ) {
-  const note: Note = { application, write, kept, due: false, reported: false, told: false };
+  const note: Note = { ...target, write, kept, due: false, reported: false, told: false };
   notes.pending.add(note);
   inTurn(notes, note);
   return note;
@@ -312,7 +331,9 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
   } catch (error) {
     // A second press must wait or the correction could erase the next release.
     letGo.set(form, "correcting");
-    const correction = keepNote(notes, application, undo, () => letGo.delete(form));
+    const correction = keepNote(notes, { application, form, correction: true }, undo, () =>
+      letGo.delete(form),
+    );
     // The caller reports this error. The retry must not repeat the notice.
     correction.reported = true;
     throw error;
@@ -334,13 +355,7 @@ function disablePresses({ owners, sent, notes }: Sending) {
   const applications = new Set(
     [...owners].filter(([form]) => !sent.has(form)).map(([, line]) => line.application),
   );
-  for (const id of applications) {
-    try {
-      notes.options.changed(id);
-    } catch (error) {
-      notes.options.failed(error);
-    }
-  }
+  for (const id of applications) tellFeed(notes.options, id);
 }
 
 /** A press can queue a correction after its first write. Quit waits for both. */
@@ -401,7 +416,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     const noted = { form: form.id, sent: end === "sent", at: new Date().toISOString() };
     const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
     const write = () => noteHeldEnded(application, note);
-    keepNote(notes, application, write, () => shown.delete(form.id));
+    keepNote(notes, { application, form: form.id }, write, () => shown.delete(form.id));
   };
   const held = (form: HeldForm, prior: string | undefined) => {
     const application = options.lineFor(form.tab);
@@ -419,7 +434,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     options.toPerson(application, form.tab);
     // A form gone before its note is kept waits on the person no more (Next 347).
     const write = () => noteHeld(application, note, replaced, owners.has(form.id));
-    keepNote(notes, application, write, () => {
+    keepNote(notes, { application, form: form.id, replaced }, write, () => {
       // Its note drops the notes of this application's line only.
       if (replaced !== undefined && shown.get(replaced) === application) shown.delete(replaced);
       shown.set(form.id, application);
