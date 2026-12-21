@@ -93,13 +93,14 @@ const MIXED: PrintableCv = {
   ...ARABIC,
   title: "Frontend engineer",
   summary: "Frontend engineer with six years of design systems.",
+  skills: ["TypeScript", "React", "C++"],
   sections: [
     {
       heading: "الخبرة",
       entries: [
         {
           title: "مطوّرة واجهات",
-          org: "Corvid Studio",
+          org: "Corvid Studio Ltd.",
           dates: "2019 إلى 2022",
           bullets: [
             "Cut the time to ship a new page from two weeks to four days.",

@@ -128,3 +128,56 @@ void test("a line whose letters are all of the other direction prints in it, as 
   assert.match(html, /<h1>رنا مثال<\/h1>/);
   assert.doesNotMatch(cvHtml(CV, FONTS), /<bdi dir="rtl">/);
 });
+
+void test("the name, the title, the skills and an entry's head each take their own direction too", () => {
+  const entry = { title: "Frontend engineer (contract)", org: "Acme Inc.", bullets: [] };
+  const arabic = cvHtml(
+    {
+      ...CV,
+      language: "ar",
+      direction: "rtl",
+      name: "Maya Haddad",
+      title: "Frontend engineer (contract)",
+      skills: ["C++", "تصميم الواجهات"],
+      sections: [{ heading: "الخبرة", entries: [{ ...entry, dates: "2019 إلى 2022" }] }],
+    },
+    FONTS,
+  );
+  assert.match(arabic, /<h1><bdi dir="ltr">Maya Haddad<\/bdi><\/h1>/);
+  assert.match(
+    arabic,
+    /<p class="title"><bdi dir="ltr">Frontend engineer \(contract\)<\/bdi><\/p>/,
+  );
+  assert.match(arabic, /<li><bdi dir="ltr">C\+\+<\/bdi><\/li><li>تصميم الواجهات<\/li>/);
+  assert.match(
+    arabic,
+    /<span class="role"><bdi dir="ltr">Frontend engineer \(contract\)<\/bdi><\/span><span class="org"><bdi dir="ltr">Acme Inc\.<\/bdi><\/span><span class="dates">2019 إلى 2022<\/span>/,
+  );
+  // On an English sheet, an Arabic line runs right to left.
+  const english = cvHtml(
+    {
+      ...CV,
+      summary: "مهندسة واجهات تكتب صفحات المساعدة.",
+      sections: [
+        {
+          heading: "Experience",
+          entries: [
+            {
+              title: "مطوّرة واجهات",
+              org: "استوديو كورفيد.",
+              dates: "2019 to 2022",
+              bullets: ["قلّصت وقت الإطلاق."],
+            },
+          ],
+        },
+      ],
+    },
+    FONTS,
+  );
+  assert.match(
+    english,
+    /<p class="summary"><bdi dir="rtl">مهندسة واجهات تكتب صفحات المساعدة\.<\/bdi><\/p>/,
+  );
+  assert.match(english, /<span class="org"><bdi dir="rtl">استوديو كورفيد\.<\/bdi><\/span>/);
+  assert.match(english, /<li><bdi dir="rtl">قلّصت وقت الإطلاق\.<\/bdi><\/li>/);
+});

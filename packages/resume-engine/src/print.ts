@@ -111,8 +111,9 @@ function listOf(className: string, items: readonly string[], line: (item: string
   return `<ul class="${className}">${items.map((item) => `<li>${line(item)}</li>`).join("")}</ul>`;
 }
 
+// Each part of the head is a flex item, which lays out as a line of its own.
 function entryHtml(entry: PrintableEntry, line: (item: string) => string): string {
-  return `<div class="entry"><div class="head"><span class="role">${text(entry.title)}</span><span class="org">${text(entry.org)}</span><span class="dates">${text(entry.dates)}</span></div>${listOf("bullets", entry.bullets, line)}</div>`;
+  return `<div class="entry"><div class="head"><span class="role">${line(entry.title)}</span><span class="org">${line(entry.org)}</span><span class="dates">${line(entry.dates)}</span></div>${listOf("bullets", entry.bullets, line)}</div>`;
 }
 
 function sectionHtml(section: PrintableSection, line: (item: string) => string): string {
