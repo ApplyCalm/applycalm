@@ -8,6 +8,6 @@
   "dependencies": {
     "@effect/sql-sqlite-node": "4.2.1",
     "effect": "4.2.1",
-    "electron": "45.6.1"
+    "electron": "45.7.0"
   }
 }

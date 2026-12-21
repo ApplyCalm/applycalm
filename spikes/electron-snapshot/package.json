@@ -6,7 +6,7 @@
     "spike": "bun run run.ts"
   },
   "dependencies": {
-    "electron": "45.6.1",
+    "electron": "45.7.0",
     "playwright-core": "1.65.2"
   }
 }
