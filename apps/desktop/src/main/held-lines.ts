@@ -228,11 +228,10 @@ function keepNote(
 
 /** What Send it reads and marks: the line of each form held, and the forms let go. */
 interface Sending {
-  readonly options: HeldOptions;
+  readonly notes: Notes;
   readonly owners: ReadonlyMap<string, Line>;
   readonly letGo: Set<string>;
   readonly sent: Set<string>;
-  readonly writes: ReturnType<typeof oneAtATime>;
 }
 
 /**
@@ -241,7 +240,8 @@ interface Sending {
  * the tab to whichever turn drives it now. Nor is one whose tab another application's turn has.
  */
 async function letGoOf(sending: Sending, application: number, form: string): Promise<void> {
-  const { options, letGo, writes } = sending;
+  const { notes, letGo } = sending;
+  const { options, writes } = notes;
   const line = sending.owners.get(form);
   if (!mayGo(options, application, line) || letGo.has(form)) return;
   // Marked first, so a press while the note is written does nothing.
@@ -255,17 +255,20 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     letGo.delete(form);
     throw error;
   }
-  // Another application's turn may have taken the tab while the note was written, so the press
-  // takes its note back, and the card's Send it works again after.
-  if (mayGo(options, application, line)) {
+  // The page can replace or drop the form while its release is being saved.
+  if (mayGo(options, application, sending.owners.get(form))) {
     if (sendForm(form)) sending.sent.add(form);
     return;
   }
+  const undo = () => takeBackLetGo(application, form);
   try {
-    await writes.inTurn(() => options.workspace(takeBackLetGo(application, form)));
-  } finally {
-    letGo.delete(form);
+    await writes.inTurn(() => options.workspace(undo()));
+  } catch (error) {
+    // A second press must wait or the correction could erase the next release.
+    keepNote(notes, application, undo, () => letGo.delete(form));
+    throw error;
   }
+  letGo.delete(form);
 }
 
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
@@ -288,7 +291,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     owners.delete(form.id);
     letGo.delete(form.id);
     sent.delete(form.id);
-    const noted = { form: form.id, sent: end === "sent" };
+    const noted = { form: form.id, sent: end === "sent", at: new Date().toISOString() };
     const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
     const write = () => noteHeldEnded(application, note);
     keepNote(notes, application, write, () => shown.delete(form.id));
@@ -305,7 +308,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     owners.set(form.id, { application, tab: form.tab });
     if (replaced !== undefined) owners.delete(replaced);
     options.toPerson(application, form.tab);
-    const note = { form: form.id, site: form.site };
+    const note = { form: form.id, site: form.site, at: new Date().toISOString() };
     // A form gone before its note is kept waits on the person no more (Next 347).
     const write = () => noteHeld(application, note, replaced, owners.has(form.id));
     keepNote(notes, application, write, () => {
@@ -334,7 +337,7 @@ export function heldLines(options: HeldOptions): HeldLines {
         return read();
       }),
     send: async (application, form) => {
-      await letGoOf({ options, owners, letGo, sent, writes }, application, form);
+      await letGoOf({ notes, owners, letGo, sent }, application, form);
       changed(application);
     },
   };

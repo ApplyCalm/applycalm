@@ -59,6 +59,26 @@ void test("a held form and how it ended are noted on the application's last run,
     ]);
   }));
 
+void test("a late hold and end keep their original times and leave the newer run at work", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    const runId = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, askQuestion(runId, { question: "Can you work in Lisbon?" }));
+    await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 2 * MINUTE, changeStatus(application, "in_progress"));
+    const held = { form: "4f0c", site: SITE, at: iso(NOW + MINUTE) };
+    const end = { form: held.form, sent: false, at: iso(NOW + 3 * MINUTE) };
+    await atTime(folder, NOW + 4 * MINUTE, noteHeld(application, held));
+    await atTime(folder, NOW + 5 * MINUTE, noteHeldEnded(application, end));
+    const [first, second] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(first?.events.slice(-2), [
+      { kind: "held", ...held },
+      { kind: "heldEnded", ...end },
+    ]);
+    assert.deepEqual(second?.events, []);
+    assert.equal(await run(storageLayer(folder), statusOf(application)), "in_progress");
+  }));
+
 void test("a form held after the last answer waits on the person, and one noted after it went does not", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(ORCHARD));
