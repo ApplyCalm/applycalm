@@ -37,8 +37,7 @@ import { cleanup } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startJob, startSent } from "./job-start.ts";
-import { startAfterHandover } from "./job-handover.ts";
-import { readerManager } from "./job-readers.ts";
+import { startAfterHandover, tabReaders } from "./job-handover.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
 import {
   activityOf,
@@ -497,7 +496,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
-  const readers = readerManager(options.tab, changed);
+  const readers = tabReaders(options);
   const runs = sharedRuns(options, readers);
   const { working } = runs;
   const starting = oneAtATime();

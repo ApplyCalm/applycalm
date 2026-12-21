@@ -42,8 +42,8 @@ export interface HeldLines {
    */
   readonly formsOf: (application: number, tabId?: number) => ReadonlySet<string>;
   /**
-   * The forms held on `application`'s line whose tab another application's turn has now, so
-   * Send it sends nothing until the tab is back, and the card says why (Next 340).
+   * The forms held on `application`'s line, and not on their way, whose tab another application's
+   * turn has now, so Send it sends nothing until the tab is back, and the card says why (Next 340).
    */
   readonly waiting: (application: number) => string[];
 }
@@ -177,9 +177,10 @@ export function heldLines(options: HeldOptions): HeldLines {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
     formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
+    // A press still noting its form let go is taken back once the tab is lent, so that form waits.
     waiting: (application) =>
       [...owners]
-        .filter(([form, line]) => !letGo.has(form) && waits(options, application, line))
+        .filter(([form, line]) => !sent.has(form) && waits(options, application, line))
         .map(([form]) => form),
     send: async (application, form) => {
       await letGoOf({ options, owners, letGo, sent, writes }, application, form);

@@ -12,7 +12,7 @@ import { after, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { choose, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
 import { send, shownId } from "./job-steps.ts";
@@ -248,9 +248,15 @@ for (const [language, appearance] of [
         await attachmentShot(app.page, join(shots, `waits-${language}.png`));
         // Stopping the other start gives the tab back, and the card shown says so at once.
         await app.page.evaluate((job) => window.applycalm.stopJob(job), started.application);
+        await shownWhen(
+          app.page,
+          ({ note }) => !(document.body.textContent ?? "").includes(String(note)),
+          { note: say("feed.heldWaits") },
+          { timeout: STEP_MS },
+        );
+        assert.equal(await press.isDisabled(), false);
         await press.click({ timeout: STEP_MS });
         await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
-        assert.equal(await waits.count(), 0);
         assert.equal(sent(), before + 1);
       } finally {
         await app.close();

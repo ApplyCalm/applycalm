@@ -2,7 +2,8 @@
 // the turn at work gives way first. A turn its provider check stops takes nothing over, so the turn
 // at work goes on and the forms the tab holds stay held.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
-import type { AnyScope } from "./job-run.ts";
+import { type ReaderManager, readerManager } from "./job-readers.ts";
+import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import {
   type Driven,
   type Runs,
@@ -18,6 +19,14 @@ import {
   providerStop,
   type RunAgent,
 } from "./run-agent.ts";
+
+/**
+ * The tab's one reader at a time, which tells the page as the tab passes between applications. The
+ * tab passes on whether or not the page hears of it, as a turn's start and end need it to.
+ */
+export function tabReaders(options: JobRunOptions): ReaderManager {
+  return readerManager(options.tab, (application) => refresh(options, application));
+}
 
 export async function startAfterHandover<T>(
   runs: Runs,

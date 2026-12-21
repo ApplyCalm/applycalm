@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 340 is on `held-wait-note`, waiting for its council: a held form's card says why Send it waits while another application's agent starts, and Send it is off until then. Then Next 341.
+Next 340 is on `held-wait-note`, its council answered, waiting for CI and the merge: a held form's card says why Send it waits while another application's agent starts, and Send it is off until then. Then Next 341.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -340,6 +340,7 @@ The stack holds 235 to 246.
 339. Done.
 340. Done.
 341. Forget a tab's last user when its application leaves work (PR 357).
+342. Make Send it on a held form in a tab the page opened wait while another application's agent starts, as it does on the main tab (PR 365).
 
 ## Questions
 
