@@ -48,8 +48,8 @@ export function isSafeOptionAncestors(node: unknown): boolean {
  */
 export function isSafeOptionDescendants(node: unknown): boolean {
   const specs =
-    "Element.matches Element.namespaceURI Node.nodeName Element.children Element.shadowRoot DocumentFragment.children HTMLSlotElement.assignedElements";
-  const [matches, nsGet, nameGet, childrenOf, shadowOf, fragChildren, assignedEls] = specs
+    "Element.matches Element.namespaceURI Element.localName Element.children Element.shadowRoot DocumentFragment.children HTMLSlotElement.assignedElements";
+  const [matches, nsGet, localGet, childrenOf, shadowOf, fragChildren, assignedEls] = specs
     .split(" ")
     .map((spec): unknown => {
       const [k = "", n = ""] = spec.split(".");
@@ -61,7 +61,7 @@ export function isSafeOptionDescendants(node: unknown): boolean {
   if (
     typeof matches !== "function" ||
     typeof nsGet !== "function" ||
-    typeof nameGet !== "function" ||
+    typeof localGet !== "function" ||
     typeof childrenOf !== "function" ||
     typeof shadowOf !== "function"
   )
@@ -73,7 +73,7 @@ export function isSafeOptionDescendants(node: unknown): boolean {
     const shadow: unknown = Reflect.apply(shadowOf, el, []);
     const isSlot =
       Reflect.apply(nsGet, el, []) === "http://www.w3.org/1999/xhtml" &&
-      Reflect.apply(nameGet, el, []) === "SLOT";
+      Reflect.apply(localGet, el, []) === "slot";
     const lists = [
       Reflect.apply(childrenOf, el, []),
       shadow !== null && shadow !== undefined && typeof fragChildren === "function"
@@ -103,22 +103,26 @@ export function isSafeOptionDescendants(node: unknown): boolean {
 
 /**
  * Reads an option's accessible word sources as separate raw strings (preserving odd characters
- * like U+FEFF): `aria-label`, `title`, `textContent`, `aria-labelledby`, child `aria-label`/`alt`/
- * `title`, and CSS `::before`/`::after` content. Returns `null` if prototypes are missing.
+ * like U+FEFF): `aria-label`, `title`, `textContent`, `aria-labelledby`, and child `aria-label`/
+ * `alt`/`title`. Fails closed (`null`) if prototypes fail or > 64 labeled descendants exist.
+ * CSS pseudo-elements, slots, and deep shadow trees are additionally checked via `writtenOf`.
  */
 export function readOptionOwnWords(node: unknown): readonly string[] | null {
   const specs =
-    "Node.ownerDocument Node.getRootNode Element.getAttribute Node.textContent Element.querySelectorAll Document.getElementById DocumentFragment.getElementById";
-  const [oDoc, rOf, gAttr, tOf, qAll, dId, fragId] = specs.split(" ").map((spec): unknown => {
-    const [k = "", n = ""] = spec.split(".");
-    const c: unknown = Reflect.get(globalThis, k);
-    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
-    return d?.get ?? d?.value;
-  });
+    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getAttribute Node.textContent Element.querySelectorAll Document.getElementById DocumentFragment.getElementById";
+  const [oDoc, rOf, nType, gAttr, tOf, qAll, dId, fragId] = specs
+    .split(" ")
+    .map((spec): unknown => {
+      const [k = "", n = ""] = spec.split(".");
+      const c: unknown = Reflect.get(globalThis, k);
+      const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+      const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+      return d?.get ?? d?.value;
+    });
   if (
     typeof oDoc !== "function" ||
     typeof rOf !== "function" ||
+    typeof nType !== "function" ||
     typeof gAttr !== "function" ||
     typeof tOf !== "function" ||
     typeof qAll !== "function"
@@ -136,17 +140,18 @@ export function readOptionOwnWords(node: unknown): readonly string[] | null {
   push(Reflect.apply(tOf, node, []));
   const doc: unknown = Reflect.apply(oDoc, node, []);
   const root: unknown = Reflect.apply(rOf, node, []) ?? doc;
+  const isFrag = root !== null && root !== undefined && Reflect.apply(nType, root, []) === 11;
   const idsRaw: unknown = Reflect.apply(gAttr, node, ["aria-labelledby"]);
   for (const id of typeof idsRaw === "string" ? idsRaw.trim().split(/\s+/).filter(Boolean) : []) {
     const found =
-      (typeof fragId === "function" && root !== doc && root
-        ? Reflect.apply(fragId, root, [id])
-        : null) ?? (typeof dId === "function" && doc ? Reflect.apply(dId, doc, [id]) : null);
+      (typeof fragId === "function" && isFrag ? Reflect.apply(fragId, root, [id]) : null) ??
+      (typeof dId === "function" && doc ? Reflect.apply(dId, doc, [id]) : null);
     if (found !== null && found !== undefined) push(Reflect.apply(tOf, found, []));
   }
   const kids: unknown = Reflect.apply(qAll, node, ["[aria-label], [alt], [title]"]);
   const kidLen = typeof kids === "object" && kids ? Number(Reflect.get(kids, "length") ?? 0) : 0;
-  for (let i = 0; i < Math.min(kidLen, 64); i += 1) {
+  if (kidLen > 64) return null;
+  for (let i = 0; i < kidLen; i += 1) {
     const kid: unknown = typeof kids === "object" && kids ? Reflect.get(kids, i) : null;
     if (kid !== null && kid !== undefined) {
       push(Reflect.apply(gAttr, kid, ["aria-label"]));
@@ -154,26 +159,16 @@ export function readOptionOwnWords(node: unknown): readonly string[] | null {
       push(Reflect.apply(gAttr, kid, ["title"]));
     }
   }
-  const view: unknown = typeof doc === "object" && doc ? Reflect.get(doc, "defaultView") : null;
-  const getStyle: unknown =
-    typeof view === "object" && view ? Reflect.get(view, "getComputedStyle") : null;
-  if (typeof getStyle === "function") {
-    for (const pseudo of ["::before", "::after"]) {
-      const s: unknown = Reflect.apply(getStyle, view, [node, pseudo]);
-      const raw: unknown = typeof s === "object" && s ? Reflect.get(s, "content") : "";
-      if (typeof raw === "string" && raw.startsWith('"') && raw.endsWith('"') && raw.length > 2)
-        push(raw.slice(1, -1));
-    }
-  }
   return parts;
 }
 
 /**
- * Walks enclosing ancestors across open shadow roots to verify an enclosing `[role~="listbox" i]`
- * and collect `<fieldset><legend>`, `<table><caption>`, container `aria-label`, and `title` words.
- * Preserves odd characters. Returns `null` if prototypes fail, depth exceeds 64, or no listbox found.
+ * Walks enclosing ancestors across open shadow roots to collect `<fieldset><legend>`,
+ * `<table><caption>`, `<figure><figcaption>`, `<details><summary>`, container `aria-label`, and
+ * `title` words. When `requireListbox` is `true`, starts above `node` and requires an enclosing
+ * `[role~="listbox" i]`; when `false`, includes `node` itself for pre-fill target checks.
  */
-export function readAncestorLabels(node: unknown): readonly string[] | null {
+export function readAncestorLabels(node: unknown, requireListbox = true): readonly string[] | null {
   const specs =
     "Element.getAttribute Node.textContent Element.matches Element.querySelector Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host";
   const [gAttr, tOf, mat, qOne, slot, par, rOf, host] = specs.split(" ").map((spec): unknown => {
@@ -208,25 +203,27 @@ export function readAncestorLabels(node: unknown): readonly string[] | null {
       (r === w ? null : Reflect.apply(host, r, []))
     );
   };
-  let foundListbox = false;
+  const captions: readonly [string, string][] = [
+    ["fieldset", ":scope > legend"],
+    ["table", ":scope > caption"],
+    ["figure", ":scope > figcaption"],
+    ["details", ":scope > summary"],
+  ];
   const sel =
-    'form, dialog, section, nav, aside, main, article, fieldset, table, [role~="listbox" i], [role~="group" i], [role~="dialog" i], [role~="region" i], [role~="form" i]';
+    'form, dialog, section, nav, aside, main, article, fieldset, table, figure, details, [role~="listbox" i], [role~="group" i], [role~="dialog" i], [role~="alertdialog" i], [role~="region" i], [role~="form" i], [role~="radiogroup" i], [role~="tabpanel" i], [role~="list" i], [role~="grid" i], [role~="treegrid" i], [role~="search" i], [role~="combobox" i]';
+  let foundListbox = !requireListbox;
   for (
-    let at: unknown = stepUp(node), steps = 0;
+    let at: unknown = requireListbox ? stepUp(node) : node, steps = 0;
     at !== null && at !== undefined;
     steps += 1, at = stepUp(at)
   ) {
     if (steps > 64) return null;
     if (Reflect.apply(mat, at, ['[role~="listbox" i]']) === true) foundListbox = true;
-    const childTag =
-      Reflect.apply(mat, at, ["fieldset"]) === true
-        ? ":scope > legend"
-        : Reflect.apply(mat, at, ["table"]) === true
-          ? ":scope > caption"
-          : null;
-    const child: unknown = childTag === null ? null : Reflect.apply(qOne, at, [childTag]);
+    const hit = captions.find(([tag]) => Reflect.apply(mat, at, [tag]) === true);
+    const child: unknown = hit === undefined ? null : Reflect.apply(qOne, at, [hit[1]]);
     if (child !== null && child !== undefined) push(Reflect.apply(tOf, child, []));
-    if (Reflect.apply(mat, at, [sel]) === true) push(Reflect.apply(gAttr, at, ["aria-label"]));
+    if ((!requireListbox && at === node) || Reflect.apply(mat, at, [sel]) === true)
+      push(Reflect.apply(gAttr, at, ["aria-label"]));
     push(Reflect.apply(gAttr, at, ["title"]));
   }
   return foundListbox ? groups : null;
@@ -234,12 +231,16 @@ export function readAncestorLabels(node: unknown): readonly string[] | null {
 
 /**
  * Walks enclosing ancestors across open shadow roots to resolve `aria-labelledby` text on native
- * and ARIA container landmarks (`DocumentFragment.prototype.getElementById` for shadow roots).
+ * and ARIA container landmarks (`DocumentFragment.prototype.getElementById` guarded by
+ * `nodeType === 11`). When `includeSelf` is `true`, inspects `node` itself too.
  */
-export function readAncestorLabelledBy(node: unknown): readonly string[] | null {
+export function readAncestorLabelledBy(
+  node: unknown,
+  includeSelf = false,
+): readonly string[] | null {
   const specs =
-    "Node.ownerDocument Node.getRootNode Element.getAttribute Node.textContent Element.matches Element.assignedSlot Node.parentElement ShadowRoot.host Document.getElementById DocumentFragment.getElementById";
-  const [oDoc, rOf, gAttr, tOf, mat, slot, par, host, dId, fragId] = specs
+    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getAttribute Node.textContent Element.matches Element.assignedSlot Node.parentElement ShadowRoot.host Document.getElementById DocumentFragment.getElementById";
+  const [oDoc, rOf, nType, gAttr, tOf, mat, slot, par, host, dId, fragId] = specs
     .split(" ")
     .map((spec): unknown => {
       const [k = "", n = ""] = spec.split(".");
@@ -251,6 +252,7 @@ export function readAncestorLabelledBy(node: unknown): readonly string[] | null 
   if (
     typeof oDoc !== "function" ||
     typeof rOf !== "function" ||
+    typeof nType !== "function" ||
     typeof gAttr !== "function" ||
     typeof tOf !== "function" ||
     typeof mat !== "function" ||
@@ -270,79 +272,24 @@ export function readAncestorLabelledBy(node: unknown): readonly string[] | null 
     );
   };
   const sel =
-    'form, dialog, section, nav, aside, main, article, fieldset, table, [role~="listbox" i], [role~="group" i], [role~="dialog" i], [role~="region" i], [role~="form" i]';
-  for (
-    let at: unknown = stepUp(node), steps = 0;
-    at !== null && at !== undefined;
-    steps += 1, at = stepUp(at)
-  ) {
+    'form, dialog, section, nav, aside, main, article, fieldset, table, figure, details, [role~="listbox" i], [role~="group" i], [role~="dialog" i], [role~="alertdialog" i], [role~="region" i], [role~="form" i], [role~="radiogroup" i], [role~="tabpanel" i], [role~="list" i], [role~="grid" i], [role~="treegrid" i], [role~="search" i], [role~="combobox" i]';
+  let at: unknown = includeSelf ? node : stepUp(node);
+  for (let steps = 0; at; steps += 1, at = stepUp(at)) {
     if (steps > 64) return null;
-    if (Reflect.apply(mat, at, [sel]) !== true) continue;
+    if (!(includeSelf && at === node) && Reflect.apply(mat, at, [sel]) !== true) continue;
     const raw: unknown = Reflect.apply(gAttr, at, ["aria-labelledby"]);
     if (typeof raw !== "string" || raw.trim() === "") continue;
     const doc: unknown = Reflect.apply(oDoc, at, []);
     const root: unknown = Reflect.apply(rOf, at, []) ?? doc;
+    const isFrag = Boolean(root) && Reflect.apply(nType, root, []) === 11;
     for (const id of raw.trim().split(/\s+/)) {
       const hit =
-        (typeof fragId === "function" && root !== doc && root
-          ? Reflect.apply(fragId, root, [id])
-          : null) ?? (typeof dId === "function" && doc ? Reflect.apply(dId, doc, [id]) : null);
-      const text: unknown = hit !== null && hit !== undefined ? Reflect.apply(tOf, hit, []) : "";
-      const trimmed = typeof text === "string" ? text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") : "";
-      if (trimmed !== "") groups.push(trimmed);
+        (typeof fragId === "function" && isFrag ? Reflect.apply(fragId, root, [id]) : null) ??
+        (typeof dId === "function" && doc ? Reflect.apply(dId, doc, [id]) : null);
+      const text: unknown = hit ? Reflect.apply(tOf, hit, []) : "";
+      const kept = typeof text === "string" ? text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") : "";
+      if (kept !== "") groups.push(kept);
     }
   }
   return groups;
-}
-
-/**
- * Inspects elements referenced by `aria-controls`/`aria-owns` (even while hidden) before typing
- * into a combobox, returning raw labels from those targets so sensitive pickers refuse before fill.
- */
-export function readLinkedTargetWords(
-  node: unknown,
-  ids: readonly string[],
-): readonly string[] | null {
-  const specs =
-    "Node.ownerDocument Node.getRootNode Element.getAttribute Node.textContent Document.getElementById DocumentFragment.getElementById";
-  const [oDoc, rOf, gAttr, tOf, dId, fragId] = specs.split(" ").map((spec): unknown => {
-    const [k = "", n = ""] = spec.split(".");
-    const c: unknown = Reflect.get(globalThis, k);
-    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
-    return d?.get ?? d?.value;
-  });
-  if (
-    typeof oDoc !== "function" ||
-    typeof rOf !== "function" ||
-    typeof gAttr !== "function" ||
-    typeof tOf !== "function"
-  )
-    return null;
-  const doc: unknown = Reflect.apply(oDoc, node, []);
-  const root: unknown = Reflect.apply(rOf, node, []) ?? doc;
-  const words: string[] = [];
-  const push = (raw: unknown) => {
-    if (typeof raw !== "string") return;
-    const trimmed = raw.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
-    if (trimmed !== "") words.push(trimmed);
-  };
-  for (const id of ids) {
-    const target =
-      (typeof fragId === "function" && root !== doc && root
-        ? Reflect.apply(fragId, root, [id])
-        : null) ?? (typeof dId === "function" && doc ? Reflect.apply(dId, doc, [id]) : null);
-    if (target === null || target === undefined) continue;
-    push(Reflect.apply(gAttr, target, ["aria-label"]));
-    push(Reflect.apply(gAttr, target, ["title"]));
-    const refs: unknown = Reflect.apply(gAttr, target, ["aria-labelledby"]);
-    for (const refId of typeof refs === "string" ? refs.trim().split(/\s+/).filter(Boolean) : []) {
-      const lbl =
-        (typeof fragId === "function" && root !== doc && root
-          ? Reflect.apply(fragId, root, [refId])
-          : null) ?? (typeof dId === "function" && doc ? Reflect.apply(dId, doc, [refId]) : null);
-      if (lbl !== null && lbl !== undefined) push(Reflect.apply(tOf, lbl, []));
-    }
-  }
-  return words;
 }

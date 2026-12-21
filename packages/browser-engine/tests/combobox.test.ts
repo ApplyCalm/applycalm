@@ -22,8 +22,19 @@ void test("isUnsafeOptionText checks each option source separately, keeps odd ch
   assert.equal(isUnsafeOptionText(["Bank name"], ["Cedar Bank"]), true);
   assert.equal(isUnsafeOptionText(["Extra details", "Bank details"], ["Cedar Bank"]), true);
   assert.equal(isUnsafeOptionText(["Details", "Passport"], ["Select this option", "Number"]), true);
+  assert.equal(isUnsafeOptionText(["Number", "Passport"], ["A12345"]), true);
+  assert.equal(isUnsafeOptionText(["الرقم", "جواز السفر"], ["A12345"]), true);
+  assert.equal(isUnsafeOptionText(["Passport", "Number"], []), true);
   assert.equal(isUnsafeOptionText(["Details"], ["Item", "Passport number"]), true);
   assert.equal(isUnsafeOptionText(["Ba\uFEFFnk name"], ["Cedar"]), true);
   assert.equal(isUnsafeOptionText(["Choose"], ["London\u200b, UK"]), true);
   assert.equal(isUnsafeOptionText(["Choose\u200f"], ["London, UK"]), true);
+});
+
+void test("isUnsafeOptionText inspects writtenOf strings without losing the Bank option exemption", () => {
+  assert.equal(isUnsafeOptionText(["Location"], ["London, UK"], [" London, UK "]), false);
+  assert.equal(isUnsafeOptionText(["Industry"], ["Bank"], [" Bank "]), false);
+  assert.equal(isUnsafeOptionText(["القطاع"], ["بنك"], [" بنك "]), false);
+  assert.equal(isUnsafeOptionText(["Extra"], ["Cedar"], ["Bank details"]), true);
+  assert.equal(isUnsafeOptionText(["Extra"], ["Cedar"], ["Ba\uFEFFnk"]), true);
 });

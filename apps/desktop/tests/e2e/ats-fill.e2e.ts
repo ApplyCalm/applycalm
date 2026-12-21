@@ -38,6 +38,7 @@ const ResultSchema = Schema.Struct({
   shadowLinkedOk: Schema.Unknown,
   readonlyMissing: Schema.Unknown,
   ambiguousPicker: Schema.Unknown,
+  duplicateOption: Schema.Unknown,
   trap: Schema.Unknown,
   disguised: Schema.Unknown,
   disguisedAncestor: Schema.Unknown,
@@ -53,8 +54,14 @@ const ResultSchema = Schema.Struct({
   shadowBankSensitive: Schema.Unknown,
   feffSensitive: Schema.Unknown,
   dialogSensitive: Schema.Unknown,
+  alertDialogSensitive: Schema.Unknown,
+  figureSensitive: Schema.Unknown,
+  cssAfterSensitive: Schema.Unknown,
   childAltSensitive: Schema.Unknown,
   preFillSensitive: Schema.Unknown,
+  pairNumSensitive: Schema.Unknown,
+  preLegendSensitive: Schema.Unknown,
+  preWrapSensitive: Schema.Unknown,
   sensitive: Schema.Unknown,
   stubbedTimeoutRes: Schema.Unknown,
   outerSubmitBtn: Schema.Unknown,
@@ -83,6 +90,11 @@ const ResultSchema = Schema.Struct({
     workMode: Schema.String,
     shadowOkValue: Schema.String,
     preSensInputs: Schema.Number,
+    pairNumInputs: Schema.Number,
+    preLegendInputs: Schema.Number,
+    preWrapInputs: Schema.Number,
+    dupClicks: Schema.Number,
+    ambiguousClosed: Schema.Boolean,
     authExpanded: Schema.NullOr(Schema.String),
     hash: Schema.String,
     trapClicks: Schema.Number,
@@ -91,63 +103,78 @@ const ResultSchema = Schema.Struct({
   }),
 });
 
+function assertAll(items: readonly unknown[], expected: unknown): void {
+  for (const item of items) assert.deepEqual(item, expected);
+}
+
+function assertSensitiveRefusals(outcome: typeof ResultSchema.Type): void {
+  assertAll(
+    [
+      outcome.dynamicSensitive,
+      outcome.legendSensitive,
+      outcome.labelledSensitive,
+      outcome.groupSensitive,
+      outcome.shadowBankSensitive,
+      outcome.feffSensitive,
+      outcome.dialogSensitive,
+      outcome.alertDialogSensitive,
+      outcome.figureSensitive,
+      outcome.cssAfterSensitive,
+      outcome.childAltSensitive,
+      outcome.preFillSensitive,
+      outcome.pairNumSensitive,
+      outcome.preLegendSensitive,
+      outcome.preWrapSensitive,
+      outcome.sensitive,
+    ],
+    { refused: "sensitive_field" },
+  );
+}
+
 function assertRefusals(outcome: typeof ResultSchema.Type): void {
-  for (const refused of [
-    outcome.draftCombo,
-    outcome.ambiguousPicker,
-    outcome.trap,
-    outcome.disguised,
-    outcome.disguisedAncestor,
-    outcome.disguisedLabel,
-    outcome.disguisedUpperRole,
-    outcome.disguisedShadowInner,
-    outcome.disguisedShadowOuter,
-    outcome.disguisedSlottedOpt,
-  ]) {
-    assert.deepEqual(refused, { refused: "drawn_list" });
-  }
-  for (const sensitive of [
-    outcome.dynamicSensitive,
-    outcome.legendSensitive,
-    outcome.labelledSensitive,
-    outcome.groupSensitive,
-    outcome.shadowBankSensitive,
-    outcome.feffSensitive,
-    outcome.dialogSensitive,
-    outcome.childAltSensitive,
-    outcome.preFillSensitive,
-    outcome.sensitive,
-  ]) {
-    assert.deepEqual(sensitive, { refused: "sensitive_field" });
-  }
-  for (const disguisedBtn of [
-    outcome.outerSubmitBtn,
-    outcome.labelBtn,
-    outcome.linkBtn,
-    outcome.innerSubmitBtn,
-    outcome.slotSubmitBtn,
-  ]) {
-    assert.deepEqual(disguisedBtn, { refused: "acts_elsewhere" });
-  }
-  for (const missing of [
-    outcome.missingSearchable,
-    outcome.missingOption,
-    outcome.readonlyMissing,
-    outcome.stubbedTimeoutRes,
-  ]) {
-    assert.deepEqual(missing, { refused: "no_such_option" });
-  }
+  assertAll(
+    [
+      outcome.draftCombo,
+      outcome.ambiguousPicker,
+      outcome.duplicateOption,
+      outcome.trap,
+      outcome.disguised,
+      outcome.disguisedAncestor,
+      outcome.disguisedLabel,
+      outcome.disguisedUpperRole,
+      outcome.disguisedShadowInner,
+      outcome.disguisedShadowOuter,
+      outcome.disguisedSlottedOpt,
+    ],
+    { refused: "drawn_list" },
+  );
+  assertSensitiveRefusals(outcome);
+  assertAll(
+    [
+      outcome.outerSubmitBtn,
+      outcome.labelBtn,
+      outcome.linkBtn,
+      outcome.innerSubmitBtn,
+      outcome.slotSubmitBtn,
+    ],
+    { refused: "acts_elsewhere" },
+  );
+  assertAll(
+    [
+      outcome.missingSearchable,
+      outcome.missingOption,
+      outcome.readonlyMissing,
+      outcome.stubbedTimeoutRes,
+    ],
+    { refused: "no_such_option" },
+  );
   assert.deepEqual(outcome.lineBreakCombo, { refused: "line_break_in_field" });
   assert.deepEqual(outcome.arabicTakenOver, { refused: "persons_tab" });
   assert.equal(outcome.arabicCityAfterTakeover, "");
-  for (const human of [
-    outcome.labelRoleBtn,
-    outcome.shadowedSubmitBtn,
-    outcome.submit,
-    outcome.multiStepSubmit,
-  ]) {
-    assert.deepEqual(human, { handoff: "button_needs_human" });
-  }
+  assertAll(
+    [outcome.labelRoleBtn, outcome.shadowedSubmitBtn, outcome.submit, outcome.multiStepSubmit],
+    { handoff: "button_needs_human" },
+  );
 }
 
 void test(
@@ -195,6 +222,11 @@ void test(
       workMode: "Hybrid",
       shadowOkValue: "Remote",
       preSensInputs: 0,
+      pairNumInputs: 0,
+      preLegendInputs: 0,
+      preWrapInputs: 0,
+      dupClicks: 0,
+      ambiguousClosed: true,
       authExpanded: "false",
       hash: "",
       trapClicks: 0,

@@ -54,17 +54,20 @@ export async function isConnected(element: ElementHandle): Promise<boolean> {
 /** Collects every visible `[role~="listbox" i]` in `node`'s root and document (fails closed). */
 export function collectVisibleListboxes(node: unknown): unknown[] {
   const specs =
-    "Node.ownerDocument Node.getRootNode Element.getClientRects Document.querySelectorAll DocumentFragment.querySelectorAll";
-  const [ownerDoc, rootOf, rectsOf, docQuery, fragQuery] = specs.split(" ").map((spec): unknown => {
-    const [k = "", n = ""] = spec.split(".");
-    const c: unknown = Reflect.get(globalThis, k);
-    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
-    return d?.get ?? d?.value;
-  });
+    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getClientRects Document.querySelectorAll DocumentFragment.querySelectorAll";
+  const [ownerDoc, rootOf, nType, rectsOf, docQuery, fragQuery] = specs
+    .split(" ")
+    .map((spec): unknown => {
+      const [k = "", n = ""] = spec.split(".");
+      const c: unknown = Reflect.get(globalThis, k);
+      const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+      const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+      return d?.get ?? d?.value;
+    });
   if (
     typeof ownerDoc !== "function" ||
     typeof rootOf !== "function" ||
+    typeof nType !== "function" ||
     typeof rectsOf !== "function" ||
     typeof docQuery !== "function"
   )
@@ -86,10 +89,18 @@ export function collectVisibleListboxes(node: unknown): unknown[] {
     );
   };
   const root: unknown = Reflect.apply(rootOf, node, []) ?? doc;
+  const scopes: [unknown, unknown][] = [];
+  if (
+    root !== null &&
+    root !== undefined &&
+    Reflect.apply(nType, root, []) === 11 &&
+    typeof fragQuery === "function"
+  )
+    scopes.push([root, fragQuery]);
+  if (doc !== null && doc !== undefined) scopes.push([doc, docQuery]);
   const seen = new Set<unknown>();
-  for (const scope of doc !== null && doc !== undefined && doc !== root ? [root, doc] : [root]) {
-    const query = scope === doc ? docQuery : fragQuery;
-    if (typeof query !== "function" || scope === null || scope === undefined) continue;
+  for (const [scope, query] of scopes) {
+    if (typeof query !== "function") continue;
     const list: unknown = Reflect.apply(query, scope, ['[role~="listbox" i]']);
     const count = typeof list === "object" && list ? Number(Reflect.get(list, "length") ?? 0) : 0;
     for (let i = 0; i < count; i += 1) {
@@ -116,13 +127,55 @@ export function readLinkedIds(node: unknown): string[] {
 }
 
 /**
- * Returns visible listboxes inside elements referenced by `ids`, using `DocumentFragment.prototype`
- * for shadow-scoped IDs (fails closed without styles).
+ * Resolves elements referenced by `ids` (even while hidden) plus descendant `[role~="listbox" i]`
+ * inside them so sensitive pickers refuse before fill. Returns `"too_many"` on failure or > 16.
+ */
+export function findLinkedTargets(node: unknown, ids: readonly string[]): unknown[] | "too_many" {
+  const specs =
+    "Node.ownerDocument Node.getRootNode Node.nodeType Document.getElementById DocumentFragment.getElementById Element.querySelectorAll";
+  const [oDoc, rOf, nType, dId, fragId, elQuery] = specs.split(" ").map((spec): unknown => {
+    const [k = "", n = ""] = spec.split(".");
+    const c: unknown = Reflect.get(globalThis, k);
+    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+    return d?.get ?? d?.value;
+  });
+  if (
+    typeof oDoc !== "function" ||
+    typeof rOf !== "function" ||
+    typeof nType !== "function" ||
+    typeof elQuery !== "function"
+  )
+    return "too_many";
+  const doc: unknown = Reflect.apply(oDoc, node, []);
+  const root: unknown = Reflect.apply(rOf, node, []) ?? doc;
+  const isFrag = root !== null && root !== undefined && Reflect.apply(nType, root, []) === 11;
+  const targets = new Set<unknown>();
+  for (const id of ids) {
+    const found =
+      (typeof fragId === "function" && isFrag ? Reflect.apply(fragId, root, [id]) : null) ??
+      (typeof dId === "function" && doc ? Reflect.apply(dId, doc, [id]) : null);
+    if (found === null || found === undefined) continue;
+    targets.add(found);
+    const inner: unknown = Reflect.apply(elQuery, found, ['[role~="listbox" i]']);
+    const n = typeof inner === "object" && inner ? Number(Reflect.get(inner, "length") ?? 0) : 0;
+    if (targets.size + n > 16) return "too_many";
+    for (let i = 0; i < n; i += 1) {
+      const el: unknown = typeof inner === "object" && inner ? Reflect.get(inner, i) : null;
+      if (el !== null && el !== undefined) targets.add(el);
+    }
+  }
+  return targets.size > 16 ? "too_many" : [...targets];
+}
+
+/**
+ * Returns visible listboxes inside elements referenced by `ids`, guarding `DocumentFragment`
+ * lookup by `nodeType === 11` so disconnected elements never throw (fails closed without styles).
  */
 export function findLinkedListboxes(node: unknown, ids: readonly string[]): unknown[] {
   const specs =
-    "Node.ownerDocument Node.getRootNode Element.getAttribute Element.getClientRects Document.getElementById DocumentFragment.getElementById Element.querySelectorAll";
-  const [ownerDoc, rootOf, getAttr, rectsOf, docById, fragById, elQuery] = specs
+    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getAttribute Element.getClientRects Document.getElementById DocumentFragment.getElementById Element.querySelectorAll";
+  const [ownerDoc, rootOf, nType, getAttr, rectsOf, docById, fragById, elQuery] = specs
     .split(" ")
     .map((spec): unknown => {
       const [k = "", n = ""] = spec.split(".");
@@ -134,6 +187,7 @@ export function findLinkedListboxes(node: unknown, ids: readonly string[]): unkn
   if (
     typeof ownerDoc !== "function" ||
     typeof rootOf !== "function" ||
+    typeof nType !== "function" ||
     typeof getAttr !== "function" ||
     typeof rectsOf !== "function" ||
     typeof elQuery !== "function"
@@ -156,12 +210,11 @@ export function findLinkedListboxes(node: unknown, ids: readonly string[]): unkn
     );
   };
   const root: unknown = Reflect.apply(rootOf, node, []) ?? doc;
+  const isFrag = root !== null && root !== undefined && Reflect.apply(nType, root, []) === 11;
   const boxes = new Set<unknown>();
   for (const id of ids) {
     const found =
-      (typeof fragById === "function" && root !== doc && root
-        ? Reflect.apply(fragById, root, [id])
-        : null) ??
+      (typeof fragById === "function" && isFrag ? Reflect.apply(fragById, root, [id]) : null) ??
       (typeof docById === "function" && doc ? Reflect.apply(docById, doc, [id]) : null);
     if (!found || !visible(found)) continue;
     const role: unknown = Reflect.apply(getAttr, found, ["role"]);
@@ -180,10 +233,12 @@ export function findLinkedListboxes(node: unknown, ids: readonly string[]): unkn
 }
 
 /**
- * Picks the visible `[role~="option" i]` inside `boxes` matching `option` by value, collapsed text,
- * or `aria-label`. Refuses blank text matches and ambiguous multi-listbox matches.
+ * Picks the single visible `[role~="option" i]` inside `boxes` matching `option` by value,
+ * collapsed text, or `aria-label`. Refuses blank text matches and any ambiguous match.
  */
-export function pickOptionElement(boxes: readonly unknown[], option: string): unknown {
+export function pickOptionElement(boxes: unknown, option: string): unknown {
+  if (boxes === "ambiguous") return "ambiguous";
+  if (!Array.isArray(boxes) || boxes.length === 0) return "no_listbox";
   const specs =
     "Node.ownerDocument Element.querySelectorAll Element.getClientRects Element.getAttribute Node.textContent";
   const [ownerDoc, elQuery, rectsOf, getAttr, textOf] = specs.split(" ").map((spec): unknown => {
@@ -201,9 +256,7 @@ export function pickOptionElement(boxes: readonly unknown[], option: string): un
     typeof textOf !== "function"
   )
     return "unsafe_option";
-  const first = boxes[0];
-  if (first === undefined) return "no_listbox";
-  const doc: unknown = Reflect.apply(ownerDoc, first, []);
+  const doc: unknown = Reflect.apply(ownerDoc, boxes[0], []);
   const view: unknown = typeof doc === "object" && doc ? Reflect.get(doc, "defaultView") : null;
   const getStyle: unknown =
     typeof view === "object" && view ? Reflect.get(view, "getComputedStyle") : null;
@@ -240,6 +293,6 @@ export function pickOptionElement(boxes: readonly unknown[], option: string): un
   const byLabel = options.filter((opt) => textMatch(Reflect.apply(getAttr, opt, ["aria-label"])));
   const hits = byValue.length > 0 ? byValue : byText.length > 0 ? byText : byLabel;
   if (hits.length === 0) return "no_match";
-  if (boxes.length > 1 && hits.length > 1) return "ambiguous";
+  if (hits.length > 1) return "ambiguous";
   return hits[0];
 }

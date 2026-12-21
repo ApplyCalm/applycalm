@@ -31,6 +31,9 @@
       [role="option"] {
         padding: 4px 8px;
       }
+      .css-bank-opt::after {
+        content: " Bank account";
+      }
     </style>
   </head>
   <body>
@@ -238,6 +241,122 @@
             aria-expanded="false"
             aria-controls="dynamic-bank-listbox"
           />
+        </div>
+
+        <!-- Group-to-group pairing: benign "Number" input linked to "Passport" listbox (refuse pre-fill). -->
+        <div class="field">
+          <label for="pair-num-input">Number</label>
+          <input
+            id="pair-num-input"
+            type="text"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="pair-passport-list"
+          />
+          <div id="pair-passport-list" role="listbox" aria-label="Passport" class="hidden">
+            <div role="option">A12345</div>
+          </div>
+        </div>
+
+        <!-- Pre-fill linked target inside fieldset legend and wrapper with inner sensitive listbox. -->
+        <div class="field">
+          <label for="pre-legend-input">Extra legend note</label>
+          <input
+            id="pre-legend-input"
+            type="text"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="legend-listbox"
+          />
+        </div>
+        <div class="field">
+          <label for="pre-wrap-input">Extra wrapped note</label>
+          <input
+            id="pre-wrap-input"
+            type="text"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="wrapped-bank-popup"
+          />
+          <div id="wrapped-bank-popup" class="hidden">
+            <div role="listbox" aria-label="Bank details">
+              <div role="option">Oak</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Expanded container roles (alertdialog, figure/figcaption) and CSS ::after sensitivity. -->
+        <div class="field">
+          <div
+            id="alertdialog-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Alert details"
+            aria-expanded="false"
+            aria-controls="alertdialog-listbox"
+            tabindex="0"
+          >
+            Choose alert
+          </div>
+          <div role="alertdialog" aria-label="Bank details">
+            <div id="alertdialog-listbox" role="listbox" class="hidden">
+              <div role="option">Pine</div>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <div
+            id="figure-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Figure details"
+            aria-expanded="false"
+            aria-controls="figure-listbox"
+            tabindex="0"
+          >
+            Choose figure
+          </div>
+          <figure>
+            <figcaption>Bank</figcaption>
+            <div id="figure-listbox" role="listbox" class="hidden">
+              <div role="option">Cedar</div>
+            </div>
+          </figure>
+        </div>
+        <div class="field">
+          <div
+            id="css-after-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Css details"
+            aria-expanded="false"
+            aria-controls="css-after-listbox"
+            tabindex="0"
+          >
+            Choose css
+          </div>
+          <div id="css-after-listbox" role="listbox" class="hidden">
+            <div role="option" class="css-bank-opt">Item</div>
+          </div>
+        </div>
+
+        <!-- Single listbox with duplicate matching options (must refuse as ambiguous drawn_list). -->
+        <div class="field">
+          <div
+            id="dup-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Duplicate office"
+            aria-expanded="false"
+            aria-controls="dup-listbox"
+            tabindex="0"
+          >
+            Choose duplicate
+          </div>
+          <div id="dup-listbox" role="listbox" class="hidden">
+            <div role="option" data-value="paris-fr">Paris</div>
+            <div role="option" data-value="paris-tx">Paris</div>
+          </div>
         </div>
 
         <!-- Dynamically opened listbox inside a sensitive fieldset legend. -->
@@ -456,6 +575,10 @@
       window.__trapClicks = 0;
       window.__bankOpened = 0;
       window.__preSensInputs = 0;
+      window.__pairNumInputs = 0;
+      window.__preLegendInputs = 0;
+      window.__preWrapInputs = 0;
+      window.__dupClicks = 0;
       window.__shadowOkValue = "";
       window.__arabicDebounceStarted = 0;
       window.__arabicDebounceDone = 0;
@@ -669,9 +792,27 @@
       wireArrowList("native-dialog-combo", "native-dialog-listbox");
       wireArrowList("child-alt-combo", "child-alt-listbox");
       wireArrowList("readonly-combo", "readonly-listbox");
+      wireArrowList("alertdialog-combo", "alertdialog-listbox");
+      wireArrowList("figure-combo", "figure-listbox");
+      wireArrowList("css-after-combo", "css-after-listbox");
+      wireArrowList("dup-combo", "dup-listbox");
+      for (const opt of document.querySelectorAll('#dup-listbox [role="option"]')) {
+        opt.addEventListener("click", () => {
+          window.__dupClicks += 1;
+        });
+      }
 
       document.getElementById("pre-sens-input").addEventListener("input", () => {
         window.__preSensInputs += 1;
+      });
+      document.getElementById("pair-num-input").addEventListener("input", () => {
+        window.__pairNumInputs += 1;
+      });
+      document.getElementById("pre-legend-input").addEventListener("input", () => {
+        window.__preLegendInputs += 1;
+      });
+      document.getElementById("pre-wrap-input").addEventListener("input", () => {
+        window.__preWrapInputs += 1;
       });
 
       class SlotBtn extends HTMLElement {
