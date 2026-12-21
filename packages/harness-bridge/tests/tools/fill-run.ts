@@ -66,9 +66,15 @@ export interface FillRun {
 export async function withRun(name: string, body: (run: FillRun) => Promise<void>) {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, `${name}-`));
-  const other = await store(folder, addApplication(KESTREL));
-  const application = await store(folder, addApplication(KESTREL));
-  const run = await store(folder, startRun(application, "codex"));
+  const [other, application, run] = await store(
+    folder,
+    Effect.gen(function* () {
+      const first = yield* addApplication(KESTREL);
+      const second = yield* addApplication(KESTREL);
+      const started = yield* startRun(second, "codex");
+      return [first, second, started] as const;
+    }),
+  );
   const told = { handedOver: 0, asked: 0 };
   const server = await serveTools(
     fillTools(
@@ -143,12 +149,29 @@ export const Found = Schema.Struct({
   ),
 });
 
+const saveOne = (other: number, question: string, answer: string) =>
+  Effect.gen(function* () {
+    const run = yield* startRun(other, "codex");
+    const number = yield* askQuestion(run, { question });
+    yield* endRun(run, "ended");
+    yield* answerQuestion(other, { number, text: answer, save: true });
+  });
+
 /** Saves `answer` to `question`, as the person does on a card of the first application. */
-export async function saved(folder: string, other: number, question: string, answer: string) {
-  const run = await store(folder, startRun(other, "codex"));
-  const number = await store(folder, askQuestion(run, { question }));
-  await store(folder, endRun(run, "ended"));
-  await store(folder, answerQuestion(other, { number, text: answer, save: true }));
+export function saved(folder: string, other: number, question: string, answer: string) {
+  return store(folder, saveOne(other, question, answer));
+}
+
+/** Saves several answers in one database connection, each as its own ended run. */
+export function saveMany(
+  folder: string,
+  other: number,
+  entries: readonly (readonly [question: string, answer: string])[],
+) {
+  return store(
+    folder,
+    Effect.forEach(entries, ([question, answer]) => saveOne(other, question, answer)),
+  );
 }
 
 /** The questions of the answers ac_qa_lookup finds for `question`, and their answers. */

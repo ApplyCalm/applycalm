@@ -302,11 +302,15 @@ function wholeNames(plain: string): string[] {
   );
 }
 
+const HAS_ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+
 /** `plain` as it is and in its own form, with Arabic's "your" read as "the". */
-const bothForms = (plain: string): string[] => [plain, ownForm(plain)];
+const bothForms = (plain: string): string[] =>
+  HAS_ARABIC.test(plain) ? [plain, ownForm(plain)] : [plain];
 
 /** Whether `plain`, in either form, names the thing in Arabic. */
 const namesIt = (plain: string): boolean =>
+  HAS_ARABIC.test(plain) &&
   bothForms(plain).some(
     (form) =>
       ARABIC.some((phrase) => form.includes(phrase)) ||
@@ -508,8 +512,7 @@ function beforeWarning(text: string): Words | undefined {
 }
 
 /** The names `field` gives itself: its own and its placeholder, a text area's up to its warning. */
-function ownNames(field: FieldWords): Words[] {
-  const name = wordsOf(field.name);
+function ownNames(field: FieldWords, name: Words): Words[] {
   if (field.placeholder === undefined) return [name];
   const kept =
     field.tag?.toLowerCase() === "textarea"
@@ -590,7 +593,7 @@ export function isSensitive(field: FieldWords): boolean {
 function asksByWords(field: FieldWords): boolean {
   const choice = choosesOnly(field);
   const name = wordsOf(field.name);
-  const own = ownNames(field);
+  const own = ownNames(field, name);
   const groups = (field.groups ?? []).map(wordsOf);
   // A choice named by the question answers it, and so does a "Yes" or a "No" in a group the
   // question names, which then names it nothing else.
@@ -600,6 +603,8 @@ function asksByWords(field: FieldWords): boolean {
   return (
     own.some((words) => !(choice && asksIfHeld(words)) && asksForIt(words, !option)) ||
     asking.some((words) => asksForIt(words)) ||
-    shortNameAsks(own, asking)
+    ((asking.length > 0 ||
+      own.some((words) => namesDocument(words) || words.written.includes("("))) &&
+      shortNameAsks(own, asking))
   );
 }

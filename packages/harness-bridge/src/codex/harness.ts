@@ -1,17 +1,17 @@
-// Codex as the harness of one turn: the probe, then a locked thread on the model the probe found,
-// then the turn. The probe's Codex stops before the locked one starts (ARCHITECTURE §3.4). A
-// search turn runs the same way on a thread that only searches the web (§3.3).
+// Codex as the harness of one turn: when a model is already chosen or ownSetup is enabled, one
+// app-server checks sign-in and runs the turn; otherwise a probe finds the model first and stops
+// before the locked server starts (ARCHITECTURE §3.4). Search turns always run locked (§3.3).
 import { Effect } from "effect";
 import type { Harness, HarnessTurn, SearchTurn } from "../harness.ts";
-import { lockedAnswer, probeLaunchArguments } from "./lockdown.ts";
-import { makeCodexClient } from "./client.ts";
+import { lockedAnswer, ownSetupLaunchArguments, probeLaunchArguments } from "./lockdown.ts";
+import { CLIENT_INFO, initialize, makeCodexClient } from "./client.ts";
 import { startCodex } from "./process.ts";
-import { codexInstalled, probeCodex } from "./probe.ts";
+import { checkAccount, codexInstalled, probeCodex, resolveModel } from "./probe.ts";
 import {
   type LockedCodex,
+  openOwnSetupThread,
   runTurn,
   startLockedCodex,
-  startOwnSetupCodex,
   startSearchCodex,
   turnParamsFor,
   turnStartParams,
@@ -26,14 +26,13 @@ export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvide
   ChosenTraits & { readonly model?: string | undefined };
 
 /** The model the person's Codex runs, from a probe that starts no thread. */
-const modelFor = (codex: CodexSetup, cwd: string, withPictures = false) =>
+const modelFor = (codex: CodexSetup, cwd: string) =>
   Effect.scoped(
     Effect.gen(function* () {
-      yield* codexInstalled(codex.program, codex.env);
       const args = probeLaunchArguments();
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
       const client = yield* makeCodexClient(transport, lockedAnswer);
-      return yield* probeCodex(client, cwd, codex.model, withPictures && codex.ownSetup === true);
+      return yield* probeCodex(client, cwd, codex.model, false);
     }),
   );
 
@@ -43,20 +42,54 @@ const asChosen = ({ effort, serviceTier }: ChosenTraits): TurnChoice => ({
   ...(serviceTier === undefined ? {} : { serviceTier }),
 });
 
-const startFor = (run: LockedCodex, chosen: ChosenTraits) =>
-  run.ownSetup === true
-    ? Effect.map(startOwnSetupCodex(run), (started) => ({ ...started, choice: asChosen(chosen) }))
-    : Effect.map(startLockedCodex(run), ({ traits, ...started }) => ({
-        ...started,
-        choice: offeredChoice(traits, chosen),
-      }));
+/** Runs an own-setup turn on a single Codex app-server (check sign-in, model, provider, thread). */
+const startOwnSetupSingle = (codex: CodexSetup, turn: HarnessTurn) =>
+  Effect.gen(function* () {
+    const transport = yield* startCodex({
+      program: codex.program,
+      args: ownSetupLaunchArguments(),
+      cwd: turn.cwd,
+      env: codex.env,
+    });
+    const client = yield* makeCodexClient(transport, lockedAnswer);
+    yield* initialize(client, CLIENT_INFO);
+    yield* checkAccount(client, turn.cwd);
+    const model = yield* resolveModel(
+      client,
+      turn.cwd,
+      codex.model,
+      (turn.pictures?.length ?? 0) > 0,
+    );
+    const threadId = yield* openOwnSetupThread(client, {
+      ...turn,
+      model,
+      ...(codex.confirmedProvider === undefined
+        ? {}
+        : { confirmedProvider: codex.confirmedProvider }),
+    });
+    return { client, threadId, choice: asChosen(codex) };
+  });
+
+const startLockedFor = (codex: CodexSetup, turn: HarnessTurn) =>
+  Effect.gen(function* () {
+    const chosen = codex.model?.trim() ?? "";
+    const model = chosen !== "" ? chosen : yield* modelFor(codex, turn.cwd);
+    const { effort, serviceTier, ...setup } = codex;
+    const { traits, ...started } = yield* startLockedCodex(
+      { ...setup, ...turn, model },
+      chosen !== "",
+    );
+    return { ...started, choice: offeredChoice(traits, { effort, serviceTier }) };
+  });
 
 const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const model = yield* modelFor(codex, turn.cwd, (turn.pictures?.length ?? 0) > 0);
-      const { effort, serviceTier, ...setup } = codex;
-      const started = yield* startFor({ ...setup, ...turn, model }, { effort, serviceTier });
+      yield* codexInstalled(codex.program, codex.env);
+      const started =
+        codex.ownSetup === true
+          ? yield* startOwnSetupSingle(codex, turn)
+          : yield* startLockedFor(codex, turn);
       return yield* runTurn(started.client, turnParamsFor(started, turn), turn);
     }),
   );
@@ -66,9 +99,11 @@ const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
 const runCodexSearch = (codex: CodexSetup, turn: SearchTurn) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const model = yield* modelFor(codex, turn.cwd);
+      yield* codexInstalled(codex.program, codex.env);
+      const chosen = codex.model?.trim() ?? "";
+      const model = chosen !== "" ? chosen : yield* modelFor(codex, turn.cwd);
       const { effort, serviceTier, ...setup } = codex;
-      const started = yield* startSearchCodex({ ...setup, ...turn, model });
+      const started = yield* startSearchCodex({ ...setup, ...turn, model }, chosen !== "");
       const choice = offeredChoice(started.traits, { effort, serviceTier });
       const params = turnStartParams(started.threadId, turn.task, choice);
       return yield* runTurn(started.client, params, turn);
@@ -78,7 +113,7 @@ const runCodexSearch = (codex: CodexSetup, turn: SearchTurn) =>
 // A search fails in the ways a turn does.
 type CodexFailure = Effect.Error<ReturnType<typeof runCodexTurn>>;
 
-/** Codex as a harness: each turn probes the person's Codex, then runs locked down by default. */
+/** Codex as a harness: runs locked down by default, reusing binary metadata and one server when possible. */
 export const codexHarness = (codex: CodexSetup) => {
   const harness: Harness<CodexFailure> = {
     runTurn: (turn) => runCodexTurn(codex, turn),

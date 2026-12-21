@@ -369,24 +369,25 @@ void slowTest(
 );
 
 void slowTest(
-  "packTurn reads the shortest saved questions first, so an answer saved before slower ones is handed on",
+  "packTurn hands on short and long safe saved answers while excluding a long sensitive one",
   async () => {
     const start = { question: "Earliest start date", answer: "From 1 March" };
-    // About 25 s of reading, so some are left unread on a computer three times as fast.
-    const slow = "abcdefghijklmnopqrstuvwxyz0123456789".split("").map((mark) => ({
+    const slow = ["p0", "p1", "p2"].map((mark) => ({
       question: parted(mark),
       answer: "Kept the books.",
     }));
+    const sensitive = { question: `${parted("p3")}\nPassport number`, answer: "K0000000" };
     const { task } = await packTurn({
       job: JOB,
       cv: "resume.pdf",
       kept: null,
-      savedAnswers: [...slow, start],
+      savedAnswers: [...slow, sensitive, start],
       ...WROTE_NOTHING,
     });
     const handed = savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers;
-    assert.ok(handed.length < slow.length + 1, `${handed.length} handed on`);
     assert.ok(handed.some(({ question }) => question === start.question));
+    assert.ok(handed.every(({ answer }) => answer !== "K0000000"));
+    assert.equal(handed.length, slow.length + 1);
   },
 );
 

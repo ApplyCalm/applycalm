@@ -1,16 +1,37 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 import { CodexGone } from "../../src/codex/client.ts";
 import { codexHarness } from "../../src/codex/harness.ts";
-import { probeLaunchArguments } from "../../src/codex/lockdown.ts";
+import {
+  ownSetupLaunchArguments,
+  probeLaunchArguments,
+  ProviderNotConfirmed,
+  ServerNameTaken,
+} from "../../src/codex/lockdown.ts";
+import { CodexSignedOut } from "../../src/codex/probe.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const runs = join(here, "..", "runs");
 const stub = join(here, "..", "fixtures", "codex", "record-args.ts");
+const mockServer = join(here, "..", "fixtures", "codex", "mock-server.ts");
+
+function readLines(file: string): string[][] {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, "utf8")
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const parsed: unknown = JSON.parse(line);
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is string => typeof item === "string")
+        : [];
+    });
+}
 
 void test("codexHarness launches the probe with plugins, analytics and telemetry off, and a turn whose Codex goes never starts", async () => {
   mkdirSync(runs, { recursive: true });
@@ -48,6 +69,164 @@ void test("codexHarness launches the probe with plugins, analytics and telemetry
     const seen: unknown = JSON.parse(readFileSync(capture, "utf8"));
     assert.deepEqual(seen, probeLaunchArguments());
     assert.equal(starts, 0);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+const SERVER = {
+  url: "http://127.0.0.1:1/mcp",
+  authorization: "Bearer test",
+  toolTimeoutSec: 5,
+};
+
+void test("codexHarness with an explicit locked model spawns one app-server per turn and caches version and catalog", async () => {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "harness-fast-"));
+  const spawnLog = join(folder, "spawns.jsonl");
+  const said: string[] = [];
+  try {
+    const harness = codexHarness({
+      program: mockServer,
+      model: "gpt-6.2-sol",
+      env: {
+        PATH: process.env["PATH"] ?? "",
+        APPLYCALM_SPAWN_LOG: spawnLog,
+      },
+    });
+    const turn = {
+      cwd: folder,
+      prompt: "test",
+      compactPrompt: "test",
+      task: "say hi",
+      server: SERVER,
+      said: async (words: string) => {
+        said.push(words);
+      },
+    };
+    assert.equal(await Effect.runPromise(harness.runTurn(turn)), "completed");
+    assert.deepEqual(said, ["Hi there."]);
+
+    const afterFirst = readLines(spawnLog);
+    const appServers1 = afterFirst.filter((argv) => argv[0] === "app-server");
+    assert.equal(appServers1.length, 1);
+    assert.ok(appServers1[0]?.some((arg) => arg.includes("model_catalog_json")));
+
+    // Second turn reuses cached version and bundled catalog, spawning only the single app-server.
+    assert.equal(await Effect.runPromise(harness.runTurn(turn)), "completed");
+    const added = readLines(spawnLog).slice(afterFirst.length);
+    assert.equal(added.length, 1);
+    assert.equal(added[0]?.[0], "app-server");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("codexHarness with an explicit locked model still refuses signed-out accounts before thread/start", async () => {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "harness-signed-out-"));
+  const methodLog = join(folder, "methods.log");
+  try {
+    const harness = codexHarness({
+      program: mockServer,
+      model: "gpt-6.2-sol",
+      env: {
+        PATH: process.env["PATH"] ?? "",
+        APPLYCALM_SIGNED_OUT: "1",
+        APPLYCALM_METHOD_LOG: methodLog,
+      },
+    });
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        harness.runTurn({
+          cwd: folder,
+          prompt: "test",
+          compactPrompt: "test",
+          task: "say hi",
+          server: SERVER,
+        }),
+      ),
+    );
+    assert.ok(failure instanceof CodexSignedOut, String(failure));
+    assert.equal(existsSync(methodLog), false);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("codexHarness in ownSetup mode spawns a single app-server with ownSetupLaunchArguments", async () => {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "harness-own-"));
+  const spawnLog = join(folder, "spawns.jsonl");
+  try {
+    const harness = codexHarness({
+      program: mockServer,
+      ownSetup: true,
+      env: {
+        PATH: process.env["PATH"] ?? "",
+        APPLYCALM_SPAWN_LOG: spawnLog,
+      },
+    });
+    const status = await Effect.runPromise(
+      harness.runTurn({
+        cwd: folder,
+        prompt: "test",
+        compactPrompt: "test",
+        task: "say hi",
+        server: SERVER,
+      }),
+    );
+    assert.equal(status, "completed");
+    const appServers = readLines(spawnLog).filter((argv) => argv[0] === "app-server");
+    assert.equal(appServers.length, 1);
+    assert.deepEqual(appServers[0], ownSetupLaunchArguments());
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("codexHarness in ownSetup mode refuses unconfirmed providers and taken applycalm server names before thread/start", async () => {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "harness-own-refuse-"));
+  const methodLog = join(folder, "methods.log");
+  try {
+    const baseTurn = {
+      cwd: folder,
+      prompt: "test",
+      compactPrompt: "test",
+      task: "say hi",
+      server: SERVER,
+    };
+    const providerHarness = codexHarness({
+      program: mockServer,
+      ownSetup: true,
+      env: {
+        PATH: process.env["PATH"] ?? "",
+        APPLYCALM_METHOD_LOG: methodLog,
+        APPLYCALM_CONFIG_JSON: JSON.stringify({
+          model: "gpt-6.2-sol",
+          openai_base_url: "https://proxy.example/v1",
+        }),
+      },
+    });
+    const providerErr = await Effect.runPromise(Effect.flip(providerHarness.runTurn(baseTurn)));
+    assert.ok(providerErr instanceof ProviderNotConfirmed, String(providerErr));
+
+    const serverHarness = codexHarness({
+      program: mockServer,
+      ownSetup: true,
+      env: {
+        PATH: process.env["PATH"] ?? "",
+        APPLYCALM_METHOD_LOG: methodLog,
+        APPLYCALM_CONFIG_JSON: JSON.stringify({
+          model: "gpt-6.2-sol",
+          mcp_servers: { applycalm: {} },
+        }),
+      },
+    });
+    const serverErr = await Effect.runPromise(Effect.flip(serverHarness.runTurn(baseTurn)));
+    assert.ok(serverErr instanceof ServerNameTaken, String(serverErr));
+    assert.equal(existsSync(methodLog), false);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
