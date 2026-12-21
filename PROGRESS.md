@@ -348,7 +348,7 @@ The stack holds 235 to 246.
 347. Done.
 348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has (council on PR 370).
 349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
-350. Take back a let-go note whose form does not go, so no restart says no answer, and keep a late held note's time (council on PR 372).
+350. Take back a let-go note whose form does not go, so no restart says no answer, and keep a late note's time (council on PR 372).
 
 ## Questions
 
