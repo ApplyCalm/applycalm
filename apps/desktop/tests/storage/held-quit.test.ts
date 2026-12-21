@@ -1,25 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { atWork, form, heldNote, lines, readOf } from "./held-setup.ts";
-
-async function interruptedPress(timer: "scheduled" | "none") {
-  const setup = await lines((id) => id, timer);
-  const { application, workspace, held, untilTold, using, during, refusing } = setup;
-  const other = await atWork(workspace, "Orchard Lane");
-  const first = form("4f0c");
-  held.watch.held(first, undefined);
-  await untilTold(1);
-  during.write = () => {
-    using.by = other;
-    queueMicrotask(() => {
-      refusing.writes = Infinity;
-    });
-  };
-  await assert.rejects(held.send(application, first.id), /The disk is full/);
-  await untilTold(2);
-  return { ...setup, first };
-}
+import { atWork, form, heldNote, interruptedPress, lines, readOf } from "./held-setup.ts";
 
 async function cancelledForm(timer: "scheduled" | "none") {
   const setup = await interruptedPress(timer);
