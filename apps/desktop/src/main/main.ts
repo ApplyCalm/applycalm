@@ -107,6 +107,8 @@ if (devPage !== undefined) {
 // An error nothing catches goes to a log file in the app's data folder (ARCHITECTURE §9).
 const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
 const caught = catchUncaught(errors);
+// How long a held form's note not kept waits before it is tried again, as a full disk may clear.
+const HELD_NOTE_RETRY_MS = 10_000;
 // The one Codex sign-in at a time, and what a quit waits for: it, the CV import and the runs.
 const signIns = codexSignIns();
 // A quit also ends a stop the fake harness holds in a test, which the runs' quit waits for.
@@ -390,6 +392,7 @@ async function start(): Promise<void> {
     sends: (application: number) => runs?.sentByPerson(application),
     changed: changedIn(window),
     failed: caught.actionFailed,
+    later: (retry) => setTimeout(retry, HELD_NOTE_RETRY_MS),
   });
   const browser = serveBrowser(window, workspace, {
     downloads,

@@ -3,9 +3,10 @@ import { test } from "node:test";
 import { Effect, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { addApplication, type NewApplication } from "../src/applications.ts";
+import { addApplication, type NewApplication, statusOf } from "../src/applications.ts";
 import { noteHeld, noteHeldEnded, noteLetGo, takeBackLetGo } from "../src/held-forms.ts";
-import { endRun, runsOf, startRun } from "../src/runs.ts";
+import { askQuestion } from "../src/questions.ts";
+import { changeStatus, endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
 
@@ -56,6 +57,24 @@ void test("a held form and how it ended are noted on the application's last run,
       { kind: "heldEnded", form: "4f0c", sent: true, at: iso(NOW + 3 * MINUTE) },
       { kind: "heldEnded", form: "9a1b", sent: false, at: iso(NOW + 4 * MINUTE) },
     ]);
+  }));
+
+void test("a form held after the last answer waits on the person, and one noted after it went does not", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    const id = await atTime(folder, NOW, startRun(application, "codex"));
+    const asked = { question: "Do you need a visa to work in Lisbon?" };
+    await atTime(folder, NOW, askQuestion(id, asked));
+    await atTime(folder, NOW + MINUTE, changeStatus(application, "in_progress"));
+    const status = () => run(storageLayer(folder), statusOf(application));
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      noteHeld(application, { form: "4f0c", site: SITE }, undefined, false),
+    );
+    assert.equal(await status(), "in_progress");
+    await atTime(folder, NOW + 3 * MINUTE, noteHeld(application, { form: "9a1b", site: SITE }));
+    assert.equal(await status(), "needs_you");
   }));
 
 void test("a form Send it let go whose site gave no answer is noted so, and read back so", () =>
