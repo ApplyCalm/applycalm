@@ -29,7 +29,7 @@ export function isSafeOptionAncestors(node: unknown): boolean {
   const disabled: unknown = Reflect.apply(getAttr, node, ["aria-disabled"]);
   if (typeof disabled === "string" && disabled.trim().toLowerCase() === "true") return false;
   const dangerous =
-    'button, a, area, label, [role~="button" i], [role~="link" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i]';
+    'button, a, area, label, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
   let at: unknown = node;
   for (let steps = 0; at !== null && at !== undefined; steps += 1) {
     if (steps > 1000) return false;
@@ -67,7 +67,7 @@ export function isSafeOptionDescendants(node: unknown): boolean {
   )
     return false;
   const dangerous =
-    'button, a, area, label, [role~="button" i], [role~="link" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i]';
+    'button, a, area, label, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
   const stack: unknown[] = [];
   const enqueue = (el: unknown) => {
     const shadow: unknown = Reflect.apply(shadowOf, el, []);

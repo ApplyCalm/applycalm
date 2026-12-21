@@ -57,12 +57,30 @@ function globMatches(pattern: string, text: string): boolean {
   return true;
 }
 
+/**
+ * Matches a playbook URL pattern against a parsed HTTP(S) URL. When the pattern has a `/` before
+ * any `?`, its host glob is matched strictly against `url.host` so `*` never crosses host/path/query
+ * boundaries (e.g. `*.stepwise.example/apply/*` cannot match `?ref=.stepwise.example/apply/1`).
+ */
+function patternMatches(pattern: string, url: URL): boolean {
+  const slash = pattern.indexOf("/");
+  const query = pattern.indexOf("?");
+  if (slash !== -1 && (query === -1 || slash < query)) {
+    return (
+      globMatches(pattern.slice(0, slash), url.host) &&
+      globMatches(pattern.slice(slash), `${url.pathname}${url.search}`)
+    );
+  }
+  return globMatches(pattern, `${url.host}${url.pathname}${url.search}`);
+}
+
 /** The first of `playbooks` whose patterns match `address`, a web page's, if any. */
 export function playbookFor(playbooks: readonly Playbook[], address: string): Playbook | undefined {
-  const part = matchedPart(address);
-  if (part === undefined) return undefined;
+  if (!URL.canParse(address)) return undefined;
+  const url = new URL(address);
+  if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
   return playbooks.find((playbook) =>
-    playbook.url_patterns.some((pattern) => globMatches(pattern, part)),
+    playbook.url_patterns.some((pattern) => patternMatches(pattern, url)),
   );
 }
 

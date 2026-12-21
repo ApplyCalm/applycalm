@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 2 (`guard/ats-combobox-and-playbook-clicks`): next open PR.
+Guard PR (`guard/ats-combobox-and-playbook-clicks`): open PR.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 

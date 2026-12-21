@@ -102,6 +102,50 @@ void test("an allowed button click is refused off a confirmed site or when it ac
   }
 });
 
+void test("file inputs, reset controls, and multi-step buttons without request holds hand over", () => {
+  const click = { kind: "click", ref: "e5" } as const;
+  const tested: GuardPlaybook = {
+    status: "tested",
+    allowedButtons: ["Apply for this job"],
+    submitRequests: [],
+    multiStep: false,
+  };
+  const onSite = { ...CONTEXT, playbook: tested };
+  for (const el of [
+    { role: "button", name: "Apply for this job", tag: "input", type: "file", inForm: true },
+    { role: "button", name: "Apply for this job", tag: "input", type: "reset", inForm: true },
+    { role: "button", name: "Apply for this job", tag: "button", type: "reset", inForm: true },
+  ]) {
+    assert.deepEqual(decideAct(click, el, onSite), {
+      verdict: "handoff",
+      reason: "button_needs_human",
+    });
+  }
+  assert.deepEqual(
+    decideAct(
+      click,
+      { role: "button", name: "Apply for this job", tag: "input", type: "button", inForm: true },
+      onSite,
+    ),
+    { verdict: "allow" },
+  );
+  const multiNoHold: GuardPlaybook = {
+    status: "tested",
+    allowedButtons: ["Next"],
+    submitRequests: [],
+    multiStep: true,
+  };
+  for (const el of [
+    { role: "button", name: "Next", tag: "button", type: "button", inForm: true },
+    { role: "button", name: "Next", tag: "div", inForm: true },
+  ]) {
+    assert.deepEqual(decideAct(click, el, { ...CONTEXT, playbook: multiNoHold }), {
+      verdict: "handoff",
+      reason: "button_needs_human",
+    });
+  }
+});
+
 void test("selecting an option with a line break is refused on non-select comboboxes and allowed on native select", () => {
   assert.deepEqual(
     decideAct(

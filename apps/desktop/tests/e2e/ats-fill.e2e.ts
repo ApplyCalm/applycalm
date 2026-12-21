@@ -18,6 +18,7 @@ const ResultSchema = Schema.Struct({
   draftReveal: Schema.Unknown,
   unconfirmedReveal: Schema.Unknown,
   testedReveal: Schema.Unknown,
+  mutatedReveal: Schema.Unknown,
   first: Schema.Unknown,
   last: Schema.Unknown,
   email: Schema.Unknown,
@@ -36,6 +37,7 @@ const ResultSchema = Schema.Struct({
   multiNodeMode: Schema.Unknown,
   ariaLabelMode: Schema.Unknown,
   shadowLinkedOk: Schema.Unknown,
+  portalOffice: Schema.Unknown,
   readonlyMissing: Schema.Unknown,
   ambiguousPicker: Schema.Unknown,
   duplicateOption: Schema.Unknown,
@@ -62,6 +64,9 @@ const ResultSchema = Schema.Struct({
   pairNumSensitive: Schema.Unknown,
   preLegendSensitive: Schema.Unknown,
   preWrapSensitive: Schema.Unknown,
+  arBankSensitive: Schema.Unknown,
+  enPassSensitive: Schema.Unknown,
+  plainBankSensitive: Schema.Unknown,
   sensitive: Schema.Unknown,
   stubbedTimeoutRes: Schema.Unknown,
   outerSubmitBtn: Schema.Unknown,
@@ -69,6 +74,8 @@ const ResultSchema = Schema.Struct({
   labelRoleBtn: Schema.Unknown,
   linkBtn: Schema.Unknown,
   innerSubmitBtn: Schema.Unknown,
+  iframeBtn: Schema.Unknown,
+  checkboxBtn: Schema.Unknown,
   slotSubmitBtn: Schema.Unknown,
   shadowedSubmitBtn: Schema.Unknown,
   svgBtn: Schema.Unknown,
@@ -89,10 +96,14 @@ const ResultSchema = Schema.Struct({
     arabicIndustry: Schema.String,
     workMode: Schema.String,
     shadowOkValue: Schema.String,
+    portalValue: Schema.String,
     preSensInputs: Schema.Number,
     pairNumInputs: Schema.Number,
     preLegendInputs: Schema.Number,
     preWrapInputs: Schema.Number,
+    arBankInputs: Schema.Number,
+    enPassInputs: Schema.Number,
+    mutatedClicks: Schema.Number,
     dupClicks: Schema.Number,
     ambiguousClosed: Schema.Boolean,
     authExpanded: Schema.NullOr(Schema.String),
@@ -125,6 +136,9 @@ function assertSensitiveRefusals(outcome: typeof ResultSchema.Type): void {
       outcome.pairNumSensitive,
       outcome.preLegendSensitive,
       outcome.preWrapSensitive,
+      outcome.arBankSensitive,
+      outcome.enPassSensitive,
+      outcome.plainBankSensitive,
       outcome.sensitive,
     ],
     { refused: "sensitive_field" },
@@ -155,6 +169,8 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
       outcome.labelBtn,
       outcome.linkBtn,
       outcome.innerSubmitBtn,
+      outcome.iframeBtn,
+      outcome.checkboxBtn,
       outcome.slotSubmitBtn,
     ],
     { refused: "acts_elsewhere" },
@@ -168,6 +184,7 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
     ],
     { refused: "no_such_option" },
   );
+  assert.deepEqual(outcome.mutatedReveal, { refused: "unknown_element" });
   assert.deepEqual(outcome.lineBreakCombo, { refused: "line_break_in_field" });
   assert.deepEqual(outcome.arabicTakenOver, { refused: "persons_tab" });
   assert.equal(outcome.arabicCityAfterTakeover, "");
@@ -176,6 +193,37 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
     { handoff: "button_needs_human" },
   );
 }
+
+const EXPECTED_VALUES = {
+  first: "Rana",
+  last: "Haddad",
+  email: "rana.haddad@example.com",
+  location: "London, UK",
+  locationInput: "London, UK",
+  locationExpanded: "false",
+  workAuth: "yes",
+  noticeWindow: "30d",
+  arabicCity: "الرياض، السعودية",
+  industry: "Bank",
+  arabicIndustry: "بنك",
+  workMode: "Hybrid",
+  shadowOkValue: "Remote",
+  portalValue: "Amman",
+  preSensInputs: 0,
+  pairNumInputs: 0,
+  preLegendInputs: 0,
+  preWrapInputs: 0,
+  arBankInputs: 0,
+  enPassInputs: 0,
+  mutatedClicks: 0,
+  dupClicks: 0,
+  ambiguousClosed: true,
+  authExpanded: "false",
+  hash: "",
+  trapClicks: 0,
+  bankOpened: 0,
+  resume: "cv.pdf",
+};
 
 void test(
   "agent reveals a tested-playbook ATS form, fills searchable, ARIA, and shadow comboboxes, refuses traps and sensitive lists, and never submits",
@@ -188,51 +236,28 @@ void test(
     assert.deepEqual(outcome.unconfirmedReveal, { handoff: "site_not_confirmed" });
     assert.deepEqual(outcome.testedReveal, { acted: true });
 
-    for (const step of [
-      outcome.first,
-      outcome.last,
-      outcome.email,
-      outcome.location,
-      outcome.workAuth,
-      outcome.focusOpened,
-      outcome.arabicDebounced,
-      outcome.industryBank,
-      outcome.arabicIndustryBank,
-      outcome.multiNodeMode,
-      outcome.ariaLabelMode,
-      outcome.shadowLinkedOk,
-      outcome.svgBtn,
-      outcome.uploaded,
-    ]) {
-      assert.deepEqual(step, { acted: true });
-    }
+    assertAll(
+      [
+        outcome.first,
+        outcome.last,
+        outcome.email,
+        outcome.location,
+        outcome.workAuth,
+        outcome.focusOpened,
+        outcome.arabicDebounced,
+        outcome.industryBank,
+        outcome.arabicIndustryBank,
+        outcome.multiNodeMode,
+        outcome.ariaLabelMode,
+        outcome.shadowLinkedOk,
+        outcome.portalOffice,
+        outcome.svgBtn,
+        outcome.uploaded,
+      ],
+      { acted: true },
+    );
     assertRefusals(outcome);
-    assert.deepEqual(outcome.values, {
-      first: "Rana",
-      last: "Haddad",
-      email: "rana.haddad@example.com",
-      location: "London, UK",
-      locationInput: "London, UK",
-      locationExpanded: "false",
-      workAuth: "yes",
-      noticeWindow: "30d",
-      arabicCity: "الرياض، السعودية",
-      industry: "Bank",
-      arabicIndustry: "بنك",
-      workMode: "Hybrid",
-      shadowOkValue: "Remote",
-      preSensInputs: 0,
-      pairNumInputs: 0,
-      preLegendInputs: 0,
-      preWrapInputs: 0,
-      dupClicks: 0,
-      ambiguousClosed: true,
-      authExpanded: "false",
-      hash: "",
-      trapClicks: 0,
-      bankOpened: 0,
-      resume: "cv.pdf",
-    });
+    assert.deepEqual(outcome.values, EXPECTED_VALUES);
     assert.deepEqual(
       forms.requests.filter((request) => request.submit),
       [],

@@ -51,11 +51,37 @@ export async function isConnected(element: ElementHandle): Promise<boolean> {
   });
 }
 
+/** Returns the immediate composed parent element of `node` across slots and open shadow roots. */
+export function parentOfOption(node: unknown): unknown {
+  const specs = "Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host";
+  const [slot, parent, rootOf, host] = specs.split(" ").map((spec): unknown => {
+    const [k = "", n = ""] = spec.split(".");
+    const c: unknown = Reflect.get(globalThis, k);
+    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+    return d?.get ?? d?.value;
+  });
+  if (
+    typeof slot !== "function" ||
+    typeof parent !== "function" ||
+    typeof rootOf !== "function" ||
+    typeof host !== "function"
+  )
+    return null;
+  const root: unknown = Reflect.apply(rootOf, node, []);
+  const whole: unknown = Reflect.apply(rootOf, node, [{ composed: true }]);
+  return (
+    Reflect.apply(slot, node, []) ??
+    Reflect.apply(parent, node, []) ??
+    (root === whole ? null : Reflect.apply(host, root, []))
+  );
+}
+
 /** Collects every visible `[role~="listbox" i]` in `node`'s root and document (fails closed). */
 export function collectVisibleListboxes(node: unknown): unknown[] {
   const specs =
-    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getClientRects Document.querySelectorAll DocumentFragment.querySelectorAll";
-  const [ownerDoc, rootOf, nType, rectsOf, docQuery, fragQuery] = specs
+    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getBoundingClientRect Document.querySelectorAll DocumentFragment.querySelectorAll";
+  const [ownerDoc, rootOf, nType, rectOf, docQuery, fragQuery] = specs
     .split(" ")
     .map((spec): unknown => {
       const [k = "", n = ""] = spec.split(".");
@@ -68,7 +94,7 @@ export function collectVisibleListboxes(node: unknown): unknown[] {
     typeof ownerDoc !== "function" ||
     typeof rootOf !== "function" ||
     typeof nType !== "function" ||
-    typeof rectsOf !== "function" ||
+    typeof rectOf !== "function" ||
     typeof docQuery !== "function"
   )
     return [];
@@ -77,27 +103,19 @@ export function collectVisibleListboxes(node: unknown): unknown[] {
   const getStyle: unknown =
     typeof view === "object" && view ? Reflect.get(view, "getComputedStyle") : null;
   const visible = (el: unknown): boolean => {
-    const rects: unknown = Reflect.apply(rectsOf, el, []);
-    if (typeof rects !== "object" || !rects || Reflect.get(rects, "length") === 0) return false;
-    if (typeof getStyle !== "function") return false;
-    const s: unknown = Reflect.apply(getStyle, view, [el]);
-    return (
-      typeof s === "object" &&
-      s !== null &&
-      Reflect.get(s, "display") !== "none" &&
-      Reflect.get(s, "visibility") !== "hidden"
+    const s: unknown = typeof getStyle === "function" ? Reflect.apply(getStyle, view, [el]) : null;
+    if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
+    if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
+    const r: unknown = Reflect.apply(rectOf, el, []);
+    return Boolean(
+      r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
     );
   };
   const root: unknown = Reflect.apply(rootOf, node, []) ?? doc;
   const scopes: [unknown, unknown][] = [];
-  if (
-    root !== null &&
-    root !== undefined &&
-    Reflect.apply(nType, root, []) === 11 &&
-    typeof fragQuery === "function"
-  )
+  if (root && Reflect.apply(nType, root, []) === 11 && typeof fragQuery === "function")
     scopes.push([root, fragQuery]);
-  if (doc !== null && doc !== undefined) scopes.push([doc, docQuery]);
+  if (doc) scopes.push([doc, docQuery]);
   const seen = new Set<unknown>();
   for (const [scope, query] of scopes) {
     if (typeof query !== "function") continue;
@@ -174,8 +192,8 @@ export function findLinkedTargets(node: unknown, ids: readonly string[]): unknow
  */
 export function findLinkedListboxes(node: unknown, ids: readonly string[]): unknown[] {
   const specs =
-    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getAttribute Element.getClientRects Document.getElementById DocumentFragment.getElementById Element.querySelectorAll";
-  const [ownerDoc, rootOf, nType, getAttr, rectsOf, docById, fragById, elQuery] = specs
+    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getAttribute Element.getBoundingClientRect Document.getElementById DocumentFragment.getElementById Element.querySelectorAll";
+  const [ownerDoc, rootOf, nType, getAttr, rectOf, docById, fragById, elQuery] = specs
     .split(" ")
     .map((spec): unknown => {
       const [k = "", n = ""] = spec.split(".");
@@ -189,7 +207,7 @@ export function findLinkedListboxes(node: unknown, ids: readonly string[]): unkn
     typeof rootOf !== "function" ||
     typeof nType !== "function" ||
     typeof getAttr !== "function" ||
-    typeof rectsOf !== "function" ||
+    typeof rectOf !== "function" ||
     typeof elQuery !== "function"
   )
     return [];
@@ -198,28 +216,25 @@ export function findLinkedListboxes(node: unknown, ids: readonly string[]): unkn
   const getStyle: unknown =
     typeof view === "object" && view ? Reflect.get(view, "getComputedStyle") : null;
   const visible = (el: unknown): boolean => {
-    const rects: unknown = Reflect.apply(rectsOf, el, []);
-    if (typeof rects !== "object" || !rects || Reflect.get(rects, "length") === 0) return false;
-    if (typeof getStyle !== "function") return false;
-    const s: unknown = Reflect.apply(getStyle, view, [el]);
-    return (
-      typeof s === "object" &&
-      s !== null &&
-      Reflect.get(s, "display") !== "none" &&
-      Reflect.get(s, "visibility") !== "hidden"
+    const s: unknown = typeof getStyle === "function" ? Reflect.apply(getStyle, view, [el]) : null;
+    if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
+    if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
+    const r: unknown = Reflect.apply(rectOf, el, []);
+    return Boolean(
+      r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
     );
   };
   const root: unknown = Reflect.apply(rootOf, node, []) ?? doc;
-  const isFrag = root !== null && root !== undefined && Reflect.apply(nType, root, []) === 11;
+  const isFrag = Boolean(root) && Reflect.apply(nType, root, []) === 11;
   const boxes = new Set<unknown>();
   for (const id of ids) {
     const found =
       (typeof fragById === "function" && isFrag ? Reflect.apply(fragById, root, [id]) : null) ??
       (typeof docById === "function" && doc ? Reflect.apply(docById, doc, [id]) : null);
-    if (!found || !visible(found)) continue;
+    if (!found) continue;
     const role: unknown = Reflect.apply(getAttr, found, ["role"]);
     if (typeof role === "string" && role.toLowerCase().split(/\s+/).includes("listbox")) {
-      boxes.add(found);
+      if (visible(found)) boxes.add(found);
       continue;
     }
     const inner: unknown = Reflect.apply(elQuery, found, ['[role~="listbox" i]']);
@@ -240,8 +255,8 @@ export function pickOptionElement(boxes: unknown, option: string): unknown {
   if (boxes === "ambiguous") return "ambiguous";
   if (!Array.isArray(boxes) || boxes.length === 0) return "no_listbox";
   const specs =
-    "Node.ownerDocument Element.querySelectorAll Element.getClientRects Element.getAttribute Node.textContent";
-  const [ownerDoc, elQuery, rectsOf, getAttr, textOf] = specs.split(" ").map((spec): unknown => {
+    "Node.ownerDocument Element.querySelectorAll Element.getBoundingClientRect Element.getAttribute Node.textContent";
+  const [ownerDoc, elQuery, rectOf, getAttr, textOf] = specs.split(" ").map((spec): unknown => {
     const [k = "", n = ""] = spec.split(".");
     const c: unknown = Reflect.get(globalThis, k);
     const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
@@ -251,7 +266,7 @@ export function pickOptionElement(boxes: unknown, option: string): unknown {
   if (
     typeof ownerDoc !== "function" ||
     typeof elQuery !== "function" ||
-    typeof rectsOf !== "function" ||
+    typeof rectOf !== "function" ||
     typeof getAttr !== "function" ||
     typeof textOf !== "function"
   )
@@ -261,15 +276,12 @@ export function pickOptionElement(boxes: unknown, option: string): unknown {
   const getStyle: unknown =
     typeof view === "object" && view ? Reflect.get(view, "getComputedStyle") : null;
   const visible = (el: unknown): boolean => {
-    const rects: unknown = Reflect.apply(rectsOf, el, []);
-    if (typeof rects !== "object" || !rects || Reflect.get(rects, "length") === 0) return false;
-    if (typeof getStyle !== "function") return false;
-    const s: unknown = Reflect.apply(getStyle, view, [el]);
-    return (
-      typeof s === "object" &&
-      s !== null &&
-      Reflect.get(s, "display") !== "none" &&
-      Reflect.get(s, "visibility") !== "hidden"
+    const s: unknown = typeof getStyle === "function" ? Reflect.apply(getStyle, view, [el]) : null;
+    if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
+    if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
+    const r: unknown = Reflect.apply(rectOf, el, []);
+    return Boolean(
+      r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
     );
   };
   const wanted = option.replace(/\s+/g, " ").trim();
@@ -293,6 +305,5 @@ export function pickOptionElement(boxes: unknown, option: string): unknown {
   const byLabel = options.filter((opt) => textMatch(Reflect.apply(getAttr, opt, ["aria-label"])));
   const hits = byValue.length > 0 ? byValue : byText.length > 0 ? byText : byLabel;
   if (hits.length === 0) return "no_match";
-  if (hits.length > 1) return "ambiguous";
-  return hits[0];
+  return hits.length > 1 ? "ambiguous" : hits[0];
 }

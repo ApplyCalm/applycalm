@@ -143,6 +143,12 @@
           <div role="button" aria-label="Apply via inner submit">
             <button type="submit">Send</button>
           </div>
+          <div role="button" aria-label="Apply via iframe">
+            <iframe srcdoc="<p>frame</p>" width="12" height="12"></iframe>
+          </div>
+          <div role="button" aria-label="Apply via checkbox">
+            <input type="checkbox" />
+          </div>
           <x-slot-btn><button type="submit">Send slotted</button></x-slot-btn>
           <button id="shadowed-submit">Apply via shadowed button</button>
           <svg role="button" aria-label="Apply via svg" width="24" height="24">
@@ -561,10 +567,86 @@
           </div>
         </div>
 
-        <label class="field" for="resume">
-          Resume/CV *
-          <input id="resume" name="resume" type="file" accept=".pdf" required />
-        </label>
+        <!-- WrittenOf-only ancestor sensitivity: aria-label on aria-labelledby target (AR & EN pair)
+             and plain div aria-label around unlinked listbox. -->
+        <div class="field">
+          <span id="ar-bank-lbl" aria-label="البنك"></span>
+          <label for="ar-bank-input">تفاصيل</label>
+          <input
+            id="ar-bank-input"
+            type="text"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="ar-bank-list"
+          />
+          <div id="ar-bank-list" role="listbox" aria-labelledby="ar-bank-lbl" class="hidden">
+            <div role="option">خيار</div>
+          </div>
+        </div>
+        <div class="field">
+          <span id="en-pass-lbl" aria-label="Passport"></span>
+          <label for="en-pass-input">ID ref</label>
+          <input
+            id="en-pass-input"
+            type="text"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="en-pass-list"
+            aria-label="No."
+          />
+          <div id="en-pass-list" role="listbox" aria-labelledby="en-pass-lbl" class="hidden">
+            <div role="option">A99</div>
+          </div>
+        </div>
+        <div class="field" aria-label="Bank">
+          <div
+            id="plain-bank-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Plain details"
+            aria-expanded="false"
+            tabindex="0"
+          >
+            Choose plain
+          </div>
+          <div id="plain-bank-list" role="listbox" class="hidden">
+            <div role="option">Pine</div>
+          </div>
+        </div>
+
+        <!-- display:contents wrapper + height:0 collapsed listbox opening on ArrowDown. -->
+        <div class="field">
+          <div
+            id="portal-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Portal office"
+            aria-expanded="false"
+            aria-controls="portal-wrap"
+            tabindex="0"
+          >
+            Pick portal
+          </div>
+          <input id="portal_value" name="portal_office" type="hidden" value="" />
+          <div id="portal-wrap" style="display: contents">
+            <div
+              id="portal-list"
+              role="listbox"
+              style="height: 0; max-height: 0; overflow: hidden; border: 0; margin: 0"
+            >
+              <div role="option">Amman</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dropzone wrapper around file input (must still upload cleanly without acts_elsewhere). -->
+        <div role="button" tabindex="0">
+          Drop resume here
+          <label class="field" for="resume">
+            Resume/CV *
+            <input id="resume" name="resume" type="file" accept=".pdf" required />
+          </label>
+        </div>
 
         <button id="label_submit" type="submit" class="hidden">Label target</button>
         <button id="submit_app" type="submit">Submit application</button>
@@ -578,12 +660,19 @@
       window.__pairNumInputs = 0;
       window.__preLegendInputs = 0;
       window.__preWrapInputs = 0;
+      window.__arBankInputs = 0;
+      window.__enPassInputs = 0;
+      window.__mutatedClicks = 0;
       window.__dupClicks = 0;
       window.__shadowOkValue = "";
       window.__arabicDebounceStarted = 0;
       window.__arabicDebounceDone = 0;
       const appSection = document.getElementById("application");
       document.getElementById("reveal-btn").addEventListener("click", () => {
+        if (!appSection.classList.contains("hidden")) {
+          window.__mutatedClicks += 1;
+          return;
+        }
         appSection.classList.remove("hidden");
       });
 
@@ -813,6 +902,36 @@
       });
       document.getElementById("pre-wrap-input").addEventListener("input", () => {
         window.__preWrapInputs += 1;
+      });
+      document.getElementById("ar-bank-input").addEventListener("input", () => {
+        window.__arBankInputs += 1;
+      });
+      document.getElementById("en-pass-input").addEventListener("input", () => {
+        window.__enPassInputs += 1;
+      });
+      const plainBankCombo = document.getElementById("plain-bank-combo");
+      const plainBankList = document.getElementById("plain-bank-list");
+      plainBankCombo.addEventListener("focus", () => plainBankList.classList.remove("hidden"));
+      plainBankCombo.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") plainBankList.classList.add("hidden");
+      });
+      const portalCombo = document.getElementById("portal-combo");
+      const portalList = document.getElementById("portal-list");
+      portalCombo.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") {
+          portalList.style.height = "auto";
+          portalList.style.maxHeight = "200px";
+          portalCombo.setAttribute("aria-expanded", "true");
+        } else if (e.key === "Escape") {
+          portalList.style.height = "0";
+          portalList.style.maxHeight = "0";
+          portalCombo.setAttribute("aria-expanded", "false");
+        }
+      });
+      portalList.querySelector('[role="option"]').addEventListener("click", () => {
+        document.getElementById("portal_value").value = "Amman";
+        portalList.style.height = "0";
+        portalList.style.maxHeight = "0";
       });
 
       class SlotBtn extends HTMLElement {
