@@ -140,6 +140,7 @@ async function choose(
     if (!state.testedPlaybook || control.role !== "combobox") return { refused: "drawn_list" };
     return chooseCombobox(element, control, option, {
       timeout: ACT_MS,
+      ended: state.ended,
       stillAtWork: () => stillAtWork(state.ended, state.mayDrive),
     });
   }

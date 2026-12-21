@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 2 (`guard/ats-combobox-and-playbook-clicks`, rule 28): guarded tested-playbook button clicks, custom ARIA comboboxes, prototype-safe click/shadow/sensitivity checks, `ARCHITECTURE.md` §4.4, Lever/Ashby draft playbooks. Next: council review and PR.
+PR 2 (`guard/ats-combobox-and-playbook-clicks`): council fixed.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -11,8 +11,8 @@ Next, show the first Greenhouse flow.
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
-2. Done.
-3. Done.
+2. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
+3. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. Remove audit exceptions as electron-builder upgrades (Q103). GHSA-g3hv-75wg-m249 needs minimatch 11.0.1, GHSA-c859-jr93-m5j4 minimatch 11.0.8, GHSA-c6wh-w8c3-cv3g glob 15.0.0 and GHSA-rfgr-cjwv-66j6 semver 7.8.6. Retire GHSA-rwwr-mcmf-whxp when plist changes.
 6. Done.
@@ -370,4 +370,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Added guarded tested-playbook button clicks and custom ARIA combobox selection with prototype-safe control/shadow/sensitivity checks, Take control abort, Lever/Ashby draft playbooks, `ARCHITECTURE.md` §4.4 sync, and adversarial ATS E2E tests (rule 28).
+- 2026-12-21 Added guarded playbook clicks and ARIA comboboxes.

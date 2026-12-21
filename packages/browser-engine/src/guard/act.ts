@@ -190,7 +190,8 @@ function decideClick(element: Element, context: ActContext): ActDecision {
   const { playbook } = context;
   if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
     return NEEDS_HUMAN;
-  if (element.role !== "button" || tag === "a") return NEEDS_HUMAN;
+  if (element.role !== "button" || tag === "a" || tag === "area" || tag === "label")
+    return NEEDS_HUMAN;
   if (element.persons === true || isPersonsField(element)) return refuse("sensitive_field");
   if (element.actsElsewhere === true) return refuse("acts_elsewhere");
   if (submitsForm(element) && !(playbook.multiStep && playbook.submitRequests.length > 0))
@@ -223,6 +224,8 @@ function fieldRefusal(
       ? undefined
       : refuse("not_a_file_field");
   if (!CHOICE_ROLES.has(element.role) || pressable(element)) return refuse("not_a_choice");
+  if (act.kind === "select" && tagOf(element) !== "select" && LINE_BREAK.test(act.option))
+    return refuse("line_break_in_field");
   // A tick is a click, so one in a list the page draws chooses in it.
   return act.kind === "check" && inAList(element) ? refuse("drawn_list") : undefined;
 }

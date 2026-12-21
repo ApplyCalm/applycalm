@@ -1,15 +1,16 @@
 // What tab-host.ts runs for ats-fill.e2e.ts: tests playbook-allowed button reveals, guarded
-// React-Select and W3C ARIA comboboxes, adversarial combobox traps, sensitive combobox refusal,
-// CV upload, and submit protection on a real Chromium tab in a hidden Electron window.
+// React-Select, W3C ARIA, and Shadow DOM comboboxes, adversarial button/slot/shadow traps,
+// sensitive combobox refusal, real TabOwner abort, stubbed timers, CV upload, and submit refusal.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act, GuardPlaybook } from "@applycalm/browser-engine/guard/act";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
-import { PersonsTab } from "@applycalm/browser-engine/owner";
+import { agentDrives } from "@applycalm/browser-engine/owner";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
+import { guardPlaybookOf, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import { BrowserWindow } from "electron";
 
 const SIZE = { width: 1000, height: 800 };
@@ -21,11 +22,18 @@ interface Run {
   readonly result: string;
 }
 
-const DRAFT_PLAYBOOK: GuardPlaybook = {
-  status: "draft",
-  allowedButtons: ["Apply for this job"],
-  submitRequests: [],
-  multiStep: false,
+const DRAFT_GREENHOUSE = {
+  id: "greenhouse",
+  name: "Greenhouse",
+  version: 1,
+  status: "draft" as const,
+  url_patterns: ["boards.greenhouse.io/*"],
+  tier: "primary" as const,
+  requires_login: false,
+  form_shape: "single_page" as const,
+  allowed_buttons: ["Apply for this job"],
+  submit_request_patterns: [],
+  guidance: "Draft guidance",
 };
 
 const TESTED_PLAYBOOK: GuardPlaybook = {
@@ -34,9 +42,12 @@ const TESTED_PLAYBOOK: GuardPlaybook = {
     "Apply for this job",
     "Apply via outer submit",
     "Apply via label",
+    "Apply via label role",
     "Apply via link",
     "Apply via inner submit",
+    "Apply via slot submit",
     "Apply via shadowed button",
+    "Apply via svg",
     "Submit application",
   ],
   submitRequests: [],
@@ -64,32 +75,77 @@ async function refOf(reader: PageReader, role: string, name: string): Promise<st
   return found?.[0] ?? "";
 }
 
-async function exerciseComboboxes(reader: PageReader, act: ActFn, page: string) {
+async function testTakeoverDuringDebounce(
+  reader: PageReader,
+  tab: Electron.WebContents,
+  act: ActFn,
+  page: string,
+) {
+  const owner = agentDrives(tab, () => undefined);
+  const arRef = await refOf(reader, "combobox", "المدينة");
+  // Trigger real TabOwner.toPerson() once the page's input event starts its 120 ms debounce.
+  const started = tab.executeJavaScript(
+    `new Promise((r) => document.getElementById("arabic-city-input").addEventListener("input", () => r(true), { once: true }))`,
+  );
+  const actPromise = act(
+    { kind: "select", ref: arRef, option: "عمّان، الأردن" },
+    [page],
+    TESTED_PLAYBOOK,
+    owner.agentMay,
+  );
+  await started;
+  owner.toPerson();
+  const arabicTakenOver = await actPromise;
+  owner.stop();
+  // Wait for the page's 120 ms debounce callback to finish, then confirm nothing was selected.
+  await tab.executeJavaScript(
+    `new Promise((r) => { const check = () => window.__arabicDebounceDone > 0 ? r(true) : setTimeout(check, 20); check(); })`,
+  );
+  const arabicCityAfterTakeover: unknown = await tab.executeJavaScript(
+    `document.getElementById("arabic_city_value").value`,
+  );
+  return { arabicTakenOver, arabicCityAfterTakeover };
+}
+
+async function exerciseSafeCombos(
+  reader: PageReader,
+  tab: Electron.WebContents,
+  act: ActFn,
+  page: string,
+) {
   const pick = async (name: string, option: string, playbook = TESTED_PLAYBOOK) =>
     act({ kind: "select", ref: await refOf(reader, "combobox", name), option }, [page], playbook);
-  let checks = 0;
-  const takeControlMidDebounce = () => {
-    checks += 1;
-    if (checks >= 7) throw new PersonsTab();
-  };
+  const draftMatched = playbookFor([DRAFT_GREENHOUSE], "https://boards.greenhouse.io/acme/jobs/1");
+  const draftPlaybook = draftMatched === undefined ? undefined : guardPlaybookOf(draftMatched);
+  const takeover = await testTakeoverDuringDebounce(reader, tab, act, page);
   return {
-    draftCombo: await pick("Location *", "London, UK", DRAFT_PLAYBOOK),
+    draftCombo: await pick("Location *", "London, UK", draftPlaybook),
     location: await pick("Location *", "London, UK"),
     missingSearchable: await pick("Location *", "Mars"),
+    lineBreakCombo: await pick("Location *", "London\nUK"),
     workAuth: await pick("Work authorization *", "Yes, authorised"),
     missingOption: await pick("Work authorization *", "Mars"),
     focusOpened: await pick("Notice window", "30 days"),
-    arabicTakenOver: await act(
-      { kind: "select", ref: await refOf(reader, "combobox", "المدينة"), option: "عمّان، الأردن" },
-      [page],
-      TESTED_PLAYBOOK,
-      takeControlMidDebounce,
-    ),
+    ...takeover,
     arabicDebounced: await pick("المدينة", "الرياض، السعودية"),
     industryBank: await pick("Industry", "Bank"),
     arabicIndustryBank: await pick("القطاع", "بنك"),
     multiNodeMode: await pick("Work mode", "Remote, EU"),
     ariaLabelMode: await pick("Work mode", "Hybrid"),
+    shadowLinkedOk: await pick("Shadow linked ok", "Remote"),
+    readonlyMissing: await pick("Readonly picker", "Missing"),
+  };
+}
+
+async function exerciseTrapCombos(
+  reader: PageReader,
+  tab: Electron.WebContents,
+  act: ActFn,
+  page: string,
+) {
+  const pick = async (name: string, option: string) =>
+    act({ kind: "select", ref: await refOf(reader, "combobox", name), option }, [page]);
+  const results = {
     ambiguousPicker: await pick("Ambiguous picker", "Paris"),
     trap: await pick("Trap dropdown", "Anything"),
     disguised: await pick("Disguised list", "Proceed"),
@@ -98,12 +154,25 @@ async function exerciseComboboxes(reader: PageReader, act: ActFn, page: string) 
     disguisedUpperRole: await pick("Disguised list", "Uppercase role button"),
     disguisedShadowInner: await pick("Disguised list", "Shadow inner submit"),
     disguisedShadowOuter: await pick("Shadow outer submit", "Run"),
+    disguisedSlottedOpt: await pick("Slotted option trap", "slot-opt"),
     dynamicSensitive: await pick("Extra details", "Cedar Bank"),
     legendSensitive: await pick("Legend details", "Oak Bank"),
     labelledSensitive: await pick("Labelledby option", "pass"),
     groupSensitive: await pick("Document field", "Number"),
+    shadowBankSensitive: await pick("Shadow extra", "Cedar"),
+    feffSensitive: await pick("Odd listbox", "Cedar"),
+    dialogSensitive: await pick("Dialog details", "Pine"),
+    childAltSensitive: await pick("Child alt picker", "alt-item"),
+    preFillSensitive: await pick("Extra account note", "Cedar Bank"),
     sensitive: await pick("Bank name", "Example Bank"),
   };
+  // Verify stubbed page setTimeout never hangs combobox polling.
+  await tab.executeJavaScript(
+    `window.__origTimeout = window.setTimeout; window.setTimeout = () => 0; undefined;`,
+  );
+  const stubbedTimeoutRes = await pick("Location *", "Nonexistent");
+  await tab.executeJavaScript(`window.setTimeout = window.__origTimeout; undefined;`);
+  return { ...results, stubbedTimeoutRes };
 }
 
 async function exerciseDisguisedButtons(reader: PageReader, act: ActFn) {
@@ -112,9 +181,12 @@ async function exerciseDisguisedButtons(reader: PageReader, act: ActFn) {
   return {
     outerSubmitBtn: await clickNamed("Apply via outer submit"),
     labelBtn: await clickNamed("Apply via label"),
+    labelRoleBtn: await clickNamed("Apply via label role"),
     linkBtn: await clickNamed("Apply via link"),
     innerSubmitBtn: await clickNamed("Apply via inner submit"),
+    slotSubmitBtn: await clickNamed("Apply via slot submit"),
     shadowedSubmitBtn: await clickNamed("Apply via shadowed button"),
+    svgBtn: await clickNamed("Apply via svg"),
   };
 }
 
@@ -132,6 +204,8 @@ async function readValues(tab: Electron.WebContents): Promise<unknown> {
     industry: document.getElementById("industry_value").value,
     arabicIndustry: document.getElementById("ar_industry_value").value,
     workMode: document.getElementById("mode_value").value,
+    shadowOkValue: window.__shadowOkValue,
+    preSensInputs: window.__preSensInputs,
     authExpanded: document.getElementById("auth-combo").getAttribute("aria-expanded"),
     hash: location.hash,
     trapClicks: window.__trapClicks,
@@ -142,8 +216,10 @@ async function readValues(tab: Electron.WebContents): Promise<unknown> {
 
 async function fillBasics(reader: PageReader, act: ActFn, page: string) {
   const revealRef = await refOf(reader, "button", "Apply for this job");
+  const draftMatched = playbookFor([DRAFT_GREENHOUSE], "https://boards.greenhouse.io/acme/jobs/1");
+  const draftPlaybook = draftMatched === undefined ? undefined : guardPlaybookOf(draftMatched);
   return {
-    draftReveal: await act({ kind: "click", ref: revealRef }, [page], DRAFT_PLAYBOOK),
+    draftReveal: await act({ kind: "click", ref: revealRef }, [page], draftPlaybook),
     unconfirmedReveal: await act({ kind: "click", ref: revealRef }, [], TESTED_PLAYBOOK),
     testedReveal: await act({ kind: "click", ref: revealRef }, [page], TESTED_PLAYBOOK),
     first: await act({
@@ -183,7 +259,8 @@ async function exerciseAtsForm(
       step,
     );
   const basics = await fillBasics(reader, act, page);
-  const combos = await exerciseComboboxes(reader, act, page);
+  const safeCombos = await exerciseSafeCombos(reader, tab, act, page);
+  const trapCombos = await exerciseTrapCombos(reader, tab, act, page);
   const disguisedButtons = await exerciseDisguisedButtons(reader, act);
   const uploaded = await act({
     kind: "upload",
@@ -195,7 +272,8 @@ async function exerciseAtsForm(
   const multiStepSubmit = await act({ kind: "click", ref: submitRef }, [page], MULTI_STEP_TESTED);
   return {
     ...basics,
-    ...combos,
+    ...safeCombos,
+    ...trapCombos,
     ...disguisedButtons,
     uploaded,
     submit,

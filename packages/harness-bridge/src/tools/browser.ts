@@ -165,7 +165,7 @@ export const actRefusal = (reason: keyof typeof ACT_REFUSALS, handsOver: boolean
 
 const HANDOFFS = {
   button_needs_human:
-    "This is for the person: ApplyCalm never clicks a button or presses Enter or Space. Tell the person in the chat what to do there, and go on with your task.",
+    "This is for the person: ApplyCalm does not click this button or press Enter or Space. Tell the person in the chat what to do there, and go on with your task.",
   site_not_confirmed:
     "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Ask the person to confirm the site.",
 } as const;
@@ -184,7 +184,7 @@ const PAGE_POSTED =
 
 // A fill turn's words once the tab went to the person on a refused button or form (§4.4).
 const HANDED_OVER =
-  "This is for the person: ApplyCalm never clicks a button or presses Enter or Space, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person what to do there, and end your turn.";
+  "This is for the person: ApplyCalm does not click this button or press Enter or Space, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person what to do there, and end your turn.";
 const POSTED_HANDED_OVER =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person that the page wants to send the form, and end your turn.";
 
