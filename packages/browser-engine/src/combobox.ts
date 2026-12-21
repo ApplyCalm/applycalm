@@ -12,13 +12,13 @@ import {
   isFocused,
   pickOptionElement,
   readLinkedIds,
-  waitForListboxChange,
 } from "./combobox-page.ts";
 import {
   isSafeOptionAncestors,
   isSafeOptionDescendants,
   readAncestorLabelledBy,
   readAncestorLabels,
+  readLinkedTargetWords,
   readOptionOwnWords,
 } from "./combobox-safety.ts";
 import type { Element as Control } from "./guard/act.ts";
@@ -29,7 +29,7 @@ export { type FocusNode, isFocused };
 
 const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "tel", "url"]);
 const DEBOUNCE_WAIT_MS = 500;
-const DEBOUNCE_SLICE_MS = 100;
+const POLL_SLICE_MS = 40;
 
 /** Whether a combobox element is a text-like `<input>` that can safely accept `fill()`. */
 export function isTextFillableInput(tag: string, type?: string): boolean {
@@ -37,15 +37,23 @@ export function isTextFillableInput(tag: string, type?: string): boolean {
 }
 
 /**
- * Whether a dynamically opened option or any of its enclosing listbox, fieldset, or control
- * groups is sensitive or holds odd characters. Passes `role: "option"` so standalone "Bank" or
- * "بنك" answers under benign fields like "Industry" stay allowed.
+ * Whether any option word source or any enclosing listbox, fieldset, landmark, or control group
+ * is sensitive or holds odd characters. Checks each option source separately and passes
+ * `role: "option"` so standalone "Bank" or "بنك" answers under benign fields stay allowed.
  */
-export function isUnsafeOptionText(groups: readonly string[], optionText: string): boolean {
-  const nonEmpty = groups.filter(Boolean);
-  if (holdsOdd(optionText) || nonEmpty.some(holdsOdd)) return true;
-  if (nonEmpty.some((group) => isSensitive({ name: group }))) return true;
-  return isSensitive({ name: optionText, role: "option", groups: nonEmpty });
+export function isUnsafeOptionText(
+  groups: readonly string[],
+  optionTexts: readonly string[],
+): boolean {
+  const nonEmptyGroups = groups.filter(Boolean);
+  const nonEmptyParts = optionTexts.filter(Boolean);
+  if (nonEmptyGroups.some(holdsOdd) || nonEmptyParts.some(holdsOdd)) return true;
+  if (nonEmptyGroups.some((group) => isSensitive({ name: group }))) return true;
+  const joined = nonEmptyParts.join(" ");
+  const candidates = nonEmptyParts.length > 1 ? [...nonEmptyParts, joined] : nonEmptyParts;
+  return candidates.some((part) =>
+    isSensitive({ name: part, role: "option", groups: nonEmptyGroups }),
+  );
 }
 
 export type ComboboxOutcome =
@@ -56,6 +64,22 @@ interface ProbeResult {
   readonly element: ElementHandle | null;
   readonly status: unknown;
   readonly dispose: () => Promise<void>;
+}
+
+/** Waits on Node's timer (never page timers) and wakes immediately if `ended` aborts. */
+function waitNodeSlice(ms: number, ended: AbortSignal): Promise<void> {
+  if (ended.aborted || ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      ended.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    ended.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 async function resolveCandidateBoxes(
@@ -93,38 +117,43 @@ async function probeOption(
   }
 }
 
+interface WaitState {
+  readonly ended: AbortSignal;
+  readonly stillAtWork: () => void;
+}
+
 async function waitAndReprobe(
   element: ElementHandle,
   before: JSHandle<unknown[]>,
   option: string,
-  stillAtWork: () => void,
+  state: WaitState,
 ): Promise<ProbeResult> {
   const deadline = Date.now() + DEBOUNCE_WAIT_MS;
   let probe = await probeOption(element, before, option);
   while (probe.element === null && (probe.status === "no_listbox" || probe.status === "no_match")) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
-    stillAtWork();
-    const slice = Math.min(remaining, DEBOUNCE_SLICE_MS);
-    const changed = await element.evaluate(waitForListboxChange, slice);
-    stillAtWork();
-    // Re-probe after a quiet slice too in case options rendered between the prior probe and observe().
-    if (!changed && Date.now() < deadline) {
-      await probe.dispose();
-      probe = await probeOption(element, before, option);
-      continue;
-    }
+    state.stillAtWork();
+    await waitNodeSlice(Math.min(remaining, POLL_SLICE_MS), state.ended);
+    state.stillAtWork();
     await probe.dispose();
     probe = await probeOption(element, before, option);
-    if (!changed) break;
   }
   return probe;
 }
 
-interface RevealState {
+async function linkedTargetIsSensitive(element: ElementHandle, control: Control): Promise<boolean> {
+  const ids = await element.evaluate(readLinkedIds);
+  if (ids.length === 0) return false;
+  const targetWords = await element.evaluate(readLinkedTargetWords, ids);
+  if (targetWords === null) return true;
+  if (targetWords.length === 0) return false;
+  return isUnsafeOptionText([...targetWords, control.name, ...(control.groups ?? [])], []);
+}
+
+interface RevealState extends WaitState {
   readonly fillable: boolean;
   readonly timeout: number;
-  readonly stillAtWork: () => void;
 }
 
 async function revealOption(
@@ -139,7 +168,9 @@ async function revealOption(
     await probe.dispose();
     state.stillAtWork();
     await element.press("ArrowDown", { timeout: state.timeout });
-    probe = await probeOption(element, before, option);
+    probe = state.fillable
+      ? await probeOption(element, before, option)
+      : await waitAndReprobe(element, before, option, state);
   }
   let filled = false;
   if (
@@ -151,7 +182,7 @@ async function revealOption(
     state.stillAtWork();
     filled = true;
     await element.fill(option.trim(), { timeout: state.timeout });
-    probe = await waitAndReprobe(element, before, option, state.stillAtWork);
+    probe = await waitAndReprobe(element, before, option, state);
   }
   return { probe, filled };
 }
@@ -194,14 +225,18 @@ async function finishChoice(
     await cleanupCombobox(element, { ...state, closeList: true });
     return { refused: "drawn_list" };
   }
-  const optionText = await probe.element.evaluate(readOptionOwnWords);
+  const optionTexts = await probe.element.evaluate(readOptionOwnWords);
   const ancestorLabels = await probe.element.evaluate(readAncestorLabels);
   const ancestorRefs = await probe.element.evaluate(readAncestorLabelledBy);
   const allGroups =
     ancestorLabels === null || ancestorRefs === null
       ? undefined
       : [...ancestorLabels, ...ancestorRefs, control.name, ...(control.groups ?? [])];
-  if (optionText === null || allGroups === undefined || isUnsafeOptionText(allGroups, optionText)) {
+  if (
+    optionTexts === null ||
+    allGroups === undefined ||
+    isUnsafeOptionText(allGroups, optionTexts)
+  ) {
     await cleanupCombobox(element, { ...state, closeList: true });
     return { refused: "sensitive_field" };
   }
@@ -218,10 +253,15 @@ export async function chooseCombobox(
   element: ElementHandle,
   control: Control,
   option: string,
-  options: { readonly timeout: number; readonly stillAtWork: () => void },
+  options: {
+    readonly timeout: number;
+    readonly ended: AbortSignal;
+    readonly stillAtWork: () => void;
+  },
 ): Promise<ComboboxOutcome> {
   options.stillAtWork();
-  const fillable = isTextFillableInput(control.tag, control.type);
+  if (await linkedTargetIsSensitive(element, control)) return { refused: "sensitive_field" };
+  const fillable = isTextFillableInput(control.tag, control.type) && (await element.isEditable());
   const previous = fillable ? await element.inputValue() : "";
   // Capture pre-existing visible listboxes BEFORE focus so focus-opened listboxes are recognized.
   const before = await element.evaluateHandle(collectVisibleListboxes);

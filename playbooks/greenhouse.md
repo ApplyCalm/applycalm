@@ -15,7 +15,7 @@ allowed_buttons:
 submit_request_patterns: []
 ---
 
-> **Draft.** Written before any testing on live forms. Every statement below, including the URL patterns and button names, must be checked against real Greenhouse postings in Phase 1. `submit_request_patterns` is empty until the submitting request has been recorded from a real application.
+> **Draft.** Written before any testing on live forms. Every statement below, including the URL patterns and button names, must be checked against real Greenhouse postings in Phase 1. `submit_request_patterns` is empty until the submitting request has been recorded from a real application. Before promoting this playbook to `tested`, narrow `url_patterns` so `*?gh_jid=*` does not grant Greenhouse button permissions on an employer's surrounding host page.
 
 ## Overview
 

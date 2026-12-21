@@ -1,6 +1,6 @@
 // Modern ATS form fill on a real Chromium tab: playbook-gated reveal button clicks, guarded
-// searchable React-Select and W3C ARIA comboboxes, trap refusal, sensitive refusal, CV upload,
-// and submit refusal with zero POST submissions reaching the form server.
+// searchable React-Select, W3C ARIA, and Shadow DOM comboboxes, trap/slot/shadow refusal,
+// sensitive refusal, real TabOwner abort, stubbed timers, CV upload, and zero POST submissions.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { Schema } from "effect";
@@ -24,15 +24,19 @@ const ResultSchema = Schema.Struct({
   draftCombo: Schema.Unknown,
   location: Schema.Unknown,
   missingSearchable: Schema.Unknown,
+  lineBreakCombo: Schema.Unknown,
   workAuth: Schema.Unknown,
   missingOption: Schema.Unknown,
   focusOpened: Schema.Unknown,
   arabicTakenOver: Schema.Unknown,
+  arabicCityAfterTakeover: Schema.String,
   arabicDebounced: Schema.Unknown,
   industryBank: Schema.Unknown,
   arabicIndustryBank: Schema.Unknown,
   multiNodeMode: Schema.Unknown,
   ariaLabelMode: Schema.Unknown,
+  shadowLinkedOk: Schema.Unknown,
+  readonlyMissing: Schema.Unknown,
   ambiguousPicker: Schema.Unknown,
   trap: Schema.Unknown,
   disguised: Schema.Unknown,
@@ -41,16 +45,26 @@ const ResultSchema = Schema.Struct({
   disguisedUpperRole: Schema.Unknown,
   disguisedShadowInner: Schema.Unknown,
   disguisedShadowOuter: Schema.Unknown,
+  disguisedSlottedOpt: Schema.Unknown,
   dynamicSensitive: Schema.Unknown,
   legendSensitive: Schema.Unknown,
   labelledSensitive: Schema.Unknown,
   groupSensitive: Schema.Unknown,
+  shadowBankSensitive: Schema.Unknown,
+  feffSensitive: Schema.Unknown,
+  dialogSensitive: Schema.Unknown,
+  childAltSensitive: Schema.Unknown,
+  preFillSensitive: Schema.Unknown,
   sensitive: Schema.Unknown,
+  stubbedTimeoutRes: Schema.Unknown,
   outerSubmitBtn: Schema.Unknown,
   labelBtn: Schema.Unknown,
+  labelRoleBtn: Schema.Unknown,
   linkBtn: Schema.Unknown,
   innerSubmitBtn: Schema.Unknown,
+  slotSubmitBtn: Schema.Unknown,
   shadowedSubmitBtn: Schema.Unknown,
+  svgBtn: Schema.Unknown,
   uploaded: Schema.Unknown,
   submit: Schema.Unknown,
   multiStepSubmit: Schema.Unknown,
@@ -67,6 +81,8 @@ const ResultSchema = Schema.Struct({
     industry: Schema.String,
     arabicIndustry: Schema.String,
     workMode: Schema.String,
+    shadowOkValue: Schema.String,
+    preSensInputs: Schema.Number,
     authExpanded: Schema.NullOr(Schema.String),
     hash: Schema.String,
     trapClicks: Schema.Number,
@@ -86,6 +102,7 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
     outcome.disguisedUpperRole,
     outcome.disguisedShadowInner,
     outcome.disguisedShadowOuter,
+    outcome.disguisedSlottedOpt,
   ]) {
     assert.deepEqual(refused, { refused: "drawn_list" });
   }
@@ -94,6 +111,11 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
     outcome.legendSensitive,
     outcome.labelledSensitive,
     outcome.groupSensitive,
+    outcome.shadowBankSensitive,
+    outcome.feffSensitive,
+    outcome.dialogSensitive,
+    outcome.childAltSensitive,
+    outcome.preFillSensitive,
     outcome.sensitive,
   ]) {
     assert.deepEqual(sensitive, { refused: "sensitive_field" });
@@ -103,19 +125,33 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
     outcome.labelBtn,
     outcome.linkBtn,
     outcome.innerSubmitBtn,
+    outcome.slotSubmitBtn,
   ]) {
     assert.deepEqual(disguisedBtn, { refused: "acts_elsewhere" });
   }
-  assert.deepEqual(outcome.missingSearchable, { refused: "no_such_option" });
-  assert.deepEqual(outcome.missingOption, { refused: "no_such_option" });
+  for (const missing of [
+    outcome.missingSearchable,
+    outcome.missingOption,
+    outcome.readonlyMissing,
+    outcome.stubbedTimeoutRes,
+  ]) {
+    assert.deepEqual(missing, { refused: "no_such_option" });
+  }
+  assert.deepEqual(outcome.lineBreakCombo, { refused: "line_break_in_field" });
   assert.deepEqual(outcome.arabicTakenOver, { refused: "persons_tab" });
-  assert.deepEqual(outcome.shadowedSubmitBtn, { handoff: "button_needs_human" });
-  assert.deepEqual(outcome.submit, { handoff: "button_needs_human" });
-  assert.deepEqual(outcome.multiStepSubmit, { handoff: "button_needs_human" });
+  assert.equal(outcome.arabicCityAfterTakeover, "");
+  for (const human of [
+    outcome.labelRoleBtn,
+    outcome.shadowedSubmitBtn,
+    outcome.submit,
+    outcome.multiStepSubmit,
+  ]) {
+    assert.deepEqual(human, { handoff: "button_needs_human" });
+  }
 }
 
 void test(
-  "agent reveals a tested-playbook ATS form, fills searchable and ARIA comboboxes, refuses traps and sensitive lists, and never submits",
+  "agent reveals a tested-playbook ATS form, fills searchable, ARIA, and shadow comboboxes, refuses traps and sensitive lists, and never submits",
   LIMIT,
   async () => {
     const raw = await atsInHost(freshFolder("ats-fill"), forms.pageUrl("greenhouse-custom"));
@@ -137,6 +173,8 @@ void test(
       outcome.arabicIndustryBank,
       outcome.multiNodeMode,
       outcome.ariaLabelMode,
+      outcome.shadowLinkedOk,
+      outcome.svgBtn,
       outcome.uploaded,
     ]) {
       assert.deepEqual(step, { acted: true });
@@ -155,6 +193,8 @@ void test(
       industry: "Bank",
       arabicIndustry: "بنك",
       workMode: "Hybrid",
+      shadowOkValue: "Remote",
+      preSensInputs: 0,
       authExpanded: "false",
       hash: "",
       trapClicks: 0,

@@ -94,4 +94,29 @@ void test("an allowed button click is refused off a confirmed site or when it ac
       reason: "button_needs_human",
     },
   );
+  for (const tag of ["label", "area"]) {
+    assert.deepEqual(
+      decideAct(click, { role: "button", name: "Apply for this job", tag, inForm: false }, onSite),
+      { verdict: "handoff", reason: "button_needs_human" },
+    );
+  }
+});
+
+void test("selecting an option with a line break is refused on non-select comboboxes and allowed on native select", () => {
+  assert.deepEqual(
+    decideAct(
+      { kind: "select", ref: "e9", option: "London\nUK" },
+      { role: "combobox", name: "Location", tag: "input", inForm: true },
+      CONTEXT,
+    ),
+    { verdict: "refuse", reason: "line_break_in_field" },
+  );
+  assert.deepEqual(
+    decideAct(
+      { kind: "select", ref: "e9", option: "London\nUK" },
+      { role: "combobox", name: "Location", tag: "select", inForm: true },
+      CONTEXT,
+    ),
+    { verdict: "allow" },
+  );
 });

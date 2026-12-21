@@ -154,21 +154,27 @@ export function browserRun(
   const atWork = () => {
     if (ended.aborted) throw new Error("The turn has ended.");
   };
+  // The tools end the turn themselves, so no wording the agent reads can keep it going. A turn
+  // whose tab is the person's goes on, so its agent hears that, not that its turn ended.
   const keptOnWeb = <Result extends SnapshotResult | NavigateResult>(result: Result) =>
     "refused" in result && result.refused === "not_public" && !turn.offWeb() ? PERSONS_TAB : result;
   return {
+    // The run a job link starts has no handoff, so the tab stays with its agent.
     handsOver: false,
     snapshot: async () => {
       atWork();
       if (turn.sent()) return PERSONS_TAB;
       const read = await reader.snapshot();
       changed(application);
+      // A held form holds every read of its tab, so a read Send it let end shows what it opened.
       return turn.sent() ? PERSONS_TAB : keptOnWeb(read);
     },
     navigate: async (target) => {
       atWork();
       if (turn.sent()) return PERSONS_TAB;
       const filling = scope.fillSite === undefined ? undefined : await scope.fillSite();
+      // Asked in the reader's turn, just before the load: a move that waited while its turn ended
+      // or its tab went to the person opens nothing.
       const mayMove = () => {
         atWork();
         mayDrive();
