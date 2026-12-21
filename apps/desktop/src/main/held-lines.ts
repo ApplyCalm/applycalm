@@ -177,17 +177,28 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     if (sendForm(form)) sending.sent.add(form);
     return;
   }
+  await correctRelease(sending, application, form);
+}
+
+/** An end or replacement can settle the form before the correction gets its turn. */
+async function correctRelease(sending: Sending, application: number, form: string) {
+  const { notes, letGo, owners } = sending;
+  const dependsOnForm = (item: NoteTarget) =>
+    item.application === application && (item.form === form || item.replaced === form);
   const undo = () => takeBackLetGo(application, form);
   try {
-    await writes.inTurn(() => options.workspace(undo()));
+    await notes.writes.inTurn(async () => {
+      if (owners.has(form) || [...notes.pending].some(dependsOnForm))
+        await notes.options.workspace(undo());
+    });
   } catch (error) {
     // A second press must wait or the correction could erase the next release.
     letGo.set(form, "correcting");
     const closeHeld = {
       attempted: false,
       write: () => noteHeldEnded(application, { form, sent: false }),
-      held: () => sending.owners.has(form),
-      saved: () => sending.owners.delete(form),
+      held: () => owners.has(form),
+      saved: () => owners.delete(form),
     };
     const correction = keepNote(notes, { application, form, closeHeld }, undo, () =>
       letGo.delete(form),
@@ -196,9 +207,7 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     correction.reported.add(String(error));
     // An end or replacement can arrive during the release write, before its undo was queued.
     const pending = [...notes.pending];
-    const index = pending.findIndex(
-      (item) => item.application === application && (item.form === form || item.replaced === form),
-    );
+    const index = pending.findIndex(dependsOnForm);
     for (const item of pending.slice(index, -1)) {
       notes.pending.delete(item);
       notes.pending.add(item);
