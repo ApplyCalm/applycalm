@@ -1,5 +1,6 @@
 // The page a CV is printed from (ARCHITECTURE §7, step 4): one column, text a reader can select,
 // in the CV's own language and direction. Its words, headings and dates come from the caller.
+import { lineDirection } from "./line-direction.ts";
 
 export interface PrintableEntry {
   readonly title: string;
@@ -91,37 +92,51 @@ const strong = /[A-Za-z\u00C0-\u024F]|([\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]
 export const directionOf = (line: string): "ltr" | "rtl" =>
   strong.exec(line)?.[1] ? "rtl" : "ltr";
 
-function listOf(className: string, items: readonly string[], isolate = false): string {
+/** A contact line in the direction of its first letter, so a phone number reads left to right. */
+const contactLine = (line: string) => `<bdi dir="${directionOf(line)}">${text(line)}</bdi>`;
+
+/**
+ * A line of the CV, in its own direction where that is not its sheet's, as the CV card shows it, so
+ * an English line in an Arabic CV ends with its full stop (Next 345).
+ */
+function lineOn(sheet: "ltr" | "rtl"): (line: string) => string {
+  return (line) => {
+    const own = lineDirection(line, sheet);
+    return own === sheet ? text(line) : `<bdi dir="${own}">${text(line)}</bdi>`;
+  };
+}
+
+function listOf(className: string, items: readonly string[], line: (item: string) => string) {
   if (items.length === 0) return "";
-  const item = (line: string) =>
-    isolate ? `<bdi dir="${directionOf(line)}">${text(line)}</bdi>` : text(line);
-  return `<ul class="${className}">${items.map((line) => `<li>${item(line)}</li>`).join("")}</ul>`;
+  return `<ul class="${className}">${items.map((item) => `<li>${line(item)}</li>`).join("")}</ul>`;
 }
 
-function entryHtml(entry: PrintableEntry): string {
-  return `<div class="entry"><div class="head"><span class="role">${text(entry.title)}</span><span class="org">${text(entry.org)}</span><span class="dates">${text(entry.dates)}</span></div>${listOf("bullets", entry.bullets)}</div>`;
+function entryHtml(entry: PrintableEntry, line: (item: string) => string): string {
+  return `<div class="entry"><div class="head"><span class="role">${text(entry.title)}</span><span class="org">${text(entry.org)}</span><span class="dates">${text(entry.dates)}</span></div>${listOf("bullets", entry.bullets, line)}</div>`;
 }
 
-function sectionHtml(section: PrintableSection): string {
-  return `<section><h2>${text(section.heading)}</h2>${section.entries.map(entryHtml).join("")}</section>`;
+function sectionHtml(section: PrintableSection, line: (item: string) => string): string {
+  const entries = section.entries.map((entry) => entryHtml(entry, line)).join("");
+  return `<section><h2>${text(section.heading)}</h2>${entries}</section>`;
 }
 
 /** The whole page, its fonts inside it, ready for Chromium to print. */
 export function cvHtml(cv: PrintableCv, fonts: readonly FontFile[]): string {
   const faces = fonts.map(fontFace).join("\n");
-  const summary = cv.summary === "" ? "" : `<p class="summary">${text(cv.summary)}</p>`;
+  const line = lineOn(cv.direction);
+  const summary = cv.summary === "" ? "" : `<p class="summary">${line(cv.summary)}</p>`;
   const skills =
     cv.skills.length === 0
       ? ""
-      : `<section><h2>${text(cv.skillsHeading)}</h2>${listOf("skills", cv.skills)}</section>`;
+      : `<section><h2>${text(cv.skillsHeading)}</h2>${listOf("skills", cv.skills, line)}</section>`;
   return [
     "<!doctype html>",
     `<html lang="${text(cv.language)}" dir="${cv.direction}">`,
     `<head><meta charset="utf-8"><title>${text(cv.name)}</title><style>${faces}\n${STYLE}</style></head>`,
     "<body>",
-    `<header><h1>${text(cv.name)}</h1><p class="title">${text(cv.title)}</p>${listOf("contact", cv.contact, true)}</header>`,
+    `<header><h1>${line(cv.name)}</h1><p class="title">${line(cv.title)}</p>${listOf("contact", cv.contact, contactLine)}</header>`,
     summary,
-    cv.sections.map(sectionHtml).join(""),
+    cv.sections.map((section) => sectionHtml(section, line)).join(""),
     skills,
     "</body></html>",
   ].join("\n");

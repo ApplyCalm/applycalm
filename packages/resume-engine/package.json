@@ -11,7 +11,8 @@
     "./extract": "./src/extract.ts",
     "./pdf-lines": "./src/pdf-lines.ts",
     "./print": "./src/print.ts",
-    "./pdf-view": "./src/pdf-view.ts"
+    "./pdf-view": "./src/pdf-view.ts",
+    "./line-direction": "./src/line-direction.ts"
   },
   "dependencies": {
     "mammoth": "1.13.0",
