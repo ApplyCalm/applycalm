@@ -71,6 +71,7 @@ function refused(
 export async function lines(line: (application: number) => number | undefined) {
   const workspace = openWorkspace(mkdtempSync(join(runs, "held-lines-")));
   const application = await atWork(workspace, "Kestrel Maps");
+  const first = (await workspace(runsOf(application))).at(-1);
   const told: number[] = [];
   const telling = new EventEmitter();
   const given = { times: 0 };
@@ -89,6 +90,7 @@ export async function lines(line: (application: number) => number | undefined) {
   const held = heldLines({
     workspace: refused(workspace, refusing, during),
     lineFor: () => line(application),
+    runForHold: (id) => (id === application ? first?.id : undefined),
     userOf: () => using.by ?? application,
     toPerson: () => {
       given.times += 1;

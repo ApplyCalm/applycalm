@@ -42,6 +42,8 @@ export interface Runs {
   readonly options: JobRunOptions;
   /** The fiber of each application's turn at work. */
   readonly working: Map<number, Fiber.Fiber<string, unknown>>;
+  /** A tab can post after its turn ends, so keep the last run for each application. */
+  readonly latestRun: Map<number, number>;
   /** A retry must wait until the previous tailoring proposal reaches the workspace. */
   readonly tailoring: Set<number>;
   /** The provider each application's last turn asked about, and where its account keeps one. */
@@ -65,6 +67,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
   return {
     options,
     working: new Map(),
+    latestRun: new Map(),
     tailoring: new Set(),
     asked: new Map(),
     stoppedBy: new WeakMap(),
@@ -305,8 +308,7 @@ export function sentByPerson(runs: Runs, application: number): void {
 export function heldTabs(runs: Runs, lastUser: () => number | undefined) {
   return {
     heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId),
-    givePersonTab: (application?: number, tabId?: number) =>
-      givePersonTab(runs, application, tabId),
+    givePersonTab: (id?: number, tabId?: number) => givePersonTab(runs, id, tabId),
     sentByPerson: (application: number) => sentByPerson(runs, application),
   };
 }

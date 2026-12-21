@@ -20,6 +20,8 @@ export interface HeldOptions {
    * the form is then cancelled (§4.4).
    */
   readonly lineFor: (tabId?: number) => number | undefined;
+  /** Capture the run before the hold waits behind another write. */
+  readonly runForHold?: (application: number) => number | undefined;
   /**
    * The application whose turn has the tab `tabId` now, or last had it while none works. While
    * another application's turn starts on the first tab, that one, for a tab a page opened too.
@@ -313,8 +315,9 @@ export function heldLines(options: HeldOptions): HeldLines {
     const replaced = other ? undefined : prior;
     owners.set(form.id, { application, tab: form.tab });
     if (replaced !== undefined) owners.delete(replaced);
+    const run = options.runForHold?.(application);
+    const note = { form: form.id, site: form.site, at: new Date().toISOString(), run };
     options.toPerson(application, form.tab);
-    const note = { form: form.id, site: form.site, at: new Date().toISOString() };
     // A form gone before its note is kept waits on the person no more (Next 347).
     const write = () => noteHeld(application, note, replaced, owners.has(form.id));
     keepNote(notes, application, write, () => {

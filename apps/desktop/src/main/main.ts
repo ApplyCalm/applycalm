@@ -387,6 +387,7 @@ async function start(): Promise<void> {
   const held = heldLines({
     workspace,
     lineFor: (tabId?: number) => runs?.heldFor(tabId),
+    runForHold: (application) => runs?.runForHold(application),
     userOf: (tabId: number) => runs?.sendsOn(tabId),
     toPerson: (application: number, tabId: number) => runs?.givePersonTab(application, tabId),
     sends: (application: number) => runs?.sentByPerson(application),

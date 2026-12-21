@@ -275,6 +275,7 @@ export interface JobRuns {
    * hands the tab over, so the form is cancelled.
    */
   readonly heldFor: (tabId?: number) => number | undefined;
+  readonly runForHold: (application: number) => number | undefined;
   /** Gives the person the tab `application`'s turn drives (or all when omitted), for a form on `tabId`. */
   readonly givePersonTab: (application?: number, tabId?: number) => void;
   /** Gives the person the tab of `application`'s turn still starting, as their Send it does. */
@@ -289,6 +290,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
   const { workspace, changed } = options;
   const harnessId = harnessOf(agent);
   const run = await workspace(startRun(scope.application, harnessId));
+  runs.latestRun.set(scope.application, run);
   const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
   const turnOver = new AbortController();
   try {
@@ -540,6 +542,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       return browserActivityOf(runs);
     },
     tabUser: readers.userOf,
+    runForHold: (application) => runs.latestRun.get(application),
     sendsOn: readers.sendsOn,
     personDrives: () => personDrives(runs),
     ...heldTabs(runs, () => readers.currentApplication()),
