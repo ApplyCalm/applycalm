@@ -11,6 +11,7 @@ export interface HeldNote {
   readonly site: string;
   readonly at?: string;
   readonly run?: number | undefined;
+  readonly working?: boolean;
 }
 
 /** How the held form `form` ended: sent after Send it, or not, and whether its site gave no answer. */
@@ -46,6 +47,7 @@ const dropNote = (runs: readonly StoredRun[], form: string) =>
 
 /** How a note is written. */
 interface Noting {
+  readonly working?: boolean | undefined;
   /** A delayed hold still belongs to the run that received it, regardless of the system clock. */
   readonly run?: number | undefined;
   /** The held form whose notes go first, as the note takes its line. */
@@ -56,12 +58,13 @@ interface Noting {
   readonly waits?: boolean;
 }
 
-/** A delayed hold can arrive after a later event. Leave the other events in their saved order. */
-const placeNote = (run: StoredRun, event: NewRunEvent) => {
-  // A clock reset can put the hold before its own run. In that case keep arrival order.
-  if (event.kind !== "held" || event.at < run.startedAt) return append(run.id, [event]);
+/** A hold during the turn precedes its end even if the clock moved or both times match. */
+const placeNote = (run: StoredRun, event: NewRunEvent, working?: boolean) => {
+  if (!working || run.state === "working") return append(run.id, [event]);
   return rewrite(run.id, (saved) => {
-    const later = saved.findIndex((entry) => isKnownEvent(entry) && entry.at > event.at);
+    const later = saved.findIndex(
+      (entry) => isKnownEvent(entry) && (entry.kind === "ended" || entry.kind === "provider"),
+    );
     return saved.toSpliced(later < 0 ? saved.length : later, 0, event);
   });
 };
@@ -87,7 +90,7 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
       const asked = run.events.some((entry) => entry.kind === "question");
       if (event.kind === "held" && run === latest && waits && asked)
         yield* changeStatus(application, "needs_you", ["in_progress"]);
-      return yield* placeNote(run, event);
+      return yield* placeNote(run, event, noting.working);
     });
     yield* sql.withTransaction(writing);
   });
@@ -102,7 +105,7 @@ export const noteHeld = (application: number, held: HeldNote, replaced?: string,
   noteOn(
     application,
     (at) => ({ kind: "held", form: held.form, site: held.site, at: held.at ?? at }),
-    { replaced, waits, run: held.run },
+    { replaced, waits, run: held.run, working: held.working },
   );
 
 /**

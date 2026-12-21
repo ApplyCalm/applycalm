@@ -2,6 +2,7 @@
 // them (Next 347), on a real workspace file.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { statusOf } from "@applycalm/core/applications";
 import { askQuestion } from "@applycalm/core/questions";
 import { changeStatus, runsOf, startRun } from "@applycalm/core/runs";
@@ -81,6 +82,45 @@ void test("Quit saves a pending correction before the timer fires and accepts no
   await held.send(application, "4f0c");
   assert.deepEqual(sentBy, [application]);
   assert.deepEqual(await notes(), [heldNote("4f0c")]);
+});
+
+void test("Quit waits for the scheduled retry if the disk still refuses the correction", async () => {
+  const { held, untilTold, notes, retries } = await pendingCorrection(3);
+  await untilTold(2);
+  let finished = false;
+  const quitting = held.quit().finally(() => {
+    finished = true;
+  });
+  await setImmediate();
+  assert.equal((await notes()).at(-1)?.kind, "heldLetGo");
+  assert.equal(finished, false);
+  const retry = retries.shift();
+  assert.ok(retry);
+  retry();
+  await quitting;
+  assert.deepEqual(await notes(), [heldNote("4f0c")]);
+});
+
+void test("Quit saves a site answer that arrives while the other stops are running", async () => {
+  const { held, untilTold, notes, refusing } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const stopping = Promise.withResolvers<void>();
+  let finished = false;
+  const quitting = held.quit(stopping.promise).finally(() => {
+    finished = true;
+  });
+  await setImmediate();
+  assert.equal(finished, false);
+  refusing.writes = 1;
+  held.watch.ended(form("4f0c"), "sent");
+  await untilTold(2);
+  stopping.resolve();
+  await quitting;
+  assert.deepEqual(await notes(), [
+    heldNote("4f0c"),
+    { kind: "heldEnded", form: "4f0c", sent: true },
+  ]);
 });
 
 void test("Quit waits for a Send it still saving its choice and cancels that release", async () => {
