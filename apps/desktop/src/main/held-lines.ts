@@ -178,12 +178,25 @@ async function keepPending(notes: Notes): Promise<void> {
   if (stuck.size > 0) retryLater(notes);
 }
 
+/**
+ * Keeps the notes not kept yet. What goes wrong there, as a page that cannot be told, is reported
+ * and sets a retry, so the notes after it are still kept and a read still reads.
+ */
+async function keepAll(notes: Notes): Promise<void> {
+  try {
+    await keepPending(notes);
+  } catch (error) {
+    notes.options.failed(error);
+    retryLater(notes);
+  }
+}
+
 /** Keeps the notes not kept yet in turn, and reports what goes wrong there, as nothing waits on it. */
 function inTurn(notes: Notes, first: () => void = () => undefined) {
   void notes.writes
     .inTurn(() => {
       first();
-      return keepPending(notes);
+      return keepAll(notes);
     })
     .catch(notes.options.failed);
 }
@@ -317,7 +330,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     ],
     betweenNotes: (read) =>
       writes.inTurn(async () => {
-        await keepPending(notes);
+        await keepAll(notes);
         return read();
       }),
     send: async (application, form) => {

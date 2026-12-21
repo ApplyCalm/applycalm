@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 347 is on `held-notes`: the PR, for the owner to read (rule 28).
+Next 347 is on `held-notes`: PR 372 in council again, for the owner to read (rule 28).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
