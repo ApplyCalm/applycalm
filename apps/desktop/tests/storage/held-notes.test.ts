@@ -84,6 +84,18 @@ void test("Quit saves a pending correction before the timer fires and accepts no
   assert.deepEqual(await notes(), [heldNote("4f0c")]);
 });
 
+void test("Quit waits for the end queued behind a failed correction", async () => {
+  const { held, retries, untilTold, told } = await pendingCorrection(4);
+  await untilTold(2);
+  held.watch.ended(form("4f0c"), "unsent");
+  await untilTold(3);
+  const quitting = held.quit();
+  await setImmediate();
+  retries.shift()?.();
+  await quitting;
+  assert.equal(told.length, 5, "the correction and the end both finished");
+});
+
 void test("Quit waits for the scheduled retry if the disk still refuses the correction", async () => {
   const { held, untilTold, notes, retries } = await pendingCorrection(3);
   await untilTold(2);
@@ -99,6 +111,48 @@ void test("Quit waits for the scheduled retry if the disk still refuses the corr
   retry();
   await quitting;
   assert.deepEqual(await notes(), [heldNote("4f0c")]);
+});
+
+void test("one scheduled retry lets Quit finish even if storage stays unavailable", async () => {
+  const { held, untilTold, retries, failures } = await pendingCorrection(5);
+  await untilTold(2);
+  let finished = false;
+  const quitting = held.quit().finally(() => {
+    finished = true;
+  });
+  await setImmediate();
+  assert.equal(finished, false);
+  const retry = retries.shift();
+  assert.ok(retry);
+  retry();
+  await setImmediate();
+  assert.equal(finished, true);
+  await quitting;
+  assert.deepEqual(retries, []);
+  assert.deepEqual(failures, []);
+});
+
+void test("Quit gives a failed site response the scheduled retry too", async () => {
+  const { held, untilTold, notes, refusing, retries } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.writes = 2;
+  held.watch.ended(form("4f0c"), "sent");
+  await untilTold(2);
+  let finished = false;
+  const quitting = held.quit().finally(() => {
+    finished = true;
+  });
+  await setImmediate();
+  assert.equal(finished, false);
+  const retry = retries.shift();
+  assert.ok(retry);
+  retry();
+  await quitting;
+  assert.deepEqual(await notes(), [
+    heldNote("4f0c"),
+    { kind: "heldEnded", form: "4f0c", sent: true },
+  ]);
 });
 
 void test("Quit saves a site answer that arrives while the other stops are running", async () => {

@@ -43,7 +43,7 @@ export interface Runs {
   /** The fiber of each application's turn at work. */
   readonly working: Map<number, Fiber.Fiber<string, unknown>>;
   /** A tab can post after its turn ends, so keep the last run for each application. */
-  readonly latestRun: Map<number, number>;
+  readonly latestRun: Map<number, { run: number; over: AbortSignal }>;
   /** A retry must wait until the previous tailoring proposal reaches the workspace. */
   readonly tailoring: Set<number>;
   /** The provider each application's last turn asked about, and where its account keeps one. */

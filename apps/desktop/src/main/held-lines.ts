@@ -9,17 +9,22 @@ import {
 } from "@applycalm/browser-engine/held";
 import { noteHeld, noteHeldEnded, noteLetGo, takeBackLetGo } from "@applycalm/core/held-forms";
 import type { JobRuns } from "./job-run.ts";
+import type { Runs } from "./job-tools.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
+
+/** A fill can hold a form while its tools start, before its fiber starts. */
+export function heldRun(runs: Runs, id: number) {
+  const latest = runs.latestRun.get(id);
+  const working = latest?.over.aborted === false || runs.working.has(id);
+  return { run: latest?.run, working };
+}
 
 /** The tab exists before the runs do. Until then there is no line to show a hold. */
 export function heldBy(current: () => JobRuns | undefined) {
   return {
     lineFor: (tab?: number) => current()?.heldFor(tab),
-    runForHold: (id: number) => ({
-      run: current()?.runForHold(id),
-      working: current()?.working(id) === true,
-    }),
+    runForHold: (id: number) => current()?.runForHold(id),
     userOf: (tab: number) => current()?.sendsOn(tab),
     toPerson: (id: number, tab: number) => current()?.givePersonTab(id, tab),
     sends: (id: number) => current()?.sentByPerson(id),
@@ -36,7 +41,7 @@ export interface HeldOptions {
    */
   readonly lineFor: (tabId?: number) => number | undefined;
   /** Capture the run before the hold waits behind another write. */
-  readonly runForHold?: (application: number) => { run: number | undefined; working: boolean };
+  readonly runForHold?: (application: number) => ReturnType<JobRuns["runForHold"]> | undefined;
   /**
    * The application whose turn has the tab `tabId` now, or last had it while none works. While
    * another application's turn starts on the first tab, that one, for a tab a page opened too.
@@ -134,8 +139,6 @@ interface Note {
   due: boolean;
   // Whether a write of it failed and was reported, so trying it again reports nothing more.
   reported: boolean;
-  // A saved release would otherwise survive Quit even though no form left.
-  corrected?: Promise<void>;
   // Whether its page was told it is not kept, so its card offers no Send it on a form gone.
   told: boolean;
 }
@@ -145,8 +148,8 @@ interface Notes {
   readonly options: HeldOptions;
   readonly writes: OneAtATime;
   readonly pending: Set<Note>;
-  // Whether a retry is set for later, so one at a time is.
-  readonly retry: { set: boolean };
+  // Quit can wait for one scheduled retry without waiting forever on a failed disk.
+  readonly retry: { next?: Promise<void>; last: boolean };
 }
 
 /** Writes `note`, and says whether that ended well. Its first failure is reported. */
@@ -215,11 +218,13 @@ function inTurn(notes: Notes, first: () => void = () => undefined) {
 /** Tries the notes not kept again a while later, if `later` was given and no retry is set yet. */
 function retryLater(notes: Notes) {
   const { later } = notes.options;
-  if (later === undefined || notes.retry.set) return;
-  notes.retry.set = true;
+  if (later === undefined || notes.retry.next || notes.retry.last) return;
+  const next = Promise.withResolvers<void>();
+  notes.retry.next = next.promise;
   later(() => {
-    notes.retry.set = false;
+    delete notes.retry.next;
     inTurn(notes);
+    next.resolve();
   });
 }
 
@@ -281,12 +286,7 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
   } catch (error) {
     // A second press must wait or the correction could erase the next release.
     letGo.set(form, "correcting");
-    const saved = Promise.withResolvers<void>();
-    const correction = keepNote(notes, application, undo, () => {
-      letGo.delete(form);
-      saved.resolve();
-    });
-    correction.corrected = saved.promise;
+    const correction = keepNote(notes, application, undo, () => letGo.delete(form));
     // The caller reports this error. The retry must not repeat the notice.
     correction.reported = true;
     throw error;
@@ -317,9 +317,9 @@ function actions(sending: Sending) {
       } finally {
         await Promise.allSettled(presses);
         await notes.writes.inTurn(() => keepAll(notes));
-        // The usual retry still runs. A second Quit after the stall limit can force exit.
-        if (notes.options.later)
-          await Promise.all([...notes.pending].flatMap((note) => note.corrected ?? []));
+        notes.retry.last = true;
+        if (notes.pending.size > 0) await notes.retry.next;
+        await notes.writes.idle();
       }
     },
   };
@@ -337,7 +337,7 @@ export function heldLines(options: HeldOptions): HeldLines {
   const sent = new Set<string>();
   // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
   const writes = oneAtATime();
-  const notes: Notes = { options, writes, pending: new Set(), retry: { set: false } };
+  const notes: Notes = { options, writes, pending: new Set(), retry: { last: false } };
   const sending = { notes, owners, letGo, sent, closing: false };
   const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id)?.application;

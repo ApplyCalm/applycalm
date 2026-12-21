@@ -67,12 +67,32 @@ void test("a hold can identify the latest run of its own application after anoth
     const run = (await workspace(runsOf(first))).at(-1);
     assert.ok(run);
     await jobs.turnThenFit(scope(other));
-    assert.equal(jobs.runForHold(first), run.id);
+    assert.deepEqual(jobs.runForHold(first), { run: run.id, working: false });
     await jobs.turnThenFit(scope(first));
     const next = (await workspace(runsOf(first))).at(-1);
     assert.ok(next);
     assert.notEqual(next.id, run.id);
-    assert.equal(jobs.runForHold(first), next.id);
+    assert.deepEqual(jobs.runForHold(first), { run: next.id, working: false });
+  } finally {
+    await jobs.quit();
+  }
+});
+
+void test("a hold at tool startup precedes a failed turn even before the tab is claimed", async () => {
+  const { options, workspace } = setup();
+  const application = await workspace(job());
+  const jobs = jobRuns(options);
+  const failed = new Error("Tools failed to start");
+  const turn = {
+    ...scope(application),
+    tools: async ({ run }: { run: number }) => {
+      assert.deepEqual(jobs.runForHold(application), { run, working: true });
+      throw failed;
+    },
+  };
+  try {
+    await assert.rejects(jobs.turnThenFit(turn), failed);
+    assert.equal(jobs.runForHold(application).working, false);
   } finally {
     await jobs.quit();
   }

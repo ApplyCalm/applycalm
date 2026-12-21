@@ -37,6 +37,7 @@ import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startJob, startSent } from "./job-start.ts";
 import { startAfterHandover, tabReaders } from "./job-handover.ts";
+import { heldRun } from "./held-lines.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
 import {
   activityOf,
@@ -275,7 +276,7 @@ export interface JobRuns {
    * hands the tab over, so the form is cancelled.
    */
   readonly heldFor: (tabId?: number) => number | undefined;
-  readonly runForHold: (application: number) => number | undefined;
+  readonly runForHold: (application: number) => { run: number | undefined; working: boolean };
   /** Gives the person the tab `application`'s turn drives (or all when omitted), for a form on `tabId`. */
   readonly givePersonTab: (application?: number, tabId?: number) => void;
   /** Gives the person the tab of `application`'s turn still starting, as their Send it does. */
@@ -290,9 +291,9 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
   const { workspace, changed } = options;
   const harnessId = harnessOf(agent);
   const run = await workspace(startRun(scope.application, harnessId));
-  runs.latestRun.set(scope.application, run);
   const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
   const turnOver = new AbortController();
+  runs.latestRun.set(scope.application, { run, over: turnOver.signal });
   try {
     changed(scope.application);
     await workspace(addRunEvent(run, agentUsed(agent)));
@@ -501,7 +502,6 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
   const readers = tabReaders(options);
   const runs = sharedRuns(options, readers);
-  const { working } = runs;
   const starting = oneAtATime();
   const { next, unlessAtWork, stillCurrent, retry, anyWorking } = nextTurnsOf(runs, starting);
   const kept = async (application: number, change: Parameters<Workspace>[0]) => {
@@ -528,7 +528,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
         () => cancelWaiting(runs, application),
         () => settleClosed(runs, starting, application),
       ]),
-    working: (application) => working.has(application),
+    working: (application) => runs.working.has(application),
     answeredAtWork: (id, current) => answeredAtWork(runs, id, current),
     anyWorking,
     asked: (application) => runs.asked.get(application),
@@ -542,7 +542,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       return browserActivityOf(runs);
     },
     tabUser: readers.userOf,
-    runForHold: (application) => runs.latestRun.get(application),
+    runForHold: (id) => heldRun(runs, id),
     sendsOn: readers.sendsOn,
     personDrives: () => personDrives(runs),
     ...heldTabs(runs, () => readers.currentApplication()),

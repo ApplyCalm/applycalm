@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 373. All 283 desktop tests in 36 suites passed. Run council and CI on the new commit.
+PR 373. 74 focused and 194 desktop tests passed. Check CI and council.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -350,6 +350,7 @@ The stack holds 235 to 246.
 349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
 350. Done.
 351. Investigate the ten-second timeout in Pi's turn start test on PR 373.
+352. Explain on the form card why Send it waits for a failed save (PR 373).
 
 ## Questions
 
@@ -363,6 +364,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Quit waits for release corrections and saves site answers received as turns stop. A hold during a turn precedes its stop even if their times match.
+- 2026-12-21 Quit gives all notes one last retry. Holds count while a fill starts.
 
-- 2026-12-21 Quit waits for a pending correction. A late hold precedes a later stop.
+- 2026-12-21 Quit waits for release corrections and saves site answers received as turns stop. A hold during a turn precedes its stop even if their times match.
