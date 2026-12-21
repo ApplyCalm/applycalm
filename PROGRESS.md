@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 1 (`perf/dev-loop-speed`) commit 1 (judge paths): parallel check waves, sharded Bun tests, `--test-isolation=none`, `desktop:e2e:visual`, `shown.ts` cache, CI caches. Next: docs, build/test, Codex.
+PR 1 (`perf/dev-loop-speed`) commit 2: build/renderer cache with mid-build invalidation, dev hot reload, lazy PDF/Playwright, speed baseline cache, concurrent tests, docs. Next: commit 3 (Rule 28).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -367,4 +367,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Sharded Bun tests, split check waves, separated `desktop:e2e:visual`, set `--test-isolation=none`, cached `shown.ts` with hover/focus keys, and added CI caches with verified PR-scoped `gitleaks` (rule 20; owner approved 2026-12-21).
+- 2026-12-21 Added incremental desktop test/renderer cache with mid-build race check, main bundle splitting, dev hot reload, lazy PDF/Playwright loads, speed baseline cache, concurrent harness tests, and synced AGENTS/CHECKS docs.

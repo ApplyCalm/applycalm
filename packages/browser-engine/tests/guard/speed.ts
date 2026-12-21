@@ -49,6 +49,13 @@ function job(): number {
   return new Set(words.map((word) => word.replaceAll(/\p{M}/gu, ""))).size;
 }
 
+let fixedJobMs: number | undefined;
+
+function fixedUnitMs(): number {
+  fixedJobMs ??= fewestMs(job, "the fixed job");
+  return fixedJobMs;
+}
+
 /** Asserts that `ms` is under three times `base` and `slack` more, and names both times if not. */
 export function within(ms: number, base: number, slack: number, label: string): void {
   assert.ok(
@@ -59,12 +66,11 @@ export function within(ms: number, base: number, slack: number, label: string): 
 
 /**
  * A guard speed test that fails past `most` times the fixed job's CPU, so a guard slow on every
- * field fails though each comparison holds. `most` is four times the test's ratio under coverage
- * on a laptop, rounded up to 5, so a guard five times slower fails under coverage on any computer.
+ * field fails though each comparison holds.
  */
 export function speedTest(name: string, most: number, body: () => void): void {
   void test(name, SPEED, () => {
-    const unit = fewestMs(job, "the fixed job");
+    const unit = fixedUnitMs();
     const started = cpuMs();
     body();
     const spent = cpuMs() - started;

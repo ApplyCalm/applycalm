@@ -30,23 +30,26 @@ Ask every decision with your question tool (`AskUserQuestion` in Claude Code). N
 
 ## Commands
 
-| Command                 | What it does                                                                                              |
-| :---------------------- | :-------------------------------------------------------------------------------------------------------- |
-| `bun install`           | Installs the packages and points git at the hooks in `.githooks/`                                         |
-| `bun run check`         | Runs every check: format, lint, types, tests and repository rules. Run it before a commit                 |
-| `bun run fmt`           | Formats every file. Run it before `bun run check`                                                         |
-| `bun run test`          | Runs the tests alone                                                                                      |
-| `bun run desktop:build` | Builds the desktop app into `apps/desktop/dist/pack`                                                      |
-| `bun run desktop:dev`   | Runs the desktop app for development: the page with hot reload, and the main process restarted on change  |
-| `bun run desktop:e2e`   | Builds a test copy of the desktop app and runs its end-to-end tests on Electron's Node, in the background |
+| Command                      | What it does                                                                                                        |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| `bun install`                | Installs the packages and points git at the hooks in `.githooks/`                                                   |
+| `bun run check`              | Runs every check: format, lint, types, tests and repository rules. Run it before a commit                           |
+| `bun run fmt`                | Formats every file. Run it before `bun run check`                                                                   |
+| `bun run test`               | Runs the unit tests alone                                                                                           |
+| `bun run test:speed`         | Runs the guard unit and speed tests directly                                                                        |
+| `bun run typecheck:spikes`   | Typechecks the archived Phase 0 spikes under `spikes/`                                                              |
+| `bun run desktop:build`      | Builds the desktop app into `apps/desktop/dist/pack`                                                                |
+| `bun run desktop:dev`        | Runs the desktop app for development: the page with hot reload, and the main process restarted on change            |
+| `bun run desktop:e2e`        | Builds a test copy of the desktop app and runs its functional end-to-end tests on Electron's Node in the background |
+| `bun run desktop:e2e:visual` | Builds a test copy of the desktop app and runs the `apps/desktop/tests/e2e/measured.e2e.ts` visual regression pass  |
 
 Work on a branch and open a pull request. The branch rules on `main` refuse a direct push, a force push and a pull request with a failing check. The owner merges by rebase so every commit keeps its message.
 
 ## Finish one feature before starting another
 
-1. Before starting a feature, fetch `origin/main` and check the previous feature's pull request. If it is still open, stay on that work. Fix failures, resolve conflicts and finish its reviews. Do not start another feature, open a follow-up branch for it or stack it on the waiting pull request.
+1. Before starting a feature, fetch `origin/main` and check open pull requests. Fix failures, resolve conflicts and finish active reviews before branching off stale code. When a pull request is green and waiting only on the owner's manual merge, non-overlapping feature work may proceed on a separate branch from `origin/main`.
 2. Once the [merge gates](./docs/ENGINEERING.md#6-merge-gates) pass, tell the owner which pull request is ready, what you verified and what still needs their review. Stop for the owner's manual merge. A green check or a council report gives no permission to merge.
-3. Verify that the pull request merged into `main`, fetch the updated branch and try the changed workflow there. If the owner closed it without merging, record what was dropped. Start the next feature from the updated `origin/main`.
+3. Verify that each merged pull request works on updated `origin/main` and record anything dropped if the owner closed it without merging.
 4. Report work on a branch, work waiting for merge and work verified on `main` separately. Count only the last group as delivered. Say which build you tested and what remains unverified.
 
 The commit hooks run `bun run check` and the commit rules. Never skip a hook with `--no-verify`. CI runs the same checks on every pull request, so a skipped hook only moves the failure.
@@ -103,19 +106,17 @@ These rules apply from the first line of app code. `docs/CHECKS.md` lists the ch
 26. **Start every entry point with its check.** Every Electron IPC handler and every `ac_` MCP tool parses its input with a schema before it uses it. The harness and the page are untrusted callers.
 27. **Never call Bun in shipped code.** No `bun:` import and no `Bun.` call in code that ships in the app ([ENGINEERING §1.2](./docs/ENGINEERING.md)).
 28. **Never change the guard as a side effect.** A change to the action guard, the MCP tool definitions or the harness lockdown is its own task, and the owner reads it line by line.
-29. **Build what T3 Code has, wherever it serves job applications.** `docs/T3_FEATURES.md` gives every T3 Code feature a phase. Leave one out only when it is specific to code or breaks a safety rule or a principle of the README, and say which in its row. Before you build a feature, read its row and how T3 Code's source does it. The owner chose this on 2026-12-01. By eye.
-30. **Test every screen as a designer would.** Wait in an end-to-end test with `shown(locator)`, which then reviews the app's page, so a design flaw fails the test as a broken button does: a row without the border its siblings have, a block or its text a few pixels off the line its neighbours share, rows of one list at uneven gaps, corners that nothing shows, a field whose edge shows under 3 to 1, a card inside a card, a part past the edge of its panel, or a corner or space off the tokens' scale. Read the pictures of every screen you changed as a designer, against `docs/DESIGN.md`, and name in the hand-off each flaw you found and what you did. The owner chose this on 2026-12-03. Checked by the design review in the e2e tests and by the linter (`eslint/no-restricted-properties`). The reading is by eye.
+29. **Build what T3 Code has, wherever it serves job applications.** `docs/T3_FEATURES.md` gives every T3 Code feature a phase. Leave one out when it is specific to code or breaks a safety rule or a principle of the README, and say which in its row. Freeze further T3 UI parity work until real Greenhouse, Lever and Ashby applications work end to end (approved on 2026-12-21). Before building a harness feature, read how T3 Code's source does it. By eye.
+30. **Test every screen as a designer would.** Wait in an end-to-end test with `shown(locator)`, which reviews the app's page for layout, contrast, border, alignment, spacing and corner flaws, and run `bun run desktop:e2e:visual` when visual baselines change. Read the pictures of every screen you changed against `docs/DESIGN.md`, and name in the hand-off each flaw you found and what you fixed. Checked by the design review in the e2e tests and by the linter (`eslint/no-restricted-properties`). The reading is by eye.
 
 ### Before a merge
 
-31. **Run the council on every pull request that changes code.** Three reviewers from three vendors, Claude, GPT 6.2 Sol through Codex at `high` effort and Gemini Neon through Antigravity at `high` thought level, each run the bug brief and the security brief of [ENGINEERING §4](./docs/ENGINEERING.md) on its diff, alone and read-only. Brief each one blind: the diff, the two briefs and the owner's words the change builds, and nothing of yours, so it finds what is there instead of confirming what you told it ([ENGINEERING §4.2](./docs/ENGINEERING.md)). Confirm each finding with a failing test and fix it, or dismiss it in writing on the pull request. Run it again after a push that changes the guard, a tool definition, the lockdown or a check. When Codex or Antigravity fails, run the same brief through OpenCode in its place. When CodeRabbit says its review limit is reached, do not wait for it: the council's review stands in its place. The owner chose this on 2026-12-03, CodeRabbit's limit and blind briefs on 2026-12-15, and the models and the OpenCode stand-in on 2026-12-20. By eye.
+31. **Run the council on security-sensitive pull requests.** Three reviewers from three vendors, Claude, GPT 6.2 Sol through Codex at `high` effort and Gemini Neon through Antigravity at `high` thought level, run the bug brief and the security brief of [ENGINEERING §4](./docs/ENGINEERING.md) blind and read-only when a pull request changes the action guard (`packages/browser-engine/src/guard/`, `packages/browser-engine/src/act.ts`), MCP tool definitions (`packages/harness-bridge/src/tools/`), harness lockdown (`packages/harness-bridge/src/codex/lockdown.ts`, `packages/harness-bridge/src/codex/session.ts`), Electron security or preload code (`apps/desktop/src/main/main.ts`, `apps/desktop/src/preload/`), storage migrations (`packages/core/src/migrations/`), or checks (`checks/`). Cap council review at one round per push: confirm and fix P0/P1 bugs or security findings with a failing test, and record lower-priority ideas under Next in `PROGRESS.md` instead of looping on speculative edge cases. Ordinary UI, build, test and non-security changes rely on `bun run check`, targeted E2E runs and the owner's review. When Codex or Antigravity fails, run the same brief through OpenCode. When CodeRabbit hits its review limit, do not wait for it. Approved by the owner on 2026-12-21. By eye.
 
-32. **Show the change in the pull request description.** Follow the [pull request template](./.github/pull_request_template.md). Lead with what changed for the person using the app. Put screenshots right below that summary, before test results. By eye.
+32. **Show user-facing changes in the pull request description.** Follow the [pull request template](./.github/pull_request_template.md). Lead with what changed for the person using the app. By eye.
 
-    - Show each new feature in use. For a fix or an update to an existing screen, put **Before** from the base build beside **After** from the proposed build. Match the data, window size, theme, language and point in the workflow. For a change over time, show the steps in order.
-    - Capture the actual app with made-up data only (rule 8). Include English and Arabic for interface changes. Give each example a caption that says what to look for and each image descriptive alt text. Keep the main example visible and fold extra views under a descriptive heading.
-    - Embed the images so they load inside the GitHub description. Check the posted description and refresh the pictures after any push that changes what they show. Keep review pictures separate from approved test references.
-    - If nothing visible changed, say why in one sentence. If a comparison is unavailable, show the state you can capture and explain what is missing.
+    - For user-facing UI changes, capture the actual app with made-up data only (rule 8). Include one main English screenshot (Before and After when updating an existing screen), and add an Arabic screenshot whenever layout, direction or RTL styling changes. Give each image a caption and descriptive alt text, and embed it so it loads inside GitHub.
+    - For backend, check, build, performance or other non-visual pull requests, state in one sentence that nothing visible changed and skip screenshot shoots.
 
 ### When you hand off
 

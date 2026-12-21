@@ -11,7 +11,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as pack } from "electron-builder";
 import { build as buildPage } from "vite";
-import { canReuseTestApp, stampOf, syncTestApp } from "./build-cache.ts";
+import {
+  canReuseTestApp,
+  collectWorkspaceDeps,
+  inputsHash,
+  inputsUnchanged,
+  readCachedDeps,
+  rendererBaseInputs,
+  reuseCachedDir,
+  stampOf,
+  syncTestApp,
+} from "./build-cache.ts";
 import { buildTarget, windowsElectron } from "./build-target.ts";
 import { copyCvFonts } from "./cv-fonts.ts";
 import { writePlaybooks } from "./playbooks.ts";
@@ -47,9 +57,11 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
     Bun.build({
       entrypoints: [src("main/main.ts")],
       outdir,
-      naming: "main.js",
+      naming: { entry: "main.js", chunk: "chunks/[name]-[hash].js" },
       target: "node",
       format: "esm",
+      splitting: true,
+      minify: true,
       external: ["electron"],
       define: { APPLYCALM_TEST_BUILD: String(forTests), APPLYCALM_DEV_BUILD: String(devBuild) },
     }),
@@ -139,14 +151,44 @@ if (forTests) {
   rmSync(devTest, { recursive: true, force: true });
   mkdirSync(devTest, { recursive: true });
 }
-await Promise.all([
-  bundleMain(stage, false),
-  buildPage({
+
+async function buildRenderer(stageRenderer: string): Promise<void> {
+  const repo = join(desktop, "..", "..");
+  const baseInputs = rendererBaseInputs(desktop, repo);
+  const cacheRoot = join(desktop, "dist", "cache", "renderer");
+  const cacheFiles = join(cacheRoot, "files");
+  const stampFile = join(cacheRoot, ".renderer-stamp");
+  const depsFile = join(cacheRoot, ".renderer-deps.json");
+  if (forTests && !clean && !windows) {
+    const cachedDeps = readCachedDeps(depsFile);
+    if (cachedDeps !== undefined) {
+      const expected = inputsHash([...baseInputs, ...cachedDeps]);
+      if (reuseCachedDir(stampFile, expected, cacheFiles, stageRenderer)) return;
+    }
+  }
+  const preBase = forTests && !windows ? inputsHash(baseInputs) : "";
+  const buildStartedMs = Date.now();
+  const built = await buildPage({
     configFile: join(desktop, "vite.config.ts"),
     root: join(desktop, "src", "renderer"),
-    build: { outDir: join(stage, "renderer") },
+    build: { outDir: stageRenderer },
     logLevel: "warn",
-  }),
+  });
+  if (forTests && !windows) {
+    mkdirSync(cacheRoot, { recursive: true });
+    rmSync(stampFile, { force: true });
+    const deps = collectWorkspaceDeps(built, repo);
+    if (inputsUnchanged(preBase, baseInputs, deps, buildStartedMs)) {
+      writeFileSync(depsFile, JSON.stringify(deps));
+      const nextStamp = inputsHash([...baseInputs, ...deps]);
+      syncTestApp(stageRenderer, cacheFiles, stampFile, nextStamp);
+    }
+  }
+}
+
+await Promise.all([
+  bundleMain(stage, false),
+  buildRenderer(join(stage, "renderer")),
   ...(forTests ? [bundleMain(devTest, true)] : []),
 ]);
 // The measured pass loads axe-core from the page's own address, which the page's policy allows.

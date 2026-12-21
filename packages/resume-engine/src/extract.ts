@@ -5,14 +5,8 @@
 // oxlint-disable-next-line typescript/triple-slash-reference
 /// <reference path="./pdf-worker.d.ts" />
 import mammoth from "mammoth";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { WorkerMessageHandler } from "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import { pdfReading, textItemsOf } from "./pdf-lines.ts";
 export { docxSize } from "./zip.ts";
-
-// PDF.js runs its worker in this thread when it finds it on globalThis. Without this it imports
-// pdf.worker.mjs from beside the code, a file a bundled main process does not have.
-Object.assign(globalThis, { pdfjsWorker: { WorkerMessageHandler } });
 
 export type CvKind = "pdf" | "docx";
 
@@ -21,7 +15,33 @@ export interface CvFile {
   readonly bytes: Uint8Array;
 }
 
+type PdfModule = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+
+/** Caches an async loader after success while clearing failed attempts so callers can retry. */
+export function memoizeAsync<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | undefined;
+  return () => {
+    pending ??= load().catch((error: unknown) => {
+      pending = undefined;
+      throw error;
+    });
+    return pending;
+  };
+}
+
+// Load PDF.js lazily so desktop startup does not parse its 3.3 MB bundle before a PDF is imported.
+const loadPdf = memoizeAsync<PdfModule>(async () => {
+  const [pdf, { WorkerMessageHandler }] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.mjs"),
+  ]);
+  // PDF.js runs its worker in this thread when it finds it on globalThis.
+  Object.assign(globalThis, { pdfjsWorker: { WorkerMessageHandler } });
+  return pdf;
+});
+
 async function pdfText(bytes: Uint8Array): Promise<string> {
+  const { getDocument } = await loadPdf();
   // PDF.js takes the bytes it is given, so it gets a copy and the caller keeps theirs.
   const task = getDocument({
     data: bytes.slice(),
