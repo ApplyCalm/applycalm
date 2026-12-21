@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 1 (`perf/dev-loop-speed`) commit 2: build/renderer cache with mid-build invalidation, dev hot reload, lazy PDF/Playwright, speed baseline cache, concurrent tests, docs. Next: commit 3 (Rule 28).
+PR 1 (`perf/dev-loop-speed`) commit 3 (Rule 28): guard fast-path, `person-only.ts` test budget, Codex binary cache with Windows `Path`/`PATHEXT` lookup, single-server startup. Next: open PR 1, build PR 2.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -367,4 +367,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Added incremental desktop test/renderer cache with mid-build race check, main bundle splitting, dev hot reload, lazy PDF/Playwright loads, speed baseline cache, concurrent harness tests, and synced AGENTS/CHECKS docs.
+- 2026-12-21 Added guard fast-path short-circuit in `sensitive.ts`, explicit `forAgent` budget in `person-only.ts`, fingerprint-keyed Codex binary cache (with Windows `Path`/`PATHEXT` resolution and Settings refresh clearing), and single-server Codex startup (rule 28).

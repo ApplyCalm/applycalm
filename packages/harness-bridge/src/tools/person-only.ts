@@ -273,6 +273,7 @@ const SAVED_MS = 5_000;
  */
 export function forAgent<Saved extends { readonly question: string }>(
   saved: readonly Saved[],
+  budgetMs = SAVED_MS,
 ): Saved[] {
   const since = process.threadCpuUsage();
   const unread = [...new Set(saved.map(({ question }) => question))].filter(
@@ -285,11 +286,11 @@ export function forAgent<Saved extends { readonly question: string }>(
     .filter((question) => !savedAsked.has(question))
     .toSorted((one, other) => one.length - other.length);
   for (const [at, question] of read.entries()) {
-    const left = at === 0 ? READ_MS : SAVED_MS - workedSince(since);
+    const left = at === 0 ? READ_MS : budgetMs - workedSince(since);
     if (left <= 0) break;
     const refusal = personOnly({ question }, left);
     // Only the clock cuts a read short; a question its whole 10 s leave unread is refused for good.
-    if (refusal === "long" && at > 0 && workedSince(since) >= SAVED_MS) break;
+    if (refusal === "long" && at > 0 && workedSince(since) >= budgetMs) break;
     savedAsked.set(question, refusal === undefined);
   }
   return saved.filter(({ question }) => savedAsked.get(question) === true);

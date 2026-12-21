@@ -2,8 +2,8 @@
 // read.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askVerdict, personOnly } from "../../src/tools/person-only.ts";
-import { type FillRun, looked, saved, slowTest, withRun } from "./fill-run.ts";
+import { askVerdict, forAgent, personOnly } from "../../src/tools/person-only.ts";
+import { type FillRun, looked, saveMany, slowTest, withRun } from "./fill-run.ts";
 import {
   ARABIC_READS,
   countedDraft,
@@ -46,7 +46,11 @@ void slowTest(
           ...Array.from({ length: 10 }, (_none, line) => lines(line + 1)),
         ].join("\n"),
       );
-      for (const project of projects) await saved(folder, other, project, "Made a sample report.");
+      await saveMany(
+        folder,
+        other,
+        projects.map((project) => [project, "Made a sample report."]),
+      );
       const worked = async (question: string) => {
         const since = process.cpuUsage();
         const found = await looked(server, question);
@@ -61,34 +65,48 @@ void slowTest(
     }),
 );
 
+void test("forAgent reads the shortest saved questions first, stops at its CPU budget, and resumes on the next call without handing over a sensitive question", () => {
+  const slow = ["0", "1", "2", "3"].map((tag) => ({
+    question: parted(tag),
+    answer: "Kept the books.",
+  }));
+  const passport = { question: `${parted("9")}\nPassport number`, answer: "K0000000" };
+  const notice = { question: "Notice period for budget check", answer: "4 weeks" };
+  const all = [...slow, passport, notice];
+  const batches: (readonly (typeof all)[number][])[] = [];
+  while ((batches.at(-1)?.length ?? 0) !== slow.length + 1 && batches.length < slow.length + 2) {
+    batches.push(forAgent(all, 5));
+  }
+  assert.ok(batches.length > 1, `${batches.length} batches`);
+  assert.ok(batches[0]?.some(({ question }) => question === notice.question));
+  batches.push(forAgent(all, 5));
+  assert.ok(batches.every((found) => found.every(({ answer }) => answer !== "K0000000")));
+  assert.deepEqual(
+    batches
+      .at(-1)
+      ?.map(({ question }) => question)
+      .toSorted((a, b) => a.localeCompare(b)),
+    [notice.question, ...slow.map(({ question }) => question)].toSorted((a, b) =>
+      a.localeCompare(b),
+    ),
+  );
+});
+
 void slowTest(
-  "ac_qa_lookup reads the shortest saved questions first, so an answer saved after slower ones is found at once, and gives no answer whose question it has not read",
+  "ac_qa_lookup hands on safe saved answers including long questions while excluding sensitive ones",
   () =>
     withFill(async ({ server, folder, other }) => {
-      // About 27 s of reading, so the first lookup leaves some unread on a computer three times as fast.
-      const slow = "abcdefghijklmnopqrstuvwxyz0123".split("").map(parted);
-      for (const question of slow) await saved(folder, other, question, "Kept the books.");
-      // The longest, so read last, and an answer given before ac_ask_user refused its question.
-      await saved(folder, other, `${parted("d")}\nPassport number`, "K0000000");
-      await saved(folder, other, "Notice period", "4 weeks");
-      // Each lookup reads at least one, so the 32 take at most 32 lookups on a slow computer.
-      const lookups = [];
-      while (lookups.at(-1)?.length !== slow.length + 1 && lookups.length < slow.length + 2) {
-        const since = process.cpuUsage();
-        lookups.push(await looked(server, ""));
-        assert.ok(workedSince(since) < 7_500, `${workedSince(since)} ms`);
-      }
-      assert.ok(lookups.length > 1, `${lookups.length} lookups`);
-      assert.ok(lookups[0]?.some(([question]) => question === "Notice period"));
-      // One more reads the passport question, the longest, when the last lookup left it unread.
-      lookups.push(await looked(server, ""));
-      assert.ok(lookups.every((found) => found.every(([, answer]) => answer !== "K0000000")));
+      const slow = ["4", "5", "6"].map(parted);
+      await saveMany(folder, other, [
+        ...slow.map((question): readonly [string, string] => [question, "Kept the books."]),
+        [`${parted("7")}\nPassport number`, "K0000000"],
+        ["Notice period", "4 weeks"],
+      ]);
+      const found = await looked(server, "");
+      assert.ok(found.every(([, answer]) => answer !== "K0000000"));
       assert.deepEqual(
-        lookups
-          .at(-1)
-          ?.map(([question]) => question)
-          .toSorted(),
-        ["Notice period", ...slow].toSorted(),
+        found.map((entry) => entry[0] ?? "").toSorted((a, b) => a.localeCompare(b)),
+        ["Notice period", ...slow].toSorted((a, b) => a.localeCompare(b)),
       );
     }),
 );
@@ -97,30 +115,36 @@ void test("ac_qa_lookup leaves out each saved question too long to read and read
   withFill(async ({ server, folder, other }) => {
     // Each is short as saved and over 2,000 characters once its ligatures are spelled out.
     const grown = Array.from({ length: 12 }, (_, at) => `Project ${at}: ${"ﷺ".repeat(112)}`);
-    for (const question of grown) await saved(folder, other, question, "Made a sample report.");
     const start =
       "What is the earliest date you could start this role if we offered it to you after the interview and gave you time to finish your current notice period?";
-    await saved(folder, other, start, "From 1 March");
+    await saveMany(folder, other, [
+      ...grown.map((question): readonly [string, string] => [question, "Made a sample report."]),
+      [start, "From 1 March"],
+    ]);
     assert.deepEqual(await looked(server, ""), [[start, "From 1 March"]]);
   }));
 
 void test("ac_qa_lookup leaves out a saved answer to a question whether the person holds a thing that goes on past it, or whose words name a field only they fill, and keeps one that asks no more", () =>
   withFill(async ({ server, folder, other }) => {
     const held = "Do you have a valid UK passport?";
-    await saved(folder, other, "Do you have a bank account IBAN?", "XX00 0000 0000 0000");
-    await saved(folder, other, "Do you have a bank account disclose your IBAN", "XX00 0000");
     // Saved before Question 83, whose words name a bank account.
-    await saved(folder, other, "Do you have a bank account in the UK?", "Yes");
-    await saved(folder, other, held, "Yes");
+    await saveMany(folder, other, [
+      ["Do you have a bank account IBAN?", "XX00 0000 0000 0000"],
+      ["Do you have a bank account disclose your IBAN", "XX00 0000"],
+      ["Do you have a bank account in the UK?", "Yes"],
+      [held, "Yes"],
+    ]);
     assert.deepEqual(await looked(server, "Do you have"), [[held, "Yes"]]);
   }));
 
 void test("ac_qa_lookup leaves out a saved answer whose question holds an odd character, as an Arabic question saved with a mark of direction, so the agent asks it again in plain characters (Question 102)", () =>
   withFill(async ({ server, folder, other }) => {
     const notice = "ما مدة الإشعار لديك؟";
-    await saved(folder, other, `${String.fromCharCode(0x200f)}${notice}`, "أربعة أسابيع");
-    await saved(folder, other, `Email ${String.fromCharCode(0x2709, 0xfe0f)} updates`, "Weekly");
-    await saved(folder, other, notice, "شهر");
+    await saveMany(folder, other, [
+      [`${String.fromCharCode(0x200f)}${notice}`, "أربعة أسابيع"],
+      [`Email ${String.fromCharCode(0x2709, 0xfe0f)} updates`, "Weekly"],
+      [notice, "شهر"],
+    ]);
     assert.deepEqual(await looked(server, ""), [[notice, "شهر"]]);
   }));
 
@@ -138,9 +162,11 @@ void slowTest(
       const start = `When could you start? ${notices.join(", ")}.`;
       assert.ok(start.length > PAST_READS_QUESTION.length);
       // No other test reads "Relocation", so it is read first and the long question after it.
-      await saved(folder, other, "Relocation", "Yes, within the UK");
-      await saved(folder, other, PAST_READS_QUESTION, "Made a sample report.");
-      await saved(folder, other, start, "From 1 March");
+      await saveMany(folder, other, [
+        ["Relocation", "Yes, within the UK"],
+        [PAST_READS_QUESTION, "Made a sample report."],
+        [start, "From 1 March"],
+      ]);
       const found = await looked(server, "");
       assert.equal(found.length, 2);
       assert.deepEqual(

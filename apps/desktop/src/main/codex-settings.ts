@@ -6,11 +6,12 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { makeCodexClient } from "@applycalm/harness-bridge/codex/client";
 import {
-  Catalog,
+  type Catalog,
   lockedAnswer,
   probeLaunchArguments,
 } from "@applycalm/harness-bridge/codex/lockdown";
 import { startCodex } from "@applycalm/harness-bridge/codex/process";
+import { clearBinaryCaches, readBundledCatalog } from "@applycalm/harness-bridge/codex/session";
 import { modelTraits } from "@applycalm/harness-bridge/codex/traits";
 import {
   type CodexModelOption,
@@ -20,7 +21,7 @@ import {
   startCodexApiKeyLogin,
   startCodexChatGptLogin,
 } from "@applycalm/harness-bridge/codex/probe";
-import { Cause, Effect, Exit, Fiber, Option, type Redacted, Result, Schema } from "effect";
+import { Cause, Effect, Exit, Fiber, Option, type Redacted, Result } from "effect";
 import type {
   CodexOverview,
   CodexSignInResult,
@@ -62,26 +63,14 @@ export function runnableModels(
 }
 
 /**
- * The catalog a locked run takes its model from, which `model/list` may list more than. An
- * interrupted read stops the command, so a Codex that hangs there never outlives its overview.
+ * The catalog a locked run takes its model from, which `model/list` may list more than. Reuses the
+ * binary-fingerprint cache shared with turn startup; an interrupted read stops the command.
  */
 export const bundledCatalog = (
   program: string,
   cwd: string,
   env: Readonly<Record<string, string>>,
-) =>
-  Effect.tryPromise((signal) =>
-    runFile(program, ["debug", "models", "--bundled"], {
-      cwd,
-      env,
-      maxBuffer: 64 * 1024 * 1024,
-      signal,
-    }),
-  ).pipe(
-    Effect.flatMap((printed) =>
-      Schema.decodeUnknownEffect(Schema.fromJsonString(Catalog))(printed.stdout),
-    ),
-  );
+) => readBundledCatalog(program, cwd, env);
 
 export interface ProbeOverviewInput {
   /** The Codex the caller found, or null when it found none. */
@@ -295,6 +284,7 @@ export function checkAccount(
 export async function probeCodexOverview(input: ProbeOverviewInput): Promise<CodexOverview> {
   const { binaryPath, signal } = input;
   signal?.throwIfAborted();
+  clearBinaryCaches();
   if (binaryPath === null) return emptyOverview(input, "missing", null, "");
   const versionRead = await readVersionLine(binaryPath, input.env, signal);
   if (versionRead.kind === "missing") return emptyOverview(input, "missing", null, "");
