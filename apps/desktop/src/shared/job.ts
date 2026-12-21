@@ -454,8 +454,9 @@ export const JobViewSchema = Schema.Struct({
   /** The ids of the forms its tabs hold, or Send it let go and that have not reached their site. */
   heldOpen: Schema.Array(Schema.String),
   /**
-   * Those whose tab another application's turn has now, so Send it waits (Next 340), and those
-   * gone whose end is not noted yet, so Send it is off until the line says how each ended.
+   * Those whose tab another application's turn has now, so Send it waits (Next 340). With them,
+   * those gone whose end is not noted yet, which `heldOpen` leaves out, so Send it is off on them
+   * until the line says how each ended, or goes as a newer form takes it (Next 344).
    */
   heldWaiting: Schema.Array(Schema.String),
   /** The agent its next turn runs with: the person's pick, or Settings' while there is none. */

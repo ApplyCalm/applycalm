@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 344 is on `ended-form-waits`: the fix and its test are in, then the council.
+Next 344 is PR 369 on `ended-form-waits`: council round 1 answered, round 2 next.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -345,6 +345,7 @@ The stack holds 235 to 246.
 344. Done.
 345. Print each CV line in its own direction, as the card shows it: an Arabic CV's PDF puts an English line's full stop at its start (council on PR 368).
 346. Give the fit card's reasons and points their own direction, as agent messages have (council on PR 368).
+347. Show how a held form ended when its end note fails to write: today its card keeps Send it off until the app restarts (council on PR 369).
 
 ## Questions
 
