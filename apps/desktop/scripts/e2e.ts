@@ -36,12 +36,14 @@ const MEASURED_CONCURRENT_CORES = 6;
 const STOP_GRACE_MS = 3_000;
 const STOP_SIGNALS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
-/** Selects e2e files matching `requested` (exact filename or stem), or all files when empty. */
+const VISUAL_SUITE = "measured.e2e.ts";
+
+/** Selects e2e files matching `requested` (exact filename or stem), or functional suites when empty. */
 export function selectE2eFiles(
   all: readonly string[],
   requested: readonly string[],
 ): readonly string[] {
-  if (requested.length === 0) return all;
+  if (requested.length === 0) return all.filter((name) => name !== VISUAL_SUITE);
   const chosen: string[] = [];
   for (const raw of requested) {
     const target = basename(raw);
@@ -62,6 +64,8 @@ function orderSlowFirst(names: readonly string[]): string[] {
 }
 
 function e2eConcurrency(): number {
+  const raw = Number(process.env["APPLYCALM_E2E_JOBS"]);
+  if (Number.isInteger(raw) && raw >= 1 && raw <= 8) return raw;
   // With twelve slots, an app stalled on exit even without shader writes. Four slots let the
   // measured pass run both languages and themes together without competing with other suites.
   return Math.min(4, Math.max(2, availableParallelism() - 2));

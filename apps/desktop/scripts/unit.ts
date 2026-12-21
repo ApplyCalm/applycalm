@@ -16,7 +16,7 @@ const files = ["renderer", "storage"].flatMap((part) => {
     .filter((name) => name.endsWith(".test.ts"))
     .map((name) => join(folder, name));
 });
-const result = spawnSync(electron, ["--test", ...files], {
+const result = spawnSync(electron, ["--test", "--test-isolation=none", ...files], {
   stdio: "inherit",
   env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
 });

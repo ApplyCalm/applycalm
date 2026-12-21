@@ -2,15 +2,15 @@
 
 ## Now
 
-PR 373. 116 focused and 92 desktop tests passed. Check reviews.
+PR 1 (`perf/dev-loop-speed`) commit 1 (judge paths): parallel check waves, sharded Bun tests, `--test-isolation=none`, `desktop:e2e:visual`, `shown.ts` cache, CI caches. Next: docs, build/test, Codex.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
-2. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
-3. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
+2. Done.
+3. Done.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later, and `--ignore=GHSA-rfgr-cjwv-66j6` once it allows `semver` 7.8.6 or later (Question 103).
 6. Done.
@@ -367,4 +367,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Retry corrections across tabs.
+- 2026-12-21 Sharded Bun tests, split check waves, separated `desktop:e2e:visual`, set `--test-isolation=none`, cached `shown.ts` with hover/focus keys, and added CI caches with verified PR-scoped `gitleaks` (rule 20; owner approved 2026-12-21).

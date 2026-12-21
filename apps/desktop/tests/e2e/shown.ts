@@ -2,8 +2,15 @@
 // so a missing border or a block off its line fails the test as a broken button does.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import type { Locator, Page } from "playwright-core";
-import { drawnFrom, LOOKED_AT, pageTools, seen, type Seen } from "./design-facts.ts";
+import type { JSHandle, Locator, Page } from "playwright-core";
+import {
+  drawnFrom,
+  LOOKED_AT,
+  type PageTools,
+  pageTools,
+  seen,
+  type Seen,
+} from "./design-facts.ts";
 import { designFaults } from "./design.ts";
 import { fieldFaults } from "./page-facts.ts";
 
@@ -13,8 +20,17 @@ const WAIT_MS = 30_000;
 /** Where the app's own pages are served: its own scheme, and a dev server added at its start. */
 const appAddresses = new Set(["applycalm://app/"]);
 
-// A screen the review passed, known by a hash of what it read, is not judged again.
+// A screen the review passed, known by a hash of what it read or its page state, is not judged again.
 const passed = new Set<string>();
+const passedStates = new Set<string>();
+
+interface CachedTools {
+  readonly sheetHash: string;
+  readonly handle: JSHandle<PageTools>;
+}
+
+const pageToolCache = new WeakMap<Page, CachedTools>();
+const trackedPages = new WeakSet<Page>();
 
 /** Reviews the pages under `address` as the app's own, as the dev build's page served by Vite. */
 export function reviewPagesAt(address: string): void {
@@ -78,13 +94,105 @@ function limitOf(timeout: number | undefined): number {
   return timeout ?? WAIT_MS;
 }
 
-/** Every part of the page as it is at rest, read with the tools the page keeps while it reads. */
-async function readPage(page: Page): Promise<Seen[]> {
-  const tools = await page.evaluateHandle(pageTools);
+interface PageSnapshot {
+  readonly state: string;
+  readonly sheetHash: string;
+}
+
+/** In the page: summarizes DOM, styles, controls and scroll so identical passed screens skip review. */
+function readState(): PageSnapshot {
+  let sheetSeed = 2166136261;
+  let ruleCount = 0;
+  const walk = (rules: CSSRuleList): void => {
+    for (const rule of rules) {
+      ruleCount += 1;
+      const text = rule.cssText;
+      for (let i = 0; i < text.length; i += 1) {
+        sheetSeed ^= text.charCodeAt(i);
+        sheetSeed = Math.imul(sheetSeed, 16777619);
+      }
+      if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
+    }
+  };
+  for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets])
+    walk(sheet.cssRules);
+  const sheetHash = `${String(ruleCount)}:${(sheetSeed >>> 0).toString(16)}`;
+  const root = document.documentElement;
+  const body = document.body;
+  const controls = [...body.querySelectorAll("input, textarea, select")].map((el) =>
+    el instanceof HTMLInputElement
+      ? `i:${el.type}:${el.value}:${String(el.checked)}:${String(el.disabled)}`
+      : el instanceof HTMLTextAreaElement
+        ? `t:${el.value}:${String(el.disabled)}`
+        : el instanceof HTMLSelectElement
+          ? `s:${String(el.selectedIndex)}:${String(el.disabled)}`
+          : "",
+  );
+  const scrolls = [...body.querySelectorAll("*")]
+    .filter((el) => el.scrollTop !== 0 || el.scrollLeft !== 0)
+    .map((el) => `${el.tagName}:${Math.round(el.scrollTop)},${Math.round(el.scrollLeft)}`);
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const viewport = `${innerWidth}x${innerHeight}@${devicePixelRatio}:${dark}`;
+  const elemKey = (el: Element | null): string => {
+    let key = "";
+    for (let at = el; at && at !== body; at = at.parentElement)
+      key += `${at.tagName}${at.parentElement ? [...at.parentElement.children].indexOf(at) : 0}/`;
+    return key;
+  };
+  const state = [
+    `${location.pathname}${location.hash}`,
+    viewport,
+    ...[root, body].map(
+      (el) =>
+        `${el.dir}|${el.lang}|${el.className}|${el.getAttribute("style") ?? ""}|${JSON.stringify(el.dataset)}`,
+    ),
+    elemKey(document.activeElement),
+    [...body.querySelectorAll(":hover")].map(elemKey).join(","),
+    sheetHash,
+    controls.join(";"),
+    scrolls.join(";"),
+    body.innerHTML,
+  ].join("\0");
+  return { state, sheetHash };
+}
+
+async function clearTools(page: Page): Promise<void> {
+  const cached = pageToolCache.get(page);
+  pageToolCache.delete(page);
+  if (cached === undefined || page.isClosed()) return;
   try {
-    return await page.evaluate(seen, { properties: LOOKED_AT, tools });
-  } finally {
-    await tools.dispose();
+    await cached.handle.dispose();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/closed|destroyed|detached/i.test(message)) throw error;
+  }
+}
+
+/** Every part of the page as it is at rest, reusing cached stylesheet tools while sheets match. */
+async function readPage(page: Page, sheetHash: string): Promise<Seen[]> {
+  if (!trackedPages.has(page)) {
+    trackedPages.add(page);
+    page.on("load", () => void clearTools(page));
+    page.on("close", () => pageToolCache.delete(page));
+  }
+  let cached = pageToolCache.get(page);
+  if (cached !== undefined && cached.sheetHash !== sheetHash) {
+    await clearTools(page);
+    cached = undefined;
+  }
+  if (cached === undefined) {
+    cached = { sheetHash, handle: await page.evaluateHandle(pageTools) };
+    pageToolCache.set(page, cached);
+  }
+  try {
+    return await page.evaluate(seen, { properties: LOOKED_AT, tools: cached.handle });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/context|disposed|destroyed|detached/i.test(message)) throw error;
+    await clearTools(page);
+    const fresh = { sheetHash, handle: await page.evaluateHandle(pageTools) };
+    pageToolCache.set(page, fresh);
+    return await page.evaluate(seen, { properties: LOOKED_AT, tools: fresh.handle });
   }
 }
 
@@ -96,14 +204,21 @@ async function review(page: Page, start: number, limit: number): Promise<void> {
   if (![...appAddresses].some((address) => page.url().startsWith(address))) return;
   const late = await page.evaluate(atRest, Math.max(0, limit - (Date.now() - start)));
   assert.deepEqual(late, [], `${page.url()}: ${late.join(", ")} runs past the wait's ${limit} ms`);
+  const snapshot = await page.evaluate(readState);
+  const stateKey = createHash("sha256").update(snapshot.state).digest("hex");
+  if (passedStates.has(stateKey)) return;
   const fields = await page.evaluate(fieldFaults);
   assert.deepEqual(fields, [], `${page.url()} shows design flaws:\n${fields.join("\n")}`);
-  const drawn = drawnFrom(await readPage(page));
+  const drawn = drawnFrom(await readPage(page, snapshot.sheetHash));
   const key = createHash("sha256").update(JSON.stringify(drawn)).digest("hex");
-  if (passed.has(key)) return;
+  if (passed.has(key)) {
+    passedStates.add(stateKey);
+    return;
+  }
   const faults = designFaults(drawn);
   assert.deepEqual(faults, [], `${page.url()} shows design flaws:\n${faults.join("\n")}`);
   passed.add(key);
+  passedStates.add(stateKey);
 }
 
 /** Waits for `locator` as Playwright's `waitFor` does, then reviews the page it is on. */

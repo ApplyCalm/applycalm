@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, existsSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { runAll, runInOwnTemp, type Task } from "../run-parallel.ts";
 
@@ -136,4 +136,51 @@ void test("runInOwnTemp keeps every task's result when it cannot remove its fold
   assert.match(results[1]?.output ?? "", /broken/);
   assert.match(results[2]?.output ?? "", /applycalm-tests-/);
   assert.match(results[2]?.output ?? "", /\bE[A-Z]+\b/);
+});
+
+void test("runAll respects a concurrency limit and preserves task order", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "applycalm-limit-"));
+  const script = [
+    'const fs = require("node:fs");',
+    'const path = require("node:path");',
+    'const dir = process.env["LIMIT_DIR"];',
+    'const id = process.env["TASK_ID"];',
+    "const lock = path.join(dir, `active-${id}`);",
+    'fs.writeFileSync(lock, "");',
+    'const seen = fs.readdirSync(dir).filter((n) => n.startsWith("active-")).length;',
+    "fs.writeFileSync(path.join(dir, `peak-${id}`), String(seen));",
+    "setTimeout(() => { fs.unlinkSync(lock); console.log(id); }, 40);",
+  ].join(" ");
+  const make = (id: string): Task => ({
+    name: id,
+    command: process.execPath,
+    args: ["-e", script],
+    env: { ...process.env, LIMIT_DIR: dir, TASK_ID: id },
+  });
+  try {
+    const results = await runAll(
+      [make("one"), make("two"), make("three"), make("four")],
+      undefined,
+      2,
+    );
+    assert.deepEqual(
+      results.map(({ name, output, code }) => ({ name, out: output.trim(), code })),
+      [
+        { name: "one", out: "one", code: 0 },
+        { name: "two", out: "two", code: 0 },
+        { name: "three", out: "three", code: 0 },
+        { name: "four", out: "four", code: 0 },
+      ],
+    );
+    const peaks = readdirSync(dir)
+      .filter((name) => name.startsWith("peak-"))
+      .map((name) => Number(readFileSync(join(dir, name), "utf8")));
+    assert.equal(peaks.length, 4);
+    assert.ok(
+      peaks.every((peak) => peak >= 1 && peak <= 2),
+      `peaks: ${peaks.join(",")}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
