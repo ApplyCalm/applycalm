@@ -181,13 +181,21 @@ function inAList(element: Element): boolean {
   return LIST_ROLES.has(element.role) || element.inList === true;
 }
 
+// Tags that navigate, forward clicks, or embed another document, never clicked even with role=button.
+const BLOCKED_CLICK_TAGS = new Set(["a", "area", "label", "iframe", "object", "embed"]);
+
 /** Layers 1, 2 and 6 for a click. */
 function decideClick(element: Element, context: ActContext): ActDecision {
-  // Refused as choosing in it is, so the tab stays the agent's, as the owner chose on 2026-12-04.
   const tag = tagOf(element);
-  if (drawnList(element) || (element.inList === true && tag !== "select" && tag !== "option"))
-    return refuse("drawn_list");
   const { playbook } = context;
+  const listed =
+    drawnList(element) || (element.inList === true && tag !== "select" && tag !== "option");
+  const multiStepAdvance =
+    playbook?.status === "tested" && playbook.multiStep && playbook.submitRequests.length > 0;
+  // A submit control hands over immediately, even inside a custom list, unless a held step covers it.
+  if (submitsForm(element) && (!multiStepAdvance || listed)) return NEEDS_HUMAN;
+  // Refused as choosing in it is, so the tab stays the agent's, as the owner chose on 2026-12-04.
+  if (listed) return refuse("drawn_list");
   if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
     return NEEDS_HUMAN;
   // Multi-step advance buttons require layer 3 request holds behind them (ATS_PLAYBOOKS.md).
@@ -195,17 +203,13 @@ function decideClick(element: Element, context: ActContext): ActDecision {
   const type = typeOf(element);
   if (
     element.role !== "button" ||
-    tag === "a" ||
-    tag === "area" ||
-    tag === "label" ||
+    BLOCKED_CLICK_TAGS.has(tag) ||
     (tag === "input" && type !== "button" && type !== "submit" && type !== "image") ||
     (tag === "button" && type === "reset")
   )
     return NEEDS_HUMAN;
   if (element.persons === true || isPersonsField(element)) return refuse("sensitive_field");
   if (element.actsElsewhere === true) return refuse("acts_elsewhere");
-  if (submitsForm(element) && !(playbook.multiStep && playbook.submitRequests.length > 0))
-    return NEEDS_HUMAN;
   return onConfirmedSite(context.page, context.confirmedSites) ? ALLOW : NOT_CONFIRMED;
 }
 

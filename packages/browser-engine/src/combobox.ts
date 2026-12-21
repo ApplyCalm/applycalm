@@ -162,6 +162,7 @@ async function openTargetIsSensitive(
 interface RevealState extends WaitState {
   readonly control: Control;
   readonly fillable: boolean;
+  readonly previous: string;
   readonly timeout: number;
 }
 
@@ -207,6 +208,7 @@ async function revealOption(
     return { probe, filled };
   } catch (error) {
     await probe.dispose();
+    if (filled) await cleanupCombobox(element, { ...state, closeList: true, filled });
     throw error;
   }
 }
@@ -331,6 +333,7 @@ export async function chooseCombobox(
       ...options,
       control,
       fillable,
+      previous,
     });
     try {
       return await finishChoice(element, control, probe, { ...options, before, filled, previous });

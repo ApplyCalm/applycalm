@@ -6,8 +6,29 @@ import { Schema } from "effect";
 const NonEmpty = Schema.String.check(Schema.isMinLength(1));
 const AllowedButton = Schema.Union([NonEmpty, Schema.Record(NonEmpty, NonEmpty)]);
 
-/** A playbook's front matter, including guard fields kept out of `ac_playbook_get`. */
-export const PlaybookFront = Schema.Struct({
+/**
+ * Whether `pattern` pins a concrete host before `/` (either an exact host like `boards.greenhouse.io`
+ * or a subdomain glob like `*.greenhouse.io`, optionally with a port), never a hostless wildcard
+ * such as `*?gh_jid=*` or a wildcard host.
+ */
+export function isHostScopedPattern(pattern: string): boolean {
+  const slash = pattern.indexOf("/");
+  const query = pattern.indexOf("?");
+  if (slash === -1 || (query !== -1 && slash > query)) return false;
+  const host = pattern.slice(0, slash);
+  const colon = host.indexOf(":");
+  const name = (colon === -1 ? host : host.slice(0, colon)).toLowerCase();
+  const port = colon === -1 ? undefined : host.slice(colon + 1);
+  if (port !== undefined && port !== "*" && !/^\d+$/.test(port)) return false;
+  if (name === "" || name.startsWith(".") || name.endsWith(".")) return false;
+  if (name.startsWith("*.")) {
+    const base = name.slice(2);
+    return base.includes(".") && !base.startsWith(".") && !base.includes("*");
+  }
+  return !name.includes("*");
+}
+
+const frontFields = {
   id: NonEmpty,
   name: NonEmpty,
   version: Schema.Int,
@@ -18,10 +39,21 @@ export const PlaybookFront = Schema.Struct({
   form_shape: Schema.Literals(["single_page", "multi_step"]),
   allowed_buttons: Schema.Array(AllowedButton),
   submit_request_patterns: Schema.Array(NonEmpty),
-});
+};
+
+const testedPatternsScoped = Schema.makeFilter(
+  (item: { readonly status: "draft" | "tested"; readonly url_patterns: readonly string[] }) =>
+    item.status !== "tested" || item.url_patterns.every(isHostScopedPattern),
+);
+
+/** A playbook's front matter, including guard fields kept out of `ac_playbook_get`. */
+export const PlaybookFront = Schema.Struct(frontFields).check(testedPatternsScoped);
 
 /** A shipped playbook: its front matter's facts and its Markdown text, the agent's guidance. */
-export const PlaybookSchema = Schema.Struct({ ...PlaybookFront.fields, guidance: Schema.String });
+export const PlaybookSchema = Schema.Struct({
+  ...frontFields,
+  guidance: Schema.String,
+}).check(testedPatternsScoped);
 export type Playbook = typeof PlaybookSchema.Type;
 
 /** The list the build writes beside the main process, as JSON. */
@@ -83,7 +115,11 @@ export function playbookFor(playbooks: readonly Playbook[], address: string): Pl
   const url = new URL(address);
   if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
   return playbooks.find((playbook) =>
-    playbook.url_patterns.some((pattern) => patternMatches(pattern, url)),
+    playbook.url_patterns.some(
+      (pattern) =>
+        (playbook.status !== "tested" || isHostScopedPattern(pattern)) &&
+        patternMatches(pattern, url),
+    ),
   );
 }
 

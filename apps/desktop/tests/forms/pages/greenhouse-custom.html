@@ -155,6 +155,7 @@
           <span id="xhtml-prefixed-host"></span>
           <x-slot-btn><button type="submit">Send slotted</button></x-slot-btn>
           <button id="shadowed-submit">Apply via shadowed button</button>
+          <button id="shadowed-attr-submit" type="submit">Apply via shadowed attr</button>
           <svg role="button" aria-label="Apply via svg" width="24" height="24">
             <rect width="24" height="24" fill="#ccc" />
           </svg>
@@ -631,6 +632,38 @@
           <div id="lazy-bank-mount"></div>
         </div>
 
+        <!-- Blank data-value placeholder option (select "" must refuse as no_such_option). -->
+        <div class="field">
+          <div
+            id="blank-opt-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Blank value picker"
+            aria-expanded="false"
+            aria-controls="blank-opt-list"
+            tabindex="0"
+          >
+            Pick option
+          </div>
+          <div id="blank-opt-list" role="listbox" class="hidden">
+            <div role="option" data-value="">Select...</div>
+            <div role="option" data-value="ok">Valid</div>
+          </div>
+        </div>
+
+        <!-- Refused sensitive combobox whose focus handler submits a POST form (must NOT return PAGE_POSTED). -->
+        <div class="field">
+          <input
+            id="post-focus-combo"
+            type="text"
+            role="combobox"
+            aria-label="Post on focus"
+            aria-expanded="false"
+            aria-controls="post-focus-list"
+          />
+          <div id="post-focus-mount"></div>
+        </div>
+
         <!-- display:contents wrapper + height:0 collapsed listbox opening on ArrowDown. -->
         <div class="field">
           <div
@@ -680,6 +713,7 @@
       window.__arBankInputs = 0;
       window.__enPassInputs = 0;
       window.__lazyBankInputs = 0;
+      window.__blankClicks = 0;
       window.__mutatedClicks = 0;
       window.__dupClicks = 0;
       window.__shadowOkValue = "";
@@ -834,6 +868,12 @@
       const shadowedSubmit = document.getElementById("shadowed-submit");
       Object.defineProperty(shadowedSubmit, "form", { value: null, configurable: true });
       Object.defineProperty(shadowedSubmit, "nodeName", { value: "DIV", configurable: true });
+      // Shadowed own getAttribute returning type="button" on a real submit button.
+      const shadowedAttrSubmit = document.getElementById("shadowed-attr-submit");
+      Object.defineProperty(shadowedAttrSubmit, "getAttribute", {
+        value: (name) => (name === "type" ? "button" : null),
+        configurable: true,
+      });
 
       // Shadow DOM traps for option safety checks.
       class ShadowInner extends HTMLElement {
@@ -937,6 +977,24 @@
       });
       lazyInput.addEventListener("input", () => {
         window.__lazyBankInputs += 1;
+      });
+      const blankCombo = document.getElementById("blank-opt-combo");
+      const blankList = document.getElementById("blank-opt-list");
+      blankCombo.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") blankList.classList.remove("hidden");
+        else if (e.key === "Escape") blankList.classList.add("hidden");
+      });
+      blankList.querySelector('[data-value=""]').addEventListener("click", () => {
+        window.__blankClicks += 1;
+      });
+      const postFocusCombo = document.getElementById("post-focus-combo");
+      postFocusCombo.addEventListener("focus", () => {
+        const mount = document.getElementById("post-focus-mount");
+        if (!mount.firstChild) {
+          mount.innerHTML =
+            '<div id="post-focus-list" role="listbox" aria-label="Bank name"><div role="option">Atlas</div></div>';
+        }
+        document.getElementById("application-form").submit();
       });
       // Prefixed XHTML submit button and SVG link button (localName must catch both).
       const xhtmlHost = document.getElementById("xhtml-prefixed-host");

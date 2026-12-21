@@ -94,9 +94,41 @@ void test("an allowed button click is refused off a confirmed site or when it ac
       reason: "button_needs_human",
     },
   );
-  for (const tag of ["label", "area"]) {
+  for (const tag of ["label", "area", "iframe", "object", "embed"]) {
     assert.deepEqual(
       decideAct(click, { role: "button", name: "Apply for this job", tag, inForm: false }, onSite),
+      { verdict: "handoff", reason: "button_needs_human" },
+    );
+  }
+});
+
+void test("a submit button inside a custom list hands over immediately", () => {
+  const click = { kind: "click", ref: "e5" } as const;
+  const tested: GuardPlaybook = {
+    status: "tested",
+    allowedButtons: ["Apply for this job"],
+    submitRequests: [],
+    multiStep: false,
+  };
+  for (const pb of [
+    undefined,
+    { ...tested, status: "draft" as const },
+    tested,
+    { ...tested, multiStep: true, submitRequests: ["POST /apply"] },
+  ]) {
+    assert.deepEqual(
+      decideAct(
+        click,
+        {
+          role: "button",
+          name: "Apply for this job",
+          tag: "button",
+          type: "submit",
+          inForm: true,
+          inList: true,
+        },
+        { ...CONTEXT, playbook: pb },
+      ),
       { verdict: "handoff", reason: "button_needs_human" },
     );
   }
