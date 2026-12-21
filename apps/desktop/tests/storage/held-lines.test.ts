@@ -11,6 +11,40 @@ import { heldLines } from "../../src/main/held-lines.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { atWork, form, lines, runs, SITE } from "./held-setup.ts";
 
+void test("a timer that saves an earlier answer while turns stop leaves a retry for a later answer", async () => {
+  const { held, untilTold, refusing, notes, retries, failures } = await lines((id) => id);
+  const first = form("4f0c");
+  const second = { ...form("f9c2"), tab: 4 };
+  held.watch.held(first, undefined);
+  held.watch.held(second, undefined);
+  await untilTold(2);
+  refusing.writes = 1;
+  held.watch.ended(first, "sent");
+  await untilTold(3);
+  const stopping = Promise.withResolvers<void>();
+  const quitting = held.quit(stopping.promise);
+  const early = retries.shift();
+  assert.ok(early);
+  early();
+  await untilTold(4);
+  refusing.writes = Infinity;
+  held.watch.ended(second, "sent");
+  await untilTold(5);
+  stopping.resolve();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 0;
+  retry();
+  await quitting;
+  assert.deepEqual((await notes()).slice(-2), [
+    { kind: "heldEnded", form: first.id, sent: true },
+    { kind: "heldEnded", form: second.id, sent: true },
+  ]);
+  assert.equal(failures.length, 2);
+  assert.deepEqual(retries, []);
+});
+
 void test("a response queued behind Quit's first save gets a retry before exit", async () => {
   const { held, untilTold, refusing, notes, retries } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);

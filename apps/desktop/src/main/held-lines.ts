@@ -145,7 +145,7 @@ interface Note {
 
 /** The notes of the forms held, kept one at a time, and those not kept yet, oldest first. */
 interface Notes {
-  phase: "open" | "closing" | "last";
+  phase: "open" | "stopping" | "flushing" | "last";
   readonly options: HeldOptions;
   readonly writes: OneAtATime;
   readonly pending: Set<Note>;
@@ -226,7 +226,7 @@ function retryLater(notes: Notes) {
   notes.retry = next.promise;
   later(() => {
     delete notes.retry;
-    if (notes.phase === "closing") notes.phase = "last";
+    if (notes.phase === "flushing") notes.phase = "last";
     inTurn(notes);
     next.resolve();
   });
@@ -321,11 +321,13 @@ function actions(sending: Sending) {
       }
     },
     quit: async (stopping?: Promise<void>) => {
-      notes.phase = "closing";
+      notes.phase = "stopping";
       try {
         await stopping;
       } finally {
         await Promise.allSettled(presses);
+        // A retry during shutdown can finish before the last press queues its correction.
+        notes.phase = "flushing";
         await notes.writes.inTurn(() => keepAll(notes));
         await drain(notes.writes);
         notes.phase = "last";
