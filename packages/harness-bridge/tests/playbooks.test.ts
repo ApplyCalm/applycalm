@@ -2,7 +2,13 @@
 // (ATS_PLAYBOOKS §1 and §2). Claude chose these while the owner was away (PROGRESS, Questions 26).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { matchedPart, type Playbook, playbookFor, parsePlaybooks } from "../src/playbooks.ts";
+import {
+  guardPlaybookOf,
+  matchedPart,
+  type Playbook,
+  playbookFor,
+  parsePlaybooks,
+} from "../src/playbooks.ts";
 
 // Made-up playbooks: the real Greenhouse one is read in the desktop build's own test.
 const BOARD: Playbook = {
@@ -14,6 +20,8 @@ const BOARD: Playbook = {
   tier: "primary",
   requires_login: false,
   form_shape: "single_page",
+  allowed_buttons: ["Apply for this job"],
+  submit_request_patterns: [],
   guidance: "## Form quirks\n\nRead the whole form before you fill it.",
 };
 const STEPS: Playbook = {
@@ -22,6 +30,9 @@ const STEPS: Playbook = {
   name: "Stepwise",
   url_patterns: ["*.stepwise.example/apply/*"],
   form_shape: "multi_step",
+  status: "tested",
+  allowed_buttons: ["Next"],
+  submit_request_patterns: ["POST /apply/submit"],
   guidance: "## Overview\n\nThree steps.",
 };
 const SHIPPED = [BOARD, STEPS];
@@ -68,5 +79,37 @@ void test("the main process reads the list the build wrote, and refuses one that
   assert.deepEqual(parsePlaybooks(JSON.stringify(SHIPPED)), SHIPPED);
   assert.throws(() => parsePlaybooks(JSON.stringify([{ ...BOARD, status: "trusted" }])));
   assert.throws(() => parsePlaybooks(JSON.stringify([{ ...BOARD, url_patterns: [] }])));
+  assert.throws(() => parsePlaybooks(JSON.stringify([{ ...BOARD, allowed_buttons: [""] }])));
   assert.throws(() => parsePlaybooks("[{"));
+});
+
+void test("guardPlaybookOf converts a playbook's guard fields for the action guard", () => {
+  assert.deepEqual(guardPlaybookOf(BOARD), {
+    status: "draft",
+    allowedButtons: ["Apply for this job"],
+    submitRequests: [],
+    multiStep: false,
+  });
+  // Layer 3 request hold is not built yet (PROGRESS Next 23), so submitRequests stays empty.
+  assert.deepEqual(guardPlaybookOf(STEPS), {
+    status: "tested",
+    allowedButtons: ["Next"],
+    submitRequests: [],
+    multiStep: true,
+  });
+  const localized = parsePlaybooks(
+    JSON.stringify([
+      {
+        ...BOARD,
+        status: "tested",
+        allowed_buttons: [{ en: "Apply for this job", ar: "قدّم للوظيفة" }, "Next"],
+      },
+    ]),
+  )[0];
+  assert.ok(localized !== undefined);
+  assert.deepEqual(guardPlaybookOf(localized).allowedButtons, [
+    "Apply for this job",
+    "قدّم للوظيفة",
+    "Next",
+  ]);
 });

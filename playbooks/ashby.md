@@ -26,7 +26,7 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 ## Form quirks
 
 - **Resume upload.** Upload the approved `resume.pdf` from this application's folder and wait until Ashby confirms the attachment. If autofill runs after upload, check every field again against `ac_profile_get`.
-- **Custom button groups and searchable pickers.** Ashby frequently renders yes/no questions as styled buttons and location/school pickers as custom lists. ApplyCalm refuses non-native list clicks (`drawn_list`) and hands the tab to the person on draft-playbook button clicks (`button_needs_human`). Fill all standard text, textarea, checkbox, radio, and native `<select>` fields first before touching any custom button, then list any custom controls left for the person in your handoff summary.
+- **Custom button groups and searchable pickers.** Ashby frequently renders yes/no questions as styled buttons and location/school pickers as ARIA comboboxes. Use `select` on native `<select>` elements (and on standard ARIA comboboxes once this playbook is promoted to `tested`). While this playbook is still a draft, ApplyCalm refuses custom dropdowns (`drawn_list`) and hands the tab to the person on button clicks (`button_needs_human`). Fill all standard fields first before touching any custom button, then list any custom controls left for the person in your handoff summary.
 - **Screening questions.** Call `ac_qa_lookup` first. For any required question without a saved answer, call `ac_ask_user` with a draft grounded in the profile.
 - **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 

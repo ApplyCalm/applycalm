@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type ActContext, decideAct, type Element } from "../../src/guard/act.ts";
+import {
+  type ActContext,
+  decideAct,
+  type Element,
+  type GuardPlaybook,
+} from "../../src/guard/act.ts";
 
 // Made-up sites and data only (AGENTS.md, rule 8).
 const CONTEXT: ActContext = {
@@ -39,4 +44,54 @@ void test("ticking an option of a list the page draws, or a box in one, is refus
     assert.equal(tickOf(element), "refuse:drawn_list", `${element.role} ${element.tag}`);
   // A box outside any list is ticked as before.
   assert.equal(tickOf(BOX), "allow");
+});
+
+void test("an allowed button click is refused off a confirmed site or when it acts elsewhere", () => {
+  const tested: GuardPlaybook = {
+    status: "tested",
+    allowedButtons: ["Apply for this job"],
+    submitRequests: [],
+    multiStep: false,
+  };
+  const reveal: Element = {
+    role: "button",
+    name: "Apply for this job",
+    tag: "button",
+    type: "button",
+    inForm: false,
+  };
+  const click = { kind: "click", ref: "e5" } as const;
+  const onSite = { ...CONTEXT, playbook: tested };
+  assert.deepEqual(decideAct(click, reveal, onSite), { verdict: "allow" });
+  assert.deepEqual(
+    decideAct(click, reveal, { ...onSite, confirmedSites: ["https://orchard-lane.example/apply"] }),
+    { verdict: "handoff", reason: "site_not_confirmed" },
+  );
+  assert.deepEqual(decideAct(click, { ...reveal, actsElsewhere: true }, onSite), {
+    verdict: "refuse",
+    reason: "acts_elsewhere",
+  });
+  assert.deepEqual(decideAct(click, { ...reveal, written: ["Apply for this job\u200b"] }, onSite), {
+    verdict: "refuse",
+    reason: "sensitive_field",
+  });
+  assert.deepEqual(decideAct(click, { ...reveal, persons: true }, onSite), {
+    verdict: "refuse",
+    reason: "sensitive_field",
+  });
+  assert.deepEqual(decideAct(click, { ...reveal, inList: true }, onSite), {
+    verdict: "refuse",
+    reason: "drawn_list",
+  });
+  assert.deepEqual(
+    decideAct(
+      click,
+      { role: "button", name: "Apply for this job", tag: "a", inForm: false },
+      onSite,
+    ),
+    {
+      verdict: "handoff",
+      reason: "button_needs_human",
+    },
+  );
 });

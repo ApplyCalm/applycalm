@@ -30,8 +30,8 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 ## Form quirks
 
 - **CV upload.** Upload the approved `resume.pdf` from this application's folder. Wait until the file name appears before continuing. If an "autofill from resume" feature runs, check every field again afterwards, because it can overwrite tailored values.
-- **Location.** Often a custom suggestion list the page draws itself. ApplyCalm refuses clicking or choosing in custom drawn lists (`drawn_list`). If it is a plain text box or native `<select>`, fill it; otherwise leave it for the person and name it in your handoff summary.
-- **Searchable dropdowns.** ApplyCalm only chooses in native `<select>` elements and refuses custom dropdown lists (`drawn_list`). Fill the remaining fields, then list any skipped dropdowns when you call `ac_handoff` so the person picks them before submitting.
+- **Location.** Often a searchable ARIA combobox or custom suggestion list. Use `type` on a plain text box and `select` on a native `<select>`. While this playbook is still a draft, ApplyCalm refuses custom ARIA comboboxes (`drawn_list`); leave them for the person and name them in your handoff summary. Once this playbook is promoted to `tested`, `select` also handles standard ARIA comboboxes.
+- **Searchable dropdowns.** Use `select` on native `<select>` elements (and on standard ARIA comboboxes once this playbook is promoted to `tested`). While `draft`, custom dropdowns return `drawn_list`; fill the remaining fields and list any skipped dropdowns when you call `ac_handoff` so the person picks them before submitting.
 - **School, degree, discipline.** If the user's exact entry is not offered, do not pick a near match on your own. Ask the user with `ac_ask_user`.
 - **Screening questions.** Call `ac_qa_lookup` first. For any question without a saved answer, call `ac_ask_user` with a draft grounded in the profile. Do not guess.
 - **Voluntary demographic questions.** Never guess. Use the user's saved choice if one exists. Otherwise ask.

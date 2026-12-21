@@ -12,6 +12,7 @@ import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { PageReader, SnapshotResult } from "@applycalm/browser-engine/snapshot";
 import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedSite } from "@applycalm/core/runs";
+import { guardPlaybookOf, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import type { Fiber } from "effect";
 import type { AnyScope, JobRunOptions, TurnScope } from "./job-run.ts";
@@ -109,6 +110,37 @@ async function actUnlessSent(
   return sent() ? PERSONS_TAB : acted;
 }
 
+const playbookMatcher = (playbooks: JobRunOptions["playbooks"]) => (url: string) => {
+  const matched = playbookFor(playbooks, url);
+  return matched === undefined ? undefined : guardPlaybookOf(matched);
+};
+
+function actHandler(
+  options: JobRunOptions,
+  reader: PageReader,
+  scope: TurnRun,
+  turn: TurnOfTab,
+): BrowserRun["act"] {
+  const matchPlaybook = playbookMatcher(options.playbooks);
+  return async (action) => {
+    if (turn.sent()) return PERSONS_TAB;
+    const dir = await options.workspace(applicationFolder(scope.application));
+    const { sites } = await options.workspace(confirmedSite(scope.application));
+    const scopeOfAct = {
+      folder: dir === null ? scope.cwd : join(options.folder, dir),
+      confirmedSites: sites,
+      ended: scope.ended,
+      mayDrive: () => {
+        turn.mayDrive();
+        if (turn.sent()) throw new PersonsTab();
+      },
+      playbookFor: matchPlaybook,
+    };
+    if (scope.ended.aborted) throw new Error("The turn has ended.");
+    return actUnlessSent(reader, scopeOfAct, action, turn.sent);
+  };
+}
+
 /** The tab's tools for the turn `scope`, through `reader`, the application's own. */
 export function browserRun(
   options: JobRunOptions,
@@ -116,33 +148,27 @@ export function browserRun(
   scope: TurnRun,
   turn: TurnOfTab,
 ): BrowserRun {
-  const { workspace, folder, changed } = options;
-  const { application, link, run, cwd, ended } = scope;
+  const { workspace, changed } = options;
+  const { application, link, run, ended } = scope;
   const { mayDrive } = turn;
   const atWork = () => {
     if (ended.aborted) throw new Error("The turn has ended.");
   };
-  // The tools end the turn themselves, so no wording the agent reads can keep it going. A turn
-  // whose tab is the person's goes on, so its agent hears that, not that its turn ended.
   const keptOnWeb = <Result extends SnapshotResult | NavigateResult>(result: Result) =>
     "refused" in result && result.refused === "not_public" && !turn.offWeb() ? PERSONS_TAB : result;
   return {
-    // The run a job link starts has no handoff, so the tab stays with its agent.
     handsOver: false,
     snapshot: async () => {
       atWork();
       if (turn.sent()) return PERSONS_TAB;
       const read = await reader.snapshot();
       changed(application);
-      // A held form holds every read of its tab, so a read Send it let end shows what it opened.
       return turn.sent() ? PERSONS_TAB : keptOnWeb(read);
     },
     navigate: async (target) => {
       atWork();
       if (turn.sent()) return PERSONS_TAB;
       const filling = scope.fillSite === undefined ? undefined : await scope.fillSite();
-      // Asked in the reader's turn, just before the load: a move that waited while its turn ended
-      // or its tab went to the person opens nothing.
       const mayMove = () => {
         atWork();
         mayDrive();
@@ -162,18 +188,6 @@ export function browserRun(
       changed(application);
       return turn.sent() ? PERSONS_TAB : keptOnWeb(result);
     },
-    act: async (action) => {
-      if (turn.sent()) return PERSONS_TAB;
-      // Before the job is recorded the application has no folder, so an upload finds no file.
-      const dir = await workspace(applicationFolder(application));
-      const { sites } = await workspace(confirmedSite(application));
-      const scopeOfAct = {
-        folder: dir === null ? cwd : join(folder, dir),
-        confirmedSites: sites,
-        ended,
-      };
-      atWork();
-      return actUnlessSent(reader, scopeOfAct, action, turn.sent);
-    },
+    act: actHandler(options, reader, scope, turn),
   };
 }

@@ -17,7 +17,7 @@ function withFolder(body: (folder: string) => void) {
   }
 }
 
-void test("Greenhouse, Lever, and Ashby playbooks ship their facts and guidance with no guard fields", () => {
+void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields and guidance", () => {
   const shipped = readPlaybooks();
   assert.deepEqual(
     shipped.map((playbook) => playbook.id),
@@ -38,6 +38,8 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts and guidance 
     tier: "primary",
     requires_login: false,
     form_shape: "single_page",
+    allowed_buttons: ["Apply for this job"],
+    submit_request_patterns: [],
   });
   assert.ok(guidance.startsWith("> **Draft.** Written before any testing on live forms."));
   assert.ok(guidance.includes("## Form quirks"));
@@ -53,6 +55,8 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts and guidance 
     assert.equal(draft.tier, "primary");
     assert.equal(draft.requires_login, false);
     assert.equal(draft.form_shape, "single_page");
+    assert.deepEqual(draft.allowed_buttons, []);
+    assert.deepEqual(draft.submit_request_patterns, []);
     assert.ok(draft.guidance.includes("drawn_list"));
     assert.ok(draft.guidance.includes("button_needs_human"));
     assert.ok(draft.guidance.endsWith("The agent does not click the final button. The user does."));
@@ -79,6 +83,7 @@ const FRONT = [
   "requires_login: true",
   "form_shape: multi_step",
   "allowed_buttons: []",
+  "submit_request_patterns: []",
 ];
 const markdown = (front: readonly string[], text = "## Overview\n\nThree steps.\n") =>
   ["---", ...front, "---", "", text].join("\n");

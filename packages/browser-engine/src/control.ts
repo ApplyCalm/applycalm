@@ -5,63 +5,60 @@ import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
 import { writtenOf } from "./written.ts";
 
-/**
- * The parts of an element the engine reads on the page. The engine compiles without the page's
- * types, and the tests with them, so every node has the name this asks for, and what only an
- * element has is optional. A form's field named as one of these hides the form's own.
- */
-interface ControlNode {
-  readonly nodeName: string;
-  readonly form?: unknown;
-  readonly isContentEditable?: unknown;
-  readonly parentElement?: ControlNode | null;
-  /** A label's control, which a fill or a tick on the label goes to. */
-  readonly control?: unknown;
-  readonly matches?: unknown;
-  readonly closest?: unknown;
-}
-
-/** A node whose own `closest` the page has not hidden. */
-interface Closing extends ControlNode {
-  readonly closest: (selectors: string) => ControlNode | null;
-}
-
-/** A node whose own `matches`, `closest` and `isContentEditable` the page has not hidden. */
-interface Querying extends Closing {
-  readonly isContentEditable?: boolean;
-  readonly matches: (selectors: string) => boolean;
-}
-
-/** What the page tells of an element besides its attributes. */
-interface OnPage {
+/** What the page tells of an element's tag and form ownership via DOM prototypes. */
+interface TagAndForm {
   readonly tag: string;
   readonly inForm: boolean;
-  readonly actsElsewhere: boolean;
+}
+
+/** Reads `nodeName` and `.form` from DOM prototypes so shadowed properties cannot spoof submit checks. */
+function tagAndForm(node: unknown): TagAndForm {
+  const ctor: unknown = Reflect.get(globalThis, "Node");
+  const proto: unknown = typeof ctor === "function" ? Reflect.get(ctor, "prototype") : undefined;
+  const nameGet =
+    typeof proto === "object" && proto !== null
+      ? Reflect.getOwnPropertyDescriptor(proto, "nodeName")?.get
+      : undefined;
+  const tagRaw: unknown = typeof nameGet === "function" ? Reflect.apply(nameGet, node, []) : "";
+  const tag = typeof tagRaw === "string" ? tagRaw : "";
+  const formCtors: Record<string, string> = {
+    BUTTON: "HTMLButtonElement",
+    INPUT: "HTMLInputElement",
+    SELECT: "HTMLSelectElement",
+    TEXTAREA: "HTMLTextAreaElement",
+    FIELDSET: "HTMLFieldSetElement",
+    OBJECT: "HTMLObjectElement",
+    OUTPUT: "HTMLOutputElement",
+    LABEL: "HTMLLabelElement",
+  };
+  const ctorName = formCtors[tag.toUpperCase()];
+  if (ctorName === undefined) return { tag, inForm: false };
+  const fc: unknown = Reflect.get(globalThis, ctorName);
+  const fp: unknown = typeof fc === "function" ? Reflect.get(fc, "prototype") : undefined;
+  const formGet =
+    typeof fp === "object" && fp !== null
+      ? Reflect.getOwnPropertyDescriptor(fp, "form")?.get
+      : undefined;
+  return {
+    tag,
+    inForm: typeof formGet !== "function" || Reflect.apply(formGet, node, []) !== null,
+  };
 }
 
 /**
- * Whether `node` stands in a list box, a combobox or an option now, as the page may move it into
- * one after the read, or hide the list from the read while the node shows. The walk goes up the
- * tree the page shows, through a slot and out of a shadow root, and reads a role as words in any
- * case. A walk that does not end counts as in a list. It runs in the page, so it calls nothing
- * outside.
+ * Whether `node` stands in a list box, a combobox or an option now, walking through slots and out
+ * of open shadow roots. Fails closed (counts as in a list) past 1000 steps.
  */
 function listedOnPage(node: unknown): boolean {
-  // A form's field named as a property hides the form's own, so each is read from the prototype.
-  const [slot, parent, role, rootOf, host] = [
-    ["Element", "assignedSlot"],
-    ["Node", "parentElement"],
-    ["Element", "getAttribute"],
-    ["Node", "getRootNode"],
-    ["ShadowRoot", "host"],
-  ].map(([kind = "", name = ""]): unknown => {
-    const made: unknown = Reflect.get(globalThis, kind);
-    const shape: unknown = typeof made === "function" ? Reflect.get(made, "prototype") : undefined;
-    const own =
-      typeof shape === "object" && shape !== null
-        ? Reflect.getOwnPropertyDescriptor(shape, name)
-        : undefined;
-    return own?.get ?? own?.value;
+  const specs =
+    "Element.assignedSlot Node.parentElement Element.getAttribute Node.getRootNode ShadowRoot.host";
+  const [slot, parent, role, rootOf, host] = specs.split(" ").map((spec): unknown => {
+    const [k = "", n = ""] = spec.split(".");
+    const c: unknown = Reflect.get(globalThis, k);
+    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+    const d =
+      typeof p === "object" && p !== null ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+    return d?.get ?? d?.value;
   });
   if (
     typeof slot !== "function" ||
@@ -77,55 +74,168 @@ function listedOnPage(node: unknown): boolean {
     const said: unknown = Reflect.apply(role, at, ["role"]);
     const words = (typeof said === "string" ? said : "").toLowerCase().split(/\s+/);
     if (words.some((word) => ["listbox", "combobox", "option"].includes(word))) return true;
-    // A shadow root's host is the element around it; a document has none. A shadow root is the one
-    // root unlike the root across shadow roots, which holds for a root another window made too.
     const root: unknown = Reflect.apply(rootOf, at, []);
     const whole: unknown = Reflect.apply(rootOf, at, [{ composed: true }]);
     const around: unknown = root === whole ? null : Reflect.apply(host, root, []);
-    const slotted: unknown = Reflect.apply(slot, at, []);
-    const above: unknown = Reflect.apply(parent, at, []);
-    at = slotted ?? above ?? around;
+    at = Reflect.apply(slot, at, []) ?? Reflect.apply(parent, at, []) ?? around;
   }
   return false;
 }
 
 /**
  * Whether Playwright puts a fill, a choice, a tick or an upload on `node` into another element,
- * read on the page, as its retarget and its fill's focus do. It runs in the page, so it calls
- * nothing outside.
+ * read via DOM prototypes while also failing closed when element methods are shadowed.
  */
-function onPage(node: ControlNode): OnPage {
-  const closing = (each: ControlNode): each is Closing => typeof each.closest === "function";
-  const querying = (each: ControlNode): each is Querying =>
-    closing(each) &&
-    typeof each.matches === "function" &&
-    ["undefined", "boolean"].includes(typeof each.isContentEditable);
-  // The form a control belongs to, by its form attribute or the form around it.
-  const known = { tag: node.nodeName, inForm: node.form !== undefined && node.form !== null };
-  // A node whose own methods or editing the page hides cannot be followed, so the act is taken to
-  // go elsewhere.
-  if (!querying(node)) return { ...known, actsElsewhere: true };
-  // An element that is no control itself passes the act to a button, a box or a radio around it,
-  // or to a label's control.
-  const own = node.matches("input, textarea, select") || node.isContentEditable === true;
-  const around = own
+function retargetsOnPage(node: unknown, tag: string): boolean {
+  const specs =
+    "Element.matches Element.closest HTMLElement.isContentEditable Node.parentElement HTMLLabelElement.control";
+  const [matches, closest, editable, parentEl, labelCtrl] = specs
+    .split(" ")
+    .map((spec): unknown => {
+      const [k = "", n = ""] = spec.split(".");
+      const c: unknown = Reflect.get(globalThis, k);
+      const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+      const d =
+        typeof p === "object" && p !== null ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+      return d?.get ?? d?.value;
+    });
+  const okOwn = (el: unknown): boolean =>
+    typeof el === "object" &&
+    el !== null &&
+    typeof Reflect.get(el, "closest") === "function" &&
+    typeof Reflect.get(el, "matches") === "function" &&
+    ["undefined", "boolean"].includes(typeof Reflect.get(el, "isContentEditable")) &&
+    typeof matches === "function";
+  if (
+    !okOwn(node) ||
+    typeof matches !== "function" ||
+    typeof closest !== "function" ||
+    typeof editable !== "function" ||
+    typeof parentEl !== "function"
+  )
+    return true;
+  const isEd = (el: unknown): boolean => Reflect.apply(editable, el, []) === true;
+  const own = Reflect.apply(matches, node, ["input, textarea, select"]) === true || isEd(node);
+  const around: unknown = own
     ? node
-    : (node.closest("button, [role=button], [role=checkbox], [role=radio]") ?? node);
-  if (!querying(around)) return { ...known, actsElsewhere: true };
+    : (Reflect.apply(closest, node, [
+        'button, [role~="button" i], [role~="checkbox" i], [role~="radio" i]',
+      ]) ?? node);
+  if (!okOwn(around)) return true;
   const named =
-    around.isContentEditable === true ||
-    around.matches(
-      "a, input, textarea, button, select, option, optgroup, [role=link], [role=button], [role=checkbox], [role=radio]",
+    isEd(around) ||
+    Reflect.apply(matches, around, [
+      'a, input, textarea, button, select, option, optgroup, [role~="link" i], [role~="button" i], [role~="checkbox" i], [role~="radio" i]',
+    ]) === true;
+  const label: unknown = named ? null : Reflect.apply(closest, around, ["label"]);
+  const control: unknown =
+    label !== null && label !== undefined && typeof labelCtrl === "function"
+      ? Reflect.apply(labelCtrl, label, [])
+      : undefined;
+  const target: unknown = control === undefined || control === null ? around : control;
+  const plain = ["input", "textarea"].includes(tag.toLowerCase());
+  const parent: unknown = Reflect.apply(parentEl, node, []);
+  return (
+    (!plain && isEd(node) && parent !== null && parent !== undefined && isEd(parent)) ||
+    target !== node
+  );
+}
+
+/**
+ * Whether clicking a button `node` activates an enclosing interactive control (submit button, link,
+ * outer button, or `<label>` whose target is not `node`), traversing open shadow roots.
+ */
+function hasInteractiveAncestor(node: unknown): boolean {
+  const specs =
+    "Element.matches Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host HTMLLabelElement.control";
+  const [matches, slot, parent, rootOf, host, labelCtrl] = specs.split(" ").map((spec): unknown => {
+    const [k = "", n = ""] = spec.split(".");
+    const c: unknown = Reflect.get(globalThis, k);
+    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+    const d =
+      typeof p === "object" && p !== null ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+    return d?.get ?? d?.value;
+  });
+  if (
+    typeof matches !== "function" ||
+    typeof slot !== "function" ||
+    typeof parent !== "function" ||
+    typeof rootOf !== "function" ||
+    typeof host !== "function" ||
+    typeof labelCtrl !== "function"
+  )
+    return true;
+  const interactive =
+    'button, a, [role~="button" i], [role~="link" i], input[type=submit], input[type=image], input[type=button], input[type=reset]';
+  const stepUp = (el: unknown): unknown => {
+    const root: unknown = Reflect.apply(rootOf, el, []);
+    const whole: unknown = Reflect.apply(rootOf, el, [{ composed: true }]);
+    return (
+      Reflect.apply(slot, el, []) ??
+      Reflect.apply(parent, el, []) ??
+      (root === whole ? null : Reflect.apply(host, root, []))
     );
-  const control = named ? undefined : around.closest("label")?.control;
-  const target = control === undefined || control === null ? around : control;
-  // Playwright's fill on an editable whose parent reads as editable, but for an input or a text
-  // area, which it knows by its tag's name, focuses an editable around it. Both read the parent's
-  // editing by its truth, so a form's field that makes a form read as editable does so for both.
-  const plain = ["input", "textarea"].includes(node.nodeName.toLowerCase());
-  const nested =
-    !plain && node.isContentEditable === true && Boolean(node.parentElement?.isContentEditable);
-  return { ...known, actsElsewhere: nested || target !== node };
+  };
+  for (
+    let at: unknown = stepUp(node), steps = 0;
+    at !== null && at !== undefined;
+    steps += 1, at = stepUp(at)
+  ) {
+    if (steps > 1000) return true;
+    if (Reflect.apply(matches, at, [interactive]) === true) return true;
+    if (Reflect.apply(matches, at, ["label"]) === true && Reflect.apply(labelCtrl, at, []) !== node)
+      return true;
+  }
+  return false;
+}
+
+/**
+ * Whether a button `node` wraps an interactive descendant (such as a submit button, link, or
+ * label), traversing open shadow roots.
+ */
+function hasInteractiveDescendant(node: unknown): boolean {
+  const specs = "Element.matches Element.children Element.shadowRoot DocumentFragment.children";
+  const [matches, childrenOf, shadowOf, fragChildren] = specs.split(" ").map((spec): unknown => {
+    const [k = "", n = ""] = spec.split(".");
+    const c: unknown = Reflect.get(globalThis, k);
+    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+    const d =
+      typeof p === "object" && p !== null ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+    return d?.get ?? d?.value;
+  });
+  if (
+    typeof matches !== "function" ||
+    typeof childrenOf !== "function" ||
+    typeof shadowOf !== "function"
+  )
+    return true;
+  const interactive =
+    'button, a, label, [role~="button" i], [role~="link" i], input[type=submit], input[type=image], input[type=button], input[type=reset]';
+  const stack: unknown[] = [];
+  const enqueue = (el: unknown) => {
+    const shadow: unknown = Reflect.apply(shadowOf, el, []);
+    const lists = [
+      Reflect.apply(childrenOf, el, []),
+      shadow !== null && shadow !== undefined && typeof fragChildren === "function"
+        ? Reflect.apply(fragChildren, shadow, [])
+        : null,
+    ];
+    for (const list of lists) {
+      const len = typeof list === "object" && list ? Number(Reflect.get(list, "length") ?? 0) : 0;
+      for (let i = 0; i < len; i += 1) {
+        const child: unknown = typeof list === "object" && list ? Reflect.get(list, i) : null;
+        if (child !== null && child !== undefined) stack.push(child);
+      }
+    }
+  };
+  enqueue(node);
+  for (let visited = 0; stack.length > 0; visited += 1) {
+    if (visited > 2000) return true;
+    const next = stack.pop();
+    if (Reflect.apply(matches, next, [interactive]) === true) return true;
+    enqueue(next);
+  }
+  return false;
 }
 
 /**
@@ -134,7 +244,14 @@ function onPage(node: ControlNode): OnPage {
  * words the page wrote for it.
  */
 export async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
-  const { tag, inForm, actsElsewhere } = await element.evaluate(onPage);
+  const { tag, inForm } = await element.evaluate(tagAndForm);
+  const baseElsewhere = await element.evaluate(retargetsOnPage, tag);
+  const checkClickTree =
+    !baseElsewhere && (seen.role === "button" || tag.toLowerCase() === "button");
+  const clickInterferes =
+    checkClickTree &&
+    ((await element.evaluate(hasInteractiveAncestor)) ||
+      (await element.evaluate(hasInteractiveDescendant)));
   const listed = await element.evaluate(listedOnPage);
   const type = await element.getAttribute("type");
   const autocomplete = await element.getAttribute("autocomplete");
@@ -145,7 +262,7 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
     ...(listed ? { inList: true } : {}),
     tag,
     inForm,
-    actsElsewhere,
+    actsElsewhere: baseElsewhere || clickInterferes,
     written,
     ...(type === null ? {} : { type }),
     ...(autocomplete === null ? {} : { autocomplete }),

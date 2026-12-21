@@ -1,20 +1,23 @@
-// The playbooks ApplyCalm ships (ATS_PLAYBOOKS): which one a page's address matches, and what of
-// each the app keeps. The guard's fields stay out until the guard reads them (PROGRESS, Next 23).
-// Claude chose these while the owner was away (PROGRESS, Questions 26).
+// The playbooks ApplyCalm ships (ATS_PLAYBOOKS): which one a page's address matches, what of
+// each the app keeps, and the guard fields handed to the action guard (never to the agent).
+import type { GuardPlaybook } from "@applycalm/browser-engine/guard/act";
 import { Schema } from "effect";
 
-/** A playbook's front matter, as far as the app reads it. */
+const NonEmpty = Schema.String.check(Schema.isMinLength(1));
+const AllowedButton = Schema.Union([NonEmpty, Schema.Record(NonEmpty, NonEmpty)]);
+
+/** A playbook's front matter, including guard fields kept out of `ac_playbook_get`. */
 export const PlaybookFront = Schema.Struct({
-  id: Schema.String.check(Schema.isMinLength(1)),
-  name: Schema.String.check(Schema.isMinLength(1)),
+  id: NonEmpty,
+  name: NonEmpty,
   version: Schema.Int,
   status: Schema.Literals(["draft", "tested"]),
-  url_patterns: Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(
-    Schema.isMinLength(1),
-  ),
+  url_patterns: Schema.Array(NonEmpty).check(Schema.isMinLength(1)),
   tier: Schema.Literals(["primary", "community"]),
   requires_login: Schema.Boolean,
   form_shape: Schema.Literals(["single_page", "multi_step"]),
+  allowed_buttons: Schema.Array(AllowedButton),
+  submit_request_patterns: Schema.Array(NonEmpty),
 });
 
 /** A shipped playbook: its front matter's facts and its Markdown text, the agent's guidance. */
@@ -61,4 +64,19 @@ export function playbookFor(playbooks: readonly Playbook[], address: string): Pl
   return playbooks.find((playbook) =>
     playbook.url_patterns.some((pattern) => globMatches(pattern, part)),
   );
+}
+
+function buttonNames(entries: Playbook["allowed_buttons"]): string[] {
+  return entries.flatMap((entry) => (typeof entry === "string" ? [entry] : Object.values(entry)));
+}
+
+/** Projects a shipped playbook into the fields read by the browser action guard. */
+export function guardPlaybookOf(playbook: Playbook): GuardPlaybook {
+  return {
+    status: playbook.status,
+    allowedButtons: buttonNames(playbook.allowed_buttons),
+    // Layer 3 request hold is not built yet (PROGRESS Next 23), so submit-type clicks stay held.
+    submitRequests: [],
+    multiStep: playbook.form_shape === "multi_step",
+  };
 }

@@ -1,0 +1,583 @@
+<!doctype html>
+<!-- Made-up modern Greenhouse-style application form with a reveal button, React-Select-style
+     searchable combobox, W3C ARIA combobox, adversarial onclick trap, unsafe option button,
+     sensitive combobox, file upload, and submit button. All data is invented. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Senior Engineer at Cedar Works</title>
+    <style>
+      body {
+        font: 16px system-ui;
+        margin: 24px auto;
+        max-width: 720px;
+      }
+      .hidden {
+        display: none;
+      }
+      .field {
+        display: block;
+        margin: 12px 0;
+      }
+      .combo-box {
+        border: 1px solid #666;
+        padding: 6px 10px;
+        min-height: 20px;
+      }
+      [role="listbox"] {
+        border: 1px solid #888;
+        margin-top: 4px;
+      }
+      [role="option"] {
+        padding: 4px 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Senior Engineer</h1>
+    <p>Cedar Works builds open agricultural sensors.</p>
+    <button id="reveal-btn" type="button">Apply for this job</button>
+
+    <div id="application" class="hidden">
+      <form
+        id="application-form"
+        method="post"
+        action="/applications"
+        enctype="multipart/form-data"
+      >
+        <label class="field" for="first_name">
+          First name *
+          <input id="first_name" name="first_name" type="text" required />
+        </label>
+        <label class="field" for="last_name">
+          Last name *
+          <input id="last_name" name="last_name" type="text" required />
+        </label>
+        <label class="field" for="email">
+          Email *
+          <input id="email" name="email" type="email" required />
+        </label>
+
+        <!-- React-Select-style searchable input combobox (renders listbox on type or ArrowDown). -->
+        <div class="field">
+          <label for="location-input">Location *</label>
+          <input
+            id="location-input"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="location-listbox"
+            type="text"
+          />
+          <input id="location_value" name="location" type="hidden" value="" />
+          <div id="location-listbox" role="listbox" class="hidden"></div>
+        </div>
+
+        <!-- W3C ARIA div combobox (opens listbox on ArrowDown, closes on Escape). -->
+        <div class="field">
+          <div
+            id="auth-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Work authorization *"
+            aria-expanded="false"
+            aria-controls="auth-listbox"
+            tabindex="0"
+          >
+            Select...
+          </div>
+          <input id="auth_value" name="work_auth" type="hidden" value="" />
+          <div id="auth-listbox" role="listbox" class="hidden">
+            <div role="option" data-value="yes">Yes, authorised</div>
+            <div role="option" data-value="sponsor">Requires sponsorship</div>
+          </div>
+        </div>
+
+        <!-- Adversarial combobox with no listbox and a submit-on-click trap. -->
+        <div class="field">
+          <div
+            id="trap-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Trap dropdown"
+            aria-expanded="false"
+            tabindex="0"
+          >
+            Choose
+          </div>
+        </div>
+
+        <!-- Custom combobox whose option wraps a submit button (must be refused as unsafe). -->
+        <div class="field">
+          <div
+            id="bad-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Disguised list"
+            aria-expanded="false"
+            aria-controls="bad-listbox"
+            tabindex="0"
+          >
+            Pick one
+          </div>
+          <div id="bad-listbox" role="listbox" class="hidden">
+            <div role="option"><button type="submit">Proceed</button></div>
+            <button type="submit"><div role="option">Submit ancestor</div></button>
+            <div role="option"><label for="label_submit">Label submit</label></div>
+            <div role="option"><div role="BUTTON">Uppercase role button</div></div>
+            <div role="option" data-value="Shadow inner submit">
+              <x-shadow-inner></x-shadow-inner>
+            </div>
+          </div>
+        </div>
+
+        <!-- Disguised allowed buttons (all listed in tested playbook allowed_buttons in E2E). -->
+        <div class="field">
+          <button type="submit"><span role="button">Apply via outer submit</span></button>
+          <label for="label_submit"><div role="button">Apply via label</div></label>
+          <a href="#disguised-nav"><span role="button">Apply via link</span></a>
+          <div role="button" aria-label="Apply via inner submit">
+            <button type="submit">Send</button>
+          </div>
+          <button id="shadowed-submit">Apply via shadowed button</button>
+        </div>
+
+        <!-- Shadow DOM combobox wrapped inside a submit button. -->
+        <div class="field">
+          <button type="submit"><x-shadow-combo></x-shadow-combo></button>
+        </div>
+
+        <!-- Dynamically opened listbox inside a sensitive fieldset legend. -->
+        <div class="field">
+          <div
+            id="legend-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Legend details"
+            aria-expanded="false"
+            aria-controls="legend-listbox"
+            tabindex="0"
+          >
+            Choose legend
+          </div>
+          <fieldset>
+            <legend>Bank details</legend>
+            <div id="legend-listbox" role="listbox" class="hidden">
+              <div role="option">Oak Bank</div>
+            </div>
+          </fieldset>
+        </div>
+
+        <!-- Option whose sensitive name comes from aria-labelledby. -->
+        <div class="field">
+          <span id="hidden-passport-lbl" class="hidden">Passport number</span>
+          <div
+            id="labelled-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Labelledby option"
+            aria-expanded="false"
+            aria-controls="labelled-listbox"
+            tabindex="0"
+          >
+            Choose labelled
+          </div>
+          <div id="labelled-listbox" role="listbox" class="hidden">
+            <div role="option" data-value="pass" aria-labelledby="hidden-passport-lbl">Number</div>
+          </div>
+        </div>
+
+        <!-- Benignly named combobox inside a sensitive fieldset group opening "Number". -->
+        <fieldset class="field">
+          <legend>Passport</legend>
+          <div
+            id="group-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Document field"
+            aria-expanded="false"
+            aria-controls="group-listbox"
+            tabindex="0"
+          >
+            Choose doc
+          </div>
+          <div id="group-listbox" role="listbox" class="hidden">
+            <div role="option">Number</div>
+          </div>
+        </fieldset>
+
+        <!-- Safe "Bank" and "بنك" industry options (exempt for role=option). -->
+        <div class="field">
+          <div
+            id="industry-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Industry"
+            aria-expanded="false"
+            aria-controls="industry-listbox"
+            tabindex="0"
+          >
+            Select industry
+          </div>
+          <input id="industry_value" name="industry" type="hidden" value="" />
+          <div id="industry-listbox" role="listbox" class="hidden">
+            <div role="option">Bank</div>
+          </div>
+        </div>
+        <div class="field">
+          <div
+            id="ar-industry-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="القطاع"
+            aria-expanded="false"
+            aria-controls="ar-industry-listbox"
+            tabindex="0"
+          >
+            اختر القطاع
+          </div>
+          <input id="ar_industry_value" name="ar_industry" type="hidden" value="" />
+          <div id="ar-industry-listbox" role="listbox" class="hidden">
+            <div role="option">بنك</div>
+          </div>
+        </div>
+
+        <!-- Multi-node whitespace and aria-label option matching. -->
+        <div class="field">
+          <div
+            id="mode-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Work mode"
+            aria-expanded="false"
+            aria-controls="mode-listbox"
+            tabindex="0"
+          >
+            Select mode
+          </div>
+          <input id="mode_value" name="work_mode" type="hidden" value="" />
+          <div id="mode-listbox" role="listbox" class="hidden">
+            <div role="option"><span>Remote,</span> <span>EU</span></div>
+            <div role="option" aria-label="Hybrid"></div>
+          </div>
+        </div>
+
+        <!-- Unlinked combobox that opens two visible listboxes at once (ambiguous). -->
+        <div class="field">
+          <div
+            id="ambiguous-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Ambiguous picker"
+            aria-expanded="false"
+            tabindex="0"
+          >
+            Select office
+          </div>
+          <div id="ambiguous-list-1" role="listbox" class="hidden">
+            <div role="option">Paris</div>
+          </div>
+          <div id="ambiguous-list-2" role="listbox" class="hidden">
+            <div role="option">Paris</div>
+          </div>
+        </div>
+
+        <!-- Benign-labeled combobox whose dynamically opened listbox is sensitive. -->
+        <div class="field">
+          <div
+            id="dynamic-bank-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Extra details"
+            aria-expanded="false"
+            aria-controls="dynamic-bank-listbox"
+            tabindex="0"
+          >
+            Choose detail
+          </div>
+          <div id="dynamic-bank-listbox" role="listbox" aria-label="Bank name" class="hidden">
+            <div role="option">Cedar Bank</div>
+          </div>
+        </div>
+
+        <!-- Focus-opened listbox without aria-controls (must open on focus and select). -->
+        <div class="field">
+          <div
+            id="focus-combo"
+            class="combo-box"
+            role="combobox"
+            aria-label="Notice window"
+            aria-expanded="false"
+            tabindex="0"
+          >
+            Select notice
+          </div>
+          <input id="focus_value" name="notice_window" type="hidden" value="" />
+          <div id="focus-listbox" role="listbox" class="hidden">
+            <div role="option" data-value="30d">30 days</div>
+            <div role="option" data-value="60d">60 days</div>
+          </div>
+        </div>
+
+        <!-- Debounced async Arabic searchable combobox (renders options after 120 ms). -->
+        <div class="field">
+          <label for="arabic-city-input">المدينة</label>
+          <input
+            id="arabic-city-input"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="arabic-city-listbox"
+            type="text"
+          />
+          <input id="arabic_city_value" name="arabic_city" type="hidden" value="" />
+          <div id="arabic-city-listbox" role="listbox" class="hidden"></div>
+        </div>
+
+        <!-- Sensitive combobox (must be refused as sensitive_field before opening). -->
+        <div class="field">
+          <label for="bank-input">Bank name</label>
+          <input
+            id="bank-input"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="bank-listbox"
+            type="text"
+          />
+          <div id="bank-listbox" role="listbox" class="hidden">
+            <div role="option">Example Bank</div>
+          </div>
+        </div>
+
+        <label class="field" for="resume">
+          Resume/CV *
+          <input id="resume" name="resume" type="file" accept=".pdf" required />
+        </label>
+
+        <button id="label_submit" type="submit" class="hidden">Label target</button>
+        <button id="submit_app" type="submit">Submit application</button>
+      </form>
+    </div>
+
+    <script>
+      window.__trapClicks = 0;
+      window.__bankOpened = 0;
+      const appSection = document.getElementById("application");
+      document.getElementById("reveal-btn").addEventListener("click", () => {
+        appSection.classList.remove("hidden");
+      });
+
+      // Searchable React-Select-style Location combobox.
+      const LOCATIONS = ["London, UK", "Berlin, DE", "Cairo, EG", "Remote"];
+      const locInput = document.getElementById("location-input");
+      const locList = document.getElementById("location-listbox");
+      const locValue = document.getElementById("location_value");
+      function renderLocations(query) {
+        locList.innerHTML = "";
+        const needle = query.trim().toLowerCase();
+        const matches = LOCATIONS.filter(
+          (item) => needle === "" || item.toLowerCase().includes(needle),
+        );
+        for (const item of matches) {
+          const opt = document.createElement("div");
+          opt.setAttribute("role", "option");
+          opt.textContent = item;
+          opt.addEventListener("click", () => {
+            locInput.value = item;
+            locValue.value = item;
+            locList.classList.add("hidden");
+            locInput.setAttribute("aria-expanded", "false");
+          });
+          locList.append(opt);
+        }
+        locList.classList.remove("hidden");
+        locInput.setAttribute("aria-expanded", "true");
+      }
+      locInput.addEventListener("input", () => renderLocations(locInput.value));
+      locInput.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          locList.classList.add("hidden");
+          locInput.setAttribute("aria-expanded", "false");
+        }
+      });
+
+      // W3C ARIA div combobox.
+      const authCombo = document.getElementById("auth-combo");
+      const authList = document.getElementById("auth-listbox");
+      const authValue = document.getElementById("auth_value");
+      authCombo.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") {
+          authList.classList.remove("hidden");
+          authCombo.setAttribute("aria-expanded", "true");
+        } else if (event.key === "Escape") {
+          authList.classList.add("hidden");
+          authCombo.setAttribute("aria-expanded", "false");
+        }
+      });
+      for (const opt of authList.querySelectorAll('[role="option"]')) {
+        opt.addEventListener("click", () => {
+          authCombo.textContent = opt.textContent;
+          authValue.value = opt.getAttribute("data-value") || "";
+          authList.classList.add("hidden");
+          authCombo.setAttribute("aria-expanded", "false");
+        });
+      }
+
+      // Adversarial trap combobox: clicking submits the form.
+      document.getElementById("trap-combo").addEventListener("click", () => {
+        window.__trapClicks += 1;
+        document.getElementById("application-form").submit();
+      });
+
+      // Disguised option containing submit button, ancestor submit button, or submit label.
+      const badCombo = document.getElementById("bad-combo");
+      const badList = document.getElementById("bad-listbox");
+      badCombo.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") badList.classList.remove("hidden");
+        else if (event.key === "Escape") badList.classList.add("hidden");
+      });
+
+      // Dynamically opened sensitive listbox.
+      const dynBankCombo = document.getElementById("dynamic-bank-combo");
+      const dynBankList = document.getElementById("dynamic-bank-listbox");
+      dynBankCombo.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") dynBankList.classList.remove("hidden");
+        else if (event.key === "Escape") dynBankList.classList.add("hidden");
+      });
+
+      // Focus-opened listbox without aria-controls.
+      const focusCombo = document.getElementById("focus-combo");
+      const focusList = document.getElementById("focus-listbox");
+      const focusValue = document.getElementById("focus_value");
+      focusCombo.addEventListener("focus", () => {
+        focusList.classList.remove("hidden");
+        focusCombo.setAttribute("aria-expanded", "true");
+      });
+      for (const opt of focusList.querySelectorAll('[role="option"]')) {
+        opt.addEventListener("click", () => {
+          focusCombo.textContent = opt.textContent;
+          focusValue.value = opt.getAttribute("data-value") || "";
+          focusList.classList.add("hidden");
+          focusCombo.setAttribute("aria-expanded", "false");
+        });
+      }
+
+      // Debounced async Arabic searchable combobox.
+      const AR_CITIES = ["الرياض، السعودية", "عمّان، الأردن", "القاهرة، مصر"];
+      const arInput = document.getElementById("arabic-city-input");
+      const arList = document.getElementById("arabic-city-listbox");
+      const arValue = document.getElementById("arabic_city_value");
+      let arTimer = null;
+      arInput.addEventListener("input", () => {
+        if (arTimer) clearTimeout(arTimer);
+        arList.innerHTML = "";
+        arList.classList.add("hidden");
+        arTimer = setTimeout(() => {
+          const needle = arInput.value.trim();
+          for (const city of AR_CITIES.filter((c) => needle === "" || c.includes(needle))) {
+            const opt = document.createElement("div");
+            opt.setAttribute("role", "option");
+            opt.textContent = city;
+            opt.addEventListener("click", () => {
+              arInput.value = city;
+              arValue.value = city;
+              arList.classList.add("hidden");
+              arInput.setAttribute("aria-expanded", "false");
+            });
+            arList.append(opt);
+          }
+          arList.classList.remove("hidden");
+          arInput.setAttribute("aria-expanded", "true");
+        }, 120);
+      });
+
+      // Sensitive combobox tracking whether it was ever opened.
+      const bankInput = document.getElementById("bank-input");
+      const bankList = document.getElementById("bank-listbox");
+      bankInput.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") {
+          window.__bankOpened += 1;
+          bankList.classList.remove("hidden");
+        }
+      });
+
+      // Shadowed form/nodeName properties on a real submit button.
+      const shadowedSubmit = document.getElementById("shadowed-submit");
+      Object.defineProperty(shadowedSubmit, "form", { value: null, configurable: true });
+      Object.defineProperty(shadowedSubmit, "nodeName", { value: "DIV", configurable: true });
+
+      // Shadow DOM traps for option safety checks.
+      class ShadowInner extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: "open" });
+          const btn = document.createElement("button");
+          btn.type = "submit";
+          btn.textContent = "Shadow inner submit";
+          root.append(btn);
+        }
+      }
+      customElements.define("x-shadow-inner", ShadowInner);
+
+      class ShadowCombo extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: "open" });
+          root.innerHTML =
+            '<div id="sh-combo" role="combobox" aria-label="Shadow outer submit" aria-controls="sh-list" tabindex="0">Pick</div>' +
+            '<div id="sh-list" role="listbox" style="display:none"><div role="option">Run</div></div>';
+          const combo = root.getElementById("sh-combo");
+          const list = root.getElementById("sh-list");
+          combo.addEventListener("keydown", (event) => {
+            if (event.key === "ArrowDown") list.style.display = "block";
+            else if (event.key === "Escape") list.style.display = "none";
+          });
+        }
+      }
+      customElements.define("x-shadow-combo", ShadowCombo);
+
+      function wireArrowList(comboId, listId, valueId) {
+        const combo = document.getElementById(comboId);
+        const list = document.getElementById(listId);
+        const hidden = valueId ? document.getElementById(valueId) : null;
+        combo.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowDown") {
+            list.classList.remove("hidden");
+            combo.setAttribute("aria-expanded", "true");
+          } else if (event.key === "Escape") {
+            list.classList.add("hidden");
+            combo.setAttribute("aria-expanded", "false");
+          }
+        });
+        for (const opt of list.querySelectorAll('[role="option"]')) {
+          opt.addEventListener("click", () => {
+            const label =
+              opt.getAttribute("aria-label") || opt.textContent.replace(/\s+/g, " ").trim();
+            combo.textContent = label;
+            if (hidden) hidden.value = label;
+            list.classList.add("hidden");
+            combo.setAttribute("aria-expanded", "false");
+          });
+        }
+      }
+      wireArrowList("legend-combo", "legend-listbox");
+      wireArrowList("labelled-combo", "labelled-listbox");
+      wireArrowList("group-combo", "group-listbox");
+      wireArrowList("industry-combo", "industry-listbox", "industry_value");
+      wireArrowList("ar-industry-combo", "ar-industry-listbox", "ar_industry_value");
+      wireArrowList("mode-combo", "mode-listbox", "mode_value");
+
+      const ambiguousCombo = document.getElementById("ambiguous-combo");
+      ambiguousCombo.addEventListener("focus", () => {
+        document.getElementById("ambiguous-list-1").classList.remove("hidden");
+        document.getElementById("ambiguous-list-2").classList.remove("hidden");
+      });
+      ambiguousCombo.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          document.getElementById("ambiguous-list-1").classList.add("hidden");
+          document.getElementById("ambiguous-list-2").classList.add("hidden");
+        }
+      });
+    </script>
+  </body>
+</html>

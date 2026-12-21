@@ -19,7 +19,7 @@ after(() => {
 async function runHost(
   folder: string,
   address: string,
-  run: "read" | "held" | "scheme" | "look" | "look-all" | "public" | "turn",
+  run: "read" | "held" | "scheme" | "look" | "look-all" | "public" | "turn" | "ats",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -70,3 +70,6 @@ export const lookInHost = (folder: string, address: string) => runHost(folder, a
 /** Runs tab-host.ts's run of a look for every tab on `address`, and gives what each was told. */
 export const lookAllInHost = (folder: string, address: string) =>
   runHost(folder, address, "look-all");
+
+/** Runs tab-host.ts's modern ATS form test (playbook clicks and ARIA comboboxes) on `address`. */
+export const atsInHost = (folder: string, address: string) => runHost(folder, address, "ats");
