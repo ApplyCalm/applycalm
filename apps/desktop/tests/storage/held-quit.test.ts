@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { atWork, form, heldNote, lines } from "./held-setup.ts";
+import { atWork, form, heldNote, lines, readOf } from "./held-setup.ts";
 
-async function cancelledForm(timer: "scheduled" | "none") {
+async function interruptedPress(timer: "scheduled" | "none") {
   const setup = await lines((id) => id, timer);
   const { application, workspace, held, untilTold, using, during, refusing } = setup;
   const other = await atWork(workspace, "Orchard Lane");
@@ -18,10 +18,31 @@ async function cancelledForm(timer: "scheduled" | "none") {
   };
   await assert.rejects(held.send(application, first.id), /The disk is full/);
   await untilTold(2);
-  held.watch.ended(first, "unsent");
-  await untilTold(3);
   return { ...setup, first };
 }
+
+async function cancelledForm(timer: "scheduled" | "none") {
+  const setup = await interruptedPress(timer);
+  const { held, first, untilTold } = setup;
+  held.watch.ended(first, "unsent");
+  await untilTold(3);
+  return setup;
+}
+
+void test("a replacement can take the line even when the correction still fails", async () => {
+  const lined = await interruptedPress("scheduled");
+  const { held, untilTold, refusing, notes, application, sentBy, using, first } = lined;
+  delete using.by;
+  held.watch.held(form("9a1b"), first.id);
+  await untilTold(3);
+  await setImmediate();
+  refusing.writes = 1;
+  assert.deepEqual(await readOf(lined), [["9a1b"], [], [heldNote("9a1b")]]);
+  await held.send(application, "9a1b");
+  await held.quit();
+  assert.deepEqual(await notes(), [heldNote("9a1b"), { kind: "heldLetGo", form: "9a1b" }]);
+  assert.deepEqual(sentBy, [application, application]);
+});
 
 void test("a read while Quit waits cannot use up the last save of a cancellation", async () => {
   const { held, refusing, retries, notes, first, failures } = await cancelledForm("scheduled");
@@ -155,14 +176,37 @@ void test("Quit finishes when a read saves the last answer before the timer fire
   assert.deepEqual(await held.betweenNotes(notes), saved);
 });
 
-void test("Quit saves another tab's answer even when the last correction fails", () =>
+void test("Quit saves the other tab's answer before a cancellation without a browser callback", () =>
   answerBehindCorrection("held"));
 
 void test("Quit saves both the other tab's answer and the closed tab's cancellation", () =>
   answerBehindCorrection("closed"));
 
-void test("replacements wait for the correction while another tab's answer is saved", () =>
+void test("Quit saves the other tab's answer before the newest replacement and its end", () =>
   answerBehindCorrection("replaced"));
+
+void test("Quit never records an end for a replacement whose hold failed to save", async () => {
+  const { held, first, using, untilTold, refusing, retries, during, notes, sentBy, application } =
+    await interruptedPress("scheduled");
+  delete using.by;
+  held.watch.held(form("9a1b"), first.id);
+  held.watch.held(form("c3d4"), "9a1b");
+  held.watch.ended(form("c3d4"), "unsent");
+  await untilTold(5);
+  const quitting = held.quit();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 1;
+  during.change = () => {
+    refusing.writes = 1;
+  };
+  retry();
+  await quitting;
+  assert.deepEqual(await notes(), [heldNote("9a1b")]);
+  assert.deepEqual(sentBy, [application]);
+  assert.deepEqual(retries, []);
+});
 
 async function answerBehindCorrection(state: "held" | "closed" | "replaced") {
   const {
@@ -194,6 +238,7 @@ async function answerBehindCorrection(state: "held" | "closed" | "replaced") {
   await untilTold(4);
   if (state === "closed") held.watch.ended(cancelled, "unsent");
   if (state === "replaced") {
+    delete using.by;
     held.watch.held(form("9a1b"), cancelled.id);
     held.watch.held(form("c3d4"), "9a1b");
     held.watch.ended(form("c3d4"), "unsent");
@@ -208,17 +253,49 @@ async function answerBehindCorrection(state: "held" | "closed" | "replaced") {
   refusing.writes = 1;
   retry();
   await quitting;
+  const replaced = state === "replaced";
   assert.deepEqual(await notes(), [
-    heldNote(cancelled.id),
+    ...(replaced ? [] : [heldNote(cancelled.id)]),
     heldNote(released.id),
     { kind: "heldLetGo", form: released.id },
-    { kind: "heldLetGo", form: cancelled.id },
+    ...(replaced ? [] : [{ kind: "heldLetGo", form: cancelled.id }]),
     { kind: "heldEnded", form: released.id, sent: true },
-    ...(state === "closed" ? [{ kind: "heldEnded", form: cancelled.id, sent: false }] : []),
+    ...(replaced ? [heldNote("c3d4")] : []),
+    { kind: "heldEnded", form: replaced ? "c3d4" : cancelled.id, sent: false },
   ]);
   assert.equal(failures.length, 1);
   assert.deepEqual(retries, []);
 }
+
+void test("Quit during the release write records Not sent even if the last correction fails", async () => {
+  const { application, held, untilTold, during, refusing, retries, notes, sentBy } = await lines(
+    (id) => id,
+  );
+  const first = form("4f0c");
+  held.watch.held(first, undefined);
+  await untilTold(1);
+  const closing = Promise.withResolvers<void>();
+  during.write = () => {
+    closing.resolve(held.quit());
+    queueMicrotask(() => {
+      refusing.writes = Infinity;
+    });
+  };
+  await assert.rejects(held.send(application, first.id), /The disk is full/);
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 1;
+  retry();
+  await closing.promise;
+  assert.deepEqual(await notes(), [
+    heldNote(first.id),
+    { kind: "heldLetGo", form: first.id },
+    { kind: "heldEnded", form: first.id, sent: false },
+  ]);
+  assert.deepEqual(sentBy, [application]);
+  assert.deepEqual(retries, []);
+});
 
 void test("Quit tells the feed to disable Send it while a turn is stopping", async () => {
   const { application, held, untilTold, told, sentBy, notes } = await lines((id) => id);

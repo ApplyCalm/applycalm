@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 373. 94 focused, 92 desktop passed. Rule 20 on replacements and Quit.
+PR 373. 97 focused and 92 desktop tests passed. Check CI and council.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -367,4 +367,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Quit reserves the last save for the retry.
+- 2026-12-21 Quit saves replacements and stopped presses.

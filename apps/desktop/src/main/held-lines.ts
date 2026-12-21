@@ -136,8 +136,8 @@ interface NoteTarget {
   readonly application: number;
   readonly form: string;
   readonly replaced?: string | undefined;
-  readonly correction?: true;
-  readonly cancelledDuringCorrection?: boolean;
+  /** A failed correction can still close a form that Quit stopped before release. */
+  readonly closeHeld?: () => boolean;
 }
 
 interface Note extends NoteTarget {
@@ -167,16 +167,16 @@ interface Notes {
 }
 
 /** Writes `note`, and says whether that ended well. Its first failure is reported. */
-async function written(notes: Notes, note: Note, retryLate = true): Promise<boolean> {
+async function written(notes: Notes, note: Note, fallback?: Note["write"]): Promise<boolean> {
   const { options } = notes;
   try {
-    await options.workspace(note.write());
+    await options.workspace((fallback ?? note.write)());
   } catch (error) {
     if (note.reported) return false;
     note.reported = true;
     options.failed(error);
     // A late answer may get its first write only after an older note succeeds.
-    if (retryLate && notes.phase === "last") return written(notes, note);
+    if (!fallback && notes.phase === "last") return written(notes, note);
     return false;
   }
   return true;
@@ -197,12 +197,43 @@ function finishNote(notes: Notes, note: Note) {
   tellFeed(notes.options, note.application);
 }
 
+/** A replacement removes the old release in the same transaction as its new hold. */
+async function saveAfterCorrections(notes: Notes, waiting: readonly Note[], finalSave: boolean) {
+  const missing = new Set<string>();
+  const byForm = Map.groupBy(waiting, (note) => note.form);
+  for (const note of waiting) {
+    if (note.closeHeld) {
+      if (!finalSave || !note.closeHeld()) continue;
+      const { application, form } = note;
+      const write = () => noteHeldEnded(application, { form, sent: false });
+      if (await written(notes, note, write)) finishNote(notes, note);
+      continue;
+    }
+    if (missing.has(note.form) || (note.replaced !== undefined && missing.has(note.replaced))) {
+      missing.add(note.form);
+      continue;
+    }
+    if (note.replaced === undefined && (!finalSave || note.reported)) continue;
+    const prior = note.replaced === undefined ? [] : (byForm.get(note.replaced) ?? []);
+    // The caller has already reported the failed release that this replacement corrects.
+    const correction = prior.find((old) => old.closeHeld);
+    if (!(await written(notes, correction ?? note, note.write))) {
+      if (note.replaced !== undefined) missing.add(note.form);
+      continue;
+    }
+    for (const old of prior) {
+      if (notes.pending.delete(old)) old.kept();
+    }
+    finishNote(notes, note);
+  }
+}
+
 /** Keep holds and ends in order. A correction removes only its own form's release marker. */
 async function keepPending(notes: Notes): Promise<void> {
   const { options, pending } = notes;
   const stuck = new Set<number>();
   const correcting = new Map<string, number>();
-  const cancellations: Note[] = [];
+  const waiting: Note[] = [];
   // Reads can still run while Quit waits for the scheduled retry.
   const finalSave = notes.phase === "last" && notes.retry === undefined;
   for (const note of pending) {
@@ -216,19 +247,17 @@ async function keepPending(notes: Notes): Promise<void> {
       finishNote(notes, note);
       continue;
     }
-    if (waits && note.cancelledDuringCorrection && finalSave && !note.reported)
-      cancellations.push(note);
-    if (waits || note.correction) correcting.set(note.form, note.application);
-    else stuck.add(note.application);
+    if (waits || note.closeHeld) {
+      correcting.set(note.form, note.application);
+      waiting.push(note);
+    } else stuck.add(note.application);
     const first = !note.told;
     note.told = true;
     if (first) tellFeed(options, note.application);
   }
-  // The feed trusts a confirmed end over a stale release. Try it once after the other saves.
-  for (const note of cancellations) {
-    if (await written(notes, note, false)) finishNote(notes, note);
-  }
-  if (stuck.size > 0 || correcting.size > 0) retryLater(notes);
+  // Other tabs' answers get their turn first.
+  if (finalSave || notes.phase === "open") await saveAfterCorrections(notes, waiting, finalSave);
+  if ([...pending].some((note) => note.due)) retryLater(notes);
   if (pending.size === 0 && notes.retry) {
     notes.retry.finish();
     delete notes.retry;
@@ -300,7 +329,7 @@ type Release = "pressed" | "correcting";
 /** What Send it reads and marks: the line of each form held, and the forms let go. */
 interface Sending {
   readonly notes: Notes;
-  readonly owners: ReadonlyMap<string, Line>;
+  readonly owners: Map<string, Line>;
   readonly letGo: Map<string, Release>;
   readonly sent: Set<string>;
 }
@@ -346,7 +375,8 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
   } catch (error) {
     // A second press must wait or the correction could erase the next release.
     letGo.set(form, "correcting");
-    const correction = keepNote(notes, { application, form, correction: true }, undo, () =>
+    const closeHeld = () => sending.owners.delete(form);
+    const correction = keepNote(notes, { application, form, closeHeld }, undo, () =>
       letGo.delete(form),
     );
     // The caller reports this error. The retry must not repeat the notice.
@@ -433,11 +463,10 @@ export function heldLines(options: HeldOptions): HeldLines {
   const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id)?.application;
     if (application === undefined) return;
-    const cancelledDuringCorrection = end === "unsent" && letGo.get(form.id) === "correcting";
     owners.delete(form.id);
     letGo.delete(form.id);
     sent.delete(form.id);
-    queueEnd(notes, { application, form: form.id, cancelledDuringCorrection }, end, shown);
+    queueEnd(notes, { application, form: form.id }, end, shown);
   };
   const held = (form: HeldForm, prior: string | undefined) => {
     const application = options.lineFor(form.tab);
