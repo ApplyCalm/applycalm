@@ -1,0 +1,22 @@
+// The direction a line of the CV card runs in, from its letters and its sheet's direction (Next 343).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { lineDirection } from "../../../src/renderer/workspace/line-direction.ts";
+
+void test("a line whose letters are all of the other direction takes that direction", () => {
+  assert.equal(lineDirection("Cut the map's first paint from 4 s to 2 s.", "rtl"), "ltr");
+  assert.equal(lineDirection("اختصرت زمن ظهور الخريطة من 4 ثوان إلى ثانيتين.", "ltr"), "rtl");
+});
+
+void test("a line with letters of both directions keeps its sheet's", () => {
+  assert.equal(lineDirection("WebGL: بنيت أدوات الخرائط للسعاة.", "rtl"), "rtl");
+  assert.equal(lineDirection("TypeScript · تصميم الواجهات", "rtl"), "rtl");
+  assert.equal(lineDirection("أطلس لومن: Built the courier map tools.", "ltr"), "ltr");
+});
+
+void test("a line in its sheet's own letters, or with no letter at all, keeps its sheet's", () => {
+  assert.equal(lineDirection("بنيت محرك الخرائط.", "rtl"), "rtl");
+  assert.equal(lineDirection("Built the map renderer.", "ltr"), "ltr");
+  assert.equal(lineDirection("2021 – 2024", "rtl"), "rtl");
+  assert.equal(lineDirection("", "ltr"), "ltr");
+});
