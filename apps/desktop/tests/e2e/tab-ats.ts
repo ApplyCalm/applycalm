@@ -147,6 +147,7 @@ async function exerciseTrapCombos(
     act({ kind: "select", ref: await refOf(reader, "combobox", name), option }, [page]);
   const results = {
     ambiguousPicker: await pick("Ambiguous picker", "Paris"),
+    duplicateOption: await pick("Duplicate office", "Paris"),
     trap: await pick("Trap dropdown", "Anything"),
     disguised: await pick("Disguised list", "Proceed"),
     disguisedAncestor: await pick("Disguised list", "Submit ancestor"),
@@ -162,8 +163,14 @@ async function exerciseTrapCombos(
     shadowBankSensitive: await pick("Shadow extra", "Cedar"),
     feffSensitive: await pick("Odd listbox", "Cedar"),
     dialogSensitive: await pick("Dialog details", "Pine"),
+    alertDialogSensitive: await pick("Alert details", "Pine"),
+    figureSensitive: await pick("Figure details", "Cedar"),
+    cssAfterSensitive: await pick("Css details", "Item"),
     childAltSensitive: await pick("Child alt picker", "alt-item"),
     preFillSensitive: await pick("Extra account note", "Cedar Bank"),
+    pairNumSensitive: await pick("Number", "A12345"),
+    preLegendSensitive: await pick("Extra legend note", "Oak Bank"),
+    preWrapSensitive: await pick("Extra wrapped note", "Oak"),
     sensitive: await pick("Bank name", "Example Bank"),
   };
   // Verify stubbed page setTimeout never hangs combobox polling.
@@ -206,6 +213,13 @@ async function readValues(tab: Electron.WebContents): Promise<unknown> {
     workMode: document.getElementById("mode_value").value,
     shadowOkValue: window.__shadowOkValue,
     preSensInputs: window.__preSensInputs,
+    pairNumInputs: window.__pairNumInputs,
+    preLegendInputs: window.__preLegendInputs,
+    preWrapInputs: window.__preWrapInputs,
+    dupClicks: window.__dupClicks,
+    ambiguousClosed:
+      document.getElementById("ambiguous-list-1").classList.contains("hidden") &&
+      document.getElementById("ambiguous-list-2").classList.contains("hidden"),
     authExpanded: document.getElementById("auth-combo").getAttribute("aria-expanded"),
     hash: location.hash,
     trapClicks: window.__trapClicks,
