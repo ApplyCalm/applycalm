@@ -7,7 +7,7 @@ import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
 import { useCvKeep } from "./cv-keep.ts";
-import { lineDirection } from "./line-direction.ts";
+import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { Button, FOCUS } from "@applycalm/ui";
 
 type CvItem = Extract<FeedItem, { kind: "cv" }>;

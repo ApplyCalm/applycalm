@@ -116,3 +116,15 @@ void test("a contact line keeps its own direction, and a phone number reads left
   assert.match(html, /<li><bdi dir="ltr">\+44 7700 900999<\/bdi><\/li>/);
   assert.match(html, /<li><bdi dir="rtl">مانشستر<\/bdi><\/li>/);
 });
+
+void test("a line whose letters are all of the other direction prints in it, as the CV card shows it", () => {
+  const html = cvHtml({ ...CV, language: "ar", direction: "rtl", name: "رنا مثال" }, FONTS);
+  assert.match(
+    html,
+    /<li><bdi dir="ltr">Answered billing questions for 2,000 shops\.<\/bdi><\/li>/,
+  );
+  assert.match(html, /<p class="summary"><bdi dir="ltr">Support engineer who writes/);
+  // A line in the sheet's own letters needs no direction of its own.
+  assert.match(html, /<h1>رنا مثال<\/h1>/);
+  assert.doesNotMatch(cvHtml(CV, FONTS), /<bdi dir="rtl">/);
+});

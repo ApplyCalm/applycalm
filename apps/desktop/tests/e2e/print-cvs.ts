@@ -88,8 +88,36 @@ const ARABIC: PrintableCv = {
   ],
 };
 
+/** An Arabic CV with English lines among it, as a person who worked in English may keep. */
+const MIXED: PrintableCv = {
+  ...ARABIC,
+  title: "Frontend engineer",
+  summary: "Frontend engineer with six years of design systems.",
+  sections: [
+    {
+      heading: "الخبرة",
+      entries: [
+        {
+          title: "مطوّرة واجهات",
+          org: "Corvid Studio",
+          dates: "2019 إلى 2022",
+          bullets: [
+            "Cut the time to ship a new page from two weeks to four days.",
+            "قلّصت وقت إطلاق صفحة جديدة من أسبوعين إلى أربعة أيام.",
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 /** The CVs print-cv.e2e.ts prints, by the name print-host.ts takes. */
-export const PRINT_CVS = { english: ENGLISH, hostile: HOSTILE, arabic: ARABIC } as const;
+export const PRINT_CVS = {
+  english: ENGLISH,
+  hostile: HOSTILE,
+  arabic: ARABIC,
+  mixed: MIXED,
+} as const;
 
 export type PrintCvName = keyof typeof PRINT_CVS;
 

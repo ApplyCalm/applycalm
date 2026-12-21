@@ -1,7 +1,8 @@
-// The direction a line of the CV card runs in, from its letters and its sheet's direction (Next 343).
+// The direction a line of a CV runs in, on the card and in the printed page, from its letters and
+// its sheet's direction (Next 343, Next 345).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lineDirection } from "../../../src/renderer/workspace/line-direction.ts";
+import { lineDirection } from "../src/line-direction.ts";
 
 void test("a line whose letters are all of the other direction takes that direction", () => {
   assert.equal(lineDirection("Cut the map's first paint from 4 s to 2 s.", "rtl"), "ltr");

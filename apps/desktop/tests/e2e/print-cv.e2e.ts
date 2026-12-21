@@ -47,6 +47,23 @@ void test("text from the profile prints as text, never as markup", LIMIT, async 
   assert.match(text, /Wrote <b>bold<\/b> & <img src="https:\/\/example\.com\/x\.png">/);
 });
 
+void test(
+  "an English line in an Arabic CV prints in its own direction, so a reader gets its full stop at its end",
+  LIMIT,
+  async () => {
+    const cv = PRINT_CVS.mixed;
+    const bullets = cv.sections.flatMap((section) =>
+      section.entries.flatMap((entry) => entry.bullets),
+    );
+    // As the CV card shows them (Next 345).
+    assertInOrder(await textOf({ kind: "pdf", bytes: await printed("mixed") }), [
+      cv.title,
+      cv.summary,
+      ...bullets.slice(0, 1),
+    ]);
+  },
+);
+
 void test("an Arabic CV prints in the Arabic face the page carries", LIMIT, async () => {
   const pdf = Buffer.from(await printed("arabic")).toString("latin1");
   assert.match(pdf, /\/BaseFont\s*\/[A-Z]{6}\+IBMPlexSansArabic/);

@@ -1,4 +1,7 @@
-import type { Direction } from "../../shared/settings.ts";
+// The direction a line of a CV runs in, which the CV card and the printed page both read, so a
+// line runs the same way on each (Next 343, Next 345).
+
+type Direction = "ltr" | "rtl";
 
 const LETTER = /\p{L}/gu;
 const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
