@@ -406,9 +406,11 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
 /**
  * A turn whose harness never hands its agent the task leaves the tab to the application that had
  * it, so a form, a download or a new tab there is that application's again (§4.4). A form on the
- * turn's own line on that tab, held now or held while it was lent, keeps the tab.
+ * turn's own line on that tab, held now or held while it was lent, keeps the tab. Its start is
+ * over either way, so a form in a tab another application's page opened may go.
  */
 function leaveTab(runs: Runs, application: number, made: Made): void {
+  runs.readers.startEnded(application, false);
   if (!made.onTab || made.took === true || made.owner?.heldOnTab === true) return;
   const { heldForms, tab } = runs.options;
   if (heldForms(application, tab().id).size === 0) runs.readers.giveBack(application);
@@ -468,13 +470,13 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   // A turn with the tab's tools takes the tab once its harness hands the agent the task, so it drops
   // every form still held, as each keeps the tab loading and holds its reads (§4.4). One the check
   // stops, one whose harness fails before that, or one with no tool on the tab, keeps them, and so
-  // does one whose tab is the person's by then, as its agent never has the tab.
+  // does one whose tab is the person's by then, as its agent never has the tab. Either way its
+  // start is over, so a form in a tab another application's page opened may go.
   const takeTab = () => {
-    if (made.owner?.owner.isPersons() === true) return;
     // A Send it as a job link's harness started stops the turn, and its form stays for the press.
-    if (stoppedBySend(runs, scope, made.fiber)) return;
-    made.took = true;
-    if (made.onTab) runs.readers.took(application);
+    const keeps = made.owner?.owner.isPersons() === true || stoppedBySend(runs, scope, made.fiber);
+    if (!keeps) made.took = true;
+    runs.readers.startEnded(application, made.onTab === true && !keeps);
   };
   return started(
     confirmed instanceof Error
