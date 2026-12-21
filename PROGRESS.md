@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 373. 90 focused and 92 desktop tests passed. Check CI and council.
+PR 373. 91 focused and 92 desktop tests passed. Check CI and council.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -351,8 +351,9 @@ The stack holds 235 to 246.
 350. Done.
 351. Investigate the ten-second timeout in Pi's turn start test on PR 373.
 352. Explain on the form card why Send it waits for a failed save (PR 373).
-353. Keep late holds and ends in order with agent and user messages (PR 373).
-354. Check for site answers as Electron closes windows after the final save (PR 373).
+353. Order late holds and ends with feed messages (PR 373).
+354. Check for site answers during window teardown (PR 373).
+355. Recover form outcomes blocked by failed ends on Quit (PR 373).
 
 ## Questions
 
@@ -366,4 +367,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Quit saves other answers despite correction or feed errors.
+- 2026-12-21 A failed correction only blocks its own job.

@@ -3,6 +3,45 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { atWork, form, heldNote, lines } from "./held-setup.ts";
 
+void test("Quit saves a new job's hold and end when the previous job's correction fails on the same tab", async () => {
+  const shows: { on?: number } = {};
+  const setup = await lines((id) => shows.on ?? id);
+  const { application, workspace, held, untilTold, using, during, refusing, retries, notes } =
+    setup;
+  const other = await atWork(workspace, "Orchard Lane");
+  const first = form("4f0c");
+  const next = form("9a1b");
+  held.watch.held(first, undefined);
+  await untilTold(1);
+  during.write = () => {
+    using.by = other;
+    queueMicrotask(() => {
+      refusing.writes = Infinity;
+    });
+  };
+  await assert.rejects(held.send(application, first.id), /The disk is full/);
+  await untilTold(2);
+  held.watch.ended(first, "unsent");
+  shows.on = other;
+  // The tab still identifies the lapsed form when the next job takes it.
+  held.watch.held(next, first.id);
+  held.watch.ended(next, "unsent");
+  await untilTold(5);
+  const quitting = held.quit();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 1;
+  retry();
+  await quitting;
+  assert.deepEqual(await notes(other), [
+    heldNote(next.id),
+    { kind: "heldEnded", form: next.id, sent: false },
+  ]);
+  assert.deepEqual(await notes(), [heldNote(first.id), { kind: "heldLetGo", form: first.id }]);
+  assert.deepEqual(retries, []);
+});
+
 void test("a failed feed notification cannot interrupt the last save of three answers", async () => {
   const { held, untilTold, refusing, retries, during, notes, failures } = await lines((id) => id);
   const forms = [form("4f0c"), { ...form("f9c2"), tab: 4 }, { ...form("9a1b"), tab: 5 }];
