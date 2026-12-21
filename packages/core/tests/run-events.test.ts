@@ -4,9 +4,16 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication } from "../src/applications.ts";
 import { noteHeld } from "../src/held-forms.ts";
-import { pauseQuestions } from "../src/questions.ts";
-import { addRunEvent, runsOf, startRun } from "../src/runs.ts";
+import {
+  answerQuestion,
+  askQuestion,
+  lastRunAsked,
+  pauseQuestions,
+  waitingQuestions,
+} from "../src/questions.ts";
+import { addRunEvent, changeStatus, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
+import { status } from "./filling.ts";
 import { inFolder, run } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -42,6 +49,17 @@ const ASKED = {
   saveable: true,
   at: AT,
 };
+
+// A handoff a newer build saved, for a reason this build has no words for.
+const LATER_HANDOFF = {
+  kind: "handoff",
+  reason: "laterReason",
+  message: "Type the code the site sent you.",
+  at: AT,
+};
+// A question a newer build saved with a value this build can't read, which the person answered.
+const LATER_QUESTION = { ...ASKED, yesNo: "laterSort" };
+const ANSWERED = { kind: "answer", number: 1, text: "Its trails.", saved: false, at: AT };
 
 const inStore = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   run(storageLayer(folder), effect);
@@ -189,4 +207,27 @@ void test("a run whose saved entry has no kind still fails to read", () =>
   inFolder(async (folder) => {
     const { application } = await savedBy(folder, [{ at: AT, step: "readJob" }]);
     await assert.rejects(inStore(folder, runsOf(application)));
+  }));
+
+// The handoff may be one of the events this build can't show, so the agent waits on Hand back.
+void test("an answer to the last question doesn't start the agent while its run holds an event this build can't show", () =>
+  inFolder(async (folder) => {
+    const { application } = await savedBy(folder, [ASKED, LATER_HANDOFF]);
+    await inStore(folder, changeStatus(application, "needs_you"));
+    assert.equal(await inStore(folder, lastRunAsked(application)), false);
+    const reply = { number: 1, text: "Its trails.", save: false };
+    await inStore(folder, answerQuestion(application, reply));
+    assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
+  }));
+
+void test("a question takes a number of its own after one this build can't show", () =>
+  inFolder(async (folder) => {
+    const { application, id } = await savedBy(folder, [LATER_QUESTION, ANSWERED]);
+    const number = await inStore(folder, askQuestion(id, { question: "When could you start?" }));
+    assert.equal(number, 2);
+    const waiting = await inStore(folder, waitingQuestions(application));
+    assert.deepEqual(
+      waiting.map((question) => question.number),
+      [2],
+    );
   }));

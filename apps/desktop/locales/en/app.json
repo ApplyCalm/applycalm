@@ -541,7 +541,7 @@
     "stoppedBeforeSubmit": "Stopped before Submit",
     "filling": "Filling the form",
     "postingClosed": "The posting closed, so the agent stopped. Nothing was sent.",
-    "hiddenEvents": "A newer version of ApplyCalm saved more in this run than this version can show. What it saved is kept.",
+    "hiddenEvents": "This version of ApplyCalm can't show everything saved in this run. A newer version may have saved it. What it can't show is kept.",
     "downloaded": "Downloaded to this application's folder",
     "notDownloaded": "Download not saved",
     "downloadTooLarge": "Download not saved, as it is over {{size}}",

@@ -211,7 +211,7 @@ async function inputDuringSave(page: WebContents, folder: string, input: string)
     assert.equal(jobs.browserActivity(), "idle");
     if (input === "lateStop") assert.deepEqual(turn.refreshed, [application, application]);
     if (input === "stop" || input === "lateStop")
-      assert.ok(needsHandBack((await workspace(runsOf(application))).at(-1)?.events ?? []));
+      assert.ok(needsHandBack((await workspace(runsOf(application))).at(-1)));
     assert.deepEqual(turn.failures, []);
     assert.equal(await workspace(dueByAnswers(application)), "fill");
     return turn.tasks.length;
