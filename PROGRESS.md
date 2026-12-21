@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 346 is on `fit-direction`: fix and test in, then the PR.
+Next 346 is PR 371 on `fit-direction`.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -347,6 +347,7 @@ The stack holds 235 to 246.
 346. Done.
 347. Keep a held form's card true when its notes lag: a failed end or replacement note, which nothing logs, leaves Send it off until restart, and a job read during a note's write can say not sent (council on PR 369).
 348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has (council on PR 370).
+349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
 
 ## Questions
 
@@ -360,4 +361,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 A fit card reason, strength or gap in the other language than the app's runs in its own direction, as agent messages do, so it ends with its full stop (Next 346). PR 370 checked on main: print-cv 4/4, cv-direction 4/4, cv-pdf 3/3, tailor 10/10.
+- 2026-12-21 A fit card line all in the other language than the app's runs in its own direction, as a CV's line does, so it ends with its full stop (Next 346). PR 370 checked on main: print-cv 4/4, cv-direction 4/4, cv-pdf 3/3, tailor 10/10.
