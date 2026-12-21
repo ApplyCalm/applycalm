@@ -9,12 +9,14 @@ import { append, changeStatus, rewriteEvents, runsOf, type StoredRun } from "./r
 export interface HeldNote {
   readonly form: string;
   readonly site: string;
+  readonly at?: string;
 }
 
 /** How the held form `form` ended: sent after Send it, or not, and whether its site gave no answer. */
 export interface HeldEnd {
   readonly form: string;
   readonly sent: boolean;
+  readonly at?: string;
   readonly noAnswer?: true;
 }
 
@@ -62,14 +64,19 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
       const runs = yield* runsOf(application);
       const { heldOn, replaced, waits = true } = noting;
       const holding = heldOn === undefined ? undefined : runThatHeld(runs, heldOn);
-      const run = holding ?? runs.at(-1);
+      const event = made(yield* now);
+      // A retry can arrive after the next run starts. The hold belongs to the run at that instant.
+      const latest = runs.at(-1);
+      const run =
+        event.kind === "held"
+          ? (runs.findLast((candidate) => candidate.startedAt <= event.at) ?? latest)
+          : (holding ?? latest);
       if (run === undefined)
         return yield* Effect.die(new Error("No run to note the held form on."));
       if (replaced !== undefined) yield* dropNote(runs, replaced);
-      const event = made(yield* now);
       // A page can post after the last answer but before the next fill starts.
       const asked = run.events.some((entry) => entry.kind === "question");
-      if (event.kind === "held" && waits && asked)
+      if (event.kind === "held" && run === latest && waits && asked)
         yield* changeStatus(application, "needs_you", ["in_progress"]);
       return yield* append(run.id, [event]);
     });
@@ -77,20 +84,22 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
   });
 
 /**
- * Notes on the last run of `application` that a page of its tab sent the form `held`. It takes the
+ * Notes on the last run at the time of the hold that a page sent the form `held`. It takes the
  * line of the form `replaced` the tab held, its end included, so a page that keeps sending cannot
  * fill the feed (ARCHITECTURE §4.4). A form held after the run's last answer waits on the person,
  * unless it is gone (`waits` false) as a note kept late is written.
  */
 export const noteHeld = (application: number, held: HeldNote, replaced?: string, waits = true) =>
-  noteOn(application, (at) => ({ kind: "held", ...held, at }), { replaced, waits });
+  noteOn(application, (at) => ({ kind: "held", ...held, at: held.at ?? at }), { replaced, waits });
 
 /**
  * Notes how a form `application` held ended, on the run that noted it held, though a newer run
  * started since, or else on the last run.
  */
 export const noteHeldEnded = (application: number, end: HeldEnd) =>
-  noteOn(application, (at) => ({ kind: "heldEnded", ...end, at }), { heldOn: end.form });
+  noteOn(application, (at) => ({ kind: "heldEnded", ...end, at: end.at ?? at }), {
+    heldOn: end.form,
+  });
 
 /**
  * Notes that Send it let the form `form` go, on the run that noted it held, before the form goes,

@@ -4,8 +4,66 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { statusOf } from "@applycalm/core/applications";
 import { askQuestion } from "@applycalm/core/questions";
-import { changeStatus, runsOf } from "@applycalm/core/runs";
+import { changeStatus, runsOf, startRun } from "@applycalm/core/runs";
+import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { atWork, form, heldNote, lines, readOf, SITE } from "./held-setup.ts";
+
+void test("a form replaced during Send it leaves no release note even if its replacement cannot be saved", async () => {
+  const lined = await lines((id) => id);
+  const { application, held, during, refusing, untilTold, notes } = lined;
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  during.write = () => {
+    held.watch.held(form("9a1b"), "4f0c");
+    // The release is already being saved. Refuse the replacement queued behind it.
+    queueMicrotask(() => {
+      refusing.writes = 1;
+    });
+  };
+  await held.send(application, "4f0c");
+  await untilTold(3);
+  assert.deepEqual(await notes(), [heldNote("4f0c")]);
+  assert.deepEqual(await readOf(lined), [["9a1b"], [], [heldNote("9a1b")]]);
+});
+
+void test("a failed correction after another job takes the tab is retried before a new Send it", async () => {
+  const lined = await lines((id) => id);
+  const { application, held, workspace, during, using, refusing, untilTold, notes } = lined;
+  const other = await atWork(workspace, "Orchard Lane");
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  during.write = () => {
+    using.by = other;
+    queueMicrotask(() => {
+      refusing.writes = 1;
+    });
+  };
+  await assert.rejects(held.send(application, "4f0c"), /The disk is full/);
+  delete using.by;
+  assert.deepEqual(await readOf(lined), [["4f0c"], [], [heldNote("4f0c")]]);
+  await held.send(application, "4f0c");
+  await readOf(lined);
+  assert.deepEqual(await notes(), [heldNote("4f0c"), { kind: "heldLetGo", form: "4f0c" }]);
+});
+
+void test("a failed hold stays on the run that received it when a new run starts before the retry", async () => {
+  const lined = await lines((id) => id);
+  const { application, held, workspace, refusing, untilTold } = lined;
+  refusing.writes = 1;
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  await workspace(
+    TestClock.setTime(Date.now() + 60_000).pipe(
+      Effect.andThen(startRun(application, "codex")),
+      Effect.provide(TestClock.layer()),
+    ),
+  );
+  await readOf(lined);
+  const [first, second] = await workspace(runsOf(application));
+  assert.equal(first?.events[0]?.kind, "held");
+  assert.deepEqual(second?.events, []);
+});
 
 /** Tells a page that is gone, which throws. */
 const gone = () => {
