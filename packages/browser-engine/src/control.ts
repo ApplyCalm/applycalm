@@ -5,16 +5,18 @@ import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
 import { writtenOf } from "./written.ts";
 
-/** What the page tells of an element's tag and form ownership via DOM prototypes. */
+/** What the page tells of an element's normalized tag, raw nodeName, and form ownership. */
 interface TagAndForm {
   readonly tag: string;
+  readonly nodeName: string;
   readonly inForm: boolean;
 }
 
 /**
- * Reads `nodeName` and `.form` from DOM prototypes so shadowed properties cannot spoof submit
- * checks, guarding `HTML*Element.prototype.form` by the HTML namespace and lowercase `localName`
- * so SVG, XML, and uppercase `HTMLUnknownElement` tags never throw `Illegal invocation`.
+ * Reads `nodeName`, `localName`, and `.form` from DOM prototypes so shadowed properties cannot
+ * spoof submit checks, guarding `HTML*Element.prototype.form` by the HTML namespace and lowercase
+ * `localName`. Normalizes HTML/SVG prefixed names (like `h:button` or `svg:a` in XHTML) to their
+ * unprefixed `localName` for guard rules while keeping raw `nodeName` for `retargetsOnPage`.
  */
 function tagAndForm(node: unknown): TagAndForm {
   const specs = "Node.nodeName Element.localName Element.namespaceURI";
@@ -25,11 +27,13 @@ function tagAndForm(node: unknown): TagAndForm {
     return typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n)?.get : undefined;
   });
   const tagRaw: unknown = typeof nameGet === "function" ? Reflect.apply(nameGet, node, []) : "";
-  const tag = typeof tagRaw === "string" ? tagRaw : "";
+  const nodeName = typeof tagRaw === "string" ? tagRaw : "";
   const local: unknown = typeof localGet === "function" ? Reflect.apply(localGet, node, []) : "";
   const ns: unknown = typeof nsGet === "function" ? Reflect.apply(nsGet, node, []) : undefined;
-  if (ns !== "http://www.w3.org/1999/xhtml" || typeof local !== "string")
-    return { tag, inForm: false };
+  const isHtml = ns === "http://www.w3.org/1999/xhtml" && typeof local === "string";
+  const isSvgLink = ns === "http://www.w3.org/2000/svg" && local === "a";
+  const tag = (isHtml && local === local.toLowerCase()) || isSvgLink ? local : nodeName;
+  if (!isHtml) return { tag, nodeName, inForm: false };
   const formCtors = new Map<string, string>([
     ["button", "HTMLButtonElement"],
     ["input", "HTMLInputElement"],
@@ -41,13 +45,14 @@ function tagAndForm(node: unknown): TagAndForm {
     ["label", "HTMLLabelElement"],
   ]);
   const ctorName = formCtors.get(local);
-  if (ctorName === undefined) return { tag, inForm: false };
+  if (ctorName === undefined) return { tag, nodeName, inForm: false };
   const fc: unknown = Reflect.get(globalThis, ctorName);
   const fp: unknown = typeof fc === "function" ? Reflect.get(fc, "prototype") : undefined;
   const formGet =
     typeof fp === "object" && fp ? Reflect.getOwnPropertyDescriptor(fp, "form")?.get : undefined;
   return {
     tag,
+    nodeName,
     inForm: typeof formGet !== "function" || Reflect.apply(formGet, node, []) !== null,
   };
 }
@@ -187,7 +192,7 @@ function hasInteractiveAncestor(node: unknown): boolean {
   )
     return true;
   const interactive =
-    'button, a, area, [role~="button" i], [role~="link" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i]';
+    'button, a, area, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
   const stepUp = (el: unknown): unknown => {
     const r: unknown = Reflect.apply(rootOf, el, []);
     const w: unknown = Reflect.apply(rootOf, el, [{ composed: true }]);
@@ -277,9 +282,9 @@ function hasInteractiveDescendant(node: unknown): boolean {
  * words the page wrote for it.
  */
 export async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
-  const { tag, inForm } = await element.evaluate(tagAndForm);
+  const { tag, nodeName, inForm } = await element.evaluate(tagAndForm);
   const type = await element.getAttribute("type");
-  const baseElsewhere = await element.evaluate(retargetsOnPage, tag);
+  const baseElsewhere = await element.evaluate(retargetsOnPage, nodeName);
   // File inputs report ARIA role "button" in Chromium, but setInputFiles writes directly without
   // clicking enclosing dropzones; click on <input type="file"> is rejected in decideClick.
   const isFileInput = tag.toLowerCase() === "input" && type?.toLowerCase() === "file";

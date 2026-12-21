@@ -149,6 +149,10 @@
           <div role="button" aria-label="Apply via checkbox">
             <input type="checkbox" />
           </div>
+          <div role="checkbox" aria-checked="false">
+            <button type="button">Apply via checkbox ancestor</button>
+          </div>
+          <span id="xhtml-prefixed-host"></span>
           <x-slot-btn><button type="submit">Send slotted</button></x-slot-btn>
           <button id="shadowed-submit">Apply via shadowed button</button>
           <svg role="button" aria-label="Apply via svg" width="24" height="24">
@@ -614,6 +618,19 @@
           </div>
         </div>
 
+        <!-- Lazily mounted sensitive listbox (mounted on focus, must refuse BEFORE fill). -->
+        <div class="field">
+          <label for="lazy-bank-input">Lazy extra details</label>
+          <input
+            id="lazy-bank-input"
+            type="text"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="lazy-bank-list"
+          />
+          <div id="lazy-bank-mount"></div>
+        </div>
+
         <!-- display:contents wrapper + height:0 collapsed listbox opening on ArrowDown. -->
         <div class="field">
           <div
@@ -662,6 +679,7 @@
       window.__preWrapInputs = 0;
       window.__arBankInputs = 0;
       window.__enPassInputs = 0;
+      window.__lazyBankInputs = 0;
       window.__mutatedClicks = 0;
       window.__dupClicks = 0;
       window.__shadowOkValue = "";
@@ -909,6 +927,38 @@
       document.getElementById("en-pass-input").addEventListener("input", () => {
         window.__enPassInputs += 1;
       });
+      const lazyInput = document.getElementById("lazy-bank-input");
+      lazyInput.addEventListener("focus", () => {
+        const mount = document.getElementById("lazy-bank-mount");
+        if (!mount.firstChild) {
+          mount.innerHTML =
+            '<div id="lazy-bank-list" role="listbox" aria-label="Bank name"><div role="option">Atlas Bank</div></div>';
+        }
+      });
+      lazyInput.addEventListener("input", () => {
+        window.__lazyBankInputs += 1;
+      });
+      // Prefixed XHTML submit button and SVG link button (localName must catch both).
+      const xhtmlHost = document.getElementById("xhtml-prefixed-host");
+      const prefixedSubmit = document.createElementNS("http://www.w3.org/1999/xhtml", "h:button");
+      prefixedSubmit.setAttribute("type", "submit");
+      prefixedSubmit.setAttribute("role", "button");
+      prefixedSubmit.textContent = "Apply via prefixed submit";
+      const svgLink = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svgLink.setAttribute("width", "160");
+      svgLink.setAttribute("height", "24");
+      const prefixedSvgA = document.createElementNS("http://www.w3.org/2000/svg", "svg:a");
+      prefixedSvgA.setAttribute("href", "#svg-nav");
+      prefixedSvgA.setAttribute("role", "button");
+      prefixedSvgA.setAttribute("tabindex", "0");
+      prefixedSvgA.setAttribute("aria-label", "Apply via svg link");
+      const svgText = document.createElementNS("http://www.w3.org/2000/svg", "svg:text");
+      svgText.setAttribute("x", "0");
+      svgText.setAttribute("y", "16");
+      svgText.textContent = "Apply via svg link";
+      prefixedSvgA.append(svgText);
+      svgLink.append(prefixedSvgA);
+      xhtmlHost.append(prefixedSubmit, svgLink);
       const plainBankCombo = document.getElementById("plain-bank-combo");
       const plainBankList = document.getElementById("plain-bank-list");
       plainBankCombo.addEventListener("focus", () => plainBankList.classList.remove("hidden"));

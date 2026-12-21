@@ -47,6 +47,9 @@ const TESTED_PLAYBOOK: GuardPlaybook = {
     "Apply via inner submit",
     "Apply via iframe",
     "Apply via checkbox",
+    "Apply via checkbox ancestor",
+    "Apply via prefixed submit",
+    "Apply via svg link",
     "Apply via slot submit",
     "Apply via shadowed button",
     "Apply via svg",
@@ -177,6 +180,7 @@ async function exerciseTrapCombos(
     arBankSensitive: await pick("تفاصيل", "خيار"),
     enPassSensitive: await pick("No.", "A99"),
     plainBankSensitive: await pick("Plain details", "Pine"),
+    lazyBankSensitive: await pick("Lazy extra details", "Cedar Bank"),
     sensitive: await pick("Bank name", "Example Bank"),
   };
   // Verify stubbed page setTimeout never hangs combobox polling.
@@ -199,6 +203,9 @@ async function exerciseDisguisedButtons(reader: PageReader, act: ActFn) {
     innerSubmitBtn: await clickNamed("Apply via inner submit"),
     iframeBtn: await clickNamed("Apply via iframe"),
     checkboxBtn: await clickNamed("Apply via checkbox"),
+    checkboxAncestorBtn: await clickNamed("Apply via checkbox ancestor"),
+    prefixedSubmitBtn: await clickNamed("Apply via prefixed submit"),
+    svgLinkBtn: await clickNamed("Apply via svg link"),
     slotSubmitBtn: await clickNamed("Apply via slot submit"),
     shadowedSubmitBtn: await clickNamed("Apply via shadowed button"),
     svgBtn: await clickNamed("Apply via svg"),
@@ -227,6 +234,7 @@ async function readValues(tab: Electron.WebContents): Promise<unknown> {
     preWrapInputs: window.__preWrapInputs,
     arBankInputs: window.__arBankInputs,
     enPassInputs: window.__enPassInputs,
+    lazyBankInputs: window.__lazyBankInputs,
     mutatedClicks: window.__mutatedClicks,
     dupClicks: window.__dupClicks,
     ambiguousClosed:

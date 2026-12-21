@@ -11,23 +11,23 @@ import {
   type FocusNode,
   isConnected,
   isFocused,
-  parentOfOption,
   pickOptionElement,
   readLinkedIds,
 } from "./combobox-page.ts";
 import {
+  handlesAreSensitive,
   isSafeOptionAncestors,
   isSafeOptionDescendants,
+  isUnsafeOptionText,
   readAncestorLabelledBy,
   readAncestorLabels,
+  readAncestorWritten,
   readOptionOwnWords,
 } from "./combobox-safety.ts";
 import type { Element as Control } from "./guard/act.ts";
-import { holdsOdd } from "./guard/odd.ts";
-import { isSensitive } from "./guard/sensitive.ts";
 import { writtenOf } from "./written.ts";
 
-export { type FocusNode, isFocused };
+export { type FocusNode, isFocused, isUnsafeOptionText };
 
 const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "tel", "url"]);
 const DEBOUNCE_WAIT_MS = 500;
@@ -36,42 +36,6 @@ const POLL_SLICE_MS = 40;
 /** Whether a combobox element is a text-like `<input>` that can safely accept `fill()`. */
 export function isTextFillableInput(tag: string, type?: string): boolean {
   return tag.toLowerCase() === "input" && TEXT_INPUT_TYPES.has((type ?? "").toLowerCase());
-}
-
-/**
- * Whether any option word source, `writtenOf` text, or enclosing listbox, fieldset, landmark, or
- * control group (including group-to-group pairs like `"Number"` + `"Passport"`) is sensitive or
- * holds odd characters. Passes `role: "option"` on option and written strings so standalone
- * `"Bank"` or `"بنك"` industry options stay allowed.
- */
-export function isUnsafeOptionText(
-  groups: readonly string[],
-  optionTexts: readonly string[],
-  written: readonly string[] = [],
-): boolean {
-  const nonEmptyGroups = groups.filter(Boolean);
-  const nonEmptyParts = optionTexts.filter(Boolean);
-  const nonEmptyWritten = written.filter(Boolean);
-  if (
-    nonEmptyGroups.some(holdsOdd) ||
-    nonEmptyParts.some(holdsOdd) ||
-    nonEmptyWritten.some(holdsOdd)
-  )
-    return true;
-  if (
-    nonEmptyGroups.some((group, index) =>
-      isSensitive({
-        name: group,
-        groups: nonEmptyGroups.filter((_, other) => other !== index),
-      }),
-    )
-  )
-    return true;
-  const joined = nonEmptyParts.join(" ");
-  const candidates = nonEmptyParts.length > 1 ? [...nonEmptyParts, joined] : nonEmptyParts;
-  return [...candidates, ...nonEmptyWritten].some((part) =>
-    isSensitive({ name: part, role: "option", groups: nonEmptyGroups }),
-  );
 }
 
 export type ComboboxOutcome =
@@ -170,48 +134,33 @@ async function waitAndReprobe(
   }
 }
 
-async function readTargetWords(
-  targets: JSHandle<unknown>,
-  index: number,
-): Promise<readonly string[] | null> {
-  const item = await targets.evaluateHandle(
-    (list, idx) => (Array.isArray(list) ? list[idx] : null),
-    index,
-  );
-  try {
-    const el = item.asElement();
-    if (el === null) return null;
-    const labels = await el.evaluate(readAncestorLabels, false);
-    const refs = await el.evaluate(readAncestorLabelledBy, true);
-    const written = await writtenOf(el, "group");
-    return labels === null || refs === null || written === "unread"
-      ? null
-      : [...labels, ...refs, ...written];
-  } finally {
-    await item.dispose();
-  }
-}
-
-async function linkedTargetIsSensitive(element: ElementHandle, control: Control): Promise<boolean> {
+async function openTargetIsSensitive(
+  element: ElementHandle,
+  before: JSHandle<unknown[]> | undefined,
+  control: Control,
+): Promise<boolean> {
   const ids = await element.evaluate(readLinkedIds);
-  if (ids.length === 0) return false;
-  const targets = await element.evaluateHandle(findLinkedTargets, ids);
-  try {
-    const count = await targets.evaluate((list) => (Array.isArray(list) ? list.length : -1));
-    if (count < 0) return true;
-    const words: string[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const part = await readTargetWords(targets, i);
-      if (part === null) return true;
-      words.push(...part);
+  if (ids.length > 0) {
+    const targets = await element.evaluateHandle(findLinkedTargets, ids);
+    try {
+      return await handlesAreSensitive(targets, control);
+    } finally {
+      await targets.dispose();
     }
-    return isUnsafeOptionText([...words, control.name, ...(control.groups ?? [])], []);
+  }
+  if (before === undefined) return false;
+  const boxes = await resolveCandidateBoxes(element, before);
+  try {
+    return (await boxes.evaluate((list) => Array.isArray(list)))
+      ? await handlesAreSensitive(boxes, control)
+      : false;
   } finally {
-    await targets.dispose();
+    await boxes.dispose();
   }
 }
 
 interface RevealState extends WaitState {
+  readonly control: Control;
   readonly fillable: boolean;
   readonly timeout: number;
 }
@@ -241,6 +190,13 @@ async function revealOption(
       state.fillable &&
       (probe.status === "no_listbox" || probe.status === "no_match")
     ) {
+      if (await openTargetIsSensitive(element, before, state.control)) {
+        await probe.dispose();
+        return {
+          probe: { element: null, status: "sensitive", dispose: () => Promise.resolve() },
+          filled,
+        };
+      }
       state.stillAtWork();
       filled = true;
       await element.fill(option.trim(), { timeout: state.timeout });
@@ -285,24 +241,23 @@ async function cleanupCombobox(element: ElementHandle, state: CleanupState): Pro
   }
 }
 
-async function readAncestorWritten(optionEl: ElementHandle): Promise<readonly string[] | "unread"> {
-  const parent = await optionEl.evaluateHandle(parentOfOption);
-  try {
-    const el = parent.asElement();
-    return el === null ? "unread" : await writtenOf(el, "group");
-  } finally {
-    await parent.dispose();
-  }
+interface FinishState extends Omit<CleanupState, "closeList"> {
+  readonly before: JSHandle<unknown[]>;
 }
 
 async function finishChoice(
   element: ElementHandle,
   control: Control,
   probe: ProbeResult,
-  state: Omit<CleanupState, "closeList">,
+  state: FinishState,
 ): Promise<ComboboxOutcome> {
   if (probe.element === null) {
+    const sensitive =
+      probe.status === "sensitive" ||
+      (probe.status === "no_match" &&
+        (await openTargetIsSensitive(element, state.before, control)));
     await cleanupCombobox(element, { ...state, closeList: probe.status !== "no_listbox" });
+    if (sensitive) return { refused: "sensitive_field" };
     return probe.status === "no_match" ? { refused: "no_such_option" } : { refused: "drawn_list" };
   }
   const safeTree =
@@ -337,8 +292,13 @@ async function finishChoice(
     return { refused: "sensitive_field" };
   }
   state.stillAtWork();
-  await probe.element.click({ timeout: state.timeout });
-  return { acted: true };
+  try {
+    await probe.element.click({ timeout: state.timeout });
+    return { acted: true };
+  } catch (error) {
+    await cleanupCombobox(element, { ...state, closeList: true });
+    throw error;
+  }
 }
 
 /**
@@ -356,7 +316,8 @@ export async function chooseCombobox(
   },
 ): Promise<ComboboxOutcome> {
   options.stillAtWork();
-  if (await linkedTargetIsSensitive(element, control)) return { refused: "sensitive_field" };
+  if (await openTargetIsSensitive(element, undefined, control))
+    return { refused: "sensitive_field" };
   const fillable = isTextFillableInput(control.tag, control.type) && (await element.isEditable());
   const previous = fillable ? await element.inputValue() : "";
   // Capture pre-existing visible listboxes BEFORE focus so focus-opened listboxes are recognized.
@@ -368,10 +329,11 @@ export async function chooseCombobox(
     options.stillAtWork();
     const { probe, filled } = await revealOption(element, before, option, {
       ...options,
+      control,
       fillable,
     });
     try {
-      return await finishChoice(element, control, probe, { ...options, filled, previous });
+      return await finishChoice(element, control, probe, { ...options, before, filled, previous });
     } finally {
       await probe.dispose();
     }

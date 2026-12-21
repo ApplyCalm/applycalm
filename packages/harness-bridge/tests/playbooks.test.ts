@@ -35,7 +35,14 @@ const STEPS: Playbook = {
   submit_request_patterns: ["POST /apply/submit"],
   guidance: "## Overview\n\nThree steps.",
 };
-const SHIPPED = [BOARD, STEPS];
+const PATH_ONLY: Playbook = {
+  ...BOARD,
+  id: "ashby-app",
+  name: "Ashby app",
+  url_patterns: ["jobs.ashby.example/*/application"],
+  status: "tested",
+};
+const SHIPPED = [BOARD, STEPS, PATH_ONLY];
 
 const idFor = (address: string) => playbookFor(SHIPPED, address)?.id;
 
@@ -46,6 +53,7 @@ void test("a pattern matches the address's host, path and query as a whole, wher
   assert.equal(idFor("https://jobs.stepwise.example/apply/88"), "stepwise");
   assert.equal(idFor("https://boards.greenhouse.io/"), "greenhouse");
   assert.equal(idFor("http://boards.greenhouse.io/kestrelmaps"), "greenhouse");
+  assert.equal(idFor("https://jobs.ashby.example/fernbrook/12/application?utm=1"), "ashby-app");
 });
 
 void test("an address that only looks like a system's matches no playbook", () => {
@@ -60,6 +68,7 @@ void test("an address that only looks like a system's matches no playbook", () =
   assert.equal(idFor("https://careers.kestrel.example/jobs"), undefined);
   assert.equal(idFor("https://employer.example/jobs?ref=.stepwise.example/apply/1"), undefined);
   assert.equal(idFor("https://evil.example/?x=boards.greenhouse.io/apply/1"), undefined);
+  assert.equal(idFor("https://jobs.ashby.example/fernbrook/12?next=/application"), undefined);
 });
 
 void test("the part matched is the host, path and query, lower-case host, with no fragment or sign-in", () => {
