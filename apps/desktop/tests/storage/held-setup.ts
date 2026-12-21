@@ -38,6 +38,7 @@ export async function atWork(
 /** Waits on the changes the page is told of, which `told` holds as `telling` tells of each. */
 function waitsOn(told: readonly number[], telling: EventEmitter) {
   return {
+    nextChange: () => once(telling, "told"),
     /** Waits until the page was told of `count` changes in all. */
     untilTold: async (count: number) => {
       while (told.length < count) await once(telling, "told");
