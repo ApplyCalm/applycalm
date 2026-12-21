@@ -3,6 +3,33 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { form, heldNote, interruptedPress, lines } from "./held-setup.ts";
 
+for (const replaced of [false, true]) {
+  void test(`Quit skips the retry after a ${replaced ? "replacement" : "cancellation"} already saved during Send it`, async () => {
+    const { held, application, during, refusing, retries, notes, untilTold, sentBy } = await lines(
+      (id) => id,
+    );
+    const first = form("4f0c");
+    held.watch.held(first, undefined);
+    await untilTold(1);
+    during.write = () => {
+      if (replaced) held.watch.held(form("9a1b"), first.id);
+      else held.watch.ended(first, "unsent");
+    };
+    during.change = () => {
+      refusing.writes = Infinity;
+    };
+    await held.send(application, first.id);
+    await setImmediate();
+    assert.deepEqual(retries, []);
+    await held.quit();
+    if (replaced) assert.deepEqual(await notes(), [heldNote("9a1b")]);
+    else
+      assert.deepEqual((await notes()).at(-1), { kind: "heldEnded", form: first.id, sent: false });
+    assert.deepEqual(sentBy, [application]);
+    assert.deepEqual(retries, []);
+  });
+}
+
 void test("a read queued during a failed correction sees the other tab's waiting answer", async () => {
   const { held, application, untilTold, during, refusing, notes } = await lines((id) => id, "none");
   const first = form("4f0c");
