@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 // The held lines of a new workspace, with one application at work, for the tests of
 // held-lines.ts (ARCHITECTURE §4.4).
 import { EventEmitter, once } from "node:events";
@@ -143,3 +144,21 @@ export const readOf = (lined: Awaited<ReturnType<typeof lines>>) =>
     lined.held.waiting(lined.application),
     await lined.notes(),
   ]);
+
+export async function interruptedPress(timer: "scheduled" | "none") {
+  const setup = await lines((id) => id, timer);
+  const { application, workspace, held, untilTold, using, during, refusing } = setup;
+  const other = await atWork(workspace, "Orchard Lane");
+  const first = form("4f0c");
+  held.watch.held(first, undefined);
+  await untilTold(1);
+  during.write = () => {
+    using.by = other;
+    queueMicrotask(() => {
+      refusing.writes = Infinity;
+    });
+  };
+  await assert.rejects(held.send(application, first.id), /The disk is full/);
+  await untilTold(2);
+  return { ...setup, first };
+}
