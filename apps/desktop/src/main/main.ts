@@ -32,7 +32,7 @@ import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { downloadingIn, placeDownloads } from "./downloads.ts";
 import { described, errorLog } from "./error-log.ts";
-import { type HeldLines, heldLines } from "./held-lines.ts";
+import { heldBy, type HeldLines, heldLines } from "./held-lines.ts";
 import { isMissing } from "./file-errors.ts";
 import {
   desktopCodexEnv,
@@ -114,6 +114,7 @@ const signIns = codexSignIns();
 // A quit also ends a stop the fake harness holds in a test, which the runs' quit waits for.
 const quitting = new AbortController();
 const stops: (() => Promise<void>)[] = [async () => quitting.abort(), signIns.quit];
+let finishForms: HeldLines["quit"] | undefined;
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
 let startLanguage: Language | undefined;
@@ -383,14 +384,9 @@ async function start(): Promise<void> {
   let runs: JobRuns | undefined;
   const tabUser = (tabId?: number) => runs?.tabUser(tabId);
   const downloads = placeDownloads({ workspace, folder, tabUser, changed: changedIn(window) });
-  // Before the runs are served, no turn drives the tab, and no line shows a form the guard holds.
   const held = heldLines({
     workspace,
-    lineFor: (tabId?: number) => runs?.heldFor(tabId),
-    runForHold: (application) => runs?.runForHold(application),
-    userOf: (tabId: number) => runs?.sendsOn(tabId),
-    toPerson: (application: number, tabId: number) => runs?.givePersonTab(application, tabId),
-    sends: (application: number) => runs?.sentByPerson(application),
+    ...heldBy(() => runs),
     changed: changedIn(window),
     failed: caught.actionFailed,
     later: (retry) => setTimeout(retry, HELD_NOTE_RETRY_MS),
@@ -423,7 +419,8 @@ async function start(): Promise<void> {
     signIns,
   });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
-  stops.push(imports.quit, runs.quit, held.quit);
+  stops.push(imports.quit, runs.quit);
+  finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 
@@ -441,7 +438,7 @@ async function failedToStart(cause: unknown): Promise<void> {
   dialog.showErrorBox(text.t("errors.startTitle"), words);
 }
 
-quitAfter(stops);
+quitAfter(stops, (stopping) => finishForms?.(stopping) ?? stopping);
 app.on("window-all-closed", () => app.quit());
 // A second copy on the same data folder would write over this copy's settings, so it quits
 // before it starts, as T3 Code's does. The first copy comes to the front instead.

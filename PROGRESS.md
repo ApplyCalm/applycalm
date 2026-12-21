@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 373. Desktop suites passed in two groups. Check the branch and run council again.
+PR 373. All 283 desktop tests in 36 suites passed. Run council and CI on the new commit.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -363,8 +363,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-21 Quit waits for release corrections and saves site answers received as turns stop. A hold during a turn precedes its stop even if their times match.
+
 - 2026-12-21 Quit waits for a pending correction. A late hold precedes a later stop.
-
-- 2026-12-21 A held form keeps its run ID, so a clock change cannot move it to another run.
-
-- 2026-12-21 Send it stays disabled until a failed correction is saved. The retry leaves the original error notice alone.

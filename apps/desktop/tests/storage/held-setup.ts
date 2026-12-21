@@ -90,7 +90,7 @@ export async function lines(line: (application: number) => number | undefined) {
   const held = heldLines({
     workspace: refused(workspace, refusing, during),
     lineFor: () => line(application),
-    runForHold: (id) => (id === application ? first?.id : undefined),
+    runForHold: (id) => ({ run: id === application ? first?.id : undefined, working: true }),
     userOf: () => using.by ?? application,
     toPerson: () => {
       given.times += 1;

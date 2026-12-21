@@ -63,7 +63,7 @@ void test("a hold saved after its run stopped appears before the later stop", ()
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(ORCHARD));
     const id = await atTime(folder, NOW, startRun(application, "codex"));
-    const held = { form: "4f0c", site: SITE, at: iso(NOW + MINUTE), run: id };
+    const held = { form: "4f0c", site: SITE, at: iso(NOW + MINUTE), run: id, working: true };
     await atTime(
       folder,
       NOW + 2 * MINUTE,
@@ -74,6 +74,45 @@ void test("a hold saved after its run stopped appears before the later stop", ()
     assert.deepEqual(
       only?.events.map((event) => event.kind),
       ["held", "ended"],
+    );
+  }));
+
+void test("a hold during a run precedes its stop even in the same millisecond", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    const id = await atTime(folder, NOW, startRun(application, "codex"));
+    const held = { form: "4f0c", site: SITE, at: iso(NOW), run: id, working: true };
+    await atTime(folder, NOW, endRun(id, "failed", { kind: "ended", reason: "stopped" }));
+    await atTime(folder, NOW + MINUTE, noteHeld(application, held));
+    const [only] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(
+      only?.events.map((event) => event.kind),
+      ["held", "ended"],
+    );
+  }));
+
+void test("clock changes never move a hold ahead of a question or a stop already seen", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    const id = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 3 * MINUTE,
+      askQuestion(id, { question: "Can you work in Lisbon?" }),
+    );
+    const held = { form: "4f0c", site: SITE, at: iso(NOW + MINUTE), run: id, working: true };
+    await atTime(folder, NOW + MINUTE, noteHeld(application, held));
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      endRun(id, "failed", { kind: "ended", reason: "stopped" }),
+    );
+    const idle = { ...held, form: "9a1b", working: false };
+    await atTime(folder, NOW + MINUTE, noteHeld(application, idle));
+    const [only] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(
+      only?.events.map((event) => event.kind),
+      ["question", "held", "ended", "held"],
     );
   }));
 

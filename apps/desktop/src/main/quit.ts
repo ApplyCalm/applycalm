@@ -6,14 +6,17 @@ import { app } from "electron";
 // Longer than a turn and its Codex take to stop, so a second Quit as the first starts waits.
 const STALL_MS = 10_000;
 
-/** Holds every quit until each of `stops`, as the list holds them then, has ended. */
-export function quitAfter(stops: readonly (() => Promise<void>)[]): void {
+/** The browser can still hear from a site as turns stop. Save those answers before exit. */
+export function quitAfter(
+  stops: readonly (() => Promise<void>)[],
+  finish: (stopping: Promise<void>) => Promise<void>,
+): void {
   let phase: "running" | "waiting" | "allowed" = "running";
   let since = 0;
   const shutDown = () => {
     phase = "waiting";
     since = performance.now();
-    void endAll(stops).finally(() => {
+    void finish(endAll(stops)).finally(() => {
       phase = "allowed";
       app.quit();
     });
