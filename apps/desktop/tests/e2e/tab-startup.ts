@@ -253,7 +253,7 @@ async function failedFillClose(page: WebContents, folder: string, workspace: Wor
       changed: (id) => assert.equal(id, application),
       cleanupFailed: (error) => failures.push(error),
     },
-    readerManager(options.tab),
+    readerManager(options.tab, () => undefined),
   );
   const { next } = nextTurnsOf(runs, oneAtATime());
   const completed = await next.runTurn({
@@ -296,7 +296,7 @@ async function pendingTurns(page: WebContents, folder: string, workspace: Worksp
   const application = await workspace(addApplication(startupJob));
   const other = await workspace(addApplication(startupJob));
   const options = startupOptions(page, folder, workspace);
-  const readers = readerManager(options.tab);
+  const readers = readerManager(options.tab, () => undefined);
   const idleFolders: string[] = [];
   let taking: Promise<void> | undefined;
   let cancel = false;

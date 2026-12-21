@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 339 is on `later-fields`, its council answered, waiting for CI and the merge: a run keeps a newer build's fields and values, its feed marks what it can't show, and it waits on Hand back. Then Next 340.
+Next 340 is on `held-wait-note`, waiting for its council: a held form's card says why Send it waits while another application's agent starts, and Send it is off until then. Then Next 341.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -338,7 +338,7 @@ The stack holds 235 to 246.
 337. Done.
 338. Done.
 339. Done.
-340. Say on a held form's card why Send it waits while another application's agent starts (PR 357).
+340. Done.
 341. Forget a tab's last user when its application leaves work (PR 357).
 
 ## Questions
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 A run keeps a newer build's fields and values on events this build knows, and the feed marks what it can't show; such a run waits on Hand back (Next 339). PR 363 checked on main: end-words 3/3, turn-person 2/2.
+- 2026-12-21 A held form's card says why Send it waits while another application's agent starts in the browser, and Send it is off until that start stops or drops the form (Next 340). PR 364 checked on main: later-end 5/5, questions 13/13.

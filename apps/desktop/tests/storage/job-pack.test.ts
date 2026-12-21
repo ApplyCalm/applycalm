@@ -250,7 +250,7 @@ async function failedClose(
       },
       agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     },
-    readerManager(unexpectedTab),
+    readerManager(unexpectedTab, () => undefined),
   );
   const { next } = nextTurnsOf(runs, oneAtATime());
   const runTurn: NextTurns["runTurn"] = (scope) => {

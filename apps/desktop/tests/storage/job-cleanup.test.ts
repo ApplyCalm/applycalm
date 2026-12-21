@@ -175,7 +175,7 @@ void test("a failed child update still lets a successful parent continue", () =>
     const reported: unknown[] = [];
     const runs = sharedRuns(
       { ...options, cleanupFailed: (error: unknown) => reported.push(error) },
-      readerManager(options.tab),
+      readerManager(options.tab, options.changed),
     );
     const { next } = nextTurnsOf(runs, oneAtATime());
     const completed = await next.runTurn({
@@ -261,7 +261,7 @@ for (const fail of [true, false]) {
         );
       const runs = sharedRuns(
         { ...options, workspace: timed, cleanupFailed: (error) => errors.push(error) },
-        readerManager(options.tab),
+        readerManager(options.tab, options.changed),
       );
       const { next } = nextTurnsOf(runs, oneAtATime());
       const runIfIdle: NextTurns["runIfIdle"] = (scope) => {

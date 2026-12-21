@@ -186,7 +186,7 @@ void test("Try again and a message during failed shutdown keep one CV proposal w
       heldForms: () => new Set(),
       appLanguage: () => "en",
     },
-    readerManager(unused),
+    readerManager(unused, () => undefined),
   );
   const { next, retry, unlessAtWork, stillCurrent } = nextTurnsOf(runs, oneAtATime());
   const { runTurn, closing, release } = failingClose(next.runTurn);

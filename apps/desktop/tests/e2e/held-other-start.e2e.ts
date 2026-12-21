@@ -3,17 +3,17 @@
 // sends it once (ARCHITECTURE §4.4, Next 334). That form stays the first application's, so its move
 // out of work drops it unsent, and the tab goes back to it, so Review the form shows it. While the
 // other turn starts, its harness may hand its agent the tab at any moment, so Send it sends nothing
-// until that turn ends.
+// until that turn ends, and its card says why (Next 340).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts held-other-start
 import assert from "node:assert/strict";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
-import { appWith } from "./fit-steps.ts";
+import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { appWith, attachmentShot } from "./fit-steps.ts";
 import { choose, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -36,6 +36,17 @@ const CHOICE_TURN = {
 const REFUSED_TURN = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
 
 const sent = () => forms.requests.filter((request) => request.submit).length;
+const shots = join(import.meta.dirname, "../../dist/e2e/held-other-start");
+mkdirSync(shots, { recursive: true });
+
+/** Waits until the file `path` exists, as a scripted harness makes it once its turn's tools are up. */
+async function untilMade(path: string): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  while (!existsSync(path)) {
+    if (Date.now() > deadline) throw new Error("The other turn's harness did not start");
+    await setImmediate();
+  }
+}
 
 /** Whether each form application `id` held, and that has ended, was sent. */
 async function endsOf(page: Page, id: string): Promise<boolean[]> {
@@ -186,11 +197,7 @@ void test(
       });
       await send(app.page, say, forms.pageUrl("employer"));
       // The other application's tools are up, and its harness waits to start.
-      const deadline = Date.now() + STEP_MS;
-      while (!existsSync(files.startAsked)) {
-        if (Date.now() > deadline) throw new Error("The other turn's harness did not start");
-        await setImmediate();
-      }
+      await untilMade(files.startAsked);
       // The form is still held as the other turn's tools are up, so Send it has a form to refuse.
       assert.deepEqual(await endsOf(app.page, id), []);
       const [form] = await heldOf(app.page, id);
@@ -207,5 +214,49 @@ void test(
     }
   },
 );
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  void test(
+    `in ${language}, the held form's card says why Send it waits while another application's harness starts, and Send it works once that start stops`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`held-other-waits-${language}`);
+      const files = { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
+      const turns = [...turnsIn(language, FORM, [CHOICE_TURN]), { calls: [], ...files }];
+      const app = await appWith(`held-other-waits-${language}`, language, turns, appearance);
+      const say = messagesOf(language);
+      const before = sent();
+      try {
+        await setPageSize(app.page, { width: 1280, height: 768 });
+        await toFill(app.page, say, FORM, "handoff");
+        const card = app.page
+          .getByRole("article")
+          .filter({ hasText: say("feed.held", { site: SITE }) });
+        await shown(card, { timeout: STEP_MS });
+        // Another application starts while this one's feed is on screen, which says so at once.
+        const link = forms.pageUrl("employer");
+        const started = await app.page.evaluate((job) => window.applycalm.startJob(job), link);
+        if (started.kind !== "started") throw new Error("The other application did not start");
+        await untilMade(files.startAsked);
+        const waits = card.getByText(say("feed.heldWaits"), { exact: true });
+        await shown(waits, { timeout: STEP_MS });
+        const press = card.getByRole("button", { name: say("feed.sendIt") });
+        assert.equal(await press.isDisabled(), true);
+        await attachmentShot(app.page, join(shots, `waits-${language}.png`));
+        // Stopping the other start gives the tab back, and the card shown says so at once.
+        await app.page.evaluate((job) => window.applycalm.stopJob(job), started.application);
+        await press.click({ timeout: STEP_MS });
+        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        assert.equal(await waits.count(), 0);
+        assert.equal(sent(), before + 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

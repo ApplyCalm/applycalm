@@ -143,6 +143,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     takesPictures: stored.takesPictures,
     formPictures: await keptFormPictures(files.folder, id),
     heldOpen: held.open(id),
+    heldWaiting: held.waiting(id),
     agent,
   };
 }

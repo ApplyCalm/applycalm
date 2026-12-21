@@ -30,6 +30,7 @@ interface Shape {
   readonly fillDue?: boolean;
   readonly status?: JobView["application"]["status"];
   readonly heldOpen?: readonly string[];
+  readonly heldWaiting?: readonly string[];
   readonly formPictures?: JobView["formPictures"];
 }
 
@@ -48,6 +49,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   takesPictures: false,
   formPictures: shape.formPictures ?? [],
   heldOpen: shape.heldOpen ?? [],
+  heldWaiting: shape.heldWaiting ?? [],
   agent: { account: null, model: null, effort: null, serviceTier: null },
 });
 export const run = (

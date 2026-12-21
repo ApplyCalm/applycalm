@@ -15,15 +15,26 @@ export interface ReaderManager {
   readonly keep: (application: number) => void;
 }
 
-/** Keeps one reader at a time while preserving named hosts per application across switches. */
-export function readerManager(tab: () => WebContents): ReaderManager {
+/**
+ * Keeps one reader at a time while preserving named hosts per application across switches, and
+ * tells `changed` of each application the tab passes from or to, as its held forms' Send it waits
+ * while another application's turn has the tab (Next 340).
+ */
+export function readerManager(
+  tab: () => WebContents,
+  changed: (application: number) => void,
+): ReaderManager {
   const hostsByApp = new Map<number, Set<string>>();
   let reading: { readonly application: number; readonly reader: PageReader } | undefined;
   let user: number | undefined;
   let lent: { readonly from: number; readonly to: number } | undefined;
   const bind = (application: number) => {
     tabOwners.bindPrimary(tab().id, application);
+    const before = user;
     user = application;
+    if (before === application) return;
+    if (before !== undefined) changed(before);
+    changed(application);
   };
   // Lent by the application that has the tab, not one that left work since it last used it.
   const lend = (application: number) => {

@@ -64,7 +64,10 @@ export function runsOnTab(
   wrap?: (reader: PageReader) => PageReader,
 ) {
   const options = startupOptions(page, folder, openWorkspace(folder));
-  const manager = readerManager(() => page);
+  const manager = readerManager(
+    () => page,
+    () => undefined,
+  );
   const readers =
     wrap === undefined
       ? manager

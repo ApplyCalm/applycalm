@@ -14,6 +14,7 @@ export function heldLine(held: Extract<FeedEvent, { kind: "held" }>, view: JobVi
     if (end.noAnswer === true) return { ...line, noAnswer: at };
     return end.sent ? { ...line, sent: at } : { ...line, notSent: at };
   }
+  if (view.heldWaiting.includes(held.form)) return { ...line, waits: true };
   if (view.heldOpen.includes(held.form)) return line;
   // A form neither held now nor ended went when the app closed: one Send it let go may have
   // reached its site, which gave no answer before then.

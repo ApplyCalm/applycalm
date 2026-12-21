@@ -212,6 +212,18 @@ void test("Send it while another application's turn has the form's tab sends not
   assert.deepEqual((await notes()).at(-1), { kind: "heldLetGo", form: "4f0c" });
 });
 
+void test("a form whose tab another application's turn has waits on its line, and no more once the tab is back", async () => {
+  const { workspace, application, held, using, untilTold } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  assert.deepEqual(held.waiting(application), []);
+  const other = await atWork(workspace, "Orchard Lane");
+  using.by = other;
+  assert.deepEqual([held.waiting(application), held.waiting(other)], [["4f0c"], []]);
+  delete using.by;
+  assert.deepEqual(held.waiting(application), []);
+});
+
 void test("Send it whose tab another application's turn takes while its note is written sends nothing, and works once it is back", async () => {
   const { workspace, application, held, sentBy, using, during, untilTold, notes } = await lines(
     (id) => id,
