@@ -115,6 +115,7 @@ export async function lineOf(workspace: Workspace) {
     toPerson: () => undefined,
     sends: () => undefined,
     changed: () => undefined,
+    failed: (error) => assert.ifError(error),
   });
   return { application, held, shows };
 }
