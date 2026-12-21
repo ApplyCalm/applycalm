@@ -1,6 +1,6 @@
 // The fit card's reasons and points are the agent's words, which it is asked to write in the
-// person's language. A line it writes in the other one runs in its own direction from the card's
-// start, as the agent's messages do, so it ends with its full stop (Next 346).
+// person's language. A line it writes all in the other one runs in its own direction from the
+// card's start, so it ends with its full stop, as a CV's line does on the CV card (Next 346).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts fit-direction
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
@@ -34,8 +34,9 @@ const FORM = forms.pageUrl("greenhouse");
 const PAGES = { link: forms.pageUrl("employer"), form: FORM };
 const OWN = REASONS[0] ?? "";
 /**
- * What the agent writes in the other language than the interface's, made up (AGENTS.md, rule 8):
- * a reason long enough to wrap, a strength and a gap.
+ * What the agent writes, made up (AGENTS.md, rule 8): in the other language than the interface's,
+ * a reason long enough to wrap, a strength and a gap, and in the interface's own, a strength that
+ * opens with a word of the other script.
  */
 const OTHER = {
   ar: {
@@ -44,6 +45,7 @@ const OTHER = {
       "Its first lines are the support work this job asks for, in the posting's language, so whoever reads it first sees the billing questions it answered for two thousand shops.",
     strength: "Five years of front-end work.",
     gap: "No server work in the profile.",
+    mixed: "TypeScript وReact لخمس سنوات.",
   },
   en: {
     own: OWN,
@@ -51,17 +53,18 @@ const OTHER = {
       "تبدأ بعمل الدعم الذي تطلبه الوظيفة، وهي بلغة الإعلان، فيرى من يقرؤها أولًا أسئلة الفواتير التي أجابت عنها لألفي متجر قبل أي شيء آخر في السيرة.",
     strength: "خمس سنوات من العمل على الواجهات.",
     gap: "لا خبرة في إدارة الخوادم.",
+    mixed: "دبي and Riyadh offices both appear in the profile.",
   },
 };
 const fitTurn = (language: "en" | "ar") => {
-  const { own, reason, strength, gap } = OTHER[language];
+  const { own, reason, strength, gap, mixed } = OTHER[language];
   const reasons = language === "ar" ? [own, OWN, reason] : [own, reason];
   return {
     calls: [
       { name: "ac_resume_list", arguments: {} },
       {
         name: "ac_resume_propose",
-        arguments: { cv: 2, reasons, fit: { strengths: [strength], gaps: [gap] } },
+        arguments: { cv: 2, reasons, fit: { strengths: [strength, mixed], gaps: [gap] } },
       },
     ],
   };
@@ -69,8 +72,8 @@ const fitTurn = (language: "en" | "ar") => {
 
 /**
  * How the card draws the text of the item `item`: its direction, whether its last mark is drawn to
- * the right of the letter before it, how far its last line starts from the item's start, in whole
- * pixels, and on how many lines it runs.
+ * the right of the letter before it, and how far each of its lines starts from the item's start,
+ * in whole pixels, once for each distance.
  */
 const drawn = (item: Locator) =>
   item.evaluate((found) => {
@@ -89,19 +92,27 @@ const drawn = (item: Locator) =>
     const end = text.data.trimEnd().length;
     const last = rangeOf(end - 1, end).getBoundingClientRect();
     const before = rangeOf(end - 2, end - 1).getBoundingClientRect();
-    const rects = [...rangeOf(0, end).getClientRects()];
-    const parts = rects.filter((part) => Math.abs(part.top - last.top) < 1);
+    // Pieces in two fonts on one line differ in top, so a line is the pieces its middle crosses.
+    const lines: DOMRect[][] = [];
+    for (const part of [...rangeOf(0, end).getClientRects()].filter((rect) => rect.width > 0)) {
+      const middle = part.top + part.height / 2;
+      const line = lines.find(([first]) => first && first.top <= middle && middle <= first.bottom);
+      if (line) line.push(part);
+      else lines.push([part]);
+    }
     const box = found.getBoundingClientRect();
     const rtl = getComputedStyle(found).direction === "rtl";
-    const from = rtl
-      ? box.right - Math.max(...parts.map((part) => part.right))
-      : Math.min(...parts.map((part) => part.left)) - box.left;
-    const lines = new Set(rects.map((part) => Math.round(part.top))).size;
+    const from = (parts: DOMRect[]) =>
+      Math.round(
+        rtl
+          ? box.right - Math.max(...parts.map((part) => part.right))
+          : Math.min(...parts.map((part) => part.left)) - box.left,
+      ) + 0;
     return {
       direction: getComputedStyle(text.parentElement).direction,
       markOnRight: last.left >= before.left,
-      from: Math.round(from) + 0,
-      lines,
+      starts: [...new Set(lines.map(from))],
+      lines: lines.length,
     };
   });
 
@@ -110,7 +121,7 @@ for (const [language, appearance] of [
   ["en", "light"],
 ] as const) {
   void test(
-    `in ${language}, the fit card's reasons and points in the other language each run in their own direction from the card's start`,
+    `in ${language}, a fit card line all in the other language runs in its own direction from the card's start, and one in the interface's keeps the card's`,
     LIMIT,
     async () => {
       const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, fitTurn(language)];
@@ -121,20 +132,25 @@ for (const [language, appearance] of [
         await setPageSize(page, { width: 1280, height: 768 });
         await importCvs(page);
         const card = await toFitCard(page, say, PAGES);
-        const { own, reason, strength, gap } = OTHER[language];
+        const { own, reason, strength, gap, mixed } = OTHER[language];
         const item = (words: string) => card.locator("li", { hasText: words });
         await item(gap).scrollIntoViewIfNeeded({ timeout: STEP_MS });
         await attachmentShot(page, join(shots, `${language}.png`));
-        const start = (await drawn(item(own))).from;
+        const { starts } = await drawn(item(own));
+        const side = language === "ar" ? "rtl" : "ltr";
         const other = language === "ar" ? "ltr" : "rtl";
-        // The long reason wraps, so its last line shows the edge each line starts from.
+        // The long reason wraps, so its lines show the edge each one starts from.
         const { lines } = await drawn(item(reason));
         assert.ok(lines > 1, `The reason runs on ${lines} line`);
-        for (const words of [reason, strength, gap]) {
-          const { direction, markOnRight, from } = await drawn(item(words));
+        const expected = [
+          ...[reason, strength, gap].map((words) => ({ words, direction: other })),
+          ...[own, mixed].map((words) => ({ words, direction: side })),
+        ];
+        for (const { words, direction } of expected) {
+          const seen = await drawn(item(words));
           assert.deepEqual(
-            { direction, markOnRight, from },
-            { direction: other, markOnRight: other === "ltr", from: start },
+            { direction: seen.direction, markOnRight: seen.markOnRight, starts: seen.starts },
+            { direction, markOnRight: direction === "ltr", starts },
             words,
           );
         }
