@@ -205,9 +205,9 @@ async function correctRelease(sending: Sending, application: number, form: strin
     );
     // The caller reports this error. The retry must not repeat the notice.
     correction.reported.add(String(error));
-    // An end or replacement can arrive during the release write, before its undo was queued.
+    // The correction already had its turn. Keep it ahead of its dependants and later writes.
     const pending = [...notes.pending];
-    const index = pending.findIndex(dependsOnForm);
+    const index = pending.findIndex((item) => !item.due || dependsOnForm(item));
     for (const item of pending.slice(index, -1)) {
       notes.pending.delete(item);
       notes.pending.add(item);

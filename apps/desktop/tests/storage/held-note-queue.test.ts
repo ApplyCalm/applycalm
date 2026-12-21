@@ -1,7 +1,125 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { form, heldNote, interruptedPress, lines } from "./held-setup.ts";
+import { atWork, form, heldNote, interruptedPress, lines } from "./held-setup.ts";
+
+async function twoTabs() {
+  const setup = await lines((id) => id);
+  const { held, application, untilTold, workspace } = setup;
+  const first = form("4f0c");
+  const second = { ...form("f9c2"), tab: 4 };
+  const other = await atWork(workspace, "Orchard Lane");
+  held.watch.held(first, undefined);
+  held.watch.held(second, undefined);
+  await untilTold(2);
+  await held.send(application, second.id);
+  return { ...setup, first, second, other };
+}
+
+void test("a read retries a correction before a later answer gets its turn", async () => {
+  const { held, application, using, during, refusing, notes, first, second, other, retries } =
+    await twoTabs();
+  const read = Promise.withResolvers<Awaited<ReturnType<typeof notes>>>();
+  during.write = () => {
+    using.by = other;
+    queueMicrotask(() => {
+      during.write = () => {
+        read.resolve(held.betweenNotes(notes));
+        held.watch.ended(second, "sent");
+        delete using.by;
+        refusing.writes = 1;
+      };
+    });
+  };
+  await assert.rejects(held.send(application, first.id), /The disk is full/);
+  assert.deepEqual(await read.promise, [
+    heldNote(first.id),
+    heldNote(second.id),
+    { kind: "heldLetGo", form: second.id },
+  ]);
+  assert.deepEqual((await held.betweenNotes(notes)).at(-1), {
+    kind: "heldEnded",
+    form: second.id,
+    sent: true,
+  });
+  assert.deepEqual(retries, []);
+});
+
+async function answerBeforeCorrection() {
+  const setup = await twoTabs();
+  const { held, application, using, during, refusing, first, second, other, untilTold } = setup;
+  refusing.writes = 1;
+  held.watch.ended(second, "sent");
+  await untilTold(4);
+  during.write = () => {
+    using.by = other;
+    queueMicrotask(() => {
+      refusing.writes = Infinity;
+    });
+  };
+  await assert.rejects(held.send(application, first.id), /The disk is full/);
+  await untilTold(5);
+  delete using.by;
+  return setup;
+}
+
+void test("Quit can still save a replacement after another tab blocks the first flush", async () => {
+  const { held, refusing, notes, first, second, untilTold, retries } =
+    await answerBeforeCorrection();
+  const next = form("9a1b");
+  held.watch.held(next, first.id);
+  await untilTold(6);
+  await setImmediate();
+  refusing.writes = 1;
+  const quitting = held.quit();
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 1;
+  retry();
+  await quitting;
+  assert.deepEqual(await notes(), [
+    heldNote(second.id),
+    { kind: "heldLetGo", form: second.id },
+    heldNote(next.id),
+  ]);
+  assert.deepEqual(retries, []);
+});
+
+void test("a failed answer on another tab cannot keep Send it disabled", async () => {
+  const { held, application, refusing, notes, first, second, sentBy } =
+    await answerBeforeCorrection();
+  refusing.writes = 1;
+  const saved = await held.betweenNotes(notes);
+  assert.deepEqual(held.open(application), [first.id]);
+  assert.deepEqual(saved, [
+    heldNote(first.id),
+    heldNote(second.id),
+    { kind: "heldLetGo", form: second.id },
+  ]);
+  assert.deepEqual((await held.betweenNotes(notes)).at(-1), {
+    kind: "heldEnded",
+    form: second.id,
+    sent: true,
+  });
+  assert.deepEqual(sentBy, [application, application]);
+});
+
+void test("a correction and its confirmed end both save despite another tab's failed answer", async () => {
+  const { held, refusing, notes, first, second, untilTold } = await answerBeforeCorrection();
+  held.watch.ended(first, "unsent");
+  await untilTold(6);
+  await setImmediate();
+  refusing.writes = 1;
+  assert.deepEqual(await held.betweenNotes(notes), [
+    heldNote(first.id),
+    heldNote(second.id),
+    { kind: "heldLetGo", form: second.id },
+    { kind: "heldEnded", form: first.id, sent: false },
+  ]);
+  await held.quit();
+  assert.deepEqual((await notes()).at(-1), { kind: "heldEnded", form: second.id, sent: true });
+});
 
 for (const replaced of [false, true]) {
   void test(`Quit skips the retry after a ${replaced ? "replacement" : "cancellation"} already saved during Send it`, async () => {
