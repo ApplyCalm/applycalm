@@ -2,7 +2,7 @@
 
 ## Now
 
-PRs 381 and 382. Verify final CI. The owner reviews the guard, tools and checks before merging.
+PR 2 (`guard/ats-combobox-and-playbook-clicks`, rule 28): guarded tested-playbook button clicks, custom ARIA comboboxes, prototype-safe click/shadow/sensitivity checks, `ARCHITECTURE.md` §4.4, Lever/Ashby draft playbooks. Next: council review and PR.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -10,9 +10,9 @@ Next, show the first Greenhouse flow.
 
 ## Next
 
-1. [Phase 0](./docs/ROADMAP.md) needs the owner’s written answers on employer SSO, the real Greenhouse submit request and Codex's cheapest model filling a real form.
-2. Make the release build fail if `NSAllowsArbitraryLoads` is true. The [packaging spike](./spikes/electron-package/README.md) only prints it.
-3. Finish `tests-changed`, `red-check`, package coverage floors and the remaining [first app checks](./docs/CHECKS.md#checks-to-build-with-the-first-app-code).
+1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
+2. Done.
+3. Done.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. Remove audit exceptions as electron-builder upgrades (Q103). GHSA-g3hv-75wg-m249 needs minimatch 11.0.1, GHSA-c859-jr93-m5j4 minimatch 11.0.8, GHSA-c6wh-w8c3-cv3g glob 15.0.0 and GHSA-rfgr-cjwv-66j6 semver 7.8.6. Retire GHSA-rwwr-mcmf-whxp when plist changes.
 6. Done.
@@ -370,6 +370,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Check click listeners and empty dropdown recovery on Electron (382).
-- 2026-12-22 Protect private field reads and refuse reused options (382). Restore the Codex sign-in probe and record the remaining cache checks (381).
-- 2026-12-22 Keep the audit active for patched plist copies.
+- 2026-12-21 Added guarded tested-playbook button clicks and custom ARIA combobox selection with prototype-safe control/shadow/sensitivity checks, Take control abort, Lever/Ashby draft playbooks, `ARCHITECTURE.md` §4.4 sync, and adversarial ATS E2E tests (rule 28).

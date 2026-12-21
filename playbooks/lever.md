@@ -28,7 +28,7 @@ Lever postings usually show the job description at `/<company>/<posting-id>` and
 
 - **Resume upload.** Upload the approved `resume.pdf` from this application's folder. Wait until the uploaded file name appears. If Lever parses the resume and overwrites contact fields, re-check every field against `ac_profile_get`.
 - **Contact and link fields.** Lever commonly asks for Full name, Email, Phone, Current location, Current company, and portfolio or GitHub links. Fill only from `ac_profile_get` and never invent links.
-- **Custom dropdowns and location pickers.** ApplyCalm only selects options in native `<select>` elements and refuses custom drawn lists (`drawn_list`). Leave custom pickers for the person and name them in the handoff summary.
+- **Custom dropdowns and location pickers.** Use `select` on native `<select>` elements (and on standard ARIA comboboxes once this playbook is promoted to `tested`). While this playbook is still a draft, custom pickers return `drawn_list`; leave them for the person and name them in the handoff summary.
 - **Additional questions.** Call `ac_qa_lookup` first. For any required question without a saved answer, call `ac_ask_user` with a draft grounded in the profile.
 - **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 

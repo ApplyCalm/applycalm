@@ -46,6 +46,8 @@ export const PLAYBOOK: Playbook = {
   tier: "primary",
   requires_login: false,
   form_shape: "single_page",
+  allowed_buttons: ["Apply for this job"],
+  submit_request_patterns: [],
   guidance: "## Form quirks\n\nChoose the city from the suggestions the location box shows.",
 };
 

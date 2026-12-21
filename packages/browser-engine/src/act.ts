@@ -4,11 +4,19 @@
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 import type { ElementHandle, Frame, Page } from "playwright-core";
+import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
 import { controlOf } from "./control.ts";
 import type { Seen } from "./elements.ts";
-import { type Act, type ActRefusal, decideAct, type Element as Control } from "./guard/act.ts";
+import {
+  type Act,
+  type ActRefusal,
+  decideAct,
+  type Element as Control,
+  type GuardPlaybook,
+} from "./guard/act.ts";
 import { onConfirmedSite } from "./guard/site.ts";
 import { withElement } from "./links.ts";
+import { PersonsTab } from "./owner.ts";
 import { postsRefused } from "./posts.ts";
 import { asAgent } from "./presses.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
@@ -22,14 +30,19 @@ export interface ActScope {
   readonly confirmedSites: readonly string[];
   /** The end of the turn that acts. Once it ends, no act changes the page. */
   readonly ended: AbortSignal;
+  /** Throws `PersonsTab` once the person has taken control or pressed Send it. */
+  readonly mayDrive?: () => void;
+  /** Matches a frame URL to its playbook for the action guard, when the app ships playbooks. */
+  readonly playbookFor?: (url: string) => GuardPlaybook | undefined;
 }
 
 /** The failure of an act whose turn has ended, which rises past the act's own failures. */
 class TurnEnded extends Error {}
 
-/** Fails when the turn has ended, as it may while an act finds its element. */
-function stillAtWork(ended: AbortSignal): void {
+/** Fails when the turn has ended or the person has taken control of the tab. */
+function stillAtWork(ended: AbortSignal, mayDrive?: () => void): void {
   if (ended.aborted) throw new TurnEnded("The turn has ended.");
+  mayDrive?.();
 }
 
 /**
@@ -98,15 +111,6 @@ async function resolve(act: Act, folder: string): Promise<Resolved | Unresolved>
   return { act: { ...act, path: file }, folder: await realpath(folder) };
 }
 
-/**
- * The parts of an element the engine reads on the page. The engine compiles without the page's
- * types, and the tests with them, so every node has the name this asks for.
- */
-interface FocusNode {
-  /** The open shadow root the node hosts, which may hold the element that has the focus. */
-  readonly shadowRoot?: { readonly activeElement: FocusNode | null } | null;
-}
-
 interface PageNode extends FocusNode {
   /** The page the node is in, whose focus the engine follows down through open shadow roots. */
   readonly ownerDocument: { readonly activeElement: FocusNode | null } | null;
@@ -115,27 +119,38 @@ interface PageNode extends FocusNode {
 
 type ElementAct = Exclude<Act, { kind: "scroll" }>;
 
+interface PerformState {
+  readonly ended: AbortSignal;
+  readonly mayDrive?: (() => void) | undefined;
+  readonly testedPlaybook: boolean;
+}
+
 /**
- * Chooses the option of a <select> whose value or label the agent named, as T3 Code does. A
- * dropdown a page draws itself needs clicks, so the act is refused and the tab stays the agent's,
- * as the owner chose on 2026-12-04. The turn may end while the options are read, so it is looked
- * at again after.
+ * Chooses the option of a <select>, or a guarded ARIA combobox on a tested playbook, whose value
+ * or label the agent named. Unsupported custom drawn lists stay refused as `drawn_list` so the tab
+ * stays the agent's. The turn may end while options are read, so it is checked again before acting.
  */
 async function choose(
   element: ElementHandle,
   control: Control,
   option: string,
-  ended: AbortSignal,
-) {
-  if (control.tag.toLowerCase() !== "select") return { refused: "drawn_list" } satisfies ActResult;
+  state: PerformState,
+): Promise<ActResult> {
+  if (control.tag.toLowerCase() !== "select") {
+    if (!state.testedPlaybook || control.role !== "combobox") return { refused: "drawn_list" };
+    return chooseCombobox(element, control, option, {
+      timeout: ACT_MS,
+      stillAtWork: () => stillAtWork(state.ended, state.mayDrive),
+    });
+  }
   const options = await element.evaluate((node: PageNode) =>
     Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
   );
   const match =
     options.find(({ value }) => value === option) ??
     options.find(({ label }) => label === option.trim());
-  if (match === undefined) return { refused: "no_such_option" } satisfies ActResult;
-  stillAtWork(ended);
+  if (match === undefined) return { refused: "no_such_option" };
+  stillAtWork(state.ended, state.mayDrive);
   await element.selectOption({ value: match.value }, { timeout: ACT_MS });
   return ACTED;
 }
@@ -145,27 +160,21 @@ async function perform(
   element: ElementHandle,
   control: Control,
   act: ElementAct,
-  ended: AbortSignal,
+  state: PerformState,
 ): Promise<ActResult> {
   const timeout = { timeout: ACT_MS };
-  if (act.kind === "select") return choose(element, control, act.option, ended);
+  if (act.kind === "select") return choose(element, control, act.option, state);
   if (act.kind === "type") await element.fill(act.text, timeout);
   else if (act.kind === "check") await element.setChecked(act.checked, timeout);
   else if (act.kind === "press") {
     // A key goes where the focus is, so one on a field that takes no focus, such as a disabled
     // one, would reach the element that has it, perhaps a field only the person fills.
     await element.focus();
-    const focused = await element.evaluate((node: PageNode) => {
-      let active = node.ownerDocument?.activeElement;
-      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-      return active === node;
-    });
-    if (!focused) return { refused: "not_focusable" };
-    stillAtWork(ended);
+    if (!(await isFocused(element))) return { refused: "not_focusable" };
+    stillAtWork(state.ended, state.mayDrive);
     await element.press(act.key, timeout);
   } else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
-  // ApplyCalm reads no playbook yet, so the guard allows no click.
-  else return { handoff: "button_needs_human" };
+  else await element.click(timeout);
   return ACTED;
 }
 
@@ -174,6 +183,7 @@ async function perform(
  * folder's real path left out, so no path of the person's home reaches the provider.
  */
 function failedAct(cause: unknown, folder: string): ActResult {
+  if (cause instanceof PersonsTab) return { refused: "persons_tab" };
   if (!(cause instanceof Error) || cause instanceof TurnEnded) throw cause;
   const line = (cause.message.split("\n")[0] ?? "").replace(/^[\w.]+: /, "");
   return { failed: folder === "" ? line : line.replaceAll(folder, "the application's folder") };
@@ -187,6 +197,8 @@ interface OnElement {
   readonly confirmedSites: readonly string[];
   readonly folder: string;
   readonly ended: AbortSignal;
+  readonly mayDrive?: (() => void) | undefined;
+  readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
 }
 
 /**
@@ -208,17 +220,29 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
   const frame = await element.ownerFrame();
   if (frame === null) return { refused: "unknown_element" };
   const control = { ...(await controlOf(element, on.seen)), persons: on.persons };
+  const matched = on.playbookFor?.(frame.url());
+  // Layer 3 request hold is not built yet (PROGRESS Next 23), so submit-type clicks stay held.
+  const playbook = matched === undefined ? undefined : { ...matched, submitRequests: [] };
   // Layer 6 reads the site of the frame that holds the element, not the tab's (§4.5).
   const decision = decideAct(on.act, control, {
     page: frame.url(),
     confirmedSites: on.confirmedSites,
-    playbook: undefined,
+    playbook,
     applicationFolder: on.folder,
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return handedOver(decision.reason, frame, on.confirmedSites);
-  stillAtWork(on.ended);
-  return perform(element, control, on.act, on.ended).catch((cause: unknown) =>
+  try {
+    stillAtWork(on.ended, on.mayDrive);
+  } catch (cause) {
+    return failedAct(cause, on.folder);
+  }
+  const state = {
+    ended: on.ended,
+    mayDrive: on.mayDrive,
+    testedPlaybook: playbook?.status === "tested",
+  };
+  return perform(element, control, on.act, state).catch((cause: unknown) =>
     failedAct(cause, on.folder),
   );
 }
@@ -231,7 +255,11 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
     applicationFolder: scope.folder,
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
-  stillAtWork(scope.ended);
+  try {
+    stillAtWork(scope.ended, scope.mayDrive);
+  } catch (cause) {
+    return failedAct(cause, "");
+  }
   // A wheel turn scrolls as the person would, with no code run on the page.
   return tab.mouse.wheel(0, direction === "down" ? SCROLL_PX : -SCROLL_PX).then(
     () => ACTED,
@@ -271,6 +299,8 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       confirmedSites: scope.confirmedSites,
       folder,
       ended: scope.ended,
+      mayDrive: scope.mayDrive,
+      playbookFor: scope.playbookFor,
     };
     const found = await asAgent(page, () =>
       withElement(tab, act.ref, (element) => actOnElement(element, on)),

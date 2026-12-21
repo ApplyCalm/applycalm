@@ -181,17 +181,21 @@ function inAList(element: Element): boolean {
   return LIST_ROLES.has(element.role) || element.inList === true;
 }
 
-/** Layers 1 and 2 for a click. */
-function decideClick(element: Element, playbook: GuardPlaybook | undefined): ActDecision {
+/** Layers 1, 2 and 6 for a click. */
+function decideClick(element: Element, context: ActContext): ActDecision {
   // Refused as choosing in it is, so the tab stays the agent's, as the owner chose on 2026-12-04.
-  if (drawnList(element)) return refuse("drawn_list");
+  const tag = tagOf(element);
+  if (drawnList(element) || (element.inList === true && tag !== "select" && tag !== "option"))
+    return refuse("drawn_list");
+  const { playbook } = context;
   if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
     return NEEDS_HUMAN;
-  if (element.role !== "button") return NEEDS_HUMAN;
-  if (!submitsForm(element)) return ALLOW;
-  // The step-advance button of a multi-step system, with the network hold of layer 3 behind it.
-  const held = playbook.multiStep && playbook.submitRequests.length > 0;
-  return held ? ALLOW : NEEDS_HUMAN;
+  if (element.role !== "button" || tag === "a") return NEEDS_HUMAN;
+  if (element.persons === true || isPersonsField(element)) return refuse("sensitive_field");
+  if (element.actsElsewhere === true) return refuse("acts_elsewhere");
+  if (submitsForm(element) && !(playbook.multiStep && playbook.submitRequests.length > 0))
+    return NEEDS_HUMAN;
+  return onConfirmedSite(context.page, context.confirmedSites) ? ALLOW : NOT_CONFIRMED;
 }
 
 /** The caller passes both as real paths, with every link resolved, so a link cannot lead out. */
@@ -228,7 +232,7 @@ function decideOnElement(
   element: Element,
   context: ActContext,
 ): ActDecision {
-  if (act.kind === "click") return decideClick(element, context.playbook);
+  if (act.kind === "click") return decideClick(element, context);
   const refused =
     act.kind === "press"
       ? (decideKey(act.key) ?? (KEY_TAGS.has(tagOf(element)) ? undefined : refuse("not_focusable")))
