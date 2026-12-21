@@ -2,7 +2,6 @@
 // the application whose turn uses the tab. A form held while a turn drives the tab gives the tab to
 // the person, as a button the guard refused does. A change here is the owner's to read (rule 28).
 import {
-  dropForms,
   type FormEnd,
   type FormWatch,
   type HeldForm,
@@ -55,8 +54,9 @@ export interface HeldLines {
    */
   readonly waiting: (application: number) => string[];
   /**
-   * Runs `read` between the notes' writes, so the notes it reads agree with `open` and `waiting`
-   * read with them: a note kept in between shows its form neither held nor ended (Next 347).
+   * Keeps the notes not kept yet, then runs `read` before any later note's write, so the notes it
+   * reads agree with `open` and `waiting` read with them: a note kept in between shows its form
+   * neither held nor ended (Next 347).
    */
   readonly betweenNotes: <T>(read: () => Promise<T>) => Promise<T>;
 }
@@ -110,62 +110,51 @@ function gone(
     .map(([form]) => form);
 }
 
-/** What the notes of the forms held change: the line of each form held, and of each noted. */
+/** A note of `application`'s line not kept yet, and what keeping it changes. */
+interface Note {
+  readonly application: number;
+  readonly write: Parameters<Workspace>[0];
+  readonly kept: () => void;
+  // Whether a write of it failed and was reported, so trying it again reports nothing more.
+  reported: boolean;
+}
+
+/** The notes of the forms held, kept one at a time, and those not kept yet, oldest first. */
 interface Notes {
   readonly options: HeldOptions;
-  readonly owners: Map<string, Line>;
-  readonly shown: Map<string, number>;
   readonly writes: OneAtATime;
+  readonly pending: Note[];
 }
 
 /**
- * Keeps the note `write` of `application`'s line in turn, then runs `kept`. A note that is not
- * kept is reported, and `lost` runs in its place, so the card shows what the notes say, not a
- * form still ending until the app restarts (Next 347).
+ * Keeps the notes not kept yet, oldest first. One that fails is reported, and stays first to be
+ * tried again before the next note and each read of the job, so a card waits for its note: it
+ * never says an end the notes lost, nor drops a form for one kept out of turn (Next 347).
  */
+async function keepPending({ options, pending }: Notes): Promise<void> {
+  for (let note = pending[0]; note !== undefined; note = pending[0]) {
+    try {
+      await options.workspace(note.write);
+    } catch (error) {
+      if (!note.reported) options.failed(error);
+      note.reported = true;
+      return;
+    }
+    pending.shift();
+    note.kept();
+    options.changed(note.application);
+  }
+}
+
+/** Keeps the note `write` of `application`'s line after every note before it, then runs `kept`. */
 function keepNote(
   notes: Notes,
   application: number,
   write: Parameters<Workspace>[0],
-  then: { readonly kept: () => void; readonly lost?: () => void },
+  kept: () => void,
 ) {
-  const { options, writes } = notes;
-  void writes.inTurn(async () => {
-    const done = await options.workspace(write).then(
-      () => then.kept,
-      (error: unknown) => {
-        options.failed(error);
-        return then.lost ?? then.kept;
-      },
-    );
-    done();
-    options.changed(application);
-  });
-}
-
-/** Notes the form `form` held on `application`'s line, in place of the form `replaced`. */
-function noteForm(notes: Notes, application: number, form: HeldForm, replaced?: string) {
-  const { owners, shown } = notes;
-  const unshow = () => (replaced === undefined ? undefined : shown.delete(replaced));
-  keepNote(
-    notes,
-    application,
-    noteHeld(application, { form: form.id, site: form.site }, replaced),
-    {
-      kept: () => {
-        unshow();
-        shown.set(form.id, application);
-      },
-      lost: () => {
-        unshow();
-        // No line shows a form whose note is not kept, so the guard cancels it, as it does one held
-        // with no line to show it (§4.4). It left its line first, so its end notes nothing.
-        if (owners.get(form.id)?.application !== application) return;
-        owners.delete(form.id);
-        dropForms(new Set([form.id]));
-      },
-    },
-  );
+  notes.pending.push({ application, write, kept, reported: false });
+  void notes.writes.inTurn(() => keepPending(notes));
 }
 
 /** What Send it reads and marks: the line of each form held, and the forms let go. */
@@ -223,7 +212,7 @@ export function heldLines(options: HeldOptions): HeldLines {
   const sent = new Set<string>();
   // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
   const writes = oneAtATime();
-  const notes = { options, owners, shown, writes };
+  const notes: Notes = { options, writes, pending: [] };
   const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id)?.application;
     if (application === undefined) return;
@@ -232,9 +221,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     sent.delete(form.id);
     const noted = { form: form.id, sent: end === "sent" };
     const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
-    keepNote(notes, application, noteHeldEnded(application, note), {
-      kept: () => shown.delete(form.id),
-    });
+    keepNote(notes, application, noteHeldEnded(application, note), () => shown.delete(form.id));
   };
   const held = (form: HeldForm, prior: string | undefined) => {
     const application = options.lineFor(form.tab);
@@ -248,7 +235,11 @@ export function heldLines(options: HeldOptions): HeldLines {
     owners.set(form.id, { application, tab: form.tab });
     if (replaced !== undefined) owners.delete(replaced);
     options.toPerson(application, form.tab);
-    noteForm(notes, application, form, replaced);
+    const note = { form: form.id, site: form.site };
+    keepNote(notes, application, noteHeld(application, note, replaced), () => {
+      if (replaced !== undefined) shown.delete(replaced);
+      shown.set(form.id, application);
+    });
   };
   return {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
@@ -264,7 +255,11 @@ export function heldLines(options: HeldOptions): HeldLines {
         .map(([form]) => form),
       ...gone(shown, owners, application),
     ],
-    betweenNotes: (read) => writes.inTurn(read),
+    betweenNotes: (read) =>
+      writes.inTurn(async () => {
+        await keepPending(notes);
+        return read();
+      }),
     send: async (application, form) => {
       await letGoOf({ options, owners, letGo, sent, writes }, application, form);
       changed(application);

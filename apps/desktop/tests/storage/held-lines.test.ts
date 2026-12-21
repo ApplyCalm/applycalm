@@ -17,6 +17,7 @@ const runs = testFolder("held-lines");
 // Made-up data only (AGENTS.md, rule 8).
 const SITE = "apply.workable.example";
 const form = (id: string) => ({ id, tab: 3, site: SITE });
+const heldNote = (id: string) => ({ kind: "held", form: id, site: SITE });
 
 /** A new application at work, with a run, in `workspace`. */
 async function atWork(workspace: ReturnType<typeof openWorkspace>, company: string) {
@@ -55,8 +56,8 @@ async function lines(line: (application: number) => number | undefined) {
   const telling = new EventEmitter();
   const given = { times: 0 };
   const sentBy: number[] = [];
-  // Set to refuse the next write, as a full disk would, or the next handover of the tab.
-  const refusing = { write: false, tab: false };
+  // Set to refuse the next writes, as a full disk would, or the next handover of the tab.
+  const refusing = { writes: 0, tab: false };
   // The application whose turn has the tab, when another's than the one at work.
   const using: { by?: number } = {};
   // What happens as the next write starts, as another turn taking the tab meanwhile.
@@ -67,8 +68,8 @@ async function lines(line: (application: number) => number | undefined) {
     workspace: (effect) => {
       during.write?.();
       delete during.write;
-      if (!refusing.write) return workspace(effect);
-      refusing.write = false;
+      if (refusing.writes === 0) return workspace(effect);
+      refusing.writes -= 1;
       return Promise.reject(new Error("The disk is full"));
     },
     lineFor: () => line(application),
@@ -127,43 +128,43 @@ void test("a form held while a line can show it is noted, gives the person the t
   assert.deepEqual(told, [application, application]);
 });
 
-void test("an end whose note is not kept is reported, and its form no longer waits, so its card says what its notes do", async () => {
-  const { application, held, refusing, failures, untilTold, notes } = await lines((id) => id);
+/** What a read of the job finds of `application`'s held forms: open, waiting and noted. */
+const readOf = (lined: Awaited<ReturnType<typeof lines>>) =>
+  lined.held.betweenNotes(async () => [
+    lined.held.open(lined.application),
+    lined.held.waiting(lined.application),
+    await lined.notes(),
+  ]);
+
+void test("an end whose note is not kept is reported once, and its form waits to end until a read keeps the note", async () => {
+  const lined = await lines((id) => id);
+  const { held, told, refusing, failures, untilTold } = lined;
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
-  refusing.write = true;
+  refusing.writes = 2;
   held.watch.ended(form("4f0c"), "sent");
-  // A newer form's note, kept after, shows the notes go on.
-  held.watch.held({ id: "9a1b", tab: 4, site: SITE }, undefined);
+  // Each read tries the end again first, and reads whether or not it is kept.
+  assert.deepEqual(await readOf(lined), [[], ["4f0c"], [heldNote("4f0c")]]);
+  assert.deepEqual([failures, told.length], [["Error: The disk is full"], 1]);
+  const ended4f0c = { kind: "heldEnded", form: "4f0c", sent: true };
+  assert.deepEqual(await readOf(lined), [[], [], [heldNote("4f0c"), ended4f0c]]);
   await untilTold(2);
-  assert.deepEqual([failures, held.waiting(application)], [["Error: The disk is full"], []]);
-  await untilTold(3);
-  assert.deepEqual(await notes(), [
-    { kind: "held", form: "4f0c", site: SITE },
-    { kind: "held", form: "9a1b", site: SITE },
-  ]);
-  assert.deepEqual(held.open(application), ["9a1b"]);
 });
 
-void test("a newer form whose note is not kept is reported and let go, and the one it replaced no longer waits", async () => {
-  const { application, held, refusing, failures, untilTold, notes } = await lines((id) => id);
+void test("a newer form whose note is not kept shows no card, and the next form on its tab replaces it once both are kept", async () => {
+  const lined = await lines((id) => id);
+  const { application, held, refusing, failures, untilTold } = lined;
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
-  refusing.write = true;
-  // No line shows the newer form, so the guard cancels it, as it does one no line can show.
+  refusing.writes = 2;
   held.watch.held(form("9a1b"), "4f0c");
-  held.watch.held({ id: "c3d4", tab: 4, site: SITE }, undefined);
-  await untilTold(2);
-  assert.deepEqual(
-    [failures, held.waiting(application), held.formsOf(application)],
-    [["Error: The disk is full"], [], new Set(["c3d4"])],
-  );
+  // The tab holds the newer form while the one it replaced waits to end, as the notes say.
+  assert.deepEqual(await readOf(lined), [[], ["4f0c"], [heldNote("4f0c")]]);
+  assert.deepEqual(failures, ["Error: The disk is full"]);
+  assert.deepEqual(held.formsOf(application), new Set(["9a1b"]));
+  held.watch.held(form("c3d4"), "9a1b");
   await untilTold(3);
-  assert.deepEqual(await notes(), [
-    { kind: "held", form: "4f0c", site: SITE },
-    { kind: "held", form: "c3d4", site: SITE },
-  ]);
-  assert.deepEqual(held.open(application), ["c3d4"]);
+  assert.deepEqual(await readOf(lined), [["c3d4"], [], [heldNote("c3d4")]]);
 });
 
 void test("a read between the notes finds no note written while it reads", async () => {
@@ -174,12 +175,14 @@ void test("a read between the notes finds no note written while it reads", async
   during.write = () => reading.duringWrite.push(reading.now);
   const read = held.betweenNotes(async () => {
     reading.now = true;
-    const seen = [await notes(), await notes()];
+    const first = await notes();
+    // The form ends as the job is read, so its note waits for the read.
+    held.watch.ended(form("4f0c"), "sent");
+    const seen = [first, await notes()];
     reading.now = false;
     return seen;
   });
-  held.watch.ended(form("4f0c"), "sent");
-  const held4f0c = [{ kind: "held", form: "4f0c", site: SITE }];
+  const held4f0c = [heldNote("4f0c")];
   assert.deepEqual(await read, [held4f0c, held4f0c]);
   await untilTold(2);
   assert.deepEqual(reading.duringWrite, [false]);
@@ -373,7 +376,7 @@ void test("a Send it that fails notes nothing let go, and a press once it can go
   await untilTold(1);
   refusing.tab = true;
   await assert.rejects(held.send(application, "4f0c"), /The tab could not be given/);
-  refusing.write = true;
+  refusing.writes = 1;
   await assert.rejects(held.send(application, "4f0c"), /The disk is full/);
   await held.send(application, "4f0c");
   assert.deepEqual(await notes(), [
