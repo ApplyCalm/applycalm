@@ -2,8 +2,8 @@
 // line for each tab, with Send it (ARCHITECTURE §4.4).
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import type { NewRunEvent, RunEvent } from "./run-events.ts";
-import { append, changeStatus, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
+import { isKnownEvent, type NewRunEvent, type RunEvent } from "./run-events.ts";
+import { append, changeStatus, rewrite, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
 
 /** A form held: its id, and the site it goes to. */
 export interface HeldNote {
@@ -56,10 +56,17 @@ interface Noting {
   readonly waits?: boolean;
 }
 
-/**
- * Notes the event `made` gives at this time on a run of `application`, ended or not, in one
- * transaction, as `append` reads the run's events and writes them back.
- */
+/** A delayed hold can arrive after a later event. Leave the other events in their saved order. */
+const placeNote = (run: StoredRun, event: NewRunEvent) => {
+  // A clock reset can put the hold before its own run. In that case keep arrival order.
+  if (event.kind !== "held" || event.at < run.startedAt) return append(run.id, [event]);
+  return rewrite(run.id, (saved) => {
+    const later = saved.findIndex((entry) => isKnownEvent(entry) && entry.at > event.at);
+    return saved.toSpliced(later < 0 ? saved.length : later, 0, event);
+  });
+};
+
+/** Keep the note and any change of status in one transaction. */
 const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: Noting) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -80,7 +87,7 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
       const asked = run.events.some((entry) => entry.kind === "question");
       if (event.kind === "held" && run === latest && waits && asked)
         yield* changeStatus(application, "needs_you", ["in_progress"]);
-      return yield* append(run.id, [event]);
+      return yield* placeNote(run, event);
     });
     yield* sql.withTransaction(writing);
   });

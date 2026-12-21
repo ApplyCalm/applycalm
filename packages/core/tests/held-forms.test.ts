@@ -59,6 +59,24 @@ void test("a held form and how it ended are noted on the application's last run,
     ]);
   }));
 
+void test("a hold saved after its run stopped appears before the later stop", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    const id = await atTime(folder, NOW, startRun(application, "codex"));
+    const held = { form: "4f0c", site: SITE, at: iso(NOW + MINUTE), run: id };
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      endRun(id, "failed", { kind: "ended", reason: "stopped" }),
+    );
+    await atTime(folder, NOW + 3 * MINUTE, noteHeld(application, held, undefined, false));
+    const [only] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(
+      only?.events.map((event) => event.kind),
+      ["held", "ended"],
+    );
+  }));
+
 void test("turning back the clock keeps the hold on the current run and marks its question as waiting", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(ORCHARD));
