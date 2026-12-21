@@ -7,6 +7,7 @@ export interface Task {
   readonly name: string;
   readonly command: string;
   readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 export interface TaskResult {
@@ -34,33 +35,20 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
     "typecheck",
     [
       tsc("root"),
-      tsc("spikes", "spikes"),
       tsc("desktop", "apps/desktop"),
       tsc("ui", "packages/ui"),
       tsc("browser-engine", "packages/browser-engine"),
       tsc("core", "packages/core"),
       tsc("harness-bridge", "packages/harness-bridge"),
       tsc("resume-engine", "packages/resume-engine"),
+      tsc("spikes", "spikes"),
     ],
   ],
+  ["typecheck:spikes", [tsc("spikes", "spikes")]],
   [
     "test",
     [
-      {
-        name: "bun-unit",
-        command: "bun",
-        args: [
-          "test",
-          "--path-ignore-patterns",
-          "apps/desktop/tests/renderer/**",
-          "--path-ignore-patterns",
-          "apps/desktop/tests/storage/**",
-          "--path-ignore-patterns",
-          "packages/core/**",
-          "--path-ignore-patterns",
-          "packages/harness-bridge/**",
-        ],
-      },
+      { name: "bun-unit", command: "bun", args: ["checks/run-bun-unit.ts"] },
       { name: "desktop-unit", command: "bun", args: ["apps/desktop/scripts/unit.ts"] },
       { name: "core", command: "bun", args: ["packages/core/scripts/test.ts"] },
       { name: "harness-bridge", command: "bun", args: ["packages/harness-bridge/scripts/test.ts"] },
@@ -72,21 +60,27 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
       { name: "fmt:check", command: "bun", args: ["run", "fmt:check"] },
       { name: "lint", command: "bun", args: ["run", "lint"] },
       { name: "typecheck", command: "bun", args: ["run", "typecheck"] },
-      { name: "test", command: "bun", args: ["run", "test"] },
       { name: "check:repo", command: "bun", args: ["run", "check:repo"] },
+      {
+        name: "test",
+        command: "bun",
+        args: ["run", "test"],
+        env: { APPLYCALM_GUARD_IN_REPO_CHECK: "1" },
+      },
     ],
   ],
 ]);
 
 async function runOne(task: Task, env?: Record<string, string | undefined>): Promise<TaskResult> {
   const started = Date.now();
+  const mergedEnv = task.env === undefined ? env : { ...(env ?? process.env), ...task.env };
   let child;
   try {
     child = Bun.spawn([task.command, ...task.args], {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      ...(env === undefined ? {} : { env }),
+      ...(mergedEnv === undefined ? {} : { env: mergedEnv }),
     });
   } catch (error) {
     // A command that cannot start fails as a shell would fail it, and the others still end first.
@@ -100,12 +94,27 @@ async function runOne(task: Task, env?: Record<string, string | undefined>): Pro
   return { name: task.name, code, output: `${stdout}${stderr}`, ms: Date.now() - started };
 }
 
-/** Runs every command in `tasks` concurrently and returns their results in input order. */
-export function runAll(
+/** Runs every command in `tasks` concurrently (capped by `limit` when given) and keeps input order. */
+export async function runAll(
   tasks: readonly Task[],
   env?: Record<string, string | undefined>,
+  limit?: number,
 ): Promise<TaskResult[]> {
-  return Promise.all(tasks.map((task) => runOne(task, env)));
+  if (limit === undefined || limit >= tasks.length) {
+    return Promise.all(tasks.map((task) => runOne(task, env)));
+  }
+  const results: TaskResult[] = Array.from({ length: tasks.length });
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < tasks.length) {
+      const index = next;
+      next += 1;
+      const task = tasks[index];
+      if (task !== undefined) results[index] = await runOne(task, env);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, limit) }, worker));
+  return results;
 }
 
 /**
@@ -139,8 +148,22 @@ async function main(): Promise<void> {
     console.error(`usage: bun checks/run-parallel.ts <${[...GROUPS.keys()].join("|")}>`);
     process.exit(2);
   }
-  if (group === "typecheck") mkdirSync(TSC_CACHE, { recursive: true });
-  report(await (group === "test" ? runInOwnTemp(tasks) : runAll(tasks)));
+  if (group === "typecheck" || group === "typecheck:spikes")
+    mkdirSync(TSC_CACHE, { recursive: true });
+  if (group === "test") {
+    report(await runInOwnTemp(tasks));
+    return;
+  }
+  if (group === "check") {
+    // Run static checks before test suites so oxlint and tsc do not fight 4 multi-core test runners.
+    const staticChecks = tasks.filter((task) => task.name !== "test");
+    const testSuites = tasks.filter((task) => task.name === "test");
+    const first = await runAll(staticChecks);
+    const second = await runAll(testSuites);
+    report([...first, ...second]);
+    return;
+  }
+  report(await runAll(tasks, undefined, group === "typecheck" ? 4 : undefined));
 }
 
 /** Prints a line for every task when none failed, or else a line for each failed task with its output. */

@@ -13,12 +13,15 @@
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --type-aware --deny-warnings",
     "typecheck": "bun checks/run-parallel.ts typecheck",
+    "typecheck:spikes": "bun checks/run-parallel.ts typecheck:spikes",
     "test": "bun checks/run-parallel.ts test",
+    "test:speed": "bun test packages/browser-engine/tests/guard",
     "check:repo": "bun checks/main.ts",
     "check": "bun checks/run-parallel.ts check",
     "desktop:build": "bun apps/desktop/scripts/build.ts",
     "desktop:dev": "bun apps/desktop/scripts/dev.ts",
-    "desktop:e2e": "bun apps/desktop/scripts/build.ts --test && bun apps/desktop/scripts/e2e.ts"
+    "desktop:e2e": "bun apps/desktop/scripts/build.ts --test && bun apps/desktop/scripts/e2e.ts",
+    "desktop:e2e:visual": "bun apps/desktop/scripts/build.ts --test && bun apps/desktop/scripts/e2e.ts measured"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
