@@ -194,20 +194,21 @@ function tellFeed(options: HeldOptions, application: number) {
 async function keepPending(notes: Notes): Promise<void> {
   const { options, pending } = notes;
   const stuck = new Set<number>();
-  const correcting = new Set<string>();
+  const correcting = new Map<string, number>();
   for (const note of pending) {
     // The notes after one whose turn has not come are newer still.
     if (!note.due) break;
-    // A replacement and its own end must wait too, even across several replacements.
+    // A tab can name a lapsed form from another job. Only the same job replaces its history.
     const waits =
-      correcting.has(note.form) || (note.replaced !== undefined && correcting.has(note.replaced));
+      correcting.get(note.form) === note.application ||
+      (note.replaced !== undefined && correcting.get(note.replaced) === note.application);
     if (!waits && !stuck.has(note.application) && (await written(notes, note))) {
       pending.delete(note);
       note.kept();
       tellFeed(options, note.application);
       continue;
     }
-    if (waits || note.correction) correcting.add(note.form);
+    if (waits || note.correction) correcting.set(note.form, note.application);
     else stuck.add(note.application);
     const first = !note.told;
     note.told = true;
