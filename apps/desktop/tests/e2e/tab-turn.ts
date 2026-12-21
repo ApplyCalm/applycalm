@@ -38,6 +38,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { heldOn, heldOnTab, lineOf, newJob } from "./tab-held-close.ts";
+import { childWaits } from "./tab-child-waits.ts";
 import { lentTab } from "./tab-lent.ts";
 import { leftWork } from "./tab-left.ts";
 import { failedTabNotice } from "./tab-told.ts";
@@ -324,6 +325,7 @@ async function formsOnTab(page: WebContents, folder: string, local: readonly str
   await heldOnTab(page, folder);
   await lentTab(page, join(folder, "lent"));
   await leftWork(page, join(folder, "left-work"));
+  await childWaits(page, join(folder, "child-waits"));
   await sentDuringFill(page, join(folder, "read-after"), local);
   await sentAfterAsking(page, join(folder, "asked"), local);
 }

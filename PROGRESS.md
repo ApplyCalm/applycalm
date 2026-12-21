@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 341 is on `forget-tab-user`, from main 52415f9, its pictures in, its council answered, waiting for CI and the merge: an application that leaves work is the tab's last user no more. Then Next 342.
+Next 342 is on `send-child-waits`, from main 77f0068: test and fix committed. Next come the pictures, the pull request, the council and the merge, then Next 343.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -340,7 +340,7 @@ The stack holds 235 to 246.
 339. Done.
 340. Done.
 341. Done.
-342. Make Send it on a held form in a tab the page opened wait while another application's agent starts, as it does on the main tab (PR 365).
+342. Done.
 343. Give text in the application's language its own direction in the Arabic interface, such as the CV's lines in the feed: today English there shows its full stop at the start of the line (council on PR 366).
 
 ## Questions
@@ -355,4 +355,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 An application moved out of work is no longer the tab's last user, so a form its page sends later is cancelled and a download there goes to no application (Next 341). PR 365 checked on main: held-other-start 8/8, turn-person 2/2.
+- 2026-12-21 Send it on a form held in a tab a page opened waits while another application's agent starts in the browser, as on the first tab, and works again if that start fails before the agent has the task (Next 342). PR 366 checked on main: turn-person 2/2, downloads 12/12.

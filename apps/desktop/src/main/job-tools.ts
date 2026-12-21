@@ -1,7 +1,6 @@
 // What a turn of a job's run works with (ARCHITECTURE §4.3, §5): the runs' shared state, the tools
 // of a turn on the application's tab, and the work its harness runs. A search turn has none of
 // ApplyCalm's tools.
-import { dropForms } from "@applycalm/browser-engine/held";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { handedOver } from "@applycalm/core/fill";
@@ -475,7 +474,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
     // A Send it as a job link's harness started stops the turn, and its form stays for the press.
     if (stoppedBySend(runs, scope, made.fiber)) return;
     made.took = true;
-    if (made.onTab) dropForms();
+    if (made.onTab) runs.readers.took(application);
   };
   return started(
     confirmed instanceof Error
