@@ -1,7 +1,8 @@
 // A run's end names only a step the person can take now, in the words of the agent that ran it:
-// no Hand back once no fill is due, no step once the application left work, no Try again beside
-// a new application, a picture failure worded for the agent that ran, and a job link's turn the
-// person's Send it ended says they sent the form, not that they stopped it (Next 338).
+// no Hand back once no fill is due, no step once the application left work, Try again on a search
+// OpenCode stopped once Codex is picked, a picture failure worded for the agent that ran, and a
+// job link's turn the person's Send it ended says they sent the form, not that they stopped it
+// (Next 338).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts end-words
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -21,24 +22,31 @@ after(async () => {
 });
 const shots = join(import.meta.dirname, "../../dist/e2e/end-words");
 mkdirSync(shots, { recursive: true });
-// Each case's job has a posting of its own.
-const postingOf = (name: string) => `${forms.pageUrl("employer")}?posting=end-${name}`;
+// Each case's job has a posting of its own, and OpenCode stopped only a company and role's search.
+const postingOf = (name: string) =>
+  name === "tinyfish"
+    ? "Orchard Lane, Product Designer"
+    : `${forms.pageUrl("employer")}?posting=end-${name}`;
 
 /** What a case's end shows: the words it reads, words it never reads, and whether Try again. */
 interface Shows {
   readonly reads: string;
-  readonly never: string;
+  readonly never: string | undefined;
   readonly retry: boolean;
 }
 
-const shows = (reads: string, never: string, retry: boolean): Shows => ({ reads, never, retry });
+const shows = (reads: string, never: string | undefined, retry: boolean): Shows => ({
+  reads,
+  never,
+  retry,
+});
 
 /** Each case's end while its application is at work. */
 const atWork = (say: Say): Record<Case, Shows> => ({
   took: shows(say("run.endedWhy.tookControl"), say("run.ended.tookControl"), false),
   excluded: shows(say("run.ended.excludedCv"), say("run.endedWhy.excludedCv"), true),
   question: shows(say("run.ended.notPublicQuestion"), say("run.ended.notPublicSaved"), false),
-  tinyfish: shows(say("run.ended.tinyfishKey"), say("run.endedWhy.byPerson"), false),
+  tinyfish: shows(say("run.ended.tinyfishKey"), undefined, true),
   pictures: shows(say("run.ended.piPictures"), say("run.ended.picturesUnsupported"), true),
   sent: shows(say("run.ended.sentForm"), say("run.ended.byPerson"), true),
 });
@@ -64,7 +72,8 @@ async function endReads(page: Page, say: Say, { id, end, name }: Opened) {
   }, id);
   const feed = page.locator("[data-part=feed]");
   await shown(feed.getByText(end.reads, { exact: true }), { timeout: STEP_MS });
-  assert.equal(await feed.getByText(end.never, { exact: true }).count(), 0, name);
+  if (end.never !== undefined)
+    assert.equal(await feed.getByText(end.never, { exact: true }).count(), 0, name);
   // None of the cases is the person's Stop, so no run's line says they stopped it.
   const stoppedLine = say("feed.stoppedAfter", { duration: "" }).trim();
   assert.equal(await feed.getByText(stoppedLine).count(), 0, name);

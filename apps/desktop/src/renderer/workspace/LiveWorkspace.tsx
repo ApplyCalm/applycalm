@@ -38,7 +38,7 @@ import type { DraftAttachment } from "./picture-draft.ts";
 import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Status } from "../preview/model.ts";
-import { type RunActions, RunActionsContext, stepsOffFor } from "./run-actions.ts";
+import { type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
 
 interface ReadFailure {
   readonly error: unknown;
@@ -326,15 +326,15 @@ function useLiveApplication(view: JobView | undefined, stale: boolean, readAt: D
   return view === undefined ? undefined : applicationOf(view, words, stale ? null : now);
 }
 
-function useRunActionsFor(id: string, view: JobView | undefined) {
+/** The run actions of application `id`, where `handBack` says the browser pane offers Hand back. */
+function useRunActionsFor(id: string, view: JobView | undefined, handBack: boolean) {
   const address = useContext(PageAddressContext);
   const searchModel =
     view?.application.sourceUrl === null && view.agent.openCode ? view.agent.model : null;
-  const off = view === undefined ? {} : stepsOffFor(view);
-  const { retryOff = false, handBackOff = false } = off;
+  const retryOff = view !== undefined && retryOffFor(view, view.agent.pi === true);
   return useMemo(
-    () => ({ ...actionsFor(id, address, searchModel), retryOff, handBackOff }),
-    [id, address, searchModel, retryOff, handBackOff],
+    () => ({ ...actionsFor(id, address, searchModel), retryOff, handBackOff: !handBack }),
+    [id, address, searchModel, retryOff, handBack],
   );
 }
 
@@ -346,7 +346,8 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const working = turn?.working === true;
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
-  const actions = useRunActionsFor(id, view);
+  const handBack = activity === undefined && application?.handBack === true;
+  const actions = useRunActionsFor(id, view, handBack);
   const review = useMemo(
     () => ({ offered: offeredBy(view), revision: view?.tailored?.revision }),
     [view],
@@ -386,9 +387,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   }
                 />
               </AgentPane>
-              <LiveBrowserPane
-                handBack={activity === undefined && application?.handBack ? id : undefined}
-              />
+              <LiveBrowserPane handBack={handBack ? id : undefined} />
             </AppFrame>
           </CoveredContext>
           <PicturePreview picture={preview.picture} onClose={preview.close} />

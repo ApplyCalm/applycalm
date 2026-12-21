@@ -20,18 +20,19 @@ const used = (pi: boolean): FeedEvent => ({
 const pictures: FeedEvent = { kind: "ended", reason: "picturesUnsupported", at: at(5) };
 const stopped: FeedEvent = { kind: "ended", reason: "byPerson", at: at(30) };
 const held: FeedEvent = { kind: "held", form: "4f0c", site: SITE, at: at(12) };
-const letGo = (second: number): FeedEvent => ({ kind: "heldLetGo", form: "4f0c", at: at(second) });
-
-/** Run `id` of `events`, started at second `second`. */
-const runFrom = (id: number, second: number, events: readonly FeedEvent[]) => ({
-  ...run(events, "ended", id),
-  startedAt: at(second),
-});
+const letGo: FeedEvent = { kind: "heldLetGo", form: "4f0c", at: at(20) };
+const LEFT = ["applied", "archived"] as const;
 
 /** The reasons of the ends the feed of `source` shows. */
 const endsOf = (source: JobView) =>
   applicationOf(source, WORDS, NOW).feed.flatMap((item) =>
     item.kind === "ended" ? [item.reason] : [],
+  );
+
+/** Whether each end the feed of `source` shows keeps Try again off. */
+const retriesOffOf = (source: JobView) =>
+  applicationOf(source, WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "ended" ? [item.retryOff === true] : [],
   );
 
 void test("a picture failure names the agent that ran, not the one picked since", () => {
@@ -42,23 +43,15 @@ void test("a picture failure names the agent that ran, not the one picked since"
   assert.deepEqual(endsOf(pickedPi), ["picturesUnsupported"]);
 });
 
-void test("a job link's turn the person's Send it ended says they sent the form, in its run or a later one", () => {
-  const sameRun = view([run([used(false), held, letGo(20), stopped])], { fillDue: false });
-  assert.deepEqual(endsOf(sameRun), ["sentForm"]);
-  // Send it notes the form let go on the run that held it, though a newer run ends.
-  const later = [
-    runFrom(1, 0, [used(false), held, letGo(20)]),
-    runFrom(2, 15, [used(false), stopped]),
-  ];
-  assert.deepEqual(endsOf(view(later, { fillDue: false })), ["sentForm"]);
+void test("a job link's turn the person's Send it stopped says they sent the form", () => {
+  const sent: FeedEvent = { kind: "ended", reason: "byPerson", sentForm: true, at: at(30) };
+  assert.deepEqual(endsOf(view([run([used(false), sent])], { fillDue: false })), ["sentForm"]);
 });
 
-void test("a Stop with no Send it since its run started stays the person's Stop", () => {
-  const before = [
-    runFrom(1, 0, [used(false), held, letGo(12)]),
-    runFrom(2, 15, [used(false), stopped]),
-  ];
-  assert.deepEqual(endsOf(view(before, { fillDue: false })), ["byPerson"]);
+// A fill goes on after Send it, so a later Stop in its run is the person's own.
+void test("a Stop after a Send it that stopped nothing stays the person's Stop", () => {
+  const sentThenStopped = view([run([used(false), held, letGo, stopped])], { fillDue: false });
+  assert.deepEqual(endsOf(sentThenStopped), ["byPerson"]);
 });
 
 void test("a refused page asks for no answer once the application left work", () => {
@@ -73,6 +66,32 @@ void test("a refused page asks for no answer once the application left work", ()
   const refusal: FeedEvent = { kind: "ended", reason: "notPublic", at: at(15) };
   const runs = [run([question, refusal])];
   assert.deepEqual(endsOf(view(runs, { fillDue: false })), ["notPublicQuestion"]);
-  for (const status of ["applied", "archived"] as const)
+  for (const status of LEFT)
     assert.deepEqual(endsOf(view(runs, { fillDue: false, status })), ["notPublicSaved"], status);
+});
+
+void test("a CV with an excluded entry asks for its fix only while the work goes on", () => {
+  const failed = run([used(false), { kind: "ended", reason: "excludedCv", at: at(27) }], "failed");
+  const card = run([{ kind: "tailor", cv: 3, patches: [], at: at(28) }], "ended", 2);
+  for (const [runs, end] of [
+    [[failed], "excludedCv"],
+    [[card], "excludedCvCard"],
+  ] as const) {
+    assert.deepEqual(endsOf(view(runs, { fillDue: false, status: "needsYou" })), [end]);
+    for (const status of LEFT)
+      assert.deepEqual(endsOf(view(runs, { fillDue: false, status })), ["excludedCvLeftWork"]);
+    const working = view(runs, { fillDue: false });
+    const closed = { ...working.application, postingClosedAt: at(35) };
+    assert.deepEqual(endsOf({ ...working, application: closed }), ["excludedCvLeftWork"]);
+  }
+});
+
+void test("a search OpenCode stopped for TinyFish offers Try again only once another agent is picked", () => {
+  const tinyfish: FeedEvent = { kind: "ended", reason: "tinyfishKey", at: at(5) };
+  const search = view([run([used(false), tinyfish], "failed")], { fillDue: false });
+  const application = { ...search.application, sourceUrl: null };
+  const codex = { ...search, application };
+  assert.deepEqual(retriesOffOf(codex), [false]);
+  const openCode = { ...codex, agent: { ...codex.agent, openCode: true as const } };
+  assert.deepEqual(retriesOffOf(openCode), [true]);
 });

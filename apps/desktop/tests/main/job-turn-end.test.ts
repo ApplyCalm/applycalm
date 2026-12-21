@@ -116,6 +116,14 @@ void test("the person's Stop ends the run, and the feed says the person stopped 
   });
 });
 
+// An older build reads the mark as a plain Stop, as it ignores fields it doesn't know.
+void test("a job link's turn the person's Send it stopped ends as their Stop, marked as sent", async () => {
+  assert.deepEqual(turnEnd(await interrupted(), "sentForm"), {
+    state: "ended",
+    note: { kind: "ended", reason: "byPerson", sentForm: true },
+  });
+});
+
 void test("the person's Take control ends the run, and the feed says they took it", async () => {
   assert.deepEqual(turnEnd(await interrupted(), "tookControl"), {
     state: "ended",

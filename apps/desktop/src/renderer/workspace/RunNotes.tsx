@@ -9,13 +9,11 @@ import { When } from "./When.tsx";
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
 // A pending proposal returns after the person corrects the CV. Only a failed start needs a retry.
-// A search stopped for OpenCode's TinyFish connection goes on in a new application with the link.
 const NO_RETRY: readonly RunEnd[] = [
   "tookControl",
   "notPublicQuestion",
   "notPublicSaved",
   "excludedCvCard",
-  "tinyfishKey",
 ];
 
 // The person's own Stop, Take control, Send it or work on another application is no fault.
@@ -48,7 +46,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
         <span>{(whyOnly ? why : words)[item.reason]}</span>
       </p>
       {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
-      {retryOff || NO_RETRY.includes(item.reason) ? null : <Retry />}
+      {retryOff || item.retryOff || NO_RETRY.includes(item.reason) ? null : <Retry />}
     </div>
   );
 }
@@ -92,6 +90,7 @@ function useEndWords(): Record<RunEnd, string> {
     noCv: t("run.ended.noCv"),
     excludedCv: t("run.ended.excludedCv"),
     excludedCvCard: t("run.ended.excludedCv"),
+    excludedCvLeftWork: t("run.endedWhy.excludedCv"),
     tookControl: t("run.ended.tookControl"),
     otherApplication: t("run.ended.otherApplication"),
     notPublic: t("run.ended.notPublic"),
@@ -105,7 +104,7 @@ function useEndWords(): Record<RunEnd, string> {
 
 /**
  * Each reason's words without a step the person can't take: pressing Try again where it starts no
- * turn, Hand back where it is not offered, or a return once the application left work.
+ * turn, or Hand back where it is not offered.
  */
 function useWhyWords(words: Record<RunEnd, string>): Record<RunEnd, string> {
   const { t } = useTranslation();
@@ -113,7 +112,6 @@ function useWhyWords(words: Record<RunEnd, string>): Record<RunEnd, string> {
     ...words,
     sentForm: t("run.endedWhy.sentForm"),
     tookControl: t("run.endedWhy.tookControl"),
-    excludedCv: t("run.endedWhy.excludedCv"),
     piPictures: t("run.endedWhy.piPictures"),
     codexMissing: t("run.endedWhy.codexMissing"),
     codexVersion: t("run.endedWhy.codexVersion"),

@@ -7,7 +7,7 @@ import { pauseQuestions } from "@applycalm/core/questions";
 import { endRun } from "@applycalm/core/runs";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import { cancelWaiting, type Driven, refresh, type Runs, stopDriving } from "./job-tools.ts";
-import { stoppedFor } from "./job-turn-end.ts";
+import { stopNote, stoppedFor } from "./job-turn-end.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { cleanup, type Step, type TurnFiber } from "./turn-ends.ts";
 
@@ -66,9 +66,9 @@ export async function releaseTurn(
       completed &&
       !driven &&
       !("keepTailoring" in scope) &&
-      (reason === "byPerson" || reason === "otherApplication")
+      (reason === "byPerson" || reason === "sentForm" || reason === "otherApplication")
     )
-      await runs.options.workspace(endRun(begun.run, "ended", { kind: "ended", reason }));
+      await runs.options.workspace(endRun(begun.run, "ended", stopNote(reason)));
     return;
   }
   // Keep the old button and input listeners until the next fill starts or no answer is due.

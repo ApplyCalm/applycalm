@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 338 is on `end-words`, waiting for its council: run end words fit the agent that ran and the work left. Then Next 339.
+Next 338 is on `end-words`, council answered, waiting for CI: run end words fit the agent that ran and the work left. Then Next 339.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 

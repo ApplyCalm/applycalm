@@ -56,13 +56,14 @@ function failedWith(error: unknown): TurnEnd {
 }
 
 /**
- * Who stopped a turn: the person's Stop, their Take control of the tab it filled in, a turn they
- * started on another application, as one is worked on at a time (PRD §2), the posting watch,
- * which found the job's posting closed (ARCHITECTURE §6.3), or the turn's own tools, at a page off
- * the public web (§4.4, Question 77).
+ * Who stopped a turn: the person's Stop, their Send it on a held form, which stops a job link's
+ * turn, their Take control of the tab it filled in, a turn they started on another application,
+ * as one is worked on at a time (PRD §2), the posting watch, which found the job's posting closed
+ * (ARCHITECTURE §6.3), or the turn's own tools, at a page off the public web (§4.4, Question 77).
  */
 export type StoppedBy =
   | "byPerson"
+  | "sentForm"
   | "tookControl"
   | "otherApplication"
   | "postingClosed"
@@ -81,6 +82,12 @@ export const stoppedFor = (had: StoppedBy | undefined, by: StoppedBy): StoppedBy
   (by === "otherApplication" && had !== undefined)
     ? had
     : by;
+
+/** The note of a turn `by` stopped. A Send it is the person's Stop, marked as sent (Next 338). */
+export const stopNote = (by: StoppedBy): RunEndNote =>
+  by === "sentForm"
+    ? { kind: "ended", reason: "byPerson", sentForm: true }
+    : { kind: "ended", reason: by };
 
 /**
  * The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed.
@@ -104,7 +111,7 @@ export function turnEnd(exit: Exit.Exit<string, unknown>, by?: StoppedBy): TurnE
   if (Cause.hasInterruptsOnly(exit.cause)) {
     return by === undefined
       ? { state: "failed", note: { kind: "ended", reason: "stopped" } }
-      : { state: "ended", note: { kind: "ended", reason: by } };
+      : { state: "ended", note: stopNote(by) };
   }
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isSome(error)) return failedWith(error.value);

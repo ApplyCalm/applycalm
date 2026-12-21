@@ -453,7 +453,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   // Opening the browser would give this job the previous job's page.
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   // A Send it since a job link's turn was asked gave the person the tab, so no harness starts.
-  if (sentToLink(scope)) return interrupted("byPerson");
+  if (sentToLink(scope)) return interrupted("sentForm");
   const codex = harnessOf(agent) === "codex";
   // A provider save or read that failed before the handover stops the turn before any tools start,
   // so held forms stay.
@@ -465,7 +465,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
       ? undefined
       : stopFor(agent, await providerForTurn(agent.providerFile));
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
-  if (sentToLink(scope)) return interrupted("byPerson");
+  if (sentToLink(scope)) return interrupted("sentForm");
   // A turn with the tab's tools takes the tab once its harness hands the agent the task, so it drops
   // every form still held, as each keeps the tab loading and holds its reads (§4.4). One the check
   // stops, one whose harness fails before that, or one with no tool on the tab, keeps them, and so

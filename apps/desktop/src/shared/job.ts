@@ -288,6 +288,7 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("ended"),
     reason: RunEndReason,
     said: Schema.optionalKey(Schema.String),
+    sentForm: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   /** An end a newer build saved, for a reason this build doesn't know, as core reads it. */
