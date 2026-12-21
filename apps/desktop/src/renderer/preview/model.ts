@@ -232,6 +232,8 @@ export type FeedItem =
       readonly noAnswer?: Date;
       /** Another application's turn has the form's tab now, so Send it waits (Next 340). */
       readonly waits?: true;
+      /** The form is gone and its end is not noted yet, so Send it is off, with no reason (Next 344). */
+      readonly ending?: true;
     }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | { readonly kind: "provider"; readonly at: Date; readonly provider: string }

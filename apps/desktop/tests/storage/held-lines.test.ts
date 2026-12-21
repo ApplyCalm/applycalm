@@ -144,12 +144,15 @@ void test("a form that ends as soon as it is held is noted in that order, and is
   assert.deepEqual(held.open(application), []);
 });
 
-void test("a form gone waits on its line until its note is kept, so a feed read meanwhile offers no Send it", async () => {
-  const { application, held, during, untilTold } = await lines((id) => id);
+void test("a form gone waits, and is not open, until its note is kept, so a feed read meanwhile offers no Send it", async () => {
+  const { workspace, application, held, during, untilTold } = await lines((id) => id);
+  const other = await atWork(workspace, "Orchard Lane");
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
   const seen: string[][][] = [];
-  const read = () => seen.push([held.open(application), held.waiting(application)]);
+  // Another application's feed reads none of them.
+  const read = () =>
+    seen.push([held.open(application), held.waiting(application), held.waiting(other)]);
   // The end is written as the feed may read: the form still shows held, and its tab holds none.
   during.write = read;
   held.watch.ended(form("4f0c"), "sent");
@@ -162,9 +165,9 @@ void test("a form gone waits on its line until its note is kept, so a feed read 
   await untilTold(4);
   read();
   assert.deepEqual(seen, [
-    [["4f0c"], ["4f0c"]],
-    [["9a1b"], ["9a1b"]],
-    [["c3d4"], []],
+    [[], ["4f0c"], []],
+    [[], ["9a1b"], []],
+    [["c3d4"], [], []],
   ]);
 });
 

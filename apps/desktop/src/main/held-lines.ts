@@ -47,7 +47,8 @@ export interface HeldLines {
   /**
    * The forms held on `application`'s line, and not on their way, whose tab another application's
    * turn has now, so Send it sends nothing until the tab is back, and the card says why (Next 340).
-   * With them, the forms gone whose end is not kept yet, so a feed read then offers no Send it.
+   * With them, the forms gone whose end is not kept yet, which `open` leaves out, so a feed read
+   * then offers no Send it on them (Next 344).
    */
   readonly waiting: (application: number) => string[];
 }
@@ -193,7 +194,10 @@ export function heldLines(options: HeldOptions): HeldLines {
   };
   return {
     watch: { takes: (tabId) => options.lineFor(tabId) !== undefined, held, ended },
-    open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
+    open: (application) =>
+      [...shown]
+        .filter(([form, of]) => of === application && owners.has(form))
+        .map(([form]) => form),
     formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
     // A press still noting its form let go is taken back once the tab is lent, so that form waits.
     waiting: (application) => [

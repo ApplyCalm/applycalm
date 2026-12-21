@@ -242,8 +242,9 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
         <Button
           icon={Send}
           pointing
-          // Another application's turn has the tab, so a press would send nothing (Next 340).
-          disabled={item.waits}
+          // Another application's turn has the tab, or the form is gone, so a press would send
+          // nothing (Next 340, Next 344).
+          disabled={item.waits ?? item.ending}
           aria-describedby={item.waits ? waitsId : undefined}
           className="disabled:bg-sunken disabled:text-ink-muted"
           onClick={() => actions?.sendHeldForm(item.form)}
