@@ -308,10 +308,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     // Chromium asks for a new window while the act's events run, so before the act ends (§4.5).
     const posted = postsRefused(page);
     const handed = (answer: ActResult): ActResult =>
-      ("acted" in answer || ("refused" in answer && answer.refused !== "persons_tab")) &&
-      postsRefused(page) > posted
-        ? PAGE_POSTED
-        : answer;
+      "acted" in answer && postsRefused(page) > posted ? PAGE_POSTED : answer;
     if (act.kind === "scroll")
       return handed(await asAgent(page, () => scroll(tab, act.direction, scope)));
     const shown = seen.get(act.ref);

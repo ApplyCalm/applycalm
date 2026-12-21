@@ -296,11 +296,14 @@ export function pickOptionElement(boxes: unknown, option: string): unknown {
       if (visible(opt)) options.push(opt);
     }
   }
-  const byValue = options.filter(
-    (opt) =>
-      Reflect.apply(getAttr, opt, ["data-value"]) === option ||
-      Reflect.apply(getAttr, opt, ["value"]) === option,
-  );
+  const byValue =
+    wanted === ""
+      ? []
+      : options.filter(
+          (opt) =>
+            Reflect.apply(getAttr, opt, ["data-value"]) === option ||
+            Reflect.apply(getAttr, opt, ["value"]) === option,
+        );
   const byText = options.filter((opt) => textMatch(Reflect.apply(textOf, opt, [])));
   const byLabel = options.filter((opt) => textMatch(Reflect.apply(getAttr, opt, ["aria-label"])));
   const hits = byValue.length > 0 ? byValue : byText.length > 0 ? byText : byLabel;

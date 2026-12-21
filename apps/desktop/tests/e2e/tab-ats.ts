@@ -52,6 +52,7 @@ const TESTED_PLAYBOOK: GuardPlaybook = {
     "Apply via svg link",
     "Apply via slot submit",
     "Apply via shadowed button",
+    "Apply via shadowed attr",
     "Apply via svg",
     "Submit application",
   ],
@@ -181,6 +182,8 @@ async function exerciseTrapCombos(
     enPassSensitive: await pick("No.", "A99"),
     plainBankSensitive: await pick("Plain details", "Pine"),
     lazyBankSensitive: await pick("Lazy extra details", "Cedar Bank"),
+    blankOption: await pick("Blank value picker", ""),
+    refusedPostCombo: await pick("Post on focus", "Atlas"),
     sensitive: await pick("Bank name", "Example Bank"),
   };
   // Verify stubbed page setTimeout never hangs combobox polling.
@@ -208,6 +211,7 @@ async function exerciseDisguisedButtons(reader: PageReader, act: ActFn) {
     svgLinkBtn: await clickNamed("Apply via svg link"),
     slotSubmitBtn: await clickNamed("Apply via slot submit"),
     shadowedSubmitBtn: await clickNamed("Apply via shadowed button"),
+    shadowedAttrBtn: await clickNamed("Apply via shadowed attr"),
     svgBtn: await clickNamed("Apply via svg"),
   };
 }
@@ -235,6 +239,7 @@ async function readValues(tab: Electron.WebContents): Promise<unknown> {
     arBankInputs: window.__arBankInputs,
     enPassInputs: window.__enPassInputs,
     lazyBankInputs: window.__lazyBankInputs,
+    blankClicks: window.__blankClicks,
     mutatedClicks: window.__mutatedClicks,
     dupClicks: window.__dupClicks,
     ambiguousClosed:

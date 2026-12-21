@@ -91,7 +91,48 @@ void test("the main process reads the list the build wrote, and refuses one that
   assert.throws(() => parsePlaybooks(JSON.stringify([{ ...BOARD, status: "trusted" }])));
   assert.throws(() => parsePlaybooks(JSON.stringify([{ ...BOARD, url_patterns: [] }])));
   assert.throws(() => parsePlaybooks(JSON.stringify([{ ...BOARD, allowed_buttons: [""] }])));
+  for (const bad of [
+    "*?gh_jid=*",
+    "*/*",
+    "*:*/*",
+    "*.com/*",
+    "*greenhouse.io/*",
+    "https://boards.greenhouse.io/*",
+  ]) {
+    assert.throws(
+      () => parsePlaybooks(JSON.stringify([{ ...BOARD, status: "tested", url_patterns: [bad] }])),
+      `expected tested pattern ${bad} to be rejected`,
+    );
+  }
+  assert.doesNotThrow(() =>
+    parsePlaybooks(
+      JSON.stringify([
+        {
+          ...BOARD,
+          status: "tested",
+          url_patterns: [
+            "boards.greenhouse.io/*",
+            "*.greenhouse.io/*",
+            "localhost:*/*",
+            "127.0.0.1:4123/*",
+          ],
+        },
+      ]),
+    ),
+  );
   assert.throws(() => parsePlaybooks("[{"));
+});
+
+void test("a tested playbook ignores hostless wildcard patterns even when constructed in memory", () => {
+  const promoted: Playbook = { ...BOARD, status: "tested" };
+  assert.equal(
+    playbookFor([promoted], "https://careers.kestrel.example/jobs?gh_jid=4012"),
+    undefined,
+  );
+  assert.equal(
+    playbookFor([promoted], "https://boards.greenhouse.io/kestrelmaps/jobs/4012")?.id,
+    "greenhouse",
+  );
 });
 
 void test("guardPlaybookOf converts a playbook's guard fields for the action guard", () => {
@@ -113,6 +154,7 @@ void test("guardPlaybookOf converts a playbook's guard fields for the action gua
       {
         ...BOARD,
         status: "tested",
+        url_patterns: ["boards.greenhouse.io/*"],
         allowed_buttons: [{ en: "Apply for this job", ar: "قدّم للوظيفة" }, "Next"],
       },
     ]),

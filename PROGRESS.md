@@ -2,7 +2,7 @@
 
 ## Now
 
-Guard PR (`guard/ats-combobox-and-playbook-clicks`): PR ready.
+Guard PR (`guard/ats-combobox-and-playbook-clicks`): ready.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 

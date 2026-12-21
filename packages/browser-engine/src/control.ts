@@ -5,26 +5,30 @@ import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
 import { writtenOf } from "./written.ts";
 
-/** What the page tells of an element's normalized tag, raw nodeName, and form ownership. */
+/** What the page tells of an element's normalized tag, raw nodeName, form ownership, and key attributes. */
 interface TagAndForm {
   readonly tag: string;
   readonly nodeName: string;
   readonly inForm: boolean;
+  readonly type: string | null;
+  readonly autocomplete: string | null;
+  readonly placeholder: string | null;
 }
 
 /**
- * Reads `nodeName`, `localName`, and `.form` from DOM prototypes so shadowed properties cannot
- * spoof submit checks, guarding `HTML*Element.prototype.form` by the HTML namespace and lowercase
- * `localName`. Normalizes HTML/SVG prefixed names (like `h:button` or `svg:a` in XHTML) to their
- * unprefixed `localName` for guard rules while keeping raw `nodeName` for `retargetsOnPage`.
+ * Reads `nodeName`, `localName`, `.form`, and key attributes from DOM prototypes so shadowed
+ * element properties cannot spoof submit or sensitivity checks, guarding `HTML*Element.prototype.form`
+ * by the HTML namespace and lowercase `localName`. Normalizes HTML/SVG prefixed names (like
+ * `h:button` or `svg:a` in XHTML) to their unprefixed `localName` while keeping raw `nodeName`.
  */
 function tagAndForm(node: unknown): TagAndForm {
-  const specs = "Node.nodeName Element.localName Element.namespaceURI";
-  const [nameGet, localGet, nsGet] = specs.split(" ").map((spec): unknown => {
+  const specs = "Node.nodeName Element.localName Element.namespaceURI Element.getAttribute";
+  const [nameGet, localGet, nsGet, getAttr] = specs.split(" ").map((spec): unknown => {
     const [k = "", n = ""] = spec.split(".");
     const c: unknown = Reflect.get(globalThis, k);
     const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-    return typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n)?.get : undefined;
+    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+    return d?.get ?? d?.value;
   });
   const tagRaw: unknown = typeof nameGet === "function" ? Reflect.apply(nameGet, node, []) : "";
   const nodeName = typeof tagRaw === "string" ? tagRaw : "";
@@ -33,7 +37,15 @@ function tagAndForm(node: unknown): TagAndForm {
   const isHtml = ns === "http://www.w3.org/1999/xhtml" && typeof local === "string";
   const isSvgLink = ns === "http://www.w3.org/2000/svg" && local === "a";
   const tag = (isHtml && local === local.toLowerCase()) || isSvgLink ? local : nodeName;
-  if (!isHtml) return { tag, nodeName, inForm: false };
+  const attr = (name: string): string | null => {
+    if (typeof getAttr !== "function") return null;
+    const value: unknown = Reflect.apply(getAttr, node, [name]);
+    return typeof value === "string" ? value : null;
+  };
+  const missingAttr = typeof getAttr !== "function";
+  const type = missingAttr ? (tag.toLowerCase() === "input" ? "submit" : null) : attr("type");
+  const attrs = { type, autocomplete: attr("autocomplete"), placeholder: attr("placeholder") };
+  if (!isHtml) return { tag, nodeName, inForm: missingAttr, ...attrs };
   const formCtors = new Map<string, string>([
     ["button", "HTMLButtonElement"],
     ["input", "HTMLInputElement"],
@@ -45,7 +57,7 @@ function tagAndForm(node: unknown): TagAndForm {
     ["label", "HTMLLabelElement"],
   ]);
   const ctorName = formCtors.get(local);
-  if (ctorName === undefined) return { tag, nodeName, inForm: false };
+  if (ctorName === undefined) return { tag, nodeName, inForm: missingAttr, ...attrs };
   const fc: unknown = Reflect.get(globalThis, ctorName);
   const fp: unknown = typeof fc === "function" ? Reflect.get(fc, "prototype") : undefined;
   const formGet =
@@ -53,7 +65,9 @@ function tagAndForm(node: unknown): TagAndForm {
   return {
     tag,
     nodeName,
-    inForm: typeof formGet !== "function" || Reflect.apply(formGet, node, []) !== null,
+    inForm:
+      missingAttr || typeof formGet !== "function" || Reflect.apply(formGet, node, []) !== null,
+    ...attrs,
   };
 }
 
@@ -282,8 +296,8 @@ function hasInteractiveDescendant(node: unknown): boolean {
  * words the page wrote for it.
  */
 export async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
-  const { tag, nodeName, inForm } = await element.evaluate(tagAndForm);
-  const type = await element.getAttribute("type");
+  const { tag, nodeName, inForm, type, autocomplete, placeholder } =
+    await element.evaluate(tagAndForm);
   const baseElsewhere = await element.evaluate(retargetsOnPage, nodeName);
   // File inputs report ARIA role "button" in Chromium, but setInputFiles writes directly without
   // clicking enclosing dropzones; click on <input type="file"> is rejected in decideClick.
@@ -295,8 +309,6 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
     ((await element.evaluate(hasInteractiveAncestor)) ||
       (await element.evaluate(hasInteractiveDescendant)));
   const listed = await element.evaluate(listedOnPage);
-  const autocomplete = await element.getAttribute("autocomplete");
-  const placeholder = await element.getAttribute("placeholder");
   const written = await writtenOf(element, seen.role);
   return {
     ...seen,
