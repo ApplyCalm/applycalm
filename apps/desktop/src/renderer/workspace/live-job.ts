@@ -271,11 +271,13 @@ interface Placed {
 
 /**
  * The feed with `run`'s mark after its events, where it holds events a newer build saved that this
- * build can't show (Next 339). The mark keeps its last event's time, so no message comes between.
+ * build can't show (Next 339). The mark takes its last event's time, so no message comes between,
+ * and no later than `until`, the next run's start or the posting's closing.
  */
-function withHidden(placed: Placed, run: JobRun): Placed {
+function withHidden(placed: Placed, run: JobRun, until?: string): Placed {
   if (run.hidden === undefined) return placed;
-  const at = date(run.events.at(-1)?.at ?? run.startedAt);
+  const last = run.events.at(-1)?.at ?? run.startedAt;
+  const at = date(until !== undefined && until < last ? until : last);
   return { ...placed, items: [...placed.items, { kind: "hidden", at }] };
 }
 
@@ -378,7 +380,8 @@ function feedOf(
         shown: before.shown,
       },
     );
-    return withHidden(events, run);
+    const next = view.runs[index + 1]?.startedAt;
+    return withHidden(events, run, next === undefined ? closing : upTo(next));
   }, startOf(view));
   if (closing === undefined) {
     const feed = withMessages(view, placed).items;

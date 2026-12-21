@@ -286,7 +286,7 @@ async function answeredQuestion(
   if (services.runs.working(id)) return services.runs.answeredAtWork(id, current);
   // A handoff or takeover still counts when the person reopens the app to answer.
   const { application, runs } = await services.workspace(storedJob(id));
-  if (!needsHandBack(runs.at(-1)?.events ?? []))
+  if (!needsHandBack(runs.at(-1)))
     void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
 }
 
