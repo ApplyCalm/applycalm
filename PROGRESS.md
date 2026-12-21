@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 346 is PR 371 on `fit-direction`.
+Next 346: PR 371, `fit-direction`, reviewed.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 

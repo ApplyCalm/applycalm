@@ -72,8 +72,9 @@ const fitTurn = (language: "en" | "ar") => {
 
 /**
  * How the card draws the text of the item `item`: its direction, whether its last mark is drawn to
- * the right of the letter before it, and how far each of its lines starts from the item's start,
- * in whole pixels, once for each distance.
+ * the right of the letter before it, how far each of its lines starts from the item's start, in
+ * whole pixels and once for each distance, and how far its text should start: past its icon and
+ * the item's gap, which the text cannot move.
  */
 const drawn = (item: Locator) =>
   item.evaluate((found) => {
@@ -102,6 +103,9 @@ const drawn = (item: Locator) =>
     }
     const box = found.getBoundingClientRect();
     const rtl = getComputedStyle(found).direction === "rtl";
+    const icon = found.querySelector("svg")?.getBoundingClientRect();
+    if (icon === undefined) throw new Error("The item has no icon");
+    const gap = Number.parseFloat(getComputedStyle(found).columnGap);
     const from = (parts: DOMRect[]) =>
       Math.round(
         rtl
@@ -112,6 +116,7 @@ const drawn = (item: Locator) =>
       direction: getComputedStyle(text.parentElement).direction,
       markOnRight: last.left >= before.left,
       starts: [...new Set(lines.map(from))],
+      edge: Math.round((rtl ? box.right - icon.left : icon.right - box.left) + gap) + 0,
       lines: lines.length,
     };
   });
@@ -136,7 +141,6 @@ for (const [language, appearance] of [
         const item = (words: string) => card.locator("li", { hasText: words });
         await item(gap).scrollIntoViewIfNeeded({ timeout: STEP_MS });
         await attachmentShot(page, join(shots, `${language}.png`));
-        const { starts } = await drawn(item(own));
         const side = language === "ar" ? "rtl" : "ltr";
         const other = language === "ar" ? "ltr" : "rtl";
         // The long reason wraps, so its lines show the edge each one starts from.
@@ -150,7 +154,7 @@ for (const [language, appearance] of [
           const seen = await drawn(item(words));
           assert.deepEqual(
             { direction: seen.direction, markOnRight: seen.markOnRight, starts: seen.starts },
-            { direction, markOnRight: direction === "ltr", starts },
+            { direction, markOnRight: direction === "ltr", starts: [seen.edge] },
             words,
           );
         }
