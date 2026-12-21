@@ -47,6 +47,8 @@ interface Noting {
   readonly replaced?: string | undefined;
   /** The note goes on the run that noted this form held, or else on the last run. */
   readonly heldOn?: string;
+  /** False when the form held is gone as its note is written, so it waits on the person no more. */
+  readonly waits?: boolean;
 }
 
 /**
@@ -58,7 +60,7 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
     const sql = yield* SqlClient.SqlClient;
     const writing = Effect.gen(function* () {
       const runs = yield* runsOf(application);
-      const { heldOn, replaced } = noting;
+      const { heldOn, replaced, waits = true } = noting;
       const holding = heldOn === undefined ? undefined : runThatHeld(runs, heldOn);
       const run = holding ?? runs.at(-1);
       if (run === undefined)
@@ -66,7 +68,8 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
       if (replaced !== undefined) yield* dropNote(runs, replaced);
       const event = made(yield* now);
       // A page can post after the last answer but before the next fill starts.
-      if (event.kind === "held" && run.events.some((entry) => entry.kind === "question"))
+      const asked = run.events.some((entry) => entry.kind === "question");
+      if (event.kind === "held" && waits && asked)
         yield* changeStatus(application, "needs_you", ["in_progress"]);
       return yield* append(run.id, [event]);
     });
@@ -76,10 +79,11 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
 /**
  * Notes on the last run of `application` that a page of its tab sent the form `held`. It takes the
  * line of the form `replaced` the tab held, its end included, so a page that keeps sending cannot
- * fill the feed (ARCHITECTURE §4.4).
+ * fill the feed (ARCHITECTURE §4.4). A form held after the run's last answer waits on the person,
+ * unless it is gone (`waits` false) as a note kept late is written.
  */
-export const noteHeld = (application: number, held: HeldNote, replaced?: string) =>
-  noteOn(application, (at) => ({ kind: "held", ...held, at }), { replaced });
+export const noteHeld = (application: number, held: HeldNote, replaced?: string, waits = true) =>
+  noteOn(application, (at) => ({ kind: "held", ...held, at }), { replaced, waits });
 
 /**
  * Notes how a form `application` held ended, on the run that noted it held, though a newer run

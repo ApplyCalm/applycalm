@@ -49,6 +49,24 @@ function waitsOn(told: readonly number[], telling: EventEmitter) {
   };
 }
 
+/**
+ * `workspace`, which refuses the number of writes `refusing` holds, as a full disk would, and runs
+ * `during.write` as the next write starts.
+ */
+function refused(
+  workspace: ReturnType<typeof openWorkspace>,
+  refusing: { writes: number },
+  during: { write?: () => void },
+): ReturnType<typeof openWorkspace> {
+  return (effect) => {
+    during.write?.();
+    delete during.write;
+    if (refusing.writes === 0) return workspace(effect);
+    refusing.writes -= 1;
+    return Promise.reject(new Error("The disk is full"));
+  };
+}
+
 /** Held lines on a new workspace, with one application at work, for which `line` says a line shows. */
 export async function lines(line: (application: number) => number | undefined) {
   const workspace = openWorkspace(mkdtempSync(join(runs, "held-lines-")));
@@ -61,18 +79,15 @@ export async function lines(line: (application: number) => number | undefined) {
   const refusing = { writes: 0, tab: false };
   // The application whose turn has the tab, when another's than the one at work.
   const using: { by?: number } = {};
-  // What happens as the next write starts, as another turn taking the tab meanwhile.
-  const during: { write?: () => void } = {};
+  // What happens as the next write starts, as another turn taking the tab meanwhile, or as the page
+  // is next told.
+  const during: { write?: () => void; change?: () => void } = {};
+  // The retries the clock would run a while later, run by the test instead (AGENTS.md rule 19).
+  const retries: (() => void)[] = [];
   // What each note that was not kept reported, as the error log has it.
   const failures: string[] = [];
   const held = heldLines({
-    workspace: (effect) => {
-      during.write?.();
-      delete during.write;
-      if (refusing.writes === 0) return workspace(effect);
-      refusing.writes -= 1;
-      return Promise.reject(new Error("The disk is full"));
-    },
+    workspace: refused(workspace, refusing, during),
     lineFor: () => line(application),
     userOf: () => using.by ?? application,
     toPerson: () => {
@@ -86,10 +101,14 @@ export async function lines(line: (application: number) => number | undefined) {
       sentBy.push(of);
     },
     changed: (changed) => {
+      const change = during.change;
+      delete during.change;
+      change?.();
       told.push(changed);
       telling.emit("told");
     },
     failed: (error) => failures.push(String(error)),
+    later: (retry) => retries.push(retry),
   });
   const notes = async (of = application) =>
     (await workspace(runsOf(of))).flatMap((run) =>
@@ -106,6 +125,7 @@ export async function lines(line: (application: number) => number | undefined) {
     using,
     during,
     failures,
+    retries,
     ...waitsOn(told, telling),
     notes,
   };

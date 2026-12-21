@@ -32,6 +32,11 @@ export interface HeldOptions {
   readonly changed: (application: number) => void;
   /** Reports a note that could not be kept, as the error log and the page's notice do. */
   readonly failed: (error: unknown) => void;
+  /**
+   * Runs `retry` a while later, so a note not kept is tried again though nothing else happens.
+   * Without it, such a note waits for the next note or read (Next 347).
+   */
+  readonly later?: (retry: () => void) => void;
 }
 
 export interface HeldLines {
@@ -113,7 +118,8 @@ function gone(
 /** A note of `application`'s line not kept yet, and what keeping it changes. */
 interface Note {
   readonly application: number;
-  readonly write: Parameters<Workspace>[0];
+  // Made at its turn, so it notes what holds then, as whether its form still waits.
+  readonly write: () => Parameters<Workspace>[0];
   readonly kept: () => void;
   // Whether its turn came, so it is never written before a write queued ahead of it, as a Send it's.
   due: boolean;
@@ -128,15 +134,18 @@ interface Notes {
   readonly options: HeldOptions;
   readonly writes: OneAtATime;
   readonly pending: Set<Note>;
+  // Whether a retry is set for later, so one at a time is.
+  readonly retry: { set: boolean };
 }
 
 /** Writes `note`, and says whether that ended well. Its first failure is reported. */
 async function written(options: HeldOptions, note: Note): Promise<boolean> {
   try {
-    await options.workspace(note.write);
+    await options.workspace(note.write());
   } catch (error) {
-    if (!note.reported) options.failed(error);
+    const first = !note.reported;
     note.reported = true;
+    if (first) options.failed(error);
     return false;
   }
   return true;
@@ -148,12 +157,13 @@ async function written(options: HeldOptions, note: Note): Promise<boolean> {
  * application only. So a card waits for its note: it never says an end the notes lost, nor drops
  * a form for one kept out of turn (Next 347).
  */
-async function keepPending({ options, pending }: Notes): Promise<void> {
+async function keepPending(notes: Notes): Promise<void> {
+  const { options, pending } = notes;
   // The applications whose note failed now: their later notes wait, as they may need it first.
   const stuck = new Set<number>();
   for (const note of pending) {
     // The notes after one whose turn has not come are newer still.
-    if (!note.due) return;
+    if (!note.due) break;
     if (!stuck.has(note.application) && (await written(options, note))) {
       pending.delete(note);
       note.kept();
@@ -161,23 +171,45 @@ async function keepPending({ options, pending }: Notes): Promise<void> {
       continue;
     }
     stuck.add(note.application);
-    if (!note.told) options.changed(note.application);
+    const first = !note.told;
     note.told = true;
+    if (first) options.changed(note.application);
   }
+  if (stuck.size > 0) retryLater(notes);
+}
+
+/** Keeps the notes not kept yet in turn, and reports what goes wrong there, as nothing waits on it. */
+function inTurn(notes: Notes, first: () => void = () => undefined) {
+  void notes.writes
+    .inTurn(() => {
+      first();
+      return keepPending(notes);
+    })
+    .catch(notes.options.failed);
+}
+
+/** Tries the notes not kept again a while later, if `later` was given and no retry is set yet. */
+function retryLater(notes: Notes) {
+  const { later } = notes.options;
+  if (later === undefined || notes.retry.set) return;
+  notes.retry.set = true;
+  later(() => {
+    notes.retry.set = false;
+    inTurn(notes);
+  });
 }
 
 /** Keeps the note `write` of `application`'s line after its earlier notes, then runs `kept`. */
 function keepNote(
   notes: Notes,
   application: number,
-  write: Parameters<Workspace>[0],
+  write: () => Parameters<Workspace>[0],
   kept: () => void,
 ) {
   const note: Note = { application, write, kept, due: false, reported: false, told: false };
   notes.pending.add(note);
-  void notes.writes.inTurn(() => {
+  inTurn(notes, () => {
     note.due = true;
-    return keepPending(notes);
   });
 }
 
@@ -236,7 +268,7 @@ export function heldLines(options: HeldOptions): HeldLines {
   const sent = new Set<string>();
   // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
   const writes = oneAtATime();
-  const notes: Notes = { options, writes, pending: new Set() };
+  const notes: Notes = { options, writes, pending: new Set(), retry: { set: false } };
   const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id)?.application;
     if (application === undefined) return;
@@ -245,7 +277,8 @@ export function heldLines(options: HeldOptions): HeldLines {
     sent.delete(form.id);
     const noted = { form: form.id, sent: end === "sent" };
     const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
-    keepNote(notes, application, noteHeldEnded(application, note), () => shown.delete(form.id));
+    const write = () => noteHeldEnded(application, note);
+    keepNote(notes, application, write, () => shown.delete(form.id));
   };
   const held = (form: HeldForm, prior: string | undefined) => {
     const application = options.lineFor(form.tab);
@@ -260,7 +293,9 @@ export function heldLines(options: HeldOptions): HeldLines {
     if (replaced !== undefined) owners.delete(replaced);
     options.toPerson(application, form.tab);
     const note = { form: form.id, site: form.site };
-    keepNote(notes, application, noteHeld(application, note, replaced), () => {
+    // A form gone before its note is kept waits on the person no more (Next 347).
+    const write = () => noteHeld(application, note, replaced, owners.has(form.id));
+    keepNote(notes, application, write, () => {
       // Its note drops the notes of this application's line only.
       if (replaced !== undefined && shown.get(replaced) === application) shown.delete(replaced);
       shown.set(form.id, application);

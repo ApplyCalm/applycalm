@@ -2,6 +2,9 @@
 // them (Next 347), on a real workspace file.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { statusOf } from "@applycalm/core/applications";
+import { askQuestion } from "@applycalm/core/questions";
+import { changeStatus, runsOf } from "@applycalm/core/runs";
 import { atWork, form, heldNote, lines, readOf, SITE } from "./held-setup.ts";
 
 void test("an end whose note is not kept is reported once, and its form waits to end until a read keeps the note", async () => {
@@ -103,6 +106,52 @@ void test("a newer form on another application's line leaves the end of the one 
   held.watch.held(form("9a1b"), "4f0c");
   await untilToldOf(shows.on);
   assert.deepEqual(held.waiting(application), ["4f0c"]);
+});
+
+void test("a note not kept is tried again a while later until it is kept, though nothing else happens", async () => {
+  const lined = await lines((id) => id);
+  const { held, refusing, retries, untilTold, notes } = lined;
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.writes = 3;
+  held.watch.ended(form("4f0c"), "sent");
+  await untilTold(2);
+  retries.shift()?.();
+  // The read waits for the retry, which fails and sets the next, and tries once more itself.
+  await readOf(lined);
+  assert.equal(retries.length, 1);
+  retries.shift()?.();
+  await untilTold(3);
+  const ended4f0c = { kind: "heldEnded", form: "4f0c", sent: true };
+  assert.deepEqual([await notes(), retries], [[heldNote("4f0c"), ended4f0c], []]);
+});
+
+void test("an error while a note is kept is reported, not lost", async () => {
+  const lined = await lines((id) => id);
+  const { held, during, failures } = lined;
+  during.change = () => {
+    throw new Error("The page is gone");
+  };
+  held.watch.held(form("4f0c"), undefined);
+  assert.deepEqual(await readOf(lined), [["4f0c"], [], [heldNote("4f0c")]]);
+  assert.deepEqual(failures, ["Error: The page is gone"]);
+});
+
+void test("a held note kept after its form went leaves its job at work, though its run asked a question", async () => {
+  const lined = await lines((id) => id);
+  const { workspace, application, held, refusing, untilTold } = lined;
+  const run = (await workspace(runsOf(application))).at(-1);
+  assert.ok(run);
+  await workspace(askQuestion(run.id, { question: "Do you need a visa to work in Lisbon?" }));
+  // The person answered, so the job is at work again.
+  await workspace(changeStatus(application, "in_progress"));
+  refusing.writes = 1;
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  // The person hands back, so the form goes before its note is kept.
+  held.watch.ended(form("4f0c"), "unsent");
+  await readOf(lined);
+  assert.equal(await workspace(statusOf(application)), "in_progress");
 });
 
 void test("a read between the notes finds no note written while it reads", async () => {
