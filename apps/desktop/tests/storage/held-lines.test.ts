@@ -144,6 +144,30 @@ void test("a form that ends as soon as it is held is noted in that order, and is
   assert.deepEqual(held.open(application), []);
 });
 
+void test("a form gone waits on its line until its note is kept, so a feed read meanwhile offers no Send it", async () => {
+  const { application, held, during, untilTold } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const seen: string[][][] = [];
+  const read = () => seen.push([held.open(application), held.waiting(application)]);
+  // The end is written as the feed may read: the form still shows held, and its tab holds none.
+  during.write = read;
+  held.watch.ended(form("4f0c"), "sent");
+  await untilTold(2);
+  // A newer form takes its line the same way: the one it replaced is gone before its note is.
+  held.watch.held(form("9a1b"), undefined);
+  await untilTold(3);
+  during.write = read;
+  held.watch.held(form("c3d4"), "9a1b");
+  await untilTold(4);
+  read();
+  assert.deepEqual(seen, [
+    [["4f0c"], ["4f0c"]],
+    [["9a1b"], ["9a1b"]],
+    [["c3d4"], []],
+  ]);
+});
+
 void test("a form Send it let go whose site gave no answer is noted so", async () => {
   const { held, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);

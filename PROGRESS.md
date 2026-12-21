@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 343 is PR 368 on `cv-line-direction`: council answered, then CI and the merge. Then Next 344.
+Next 344 is on `ended-form-waits`: the fix and its test are in, then the council.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -342,7 +342,7 @@ The stack holds 235 to 246.
 341. Done.
 342. Done.
 343. Done.
-344. List a form that ended as waiting until its end note is kept, so a feed read meanwhile offers no Send it on a form gone. It changes the guard (council on PR 367).
+344. Done.
 345. Print each CV line in its own direction, as the card shows it: an Arabic CV's PDF puts an English line's full stop at its start (council on PR 368).
 346. Give the fit card's reasons and points their own direction, as agent messages have (council on PR 368).
 
@@ -358,4 +358,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 A line of the tailored CV's card whose letters are all of the other direction runs in it, so an English line in an Arabic CV ends with its full stop (Next 343). PR 367 checked on main: turn-person 2/2, held-other-start 9/9.
+- 2026-12-21 A held form that ended, or that a newer form replaced, reads as waiting until its end is noted, so the feed offers no Send it on a form gone (Next 344). PR 368 checked on main: cv-direction 4/4, tailor 10/10.

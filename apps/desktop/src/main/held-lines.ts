@@ -47,6 +47,7 @@ export interface HeldLines {
   /**
    * The forms held on `application`'s line, and not on their way, whose tab another application's
    * turn has now, so Send it sends nothing until the tab is back, and the card says why (Next 340).
+   * With them, the forms gone whose end is not kept yet, so a feed read then offers no Send it.
    */
   readonly waiting: (application: number) => string[];
 }
@@ -84,6 +85,20 @@ function mayGo(options: HeldOptions, application: number, line: Line | undefined
 /** Whether `line` is `application`'s, on a tab another application's turn has now. */
 function waits(options: HeldOptions, application: number, line: Line): boolean {
   return line.application === application && !mayGo(options, application, line);
+}
+
+/**
+ * The forms on `application`'s line in `shown` that no tab holds now, as each ended or a newer one
+ * took its line, but whose note says so only once it is kept (Next 344).
+ */
+function gone(
+  shown: ReadonlyMap<string, number>,
+  owners: ReadonlyMap<string, Line>,
+  application: number,
+) {
+  return [...shown]
+    .filter(([form, of]) => of === application && !owners.has(form))
+    .map(([form]) => form);
 }
 
 /** What Send it reads and marks: the line of each form held, and the forms let go. */
@@ -181,10 +196,12 @@ export function heldLines(options: HeldOptions): HeldLines {
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
     formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
     // A press still noting its form let go is taken back once the tab is lent, so that form waits.
-    waiting: (application) =>
-      [...owners]
+    waiting: (application) => [
+      ...[...owners]
         .filter(([form, line]) => !sent.has(form) && waits(options, application, line))
         .map(([form]) => form),
+      ...gone(shown, owners, application),
+    ],
     send: async (application, form) => {
       await letGoOf({ options, owners, letGo, sent, writes }, application, form);
       changed(application);
