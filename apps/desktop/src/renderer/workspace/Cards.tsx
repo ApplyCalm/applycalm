@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
-import { Button, CutText, Dot, FOCUS, Icon } from "@applycalm/ui";
+import { Button, ContentText, CutText, Dot, FOCUS, Icon } from "@applycalm/ui";
 import { FormPicture } from "./FormPicture.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
@@ -77,6 +77,10 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
   );
 }
 
+/**
+ * The agent's strengths or gaps. It is asked to write them in the person's language, so a line in
+ * another one runs in its own direction, as its messages do (Next 346).
+ */
 function Points({ points, good }: { readonly points: readonly Local[]; readonly good: boolean }) {
   const language = useLanguage();
   return (
@@ -87,13 +91,14 @@ function Points({ points, good }: { readonly points: readonly Local[]; readonly 
             icon={good ? Plus : Minus}
             className={`mt-1 ${good ? "text-success" : "text-attention"}`}
           />
-          {point[language]}
+          <ContentText className="min-w-0 flex-1">{point[language]}</ContentText>
         </li>
       ))}
     </ul>
   );
 }
 
+/** The agent's reasons for the CV it proposes, each in its own direction as the points are. */
 function Reasons({ reasons }: { readonly reasons: readonly Local[] }) {
   const language = useLanguage();
   return (
@@ -101,7 +106,7 @@ function Reasons({ reasons }: { readonly reasons: readonly Local[] }) {
       {reasons.map((reason) => (
         <li key={reason.en} className="flex gap-2 text-body">
           <Icon icon={Check} className="mt-1 text-ink-muted" />
-          {reason[language]}
+          <ContentText className="min-w-0 flex-1">{reason[language]}</ContentText>
         </li>
       ))}
     </ul>
