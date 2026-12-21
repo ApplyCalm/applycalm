@@ -6,9 +6,77 @@ import { EventEmitter, once } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { heldLines } from "../../src/main/held-lines.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { atWork, form, lines, runs, SITE } from "./held-setup.ts";
+
+void test("a response queued behind Quit's first save gets a retry before exit", async () => {
+  const { held, untilTold, refusing, notes, retries } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const reading = Promise.withResolvers<void>();
+  const read = held.betweenNotes(() => reading.promise);
+  const quitting = held.quit();
+  await setImmediate();
+  refusing.writes = 1;
+  held.watch.ended(form("4f0c"), "sent");
+  reading.resolve();
+  await read;
+  await untilTold(2);
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  retry();
+  await quitting;
+  assert.deepEqual((await notes()).at(-1), { kind: "heldEnded", form: "4f0c", sent: true });
+});
+
+void test("a timer firing during Quit's save cannot start another retry interval", async () => {
+  const { held, untilTold, refusing, retries, during, failures } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.writes = 3;
+  held.watch.ended(form("4f0c"), "sent");
+  await untilTold(2);
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  during.write = retry;
+  const quitting = held.quit();
+  await setImmediate();
+  assert.equal(refusing.writes, 0);
+  assert.deepEqual(retries, []);
+  await quitting;
+  assert.equal(failures.length, 1);
+});
+
+void test("a response arriving during Quit's final retry survives one write failure", async () => {
+  const { held, untilTold, refusing, notes, retries, during, failures } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  const second = { ...form("f9c2"), tab: 4 };
+  held.watch.held(second, undefined);
+  await untilTold(2);
+  refusing.writes = 2;
+  held.watch.ended(form("4f0c"), "sent");
+  await untilTold(3);
+  const quitting = held.quit();
+  await setImmediate();
+  during.write = () => held.watch.ended(second, "sent");
+  during.change = () => {
+    refusing.writes = 1;
+  };
+  const retry = retries.shift();
+  assert.ok(retry);
+  retry();
+  await quitting;
+  assert.deepEqual((await notes()).slice(-2), [
+    { kind: "heldEnded", form: "4f0c", sent: true },
+    { kind: "heldEnded", form: "f9c2", sent: true },
+  ]);
+  assert.equal(failures.length, 2);
+  assert.deepEqual(retries, []);
+});
 
 void test("a form held while a line can show it is noted, gives the person the tab, and is open until it ends", async () => {
   const { application, held, told, given, untilTold, notes } = await lines((id) => id);
