@@ -237,7 +237,7 @@ function hasInteractiveDescendant(node: unknown): boolean {
   )
     return true;
   const interactive =
-    'button, a, area, label, [role~="button" i], [role~="link" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i]';
+    'button, a, area, label, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
   const stack: unknown[] = [];
   const enqueue = (el: unknown) => {
     const shadow: unknown = Reflect.apply(shadowOf, el, []);
@@ -278,15 +278,18 @@ function hasInteractiveDescendant(node: unknown): boolean {
  */
 export async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
   const { tag, inForm } = await element.evaluate(tagAndForm);
+  const type = await element.getAttribute("type");
   const baseElsewhere = await element.evaluate(retargetsOnPage, tag);
+  // File inputs report ARIA role "button" in Chromium, but setInputFiles writes directly without
+  // clicking enclosing dropzones; click on <input type="file"> is rejected in decideClick.
+  const isFileInput = tag.toLowerCase() === "input" && type?.toLowerCase() === "file";
   const checkClickTree =
-    !baseElsewhere && (seen.role === "button" || tag.toLowerCase() === "button");
+    !baseElsewhere && !isFileInput && (seen.role === "button" || tag.toLowerCase() === "button");
   const clickInterferes =
     checkClickTree &&
     ((await element.evaluate(hasInteractiveAncestor)) ||
       (await element.evaluate(hasInteractiveDescendant)));
   const listed = await element.evaluate(listedOnPage);
-  const type = await element.getAttribute("type");
   const autocomplete = await element.getAttribute("autocomplete");
   const placeholder = await element.getAttribute("placeholder");
   const written = await writtenOf(element, seen.role);

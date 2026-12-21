@@ -11,6 +11,7 @@ import {
   type FocusNode,
   isConnected,
   isFocused,
+  parentOfOption,
   pickOptionElement,
   readLinkedIds,
 } from "./combobox-page.ts";
@@ -182,7 +183,10 @@ async function readTargetWords(
     if (el === null) return null;
     const labels = await el.evaluate(readAncestorLabels, false);
     const refs = await el.evaluate(readAncestorLabelledBy, true);
-    return labels === null || refs === null ? null : [...labels, ...refs];
+    const written = await writtenOf(el, "group");
+    return labels === null || refs === null || written === "unread"
+      ? null
+      : [...labels, ...refs, ...written];
   } finally {
     await item.dispose();
   }
@@ -224,6 +228,7 @@ async function revealOption(
     if (probe.element !== null) return { probe, filled };
     if (probe.status === "no_listbox") {
       state.stillAtWork();
+      if (!(await isFocused(element))) return { probe, filled };
       await element.press("ArrowDown", { timeout: state.timeout });
       const next = state.fillable
         ? await probeOption(element, before, option)
@@ -260,14 +265,33 @@ interface CleanupState {
 
 async function cleanupCombobox(element: ElementHandle, state: CleanupState): Promise<void> {
   // Restore text BEFORE pressing Escape so a searchable input's `input` listener does not reopen
-  // the listbox after Escape closes it.
-  if (state.filled && (await isConnected(element)) && (await element.isEditable())) {
+  // the listbox after Escape closes it. Ignore detached/disabled DOM errors so refusals stay intact.
+  if (state.filled) {
     state.stillAtWork();
-    await element.fill(state.previous, { timeout: state.timeout });
+    try {
+      if ((await isConnected(element)) && (await element.isEditable()))
+        await element.fill(state.previous, { timeout: state.timeout });
+    } catch {
+      state.stillAtWork();
+    }
   }
-  if ((state.closeList || state.filled) && (await isFocused(element))) {
+  if (state.closeList || state.filled) {
     state.stillAtWork();
-    await element.press("Escape", { timeout: state.timeout });
+    try {
+      if (await isFocused(element)) await element.press("Escape", { timeout: state.timeout });
+    } catch {
+      state.stillAtWork();
+    }
+  }
+}
+
+async function readAncestorWritten(optionEl: ElementHandle): Promise<readonly string[] | "unread"> {
+  const parent = await optionEl.evaluateHandle(parentOfOption);
+  try {
+    const el = parent.asElement();
+    return el === null ? "unread" : await writtenOf(el, "group");
+  } finally {
+    await parent.dispose();
   }
 }
 
@@ -291,11 +315,18 @@ async function finishChoice(
   const optionTexts = await probe.element.evaluate(readOptionOwnWords);
   const ancestorLabels = await probe.element.evaluate(readAncestorLabels, true);
   const ancestorRefs = await probe.element.evaluate(readAncestorLabelledBy, false);
+  const ancestorWritten = await readAncestorWritten(probe.element);
   const written = await writtenOf(probe.element, "option");
   const allGroups =
-    ancestorLabels === null || ancestorRefs === null
+    ancestorLabels === null || ancestorRefs === null || ancestorWritten === "unread"
       ? undefined
-      : [...ancestorLabels, ...ancestorRefs, control.name, ...(control.groups ?? [])];
+      : [
+          ...ancestorLabels,
+          ...ancestorRefs,
+          ...ancestorWritten,
+          control.name,
+          ...(control.groups ?? []),
+        ];
   if (
     optionTexts === null ||
     allGroups === undefined ||

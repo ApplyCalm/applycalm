@@ -3,10 +3,10 @@
 // rule 28).
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
-import type { ElementHandle, Frame, Page } from "playwright-core";
+import { type ElementHandle, errors, type Frame, type Page } from "playwright-core";
 import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
 import { controlOf } from "./control.ts";
-import type { Seen } from "./elements.ts";
+import { elementLinesOf, type Seen } from "./elements.ts";
 import {
   type Act,
   type ActRefusal,
@@ -191,6 +191,7 @@ function failedAct(cause: unknown, folder: string): ActResult {
 }
 
 interface OnElement {
+  readonly tab: Page;
   readonly act: ElementAct;
   readonly seen: Seen;
   /** Whether a read of the document found the element the person's. */
@@ -200,6 +201,17 @@ interface OnElement {
   readonly ended: AbortSignal;
   readonly mayDrive?: (() => void) | undefined;
   readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
+}
+
+/** Re-reads the live ARIA role and accessible name of `ref` so in-place SPA mutations cannot spoof clicks or comboboxes. */
+async function liveSeen(tab: Page, ref: string): Promise<Seen | undefined> {
+  try {
+    const tree = await tab.locator(`aria-ref=${ref}`).ariaSnapshot({ timeout: ACT_MS });
+    return elementLinesOf(tree)[0]?.seen;
+  } catch (cause) {
+    if (cause instanceof errors.TimeoutError) return undefined;
+    throw cause;
+  }
 }
 
 /**
@@ -233,16 +245,24 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return handedOver(decision.reason, frame, on.confirmedSites);
-  try {
-    stillAtWork(on.ended, on.mayDrive);
-  } catch (cause) {
-    return failedAct(cause, on.folder);
-  }
   const state = {
     ended: on.ended,
     mayDrive: on.mayDrive,
     testedPlaybook: playbook?.status === "tested",
   };
+  const needsLiveCheck =
+    on.act.kind === "click" ||
+    (on.act.kind === "select" && state.testedPlaybook && control.tag.toLowerCase() !== "select");
+  if (needsLiveCheck) {
+    const live = await liveSeen(on.tab, on.act.ref);
+    if (live === undefined || live.role !== on.seen.role || live.name !== on.seen.name)
+      return { refused: "unknown_element" };
+  }
+  try {
+    stillAtWork(on.ended, on.mayDrive);
+  } catch (cause) {
+    return failedAct(cause, on.folder);
+  }
   return perform(element, control, on.act, state).catch((cause: unknown) =>
     failedAct(cause, on.folder),
   );
@@ -294,6 +314,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
     const on = {
+      tab,
       act,
       seen: shown,
       persons: guarded.get(act.ref) === keyOf(shown),

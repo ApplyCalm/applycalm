@@ -58,6 +58,8 @@ void test("an address that only looks like a system's matches no playbook", () =
   assert.equal(idFor("https://jobs.stepwise.example/about/apply/88"), undefined);
   assert.equal(idFor("https://careers.kestrel.example/jobs#gh_jid=4012"), undefined);
   assert.equal(idFor("https://careers.kestrel.example/jobs"), undefined);
+  assert.equal(idFor("https://employer.example/jobs?ref=.stepwise.example/apply/1"), undefined);
+  assert.equal(idFor("https://evil.example/?x=boards.greenhouse.io/apply/1"), undefined);
 });
 
 void test("the part matched is the host, path and query, lower-case host, with no fragment or sign-in", () => {

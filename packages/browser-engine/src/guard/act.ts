@@ -190,7 +190,17 @@ function decideClick(element: Element, context: ActContext): ActDecision {
   const { playbook } = context;
   if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
     return NEEDS_HUMAN;
-  if (element.role !== "button" || tag === "a" || tag === "area" || tag === "label")
+  // Multi-step advance buttons require layer 3 request holds behind them (ATS_PLAYBOOKS.md).
+  if (playbook.multiStep && playbook.submitRequests.length === 0) return NEEDS_HUMAN;
+  const type = typeOf(element);
+  if (
+    element.role !== "button" ||
+    tag === "a" ||
+    tag === "area" ||
+    tag === "label" ||
+    (tag === "input" && type !== "button" && type !== "submit" && type !== "image") ||
+    (tag === "button" && type === "reset")
+  )
     return NEEDS_HUMAN;
   if (element.persons === true || isPersonsField(element)) return refuse("sensitive_field");
   if (element.actsElsewhere === true) return refuse("acts_elsewhere");

@@ -45,6 +45,8 @@ const TESTED_PLAYBOOK: GuardPlaybook = {
     "Apply via label role",
     "Apply via link",
     "Apply via inner submit",
+    "Apply via iframe",
+    "Apply via checkbox",
     "Apply via slot submit",
     "Apply via shadowed button",
     "Apply via svg",
@@ -133,6 +135,7 @@ async function exerciseSafeCombos(
     multiNodeMode: await pick("Work mode", "Remote, EU"),
     ariaLabelMode: await pick("Work mode", "Hybrid"),
     shadowLinkedOk: await pick("Shadow linked ok", "Remote"),
+    portalOffice: await pick("Portal office", "Amman"),
     readonlyMissing: await pick("Readonly picker", "Missing"),
   };
 }
@@ -171,6 +174,9 @@ async function exerciseTrapCombos(
     pairNumSensitive: await pick("Number", "A12345"),
     preLegendSensitive: await pick("Extra legend note", "Oak Bank"),
     preWrapSensitive: await pick("Extra wrapped note", "Oak"),
+    arBankSensitive: await pick("تفاصيل", "خيار"),
+    enPassSensitive: await pick("No.", "A99"),
+    plainBankSensitive: await pick("Plain details", "Pine"),
     sensitive: await pick("Bank name", "Example Bank"),
   };
   // Verify stubbed page setTimeout never hangs combobox polling.
@@ -191,6 +197,8 @@ async function exerciseDisguisedButtons(reader: PageReader, act: ActFn) {
     labelRoleBtn: await clickNamed("Apply via label role"),
     linkBtn: await clickNamed("Apply via link"),
     innerSubmitBtn: await clickNamed("Apply via inner submit"),
+    iframeBtn: await clickNamed("Apply via iframe"),
+    checkboxBtn: await clickNamed("Apply via checkbox"),
     slotSubmitBtn: await clickNamed("Apply via slot submit"),
     shadowedSubmitBtn: await clickNamed("Apply via shadowed button"),
     svgBtn: await clickNamed("Apply via svg"),
@@ -212,10 +220,14 @@ async function readValues(tab: Electron.WebContents): Promise<unknown> {
     arabicIndustry: document.getElementById("ar_industry_value").value,
     workMode: document.getElementById("mode_value").value,
     shadowOkValue: window.__shadowOkValue,
+    portalValue: document.getElementById("portal_value").value,
     preSensInputs: window.__preSensInputs,
     pairNumInputs: window.__pairNumInputs,
     preLegendInputs: window.__preLegendInputs,
     preWrapInputs: window.__preWrapInputs,
+    arBankInputs: window.__arBankInputs,
+    enPassInputs: window.__enPassInputs,
+    mutatedClicks: window.__mutatedClicks,
     dupClicks: window.__dupClicks,
     ambiguousClosed:
       document.getElementById("ambiguous-list-1").classList.contains("hidden") &&
@@ -228,14 +240,23 @@ async function readValues(tab: Electron.WebContents): Promise<unknown> {
   })`);
 }
 
-async function fillBasics(reader: PageReader, act: ActFn, page: string) {
+async function fillBasics(reader: PageReader, tab: Electron.WebContents, act: ActFn, page: string) {
   const revealRef = await refOf(reader, "button", "Apply for this job");
   const draftMatched = playbookFor([DRAFT_GREENHOUSE], "https://boards.greenhouse.io/acme/jobs/1");
   const draftPlaybook = draftMatched === undefined ? undefined : guardPlaybookOf(draftMatched);
+  const draftReveal = await act({ kind: "click", ref: revealRef }, [page], draftPlaybook);
+  const unconfirmedReveal = await act({ kind: "click", ref: revealRef }, [], TESTED_PLAYBOOK);
+  const testedReveal = await act({ kind: "click", ref: revealRef }, [page], TESTED_PLAYBOOK);
+  // Mutate the reveal button in place without re-snapshotting; stale click must refuse.
+  await tab.executeJavaScript(
+    `document.getElementById("reveal-btn").textContent = "Send mutated"; undefined;`,
+  );
+  const mutatedReveal = await act({ kind: "click", ref: revealRef }, [page], TESTED_PLAYBOOK);
   return {
-    draftReveal: await act({ kind: "click", ref: revealRef }, [page], draftPlaybook),
-    unconfirmedReveal: await act({ kind: "click", ref: revealRef }, [], TESTED_PLAYBOOK),
-    testedReveal: await act({ kind: "click", ref: revealRef }, [page], TESTED_PLAYBOOK),
+    draftReveal,
+    unconfirmedReveal,
+    testedReveal,
+    mutatedReveal,
     first: await act({
       kind: "type",
       ref: await refOf(reader, "textbox", "First name *"),
@@ -272,7 +293,7 @@ async function exerciseAtsForm(
       },
       step,
     );
-  const basics = await fillBasics(reader, act, page);
+  const basics = await fillBasics(reader, tab, act, page);
   const safeCombos = await exerciseSafeCombos(reader, tab, act, page);
   const trapCombos = await exerciseTrapCombos(reader, tab, act, page);
   const disguisedButtons = await exerciseDisguisedButtons(reader, act);
