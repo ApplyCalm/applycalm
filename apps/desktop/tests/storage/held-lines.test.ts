@@ -117,21 +117,33 @@ void test("a timer firing during Quit's save cannot start another retry interval
   assert.equal(failures.length, 1);
 });
 
-void test("a response arriving during Quit's final retry survives one write failure", async () => {
+void test("a response arriving during Quit's final retry survives one write failure", () =>
+  lateResponse(2));
+
+void test("a response blocked by an older failure gets a retry after its first actual write", () =>
+  lateResponse(4));
+
+async function lateResponse(olderFailures: number) {
   const { held, untilTold, refusing, notes, retries, during, failures } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
   const second = { ...form("f9c2"), tab: 4 };
   held.watch.held(second, undefined);
   await untilTold(2);
-  refusing.writes = 2;
+  refusing.writes = olderFailures;
   held.watch.ended(form("4f0c"), "sent");
   await untilTold(3);
   const quitting = held.quit();
   await setImmediate();
   during.write = () => held.watch.ended(second, "sent");
-  during.change = () => {
+  const failSecond = () => {
     refusing.writes = 1;
   };
+  // When the older write fails, the page first hears that the second answer is waiting.
+  during.change = failSecond;
+  if (olderFailures > 2)
+    during.change = () => {
+      during.change = failSecond;
+    };
   const retry = retries.shift();
   assert.ok(retry);
   retry();
@@ -142,7 +154,7 @@ void test("a response arriving during Quit's final retry survives one write fail
   ]);
   assert.equal(failures.length, 2);
   assert.deepEqual(retries, []);
-});
+}
 
 void test("a form held while a line can show it is noted, gives the person the tab, and is open until it ends", async () => {
   const { application, held, told, given, untilTold, notes } = await lines((id) => id);

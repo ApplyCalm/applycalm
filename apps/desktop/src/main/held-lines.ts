@@ -154,13 +154,16 @@ interface Notes {
 }
 
 /** Writes `note`, and says whether that ended well. Its first failure is reported. */
-async function written(options: HeldOptions, note: Note): Promise<boolean> {
+async function written(notes: Notes, note: Note): Promise<boolean> {
+  const { options } = notes;
   try {
     await options.workspace(note.write());
   } catch (error) {
-    const first = !note.reported;
+    if (note.reported) return false;
     note.reported = true;
-    if (first) options.failed(error);
+    options.failed(error);
+    // A late answer may get its first write only after an older note succeeds.
+    if (notes.phase === "last") return written(notes, note);
     return false;
   }
   return true;
@@ -179,7 +182,7 @@ async function keepPending(notes: Notes): Promise<void> {
   for (const note of pending) {
     // The notes after one whose turn has not come are newer still.
     if (!note.due) break;
-    if (!stuck.has(note.application) && (await written(options, note))) {
+    if (!stuck.has(note.application) && (await written(notes, note))) {
       pending.delete(note);
       note.kept();
       options.changed(note.application);
@@ -212,8 +215,9 @@ function inTurn(notes: Notes, note?: Note) {
     .inTurn(async () => {
       if (note) note.due = true;
       await keepAll(notes);
-      // An answer can arrive during the final retry, when no timer can retry its first write.
-      if (note && notes.phase === "last" && notes.pending.has(note)) await keepAll(notes);
+      // Give an older failure one more chance to unblock this answer.
+      if (note && notes.phase === "last" && !note.reported && notes.pending.has(note))
+        await keepAll(notes);
     })
     .catch(notes.options.failed);
 }
