@@ -76,6 +76,7 @@ function runsOnTab(page: WebContents, folder: string, workspace: Workspace, harn
     toPerson: tabs.givePersonTab,
     sends: tabs.sentByPerson,
     changed: () => undefined,
+    failed: (error) => assert.ifError(error),
   });
   const starting = oneAtATime();
   const { next } = nextTurnsOf(runs, starting);

@@ -389,6 +389,7 @@ async function start(): Promise<void> {
     toPerson: (application: number, tabId: number) => runs?.givePersonTab(application, tabId),
     sends: (application: number) => runs?.sentByPerson(application),
     changed: changedIn(window),
+    failed: caught.actionFailed,
   });
   const browser = serveBrowser(window, workspace, {
     downloads,

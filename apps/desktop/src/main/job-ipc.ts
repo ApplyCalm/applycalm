@@ -117,7 +117,11 @@ const storedJob = (id: number) =>
 
 async function jobView(services: JobServices, id: number): Promise<JobView> {
   const { runs, workspace, files, held } = services;
-  const stored = await workspace(storedJob(id));
+  // Read between the held notes' writes, so its notes agree with the forms open and waiting.
+  const { stored, heldOpen, heldWaiting } = await held.betweenNotes(async () => {
+    const read = await workspace(storedJob(id));
+    return { stored: read, heldOpen: held.open(id), heldWaiting: held.waiting(id) };
+  });
   const agent = shownAgent(services.agentOf(stored.picked));
   return {
     application: listedOf(stored.application),
@@ -142,8 +146,8 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     messages: stored.messages,
     takesPictures: stored.takesPictures,
     formPictures: await keptFormPictures(files.folder, id),
-    heldOpen: held.open(id),
-    heldWaiting: held.waiting(id),
+    heldOpen,
+    heldWaiting,
     agent,
   };
 }

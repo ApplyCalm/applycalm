@@ -36,6 +36,7 @@ export async function leftWork(page: WebContents, folder: string) {
     toPerson: () => undefined,
     sends: () => undefined,
     changed,
+    failed: (error) => assert.ifError(error),
   });
   const downloads = placeDownloads({ workspace, folder, tabUser: jobs.tabUser, changed });
   await jobs.turnThenFit({

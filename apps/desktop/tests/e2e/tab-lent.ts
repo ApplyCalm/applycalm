@@ -87,6 +87,7 @@ function turnsOnTab(
     toPerson: (application, tabId) => givePersonTab(runs, application, tabId),
     sends: () => undefined,
     changed,
+    failed: (error) => assert.ifError(error),
   });
   const start = (application: number, during: During = {}) =>
     nextTurnsOf(runs, oneAtATime()).next.runTurn({

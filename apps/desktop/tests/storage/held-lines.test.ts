@@ -33,6 +33,20 @@ async function atWork(workspace: ReturnType<typeof openWorkspace>, company: stri
   return application;
 }
 
+/** Waits on the changes the page is told of, which `told` holds as `telling` tells of each. */
+function waitsOn(told: readonly number[], telling: EventEmitter) {
+  return {
+    /** Waits until the page was told of `count` changes in all. */
+    untilTold: async (count: number) => {
+      while (told.length < count) await once(telling, "told");
+    },
+    /** Waits until the page was told of a change to `changed`. */
+    untilToldOf: async (changed: number) => {
+      while (!told.includes(changed)) await once(telling, "told");
+    },
+  };
+}
+
 /** Held lines on a new workspace, with one application at work, for which `line` says a line shows. */
 async function lines(line: (application: number) => number | undefined) {
   const workspace = openWorkspace(mkdtempSync(join(runs, "held-lines-")));
@@ -47,6 +61,8 @@ async function lines(line: (application: number) => number | undefined) {
   const using: { by?: number } = {};
   // What happens as the next write starts, as another turn taking the tab meanwhile.
   const during: { write?: () => void } = {};
+  // What each note that was not kept reported, as the error log has it.
+  const failures: string[] = [];
   const held = heldLines({
     workspace: (effect) => {
       during.write?.();
@@ -71,15 +87,8 @@ async function lines(line: (application: number) => number | undefined) {
       told.push(changed);
       telling.emit("told");
     },
+    failed: (error) => failures.push(String(error)),
   });
-  /** Waits until the page was told of `count` changes in all. */
-  const untilTold = async (count: number) => {
-    while (told.length < count) await once(telling, "told");
-  };
-  /** Waits until the page was told of a change to `changed`. */
-  const untilToldOf = async (changed: number) => {
-    while (!told.includes(changed)) await once(telling, "told");
-  };
   const notes = async (of = application) =>
     (await workspace(runsOf(of))).flatMap((run) =>
       run.events.map(({ at: _at, ...event }) => event),
@@ -94,8 +103,8 @@ async function lines(line: (application: number) => number | undefined) {
     refusing,
     using,
     during,
-    untilTold,
-    untilToldOf,
+    failures,
+    ...waitsOn(told, telling),
     notes,
   };
 }
@@ -116,6 +125,64 @@ void test("a form held while a line can show it is noted, gives the person the t
   ]);
   assert.deepEqual(held.open(application), []);
   assert.deepEqual(told, [application, application]);
+});
+
+void test("an end whose note is not kept is reported, and its form no longer waits, so its card says what its notes do", async () => {
+  const { application, held, refusing, failures, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.write = true;
+  held.watch.ended(form("4f0c"), "sent");
+  // A newer form's note, kept after, shows the notes go on.
+  held.watch.held({ id: "9a1b", tab: 4, site: SITE }, undefined);
+  await untilTold(2);
+  assert.deepEqual([failures, held.waiting(application)], [["Error: The disk is full"], []]);
+  await untilTold(3);
+  assert.deepEqual(await notes(), [
+    { kind: "held", form: "4f0c", site: SITE },
+    { kind: "held", form: "9a1b", site: SITE },
+  ]);
+  assert.deepEqual(held.open(application), ["9a1b"]);
+});
+
+void test("a newer form whose note is not kept is reported and let go, and the one it replaced no longer waits", async () => {
+  const { application, held, refusing, failures, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.write = true;
+  // No line shows the newer form, so the guard cancels it, as it does one no line can show.
+  held.watch.held(form("9a1b"), "4f0c");
+  held.watch.held({ id: "c3d4", tab: 4, site: SITE }, undefined);
+  await untilTold(2);
+  assert.deepEqual(
+    [failures, held.waiting(application), held.formsOf(application)],
+    [["Error: The disk is full"], [], new Set(["c3d4"])],
+  );
+  await untilTold(3);
+  assert.deepEqual(await notes(), [
+    { kind: "held", form: "4f0c", site: SITE },
+    { kind: "held", form: "c3d4", site: SITE },
+  ]);
+  assert.deepEqual(held.open(application), ["c3d4"]);
+});
+
+void test("a read between the notes finds no note written while it reads", async () => {
+  const { held, during, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const reading = { now: false, duringWrite: [] as boolean[] };
+  during.write = () => reading.duringWrite.push(reading.now);
+  const read = held.betweenNotes(async () => {
+    reading.now = true;
+    const seen = [await notes(), await notes()];
+    reading.now = false;
+    return seen;
+  });
+  held.watch.ended(form("4f0c"), "sent");
+  const held4f0c = [{ kind: "held", form: "4f0c", site: SITE }];
+  assert.deepEqual(await read, [held4f0c, held4f0c]);
+  await untilTold(2);
+  assert.deepEqual(reading.duringWrite, [false]);
 });
 
 void test("no line takes a form while a turn that never drives the tab works, so the guard cancels it", async () => {
@@ -374,6 +441,7 @@ void test("a child tab routes its held form to the application bound to that tab
       told.push(changed);
       telling.emit("told");
     },
+    failed: (error) => assert.ifError(error),
   });
   assert.equal(held.watch.takes(11), true);
   held.watch.held({ id: "child-form", tab: 11, site: SITE }, undefined);

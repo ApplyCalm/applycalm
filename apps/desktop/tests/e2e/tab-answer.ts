@@ -305,6 +305,7 @@ async function holdDuringFill(page: WebContents, turn: Awaited<ReturnType<typeof
     toPerson: jobs.givePersonTab,
     sends: jobs.sentByPerson,
     changed: () => (lines.open(application).length ? shown : ended).resolve(),
+    failed: (error) => assert.ifError(error),
   });
   assert.ok(lines.watch.takes(page.id));
   const answers: boolean[] = [];
