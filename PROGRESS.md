@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 342 is PR 367 on `send-child-waits`, from main 77f0068: both council rounds answered, then CI and the merge. Then Next 343.
+Next 343 is on `cv-line-direction`, from main 624116a: pictures, PR and council, then the merge. Then Next 344.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -341,7 +341,7 @@ The stack holds 235 to 246.
 340. Done.
 341. Done.
 342. Done.
-343. Give text in the application's language its own direction in the Arabic interface, such as the CV's lines in the feed: today English there shows its full stop at the start of the line (council on PR 366).
+343. Done.
 344. List a form that ended as waiting until its end note is kept, so a feed read meanwhile offers no Send it on a form gone. It changes the guard (council on PR 367).
 
 ## Questions
@@ -356,4 +356,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Send it on a form held in a tab a page opened waits while another application's agent starts in the browser, as on the first tab, and works again if that start fails before the agent has the task (Next 342). PR 366 checked on main: turn-person 2/2, downloads 12/12.
+- 2026-12-21 Each line of the tailored CV's card in the feed runs in its own direction from the sheet's start, so an English line in an Arabic CV ends with its full stop (Next 343). PR 367 checked on main: turn-person 2/2, held-other-start 9/9.

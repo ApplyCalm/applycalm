@@ -7,7 +7,7 @@ import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
 import { useCvKeep } from "./cv-keep.ts";
-import { Button, FOCUS } from "@applycalm/ui";
+import { Button, ContentText, FOCUS } from "@applycalm/ui";
 
 type CvItem = Extract<FeedItem, { kind: "cv" }>;
 type Change = NonNullable<CvLine["change"]>;
@@ -16,18 +16,27 @@ const ADDED = "underline decoration-success decoration-2 underline-offset-4";
 const REMOVED = "text-danger line-through decoration-danger";
 // A line the person dropped is quieter, and still struck, so the page shows what was offered.
 const DROPPED = "text-ink-muted line-through decoration-line-strong";
+// A line runs in its own direction, as one in another language than its CV's may, and starts at
+// the sheet's start edge (ARCHITECTURE §12). Chromium knows match-parent only by its -webkit- name.
+const OWN = "[text-align:-webkit-match-parent]";
 
 /** The line a change offers: an insertion while it is kept, and a struck line once dropped. */
 function Offered({ text, kept, lay }: { text: string; kept: boolean; lay: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   // no-underline would take a dropped line's strike away too, so only a kept line has it.
-  if (kept) return <ins className={`${lay} no-underline ${ADDED}`}>{text}</ins>;
+  if (kept) {
+    return (
+      <ins dir="auto" className={`${lay} no-underline ${ADDED} ${OWN}`}>
+        {text}
+      </ins>
+    );
+  }
   // Nothing is inserted, and a strike says nothing aloud, so the line says that it is dropped.
   // The word is the app's own, as the note below is, and no part of the line to copy.
   const after = ` ${text}`;
   return (
-    <span className={`${lay} ${DROPPED}`}>
+    <span dir="auto" className={`${lay} ${DROPPED} ${OWN}`}>
       <span lang={language} dir={directionOf(language)} className="sr-only select-none">
         {t("cv.droppedLine")}
       </span>
@@ -41,10 +50,18 @@ function Marked({ line, change }: { readonly line: CvLine; readonly change: Chan
   // A line that stays in the CV reads plain: the one a dropped removal or a dropped rewrite leaves.
   const Old = change.kept ? "del" : "span";
   const removed = change.kept ? REMOVED : "";
-  if (change.kind === "removed") return <Old className={removed}>{line.text}</Old>;
+  if (change.kind === "removed") {
+    return (
+      <Old dir="auto" className={removed}>
+        {line.text}
+      </Old>
+    );
+  }
   return (
     <>
-      <Old className={`block ${removed}`}>{line.was}</Old>
+      <Old dir="auto" className={`block ${removed} ${OWN}`}>
+        {line.was}
+      </Old>
       <Offered text={line.text} kept={change.kept} lay="block" />
     </>
   );
@@ -88,7 +105,13 @@ function Line({ line, approved }: { readonly line: CvLine; readonly approved: bo
   const language = useLanguage();
   const id = useId();
   const live = useCvKeep();
-  if (line.change === undefined) return <li>{line.text}</li>;
+  if (line.change === undefined) {
+    return (
+      <li dir="auto" className={OWN}>
+        {line.text}
+      </li>
+    );
+  }
   // On the live card the person's switch keeps or drops the change, and its marks follow.
   const { index } = line.change;
   const change =
@@ -175,8 +198,8 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
         dir={item.language === "ar" ? "rtl" : "ltr"}
         className="rounded-sheet bg-paper px-6 py-5 text-small shadow-sheet"
       >
-        <p className="text-heading font-medium">{item.name}</p>
-        <p className="text-ink-muted">{item.headline}</p>
+        <ContentText className="text-heading font-medium">{item.name}</ContentText>
+        <ContentText className="text-ink-muted">{item.headline}</ContentText>
         {item.sections.map((section) => (
           <section key={section.heading} className="mt-4">
             <h3 className="border-b border-line pb-1 font-medium">{section.heading}</h3>
