@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 342 is PR 367 on `send-child-waits`, from main 77f0068: council answered (a turn start now ends at hand-over or at the turn end, apart from the tab loan), council run again on that change, then CI and the merge. Then Next 343.
+Next 342 is PR 367 on `send-child-waits`, from main 77f0068: both council rounds answered, then CI and the merge. Then Next 343.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -342,6 +342,7 @@ The stack holds 235 to 246.
 341. Done.
 342. Done.
 343. Give text in the application's language its own direction in the Arabic interface, such as the CV's lines in the feed: today English there shows its full stop at the start of the line (council on PR 366).
+344. List a form that ended as waiting until its end note is kept, so a feed read meanwhile offers no Send it on a form gone. It changes the guard (council on PR 367).
 
 ## Questions
 
