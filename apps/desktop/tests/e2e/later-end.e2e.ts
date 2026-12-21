@@ -1,7 +1,9 @@
 // A run a newer build ended, for a reason this build has no words for: the application still
 // opens, its feed says a newer version ended the run and keeps what the agent said, and Try again runs
-// the turn. The saved end stays as the newer build left it. A run holding an event of a kind a newer
-// build added opens too, and keeps that event as saved while the person goes on.
+// the turn. The saved end stays as the newer build left it. A run holding events a newer build
+// saved opens too: of a kind this build doesn't know, of one it knows with a new value, and of one
+// it knows with a new field. Its feed says it can't show them, and they stay as saved while the
+// person goes on (Next 339).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts later-end
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -40,6 +42,10 @@ const LATER_EVENT = {
   at: "2026-12-20T09:30:00.000Z",
   note: "A newer build's own note.",
 };
+// A step a newer build saved, of a kind this build knows, with a value it doesn't.
+const LATER_STEP = { kind: "step", step: "laterStep", at: "2026-12-20T09:30:01.000Z" };
+// A field a newer build added to an event of a kind this build knows.
+const LATER_FIELD = { took: { seconds: 3 } };
 
 /** The application's runs, oldest first, as the database holds them. */
 function savedRuns(db: DatabaseSync, application: string) {
@@ -70,7 +76,10 @@ function endLater(userData: string, application: string): void {
   }
 }
 
-/** Adds an event of a kind this build doesn't know to the application's first run. */
+/**
+ * Adds to the application's first run an event of a kind this build doesn't know and a step with a
+ * value it doesn't, and gives the run's first event a field it doesn't know.
+ */
 function addLater(userData: string, application: string): void {
   const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
   try {
@@ -78,7 +87,9 @@ function addLater(userData: string, application: string): void {
     assert.ok(first);
     const events: unknown = JSON.parse(String(first["events"]));
     assert.ok(Array.isArray(events));
-    const kept = JSON.stringify([...events, LATER_EVENT]);
+    const [known, ...rest] = events;
+    assert.ok(typeof known === "object" && known !== null);
+    const kept = JSON.stringify([{ ...known, ...LATER_FIELD }, ...rest, LATER_EVENT, LATER_STEP]);
     db.prepare("UPDATE agent_runs SET events_json = ? WHERE id = ?").run(kept, Number(first["id"]));
   } finally {
     db.close();
@@ -141,7 +152,7 @@ for (const [language, appearance] of [
   );
 
   void test(
-    `a run holding an event a newer build added still opens and goes on in ${language}`,
+    `a run holding events a newer build saved still opens, says so and goes on in ${language}`,
     LIMIT,
     async () => {
       const data = freshFolder(`later-event-${language}`);
@@ -163,10 +174,13 @@ for (const [language, appearance] of [
       const again = await startApp(data, { language, appearance });
       const { page } = again;
       try {
+        await setPageSize(page, { width: 1280, height: 768 });
         await page.evaluate((id) => {
           location.hash = `#workspace/${id}`;
         }, application);
         const card = await siteCard(page, say, form);
+        await shown(page.getByText(say("feed.hiddenEvents"), { exact: true }));
+        await attachmentShot(page, join(shots, `hidden-${language}.png`));
         await card.getByRole("button", { name: say("site.confirm") }).click();
         await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
         // The person has no CV, so the run goes on to its next step, which ends it and says so.
@@ -174,16 +188,17 @@ for (const [language, appearance] of [
       } finally {
         await again.close();
       }
-      // The person's answer went on the run that holds the newer build's event, which stays as saved.
+      // The person's answer went on the run that holds the newer build's events, which stay as saved.
       const db = new DatabaseSync(join(data, "workspace", DATABASE_FILE));
       try {
         const [asked] = savedRuns(db, application);
         const events: unknown = JSON.parse(String(asked?.["events"]));
         assert.ok(Array.isArray(events));
-        assert.deepEqual(
-          events.filter((event: unknown) => JSON.stringify(event).includes("laterKind")),
-          [LATER_EVENT],
-        );
+        const later = (word: string) =>
+          events.filter((event: unknown) => JSON.stringify(event).includes(word));
+        assert.deepEqual(later("laterKind"), [LATER_EVENT]);
+        assert.deepEqual(later("laterStep"), [LATER_STEP]);
+        assert.deepEqual(events[0]?.took, LATER_FIELD.took);
         assert.match(String(asked?.["events"]), /"kind":"siteAnswer"/);
       } finally {
         db.close();

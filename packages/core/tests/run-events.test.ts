@@ -30,6 +30,10 @@ const LATER = {
 // its own.
 const LATER_KIND = { kind: "laterKind", at: AT, note: "A newer build's own note.", items: [1, 2] };
 const READ = { kind: "step", step: "readJob", at: AT };
+// Events of kinds this build knows, as a newer build may save them: with a field of its own, and
+// with a value this build has no words for.
+const READ_LATER_FIELD = { ...READ, took: { seconds: 3 } };
+const LATER_STEP = { ...READ, step: "laterStep" };
 const ASKED = {
   kind: "question",
   number: 1,
@@ -132,8 +136,57 @@ void test("a run keeps an event of a kind this build doesn't know as it was save
     assert.match(JSON.stringify(events[1]), /"form":"9a1b"/);
   }));
 
-void test("a run whose saved event of a kind this build knows doesn't parse still fails to read", () =>
+void test("a run keeps a newer build's field on an event this build knows, when it takes more", () =>
   inFolder(async (folder) => {
-    const { application } = await savedBy(folder, [{ ...READ, step: 5 }]);
+    const { id } = await savedBy(folder, [READ_LATER_FIELD]);
+    await inStore(folder, addRunEvent(id, { kind: "step", step: "readJob" }));
+    const events = await savedEvents(folder, id);
+    assert.ok(Array.isArray(events));
+    assert.deepEqual(events[0], READ_LATER_FIELD);
+    assert.equal(events.length, 2);
+  }));
+
+void test("a run keeps a newer build's field on an event this build changes, when its questions change", () =>
+  inFolder(async (folder) => {
+    const asked = { ...ASKED, draftedBy: "laterAgent" };
+    const { application, id } = await savedBy(folder, [asked]);
+    await inStore(folder, pauseQuestions(application, id));
+    assert.deepEqual(await savedEvents(folder, id), [{ ...asked, needsHandBack: true }]);
+  }));
+
+void test("an application's runs still read when an event of a kind this build knows has a value it doesn't, and count it", () =>
+  inFolder(async (folder) => {
+    const { application } = await savedBy(folder, [LATER_STEP, READ]);
+    const runs = await inStore(folder, runsOf(application));
+    assert.deepEqual(
+      runs.map(({ events, hidden }) => ({ events, hidden })),
+      [{ events: [READ], hidden: 1 }],
+    );
+  }));
+
+void test("a run counts each event it can't show, and only those", () =>
+  inFolder(async (folder) => {
+    const { application } = await savedBy(folder, [LATER_KIND, READ_LATER_FIELD, LATER_STEP]);
+    const [counted] = await inStore(folder, runsOf(application));
+    assert.equal(counted?.hidden, 2);
+    const { application: shown } = await savedBy(folder, [READ, LATER]);
+    const [all] = await inStore(folder, runsOf(shown));
+    assert.equal(all?.hidden, undefined);
+  }));
+
+void test("a run keeps an event of a kind this build knows with a value it doesn't as saved, when it takes more", () =>
+  inFolder(async (folder) => {
+    const { id } = await savedBy(folder, [LATER_STEP]);
+    await inStore(folder, addRunEvent(id, { kind: "step", step: "readJob" }));
+    const events = await savedEvents(folder, id);
+    assert.ok(Array.isArray(events));
+    assert.deepEqual(events[0], LATER_STEP);
+    assert.equal(events.length, 2);
+  }));
+
+// An entry with no kind is no event of any build, so the run can't be read as saved.
+void test("a run whose saved entry has no kind still fails to read", () =>
+  inFolder(async (folder) => {
+    const { application } = await savedBy(folder, [{ at: AT, step: "readJob" }]);
     await assert.rejects(inStore(folder, runsOf(application)));
   }));

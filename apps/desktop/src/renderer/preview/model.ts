@@ -181,6 +181,8 @@ export type FeedItem =
     }
   /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
   | { readonly kind: "closed"; readonly at: Date }
+  /** The run holds events a newer build saved that this build can't show, kept as saved. */
+  | { readonly kind: "hidden"; readonly at: Date }
   /** Another agent took the application over: its account, model, effort or speed changed. */
   | {
       readonly kind: "tookOver";

@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 338 is on `end-words`, council answered, waiting for CI: run end words fit the agent that ran and the work left. Then Next 339.
+Next 339 is on `later-fields`, waiting for its council: a run keeps a newer build's fields and values, and its feed marks what it can't show. Then Next 340.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -337,7 +337,7 @@ The stack holds 235 to 246.
 336. Done.
 337. Done.
 338. Done.
-339. Keep a newer build's fields and values on known event kinds; mark hidden events (PR 354).
+339. Done.
 340. Say on a held form's card why Send it waits while another application's agent starts (PR 357).
 341. Forget a tab's last user when its application leaves work (PR 357).
 
@@ -353,4 +353,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Run end words follow the agent that ran and the work left, and a Send it that stopped a link turn says so (Next 338). PR 362 checked on main: codex-sign-in-file 6/6.
+- 2026-12-21 A run keeps a newer build's fields and values on events this build knows, and the feed marks what it can't show (Next 339). PR 363 checked on main: end-words 3/3, turn-person 2/2.

@@ -15,19 +15,24 @@ import {
   RunEvent,
   type RunEventInput,
   SavedEventsJson,
+  shownOf,
 } from "./run-events.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
 export const RunState = Schema.Literals(["working", "ended", "failed"]);
 
-/** A run as the feed shows it, its events the first first. */
+/**
+ * A run as the feed shows it, its events the first first, and how many events it holds that this
+ * build can't read, where it holds any (Next 339).
+ */
 export const StoredRun = Schema.Struct({
   id: Schema.Int,
   state: RunState,
   startedAt: Schema.String,
   endedAt: Schema.NullOr(Schema.String),
   events: Schema.Array(RunEvent),
+  hidden: Schema.optionalKey(Schema.Int),
 });
 export type StoredRun = typeof StoredRun.Type;
 
@@ -222,9 +227,8 @@ export const runsOf = (application: number) =>
         FROM agent_runs WHERE application_id = ${key} AND parent_run_id IS NULL ORDER BY id
       `,
     });
-    // A newer build's events of kinds this build doesn't know stay saved, out of what it reads.
-    const runs = yield* findAll(application);
-    return runs.map((run) => ({ ...run, events: run.events.filter(isKnownEvent) }));
+    // A newer build's events this build can't read stay saved, out of what it reads, and counted.
+    return (yield* findAll(application)).map((run) => ({ ...run, ...shownOf(run.events) }));
   });
 
 /** The site ask of `application` that waits on the person, in whichever run asked it. */

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { FeedEventSchema, QuestionAnswerSchema } from "../../src/shared/job.ts";
+import { FeedEventSchema, JobRunSchema, QuestionAnswerSchema } from "../../src/shared/job.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const answer = Schema.decodeUnknownSync(QuestionAnswerSchema);
@@ -35,6 +35,18 @@ void test("a held question's event keeps its yesNo on the way to the page", () =
     at: "2026-12-13T09:00:00.000Z",
   };
   assert.deepEqual(event(held), held);
+});
+
+void test("a run's count of the events this build can't show reaches the page", () => {
+  const run = {
+    id: 4,
+    state: "ended",
+    startedAt: "2026-12-20T09:30:00.000Z",
+    endedAt: "2026-12-20T09:31:00.000Z",
+    events: [],
+    hidden: 2,
+  };
+  assert.deepEqual(Schema.decodeUnknownSync(JobRunSchema)(run), run);
 });
 
 void test("an end a newer build saved, for a reason this build doesn't know, reaches the page as saved", () => {

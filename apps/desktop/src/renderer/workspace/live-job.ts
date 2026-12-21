@@ -269,6 +269,16 @@ interface Placed {
   readonly shown: number;
 }
 
+/**
+ * The feed with `run`'s mark after its events, where it holds events a newer build saved that this
+ * build can't show (Next 339). The mark keeps its last event's time, so no message comes between.
+ */
+function withHidden(placed: Placed, run: JobRun): Placed {
+  if (run.hidden === undefined) return placed;
+  const at = date(run.events.at(-1)?.at ?? run.startedAt);
+  return { ...placed, items: [...placed.items, { kind: "hidden", at }] };
+}
+
 /** `placed` with the person's messages it does not show yet that were sent before `before`. */
 function withMessages(view: JobView, placed: Placed, before?: string): Placed {
   const later = view.messages.findIndex(
@@ -358,7 +368,7 @@ function feedOf(
       workOn,
     };
     const before = withMessages(view, kept, upTo(run.startedAt));
-    return run.events.reduce<Placed>(
+    const events = run.events.reduce<Placed>(
       (withRun, event) => {
         const { items, shown } = withMessages(view, withRun, upTo(event.at));
         return { items: withEvent(items, event, feeding), shown };
@@ -368,6 +378,7 @@ function feedOf(
         shown: before.shown,
       },
     );
+    return withHidden(events, run);
   }, startOf(view));
   if (closing === undefined) {
     const feed = withMessages(view, placed).items;

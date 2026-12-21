@@ -1,4 +1,4 @@
-import { ChevronDown, CircleSlash, FileDown, FileX } from "lucide-react";
+import { ChevronDown, CircleSlash, EyeOff, FileDown, FileX } from "lucide-react";
 import {
   type RefObject,
   use,
@@ -54,6 +54,18 @@ function Closed({ item }: { readonly item: Extract<FeedItem, { kind: "closed" }>
   );
 }
 
+/** The run holds events a newer version saved that this one can't show, kept as saved (Next 339). */
+function Hidden({ item }: { readonly item: Extract<FeedItem, { kind: "hidden" }> }) {
+  const { t } = useTranslation();
+  return (
+    <p className="flex items-baseline gap-2 text-small">
+      <When at={item.at} />
+      <Icon icon={EyeOff} className="mt-0.5 self-start text-ink-muted" />
+      <span>{t("feed.hiddenEvents")}</span>
+    </p>
+  );
+}
+
 /** A file a page of the tab downloaded, kept in the application's folder or not, and why not. */
 function Downloaded({ item }: { readonly item: Extract<FeedItem, { kind: "download" }> }) {
   const { t } = useTranslation();
@@ -98,6 +110,7 @@ function Item({ item, fold, join }: EntryProps) {
   if (item.kind === "cv") return <CvChanges item={item} />;
   if (item.kind === "question") return <QuestionCard item={item} />;
   if (item.kind === "closed") return <Closed item={item} />;
+  if (item.kind === "hidden") return <Hidden item={item} />;
   if (item.kind === "download") return <Downloaded item={item} />;
   if (item.kind === "ended") return <RunEnded item={item} />;
   if (item.kind === "provider") return <ProviderCard item={item} />;
