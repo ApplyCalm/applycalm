@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 373. 92 focused and 92 desktop tests passed. Check CI and council.
+PR 373. 94 focused, 92 desktop passed. Rule 20 on replacements and Quit.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -353,7 +353,7 @@ The stack holds 235 to 246.
 352. Explain on the form card why Send it waits for a failed save (PR 373).
 353. Order late holds and ends with feed messages (PR 373).
 354. Check for site answers during window teardown (PR 373).
-355. Recover form outcomes blocked by failed ends on Quit (PR 373).
+355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
 
 ## Questions
 
@@ -367,4 +367,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Quit saves a confirmed cancellation once.
+- 2026-12-21 Quit reserves the last save for the retry.

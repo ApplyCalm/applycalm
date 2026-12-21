@@ -203,6 +203,8 @@ async function keepPending(notes: Notes): Promise<void> {
   const stuck = new Set<number>();
   const correcting = new Map<string, number>();
   const cancellations: Note[] = [];
+  // Reads can still run while Quit waits for the scheduled retry.
+  const finalSave = notes.phase === "last" && notes.retry === undefined;
   for (const note of pending) {
     // The notes after one whose turn has not come are newer still.
     if (!note.due) break;
@@ -214,7 +216,7 @@ async function keepPending(notes: Notes): Promise<void> {
       finishNote(notes, note);
       continue;
     }
-    if (waits && note.cancelledDuringCorrection && notes.phase === "last" && !note.reported)
+    if (waits && note.cancelledDuringCorrection && finalSave && !note.reported)
       cancellations.push(note);
     if (waits || note.correction) correcting.set(note.form, note.application);
     else stuck.add(note.application);
@@ -395,7 +397,7 @@ function actions(sending: Sending) {
       } finally {
         await Promise.allSettled(presses);
         // A retry during shutdown can finish before the last press queues its correction.
-        notes.phase = "flushing";
+        notes.phase = notes.options.later === undefined ? "last" : "flushing";
         await notes.writes.inTurn(() => keepAll(notes));
         await drain(notes.writes);
         notes.phase = "last";

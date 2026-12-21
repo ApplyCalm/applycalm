@@ -68,8 +68,10 @@ function refused(
   };
 }
 
+type LineFor = (application: number) => number | undefined;
+
 /** Held lines on a new workspace, with one application at work, for which `line` says a line shows. */
-export async function lines(line: (application: number) => number | undefined) {
+export async function lines(line: LineFor, timer: "scheduled" | "none" = "scheduled") {
   const workspace = openWorkspace(mkdtempSync(join(runs, "held-lines-")));
   const application = await atWork(workspace, "Kestrel Maps");
   const first = (await workspace(runsOf(application))).at(-1);
@@ -111,7 +113,7 @@ export async function lines(line: (application: number) => number | undefined) {
       telling.emit("told");
     },
     failed: (error) => failures.push(String(error)),
-    later: (retry) => retries.push(retry),
+    ...(timer === "scheduled" ? { later: (retry: () => void) => retries.push(retry) } : {}),
   });
   const notes = async (of = application) =>
     (await workspace(runsOf(of))).flatMap((run) =>
