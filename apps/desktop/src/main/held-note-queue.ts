@@ -129,6 +129,7 @@ async function keepPending(notes: Notes): Promise<void> {
   const waiting: Note[] = [];
   // Reads can still run while Quit waits for the scheduled retry.
   const finalSave = notes.phase === "last" && notes.retry === undefined;
+  const canFinish = finalSave || notes.phase === "open";
   for (const note of pending) {
     // The notes after one whose turn has not come are newer still.
     if (!note.due) break;
@@ -136,7 +137,12 @@ async function keepPending(notes: Notes): Promise<void> {
     const waits =
       correcting.get(note.form) === note.application ||
       (note.replaced !== undefined && correcting.get(note.replaced) === note.application);
-    if (!waits && !stuck.has(note.application) && (await written(notes, note, note.reported))) {
+    // A correction removes only its own marker. Pass a blocked write when the end or
+    // replacement can follow the correction in this same pass.
+    const blocked = stuck.has(note.application);
+    const ready = !blocked || (canFinish && note.closeHeld !== undefined);
+    if (!waits && ready && (await written(notes, note, note.reported))) {
+      if (blocked) correcting.set(note.form, note.application);
       finishNote(notes, note);
       continue;
     }
@@ -149,7 +155,7 @@ async function keepPending(notes: Notes): Promise<void> {
     if (first) tellFeed(options, note.application);
   }
   // Other tabs' answers get their turn first.
-  if (finalSave || notes.phase === "open") await saveAfterCorrections(notes, waiting, finalSave);
+  if (canFinish) await saveAfterCorrections(notes, waiting, finalSave);
   if ([...pending].some((note) => note.due)) retryLater(notes);
   if (pending.size === 0 && notes.retry) {
     notes.retry.finish();
