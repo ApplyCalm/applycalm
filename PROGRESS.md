@@ -2,7 +2,7 @@
 
 ## Now
 
-Next 342 is on `send-child-waits`, from main 77f0068: test and fix committed. Next come the pictures, the pull request, the council and the merge, then Next 343.
+Next 342 is PR 367 on `send-child-waits`, from main 77f0068: council answered (a turn start now ends at hand-over or at the turn end, apart from the tab loan), council run again on that change, then CI and the merge. Then Next 343.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 

@@ -10,9 +10,9 @@ export interface ReaderManager {
   /** The application owning `tabId`, a tab a page opened, or else the first tab's last user. */
   readonly userOf: (tabId?: number) => number | undefined;
   /**
-   * The application whose Send it may send a form held on `tabId`: while the first tab is lent to
-   * another application's starting turn, only that one, as its agent drops every form held once it
-   * has the task (Next 342).
+   * The application whose Send it may send a form held on `tabId`: while an application's turn
+   * starts on the first tab, only that one, as its agent drops every form held once it has the task
+   * (Next 342).
    */
   readonly sendsOn: (tabId: number) => number | undefined;
   readonly readerFor: (application: number) => Promise<PageReader>;
@@ -22,8 +22,11 @@ export interface ReaderManager {
   readonly forget: (application: number) => void;
   /** Keeps the tab lent to `application` its own after its turn, as a form on its line came from it. */
   readonly keep: (application: number) => void;
-  /** The turn of `application` took the tab its tools opened, so every form held drops. */
-  readonly took: (application: number) => void;
+  /**
+   * The start of `application`'s turn ended, as its harness handed its agent the task or the turn
+   * ended first. With `takes`, its agent takes the tab its tools opened, so every form held drops.
+   */
+  readonly startEnded: (application: number, takes: boolean) => void;
 }
 
 // One reader at a time, each application's named hosts kept across switches.
@@ -57,8 +60,14 @@ export function readerManager(
 ): ReaderManager {
   const open = oneReader();
   let user: number | undefined;
-  // Lent by the application that had the tab, or by none, to a turn whose harness starts.
-  let lent: { readonly from: number | undefined; readonly to: number } | undefined;
+  let lent: { readonly from: number; readonly to: number } | undefined;
+  // The application whose turn starts on the tab, until its harness hands its agent the task.
+  let starting: number | undefined;
+  // Each application with a tab a page opened hears a turn's start began or ended, as its forms
+  // there wait meanwhile (Next 342).
+  const tell = () => {
+    for (const owner of tabOwners.childOwners()) changed(owner);
+  };
   const bind = (application: number) => {
     tabOwners.bindPrimary(tab().id, application);
     const before = user;
@@ -67,18 +76,12 @@ export function readerManager(
     if (before !== undefined) changed(before);
     changed(application);
   };
-  // Each application with a tab a page opened hears the first tab was lent or came back, as its
-  // forms there wait while it is lent (Next 342).
-  const loan = (next: typeof lent) => {
-    const told = (lent === undefined) !== (next === undefined);
-    lent = next;
-    if (told) for (const owner of tabOwners.childOwners()) changed(owner);
-  };
-  // Lent by the application that has the tab now, so one that left work since it last used it
-  // gets nothing back.
+  // Lent by the application that has the tab, not one that left work since it last used it.
   const lend = (application: number) => {
     const from = tabOwners.ownerOf(tab().id);
-    loan(from === application ? undefined : { from, to: application });
+    lent = from === undefined || from === application ? undefined : { from, to: application };
+    if (starting === undefined) tell();
+    starting = application;
     bind(application);
   };
   const userOf = (tabId?: number) =>
@@ -86,7 +89,7 @@ export function readerManager(
   return {
     currentApplication: () => user,
     userOf,
-    sendsOn: (tabId) => lent?.to ?? userOf(tabId),
+    sendsOn: (tabId) => starting ?? userOf(tabId),
     readerFor: async (application: number) => {
       const page = tab();
       // Lent before the reader it had closes, so a Send it pressed meanwhile finds the tab lent.
@@ -96,21 +99,23 @@ export function readerManager(
     // The reader stays until the next turn asks for one, as no tool of a turn over reads with it.
     giveBack: (application) => {
       if (lent?.to !== application) return;
-      const { from } = lent;
-      loan(undefined);
-      if (user === application && from !== undefined) bind(from);
+      if (user === application) bind(lent.from);
+      lent = undefined;
     },
-    // A turn still starting keeps the tab lent, though the tab goes back to no one after it.
     forget: (application) => {
-      if (lent?.from === application) lent = { from: undefined, to: lent.to };
+      if (lent?.from === application) lent = undefined;
       if (user === application) user = undefined;
     },
     keep: (application) => {
-      if (lent?.to === application) loan(undefined);
+      if (lent?.to === application) lent = undefined;
     },
-    took: (application) => {
-      if (lent?.to === application) loan(undefined);
-      dropForms();
+    // A form dropped tells its application once its end is noted, so a start that drops them tells
+    // no one, lest a card read before that note offers Send it on a form gone.
+    startEnded: (application, takes) => {
+      if (takes) dropForms();
+      if (starting !== application) return;
+      starting = undefined;
+      if (!takes) tell();
     },
   };
 }
