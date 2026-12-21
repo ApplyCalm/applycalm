@@ -10,6 +10,24 @@ import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { atWork, form, heldNote, lines, readOf, SITE } from "./held-setup.ts";
 
+void test("Quit cancels a queued press before it can write a release that needs taking back", async () => {
+  const { application, held, untilTold, during, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const reading = Promise.withResolvers<void>();
+  const read = held.betweenNotes(() => reading.promise);
+  const sending = held.send(application, "4f0c");
+  const quitting = held.quit();
+  let wrote = false;
+  during.write = () => {
+    wrote = true;
+  };
+  reading.resolve();
+  await Promise.all([read, sending, quitting]);
+  assert.equal(wrote, false);
+  assert.deepEqual(await notes(), [heldNote("4f0c")]);
+});
+
 void test("a form replaced during Send it leaves no release note even if its replacement cannot be saved", async () => {
   const lined = await lines((id) => id);
   const { application, held, during, refusing, untilTold, notes } = lined;

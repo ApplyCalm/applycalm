@@ -226,7 +226,9 @@ function retryLater(notes: Notes) {
   notes.retry = next.promise;
   later(() => {
     delete notes.retry;
-    if (notes.phase === "flushing") notes.phase = "last";
+    // A read may already have saved every failed note before this timer fires.
+    if (notes.phase === "flushing" && [...notes.pending].some((note) => note.reported))
+      notes.phase = "last";
     inTurn(notes);
     next.resolve();
   });
@@ -263,21 +265,30 @@ interface Sending {
 async function letGoOf(sending: Sending, application: number, form: string): Promise<void> {
   const { notes, letGo } = sending;
   const { options, writes } = notes;
-  const line = sending.owners.get(form);
-  if (!mayGo(options, application, line) || letGo.has(form)) return;
+  const eligible = () =>
+    notes.phase === "open" && mayGo(options, application, sending.owners.get(form));
+  if (!eligible() || letGo.has(form)) return;
   // Marked first, so a press while the note is written does nothing.
   letGo.set(form, "pressed");
   try {
     options.sends(application);
     // The note goes first, so a form on its way when the app quits says no answer, never unsent.
-    await writes.inTurn(() => options.workspace(noteLetGo(application, form)));
+    const saved = await writes.inTurn(async () => {
+      if (!eligible()) return false;
+      await options.workspace(noteLetGo(application, form));
+      return true;
+    });
+    if (!saved) {
+      letGo.delete(form);
+      return;
+    }
   } catch (error) {
     // A press that fails sends nothing, and the card's Send it works again.
     letGo.delete(form);
     throw error;
   }
   // The page can replace or drop the form while its release is being saved.
-  if (notes.phase === "open" && mayGo(options, application, sending.owners.get(form))) {
+  if (eligible()) {
     if (sendForm(form)) sending.sent.add(form);
     return;
   }

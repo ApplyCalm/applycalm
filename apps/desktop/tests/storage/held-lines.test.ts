@@ -11,6 +11,38 @@ import { heldLines } from "../../src/main/held-lines.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { atWork, form, lines, runs, SITE } from "./held-setup.ts";
 
+void test("an obsolete timer firing during Quit's save leaves a retry for a new answer", async () => {
+  const { held, untilTold, refusing, notes, retries } = await lines((id) => id);
+  const first = form("4f0c");
+  const second = { ...form("f9c2"), tab: 4 };
+  held.watch.held(first, undefined);
+  held.watch.held(second, undefined);
+  await untilTold(2);
+  refusing.writes = 1;
+  held.watch.ended(first, "sent");
+  await untilTold(3);
+  const reading = Promise.withResolvers<void>();
+  const read = held.betweenNotes(() => reading.promise);
+  await untilTold(4);
+  const quitting = held.quit();
+  await setImmediate();
+  const stale = retries.shift();
+  assert.ok(stale);
+  stale();
+  refusing.writes = Infinity;
+  held.watch.ended(second, "sent");
+  reading.resolve();
+  await read;
+  await setImmediate();
+  const retry = retries.shift();
+  assert.ok(retry);
+  refusing.writes = 0;
+  retry();
+  await quitting;
+  assert.deepEqual((await notes()).at(-1), { kind: "heldEnded", form: second.id, sent: true });
+  assert.deepEqual(retries, []);
+});
+
 void test("a timer that saves an earlier answer while turns stop leaves a retry for a later answer", async () => {
   const { held, untilTold, refusing, notes, retries, failures } = await lines((id) => id);
   const first = form("4f0c");
