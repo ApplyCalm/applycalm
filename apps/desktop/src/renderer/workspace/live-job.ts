@@ -1,13 +1,7 @@
 // The Workspace's application from the run a job link started, in the shapes the approved parts
 // draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card,
 // tailored CV, the fill's handoff and ready card (live-fill.ts), held forms (live-held.ts), and notes.
-import {
-  type FeedEvent,
-  type JobRun,
-  type JobView,
-  knownEnd,
-  type TailoredCv,
-} from "../../shared/job.ts";
+import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
 import type { Language } from "../../shared/settings.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
@@ -15,6 +9,7 @@ import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
 import { tookOverLine } from "./live-agent.ts";
+import { endOf, type EndingRun } from "./live-end.ts";
 import { heldLine } from "./live-held.ts";
 import { answeredCard, questionCard, unansweredQuestions } from "./live-questions.ts";
 
@@ -145,18 +140,16 @@ function approvedCv(items: readonly FeedItem[], at: Date, kept: readonly number[
   );
 }
 
-/** What the feed is built from: the view, the page's language and the latest event. */
-interface Feeding {
-  readonly ranPi: boolean;
+/** What the feed is built from: the run whose events are read, the page's language and more. */
+interface Feeding extends EndingRun {
   readonly retryRefusal: boolean;
   readonly unanswered: ReadonlySet<number>;
-  readonly view: JobView;
   readonly language: Language;
-  readonly last: FeedEvent | undefined;
 }
 
 /** What one event adds to the feed, besides the run's line. An answer changes its card instead. */
-function noteOf(event: FeedEvent, { view, language, ranPi, last }: Feeding): FeedItem[] {
+function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
+  const { view, language } = feeding;
   const at = date(event.at);
   if (event.kind === "fit") return [fitCard(event, view)];
   if (event.kind === "tailor")
@@ -168,15 +161,7 @@ function noteOf(event: FeedEvent, { view, language, ranPi, last }: Feeding): Fee
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
   if (event.kind === "site")
     return [{ kind: "site", at, address: withoutScheme(event.address), domain: event.domain }];
-  // A turn the posting watch stopped says nothing of its own: the feed ends with the closing.
-  if (event.kind === "ended") {
-    const reason = knownEnd(event.reason) ? event.reason : "laterBuild";
-    if (reason === "postingClosed") return [];
-    if (reason === "excludedCv" && event !== last) return [];
-    if (ranPi && reason === "stopped") return [{ kind: "ended", at, reason: "piStopped" }];
-    const said = event.said === undefined ? {} : { said: event.said };
-    return [{ kind: "ended", at, reason, ...said }];
-  }
+  if (event.kind === "ended") return endOf(event, feeding);
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];
@@ -237,7 +222,8 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
   if (event.kind === "ended" && event.reason === "notPublic") {
     const closing = closingOf(feeding.view);
     if (closing !== undefined && closing <= event.at) return items;
-    // The answer starts the next turn. Keep the reason in the history after the person answers.
+    // The answer starts the next turn while the application is at work. Keep the reason in the
+    // history after the person answers.
     const asked = items.flatMap((item) =>
       item.kind === "question" && item.sentAt === undefined && item.number !== undefined
         ? [item.number]
@@ -245,7 +231,9 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
     );
     if (!feeding.retryRefusal || asked.length > 0) {
       const waiting =
-        closing === undefined && asked.some((number) => feeding.unanswered.has(number));
+        closing === undefined &&
+        atWork(feeding.view.application.status) &&
+        asked.some((number) => feeding.unanswered.has(number));
       const reason = waiting ? "notPublicQuestion" : "notPublicSaved";
       return [...items, { kind: "ended", at: date(event.at), reason } satisfies FeedItem];
     }
@@ -362,7 +350,15 @@ function feedOf(
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
   const placed = view.runs.reduce<Placed>((kept, run, index) => {
     const ranPi = run.events.some((event) => event.kind === "agentUsed" && event.pi);
-    const feeding = { view, language, last, unanswered, retryRefusal, ranPi };
+    const feeding = {
+      view,
+      language,
+      last,
+      unanswered,
+      retryRefusal,
+      ranPi,
+      started: run.startedAt,
+    };
     const before = withMessages(view, kept, upTo(run.startedAt));
     return run.events.reduce<Placed>(
       (withRun, event) => {

@@ -249,8 +249,12 @@ export type FeedItem =
  * another application, as one is worked on at a time. "notPublic": the tools ended the turn at a page
  * off the public web, or on a site ApplyCalm could not check. "noPage": the search for a job named in
  * words ended with no page a result listed. "noResults": its searches listed no page at all.
+ * "piPictures": a model Pi ran could not read the pictures. "sentForm": the person's Send it on a
+ * held form stopped a job link's turn.
  */
 export type RunEnd =
+  | "piPictures"
+  | "sentForm"
   | "tinyfishKey"
   | "openCodeSearch"
   | "providerChanged"

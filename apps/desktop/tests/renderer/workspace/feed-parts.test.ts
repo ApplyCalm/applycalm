@@ -9,7 +9,7 @@ import { foldOpen, foldsOf, joinsOf, keysOf } from "../../../src/renderer/worksp
 const at = new Date("2026-03-02T09:00:00Z");
 const run: FeedItem = { kind: "run", at, seconds: 4, steps: [] };
 const live: FeedItem = { ...run, live: true };
-const ended = (reason: "byPerson" | "tookControl" | "stopped"): FeedItem => ({
+const ended = (reason: "byPerson" | "sentForm" | "tookControl" | "stopped"): FeedItem => ({
   kind: "ended",
   at,
   reason,
@@ -28,8 +28,8 @@ void test("a run the person stopped is known by the Stop that follows it, and th
   );
 });
 
-void test("a run Codex stopped by itself, or one that ended as the person took the tab, is not the person's Stop", () => {
-  for (const reason of ["stopped", "tookControl"] as const)
+void test("a run Codex stopped by itself, or one that ended as the person took the tab or sent a held form, is not the person's Stop", () => {
+  for (const reason of ["stopped", "tookControl", "sentForm"] as const)
     assert.deepEqual(
       [...foldsOf([run, ended(reason)])],
       [[0, { live: false, stopped: false, latest: true }]],
