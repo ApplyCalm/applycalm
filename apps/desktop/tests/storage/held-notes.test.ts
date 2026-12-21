@@ -7,6 +7,11 @@ import { askQuestion } from "@applycalm/core/questions";
 import { changeStatus, runsOf } from "@applycalm/core/runs";
 import { atWork, form, heldNote, lines, readOf, SITE } from "./held-setup.ts";
 
+/** Tells a page that is gone, which throws. */
+const gone = () => {
+  throw new Error("The page is gone");
+};
+
 void test("an end whose note is not kept is reported once, and its form waits to end until a read keeps the note", async () => {
   const lined = await lines((id) => id);
   const { application, held, told, refusing, failures, untilTold } = lined;
@@ -135,6 +140,25 @@ void test("an error while a note is kept is reported, not lost", async () => {
   held.watch.held(form("4f0c"), undefined);
   assert.deepEqual(await readOf(lined), [["4f0c"], [], [heldNote("4f0c")]]);
   assert.deepEqual(failures, ["Error: The page is gone"]);
+});
+
+void test("a page that cannot be told of a note leaves a retry set, and a read of the job still reads", async () => {
+  const lined = await lines((id) => id);
+  const { held, during, refusing, retries, failures, untilTold } = lined;
+  refusing.writes = 1;
+  during.change = gone;
+  held.watch.held(form("4f0c"), undefined);
+  // The next read keeps the note, so a retry left set comes of the pass the page broke.
+  await held.betweenNotes(async () => undefined);
+  assert.equal(retries.length, 1);
+  refusing.writes = 1;
+  held.watch.held(form("9a1b"), "4f0c");
+  await untilTold(2);
+  // The read keeps the newer form's note, and the page it tells is gone again.
+  during.change = gone;
+  assert.deepEqual(await readOf(lined), [["9a1b"], [], [heldNote("9a1b")]]);
+  const [disk, page] = ["Error: The disk is full", "Error: The page is gone"];
+  assert.deepEqual(failures, [disk, page, disk, page]);
 });
 
 void test("a held note kept after its form went leaves its job at work, though its run asked a question", async () => {
