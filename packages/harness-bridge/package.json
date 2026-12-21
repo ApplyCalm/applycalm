@@ -29,7 +29,7 @@
     "./tools/server": "./src/tools/server.ts"
   },
   "dependencies": {
-    "@agentclientprotocol/sdk": "2.13.2",
+    "@agentclientprotocol/sdk": "2.15.0",
     "@applycalm/browser-engine": "workspace:*",
     "@applycalm/core": "workspace:*",
     "@applycalm/resume-engine": "workspace:*",

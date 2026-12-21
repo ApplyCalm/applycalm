@@ -70,7 +70,7 @@
       "name": "@applycalm/harness-bridge",
       "version": "0.0.1",
       "dependencies": {
-        "@agentclientprotocol/sdk": "2.13.2",
+        "@agentclientprotocol/sdk": "2.15.0",
         "@applycalm/browser-engine": "workspace:*",
         "@applycalm/core": "workspace:*",
         "@applycalm/resume-engine": "workspace:*",
@@ -113,7 +113,7 @@
     "spikes/effect-harness": {
       "name": "spike-effect-harness",
       "dependencies": {
-        "@agentclientprotocol/sdk": "2.13.2",
+        "@agentclientprotocol/sdk": "2.15.0",
         "@effect/platform-node": "4.2.1",
         "effect": "4.2.1",
       },
@@ -150,7 +150,7 @@
     "spikes/opencode-lockdown": {
       "name": "spike-opencode-lockdown",
       "dependencies": {
-        "@agentclientprotocol/sdk": "2.13.2",
+        "@agentclientprotocol/sdk": "2.15.0",
         "@modelcontextprotocol/sdk": "1.32.2",
         "zod": "4.6.7",
       },
@@ -168,7 +168,7 @@
     "tar": "8.0.2",
   },
   "packages": {
-    "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@2.13.2", "", { "peerDependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/server"] }, "sha512-In+QiV+B2u5O4vC1TVTxRojsy+aFI8wdFJOUC7x9n2MdUzpRv6G2mR1O8kxAYhoIChVyTrrfTbi/cCcumWgqSQ=="],
+    "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@2.15.0", "", { "peerDependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/server"] }, "sha512-mB6TH8bRutv8sIO6/nfUzPbTGU+8wYgrK/YCl77CZppBw+LJngYIWVqho5W5ZdkUc7gApjw973HrRIAwfu6Cbg=="],
 
     "@applycalm/browser-engine": ["@applycalm/browser-engine@workspace:packages/browser-engine"],
 
