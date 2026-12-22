@@ -96,6 +96,14 @@ void test("a button named for sending is no answer, whatever the page says of it
       name,
     );
   }
+  for (const role of ["checkbox", "radio", "switch"])
+    assert.equal(
+      verdictOf(TICK, { ...YES, role, name: "Submit application" }),
+      "refuse:not_a_choice",
+      role,
+    );
+  // A read leaves out a name past 900 characters, so one it does not show may say anything.
+  assert.equal(verdictOf(TICK, { ...YES, name: "" }), "refuse:not_a_choice");
   // A box that agrees to messages is a choice by its role.
   assert.equal(verdictOf(TICK, { ...YES, role: "checkbox", name: "Send me news" }), "allow");
 });

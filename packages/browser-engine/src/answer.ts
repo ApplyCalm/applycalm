@@ -14,23 +14,26 @@ const POLL_MS = 50;
 
 /** The attribute by which a button of `role` says that it is on or off. */
 const answerAttribute = (role: string) => (role === "button" ? "aria-pressed" : "aria-checked");
+const ANSWER_ROLES = new Set(["button", "checkbox", "radio", "switch"]);
 
 /**
- * Whether `element` shows an answer, with the words of its question. Any button may say that it is
- * on or off, as one that saves a job does, so a plain one must stand under a question beside
- * another answer. A radio button's, a box's or a switch's role says already that it is a choice.
+ * Whether `element` shows an answer, with the words of its question, or that they are unread. Any
+ * button may say that it is on or off, as one that saves a job does, so a plain one must stand
+ * under a question beside another answer. The role of a radio button, a box or a switch says so.
  */
 export async function answerOf(
   element: ElementHandle,
-  { role, groups = [] }: Seen,
-): Promise<Pick<Element, "showsAnswer" | "beside">> {
+  seen: Seen,
+): Promise<Pick<Element, "showsAnswer" | "beside" | "written">> {
+  const { role, groups = [] } = seen;
+  if (!ANSWER_ROLES.has(role)) return { showsAnswer: false };
   const state = await element.getAttribute(answerAttribute(role));
   if (state !== "true" && state !== "false") return { showsAnswer: false };
-  const around = await aroundOf(element, role);
-  if (around === null) return { showsAnswer: false };
-  const { words, paired } = around;
-  if (role === "button" && !(paired && (words !== "" || groups.length > 0)))
-    return { showsAnswer: false };
+  const around = await aroundOf(element, seen);
+  // Only the person answers a question the guard cannot read.
+  if (around === "unread") return { showsAnswer: false, written: "unread" };
+  const { words, asks, paired } = around;
+  if (role === "button" && !(paired && (asks || groups.length > 0))) return { showsAnswer: false };
   return { showsAnswer: true, ...(words === "" ? {} : { beside: words }) };
 }
 

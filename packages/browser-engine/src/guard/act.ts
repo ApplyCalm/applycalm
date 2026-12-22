@@ -183,7 +183,9 @@ const ANSWER_ROLES = new Set(["button", "checkbox", "radio", "switch"]);
 export function answerButton(element: Element): boolean {
   const tag = tagOf(element);
   if (element.showsAnswer !== true || !ANSWER_ROLES.has(element.role)) return false;
-  if (element.role === "button" && namesSending(element.name)) return false;
+  // A read leaves out a name past 900 characters, so a button that shows none may say "Submit".
+  if (element.role === "button" && element.name === "") return false;
+  if (namesSending(element.name, element.role)) return false;
   if (tag === "button" || tag === "input") return typeOf(element) === "button";
   return element.role === "button" && !BLOCKED_CLICK_TAGS.has(tag);
 }

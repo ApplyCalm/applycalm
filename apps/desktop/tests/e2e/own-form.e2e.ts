@@ -41,6 +41,11 @@ void test(
       refused: {
         private: { refused: "sensitive_field" },
         privateBeside: { refused: "sensitive_field" },
+        // "Select one" and another answer's label stand nearer than the private question.
+        privatePastHow: { refused: "sensitive_field" },
+        privatePastLabel: { refused: "sensitive_field" },
+        // The page holds more words than the guard reads, so what it asks is not known.
+        unread: { refused: "sensitive_field" },
         // A script's request shows as no form, so a button that may send is never pressed.
         alone: { refused: "not_a_choice" },
         sends: { refused: "not_a_choice" },

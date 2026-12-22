@@ -66,6 +66,28 @@
           <button type="button" aria-pressed="false">Keep a draft</button>
           <button type="button" id="next">Next</button>
         </div>
+        <p>Year of birth</p>
+        <div>
+          <p>Select one</p>
+          <div data-press="keeps">
+            <button type="button" aria-pressed="false">The nineties</button>
+            <button type="button" aria-pressed="false">Later</button>
+          </div>
+        </div>
+        <p>Bank account type</p>
+        <div data-press="keeps">
+          <button type="button" role="radio" aria-checked="false" aria-labelledby="shared"></button>
+          <span id="shared">Shared</span>
+          <button type="button" role="radio" aria-checked="false" aria-labelledby="sole"></button>
+          <span id="sole">Sole</span>
+        </div>
+        <div>
+          <p>Passport type</p>
+          <p id="notes"></p>
+          <div data-press="keeps">
+            <div role="radio" aria-checked="false" tabindex="0">Paper</div>
+          </div>
+        </div>
       </form>
     </main>
     <script>
@@ -94,6 +116,8 @@
       for (const id of ["dead", "posts", "renamed", "leaves", "next"])
         document.getElementById(id).addEventListener("click", () => window.pressed.push(id));
       document.getElementById("terms").textContent = "I have read the terms. ".repeat(50).trim();
+      // More words than the guard reads around a button.
+      document.getElementById("notes").textContent = "A long note. ".repeat(10_000);
       document.getElementById("leaves").addEventListener("click", () => {
         location.href = "/links";
       });

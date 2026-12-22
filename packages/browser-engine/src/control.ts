@@ -301,11 +301,11 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
   return {
     ...seen,
     ...(listed ? { inList: true } : {}),
-    ...(await answerOf(element, seen)),
     tag,
     inForm,
     actsElsewhere: baseElsewhere || clickInterferes,
     written,
+    ...(await answerOf(element, seen)),
     ...(type === null ? {} : { type }),
     ...(autocomplete === null ? {} : { autocomplete }),
     ...(placeholder === null ? {} : { placeholder }),
