@@ -2,7 +2,7 @@
 
 ## Now
 
-PRs 381 and 382. Verify the audit exception, CI and final reviews. The owner merges each PR.
+PR 381. Codex sign-in tests passed. Check the plist exception for patched copies.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -10,12 +10,12 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
 2. Make the release build fail if `NSAllowsArbitraryLoads` is true. The [packaging spike](./spikes/electron-package/README.md) only prints it.
-3. Done.
+3. Finish `tests-changed`, `red-check`, package coverage floors and the remaining [first app checks](./docs/CHECKS.md#checks-to-build-with-the-first-app-code).
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
-5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later, and `--ignore=GHSA-rfgr-cjwv-66j6` once it allows `semver` 7.8.6 or later (Question 103).
+5. Remove audit exceptions as electron-builder upgrades (Q103). GHSA-g3hv-75wg-m249 needs minimatch 11.0.1, GHSA-c859-jr93-m5j4 minimatch 11.0.8, GHSA-c6wh-w8c3-cv3g glob 15.0.0 and GHSA-rfgr-cjwv-66j6 semver 7.8.6. Retire GHSA-rwwr-mcmf-whxp when plist changes.
 6. Done.
 7. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
-8. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts`), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
+8. For Phase 2 Codex sign-in, use T3 Code’s `CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts`. Settle eligibility, token storage, Codex home and button branding with the owner ([roadmap](./docs/ROADMAP.md)).
 9. Before the browser or the guard ships, look again at two settings of a person's build: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
 10. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them.
 11. Done.
@@ -354,6 +354,7 @@ The stack holds 235 to 246.
 353. Order late holds and ends with feed messages (PR 373).
 354. Check for site answers during window teardown (PR 373).
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
+356. PR 381. Test renderer cache invalidation on deletion, tsconfig and timestamp changes, and design checks during media, scroll and state changes. Check worker limits, the five-second saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 
 ## Questions
 
@@ -367,4 +368,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Limit the plist audit exception to the verified XML parser.
+- 2026-12-22 Restore the Codex account probe before model selection and plugin startup.

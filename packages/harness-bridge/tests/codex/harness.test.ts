@@ -7,7 +7,6 @@ import { Effect } from "effect";
 import { CodexGone } from "../../src/codex/client.ts";
 import { codexHarness } from "../../src/codex/harness.ts";
 import {
-  ownSetupLaunchArguments,
   probeLaunchArguments,
   ProviderNotConfirmed,
   ServerNameTaken,
@@ -80,47 +79,41 @@ const SERVER = {
   toolTimeoutSec: 5,
 };
 
-void test("codexHarness with an explicit locked model spawns one app-server per turn and caches version and catalog", async () => {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "harness-fast-"));
-  const spawnLog = join(folder, "spawns.jsonl");
-  const said: string[] = [];
-  try {
-    const harness = codexHarness({
-      program: mockServer,
-      model: "gpt-6.2-sol",
-      env: {
-        PATH: process.env["PATH"] ?? "",
-        APPLYCALM_SPAWN_LOG: spawnLog,
-      },
-    });
-    const turn = {
-      cwd: folder,
-      prompt: "test",
-      compactPrompt: "test",
-      task: "say hi",
-      server: SERVER,
-      said: async (words: string) => {
-        said.push(words);
-      },
-    };
-    assert.equal(await Effect.runPromise(harness.runTurn(turn)), "completed");
-    assert.deepEqual(said, ["Hi there."]);
-
-    const afterFirst = readLines(spawnLog);
-    const appServers1 = afterFirst.filter((argv) => argv[0] === "app-server");
-    assert.equal(appServers1.length, 1);
-    assert.ok(appServers1[0]?.some((arg) => arg.includes("model_catalog_json")));
-
-    // Second turn reuses cached version and bundled catalog, spawning only the single app-server.
-    assert.equal(await Effect.runPromise(harness.runTurn(turn)), "completed");
-    const added = readLines(spawnLog).slice(afterFirst.length);
-    assert.equal(added.length, 1);
-    assert.equal(added[0]?.[0], "app-server");
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+for (const ownSetup of [false, true]) {
+  void test(`signed-out Codex checks the account before any catalog or plugin launch, own setup ${String(ownSetup)}`, async () => {
+    mkdirSync(runs, { recursive: true });
+    const folder = mkdtempSync(join(runs, "signed-out-probe-"));
+    const log = join(folder, "spawns.jsonl");
+    try {
+      const harness = codexHarness({
+        program: mockServer,
+        ownSetup,
+        model: "missing-model",
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          APPLYCALM_SIGNED_OUT: "1",
+          APPLYCALM_SPAWN_LOG: log,
+        },
+      });
+      const failure = await Effect.runPromise(
+        Effect.flip(
+          harness.runTurn({
+            cwd: folder,
+            prompt: "test",
+            compactPrompt: "test",
+            task: "say hi",
+            server: SERVER,
+          }),
+        ),
+      );
+      assert.ok(failure instanceof CodexSignedOut, String(failure));
+      assert.deepEqual(readLines(log), [["--version"], probeLaunchArguments()]);
+      assert.equal(existsSync(join(folder, "applycalm-catalog.json")), false);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+}
 
 void test("codexHarness with an explicit locked model still refuses signed-out accounts before thread/start", async () => {
   mkdirSync(runs, { recursive: true });
@@ -149,37 +142,6 @@ void test("codexHarness with an explicit locked model still refuses signed-out a
     );
     assert.ok(failure instanceof CodexSignedOut, String(failure));
     assert.equal(existsSync(methodLog), false);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
-void test("codexHarness in ownSetup mode spawns a single app-server with ownSetupLaunchArguments", async () => {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "harness-own-"));
-  const spawnLog = join(folder, "spawns.jsonl");
-  try {
-    const harness = codexHarness({
-      program: mockServer,
-      ownSetup: true,
-      env: {
-        PATH: process.env["PATH"] ?? "",
-        APPLYCALM_SPAWN_LOG: spawnLog,
-      },
-    });
-    const status = await Effect.runPromise(
-      harness.runTurn({
-        cwd: folder,
-        prompt: "test",
-        compactPrompt: "test",
-        task: "say hi",
-        server: SERVER,
-      }),
-    );
-    assert.equal(status, "completed");
-    const appServers = readLines(spawnLog).filter((argv) => argv[0] === "app-server");
-    assert.equal(appServers.length, 1);
-    assert.deepEqual(appServers[0], ownSetupLaunchArguments());
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

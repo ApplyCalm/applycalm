@@ -5,7 +5,6 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Data, Effect, PubSub, Redacted, Schema } from "effect";
 import { CLIENT_INFO, type CodexClient, type CodexEvent, CodexGone, initialize } from "./client.ts";
-import { binaryCacheKey, makeBinaryCache } from "./binary-cache.ts";
 import { checkPictures } from "./traits.ts";
 
 /** No Codex program ran from the PATH or path the run gives it. */
@@ -33,32 +32,22 @@ export const parseCodexVersion = (printed: string): string =>
 
 // How long `codex --version` may take, on the run's clock. A stopped run stops the command too.
 const VERSION_MS = 5000;
-const versionCache = makeBinaryCache<string>();
 
 /** Runs `codex --version` and accepts any installed version. Fails only if Codex cannot run. */
 export const codexInstalled = (program: string, env: Readonly<Record<string, string>>) =>
-  Effect.suspend(() => {
-    const key = binaryCacheKey(program, env);
-    const cached = key === undefined ? undefined : versionCache.get(key);
-    if (cached !== undefined) return Effect.succeed(cached);
-    return Effect.tryPromise({
-      try: (signal) => promisify(execFile)(program, ["--version"], { env, signal }),
-      catch: (error) => new CodexNotFound({ message: String(error) }),
-    }).pipe(
-      Effect.timeoutOrElse({
-        duration: VERSION_MS,
-        orElse: () =>
-          Effect.fail(
-            new CodexNotFound({ message: `No answer to --version in ${String(VERSION_MS)} ms` }),
-          ),
-      }),
-      Effect.map((printed) => {
-        const version = parseCodexVersion(printed.stdout);
-        if (key !== undefined) versionCache.set(key, version);
-        return version;
-      }),
-    );
-  });
+  Effect.tryPromise({
+    try: (signal) => promisify(execFile)(program, ["--version"], { env, signal }),
+    catch: (error) => new CodexNotFound({ message: String(error) }),
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: VERSION_MS,
+      orElse: () =>
+        Effect.fail(
+          new CodexNotFound({ message: `No answer to --version in ${String(VERSION_MS)} ms` }),
+        ),
+    }),
+    Effect.map((printed) => parseCodexVersion(printed.stdout)),
+  );
 
 const AccountAnswer = Schema.Struct({
   account: Schema.NullOr(Schema.Struct({ type: Schema.String })),
@@ -175,28 +164,6 @@ const modelOf = (client: CodexClient, named: string | null, ownPictures: boolean
     return yield* new NoModel();
   });
 
-/** Verifies Codex is signed in on an already-initialized client, failing with `CodexSignedOut`. */
-export const checkAccount = (client: CodexClient, cwd: string) =>
-  Effect.gen(function* () {
-    const answer = yield* client.request("account/read", {}, AccountAnswer);
-    if (answer.account === null && answer.requiresOpenaiAuth)
-      yield* Effect.fail(new CodexSignedOut({ inFile: yield* signInInFile(client, cwd) }));
-  });
-
-/** Resolves the model a run uses on an already-initialized, signed-in client. */
-export const resolveModel = (
-  client: CodexClient,
-  cwd: string,
-  preferredModel?: string,
-  ownPictures = false,
-) =>
-  Effect.gen(function* () {
-    const chosen = preferredModel?.trim() ?? "";
-    if (chosen !== "") return yield* modelOf(client, chosen, ownPictures);
-    const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
-    return yield* modelOf(client, read.config.model ?? null, ownPictures);
-  });
-
 /** Makes the handshake, checks the person is signed in, and answers the model a run uses. */
 export const probeCodex = (
   client: CodexClient,
@@ -206,8 +173,13 @@ export const probeCodex = (
 ) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
-    yield* checkAccount(client, cwd);
-    return yield* resolveModel(client, cwd, preferredModel, ownPictures);
+    const answer = yield* client.request("account/read", {}, AccountAnswer);
+    if (answer.account === null && answer.requiresOpenaiAuth)
+      return yield* Effect.fail(new CodexSignedOut({ inFile: yield* signInInFile(client, cwd) }));
+    const chosen = preferredModel?.trim() ?? "";
+    if (chosen !== "") return yield* modelOf(client, chosen, ownPictures);
+    const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
+    return yield* modelOf(client, read.config.model ?? null, ownPictures);
   });
 
 // Only compare the reported path. A harness cannot choose a folder for ApplyCalm to read.
