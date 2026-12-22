@@ -2,7 +2,7 @@
 
 ## Now
 
-Guard PR (`guard/ats-combobox-and-playbook-clicks`): ready.
+PR 382. Seven desktop suites passed. Check CI.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -370,4 +370,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Added guarded playbook clicks and ARIA comboboxes.
+- 2026-12-22 Stop queued clicks and report unrestored fields.

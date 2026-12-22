@@ -2,7 +2,7 @@
 // person's in the tab gives it to them at once, as Take control and the agent's handoff do, and
 // the agent acts on it no more. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
-import { agentActsOn, agentDrivesPresses, asAgent, personTakes, presses } from "./presses.ts";
+import { agentActsOn, agentDrivesPresses, agentMoves, personTakes, presses } from "./presses.ts";
 
 /** What an act or a move of the agent's throws once the tab is the person's. */
 export class PersonsTab extends Error {
@@ -13,8 +13,8 @@ export class PersonsTab extends Error {
 
 export interface TabOwner {
   /**
-   * Runs one of the agent's acts. Input in the tab while it runs is the act's own: Playwright's
-   * clicks reach the tab as mouse events. Throws, and runs nothing, once the tab is the person's.
+   * Only the driver knows when it sends input. Keep form posts held throughout the act, even
+   * while the person can take control during a wait.
    */
   readonly agentActs: <A>(act: () => Promise<A>) => Promise<A>;
   /** Throws once the tab is the person's, before a step that sends no input, such as opening a page. */
@@ -50,7 +50,7 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   return {
     agentActs: async (act) => {
       agentMay();
-      return await asAgent(page, act);
+      return await agentMoves(act);
     },
     agentMay,
     toPerson: () => {

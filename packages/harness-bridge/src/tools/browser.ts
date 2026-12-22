@@ -142,6 +142,8 @@ const ACT_REFUSALS = {
     "A line break in a one-line field would press Enter. Type one line, or use a text box for several.",
   no_such_option:
     "That list has no option with that value or label. Name one the latest read shows.",
+  field_changed:
+    "The list could not restore its previous text. Leave the field for the person and flag it for review at handover.",
   drawn_list:
     "ApplyCalm does not choose in a list the page draws itself, as only clicks choose in it. Leave that list to the person, with no question for it, since no answer would let you choose in it. Go on with the other fields, and name it to the person when you hand over or end your turn. It does not hold back the handover.",
   not_a_moving_key:

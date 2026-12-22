@@ -3,7 +3,9 @@
 // rule 28).
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
+import type { WebContents } from "electron";
 import type { ElementHandle, Frame, Page } from "playwright-core";
+import { dispatchClick } from "./click.ts";
 import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
 import { controlOf } from "./control.ts";
 import { elementLinesOf, type Seen } from "./elements.ts";
@@ -18,7 +20,7 @@ import { onConfirmedSite } from "./guard/site.ts";
 import { withElement } from "./links.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused } from "./posts.ts";
-import { asAgent } from "./presses.ts";
+import { agentMoves, asAgent } from "./presses.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { keyOf } from "./values.ts";
 
@@ -49,7 +51,7 @@ function stillAtWork(ended: AbortSignal, mayDrive?: () => void): void {
  * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
  * regular file. `no_such_option`: the <select> has no option of that value or label.
  */
-type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option";
+type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option" | "field_changed";
 
 export type ActResult =
   | { readonly acted: true }
@@ -120,6 +122,7 @@ interface PageNode extends FocusNode {
 type ElementAct = Exclude<Act, { kind: "scroll" }>;
 
 interface PerformState {
+  readonly page: WebContents;
   readonly ended: AbortSignal;
   readonly mayDrive?: (() => void) | undefined;
   readonly testedPlaybook: boolean;
@@ -139,6 +142,7 @@ async function choose(
   if (control.tag.toLowerCase() !== "select") {
     if (!state.testedPlaybook || control.role !== "combobox") return { refused: "drawn_list" };
     return chooseCombobox(element, control, option, {
+      page: state.page,
       timeout: ACT_MS,
       ended: state.ended,
       stillAtWork: () => stillAtWork(state.ended, state.mayDrive),
@@ -175,7 +179,8 @@ async function perform(
     stillAtWork(state.ended, state.mayDrive);
     await element.press(act.key, timeout);
   } else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
-  else await element.click(timeout);
+  else if (!(await element.evaluate(dispatchClick, false)))
+    return { handoff: "button_needs_human" };
   return ACTED;
 }
 
@@ -191,6 +196,7 @@ function failedAct(cause: unknown, folder: string): ActResult {
 }
 
 interface OnElement {
+  readonly page: WebContents;
   readonly tab: Page;
   readonly act: ElementAct;
   readonly seen: Seen;
@@ -229,7 +235,11 @@ function handedOver(
     : { handoff: reason };
 }
 
-async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActResult> {
+async function actOnElement(
+  element: ElementHandle,
+  on: OnElement,
+  ready = false,
+): Promise<ActResult> {
   const frame = await element.ownerFrame();
   if (frame === null) return { refused: "unknown_element" };
   const control = { ...(await controlOf(element, on.seen)), persons: on.persons };
@@ -245,7 +255,14 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return handedOver(decision.reason, frame, on.confirmedSites);
+  if (on.act.kind === "click" && !ready) {
+    stillAtWork(on.ended, on.mayDrive);
+    await element.hover({ trial: true, timeout: ACT_MS });
+    stillAtWork(on.ended, on.mayDrive);
+    return actOnElement(element, on, true);
+  }
   const state = {
+    page: on.page,
     ended: on.ended,
     mayDrive: on.mayDrive,
     testedPlaybook: playbook?.status === "tested",
@@ -258,14 +275,9 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
     if (live === undefined || live.role !== on.seen.role || live.name !== on.seen.name)
       return { refused: "unknown_element" };
   }
-  try {
-    stillAtWork(on.ended, on.mayDrive);
-  } catch (cause) {
-    return failedAct(cause, on.folder);
-  }
-  return perform(element, control, on.act, state).catch((cause: unknown) =>
-    failedAct(cause, on.folder),
-  );
+  stillAtWork(on.ended, on.mayDrive);
+  const act = () => perform(element, control, on.act, state);
+  return needsLiveCheck ? act() : asAgent(on.page, act);
 }
 
 async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
@@ -314,6 +326,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
     const on = {
+      page,
       tab,
       act,
       seen: shown,
@@ -324,8 +337,10 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       mayDrive: scope.mayDrive,
       playbookFor: scope.playbookFor,
     };
-    const found = await asAgent(page, () =>
-      withElement(tab, act.ref, (element) => actOnElement(element, on)),
+    const found = await agentMoves(() =>
+      withElement(tab, act.ref, (element) =>
+        actOnElement(element, on).catch((cause: unknown) => failedAct(cause, on.folder)),
+      ),
     );
     if (found.gone) return { refused: "unknown_element" } satisfies ActResult;
     return handed(found.value);
