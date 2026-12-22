@@ -15,7 +15,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { FillTurnSchema } from "../shared/job.ts";
 import { firstSupportedLanguage, type Language, SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
-import { assetPath } from "./asset-path.ts";
+import { assetPath, CONTENT_TYPES, readAsset } from "./asset-path.ts";
 import { serveAnswers } from "./answers-ipc.ts";
 import { piCatalog } from "./pi-catalog.ts";
 import { serveApplications } from "./applications-ipc.ts";
@@ -32,7 +32,8 @@ import { devOrigin } from "./dev-run.ts";
 import { placeDownloads } from "./downloads.ts";
 import { described, errorLog } from "./error-log.ts";
 import { heldBy, type HeldLines, heldLines } from "./held-lines.ts";
-import { isMissing } from "./file-errors.ts";
+import { retryInAWhile } from "./held-note-queue.ts";
+import { type HeldJournal, heldJournal } from "./held-journal.ts";
 import {
   desktopCodexEnv,
   fakeReplyLog,
@@ -59,11 +60,13 @@ import { environmentRoots, findTool, piInstallation } from "./provider-find.ts";
 import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
-import { activityCheck, boxesByFile, testRun } from "./test-run.ts";
+import { activityCheck, boxesByFile, folderByFile, testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
+import { pageWork } from "./under-way.ts";
 import { windowPlace } from "./window-keep.ts";
 import { SMALLEST } from "./window-place.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
+import { workspaceFolder } from "./workspace-restore.ts";
 
 const keys = takePiKeys(process.env);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -79,15 +82,6 @@ const CONTENT_SECURITY_POLICY = [
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join("; ");
-const CONTENT_TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".woff2": "font/woff2",
-};
 
 // Tests start the app in the background, so it never takes the owner's focus (AGENTS.md rule 1).
 const {
@@ -103,6 +97,7 @@ if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
 // Electron draws a page's alert() and confirm() with this call, over whatever the owner does.
 if (inBackground) dialog.showMessageBox = boxesByFile(app.getPath("userData"));
+if (inBackground) dialog.showOpenDialog = folderByFile(app.getPath("userData"));
 // A dev build keeps its data apart from a person's build, and trusts its own dev server only.
 const devPage = devOrigin(process.env, APPLYCALM_DEV_BUILD);
 if (devPage !== undefined) {
@@ -112,8 +107,6 @@ if (devPage !== undefined) {
 // An error nothing catches goes to a log file in the app's data folder (ARCHITECTURE §9).
 const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
 const caught = catchUncaught(errors);
-// How long a held form's note not kept waits before it is tried again, as a full disk may clear.
-const HELD_NOTE_RETRY_MS = 10_000;
 // The one Codex sign-in at a time, and what a quit waits for: it, the CV import and the runs.
 const signIns = codexSignIns();
 // A quit also ends a stop the fake harness holds in a test, which the runs' quit waits for.
@@ -130,15 +123,6 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
   },
 ]);
-
-async function readAsset(file: string) {
-  try {
-    return await readFile(file);
-  } catch (error) {
-    if (isMissing(error)) return undefined;
-    throw error;
-  }
-}
 
 async function serveFile(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -307,6 +291,7 @@ function serveJobRuns(
     checkActivity,
     cleanupFailed: caught.cleanupFailed,
     takeFailed: caught.takeFailed,
+    underWay: pageWork,
   });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
@@ -366,6 +351,22 @@ const askedByBrowser = (
   personMoves: async () => runs()?.takeControl().catch(caught.takeFailed),
 });
 
+/** The forms held on the tab, whose endings the journal keeps when the database will not. */
+const heldOf = (
+  window: BrowserWindow,
+  workspace: Workspace,
+  journal: HeldJournal,
+  runs: () => JobRuns | undefined,
+): HeldLines =>
+  heldLines({
+    workspace,
+    ...heldBy(runs),
+    changed: changedIn(window),
+    failed: caught.actionFailed,
+    journal: journal.write,
+    later: retryInAWhile,
+  });
+
 async function start(): Promise<void> {
   if (fail === "start") throw new Error("A made-up failure as the app starts");
   const { platform } = process;
@@ -388,19 +389,20 @@ async function start(): Promise<void> {
   const window = await openWindow();
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
-  const folder = join(app.getPath("userData"), "workspace");
+  const folder = await workspaceFolder(app.getPath("userData"));
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
   const tabUser = (tabId?: number) => runs?.tabUser(tabId);
-  const downloads = placeDownloads({ workspace, folder, tabUser, changed: changedIn(window) });
-  const held = heldLines({
+  const downloads = placeDownloads({
     workspace,
-    ...heldBy(() => runs),
+    folder,
+    tabUser,
     changed: changedIn(window),
-    failed: caught.actionFailed,
-    later: (retry) => setTimeout(retry, HELD_NOTE_RETRY_MS),
+    underWay: pageWork,
   });
+  const journal = heldJournal(folder);
+  const held = heldOf(window, workspace, journal, () => runs);
   const asked = { downloads, forms: held.watch, ...askedByBrowser(settings, text, () => runs) };
   const browser = serveBrowser(window, workspace, asked);
   serveSettings(window, loaded, settings, { text, browser });
@@ -412,7 +414,7 @@ async function start(): Promise<void> {
   serveCvs(window, { workspace, messages: text, faces });
   serveApplications(window, workspace, folder);
   serveAnswers(window, workspace);
-  await settleLastQuit(workspace, folder, caught.actionFailed);
+  await settleLastQuit({ workspace, folder, journal, failed: caught.actionFailed });
   serveSettingsInfo(window, {
     workspace,
     folder,

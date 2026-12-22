@@ -2,8 +2,9 @@ import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { addEntry } from "@applycalm/core/profile";
-import { answerSite, askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
+import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
+import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -33,7 +34,7 @@ async function confirm(workspace: Workspace, application: number, url: string) {
   await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: "Its careers page." }));
   const domain = new URL(url).hostname;
   await workspace(askSite(run, domain));
-  await workspace(answerSite(application, { domain, confirmed: true }));
+  await workspace(answerCard(application, { domain, confirmed: true }));
   await workspace(endRun(run, "ended"));
 }
 

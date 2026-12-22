@@ -151,6 +151,8 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];
   if (event.kind === "held") return [heldLine(event, view)];
+  if (event.kind === "missingFiles")
+    return event.files.map((file) => ({ kind: "missingFile", at, file }));
   if (event.kind === "download") {
     const { file, kept, why } = event;
     return [

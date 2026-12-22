@@ -7,9 +7,17 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { listApplications } from "@applycalm/core/applications";
 import { messagesOf } from "@applycalm/core/messages";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { NextTurns } from "../../src/main/job-next.ts";
-import { linkToRun, startJob, startSent } from "../../src/main/job-start.ts";
+import { type JobRunOptions, nextTurnsOf } from "../../src/main/job-run.ts";
+import { linkToRun, startJob, startSent, startShown, startsOf } from "../../src/main/job-start.ts";
+import { readerManager } from "../../src/main/job-readers.ts";
+import { sharedRuns } from "../../src/main/job-tools.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINKS = [
@@ -116,3 +124,59 @@ void test("from the message box a link starts its run as before, and a file's ad
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+const CODEX: Settings = { language: "en", appearance: "light" };
+const PI: Settings = { ...CODEX, piModel: "openai/sample" };
+
+void test("a job sent to an AI Settings no longer names starts nothing, and says so", async () => {
+  const sent: string[] = [];
+  const send = async (text: string) => {
+    sent.push(text);
+    return { kind: "started" as const, application: 4 };
+  };
+  const job = { sent: LINKS[0] ?? "", to: { provider: "codex", model: null } } as const;
+  assert.deepEqual(await startShown({ settings: () => PI, runs: { send } }, job), {
+    kind: "agentChanged",
+  });
+  const other = { sent: job.sent, to: { provider: "pi", model: "openai/other" } } as const;
+  assert.deepEqual(await startShown({ settings: () => PI, runs: { send } }, other), {
+    kind: "agentChanged",
+  });
+  assert.deepEqual(sent, []);
+  assert.deepEqual(await startShown({ settings: () => CODEX, runs: { send } }, job), {
+    kind: "started",
+    application: "4",
+  });
+  assert.deepEqual(sent, [job.sent]);
+});
+
+void test("a default picked after the person sent a job does not take its first turn", () =>
+  inWorkspace(async (workspace, folder) => {
+    let settings = CODEX;
+    const asked: string[] = [];
+    const { options, application, link } = await setup(workspace, folder, (_, _own, agent) => {
+      asked.push(agent?.piModel ?? "codex");
+      return fakeHarness([], { ended: "failed" });
+    });
+    const agentOf: JobRunOptions["agentOf"] = (pick) => runAgent(folder, settings, pick);
+    const runs = sharedRuns({ ...options, agentOf }, readerManager(options.tab, options.changed));
+    const { next } = nextTurnsOf(runs, oneAtATime());
+    const turned = Promise.withResolvers<void>();
+    // The job's own turn needs the tab, so a turn with no tools stands in for it here.
+    const runTurn: NextTurns["runTurn"] = async (scope) => {
+      const chosen = scope.chosen === undefined ? {} : { chosen: scope.chosen };
+      const turn = { application, link, turn: words(link), tools: emptyServer };
+      await next.runTurn({ ...turn, ...chosen });
+      await next.runTurn(turn);
+      turned.resolve();
+      return false;
+    };
+    const quiet = { ...next, changed: () => undefined, runTurn };
+    const sending = startsOf(quiet, agentOf).send(LINKS[0] ?? "");
+    // The person picks another default as the application is made, before its turn starts.
+    settings = PI;
+    assert.equal((await sending).kind, "started");
+    await turned.promise;
+    // The turn after it follows Settings, as every turn with no pick does.
+    assert.deepEqual(asked, ["codex", "openai/sample"]);
+  }));

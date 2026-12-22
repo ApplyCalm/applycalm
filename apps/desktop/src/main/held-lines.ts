@@ -7,8 +7,21 @@ import {
   type HeldForm,
   sendForm,
 } from "@applycalm/browser-engine/held";
-import { noteHeld, noteHeldEnded, noteLetGo, takeBackLetGo } from "@applycalm/core/held-forms";
-import { keepAll, keepNote, type Notes, type NoteTarget, tellFeed } from "./held-note-queue.ts";
+import {
+  type HeldRecord,
+  noteHeld,
+  noteHeldEnded,
+  noteLetGo,
+  takeBackLetGo,
+} from "@applycalm/core/held-forms";
+import {
+  journal,
+  keepAll,
+  keepNote,
+  type Notes,
+  type NoteTarget,
+  tellFeed,
+} from "./held-note-queue.ts";
 import type { JobRuns } from "./job-run.ts";
 import type { Runs } from "./job-tools.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -60,6 +73,8 @@ export interface HeldOptions {
    * Without it, such a note waits for the next note or read (Next 347).
    */
   readonly later?: (retry: () => void) => void;
+  /** Keeps the notes the database has not taken, for the next start, before it returns. */
+  readonly journal?: (records: readonly HeldRecord[]) => void;
 }
 
 export interface HeldLines {
@@ -183,6 +198,7 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
 /** An end or replacement can settle the form before the correction gets its turn. */
 async function correctRelease(sending: Sending, application: number, form: string) {
   const { notes, letGo, owners } = sending;
+  const record = { kind: "backTaken", application, form } as const;
   const dependsOnForm = (item: NoteTarget) =>
     item.application === application && (item.form === form || item.replaced === form);
   const undo = () => takeBackLetGo(application, form);
@@ -200,7 +216,7 @@ async function correctRelease(sending: Sending, application: number, form: strin
       held: () => owners.has(form),
       saved: () => owners.delete(form),
     };
-    const correction = keepNote(notes, { application, form, closeHeld }, undo, () =>
+    const correction = keepNote(notes, { application, form, record, closeHeld }, undo, () =>
       letGo.delete(form),
     );
     // The caller reports this error. The retry must not repeat the notice.
@@ -212,6 +228,7 @@ async function correctRelease(sending: Sending, application: number, form: strin
       notes.pending.delete(item);
       notes.pending.add(item);
     }
+    journal(notes);
     throw error;
   }
   letGo.delete(form);
@@ -252,6 +269,7 @@ function actions(sending: Sending) {
     },
     quit: async (stopping?: Promise<void>) => {
       notes.phase = "stopping";
+      if (notes.pending.size > 0) journal(notes);
       try {
         disablePresses(sending);
         await stopping;
@@ -269,12 +287,18 @@ function actions(sending: Sending) {
   };
 }
 
-function queueEnd(notes: Notes, target: NoteTarget, end: FormEnd, shown: Map<string, number>) {
+function queueEnd(
+  notes: Notes,
+  target: Omit<NoteTarget, "record">,
+  end: FormEnd,
+  shown: Map<string, number>,
+) {
   const { application, form } = target;
   const noted = { form, sent: end === "sent", at: new Date().toISOString() };
   const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
   const write = () => noteHeldEnded(application, note);
-  keepNote(notes, target, write, () => shown.delete(form));
+  const record = { kind: "ended", application, note } as const;
+  keepNote(notes, { ...target, record }, write, () => shown.delete(form));
 }
 
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
@@ -315,7 +339,8 @@ export function heldLines(options: HeldOptions): HeldLines {
     options.toPerson(application, form.tab);
     // A form gone before its note is kept waits on the person no more (Next 347).
     const write = () => noteHeld(application, note, replaced, owners.has(form.id));
-    keepNote(notes, { application, form: form.id, replaced }, write, () => {
+    const record = { kind: "held", application, note, replaced } as const;
+    keepNote(notes, { application, form: form.id, replaced, record }, write, () => {
       // Its note drops the notes of this application's line only.
       if (replaced !== undefined && shown.get(replaced) === application) shown.delete(replaced);
       shown.set(form.id, application);

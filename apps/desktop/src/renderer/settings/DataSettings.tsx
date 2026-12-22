@@ -4,11 +4,13 @@ import { Button } from "@applycalm/ui";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
+import { type RestoreActions, RestoreRow } from "./RestoreRow.tsx";
 
 type Trouble = "export" | "copy";
 
 /** What the section's buttons do: the main process's, or the preview's made-up ones. */
-export type DataActions = Pick<ApplyCalmBridge, "exportWorkspace" | "copyDiagnostics">;
+export type DataActions = RestoreActions &
+  Pick<ApplyCalmBridge, "exportWorkspace" | "copyDiagnostics">;
 
 function DataFeedback({
   exported,
@@ -87,6 +89,7 @@ export function DataSettings({ actions }: { readonly actions: DataActions }) {
           </Button>
         }
       />
+      <RestoreRow actions={actions} />
       <SettingsRow
         heading="h3"
         title={t("settings.data.diagnosticsTitle")}

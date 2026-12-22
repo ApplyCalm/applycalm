@@ -17,6 +17,7 @@ import {
 import { stopNote, stoppedFor } from "./job-turn-end.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { cleanup, type Step, type TurnFiber } from "./turn-ends.ts";
+import { allOver } from "./under-way.ts";
 
 /** Keep listening for input while the app checks whether an answer starts another fill. */
 export interface FillSequence {
@@ -41,7 +42,7 @@ export async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> 
     await Promise.all([...runs.working.values()].map((fiber) => runs.ends.stop(fiber)));
   } finally {
     // Even if a tool server fails to close, each turn must save its end and remove its folder.
-    await Promise.allSettled(runs.quitting.turns);
+    await allOver(runs.quitting.turns);
   }
 }
 

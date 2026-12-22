@@ -58,7 +58,7 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
   const answer = (confirmed: boolean) =>
     actions === undefined || domain === undefined
       ? undefined
-      : () => actions.answerSite(domain, confirmed);
+      : () => actions.answerSite({ domain, asked: item.at.toISOString(), confirmed });
   if (item.answer !== undefined) {
     const yes = item.answer === "yes";
     return (

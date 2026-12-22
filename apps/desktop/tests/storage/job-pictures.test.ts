@@ -19,7 +19,6 @@ import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, dueTurn, proposeCv } from "@applycalm/core/fit";
 import { addEntry } from "@applycalm/core/profile";
 import {
-  answerSite,
   askSite,
   endRun,
   listConfirmedSites,
@@ -28,6 +27,7 @@ import {
   startRun,
 } from "@applycalm/core/runs";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
+import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { emailTurnScope, packTurnScope } from "../../src/main/job-pack.ts";
@@ -103,7 +103,7 @@ async function ready(
   await workspace(proposeRoute(run, route));
   if (route.kind === "employer_site") {
     await workspace(askSite(run, HOST));
-    await workspace(answerSite(application, { domain: HOST, confirmed: true }));
+    await workspace(answerCard(application, { domain: HOST, confirmed: true }));
   }
   await workspace(endRun(run, "ended"));
   const entry = await workspace(addEntry(ENTRY));

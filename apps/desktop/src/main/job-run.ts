@@ -18,7 +18,7 @@ import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
-import type { FillTurnSchema } from "../shared/job.ts";
+import type { FillTurnSchema, SiteAnswer } from "../shared/job.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
@@ -35,7 +35,7 @@ import {
 import { cleanup } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
-import { type StartResult, startJob, startSent } from "./job-start.ts";
+import { type StartResult, startsOf } from "./job-start.ts";
 import { startAfterHandover, tabReaders } from "./job-handover.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
@@ -63,6 +63,7 @@ import {
   type ProviderAsk,
   type RunAgent,
 } from "./run-agent.ts";
+import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
@@ -95,6 +96,8 @@ export interface JobRunOptions {
   readonly appLanguage: () => Language;
   /** The forms on `application`'s line, on the tab `tabId` if given, which leaving work drops. */
   readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
+  /** What a quit waits for besides the turns, which the page's calls add to. */
+  readonly underWay?: UnderWay;
 }
 
 /** What a turn with tools of its own makes them from. */
@@ -250,7 +253,7 @@ export interface JobRuns {
   readonly asked: (application: number) => ProviderAsk | undefined;
   readonly answerSite: (
     application: number,
-    answer: { readonly domain: string; readonly confirmed: boolean },
+    answer: Omit<SiteAnswer, "application">,
   ) => Promise<void>;
   /** The person's Tailor and fill on the fit card, with the CV and the language they kept. */
   readonly chooseCv: (application: number, cv: number, language: string) => Promise<void>;
@@ -398,13 +401,7 @@ type StartChecks = Pick<HandoverChecks, "when" | "claim">;
  * waits until the turn is over.
  */
 async function queuedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, start: StartChecks) {
-  const turn = startedTurn(runs, starting, asQueued(runs, scope), start);
-  runs.quitting.turns.add(turn);
-  try {
-    return await turn;
-  } finally {
-    runs.quitting.turns.delete(turn);
-  }
+  return untilOver(runs.quitting.turns, startedTurn(runs, starting, asQueued(runs, scope), start));
 }
 
 /** The steps of `queuedTurn`. */
@@ -473,6 +470,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     changed: options.changed,
     playbooks: options.playbooks,
     appLanguage: options.appLanguage,
+    underWay: runs.quitting.turns,
     runTurn: (scope) => queued(scope, () => true),
     runIfIdle: (scope) =>
       queued(scope, () => idleFor(runs, scope, anyWorking), "sequence" in scope),
@@ -507,8 +505,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     changed(application);
   };
   return {
-    start: (sent, roleTitle) => startJob(next, sent, roleTitle),
-    send: (sent) => startSent(next, sent),
+    ...startsOf(next, options.agentOf),
     goOn: (application, link, confirmed, current = stillCurrent(application)) => {
       const turns = retry(current);
       return goOn(confirmed ? confirmedTurns(turns, confirmed) : turns, application, link);

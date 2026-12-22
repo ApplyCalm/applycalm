@@ -202,6 +202,12 @@ export const NewRunEvent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
   /** The person has no CV, so no turn could propose one. */
   Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
+  /** The attachments the turn worked without, by name, as their files were gone. */
+  Schema.Struct({
+    kind: Schema.Literal("missingFiles"),
+    files: Schema.Array(Schema.String),
+    ...at,
+  }),
   /** The changes to CV `cv` a tailoring turn kept, which wait on the person (tailor.ts). */
   Schema.Struct({
     kind: Schema.Literal("tailor"),

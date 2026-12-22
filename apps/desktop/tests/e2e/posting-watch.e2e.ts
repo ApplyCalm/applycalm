@@ -19,6 +19,7 @@ import {
 } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import {
+  askedAt,
   endings,
   firstTurnCalls,
   runsShown,
@@ -273,12 +274,13 @@ void test(
       await openAgain(page);
       await untilSettled(page);
       const settled = shownId(page);
-      const no = { application: settled, domain: new URL(FORM).hostname, confirmed: false };
+      const shownCard = { domain: new URL(FORM).hostname, asked: await askedAt(page) };
+      const no = { application: settled, ...shownCard, confirmed: false };
       await page.evaluate((answer) => window.applycalm.answerSite(answer), no);
       // Turns begin one at a time, and each stops the one at work, so once another application's
       // turn works, a look again the answer started would have ended as stopped.
       const other = await page.evaluate(
-        (link) => window.applycalm.startJob(link),
+        (link) => window.applycalm.startJob(link, { provider: "codex", model: null }),
         postingOf("other"),
       );
       assert.equal(other.kind, "started");

@@ -78,6 +78,14 @@ export const runsShown = async (page: Page) => {
 export const stopNote = (page: Page, say: Say) =>
   page.getByText(say("run.ended.byPerson"), { exact: true });
 
+/** When the agent last asked about a site for the application the page shows, as its card has it. */
+export async function askedAt(page: Page): Promise<string> {
+  const events = (await runsShown(page)).flatMap((run) => run.events);
+  const ask = events.findLast((event) => event.kind === "site");
+  if (ask === undefined) throw new Error("No site is asked about.");
+  return ask.at;
+}
+
 /** How each run of the application the page shows ended, or that it works. */
 export const endings = async (page: Page) =>
   (await runsShown(page)).map((run) => {

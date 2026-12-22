@@ -148,6 +148,44 @@ void test(
 );
 
 void test(
+  "a close for a tab that closed by itself meanwhile leaves its neighbour open",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("popup-neighbour"), SETTINGS);
+    try {
+      await open(app, forms.pageUrl("popups"), "Orchard Lane links");
+      const tab = tabPage(app, "popups");
+      const first = await popupOf(tab, () => tab.evaluate(() => window.open("/account") !== null));
+      const second = await popupOf(tab, () => tab.evaluate(() => window.open("/sign-in") !== null));
+      const [links, account, signIn] = [
+        "Orchard Lane links",
+        "Orchard Lane account",
+        "Signed in to Orchard Lane",
+      ];
+      await untilStrip(app, [links, account, signIn], signIn);
+      // The page holds this strip when the person presses Close on the second tab.
+      const pressed = await app.page.evaluate(
+        async () => (await window.applycalm.getTabState())?.tabs[1]?.id,
+      );
+      assert.ok(pressed !== undefined, "the second tab has no id");
+      const closed = first.waitForEvent("close", { timeout: STEP_MS });
+      await first.evaluate(() => window.close());
+      await closed;
+      await untilStrip(app, [links, signIn], signIn);
+      await app.page.evaluate((id) => window.applycalm.closeTab(id), pressed);
+      await untilStrip(app, [links, signIn], signIn);
+      assert.equal(second.isClosed(), false, "the neighbour closed");
+      const gone = second.waitForEvent("close", { timeout: STEP_MS });
+      await closeOf(app, 1).click();
+      await gone;
+      await untilStrip(app, [links], links);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
   "after the agent read the page, a link to a new tab opens in a tab of its own, as does a window that tab opens, and each can close",
   LIMIT,
   async () => {

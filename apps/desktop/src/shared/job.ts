@@ -54,10 +54,12 @@ export const SearchLinkSchema = Schema.Struct({
 });
 export type SearchLink = typeof SearchLinkSchema.Type;
 
-/** The person's answer on the site card, about the host the card showed. */
+/** The person's answer on the site card, about the host and the ask the card showed. */
 export const SiteAnswerSchema = Schema.Struct({
   application: ApplicationIdSchema,
   domain: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(253)),
+  /** When the agent asked, as the run keeps it, so a late press answers no later ask. */
+  asked: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
   confirmed: Schema.Boolean,
 });
 export type SiteAnswer = typeof SiteAnswerSchema.Type;
@@ -149,6 +151,8 @@ export type CvApproval = typeof CvApprovalSchema.Type;
 export const StartResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), application: ApplicationIdSchema }),
   Schema.Struct({ kind: Schema.Literal("notLink") }),
+  /** Settings names another AI than the page showed. Nothing started. */
+  Schema.Struct({ kind: Schema.Literal("agentChanged") }),
 ]);
 export type StartJobResult = typeof StartResultSchema.Type;
 
@@ -241,6 +245,11 @@ export const FeedEventSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
   Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
   Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("missingFiles"),
+    files: Schema.Array(Schema.String),
+    ...at,
+  }),
   Schema.Struct({
     kind: Schema.Literal("tailor"),
     cv: Schema.Int,

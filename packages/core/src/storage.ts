@@ -28,7 +28,7 @@ import openCodeModel from "./migrations/0016_opencode_model.ts";
 
 export const DATABASE_FILE = "applycalm.db";
 
-const migrations = SqliteMigrator.fromRecord({
+const MIGRATIONS = {
   "0001_profile": profile,
   "0002_profile_screen": profileScreen,
   "0003_entry_use_in_cvs": entryUseInCvs,
@@ -49,7 +49,11 @@ const migrations = SqliteMigrator.fromRecord({
   "0018_cli_model": cliModel,
   "0019_board_form": boardForm,
   "0020_application_language": applicationLanguage,
-});
+};
+const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
+
+/** The name of every migration this build knows, in the order they run. */
+export const MIGRATION_NAMES: readonly string[] = Object.keys(MIGRATIONS).toSorted();
 
 // Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.
 const settings = (filename: string) =>

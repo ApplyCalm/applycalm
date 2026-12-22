@@ -1,7 +1,12 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import type { BaseWindow, MessageBoxOptions, MessageBoxReturnValue } from "electron";
+import type {
+  BaseWindow,
+  MessageBoxOptions,
+  MessageBoxReturnValue,
+  OpenDialogReturnValue,
+} from "electron";
 
 // Activity is held in memory, so a broken workspace cannot interrupt this read.
 export function activityCheck(userData: string | undefined) {
@@ -42,6 +47,18 @@ export function boxesByFile(folder: string) {
     const response = await pressed(options);
     rmSync(asked);
     return { response, checkboxChecked: false };
+  };
+}
+
+/**
+ * Stands in for the system's folder chooser in a hidden run, which draws none. The person picks the
+ * path the test wrote in chosen-folder of `folder`, or closes the chooser when there is none.
+ */
+export function folderByFile(folder: string) {
+  const file = join(folder, "chosen-folder");
+  return async (): Promise<OpenDialogReturnValue> => {
+    if (!existsSync(file)) return { canceled: true, filePaths: [] };
+    return { canceled: false, filePaths: [readFileSync(file, "utf8")] };
   };
 }
 

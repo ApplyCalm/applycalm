@@ -43,6 +43,27 @@ void test("the agent's proposal comes back, and the run's folder is gone after i
   assert.deepEqual(readdirSync(folder), []);
 });
 
+void test("a line the agent copied over two lines of the file is one line, and an empty one is none", async () => {
+  const entry = {
+    id: "orchard",
+    type: "role" as const,
+    org: "Orchard Lane",
+    title: "Support engineer",
+    startDate: "2021",
+    endDate: null,
+    bullets: ["Wrote the help pages \n people read first.", " \r\n ", "أجابت عن\r\nأسئلة العملاء."],
+    skills: [],
+    files: ["rana-support.pdf"],
+  };
+  const proposed = { ...PROPOSAL, entries: [entry] };
+  const harness = fakeHarness([{ name: "ac_profile_import_propose", arguments: proposed }]);
+  const bullets = ["Wrote the help pages people read first.", "أجابت عن أسئلة العملاء."];
+  assert.deepEqual(await findEntries(FILES, harness, runs(), going()), {
+    kind: "found",
+    proposal: { ...PROPOSAL, entries: [{ ...entry, bullets }] },
+  });
+});
+
 void test("a turn that hands nothing back says so", async () => {
   const outcome = await findEntries(FILES, fakeHarness([]), runs(), going());
   assert.deepEqual(outcome, { kind: "nothing" });

@@ -1,13 +1,13 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext } from "react";
-import type { JobView, OpenEmailResult } from "../../shared/job.ts";
+import type { JobView, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
 import { linkOnly } from "./live-agent.ts";
 import { pageWaits } from "./live-fill.ts";
 import type { Status } from "../preview/model.ts";
 
 export interface RunActions {
-  /** The person's answer on the site card, about the host it showed. */
-  readonly answerSite: (domain: string, confirmed: boolean) => void;
+  /** The person's answer on the site card, about the host and the ask it showed. */
+  readonly answerSite: (answer: Omit<SiteAnswer, "application">) => void;
   /** Try again would start no turn, so a run's end neither offers it nor tells the person to press it. */
   readonly retryOff?: boolean;
   /** Hand back is not offered, so a run the person took over does not tell them to press it. */

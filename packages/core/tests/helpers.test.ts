@@ -24,7 +24,6 @@ import { addEntry, type Entry } from "@applycalm/core/profile";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import {
   addRunEvent,
-  answerSite,
   askSite,
   endRun,
   proposeRoute,
@@ -37,6 +36,7 @@ import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { answerCard } from "./site-card.ts";
 
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
@@ -99,7 +99,7 @@ async function seedApplication(folder: string) {
   await store(folder, askSite(run, "careers.harborgrid.example"));
   await store(
     folder,
-    answerSite(application, { domain: "careers.harborgrid.example", confirmed: true }),
+    answerCard(application, { domain: "careers.harborgrid.example", confirmed: true }),
   );
   await store(
     folder,

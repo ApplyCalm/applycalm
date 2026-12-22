@@ -4,13 +4,34 @@
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { addApplication } from "@applycalm/core/applications";
 import { startFromWords } from "@applycalm/core/messages";
+import type { StartJobResult } from "../shared/job.ts";
+import type { Settings } from "../shared/settings.ts";
+import { sameAgent, shownAgentOf, type StartJob } from "../shared/shown-agent.ts";
 import { sentJob } from "../shared/sent-job.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
+import { choiceOf, type RunAgent } from "./run-agent.ts";
 
 /** What a link the person sent started (ARCHITECTURE §5). */
 export type StartResult =
   | { readonly kind: "started"; readonly application: number }
   | { readonly kind: "notLink" };
+
+/**
+ * `next`, whose first turn runs with `agent` unless the person picked an agent for the
+ * application. The turns after it follow Settings, as every turn with no pick does.
+ */
+function firstTurnWith(next: NextTurns, agent: RunAgent): NextTurns {
+  const chosen = choiceOf(agent);
+  let first = true;
+  return {
+    ...next,
+    runTurn: (scope) => {
+      const asked = first ? { ...scope, chosen } : scope;
+      first = false;
+      return next.runTurn(asked);
+    },
+  };
+}
 
 /** The link the person sent, as the tab would open it, or why it starts no run. */
 export function linkToRun(sent: string): { readonly link: string } | StartResult {
@@ -56,4 +77,33 @@ export async function startSent(next: NextTurns, sent: string): Promise<StartRes
   const application = await next.workspace(startFromWords(job.words));
   void searchThenJob(next, application);
   return { kind: "started", application };
+}
+
+/**
+ * The starts of new applications. Each keeps the agent of its moment for the first turn, so a
+ * default picked while that turn waits does not take what the person sent before.
+ */
+export function startsOf(next: NextTurns, agentOf: (picked: undefined) => RunAgent) {
+  const asSent = () => firstTurnWith(next, agentOf(undefined));
+  return {
+    start: (sent: string, roleTitle?: string | null) => startJob(asSent(), sent, roleTitle),
+    send: (sent: string) => startSent(asSent(), sent),
+  };
+}
+
+interface Starts {
+  readonly settings: () => Settings;
+  readonly runs: { readonly send: (sent: string) => Promise<StartResult> };
+}
+
+/** Starts what a new application's box sent, or nothing when Settings names another AI by now. */
+export async function startShown(
+  { settings, runs }: Starts,
+  { sent, to }: StartJob,
+): Promise<StartJobResult> {
+  if (!sameAgent(to, shownAgentOf(settings()))) return { kind: "agentChanged" };
+  const result = await runs.send(sent);
+  return result.kind === "started"
+    ? { kind: "started", application: String(result.application) }
+    : result;
 }

@@ -2,19 +2,33 @@
 import { rm } from "node:fs/promises";
 import { endWorkingRuns } from "@applycalm/core/runs";
 import { recoverApprovals } from "./cv-recover.ts";
-import { downloadingIn } from "./downloads.ts";
+import { downloadingIn, keepWhole } from "./downloads.ts";
+import type { HeldJournal } from "./held-journal.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** Runs before the page asks for anything. `failed` reports what could not be settled. */
-export async function settleLastQuit(
-  workspace: Workspace,
-  folder: string,
-  failed: (error: unknown) => void,
-): Promise<void> {
+interface LastQuit {
+  readonly workspace: Workspace;
+  readonly folder: string;
+  readonly journal: HeldJournal;
+  /** Reports what could not be settled. */
+  readonly failed: (error: unknown) => void;
+}
+
+/** Runs before the page asks for anything. */
+export async function settleLastQuit({
+  workspace,
+  folder,
+  journal,
+  failed,
+}: LastQuit): Promise<void> {
   // A run the app left at work when it last quit has no turn any more.
   await workspace(endWorkingRuns);
+  // How a form ended that the database would not take. It follows its run's end.
+  await journal.replay(workspace, failed);
   // An approval a lost power cut off leaves the CV files of before it set aside.
   for (const error of await workspace(recoverApprovals(folder))) failed(error);
+  // A file that came whole and was not kept yet is kept now.
+  await keepWhole({ workspace, folder }, failed);
   // A download the app left half saved when it last quit is not kept.
   await rm(downloadingIn(folder), { recursive: true, force: true });
 }

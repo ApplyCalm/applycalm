@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import {
-  answerSite,
   askSite,
   listConfirmedSites,
   proposeRoute,
@@ -17,6 +16,7 @@ import {
 } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, ManagedRuntime, References } from "effect";
+import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { onEmployerSite } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 
@@ -65,7 +65,7 @@ const confirmed = (folder: string, posting: string, form: string) =>
     const made = yield* routed(folder, posting, siteAt(form));
     const host = new URL(form).hostname;
     yield* askSite(made.run, host);
-    yield* answerSite(made.application, { domain: host, confirmed: true });
+    yield* answerCard(made.application, { domain: host, confirmed: true });
     return made;
   });
 

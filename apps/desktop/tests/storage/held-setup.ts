@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { addApplication } from "@applycalm/core/applications";
 import { runsOf, startRun } from "@applycalm/core/runs";
+import { heldJournal } from "../../src/main/held-journal.ts";
 import { heldLines } from "../../src/main/held-lines.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
@@ -69,11 +70,18 @@ function refused(
   };
 }
 
+/** What the runs of `application` note, without its time. */
+const notesOf = async (workspace: ReturnType<typeof openWorkspace>, application: number) =>
+  (await workspace(runsOf(application))).flatMap((run) =>
+    run.events.map(({ at: _at, ...event }) => event),
+  );
+
 type LineFor = (application: number) => number | undefined;
 
 /** Held lines on a new workspace, with one application at work, for which `line` says a line shows. */
 export async function lines(line: LineFor, timer: "scheduled" | "none" = "scheduled") {
-  const workspace = openWorkspace(mkdtempSync(join(runs, "held-lines-")));
+  const folder = mkdtempSync(join(runs, "held-lines-"));
+  const workspace = openWorkspace(folder);
   const application = await atWork(workspace, "Kestrel Maps");
   const first = (await workspace(runsOf(application))).at(-1);
   const told: number[] = [];
@@ -114,13 +122,11 @@ export async function lines(line: LineFor, timer: "scheduled" | "none" = "schedu
       telling.emit("told");
     },
     failed: (error) => failures.push(String(error)),
+    journal: heldJournal(folder).write,
     ...(timer === "scheduled" ? { later: (retry: () => void) => retries.push(retry) } : {}),
   });
-  const notes = async (of = application) =>
-    (await workspace(runsOf(of))).flatMap((run) =>
-      run.events.map(({ at: _at, ...event }) => event),
-    );
   return {
+    folder,
     workspace,
     application,
     held,
@@ -133,7 +139,7 @@ export async function lines(line: LineFor, timer: "scheduled" | "none" = "schedu
     failures,
     retries,
     ...waitsOn(told, telling),
-    notes,
+    notes: (of = application) => notesOf(workspace, of),
   };
 }
 

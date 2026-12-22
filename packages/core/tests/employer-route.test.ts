@@ -4,7 +4,6 @@ import { test } from "node:test";
 import { Effect, References } from "effect";
 import { addApplication } from "../src/applications.ts";
 import {
-  answerSite,
   askSite,
   employerRoute,
   listConfirmedSites,
@@ -14,6 +13,7 @@ import {
 } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
+import { answerCard } from "./site-card.ts";
 
 const ALDER = "careers.alder.example";
 
@@ -23,7 +23,7 @@ const confirmCard = (application: number, url: string) =>
     const runId = yield* startRun(application, "codex");
     yield* proposeRoute(runId, { kind: "employer_site", url, evidence: "Another." });
     yield* askSite(runId, new URL(url).hostname);
-    yield* answerSite(application, { domain: new URL(url).hostname, confirmed: true });
+    yield* answerCard(application, { domain: new URL(url).hostname, confirmed: true });
   });
 
 /** An application whose alder card the person revoked, with a new alder card waiting for a yes. */
@@ -56,7 +56,7 @@ const readsAround = (steps: number) =>
     const appId = yield* revokedThenAsked(`https://jobs.example.com/race/${steps}`);
     const before = yield* employerRoute(appId);
     const later = Effect.forEach(Array.from({ length: steps }), () => Effect.yieldNow);
-    const yes = answerSite(appId, { domain: ALDER, confirmed: true });
+    const yes = answerCard(appId, { domain: ALDER, confirmed: true });
     const both = Effect.all([employerRoute(appId), Effect.andThen(later, yes)], {
       concurrency: "unbounded",
     });

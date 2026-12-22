@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
@@ -10,8 +9,7 @@ import { moveApplication } from "@applycalm/core/tracking";
 import { startHelperRun } from "@applycalm/core/helpers";
 import { keepMessageStarts } from "@applycalm/core/messages";
 import { runsOf } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
-import { Effect, ManagedRuntime, Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -20,46 +18,14 @@ import { errorLog } from "../../src/main/error-log.ts";
 import { stopTurn } from "../../src/main/job-cleanup.ts";
 import { jobTurnOf, type NextTurns, turnThenFit } from "../../src/main/job-next.ts";
 import { jobRuns, nextTurnsOf, type JobRunOptions } from "../../src/main/job-run.ts";
-import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { failingServer } from "../failing-server.ts";
+import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
-
-async function setup(workspace: Workspace, folder: string, harness: JobRunOptions["harness"]) {
-  const link = "https://orchard-lane.example/jobs/1";
-  const application = await workspace(
-    addApplication({
-      company: null,
-      roleTitle: null,
-      location: null,
-      sourceUrl: link,
-      status: "in_progress",
-    }),
-  );
-  const options: JobRunOptions = {
-    takeFailed: (error) => {
-      throw error;
-    },
-    cleanupFailed: (error) => {
-      throw error;
-    },
-    workspace,
-    folder,
-    runs: folder,
-    harness,
-    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
-    tab: () => assert.fail("This turn has no browser tools"),
-    changed: (id) => assert.equal(id, application),
-    playbooks: [],
-    heldForms: () => new Set(),
-    appLanguage: () => "en",
-  };
-  return { options, application, link };
-}
 
 async function withFailedClose(
   workspace: Workspace,
@@ -158,17 +124,6 @@ for (const action of ["close posting", "archive", "quit"]) {
     }));
 }
 
-async function inWorkspace<A>(body: (workspace: Workspace, folder: string) => Promise<A>) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-run-"));
-  const runtime = ManagedRuntime.make(storageLayer(folder));
-  try {
-    return await body((effect) => runtime.runPromise(effect), folder);
-  } finally {
-    await runtime.dispose();
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
-
 void test("a failed child update still lets a successful parent continue", () =>
   inWorkspace(async (workspace, folder) => {
     const { options, application, link } = await setup(workspace, folder, () => fakeHarness([]));
@@ -220,10 +175,6 @@ void test("Quit and a failed save log the shutdown failure once in either order"
       assert.equal(log.seen()?.count, 2);
     }
   }));
-
-const words = (url: string) => jobTurn(url, { messages: [], newMessages: [], appLanguage: "en" });
-
-const emptyServer = () => serveTools(Layer.empty);
 
 function slowClose(fail: boolean) {
   const closing = Promise.withResolvers<void>();

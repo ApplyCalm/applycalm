@@ -98,7 +98,7 @@ for (const action of ["approval", "answer"]) {
             const actionTaken = approval
               ? api.approveCv(approval)
               : api.answerQuestion({ application, number: 1, text, save: false });
-            const other = await api.startJob(link);
+            const other = await api.startJob(link, { provider: "codex", model: null });
             const [saved] = await Promise.all([sending, actionTaken]);
             const original = await api.getJob(application);
             const working =

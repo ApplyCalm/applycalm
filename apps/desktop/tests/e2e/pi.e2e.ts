@@ -144,7 +144,12 @@ for (const language of ["en", "ar"] as const) {
     const say = messagesOf(language);
     const { page } = app;
     try {
-      const result = await page.evaluate(() => window.applycalm.startJob("Sample Shop support"));
+      const result = await page.evaluate(() =>
+        window.applycalm.startJob("Sample Shop support", {
+          provider: "pi",
+          model: "openai/sample",
+        }),
+      );
       assert.ok(result.kind === "started");
       await page.goto("applycalm://app/index.html#workspace/" + result.application);
       await shown(page.locator("[data-part=agent-picker]").filter({ hasText: "openai/sample" }));

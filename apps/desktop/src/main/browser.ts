@@ -18,6 +18,7 @@ import {
   type Look,
   LookSchema,
   PlaceSchema,
+  TabIdSchema,
   TabIndexSchema,
   toWindowPixels,
 } from "../shared/browser.ts";
@@ -145,7 +146,7 @@ export function serveBrowser(
   handle(window, CHANNELS.goForward, Schema.Undefined, () => byPerson(() => tab?.forward()));
   handle(window, CHANNELS.reload, Schema.Undefined, () => byPerson(() => tab?.reload()));
   handle(window, CHANNELS.showTab, TabIndexSchema, (index) => tab?.show(index));
-  handle(window, CHANNELS.closeTab, TabIndexSchema, (index) => tab?.close(index));
+  handle(window, CHANNELS.closeTab, TabIdSchema, (id) => tab?.close(id));
   handle(window, CHANNELS.setTabLook, LookSchema, (look) => tab?.look(look));
   // The picture goes to the app's own page alone, and is written nowhere. One taken as the tab
   // showed another page is of a page the person may not see now, so it is not given.

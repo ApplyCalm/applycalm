@@ -49,6 +49,7 @@ import {
   parseExportResult,
 } from "../shared/settings-info.ts";
 import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
+import { parseBackupChoice } from "../shared/backup.ts";
 
 async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
   return (await ipcRenderer.invoke(channel, input)) === true;
@@ -69,7 +70,7 @@ const bridge: ApplyCalmBridge = {
   goForward: () => done(CHANNELS.goForward),
   reload: () => done(CHANNELS.reload),
   showTab: (index) => done(CHANNELS.showTab, index),
-  closeTab: (index) => done(CHANNELS.closeTab, index),
+  closeTab: (id) => done(CHANNELS.closeTab, id),
   setTabLook: (look) => done(CHANNELS.setTabLook, look),
   pictureTab: async () => parsePicture(await ipcRenderer.invoke(CHANNELS.pictureTab)) ?? undefined,
   reviewForm: (application) => answeredTrue(CHANNELS.reviewForm, application),
@@ -117,7 +118,8 @@ const bridge: ApplyCalmBridge = {
     parseThreadStates(await ipcRenderer.invoke(CHANNELS.listThreadStates)),
   setPinned: (input) => done(CHANNELS.setPinned, input),
   setSnoozed: (input) => done(CHANNELS.setSnoozed, input),
-  startJob: async (sent) => parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, sent)),
+  startJob: async (sent, to) =>
+    parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to })),
   saveTabJob: async () => parseSaveTabJobResult(await ipcRenderer.invoke(CHANNELS.saveTabJob)),
   getJob: async (application) =>
     parseJobView(await ipcRenderer.invoke(CHANNELS.getJob, application)),
@@ -223,6 +225,8 @@ const bridge: ApplyCalmBridge = {
     parseDiagnosticsText(await ipcRenderer.invoke(CHANNELS.copyDiagnostics)),
   exportWorkspace: async () =>
     parseExportResult(await ipcRenderer.invoke(CHANNELS.exportWorkspace)),
+  chooseBackup: async () => parseBackupChoice(await ipcRenderer.invoke(CHANNELS.chooseBackup)),
+  restoreBackup: () => done(CHANNELS.restoreBackup),
   listSavedAnswers: async () =>
     parseSavedAnswers(await ipcRenderer.invoke(CHANNELS.listSavedAnswers)),
   editSavedAnswer: (edit) => done(CHANNELS.editSavedAnswer, edit),

@@ -1,6 +1,6 @@
 // The forms the guard held in the person's tab, and how each ended, which the feed shows as one
 // line for each tab, with Send it (ARCHITECTURE §4.4).
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { isKnownEvent, type NewRunEvent, type RunEvent } from "./run-events.ts";
 import { append, changeStatus, rewrite, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
@@ -137,4 +137,63 @@ export const takeBackLetGo = (application: number, form: string) =>
         yield* rewriteEvents(run.id, (event) => (letGo(event) ? undefined : event));
     });
     yield* sql.withTransaction(writing);
+  });
+
+const Held = Schema.Struct({
+  form: Schema.String,
+  site: Schema.String,
+  at: Schema.String,
+  run: Schema.optionalKey(Schema.UndefinedOr(Schema.Int)),
+  working: Schema.optionalKey(Schema.Boolean),
+});
+const Ended = Schema.Struct({
+  form: Schema.String,
+  sent: Schema.Boolean,
+  at: Schema.String,
+  noAnswer: Schema.optionalKey(Schema.Literal(true)),
+});
+
+/** A note the database has not kept, as a file beside it holds it until the next start. */
+export const HeldRecord = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("held"),
+    application: Schema.Int,
+    note: Held,
+    replaced: Schema.optionalKey(Schema.UndefinedOr(Schema.String)),
+  }),
+  Schema.Struct({ kind: Schema.Literal("ended"), application: Schema.Int, note: Ended }),
+  Schema.Struct({
+    kind: Schema.Literal("backTaken"),
+    application: Schema.Int,
+    form: Schema.String,
+  }),
+]);
+export type HeldRecord = typeof HeldRecord.Type;
+
+const EVENT = { held: "held", ended: "heldEnded" } as const;
+
+/**
+ * Keeps `record` after a restart, when its form is gone from the tab. The database may have kept
+ * it already, as the app can end between that and the file's change, so it is never kept twice.
+ * One of an application the person removed since is left out.
+ */
+export const keepRecord = (record: HeldRecord) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const keeping = Effect.gen(function* () {
+      const runs = yield* runsOf(record.application);
+      if (runs.length === 0) return;
+      if (record.kind === "backTaken") {
+        yield* takeBackLetGo(record.application, record.form);
+        return;
+      }
+      const { form, at } = record.note;
+      const kind = EVENT[record.kind];
+      const has = (event: RunEvent) =>
+        event.kind === kind && event.form === form && event.at === at;
+      if (runs.some((run) => run.events.some(has))) return;
+      if (record.kind === "ended") yield* noteHeldEnded(record.application, record.note);
+      else yield* noteHeld(record.application, record.note, record.replaced, false);
+    });
+    yield* sql.withTransaction(keeping);
   });

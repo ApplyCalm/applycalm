@@ -3,7 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StartJobResult } from "../../../src/shared/job.ts";
+import type { ShownAgent } from "../../../src/shared/shown-agent.ts";
 import { isNewWorkspaceHash, linkStarter } from "../../../src/renderer/workspace/new-start.ts";
+
+const CODEX = { provider: "codex", model: null } as const;
 
 function deferred<A>() {
   let answer: ((value: A) => void) | undefined;
@@ -26,7 +29,7 @@ void test("an answer after the person left opens no workspace", async () => {
     start: () => first.promise,
     open: (id) => opened.push(id),
   });
-  const pending = starter.send("https://orchard-lane.example/jobs/1");
+  const pending = starter.send("https://orchard-lane.example/jobs/1", CODEX);
   starter.leave();
   first.resolve({ kind: "started", application: "7" });
   await pending;
@@ -42,7 +45,7 @@ void test("an answer after the route already moved opens no workspace even befor
     open: (id) => opened.push(id),
     stillHere: () => onPage,
   });
-  const pending = starter.send("https://orchard-lane.example/jobs/1");
+  const pending = starter.send("https://orchard-lane.example/jobs/1", CODEX);
   onPage = false;
   first.resolve({ kind: "started", application: "7" });
   await pending;
@@ -60,8 +63,8 @@ void test("a second send while the first start is still in flight starts nothing
     },
     open: (id) => opened.push(id),
   });
-  const p1 = starter.send("https://orchard-lane.example/jobs/1");
-  const p2 = starter.send("https://orchard-lane.example/jobs/2");
+  const p1 = starter.send("https://orchard-lane.example/jobs/1", CODEX);
+  const p2 = starter.send("https://orchard-lane.example/jobs/2", CODEX);
   await p2;
   first.resolve({ kind: "started", application: "7" });
   await p1;
@@ -80,8 +83,8 @@ void test("a rejected start clears the in-flight lock so a retry can still send"
     },
     open: (id) => opened.push(id),
   });
-  await assert.rejects(starter.send("https://orchard-lane.example/jobs/1"), /IPC failed/);
-  await starter.send("https://orchard-lane.example/jobs/2");
+  await assert.rejects(starter.send("https://orchard-lane.example/jobs/1", CODEX), /IPC failed/);
+  await starter.send("https://orchard-lane.example/jobs/2", CODEX);
   assert.deepEqual(opened, ["9"]);
 });
 
@@ -92,9 +95,9 @@ void test("a live answer opens the workspace, and text that is no link opens non
       sent.startsWith("https://") ? { kind: "started", application: "42" } : { kind: "notLink" },
     open: (id) => opened.push(id),
   });
-  await starter.send("https://www.linkedin.com/jobs/view/9");
+  await starter.send("https://www.linkedin.com/jobs/view/9", CODEX);
   assert.deepEqual(opened, ["42"]);
-  await starter.send("Orchard Lane, support engineer");
+  await starter.send("Orchard Lane, support engineer", CODEX);
   assert.deepEqual(opened, ["42"]);
 });
 
@@ -105,4 +108,23 @@ void test("isNewWorkspaceHash matches only the new-application hashes", () => {
   assert.equal(isNewWorkspaceHash("#workspace/new"), true);
   assert.equal(isNewWorkspaceHash("#settings"), false);
   assert.equal(isNewWorkspaceHash("#workspace/7"), false);
+});
+
+void test("the job goes to the AI the page showed, and a changed one is told to the box", async () => {
+  const asked: ShownAgent[] = [];
+  const opened: string[] = [];
+  const starter = linkStarter({
+    start: async (_sent, to) => {
+      asked.push(to);
+      return to.provider === "codex"
+        ? { kind: "agentChanged" }
+        : { kind: "started", application: "8" };
+    },
+    open: (id) => opened.push(id),
+  });
+  assert.deepEqual(await starter.send("Orchard Lane, support", CODEX), { reason: "agentChanged" });
+  assert.deepEqual(opened, []);
+  const pi = { provider: "pi", model: "openai/sample" } as const;
+  assert.equal(await starter.send("Orchard Lane, support", pi), undefined);
+  assert.deepEqual([asked, opened], [[CODEX, pi], ["8"]]);
 });

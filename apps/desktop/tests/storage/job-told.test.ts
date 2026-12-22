@@ -30,7 +30,7 @@ void test("a turn reads the app's language as it starts, before the person's mes
       language = "ar";
       return opened(effect);
     };
-    const next = { workspace, folder, appLanguage: () => language };
+    const next = { workspace, folder, appLanguage: () => language, changed: () => undefined };
     language = "en";
     assert.equal((await messagesTo(next, application)).appLanguage, "en");
     language = "en";

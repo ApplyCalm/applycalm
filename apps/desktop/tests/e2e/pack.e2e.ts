@@ -366,7 +366,7 @@ for (const route of routes) {
           const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
           const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
           const approval = api.approveCv(review);
-          const other = await api.startJob(link);
+          const other = await api.startJob(link, { provider: "codex", model: null });
           const [saved] = await Promise.all([sending, approval]);
           const view = await api.getJob(application);
           const working = other.kind === "started" && (await api.getJob(other.application)).working;

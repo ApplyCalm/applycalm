@@ -43,8 +43,8 @@ async function read(pages: readonly WebContents[], dark: readonly boolean[]) {
  * third: its close again, a picture of it, a look for it, and a look for every tab. Says whether
  * the look for it left the first tab's look alone, and whether a picture came.
  */
-async function askedAtEnd(tab: BrowserTab, last: Look) {
-  tab.close(2);
+async function askedAtEnd(tab: BrowserTab, last: Look, id: number) {
+  tab.close(id);
   const picture = tab.picture();
   const before = lookOf(tab.page);
   const own = tab.look(before === "dark" ? "light" : "dark");
@@ -54,7 +54,7 @@ async function askedAtEnd(tab: BrowserTab, last: Look) {
 }
 
 /** What is asked as Chromium ends the session of a closing tab the look holds. */
-type AtEnd<T> = (tab: BrowserTab, last: Look) => Promise<T>;
+type AtEnd<T> = (tab: BrowserTab, last: Look, id: number) => Promise<T>;
 
 /**
  * The third tab, `child`, closes on show, and every tab is given each of `looks` in turn: as it
@@ -70,11 +70,12 @@ async function closedWhileAllTold<T>(
   ask: AtEnd<T>,
 ) {
   tab.show(2);
+  const { id } = child;
   const gone = once(child, "destroyed");
   const tellings: Promise<void>[] = [];
   const last = looks.at(-1) ?? "system";
   const atEnd = child.debugger.isAttached()
-    ? once(child.debugger, "detach").then(() => ask(tab, last))
+    ? once(child.debugger, "detach").then(() => ask(tab, last, id))
     : undefined;
   child.close();
   for (const look of looks) {

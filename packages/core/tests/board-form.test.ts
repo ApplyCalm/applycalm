@@ -8,7 +8,6 @@ import { listApplications } from "../src/applications.ts";
 import { refusedSite } from "../src/fill.ts";
 import { dueTurn } from "../src/fit.ts";
 import {
-  answerSite,
   askSite,
   confirmedHosts,
   confirmedSite,
@@ -22,6 +21,7 @@ import { approved } from "./filling.ts";
 import { atTime, failure, iso, NOW, recorded } from "./fit-job.ts";
 import { inFolder, run } from "./folder.ts";
 import { storageLayer } from "../src/storage.ts";
+import { answerCard } from "./site-card.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const POSTING = "https://jobs.pinboard.example/view/4821";
@@ -102,7 +102,7 @@ void test("a yes to the board confirms its host, and the CV comes next, then the
     const { application } = await asked(folder);
     const due = () => atTime(folder, NOW, dueTurn(application));
     assert.equal(await due(), "none");
-    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed: true }));
     assert.equal(await due(), "fit");
     const site = await run(storageLayer(folder), confirmedSite(application));
     assert.deepEqual(site, { form: POSTING, sites: [POSTING] });
@@ -114,7 +114,7 @@ void test("a yes to the board confirms its host, and the CV comes next, then the
 void test("a yes to a board stays a board's when the agent then calls the page the employer's", () =>
   inFolder(async (folder) => {
     const { application, runId } = await asked(folder);
-    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed: true }));
     const evidence = "The posting takes the application itself.";
     const relabeled = { kind: "employer_site" as const, url: POSTING, evidence };
     await atTime(folder, NOW, proposeRoute(runId, relabeled));
@@ -130,12 +130,12 @@ void test("a yes to an employer's site is no yes to a board's form on the same h
     const employers = { ...ON_BOARD, kind: "employer_site" as const };
     await atTime(folder, NOW, proposeRoute(runId, employers));
     await atTime(folder, NOW, askSite(runId, HOST));
-    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed: true }));
     assert.equal(await due(), "fit");
     await atTime(folder, NOW, proposeRoute(runId, ON_BOARD));
     assert.equal(await due(), "job");
     await atTime(folder, NOW, askSite(runId, HOST));
-    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed: true }));
     assert.equal(await due(), "fit");
   }));
 
@@ -150,7 +150,7 @@ void test("a no to an employer's site is remembered until another site is asked 
       await atTime(folder, NOW, askSite(runId, host));
     };
     const no = (domain: string) =>
-      atTime(folder, NOW, answerSite(application, { domain, confirmed: false }));
+      atTime(folder, NOW, answerCard(application, { domain, confirmed: false }));
     assert.equal(await refused(), undefined);
     await ask("kestrel.example", false);
     assert.equal(await refused(), undefined);
@@ -171,7 +171,7 @@ void test("with the CV approved, a board's form is due its fill, as an employer'
 void test("a no to the board leaves the job to the pack, with no new search for a page", () =>
   inFolder(async (folder) => {
     const { application } = await asked(folder);
-    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: false }));
+    await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed: false }));
     assert.deepEqual(await routeOf(folder), [{ route: "board_only", status: "in_progress" }]);
     assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), []);
     const kept = await run(

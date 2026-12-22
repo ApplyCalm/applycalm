@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { handOff } from "@applycalm/core/fill";
 import { keepMessage } from "@applycalm/core/messages";
-import { answerSite, askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
+import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { Schema } from "effect";
 import {
   goOn,
@@ -18,6 +18,7 @@ import {
   turnThenFit,
 } from "../../src/main/job-next.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 void test("an application whose job is on LinkedIn runs its job turn as any other", async () => {
@@ -123,7 +124,7 @@ void test("the turn after Not this site and a Hand back still names the site the
     const evidence = "The posting links here.";
     await workspace(proposeRoute(run, { kind: "employer_site", url: refused, evidence }));
     await workspace(askSite(run, "not-kestrel.example"));
-    await workspace(answerSite(application, { domain: "not-kestrel.example", confirmed: false }));
+    await workspace(answerCard(application, { domain: "not-kestrel.example", confirmed: false }));
     const next = { workspace, appLanguage: () => "en" as const };
     const { task } = await jobTurnOf(next, application, link, true)();
     assert.deepEqual(searchData(task.slice(task.lastIndexOf("\n") + 1)), {

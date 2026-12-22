@@ -60,7 +60,7 @@ export interface Runs {
   /** How many times the person pressed Send it on each application's forms (Next 335). */
   readonly sent: Map<number, number>;
   readonly readers: ReaderManager;
-  /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
+  /** Whether the app quits, and every turn and step not yet over, which a quit waits for. */
   readonly quitting: { now: boolean; readonly turns: Set<Promise<unknown>> };
 }
 
@@ -77,7 +77,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     control: new Map(),
     sent: new Map(),
     readers,
-    quitting: { now: false, turns: new Set() },
+    quitting: { now: false, turns: options.underWay ?? new Set() },
   };
 }
 

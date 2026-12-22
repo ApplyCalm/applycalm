@@ -45,7 +45,7 @@ void test("a tab's state is read whole, or not at all", () => {
     canGoBack: false,
     canGoForward: false,
     loading: false,
-    tabs: [{ title: "Support Engineer", address: "https://jobs.example.test/" }],
+    tabs: [{ id: 3, title: "Support Engineer", address: "https://jobs.example.test/" }],
     shown: 0,
     look: "system",
   };
@@ -56,7 +56,9 @@ void test("a tab's state is read whole, or not at all", () => {
   });
   assert.throws(() => parseTabState({ ...state, loading: "no" }));
   assert.throws(() => parseTabState({ ...state, shown: -1 }));
-  assert.throws(() => parseTabState({ ...state, tabs: [{ title: "Support Engineer" }] }));
+  const unnumbered = { title: "Support Engineer", address: "https://jobs.example.test/" };
+  assert.throws(() => parseTabState({ ...state, tabs: [unnumbered] }));
+  assert.throws(() => parseTabState({ ...state, tabs: [{ id: 3, title: "Support Engineer" }] }));
 });
 
 void test("the page's bounds become the window's pixels at the window's zoom", () => {

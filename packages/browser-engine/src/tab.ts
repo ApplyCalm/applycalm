@@ -38,6 +38,8 @@ export const PROFILE_PARTITION = "persist:applycalm-profile-1";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
+  /** The tab's own page, which stays its page wherever the tab stands in the strip. */
+  readonly id: number;
   readonly title: string;
   readonly address: string;
 }
@@ -81,8 +83,8 @@ export interface BrowserTab {
   readonly place: (bounds: Bounds | undefined) => void;
   /** Shows the tab at `index` of the state's `tabs`. */
   readonly show: (index: number) => void;
-  /** Closes the tab at `index`, one a page opened. The first tab stays. */
-  readonly close: (index: number) => void;
+  /** Closes the tab of the page `id`, one a page opened. The first tab stays. */
+  readonly close: (id: number) => void;
   /** Sets the look of the tab on show, and ends once its page is told (look.ts). */
   readonly look: (look: Look) => Promise<void>;
   /** Sets the look of every tab, as a change of the look Settings gives them does. */
@@ -273,7 +275,7 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
     canGoForward: page.navigationHistory.canGoForward(),
     loading: !preparing(page) && page.isLoading(),
     ...(failed === undefined ? {} : { failed }),
-    tabs: tabs.views.map((view) => pageName(view.webContents)),
+    tabs: tabs.views.map((view) => ({ id: view.webContents.id, ...pageName(view.webContents) })),
     shown: tabs.shown,
     look: lookOf(page),
   };
@@ -544,9 +546,9 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       arrange(tabs);
       report(tabs);
     },
-    close: (index) => {
-      const view = index > 0 ? tabs.views[index] : undefined;
-      if (view !== undefined) pageOf(view)?.close();
+    close: (id) => {
+      const children = tabs.views.slice(1).flatMap((view) => pageOf(view) ?? []);
+      children.find((child) => child.id === id)?.close();
     },
     ...lookCalls(tabs),
   };

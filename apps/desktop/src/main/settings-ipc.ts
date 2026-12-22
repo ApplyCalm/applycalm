@@ -47,6 +47,7 @@ import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
 import type { Workspace } from "./workspace.ts";
 import { exportWorkspace } from "./workspace-export.ts";
+import { serveBackup } from "./backup-ipc.ts";
 
 export interface SettingsInfoServices {
   readonly quitting: AbortSignal;
@@ -319,4 +320,5 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
       return { kind: "exported", folder: written };
     }),
   );
+  serveBackup(window, services.data, exporting);
 }

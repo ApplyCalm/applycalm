@@ -3,6 +3,7 @@
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the site the person confirmed (Questions 14).
 import { addressToOpen } from "@applycalm/browser-engine/address";
+import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { messagesOf } from "@applycalm/core/messages";
@@ -22,6 +23,7 @@ import { searchScope } from "./job-search.ts";
 import { tailoringTurn } from "./job-tailor.ts";
 import { messagesTo, toldAfterSiteTo } from "./job-told.ts";
 import type { Language } from "../shared/settings.ts";
+import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface NextTurns {
@@ -41,6 +43,8 @@ export interface NextTurns {
    * never stops a turn the person started since. Answers false when it did not start.
    */
   readonly runIfIdle: (scope: AnyScope) => Promise<boolean>;
+  /** What a quit waits for, which holds the steps from one turn to the next until they are over. */
+  readonly underWay?: UnderWay;
 }
 
 /**
@@ -50,6 +54,8 @@ export interface NextTurns {
 export interface Confirmed {
   readonly recipient: Recipient;
   readonly unsaved?: TurnStop | undefined;
+  /** The agent shown as they sent a new job, for its first turn while they have picked none. */
+  readonly chosen?: AgentChoice;
 }
 
 // A queued retry belongs to the recipient shown when the person agreed.
@@ -231,10 +237,16 @@ async function drainQueuedJobTurns(
  * Runs a first or look-again turn with `run`, then queued follow-ups or the fit turn when due. Each
  * opens pages the person has not confirmed, so it runs locked (Question 72).
  */
-export async function turnThenFit(
+export const turnThenFit = (
   next: NextTurns,
   scope: TurnScope,
   run: NextTurns["runTurn"] = next.runTurn,
+): Promise<void> => untilOver(next.underWay, thenFit(next, scope, run));
+
+async function thenFit(
+  next: NextTurns,
+  scope: TurnScope,
+  run: NextTurns["runTurn"],
 ): Promise<void> {
   if (!(await run(scope))) return;
   if ((await next.workspace(dueTurn(scope.application))) === "job") {
@@ -271,7 +283,10 @@ async function searched(next: NextTurns, application: number): Promise<string | 
  * search named. The search reads the words the application started from and no later message,
  * which the first turn reads (owner, 2026-12-08).
  */
-export async function searchThenJob(next: NextTurns, application: number): Promise<void> {
+export const searchThenJob = (next: NextTurns, application: number): Promise<void> =>
+  untilOver(next.underWay, thenJob(next, application));
+
+async function thenJob(next: NextTurns, application: number): Promise<void> {
   const link = await searched(next, application);
   if (link === undefined) return;
   const turn = jobTurnOf(next, application, link);
@@ -285,11 +300,18 @@ export async function searchThenJob(next: NextTurns, application: number): Promi
  * a card waits on the person. Only an application whose search is due has no `link`. Only their
  * Hand back is `handedBack`, as a turn told of it does not ask for the same thing again.
  */
-export async function goOn(
+export const goOn = (
   next: NextTurns,
   application: number,
   link: string | null,
   handedBack = false,
+): Promise<void> => untilOver(next.underWay, dueFrom(next, application, link, handedBack));
+
+async function dueFrom(
+  next: NextTurns,
+  application: number,
+  link: string | null,
+  handedBack: boolean,
 ): Promise<void> {
   const due = await next.workspace(dueTurn(application));
   if (due === "search") return searchThenJob(next, application);

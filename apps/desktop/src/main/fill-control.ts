@@ -1,7 +1,9 @@
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { pauseQuestions } from "@applycalm/core/questions";
+import { Effect } from "effect";
 import type { Driven, Runs } from "./job-tools.ts";
 import type { AnyScope, Current } from "./job-run.ts";
+import { untilOver } from "./under-way.ts";
 
 export interface FillControl {
   readonly owner: "person" | "agent" | "held" | "posted";
@@ -47,15 +49,11 @@ export interface FillOwner extends TabOwner {
 }
 
 /** A press can land after the turn has left the queue. Quit still waits for its write. */
-async function pauseFill(runs: Runs, application: number, run: number) {
-  const saving = runs.options.workspace(pauseQuestions(application, run));
-  runs.quitting.turns.add(saving);
-  try {
-    await saving;
-  } finally {
-    runs.quitting.turns.delete(saving);
-  }
-}
+const pauseFill = (runs: Runs, application: number, run: number) =>
+  untilOver(
+    runs.quitting.turns,
+    runs.options.workspace(Effect.asVoid(pauseQuestions(application, run))),
+  );
 
 export function fillOwner(runs: Runs, application: number, driven: Driven, run: number): FillOwner {
   // The page can post a form before the harness starts. A Send it or Take control before the tools
