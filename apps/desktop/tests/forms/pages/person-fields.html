@@ -4,7 +4,8 @@
      its own, and a card's number known by its autocomplete alone (README). A line of text, which
      takes no focus, comes first. A last name comes before a group whose shadow root hands its focus
      to a birth month, a city before a frame that asks for one, and a zip before a group whose closed
-     shadow root does, which notes on the group what the month holds. -->
+     shadow root does, which notes on the group what the month holds. Last come two questions
+     whose words stand beside the field and name it nowhere, as Lever writes them. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -60,6 +61,16 @@
           </fieldset>
         </template>
       </div>
+      <ul>
+        <li>
+          <div>Which team suits you?</div>
+          <div><textarea name="team" placeholder="Type your response"></textarea></div>
+        </li>
+        <li>
+          <div>Passport number <span>✱</span></div>
+          <div><textarea name="document"></textarea></div>
+        </li>
+      </ul>
       <button>Send</button>
     </form>
   </body>

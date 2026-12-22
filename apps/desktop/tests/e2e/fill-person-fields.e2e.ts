@@ -76,6 +76,9 @@ const TURN = {
     arrowOn("iframe", ""),
     press("Zip", "Tab"),
     arrowOn("group", "Closed"),
+    // Fields named by no label: their questions stand beside them.
+    type("Type your response", "Support"),
+    type("", PASSPORT),
     handoff("sensitive_field", LEFT),
   ],
 };
@@ -89,7 +92,7 @@ const filesUnder = (folder: string, except: string): string[] =>
   });
 
 void test(
-  "while it fills, the agent types a first name, and a date of birth, a password, a passport's number, a card's number and keys that would reach a field past a line of text, a frame's body, a shadow root or a frame are refused",
+  "while it fills, the agent types a first name, and a date of birth, a password, a passport's number, one asked beside its field, a card's number and keys that would reach a field past a line of text, a frame's body, a shadow root or a frame are refused",
   LIMIT,
   async () => {
     const app = await appWith("fill-person-fields", "en", turnsIn("en", FORM, [TURN]));
@@ -99,14 +102,14 @@ void test(
       await toFill(page, say, FORM, "handoff");
       await shown(page.getByText(LEFT));
       const values = await tabPage(app, FORM).evaluate(() => [
-        ...["first", "year", "day", "secret", "passport", "card"].map(
+        ...["first", "year", "day", "secret", "passport", "card", "team", "document"].map(
           (name) => document.querySelector<HTMLInputElement>(`[name=${name}]`)?.value,
         ),
         document.querySelector("#extra")?.shadowRoot?.querySelector("input")?.value,
         document.querySelector("iframe")?.contentDocument?.querySelector("input")?.value,
         document.querySelector<HTMLElement>("#closed")?.dataset["month"],
       ]);
-      assert.deepEqual(values, ["Rana", "", "", "", "", "", "", "", undefined]);
+      assert.deepEqual(values, ["Rana", "", "", "", "", "", "Support", "", "", "", undefined]);
       assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
         "acted",
         "acted",
@@ -122,6 +125,8 @@ void test(
         UNFOCUSED,
         "acted",
         UNFOCUSED,
+        "acted",
+        REFUSAL,
       ]);
       // The agent's own script names the values; nothing ApplyCalm keeps or sends holds them.
       const kept = filesUnder(app.userData, fakeHarnessFile(app.userData)).filter((file) => {
@@ -162,6 +167,7 @@ void test(
       // The month in the open shadow root and the month in the frame.
       await tab.locator("#extra [name=month]").fill("11");
       await tab.frameLocator("iframe").locator("[name=month]").fill("12");
+      await tab.locator("[name=document]").fill(PASSPORT);
       await tab.locator("#card").fill(CARD);
       await browserBar(page)
         .getByRole("button", { name: say("browser.handBack") })
@@ -178,6 +184,7 @@ void test(
       assert.doesNotMatch(tree, /spinbutton "Month" \[ref=(?:f\d+)?e\d+\]: (?!\[hidden\]$)/m);
       assert.match(tree, /textbox "Secret" \[ref=e\d+\]: \[hidden\]/);
       assert.match(tree, /textbox "Number" \[ref=e\d+\]: \[hidden\]/);
+      assert.match(tree, /textbox \[ref=e\d+\]: \[hidden\]/);
       // The person typed in the card last, so it holds the focus.
       assert.match(tree, /textbox "Card" \[active\] \[ref=e\d+\]: \[hidden\]/);
       assert.match(tree, /textbox "First name" \[ref=e\d+\]: Rana/);

@@ -10,6 +10,8 @@ export interface Seen {
   readonly groups?: readonly string[];
   /** Whether the read shows it under a list box, a combobox or an option, named or not. */
   readonly inList?: boolean;
+  /** For a field whose own name the words beside it do not show: those words, as a question's. */
+  readonly beside?: string;
 }
 
 // Playwright writes each element as `- key` or `- key: text`. A key that holds ": ", " #", a brace
@@ -63,6 +65,32 @@ export function keyPartsOf(key: string): KeyParts | undefined {
   return written === undefined ? { role, attributes } : { role, written, attributes };
 }
 
+// Playwright writes a text that needs it in double quotes, with these escapes (Playwright 1.65).
+const ESCAPES = new Map([
+  ["\\", "\\"],
+  ['"', '"'],
+  ["b", "\b"],
+  ["f", "\f"],
+  ["n", "\n"],
+  ["r", "\r"],
+  ["t", "\t"],
+]);
+
+/** The text Playwright wrote as `written`, with its spaces run together as a name's are. */
+export function textOf(written: string): string {
+  const quoted = written.length > 1 && written.startsWith('"') && written.endsWith('"');
+  const text = quoted
+    ? written
+        .slice(1, -1)
+        .replaceAll(/\\(x[0-9a-f]{2}|.)/g, (_, code: string) =>
+          code.length === 3
+            ? String.fromCodePoint(Number.parseInt(code.slice(1), 16))
+            : (ESCAPES.get(code) ?? code),
+        )
+    : written;
+  return text.replaceAll(/\s+/g, " ").trim();
+}
+
 /** What `line` shows of an element, with its ref when it has one. */
 function elementOf(line: string): { readonly ref?: string; readonly seen: Seen } | undefined {
   const key = partsOf(line)?.key;
@@ -113,12 +141,111 @@ export interface ElementLine {
   readonly seen: Seen;
 }
 
+// The roles of a field that asks for a value, and of a choice, whose name is an answer.
+const ASKS = new Set(["combobox", "listbox", "searchbox", "slider", "spinbutton", "textbox"]);
+const ANSWERS = new Set(["checkbox", "option", "radio", "switch"]);
+
+/** The words `line` shows itself: its text, or its name. A button's tell what it does. */
+function wordsIn(line: string): string {
+  const parts = partsOf(line);
+  if (parts === undefined || parts.key.startsWith("/")) return "";
+  if (parts.tail.startsWith(": ")) return textOf(parts.tail.slice(2));
+  const { role, name } = elementOf(line)?.seen ?? { role: "button", name: "" };
+  return role === "button" ? "" : name.trim();
+}
+
+const squashed = (text: string) => text.replaceAll(/\s/g, "");
+
+/** Whether `said` shows `name` as one of its parts or as parts that follow each other. */
+function shows(said: readonly string[], name: string): boolean {
+  const wanted = squashed(name);
+  if (wanted === "") return false;
+  const parts = said.map(squashed);
+  return parts.some((_, from) => {
+    let run = "";
+    for (let at = from; at < parts.length && run.length < wanted.length; at += 1) run += parts[at];
+    return run === wanted;
+  });
+}
+
+const depthOf = (line: string | undefined) => (line ?? "").search(/\S/);
+
+/** The lines of a read, and the element each shows, by its place. */
+interface Read {
+  readonly lines: readonly string[];
+  readonly seenAt: ReadonlyMap<number, ElementLine>;
+}
+
+/** The depth of the outermost line on the way from the field to the next one, or -1 with none. */
+function reachOf({ lines, seenAt }: Read, { index, depth }: ElementLine): number {
+  let reach = Number.POSITIVE_INFINITY;
+  for (let at = index + 1; at < lines.length; at += 1) {
+    const here = depthOf(lines[at]);
+    // The lines right under the field are its own.
+    if (here === -1 || (here > depth && reach === Number.POSITIVE_INFINITY)) continue;
+    reach = Math.min(reach, here);
+    if (ASKS.has(seenAt.get(at)?.seen.role ?? "")) return reach;
+  }
+  return -1;
+}
+
+/** The words before the field, up to the field before it, in the nearest block that has any. */
+function saidBefore(read: Read, field: ElementLine): string[] {
+  // The lines before the field, the nearest first.
+  const lined: { readonly depth: number; readonly words: string }[] = [];
+  // A named field reads no words out of a block that holds another field, as they may name that one.
+  const reach = field.seen.name === "" ? -1 : reachOf(read, field);
+  let [block, told] = [field.depth, false];
+  for (let at = field.index - 1; at >= 0; at -= 1) {
+    const line = read.lines[at] ?? "";
+    const before = depthOf(line);
+    if (before === -1) continue;
+    const role = read.seenAt.get(at)?.seen.role ?? "";
+    if (ASKS.has(role) || ANSWERS.has(role)) {
+      // The lines under that field are its own, as its value is, and so are those of its block.
+      const own = before > block ? before : before + 1;
+      while ((lined.at(-1)?.depth ?? -1) >= own) lined.pop();
+      break;
+    }
+    if (before < block) {
+      // A line around the field ends its block, and says nothing beside it.
+      if (told || reach >= before) break;
+      block = before;
+      continue;
+    }
+    const words = wordsIn(line);
+    told ||= words !== "";
+    lined.push({ depth: before, words });
+  }
+  return lined.flatMap(({ words }) => (words === "" ? [] : [words])).toReversed();
+}
+
+/** The words beside `field` that its name does not show. Lever writes a question so, unlabelled. */
+function besideOf(read: Read, field: ElementLine): string | undefined {
+  const said = saidBefore(read, field);
+  const beside = said.join(" ");
+  const { name, groups } = field.seen;
+  const known = said.length === 0 || shows(said, name) || groups?.includes(beside);
+  return known === true ? undefined : beside;
+}
+
+/** `found` with the words beside each field that its own name does not show. */
+function withBeside(lines: readonly string[], found: readonly ElementLine[]): ElementLine[] {
+  const read = { lines, seenAt: new Map(found.map((element) => [element.index, element])) };
+  return found.map((element) => {
+    if (!ASKS.has(element.seen.role)) return element;
+    const beside = besideOf(read, element);
+    return beside === undefined ? element : { ...element, seen: { ...element.seen, beside } };
+  });
+}
+
 /** Each element of `tree`, with what the read showed of it, in the order of its lines. */
 export function elementLinesOf(tree: string): ElementLine[] {
+  const lines = tree.split("\n");
   const found: ElementLine[] = [];
   let open: readonly OpenGroup[] = [];
   let lists: readonly number[] = [];
-  for (const [index, line] of tree.split("\n").entries()) {
+  for (const [index, line] of lines.entries()) {
     const depth = line.search(/\S/);
     if (depth === -1) continue;
     open = open.filter((group) => group.depth < depth);
@@ -139,7 +266,7 @@ export function elementLinesOf(tree: string): ElementLine[] {
       open = [...open, { depth, name: seen.name }];
     if (LIST_ROLES.has(seen.role)) lists = [...lists, depth];
   }
-  return found;
+  return withBeside(lines, found);
 }
 
 /** Each element of `tree` that has a ref, with what the read showed of it. */
