@@ -23,16 +23,18 @@ interface Run {
   readonly result: string;
 }
 
+const scopeOf = (run: Run) => ({
+  folder: dirname(run.result),
+  confirmedSites: [run.page],
+  ended: new AbortController().signal,
+  playbookFor: () => TESTED,
+});
+
 /** Reads the page once, and gives the choosing in its lists by the refs of that one read. */
 async function listsOf(reader: PageReader, run: Run) {
   const read = await reader.snapshot();
   const found = [...elementsOf("read" in read ? read.read.tree : "")];
-  const scope = {
-    folder: dirname(run.result),
-    confirmedSites: [run.page],
-    ended: new AbortController().signal,
-    playbookFor: () => TESTED,
-  };
+  const scope = scopeOf(run);
   return (name: string, option: string) => {
     const list = found.find(([, seen]) => seen.role === "combobox" && seen.name === name);
     return actTab(reader, scope, { kind: "select", ref: list?.[0] ?? "", option });
@@ -46,8 +48,38 @@ async function chooseFromOneRead(reader: PageReader, run: Run) {
   return [
     await pick(source, "Mars"),
     await pick(source, "A friend"),
-    await pick("State", "Georgia, United States"),
+    await pick("Country", "Country 2"),
   ];
+}
+
+/** Loads the page again in a frame of its own, and waits until that document is in. */
+const loadInFrame = async (reader: PageReader, address: string) =>
+  reader.inRead((tab) =>
+    tab.evaluate(async (src) => {
+      const frame = document.querySelector("iframe") ?? document.createElement("iframe");
+      const { promise, resolve } = Promise.withResolvers<void>();
+      frame.addEventListener("load", () => resolve(), { once: true });
+      frame.src = src;
+      if (!frame.isConnected) document.body.append(frame);
+      await promise;
+    }, address),
+  );
+
+/** Types by one ref of a framed field, before the frame's document goes and after another came. */
+async function typeInFrame(reader: PageReader, run: Run) {
+  await loadInFrame(reader, `${run.page}?framed=1`);
+  const read = await reader.snapshot();
+  const found = [...elementsOf("read" in read ? read.read.tree : "")];
+  const refOf = (framed: boolean, name: string) =>
+    found.find(([ref, seen]) => ref.startsWith("f") === framed && seen.name === name)?.[0] ?? "";
+  const scope = scopeOf(run);
+  const choose = () =>
+    actTab(reader, scope, { kind: "select", ref: refOf(false, "Country"), option: "Country 2" });
+  const type = () =>
+    actTab(reader, scope, { kind: "type", ref: refOf(true, "City"), text: "Oslo" });
+  const kept = [await choose(), await type()];
+  await loadInFrame(reader, `${run.page}?framed=2`);
+  return { kept, anotherDocument: [await choose(), await type()] };
 }
 
 async function chooseIn(reader: PageReader, run: Run) {
@@ -90,7 +122,8 @@ export async function slowListsOfTab(run: Run): Promise<void> {
     const values: unknown = await page.executeJavaScript(
       `["school", "city", "source", "country", "office", "state"].map((id) => document.getElementById(id).value).concat(document.getElementById("notice").textContent)`,
     );
-    writeFileSync(run.result, JSON.stringify({ ...chosen, values }));
+    const framed = await typeInFrame(reader, run);
+    writeFileSync(run.result, JSON.stringify({ ...chosen, values, framed }));
   } finally {
     await reader.close();
     window.destroy();

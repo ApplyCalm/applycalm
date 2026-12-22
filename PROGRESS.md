@@ -2,9 +2,9 @@
 
 ## Now
 
-Merge `keep-refs`: one choice in a list no longer makes the agent read the page again. It needs the council. Then `ashby-forms`, the score of ten public Ashby forms, each copied in one visit and tested offline. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on Greenhouse and 69 of 73 on Lever.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). In order: merge `keep-refs` (PR 395); drawn lists and answer buttons on every site; a hold on what a page sends as the agent clicks, then Next and Add another; a score on employers' own sites. As unknown sites, the thirty copies score 218 of 328.
 
-All seven providers are on `main` (PR 394). Grok Build and Kiro need the owner's sign-in for a real run.
+Grok Build and Kiro need the owner's sign-in for a real run.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 

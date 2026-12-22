@@ -8,6 +8,8 @@ import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { linksOf } from "./links.ts";
 import { childrenOf } from "./child-tabs.ts";
+import { refsLost, stillShown } from "./refs.ts";
+import { applyRead, forgetFound, hostOf, newState, resetSnapshot } from "./reader-state.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 import { resolverOf } from "./resolver.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
@@ -173,10 +175,6 @@ function connectionTo(page: WebContents, limit: number, application?: number) {
     },
   };
 }
-
-// A host's name, without the dot a fully written name ends with, as the guard reads it.
-export const hostOf = (address: string) =>
-  URL.canParse(address) ? new URL(address).hostname.replace(/\.$/, "") : "";
 
 /** Why the agent may not read the page at `address`, if it may not. */
 export function refusalAt(address: string): "no_page" | undefined {
@@ -412,59 +410,12 @@ function takingTurns() {
   };
 }
 
-function collectHosts(named: Set<string>, links: ReadonlyMap<string, string>): void {
-  for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
-}
+/** Takes what a read found, and whether the tab kept its page meanwhile, into the reader's state. */
+type Take = (found: Read, kept: boolean) => void;
 
-interface ReaderState {
-  links: ReadonlyMap<string, string>;
-  seen: ReadonlyMap<string, Seen> | undefined;
-  documents: number;
-  /** The refs of the fields found the person's in the document, theirs until another one comes. */
-  readonly found: Found;
-}
-
-/** Forgets the refs found the person's, as a new document comes. */
-function forgetFound(found: Found): void {
-  found.theirs.clear();
-  found.guarded.clear();
-}
-
-/** A reader's state before its first read. */
-function newState(): ReaderState {
-  const found: Found = { theirs: new Map(), guarded: new Map() };
-  return { links: new Map(), seen: undefined, documents: 0, found };
-}
-
-function resetSnapshot(state: ReaderState): void {
-  state.links = new Map();
-  state.seen = undefined;
-}
-
-function applyRead(
-  state: ReaderState,
-  named: Set<string>,
-  kept: boolean,
-  found: Read,
-): SnapshotResult {
-  state.links = kept ? found.links : new Map();
-  state.seen = kept ? found.seen : undefined;
-  collectHosts(named, state.links);
-  return found.result;
-}
-
-/**
- * Reads `page` for the agent. Playwright connects at the first snapshot, and again after
- * anything ends the connection, as a read that ran out of time does.
- */
-export function pageReaderFor(
-  page: WebContents,
-  limit = READ_LIMIT_MS,
-  initialHosts: Iterable<string> = [],
-  application?: number,
-): PageReader {
+/** The reads of `page`, each made within `limit`, and the state they leave. */
+function readsOf(page: WebContents, limit: number, application?: number) {
   const state = newState();
-  const named = new Set<string>(initialHosts);
   const frames = frameWatchOf(page);
   // How a load failed is noted before the read the failure wakes goes on.
   const watching = watchingOf(page, frames);
@@ -478,9 +429,8 @@ export function pageReaderFor(
   );
   const closing = new AbortController();
   const closed = () => closing.signal.aborted;
-  const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
-  const read = async (late: ReadTime): Promise<SnapshotResult | undefined> => {
+  const read = async (late: ReadTime, take: Take): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await frames.wait(limit, closing.signal);
     if (late.over || closed()) return undefined;
@@ -491,30 +441,64 @@ export function pageReaderFor(
     const reading = state.documents;
     const found = await readStill(tab, state.found, { ...watching, time: late }, READS);
     if (late.over) return undefined;
-    return applyRead(state, named, state.documents === reading, found);
+    take(found, state.documents === reading);
+    state.commits = frames.commits();
+    return found.result;
   };
-  const readInTime = async (): Promise<SnapshotResult> => {
+  const stop = async () => {
+    resetSnapshot(state);
+    await playwright.end();
+  };
+  const inTime = async (take: Take): Promise<SnapshotResult> => {
     if (closed()) throw new Error("The page reader is closed");
-    return readWithin(limit, read, async () => {
-      resetSnapshot(state);
-      await playwright.end();
+    return readWithin(limit, (late) => read(late, take), stop);
+  };
+  const close = async () => {
+    closing.abort();
+    document.stop();
+    await playwright.end();
+  };
+  return { state, commits: frames.commits, inTime, closed, close, current: playwright.current };
+}
+
+/**
+ * Reads `page` for the agent. Playwright connects at the first snapshot, and again after
+ * anything ends the connection, as a read that ran out of time does.
+ */
+export function pageReaderFor(
+  page: WebContents,
+  limit = READ_LIMIT_MS,
+  initialHosts: Iterable<string> = [],
+  application?: number,
+): PageReader {
+  const { state, ...reads } = readsOf(page, limit, application);
+  const named = new Set<string>(initialHosts);
+  const inTurn = takingTurns();
+  /** Reads the page again for lost refs. The agent sees no such read, so it names no new element. */
+  const renewRefs = async (shown: ReadonlyMap<string, Seen>) => {
+    const { documents, commits } = state;
+    await reads.inTime(({ seen }, kept) => {
+      const same = kept && state.documents === documents && seen !== undefined;
+      state.seen = same ? stillShown(shown, seen, reads.commits() === commits) : undefined;
     });
   };
   return {
-    snapshot: () => inTurn(readInTime),
+    snapshot: () =>
+      inTurn(() => {
+        refsLost(page);
+        return reads.inTime((found, kept) => applyRead(state, named, kept ? found : undefined));
+      }),
     inTurn,
     inRead: (use) =>
       inTurn(async () => {
-        const [open, shown] = [playwright.current(), state.seen];
-        if (closed() || open === undefined || shown === undefined) return undefined;
+        if (refsLost(page) && state.seen !== undefined && !reads.closed())
+          await renewRefs(state.seen);
+        const [open, shown] = [reads.current(), state.seen];
+        if (reads.closed() || open === undefined || shown === undefined) return undefined;
         return use((await open).tab, shown, page, state.found.guarded);
       }),
     links: () => state.links,
     namedHosts: () => [...named],
-    close: async () => {
-      closing.abort();
-      document.stop();
-      await playwright.end();
-    },
+    close: reads.close,
   };
 }

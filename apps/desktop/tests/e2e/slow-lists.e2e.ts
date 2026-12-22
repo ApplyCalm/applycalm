@@ -21,6 +21,11 @@ void test(
         { acted: true },
         { acted: true },
       ],
+      // Another document numbers its elements anew, so an old ref could name another field in it.
+      framed: {
+        kept: [{ acted: true }, { acted: true }],
+        anotherDocument: [{ acted: true }, { refused: "unknown_element" }],
+      },
       slowOpenList: { acted: true },
       slowHiddenList: { acted: true },
       // What the search found for the words typed.
@@ -55,9 +60,9 @@ void test(
         "Harbour College",
         "Dublin, Ireland",
         "A friend",
-        "",
+        "Country 2",
         "Oslo",
-        "Georgia, United States",
+        "Georgia",
         "Two months",
       ],
     });

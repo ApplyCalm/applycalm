@@ -22,6 +22,7 @@ import { withElement } from "./links.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
+import { loseRefs } from "./refs.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { keyOf } from "./values.ts";
 
@@ -211,15 +212,13 @@ interface OnElement {
   readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
 }
 
-/**
- * Re-reads the live ARIA role and accessible name of `ref` so in-place SPA mutations cannot spoof
- * clicks or comboboxes. Playwright finds refs in its last snapshot alone, so this one is of the
- * whole page: one of the element would lose every other ref the agent's read gave it.
- */
-async function liveSeen(tab: Page, ref: string): Promise<Seen | undefined> {
+/** Re-reads the live ARIA role and accessible name of `ref` so in-place SPA mutations cannot spoof clicks or comboboxes. */
+async function liveSeen({ page, tab }: OnElement, ref: string): Promise<Seen | undefined> {
+  // This snapshot of one element takes the place of the read's, by which Playwright finds refs.
+  loseRefs(page);
   try {
-    const tree = await tab.ariaSnapshot({ mode: "ai", timeout: ACT_MS });
-    return elementLinesOf(tree).find((line) => line.ref === ref)?.seen;
+    const tree = await tab.locator(`aria-ref=${ref}`).ariaSnapshot({ timeout: ACT_MS });
+    return elementLinesOf(tree)[0]?.seen;
   } catch {
     // Frame navigated, detached, or timed out while re-reading; fail closed as unknown_element.
     return undefined;
@@ -277,7 +276,7 @@ async function actOnElement(
     on.act.kind === "click" ||
     (on.act.kind === "select" && state.testedPlaybook && control.tag.toLowerCase() !== "select");
   if (needsLiveCheck) {
-    const live = await liveSeen(on.tab, on.act.ref);
+    const live = await liveSeen(on, on.act.ref);
     if (live === undefined || live.role !== on.seen.role || live.name !== on.seen.name)
       return { refused: "unknown_element" };
   }

@@ -24,6 +24,14 @@ The same day the owner answered three more questions, each with the recommended 
 - Question card. Show the options of a form's question as buttons. The person can still type an answer, and a long list keeps the text box.
 - Ashby. One visit to each of ten public forms to copy it. The copies stay on this computer and out of the repository, and every test after that is offline.
 
+Later still on 2026-12-22 the owner saw the work go from Greenhouse to Lever to Ashby and stopped it. ApplyCalm must fill the form of any website that has a job, in one general way with the agent's help, and not system by system.
+
+- This replaces the limit of 2026-12-04 and 2026-12-21 that let the agent use drawn lists only under a `tested` playbook. A playbook is a hint about a system. It opens nothing that another site is refused.
+- Greenhouse, Lever and Ashby are three samples. The main score is the one with no playbook, on employers' own sites too.
+- The person still confirms each site and still presses Submit.
+
+Just before that the owner answered two questions about Ashby. The agent may use its lists and press its Yes and No buttons, which the general rule now covers. The site card says in one sentence that Ashby saves each answer on its server as it is filled in, before Submit.
+
 On PR 381, the owner kept the five-second saved-answer budget. The pack and lookup tests now check that the first call includes the short answer, all four safe answers arrive within five calls, and no call includes the sensitive answer. All 26 pack and lookup tests passed locally.
 
 On 2026-12-17 the owner chose manual merges. Finish and verify each feature on main before starting another. For the open backlog only, the owner asked to combine the changes, verify them, merge the integration pull request and close superseded requests after checking main.
