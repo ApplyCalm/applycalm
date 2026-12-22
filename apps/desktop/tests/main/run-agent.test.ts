@@ -341,3 +341,14 @@ void test("imports follow the Pi default while job picks can override it or use 
   assert.equal(agentUsed(agent).effort, "off");
   assert.deepEqual(setupOf(runAgent(data, options, { ...saved, effort: null })), { piModel });
 });
+
+void test("a provider with its own tool runs from Settings or a pick, and says who it was", async () => {
+  const current = { ...SETTINGS, cliModel: "claude/opus" };
+  const agent = runAgent(data, current, undefined);
+  assert.deepEqual(setupOf(agent), { cliModel: "claude/opus" });
+  const { cli, account, model } = agentUsed(agent);
+  assert.deepEqual({ cli, account, model }, { cli: "claude", account: null, model: "claude/opus" });
+  const picked = runAgent(data, current, { ...OWN, cliModel: "grok/grok-two" });
+  assert.equal(agentUsed(picked).cli, "grok");
+  assert.deepEqual(runAgent(data, current, OWN), runAgent(data, SETTINGS, OWN));
+});

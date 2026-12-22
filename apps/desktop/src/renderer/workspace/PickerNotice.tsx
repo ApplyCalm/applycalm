@@ -1,0 +1,51 @@
+import { cliProviders } from "@applycalm/harness-bridge/cli/provider";
+import { useTranslation } from "react-i18next";
+import type { Agent } from "../../shared/job.ts";
+import { useLanguage } from "../i18n.ts";
+import { cliWords } from "../settings/providers/provider-words.ts";
+import type { ModelBrowser } from "./picker-models.ts";
+
+interface NoticeProps {
+  readonly browser: ModelBrowser;
+  readonly agent: Agent;
+  readonly search: { readonly query: string };
+}
+
+/** Where the application's details go, and when a pick applies. */
+export function PickerNotice({ browser, agent, search }: NoticeProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const list = search.query.trim() ? browser.searchGroups : browser.shown;
+  const names = (id: string) => {
+    const models = list.find((group) => group.id === id)?.items ?? [];
+    const vendors = [...new Set(models.map((item) => item.value.split("/")[0] ?? item.value))];
+    return new Intl.ListFormat(language, { type: "disjunction" }).format(vendors);
+  };
+  const providers = names("pi");
+  const direct = names("openCode");
+  // Every company whose model can be picked here, or else the one in use.
+  const offered = cliProviders.filter((id) =>
+    list.some((group) => group.id === id && group.items.some((item) => !item.unavailable)),
+  );
+  const [cli = agent.cli, ...others] = offered;
+  const vendors = new Intl.ListFormat(language, { type: "disjunction" }).format(
+    offered.map((id) => cliWords(t, id).vendor),
+  );
+  const retired =
+    browser.piModel &&
+    agent.effort &&
+    !browser.piModel.reasoningEfforts.some((level) => level === agent.effort);
+  return (
+    <div className="px-2 py-1 text-small text-ink-muted">
+      {retired ? <p role="alert">{t("settings.providers.pi.retired")}</p> : null}
+      {providers ? <p>{t("settings.providers.pi.sharing", { providers })}</p> : null}
+      {direct ? <p>{t("settings.providers.openCode.sharing", { providers: direct })}</p> : null}
+      {others.length ? (
+        <p>{t("settings.providers.cli.sharingAny", { vendors })}</p>
+      ) : cli ? (
+        <p>{t("settings.providers.cli.sharing", cliWords(t, cli))}</p>
+      ) : null}
+      <p>{t("composer.nextTurn")}</p>
+    </div>
+  );
+}

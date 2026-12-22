@@ -1,3 +1,4 @@
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import {
   Check,
   CircleAlert,
@@ -13,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
 import { count, kilobytes, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
+import { cliWords } from "../settings/providers/provider-words.ts";
 import { Button, CutText, Dot, Icon, IconButton } from "@applycalm/ui";
 import type { ImportActions, ImportFile, ReadState } from "./view.ts";
 
@@ -134,6 +136,7 @@ function FileRow({ file, ready, remove }: FileRowProps) {
 }
 
 interface ReadingFilesProps {
+  readonly cli?: CliProvider | undefined;
   readonly piModel?: string | undefined;
   readonly openCodeModel?: string | undefined;
   readonly files: readonly ImportFile[];
@@ -149,6 +152,7 @@ export function ReadingFiles({
   actions,
   openCodeModel,
   piModel,
+  cli,
 }: ReadingFilesProps) {
   const { t } = useTranslation();
   return (
@@ -167,11 +171,13 @@ export function ReadingFiles({
       {ready ? (
         <div className="flex items-start gap-3">
           <p className="min-w-0 flex-1 text-small wrap-anywhere text-ink-muted">
-            {piModel
-              ? t("import.piNote", { model: piModel })
-              : openCodeModel
-                ? t("import.openCodeNote", { model: openCodeModel })
-                : t("import.readyNote")}
+            {cli
+              ? t("import.cliNote", cliWords(t, cli))
+              : piModel
+                ? t("import.piNote", { model: piModel })
+                : openCodeModel
+                  ? t("import.openCodeNote", { model: openCodeModel })
+                  : t("import.readyNote")}
           </p>
           <Button kind="quiet" icon={FilePlus} onClick={actions?.choose}>
             {t("import.addFiles")}

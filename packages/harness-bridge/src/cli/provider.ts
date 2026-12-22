@@ -23,6 +23,9 @@ export class CliFailure extends Data.TaggedError("CliFailure")<{
 
 export type CliTurn = HarnessTurn | SearchTurn;
 
+/** Whether ApplyCalm can have the provider search the web for a job named in words. */
+export const cliSearches = (provider: CliProvider) => provider === "claude";
+
 const reads = new Set<string>(cliProviders);
 export const isCliProvider = (value: string): value is CliProvider => reads.has(value);
 

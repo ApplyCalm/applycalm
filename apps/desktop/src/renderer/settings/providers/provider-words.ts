@@ -1,4 +1,5 @@
 // The words and marks of the Providers section, each from a message key written out in full.
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { TFunction } from "i18next";
 import {
   CircleAlert,
@@ -22,6 +23,13 @@ export type ProviderStatus =
   | "signInLocked"
   | "checking";
 
+const SIGN_IN: Record<CliProvider, string> = {
+  claude: "claude auth login",
+  antigravity: "agy",
+  grok: "grok login",
+  kiro: "kiro-cli login",
+};
+
 export function providerName(t: TFunction, id: ProviderId): string {
   const names: Record<ProviderId, string> = {
     codex: t("settings.providers.names.codex"),
@@ -33,6 +41,17 @@ export function providerName(t: TFunction, id: ProviderId): string {
     pi: t("settings.providers.names.pi"),
   };
   return names[id];
+}
+
+/** What the words about a provider name: the tool, who gets the data, and how to sign in to it. */
+export function cliWords(t: TFunction, id: CliProvider) {
+  const vendors: Record<CliProvider, string> = {
+    claude: t("settings.providers.cli.vendors.claude"),
+    antigravity: t("settings.providers.cli.vendors.antigravity"),
+    grok: t("settings.providers.cli.vendors.grok"),
+    kiro: t("settings.providers.cli.vendors.kiro"),
+  };
+  return { name: providerName(t, id), vendor: vendors[id], command: SIGN_IN[id] };
 }
 
 export function statusWord(t: TFunction, status: ProviderStatus): string {

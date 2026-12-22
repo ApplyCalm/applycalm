@@ -95,3 +95,27 @@ void test("a search OpenCode stopped for TinyFish offers Try again only once ano
   const openCode = { ...codex, agent: { ...codex.agent, openCode: true as const } };
   assert.deepEqual(retriesOffOf(openCode), [true]);
 });
+
+void test("a provider's own tool that ended a run is named, whatever is picked since", () => {
+  const ran: FeedEvent = {
+    kind: "agentUsed",
+    cli: "kiro",
+    account: null,
+    accountName: null,
+    model: "kiro/one",
+    effort: null,
+    serviceTier: null,
+    at: at(1),
+  };
+  const ends = (reason: "cliSignedOut" | "byPerson" | "cliFailed") =>
+    applicationOf(
+      view([run([ran, { kind: "ended", reason, at: at(5) }], "failed")]),
+      WORDS,
+      NOW,
+    ).feed.flatMap((item) => (item.kind === "ended" ? [item.cli] : []));
+  assert.deepEqual(ends("cliSignedOut"), ["kiro"]);
+  assert.deepEqual(ends("cliFailed"), ["kiro"]);
+  // A run that names no tool with such an end came from a later build.
+  const unnamed: FeedEvent = { kind: "ended", reason: "cliFailed", at: at(5) };
+  assert.deepEqual(endsOf(view([run([used(false), unnamed], "failed")])), ["laterBuild"]);
+});

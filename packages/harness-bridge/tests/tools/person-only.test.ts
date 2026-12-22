@@ -227,6 +227,11 @@ void test("a question's options are read as its draft is: with the question, for
     assert.notEqual(personOnly(ask), undefined, JSON.stringify(ask));
   assert.equal(personOnly({ question, options: ["A letter", "Date of birth"] }), "options");
   assert.equal(personOnly({ question, options: ["A let\u200bter"] }), "options");
+  // The card shows all three together, so they are read together.
+  const parts = { question: "Which details?", draft: "Passport", options: ["Number: 12", "None"] };
+  assert.equal(personOnly({ question: parts.question, draft: parts.draft }), undefined);
+  assert.equal(personOnly({ question: parts.question, options: parts.options }), undefined);
+  assert.equal(personOnly(parts), "options");
   assert.equal(
     personOnly({ question, options: Array.from({ length: 12 }, () => "\ufdfa".repeat(300)) }),
     "options",

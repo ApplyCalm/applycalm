@@ -264,3 +264,21 @@ void test("keeping providers in the job menu leaves the default and its consent 
   assert.throws(() => read({ piInPicker: "yes" }));
   assert.throws(() => read({ directInPicker: 1 }));
 });
+
+void test("a model of a provider's own tool replaces the default before it, and only of a known provider", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, {
+    language: "en",
+    appearance: "light",
+    piModel: "openai/sample",
+  });
+  const read = Schema.decodeUnknownSync(SettingsChangeSchema);
+  await keeper.change(read({ cliModel: "kiro/one" }));
+  await keeper.change({ appearance: "dark" });
+  assert.equal(keeper.recipientRevision(), 1);
+  const { settings } = await readSettings(file, []);
+  assert.deepEqual(settings, { language: "en", appearance: "dark", cliModel: "kiro/one" });
+  assert.equal((await keeper.change({ piModel: "openai/sample" })).cliModel, undefined);
+  for (const cliModel of ["other/one", "kiro/", "kiro/--flag", "kiro/one\ntwo"])
+    assert.throws(() => read({ cliModel }), Schema.SchemaError, cliModel);
+});

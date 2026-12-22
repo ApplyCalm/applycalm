@@ -1,4 +1,5 @@
 // The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { DownloadWhy } from "@applycalm/core/run-events";
 import type { Money } from "../format.ts";
 
@@ -50,6 +51,7 @@ export type Step =
 export interface AgentWords {
   readonly pi?: true;
   readonly openCode?: true;
+  readonly cli?: CliProvider;
   readonly name: string | null;
   readonly model: string | null;
   readonly effort: string | null;
@@ -216,6 +218,8 @@ export type FeedItem =
       readonly reason: RunEnd;
       readonly said?: string;
       readonly retryOff?: true;
+      /** The provider the words name, for a run of one with its own command line tool. */
+      readonly cli?: CliProvider;
     }
   /**
    * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the
@@ -284,6 +288,11 @@ export type RunEnd =
   | "piStopped"
   | "searchEnded"
   | "openCodeFailed"
+  | "cliFailed"
+  | "cliMissing"
+  | "cliSignedOut"
+  | "cliLink"
+  | "cliStopped"
   | "codexMissing"
   | "codexVersion"
   | "signedOut"

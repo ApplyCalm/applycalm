@@ -79,8 +79,9 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
   const codexEffort = trimmedOptional(change.codexEffort, current.codexEffort);
   const codexServiceTier = trimmedOptional(change.codexServiceTier, current.codexServiceTier);
-  const openCode = change.piModel ? undefined : (change.openCode ?? current.openCode);
-  const piModel = change.openCode ? undefined : (change.piModel ?? current.piModel);
+  // A new agent takes the place of the one before, whichever provider either is from.
+  const agent = change.piModel || change.openCode || change.cliModel ? change : current;
+  const { openCode, piModel, cliModel } = agent;
   const piEffort = change.piModel ? change.piEffort : current.piEffort;
   const ownSetup = change.ownSetup ?? current.ownSetup;
   const browserLook = change.browserLook ?? current.browserLook;
@@ -96,6 +97,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(piModel === undefined ? {} : { piModel }),
     ...(piModel && piEffort ? { piEffort } : {}),
     ...(openCode === undefined ? {} : { openCode }),
+    ...(cliModel === undefined ? {} : { cliModel }),
     ...(ownSetup === undefined ? {} : { ownSetup }),
     ...(codexPath === undefined ? {} : { codexPath }),
     ...(codexModel === undefined ? {} : { codexModel }),
@@ -123,6 +125,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
     if (
       next.codexAccount !== settings.codexAccount ||
       next.piModel !== settings.piModel ||
+      next.cliModel !== settings.cliModel ||
       next.openCode?.model !== settings.openCode?.model
     )
       revision += 1;

@@ -1,7 +1,9 @@
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { CircleAlert, FileSearch, Globe, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RefusedReason } from "../../shared/import.ts";
+import { cliWords } from "../settings/providers/provider-words.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
 
@@ -50,11 +52,21 @@ export function ProviderQuestion({ provider, confirm }: ProviderQuestionProps) {
   );
 }
 
-/** Codex would not run, why, and what the person can do before pressing Find entries again. */
-export function RunRefused({ reason }: { readonly reason: Exclude<RefusedReason, "provider"> }) {
+interface RunRefusedProps {
+  readonly reason: Exclude<RefusedReason, "provider">;
+  /** The provider with its own command line tool that Settings names, if it names one. */
+  readonly cli: CliProvider | undefined;
+}
+
+/** The agent would not run, why, and what the person can do before pressing Find entries again. */
+export function RunRefused({ reason, cli }: RunRefusedProps) {
   const { t } = useTranslation();
+  const tool = cliWords(t, cli ?? "claude");
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<Exclude<RefusedReason, "provider">, string> = {
+    cliFailed: t("import.refused.cliFailed", tool),
+    cliMissing: t("import.refused.cliMissing", tool),
+    cliSignedOut: t("import.refused.cliSignedOut", tool),
     piEffort: t("import.refused.piEffort"),
     piFailed: t("import.refused.piFailed"),
     openCodeCleanup: t("errors.openCodeCleanup"),
@@ -73,7 +85,9 @@ export function RunRefused({ reason }: { readonly reason: Exclude<RefusedReason,
       ? t("import.piTitle")
       : reason === "openCodeFailed" || reason === "openCodeCleanup"
         ? t("import.openCodeTitle")
-        : t("import.refusedTitle");
+        : reason.startsWith("cli")
+          ? t("import.cliTitle", { name: tool.name })
+          : t("import.refusedTitle");
   return (
     <Notice icon={CircleAlert} iconClass="text-attention" title={title}>
       <p className="text-small text-ink-muted">{words[reason]}</p>

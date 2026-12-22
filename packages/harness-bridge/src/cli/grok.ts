@@ -1,7 +1,7 @@
 // Grok Build, the person's own install, started for one turn with its own tools refused.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { type CliCommand, type Heard, readTool, runLines } from "./lines.ts";
 import { cliEnv, CliFailure, type CliModel, type CliSetup, instructions } from "./provider.ts";
 import type { HarnessTurn } from "../harness.ts";
@@ -87,7 +87,7 @@ const event = Schema.decodeUnknownSync(
       subtype: Schema.optionalKey(Schema.String),
       message: Schema.optionalKey(Schema.Unknown),
       is_error: Schema.optionalKey(Schema.Boolean),
-      tool_call: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+      tool_call: Schema.optionalKey(Schema.Unknown),
     }),
   ),
 );
@@ -95,12 +95,37 @@ const reply = Schema.decodeUnknownSync(
   Schema.Struct({ content: Schema.Array(Schema.Struct({ text: Schema.String })) }),
 );
 
-/** What each line of Grok's output says. A file read or a shell command ends the turn. */
+const calls = Schema.decodeUnknownOption(
+  Schema.Struct({
+    function: Schema.Struct({ name: Schema.String, arguments: Schema.optionalKey(Schema.String) }),
+  }),
+);
+// A call through Grok's own door names the server's tool and holds its input. The other forms read
+// the input from a file, so a key beyond these two is refused.
+const door = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ tool_name: Schema.String, tool_input: Schema.optionalKey(Schema.Unknown) }),
+  ),
+  { onExcessProperty: "error" },
+);
+const OURS = "applycalm__";
+// These two only list the server's tools and keep the agent's own notes.
+const HARMLESS = new Set(["search_tool", "todo_write"]);
+
+function allows(tool: unknown) {
+  const call = Option.getOrUndefined(calls(tool))?.function;
+  if (!call) return false;
+  if (HARMLESS.has(call.name) || call.name.startsWith(OURS)) return true;
+  if (call.name !== "use_tool") return false;
+  return Option.getOrUndefined(door(call.arguments))?.tool_name.startsWith(OURS) ?? false;
+}
+
+/** What each line of Grok's output says. Any tool but ApplyCalm's ends the turn. */
 export function grokReader(line: string): readonly Heard[] {
   const read = event(line);
   if (read.type === "system" && read.subtype === "init") return [{ kind: "started" }];
-  if (read.tool_call && ("readToolCall" in read.tool_call || "shellToolCall" in read.tool_call))
-    return [{ kind: "failed", step: "lockdown" }];
+  if (read.type === "tool_call")
+    return allows(read.tool_call) ? [] : [{ kind: "failed", step: "lockdown" }];
   if (read.type === "result")
     return read.subtype === "success" && read.is_error === false
       ? [{ kind: "ended" }]

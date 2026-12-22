@@ -63,7 +63,6 @@
         "codexDefaultUnusable": "ApplyCalm can’t use your Codex folder. Make sure it exists and you can open it and save files in it, then press Check again.",
         "codexHomeChanged": "ApplyCalm can’t use this Codex folder. Restore the original folder and its permissions, then press Check again.",
         "codexAccountFolderChanged": "ApplyCalm can’t use the folder it keeps for this account in its data folder. Restore that folder and its permissions, then press Check again.",
-        "found": "Installed. ApplyCalm does not read its sign-in yet.",
         "missing": "Not found on this computer.",
         "pathMissing": "Nothing runs at the Codex path you set. Reset it to let ApplyCalm find Codex.",
         "missingDesktop": "Its desktop app is here, but not the command line tool ApplyCalm uses.",
@@ -78,7 +77,6 @@
       },
       "runsRow": "Applications",
       "runsYes": "ApplyCalm runs your applications with Codex.",
-      "runsNotYet": "Not yet. ApplyCalm runs applications with {{name}} once its locked mode is built.",
       "install": "Install",
       "installingHint": "Waiting for {{name}} to finish installing.",
       "installed": "{{name}} is installed.",
@@ -231,7 +229,27 @@
       "removeTitle": "Remove {{name}}?",
       "removeMade": "ApplyCalm deletes this account's folder and the sign-in kept in it.",
       "removeMadeDefault": "ApplyCalm deletes this account’s folder and everything in it, including your default Codex folder with its sign-in, settings and history.",
-      "removeNamed": "ApplyCalm leaves the folder you picked, and the sign-in in it, as they are:"
+      "removeNamed": "ApplyCalm leaves the folder you picked, and the sign-in in it, as they are:",
+      "cli": {
+        "vendors": {
+          "claude": "Anthropic",
+          "antigravity": "Google",
+          "grok": "xAI",
+          "kiro": "Amazon"
+        },
+        "sharing": "{{name}} sends application details to {{vendor}} under your own account. Usage limits or charges may apply.",
+        "sharingAny": "Application details go to the company whose model you pick ({{vendors}}), under your own account. Usage limits or charges may apply.",
+        "notReady": "{{name}} isn’t ready. Open its tab to see why.",
+        "signIn": "{{name}} isn’t signed in. Run this command in a terminal and sign in, then check the models again.",
+        "failed": "{{name}} couldn’t list its models. Make sure it works in a terminal, then try again.",
+        "missing": "ApplyCalm can’t find {{name}} on this computer. Install it in Settings under Providers.",
+        "empty": "{{name}} lists no models for your account.",
+        "available": "{{name}} is on this computer. Set it up below.",
+        "unavailable": "{{name}} doesn’t list {{model}}. Choose another model.",
+        "link": "{{name}} needs a job link. To search by company and role, choose Codex or Claude Code in Settings under Providers.",
+        "search": "{{name}} can search the web for a job by its company and role.",
+        "use": "Use this model for CV imports and applications without their own agent. {{name}} sends CV text and application details to {{vendor}} under your own account."
+      }
     },
     "sites": {
       "title": "Confirmed employer sites",
@@ -768,7 +786,8 @@
     "openCode": "OpenCode sends this job and later your application details to {{model}}. Your provider may charge for each request.",
     "note": "On a personal ChatGPT plan (Free, Plus or Pro), OpenAI may train its models on what Codex sends, unless you turn that off.",
     "link": "ChatGPT data controls",
-    "openFailed": "Could not open ChatGPT's data controls."
+    "openFailed": "Could not open ChatGPT's data controls.",
+    "cli": "{{name}} sends this job, and later your application details, to {{vendor}} under your own account’s terms."
   },
   "browser": {
     "label": "Browser",
@@ -925,7 +944,10 @@
       "homeChanged": "Codex couldn’t start. Restore the account’s original Codex folder and permissions, then press Find entries again.",
       "folderUnusable": "Codex couldn’t start. Make sure your Codex folder exists and you can open it and save files in it, then press Find entries again.",
       "accountFolderChanged": "Codex couldn’t start, as ApplyCalm can’t use the folder it keeps for this account in its data folder. Restore that folder and its permissions, then press Find entries again.",
-      "stopped": "Codex stopped before it finished, and nothing was saved. Press Find entries to try again."
+      "stopped": "Codex stopped before it finished, and nothing was saved. Press Find entries to try again.",
+      "cliFailed": "Check in a terminal that {{name}} works, and choose one of its models in Settings. No other model was used.",
+      "cliMissing": "ApplyCalm can’t find {{name}} on this computer. Install it in Settings under Providers, then press Find entries again.",
+      "cliSignedOut": "{{name}} isn’t signed in. Run {{command}} in a terminal and sign in, then press Find entries again."
     },
     "nothing": "The agent found no entries in these files",
     "nothingHelp": "Check that each file holds your CV as text, or add your entries in My profile.",
@@ -936,7 +958,9 @@
     "providerTitle": "Codex sends its work to another provider",
     "providerAsk": "Your Codex settings send its runs, with the text of your files, to {{provider}}, not to OpenAI. Send this import there?",
     "providerYes": "Send it there",
-    "providerOnce": "ApplyCalm asks again only if this setting changes."
+    "providerOnce": "ApplyCalm asks again only if this setting changes.",
+    "cliTitle": "{{name}} couldn’t finish",
+    "cliNote": "Find entries sends the text of these files to {{vendor}} through {{name}}. Review the entries before saving."
   },
   "cvSheet": {
     "summary": "Summary",
@@ -1018,7 +1042,11 @@
       "providerChanged": "You changed providers. Try again to use the provider shown below.",
       "tinyfishKey": "OpenCode has a TinyFish connection. ApplyCalm stopped the search to avoid a charge. Start a new application with the job link instead.",
       "openCodeSearch": "OpenCode returned no search results. TinyFish may have reached its free limit.",
-      "noResults": "Codex's web search gave ApplyCalm no results. An older Codex gives none. Update Codex, then press Try again, or start a new application with the job's link."
+      "noResults": "Codex's web search gave ApplyCalm no results. An older Codex gives none. Update Codex, then press Try again, or start a new application with the job's link.",
+      "cliFailed": "{{name}} couldn’t finish this step. Check in a terminal that it works, or pick another model in the Agent menu by the message box, then press Try again.",
+      "cliMissing": "ApplyCalm can’t find {{name}} on this computer. Install it in Settings under Providers, then press Try again.",
+      "cliSignedOut": "{{name}} isn’t signed in. Run {{command}} in a terminal and sign in, then press Try again.",
+      "cliStopped": "{{name}} stopped before it finished. Your saved work is still here. Press Try again to continue."
     },
     "endedWhy": {
       "codexMissing": "ApplyCalm could not find Codex on this computer.",
@@ -1045,7 +1073,11 @@
       "noCv": "You had no CV yet, so the agent had none to propose.",
       "noPage": "The search found no posting for this job.",
       "providerChanged": "You changed providers.",
-      "noResults": "Codex’s web search gave ApplyCalm no results."
+      "noResults": "Codex’s web search gave ApplyCalm no results.",
+      "cliFailed": "{{name}} couldn’t finish this step.",
+      "cliMissing": "ApplyCalm couldn’t find {{name}} on this computer.",
+      "cliSignedOut": "{{name}} wasn’t signed in.",
+      "cliStopped": "{{name}} stopped before it finished. Your saved work is still here."
     },
     "searchRetry": "If you retry, {{model}} and TinyFish receive the company and role. To skip the search, start a new application with a job link.",
     "tryAgain": "Try again",

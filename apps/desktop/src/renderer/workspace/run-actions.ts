@@ -1,6 +1,7 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext } from "react";
 import type { JobView, OpenEmailResult } from "../../shared/job.ts";
+import { linkOnly } from "./live-agent.ts";
 import type { Status } from "../preview/model.ts";
 
 export interface RunActions {
@@ -47,11 +48,11 @@ export interface RunActions {
 }
 
 /**
- * Whether Try again would start no turn: the main process starts none while no turn is due, and Pi
- * can't search for a job with no link.
+ * Whether Try again would start no turn: the main process starts none while no turn is due, and some
+ * agents can't search for a job with no link.
  */
-export const retryOffFor = ({ application, turnDue }: JobView, pi: boolean): boolean =>
-  !turnDue || (pi && application.sourceUrl === null);
+export const retryOffFor = ({ agent, application, turnDue }: JobView): boolean =>
+  !turnDue || (linkOnly(agent) && application.sourceUrl === null);
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);
 

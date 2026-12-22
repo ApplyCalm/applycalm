@@ -1,6 +1,11 @@
 // An explicit Workspace pick stays with the application when the default harness changes.
+import {
+  type CliProvider,
+  cliSearches,
+  isCliProvider,
+} from "@applycalm/harness-bridge/cli/provider";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
-import type { Settings, OpenCodeChoice } from "../shared/settings.ts";
+import { cliOf, type Settings, type OpenCodeChoice } from "../shared/settings.ts";
 import {
   AccountFolderChanged,
   accountUse,
@@ -15,6 +20,8 @@ import type { PickedCodex } from "./import-harness.ts";
 export interface RunAgent {
   readonly piModel?: string;
   readonly openCode?: OpenCodeChoice;
+  /** The provider with its own command line tool and the model, such as `claude/opus`. */
+  readonly cliModel?: string;
   /** The account, or null for the person's own Codex. */
   readonly account: string | null;
   /** The account's name as the person last saved it, or null for their own Codex. */
@@ -58,15 +65,17 @@ export function runAgent(
         ? undefined
         : { source: "direct" as const, model: picked.openCodeModel };
   const piModel = picked === undefined ? settings.piModel : picked.piModel;
-  if (piModel || openCode) {
+  const cliModel = picked === undefined ? settings.cliModel : picked.cliModel;
+  if (piModel || openCode || cliModel) {
     return {
       ...(piModel ? { piModel } : {}),
       ...(openCode ? { openCode } : {}),
+      ...(cliModel ? { cliModel } : {}),
       account: null,
       name: null,
       home: undefined,
       providerFile: accountUse(data, settings, null).providerFile,
-      model: piModel ?? openCode?.model ?? null,
+      model: piModel ?? openCode?.model ?? cliModel ?? null,
       effort: piModel ? (picked === undefined ? (settings.piEffort ?? null) : picked.effort) : null,
       serviceTier: null,
     } satisfies RunAgent;
@@ -87,17 +96,23 @@ export function runAgent(
   return agent;
 }
 
-export const harnessOf = (agent: RunAgent) =>
-  agent.piModel ? "pi" : agent.openCode ? "opencode" : "codex";
+export type HarnessId = "codex" | "opencode" | "pi" | CliProvider;
 
-export const shownAgent = (agent: RunAgent) => ({
-  account: agent.account,
-  model: agent.model,
-  effort: agent.effort,
-  serviceTier: agent.serviceTier,
-  ...(agent.piModel ? { pi: true as const } : {}),
-  ...(agent.openCode ? { openCode: true as const } : {}),
-});
+export const harnessOf = (agent: RunAgent): HarnessId =>
+  agent.piModel ? "pi" : agent.openCode ? "opencode" : (cliOf(agent.cliModel) ?? "codex");
+
+export const shownAgent = (agent: RunAgent) => {
+  const cli = cliOf(agent.cliModel);
+  return {
+    account: agent.account,
+    model: agent.model,
+    effort: agent.effort,
+    serviceTier: agent.serviceTier,
+    ...(agent.piModel ? { pi: true as const } : {}),
+    ...(agent.openCode ? { openCode: true as const } : {}),
+    ...(cli ? { cli } : {}),
+  };
+};
 
 /** The run's record of the agent it started, which the feed compares with the run before. */
 export const agentUsed = (agent: RunAgent) => ({
@@ -111,6 +126,7 @@ export function setupOf(agent: RunAgent): PickedCodex {
   if (agent.piModel)
     return { piModel: agent.piModel, ...(agent.effort === null ? {} : { effort: agent.effort }) };
   if (agent.openCode) return { openCode: agent.openCode };
+  if (agent.cliModel) return { cliModel: agent.cliModel };
   return {
     home: agent.home,
     ...(agent.model === null ? {} : { model: agent.model }),
@@ -152,8 +168,10 @@ export type Recipient = string | { readonly searchModel: string | null };
 
 export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | undefined) {
   if (recipient === undefined) return true;
-  if (agent.piModel) return false;
-  if (typeof recipient === "string") return !agent.openCode && agent.providerFile === recipient;
+  const harness = harnessOf(agent);
+  if (typeof recipient === "string") return harness === "codex" && agent.providerFile === recipient;
+  // Of the rest, only these can search the web for a job named in words.
+  if (harness === "pi" || (isCliProvider(harness) && !cliSearches(harness))) return false;
   return (agent.openCode?.model ?? null) === recipient.searchModel;
 }
 

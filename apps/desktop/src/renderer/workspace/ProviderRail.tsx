@@ -1,18 +1,24 @@
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { Blocks, Layers, Pi, Plus, Star } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { onMac } from "../shortcuts.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import { isCliSource } from "./cli-picker.ts";
 import type { ModelBrowser, Source } from "./picker-models.ts";
+
+/** Each provider's own mark, which only the agent picker may draw (checks/tokens.ts). */
+export type Marks = Readonly<Record<"codex" | CliProvider, ReactNode>>;
 
 interface MarkProps {
   readonly source: Source;
-  readonly codex: ReactNode;
+  readonly marks: Marks;
 }
 
-export function ModelMark({ source, codex }: MarkProps) {
-  if (source.kind === "model") return codex;
+export function ModelMark({ source, marks }: MarkProps) {
+  if (source.kind === "model") return marks.codex;
+  if (isCliSource(source)) return marks[source.id];
   return <Icon icon={source.kind === "pi" ? Pi : Blocks} />;
 }
 
@@ -35,7 +41,7 @@ function move(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 interface RailProps {
-  readonly codex: ReactNode;
+  readonly marks: Marks;
   readonly browser: ModelBrowser;
   readonly select: (id: string) => void;
   readonly close: () => void;
@@ -44,11 +50,11 @@ interface RailProps {
 const initials = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const ACTIVE = "aria-pressed:bg-accent-soft! aria-pressed:text-accent-ink";
 
-function AccountMark({ source, codex }: MarkProps) {
+function AccountMark({ source, marks }: MarkProps) {
   const badge = source.kind === "model" && source.id !== "codex";
   return (
     <>
-      <ModelMark source={source} codex={codex} />
+      <ModelMark source={source} marks={marks} />
       {badge ? (
         <span
           aria-hidden="true"
@@ -78,7 +84,7 @@ function ManageProviders({ close }: Pick<RailProps, "close">) {
   );
 }
 
-export function ProviderRail({ browser, select, close, codex }: RailProps) {
+export function ProviderRail({ browser, select, close, marks }: RailProps) {
   const { t } = useTranslation();
   const button = (id: string) => ({
     tabIndex: -1,
@@ -120,12 +126,16 @@ export function ProviderRail({ browser, select, close, codex }: RailProps) {
           <button
             type="button"
             key={source.id}
-            title={source.name}
+            title={
+              isCliSource(source) && browser.cliNotReady.includes(source.id)
+                ? t("settings.providers.cli.notReady", { name: source.name })
+                : source.name
+            }
             aria-label={source.name}
             {...button(source.id)}
             className={`relative grid size-8 shrink-0 place-items-center rounded-control text-ink-muted hover:text-ink ${ACTIVE} ${FOCUS}`}
           >
-            <AccountMark source={source} codex={codex} />
+            <AccountMark source={source} marks={marks} />
           </button>
         ))}
       </div>

@@ -341,7 +341,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
   const use = anyAccount ? (
     <UseRow inUseName={inUseName} inUse={inUse} onUse={actions.onUse} disabled={busy} />
   ) : (
-    <RunsRow id="codex" />
+    <RunsRow />
   );
   if (account !== undefined) {
     return (

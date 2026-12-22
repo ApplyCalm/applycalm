@@ -1,10 +1,14 @@
 import { Option, Schema } from "effect";
 import { useState } from "react";
-import { CodexAccountIdSchema, SafeSingleLine } from "../../shared/settings.ts";
+import { CliProviderSchema, CodexAccountIdSchema, SafeSingleLine } from "../../shared/settings.ts";
 
 const KEY = "applycalm.model.favorites";
 const Favorite = Schema.Struct({
-  source: Schema.Union([CodexAccountIdSchema, Schema.Literals(["codex", "pi", "openCode"])]),
+  source: Schema.Union([
+    CodexAccountIdSchema,
+    Schema.Literals(["codex", "pi", "openCode"]),
+    CliProviderSchema,
+  ]),
   model: SafeSingleLine(200).check(Schema.isPattern(/\S/)),
 });
 export type FavoriteModel = typeof Favorite.Type;

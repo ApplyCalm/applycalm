@@ -51,6 +51,7 @@ import { keepPrivate } from "./private-folder.ts";
 import { startFailureWords } from "./start-failure.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
+import { cliCatalog, cliSetup } from "./cli-catalog.ts";
 import { openCodeInstallation } from "./opencode.ts";
 import { dataHomeOf, findTool, pathOf, piInstallation, searchRoots } from "./provider-find.ts";
 import { quitAfter } from "./quit.ts";
@@ -234,6 +235,7 @@ async function runSetup(
       // The runs use the Codex Settings finds, so Settings never says ready for another one.
       pi: () => ({ setup: piInstallation(PROVIDERS.pi, roots), keys }),
       openCode: () => openCodeInstallation(roots),
+      cli: (id) => cliSetup(id, { searchRoots: roots, codexEnv: env }),
       deletionFailed: caught.deletionFailed,
       codex: () => {
         const current = currentSettings();
@@ -255,6 +257,7 @@ async function runSetup(
       piKeys: keys,
       directModels: {},
       piCatalog: piCatalog(),
+      cliCatalog: cliCatalog(),
       searchRoots: roots,
     },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
@@ -314,6 +317,7 @@ function serveJobRuns(
     ...served,
     directModels: setup.providers.directModels,
     piLevels: setup.providers.piCatalog.levels,
+    cliListed: setup.providers.cliCatalog.listed,
     held,
     actionFailed: caught.actionFailed,
   });

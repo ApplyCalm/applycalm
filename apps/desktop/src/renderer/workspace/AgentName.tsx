@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Dot, Icon } from "@applycalm/ui";
 import type { AgentPart, AgentWords } from "../preview/model.ts";
 import { useEffortWords, useSpeedWords } from "../settings/providers/TraitPickers.tsx";
+import { providerName } from "../settings/providers/provider-words.ts";
 import { isFast } from "./agent-pick.ts";
 import { sideOf, wordOf } from "./live-agent.ts";
 
@@ -43,8 +44,14 @@ function Part({ word, id, picker = false, breaks = false }: PartProps) {
   );
 }
 
+/** A model as its provider's tool takes it. The provider is named beside it. */
+const shownModel = ({ cli, model }: AgentWords) =>
+  cli && model ? model.slice(cli.length + 1) : model;
+
 interface NameProps {
   readonly agent: AgentWords;
+  /** The model's own name, where its provider's list is at hand. */
+  readonly modelName?: string | undefined;
   /** Fast shows as a bolt, as on the button of T3 Code's model picker, and not as a word. */
   readonly picker?: boolean;
   /** The parts after the name go on to a next line before the name is cut, as in the feed. */
@@ -55,19 +62,22 @@ interface NameProps {
  * An agent by its Codex account, then each part it runs that is not Codex's own: the model, the
  * reasoning effort and a speed other than Standard. On a button the account's name gives way first.
  */
-export function AgentName({ agent, picker = false, wrap = false }: NameProps) {
+export function AgentName({ agent, modelName, picker = false, wrap = false }: NameProps) {
   const { t } = useTranslation();
   const efforts = useEffortWords();
   const speeds = useSpeedWords();
-  const { model, effort, serviceTier } = agent;
+  const { effort, serviceTier } = agent;
+  const model = shownModel(agent);
   const name = agent.pi
     ? t("settings.providers.names.pi")
     : agent.openCode
       ? t("settings.providers.names.opencode")
-      : (agent.name ?? t("composer.ownCodex"));
+      : agent.cli
+        ? providerName(t, agent.cli)
+        : (agent.name ?? t("composer.ownCodex"));
   const drawn = picker && isFast(serviceTier);
   const parts: readonly (readonly [string, string | undefined, string])[] = [
-    ...(model === null ? [] : [["model", undefined, model] as const]),
+    ...(model === null ? [] : [["model", modelName, model] as const]),
     ...(effort === null ? [] : [["effort", wordOf(efforts, effort), effort] as const]),
     ...(serviceTier === null || serviceTier === STANDARD_SPEED || drawn
       ? []
@@ -116,7 +126,7 @@ export function AgentSide({ agent, changed }: SideProps) {
   };
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      {sideOf(agent, changed).map((part, index) => (
+      {sideOf({ ...agent, model: shownModel(agent) }, changed).map((part, index) => (
         <span
           key={part === "default" ? part : part.part}
           className="inline-flex min-w-0 items-start gap-2"

@@ -103,19 +103,17 @@ void test("an OpenCode model stays with its application until a Codex pick repla
     assert.deepEqual(seen, [picked, WORK]);
   }));
 
-void test("a Pi model stays with its application until replaced", () =>
+void test("a Pi model or a tool's model stays with its application until replaced", () =>
   inFolder(async (folder) => {
     const layer = storageLayer(folder);
     const id = await run(layer, addApplication(job));
-    const pick = {
-      account: null,
-      model: null,
-      effort: null,
-      serviceTier: null,
-      piModel: "openai/sample",
-    };
-    await run(layer, chooseAgent(id, pick));
-    assert.deepEqual(await run(layer, agentChoiceOf(id)), pick);
-    await run(layer, chooseAgent(id, WORK));
-    assert.deepEqual(await run(layer, agentChoiceOf(id)), WORK);
+    const own = { account: null, model: null, effort: null, serviceTier: null };
+    for (const pick of [
+      { ...own, piModel: "openai/sample" },
+      { ...own, cliModel: "claude/sample" },
+      WORK,
+    ]) {
+      await run(layer, chooseAgent(id, pick));
+      assert.deepEqual(await run(layer, agentChoiceOf(id)), pick);
+    }
   }));

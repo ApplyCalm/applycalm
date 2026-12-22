@@ -35,6 +35,8 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   getJobActivity: true,
   getProfile: true,
   getPiModels: true,
+  getCliProviders: true,
+  getCliModels: true,
   getOpenCodeModels: true,
   getProviders: true,
   getRecord: true,

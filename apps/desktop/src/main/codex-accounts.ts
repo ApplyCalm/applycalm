@@ -321,6 +321,7 @@ export function chooseAccount(settings: Settings, id: string | null): Settings {
     codexAccount: _left,
     openCode: _previous,
     piModel: _pi,
+    cliModel: _cli,
     piEffort: _effort,
     ...rest
   } = settings;

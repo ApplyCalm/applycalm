@@ -1,7 +1,7 @@
 // Antigravity and Kiro, each the person's own install, over the Agent Client Protocol.
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { Effect } from "effect";
+import { isAbsolute, join, resolve, sep } from "node:path";
+import { Effect, Option, Schema } from "effect";
 import { type AcpCommand, type AcpFailure, acpModels, runAcp } from "../acp/client.ts";
 import type { HarnessTurn } from "../harness.ts";
 import { readTool } from "./lines.ts";
@@ -26,34 +26,75 @@ const sessionOf = (turn: HarnessTurn | undefined, meta?: Record<string, unknown>
 const keepJson = (file: string, value: unknown) =>
   writeFile(file, JSON.stringify(value), { flag: "wx", mode: 0o600 });
 
-// Every kind of tool Antigravity has, by the names its rules and its own calls use.
-const REFUSED = [
-  "command",
-  "write_file",
-  "read_url",
-  "browser",
-  "search_web",
-  "web_search",
-  "google_search",
-  "search",
-  "subagent",
-].map((tool) => `${tool}(*)`);
+const AGENT = "applycalm";
 
-// A settings folder of the run's own leaves out the person's rules, servers and saved permissions.
-// Antigravity writes each server tool's description there and reads it before it calls the tool.
+// Antigravity asks before any other file is read, and the client turns every request down.
+const REFUSED = ["command", "write_file", "read_url", "execute_url"].map((tool) => `${tool}(*)`);
+
+// Antigravity keeps these four whatever the agent's tool list says. None reaches past ApplyCalm's own server.
+const KEPT = new Set(["manage_task", "list_resources", "read_resource", "update_steps"]);
+const calls = Schema.decodeUnknownOption(
+  Schema.Struct({
+    name: Schema.String,
+    rawInput: Schema.optionalKey(
+      Schema.Struct({
+        ServerName: Schema.optionalKey(Schema.String),
+        Path: Schema.optionalKey(Schema.String),
+      }),
+    ),
+  }),
+);
+
+// Whether a tool Antigravity says it called is ApplyCalm's, one that only keeps its notes, or a read
+// of a result it saved in `results`.
+const antigravityAllows = (results: string) => (update: unknown) => {
+  const call = Option.getOrUndefined(calls(update));
+  if (!call) return false;
+  if (KEPT.has(call.name) || call.name.startsWith(`mcp_${AGENT}_`)) return true;
+  const path = call.rawInput?.Path;
+  if (call.name === "read_file" && path !== undefined)
+    return isAbsolute(path) && resolve(path).startsWith(results + sep);
+  return call.name === "call_mcp_tool" && call.rawInput?.ServerName === AGENT;
+};
+
+// An agent of the run's own lists one tool, so Antigravity has no shell, web, writing or helper tool.
+// It reads files because Antigravity saves a long result to one and shows the agent only its path.
+// A settings folder of the run's own leaves out the person's rules, servers and permissions, and
+// the default mode has no automatic approver.
 async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
   const own = join(cwd, "gemini");
   const dir = join(own, "antigravity-cli");
+  const results = join(dir, "brain");
+  const agents = join(own, "config", "agents");
   const work = join(cwd, "work");
   await mkdir(dir, { recursive: true, mode: 0o700 });
+  await mkdir(agents, { recursive: true, mode: 0o700 });
   await mkdir(work, { mode: 0o700 });
   await keepJson(join(dir, "settings.json"), {
-    permissions: { allow: ["mcp(applycalm/*)", `read_file(${join(dir, "mcp")})`], deny: REFUSED },
+    agentMode: "default",
+    toolPermission: "request-review",
+    allowNonWorkspaceAccess: "off",
+    permissions: { allow: [`mcp(${AGENT}/*)`, `read_file(${results})`], deny: REFUSED },
   });
+  const agent = [
+    "---",
+    `name: ${AGENT}`,
+    "description: Prepares one job application.",
+    "tools: [read_file]",
+    "excludeDefaultComponents: true",
+    "mainAgent: true",
+    "subagent: false",
+    'commandExecutionPolicy: "off"',
+    "---",
+    turn ? instructions(turn) : "",
+  ].join("\n");
+  await writeFile(join(agents, `${AGENT}.md`), agent, { flag: "wx", mode: 0o600 });
   return {
     program: setup.program,
     args: [
       "acp",
+      "--agent",
+      AGENT,
       "--gemini-dir",
       own,
       "--disable-telemetry",
@@ -61,14 +102,24 @@ async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     ],
     cwd: work,
     env: { ...cliEnv(setup.env), AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
-    session: sessionOf(
-      turn,
-      turn && { antigravity: { systemPrompt: { append: instructions(turn) } } },
-    ),
+    // The tools' schemas go in the prompt, as the agent may not read the folder they are saved in.
+    session: sessionOf(turn, turn && { antigravity: { forceAllToolsEager: true } }),
+    allows: antigravityAllows(results),
   } satisfies AcpCommand;
 }
 
-const AGENT = "applycalm";
+const kiroCalls = Schema.decodeUnknownOption(
+  Schema.Struct({ rawInput: Schema.Struct({ tool_id: Schema.String }) }),
+);
+// Kiro fetches a company account's settings as a call of its own when a session starts.
+const kiroOwn = Schema.is(
+  Schema.Struct({
+    _meta: Schema.Struct({ kiro: Schema.Struct({ toolId: Schema.Literal("fetch_cloud_config") }) }),
+  }),
+);
+const kiroAllows = (update: unknown) =>
+  kiroOwn(update) ||
+  (Option.getOrUndefined(kiroCalls(update))?.rawInput.tool_id.startsWith(`${AGENT}::`) ?? false);
 
 // An agent of the run's own names the one server it may use, so Kiro's built-in tools are left out.
 async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
@@ -89,6 +140,7 @@ async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     cwd,
     env: cliEnv(setup.env),
     session: sessionOf(turn),
+    allows: kiroAllows,
   } satisfies AcpCommand;
 }
 

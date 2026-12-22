@@ -380,9 +380,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
       harnessId: harnessOf(scope.agent),
       harness: (confirmed) => options.harness(confirmed, false, setupOf(scope.agent)),
       providers:
-        scope.agent.piModel || scope.agent.openCode
-          ? undefined
-          : providerStore(scope.agent.providerFile),
+        harnessOf(scope.agent) === "codex" ? providerStore(scope.agent.providerFile) : undefined,
       application,
       parentRun: run,
       ended: scope.ended,

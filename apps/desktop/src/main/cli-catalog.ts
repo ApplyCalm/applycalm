@@ -1,0 +1,76 @@
+// The providers whose own command line tool ApplyCalm runs: which are on this computer, and the models
+// each offers the person who is signed in.
+import { inspectCli } from "@applycalm/harness-bridge/cli/harness";
+import {
+  type CliProvider,
+  cliProviders,
+  type CliSetup,
+} from "@applycalm/harness-bridge/cli/provider";
+import { Effect, Result } from "effect";
+import { type CliCatalog, type CliRead, cliOf, parseCliCatalog } from "../shared/settings.ts";
+import { PROVIDERS } from "./provider-catalog.ts";
+import { findTool, type SearchRoots } from "./provider-find.ts";
+
+/** How long a list of models is good for, as T3 Code checks its providers every five minutes. */
+const GOOD_MS = 5 * 60_000;
+
+export interface CliServices {
+  readonly searchRoots: SearchRoots;
+  readonly codexEnv: Readonly<Record<string, string>>;
+  readonly runsDir: string;
+}
+
+export function cliSetup(
+  provider: CliProvider,
+  { searchRoots, codexEnv }: Pick<CliServices, "searchRoots" | "codexEnv">,
+): CliSetup | undefined {
+  const found = findTool(PROVIDERS[provider], searchRoots, null);
+  return found ? { program: found.path, env: codexEnv } : undefined;
+}
+
+const STATES = { missing: "missing", "sign-in": "signedOut" } as const;
+
+const stateOf = (step: string) =>
+  step === "missing" || step === "sign-in" ? STATES[step] : ("failed" as const);
+
+export function cliCatalog(now: () => number = Date.now) {
+  const kept = new Map<CliProvider, { readonly at: number; readonly catalog: CliCatalog }>();
+  const pending = new Map<CliProvider, Promise<CliCatalog>>();
+
+  const ask = async (provider: CliProvider, services: CliServices, signal: AbortSignal) => {
+    const check = inspectCli(provider, cliSetup(provider, services), services.runsDir);
+    const answer = await Effect.runPromise(Effect.result(check), { signal });
+    const catalog = parseCliCatalog(
+      Result.isFailure(answer)
+        ? { state: stateOf(answer.failure.step), models: [] }
+        : { state: "models", models: answer.success },
+    );
+    kept.set(provider, { at: now(), catalog });
+    return catalog;
+  };
+
+  const read = (services: CliServices, signal: AbortSignal, { provider, fresh }: CliRead) => {
+    const last = kept.get(provider);
+    if (!fresh && last?.catalog.state === "models" && now() - last.at < GOOD_MS)
+      return Promise.resolve(last.catalog);
+    const running = pending.get(provider);
+    if (running) return running;
+    const next = ask(provider, services, signal).finally(() => pending.delete(provider));
+    pending.set(provider, next);
+    return next;
+  };
+
+  return {
+    read,
+    found: (services: CliServices) =>
+      cliProviders.filter((provider) => cliSetup(provider, services) !== undefined),
+    /** Whether the last answer of its provider lists `model`. */
+    listed: (model: string) => {
+      const provider = cliOf(model);
+      const models = provider && kept.get(provider)?.catalog.models;
+      return models?.some(({ id }) => id === model) === true;
+    },
+  };
+}
+
+export type CliCatalogs = ReturnType<typeof cliCatalog>;

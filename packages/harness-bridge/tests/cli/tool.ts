@@ -7,8 +7,9 @@ import { Effect, Result } from "effect";
 import { cliHarness, inspectCli } from "../../src/cli/harness.ts";
 import type { CliProvider } from "../../src/cli/provider.ts";
 
-function plant(folder: string, tool: CliProvider) {
-  const program = join(folder, tool);
+/** Puts a stand-in for `tool` in `folder`, under the name its vendor gives the command. */
+export function plantCli(folder: string, tool: CliProvider, command: string = tool) {
+  const program = join(folder, command);
   const words = [process.execPath, join(import.meta.dirname, "replay.ts"), folder, tool];
   writeFileSync(
     program,
@@ -47,7 +48,7 @@ const ended = async (run: Effect.Effect<string, { readonly step: string }>) => {
 
 function toolIn(folder: string, provider: CliProvider) {
   const env = { PATH: process.env["PATH"] ?? "", HOME: folder, OPENAI_API_KEY: "sample" };
-  const setup = { program: plant(folder, provider), env };
+  const setup = { program: plantCli(folder, provider), env };
   const cwd = join(folder, "run");
   mkdirSync(cwd);
   const said: string[] = [];
@@ -86,6 +87,7 @@ function toolIn(folder: string, provider: CliProvider) {
       ended(harness(model).runTurn({ ...turn, pictures })),
     search: (model: string) => ended(harness(model).runSearch(search)),
     models: () => Effect.runPromise(Effect.result(inspectCli(provider, setup, folder))),
+    stray: (path = "/sample.txt") => writeFileSync(join(folder, "strays"), path),
     kept: (name: string) => readFile(join(folder, name), "utf8"),
   };
 }

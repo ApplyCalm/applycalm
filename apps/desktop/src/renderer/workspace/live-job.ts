@@ -8,9 +8,11 @@ import { atWork } from "../applications/live-record.ts";
 import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
-import { tookOverLine } from "./live-agent.ts";
+import { linkOnly, tookOverLine, usedIn } from "./live-agent.ts";
 import { endOf, type EndingRun } from "./live-end.ts";
 import { heldLine } from "./live-held.ts";
+import { sourceOf } from "./pending-picks.ts";
+import { isCodexSource } from "./picker-models.ts";
 import { answeredCard, questionCard, unansweredQuestions } from "./live-questions.ts";
 
 /** What the feed takes from the page: the name of a job not read yet, and the page's language. */
@@ -245,8 +247,9 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
   if (event.kind === "provider") {
     if (event !== feeding.last) return items;
     const { agent, runs } = feeding.view;
-    const used = runs.at(-1)?.events.find((entry) => entry.kind === "agentUsed");
-    if (agent.pi || agent.openCode || (used && used.account !== agent.account))
+    const last = runs.at(-1);
+    const used = last && usedIn(last);
+    if (!isCodexSource(sourceOf(agent)) || (used && used.account !== agent.account))
       return [
         ...items,
         { kind: "ended", at: date(event.at), reason: "providerChanged" } satisfies FeedItem,
@@ -359,14 +362,15 @@ function feedOf(
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
   const placed = view.runs.reduce<Placed>((kept, run, index) => {
-    const ranPi = run.events.some((event) => event.kind === "agentUsed" && event.pi);
+    const used = usedIn(run);
     const feeding = {
       view,
       language,
       last,
       unanswered,
       retryRefusal,
-      ranPi,
+      ranPi: used?.pi === true,
+      ranCli: used?.cli,
       workOn,
     };
     const before = withMessages(view, kept, upTo(run.startedAt));
@@ -385,7 +389,9 @@ function feedOf(
   }, startOf(view));
   if (closing === undefined) {
     const feed = withMessages(view, placed).items;
-    return view.agent.pi && view.application.sourceUrl === null ? piSearchHistory(feed) : feed;
+    return linkOnly(view.agent) && view.application.sourceUrl === null
+      ? linkOnlyHistory(feed, view.agent)
+      : feed;
   }
   const before = withMessages(view, placed, closing);
   const after = withMessages(view, { items: [], shown: before.shown });
@@ -393,20 +399,21 @@ function feedOf(
 }
 
 // Keep past attempts in the feed. Only the latest one needs directions for the next search.
-function piSearchHistory(feed: FeedItem[]): FeedItem[] {
+function linkOnlyHistory(feed: FeedItem[], { cli }: JobView["agent"]): FeedItem[] {
+  const link = cli ? { reason: "cliLink" as const, cli } : { reason: "piLink" as const };
   const latest = feed.findLast((item) => item.kind === "ended");
   if (!latest) return feed;
   const history = feed.map((item): FeedItem => {
     if (
       item.kind !== "ended" ||
-      !["noPage", "noResults", "piLink", "providerChanged"].includes(item.reason)
+      !["noPage", "noResults", "piLink", "cliLink", "providerChanged"].includes(item.reason)
     )
       return item;
-    return { ...item, reason: item === latest ? "piLink" : "searchEnded" };
+    return { ...item, ...(item === latest ? link : { reason: "searchEnded" }) };
   });
-  return history.some((item) => item.kind === "ended" && item.reason === "piLink")
+  return history.some((item) => item.kind === "ended" && item.reason === link.reason)
     ? history
-    : [...history, { kind: "ended", at: latest.at, reason: "piLink" }];
+    : [...history, { kind: "ended", at: latest.at, ...link }];
 }
 
 /** Whether the latest fit card waits on the person's choice, as again once they moved a skipped one back. */

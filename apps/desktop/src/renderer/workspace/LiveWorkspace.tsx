@@ -277,6 +277,7 @@ function LiveAgentPicker({
       directModel={
         state.settings.openCode?.source === "direct" ? state.settings.openCode.model : undefined
       }
+      cliModel={state.settings.cliModel}
       accounts={state.settings.codexAccounts ?? NO_ACCOUNTS}
       readCatalog={readCodex}
       onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
@@ -331,7 +332,7 @@ function useRunActionsFor(id: string, view: JobView | undefined, handBack: boole
   const address = useContext(PageAddressContext);
   const searchModel =
     view?.application.sourceUrl === null && view.agent.openCode ? view.agent.model : null;
-  const retryOff = view !== undefined && retryOffFor(view, view.agent.pi === true);
+  const retryOff = view !== undefined && retryOffFor(view);
   return useMemo(
     () => ({ ...actionsFor(id, address, searchModel), retryOff, handBackOff: !handBack }),
     [id, address, searchModel, retryOff, handBack],

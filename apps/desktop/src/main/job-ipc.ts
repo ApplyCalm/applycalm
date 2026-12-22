@@ -61,12 +61,13 @@ import type { Current, JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { notePausedApproval } from "./job-next.ts";
 import type { PostingWatch } from "./posting-watch.ts";
-import { confirmAsk, shownAgent, type RunAgent } from "./run-agent.ts";
+import { confirmAsk, harnessOf, shownAgent, type RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices {
   readonly directModels: { readonly ids?: ReadonlySet<string> };
+  readonly cliListed: (model: string) => boolean;
   readonly piLevels: () => ReadonlyMap<string, readonly string[]> | undefined;
   /** Actions without a reply on the page report failures through the main window's notice. */
   readonly actionFailed: (error: unknown) => void;
@@ -411,7 +412,7 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
     return ordered(id, async (current) => {
       const job = await services.workspace(storedJob(Number(id)));
       const agent = services.agentOf(job.picked);
-      if (agent.piModel || agent.openCode || (ask && agent.providerFile !== ask.file)) return;
+      if (harnessOf(agent) !== "codex" || (ask && agent.providerFile !== ask.file)) return;
       const unsaved = await confirmAsk(ask, services.settings());
       const confirmed = { recipient: agent.providerFile, unsaved };
       if (current()) void runs.goOn(Number(id), job.application.sourceUrl, confirmed, current);

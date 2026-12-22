@@ -1,0 +1,72 @@
+// Which providers' tools are on this computer and the models each lists, on stand-ins for the tools.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
+import { cliCatalog, type CliServices } from "../../src/main/cli-catalog.ts";
+import { searchRoots } from "../../src/main/provider-find.ts";
+
+const root = mkdtempSync(join(tmpdir(), "applycalm-cli-catalog-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+function computer(name: string) {
+  const folder = join(root, name);
+  const bin = join(folder, "bin");
+  const runsDir = join(folder, "runs");
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(runsDir);
+  const services: CliServices = {
+    searchRoots: searchRoots({ path: "", home: "", providerRoot: folder, platform: "darwin" }),
+    codexEnv: { PATH: process.env["PATH"] ?? "" },
+    runsDir,
+  };
+  return {
+    bin,
+    services,
+    calls: () => readFileSync(join(bin, "calls"), "utf8").trim().split("\n").length,
+  };
+}
+
+void test("a list of models is asked for once, kept five minutes and asked again on request", async () => {
+  const { bin, services, calls } = computer("kept");
+  plantCli(bin, "grok");
+  let time = 0;
+  const catalogs = cliCatalog(() => time);
+  const { signal } = new AbortController();
+  const read = (fresh = false) =>
+    catalogs.read(services, signal, fresh ? { provider: "grok", fresh } : { provider: "grok" });
+  assert.deepEqual(catalogs.found(services), ["grok"]);
+  assert.equal(catalogs.listed("grok/grok-two"), false);
+  const [first, second] = await Promise.all([read(), read()]);
+  assert.equal(first, second);
+  assert.deepEqual(
+    first.models.map(({ id }) => id),
+    ["grok/grok-one", "grok/grok-two"],
+  );
+  assert.equal(catalogs.listed("grok/grok-two"), true);
+  assert.equal(catalogs.listed("grok/other"), false);
+  time = 4 * 60_000;
+  await read();
+  assert.equal(calls(), 1);
+  await read(true);
+  assert.equal(calls(), 2);
+  time = 10 * 60_000;
+  await read();
+  assert.equal(calls(), 3);
+});
+
+void test("a tool that is missing or signed out says which, and is asked again next time", async () => {
+  const { bin, services, calls } = computer("out");
+  const catalogs = cliCatalog();
+  const { signal } = new AbortController();
+  const read = () => catalogs.read(services, signal, { provider: "grok" });
+  assert.deepEqual(await read(), { state: "missing", models: [] });
+  plantCli(bin, "grok");
+  writeFileSync(join(bin, "signed-out"), "");
+  assert.deepEqual(await read(), { state: "signedOut", models: [] });
+  rmSync(join(bin, "signed-out"));
+  assert.equal((await read()).state, "models");
+  assert.equal(calls(), 2);
+});

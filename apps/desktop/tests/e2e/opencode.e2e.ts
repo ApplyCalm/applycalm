@@ -96,10 +96,6 @@ for (const language of ["en", "ar"] as const) {
         const picker = await retrySearch(page, say, language, { model: openCode.model, folder });
         await page.goto("applycalm://app/index.html#settings/opencode");
         await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
-        assert.equal(
-          await page.getByText(say("settings.providers.runsNotYet", { name: "OpenCode" })).count(),
-          0,
-        );
         await page.locator('[data-part=providers] a[href$="settings/codex"]').first().click();
         await page.locator("[data-part=account-use] button").click();
         await shown(page.getByText(say("settings.providers.runsYes")));

@@ -16,15 +16,25 @@ import {
   pressedChord,
   withShortcut,
 } from "../shortcuts.ts";
-import { usePickResult } from "./pending-picks.ts";
+import { sourceOf, usePickResult } from "./pending-picks.ts";
 import { AgentList } from "./AgentList.tsx";
 import { AgentName } from "./AgentName.tsx";
 import { EffortColumn, type PickPart, SpeedSegments, wrapTab } from "./AgentTraits.tsx";
-import { CodexMark } from "./ProviderMark.tsx";
+import { AntigravityMark, ClaudeMark, CodexMark, GrokMark, KiroMark } from "./ProviderMark.tsx";
+import type { Marks } from "./ProviderRail.tsx";
+import { PickerNotice } from "./PickerNotice.tsx";
 import { useMarkFits } from "./mark-room.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
 import { piEffortRow } from "../settings/providers/pi-models.ts";
-import { type ModelProps, useModelBrowser } from "./picker-models.ts";
+import { isCodexSource, type ModelProps, useModelBrowser } from "./picker-models.ts";
+
+const MARKS: Marks = {
+  codex: <CodexMark />,
+  claude: <ClaudeMark />,
+  antigravity: <AntigravityMark />,
+  grok: <GrokMark />,
+  kiro: <KiroMark />,
+};
 
 /**
  * Focuses the picked reasoning level, else the column's first, as T3 Code's focusEffort. False
@@ -131,13 +141,14 @@ function useLevelsAfterPick(agent: Agent, popup: RefObject<HTMLDivElement | null
   const account = agent.pi ? "pi" : agent.account;
   const [wanted, setWanted] = useState<{ model: string | null; account: string | null }>();
   useEffect(() => {
-    if (wanted?.model !== model || wanted.account !== account || agent.openCode) return undefined;
+    const codexOrPi = !agent.openCode && !agent.cli;
+    if (wanted?.model !== model || wanted.account !== account || !codexOrPi) return undefined;
     const frame = requestAnimationFrame(() => {
       focusLevel(popup.current);
       setWanted(undefined);
     });
     return () => cancelAnimationFrame(frame);
-  }, [wanted, model, account, agent.openCode, popup]);
+  }, [wanted, model, account, agent.openCode, agent.cli, popup]);
   return {
     picked: (next: string | null, source: string | null) =>
       setWanted({ model: next, account: source }),
@@ -156,20 +167,21 @@ interface ButtonProps {
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
   readonly catalog: CodexView;
+  /** The model's name in its provider's list, once the list is read. */
+  readonly modelName: string | undefined;
   readonly trigger: RefObject<HTMLButtonElement | null>;
   /** Opens the picker with a letter typed on the button in its search, as on every dropdown. */
   readonly onLetter: (letter: string) => void;
 }
 
 /** The button in the message box's foot, which names the agent of the next turn. */
-function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonProps) {
+function PickerButton(props: ButtonProps) {
+  const { agent, accounts, catalog, modelName, trigger, onLetter } = props;
   const { t } = useTranslation();
   const language = useLanguage();
   const markFits = useMarkFits(trigger);
-  const words =
-    agent.pi || agent.openCode
-      ? { ...agent, name: null }
-      : agentWords(agent, accounts, ready(catalog));
+  const onCodex = isCodexSource(sourceOf(agent));
+  const words = onCodex ? agentWords(agent, accounts, ready(catalog)) : { ...agent, name: null };
   const provider = t("settings.providers.names.codex");
   const needsProvider =
     words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
@@ -189,9 +201,9 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
       <span className="sr-only">{t("composer.agent")}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}
       <span className={markFits ? "contents" : "hidden"}>
-        {agent.pi || agent.openCode ? null : <CodexMark />}
+        {onCodex ? MARKS.codex : agent.cli ? MARKS[agent.cli] : null}
       </span>
-      <AgentName picker agent={words} />
+      <AgentName picker agent={words} modelName={modelName} />
       <Icon icon={ChevronUp} className="shrink-0" />
     </Popover.Trigger>
   );
@@ -296,12 +308,13 @@ export function AgentPicker(props: AgentPickerProps) {
         agent={agent}
         accounts={accounts}
         catalog={catalog}
+        modelName={browser.cliModelName}
         trigger={trigger}
         onLetter={search.openWith}
       />
       <PickerPopup
         choices={{
-          codex: <CodexMark />,
+          marks: MARKS,
           agent,
           browser,
           onPick,
@@ -325,8 +338,8 @@ function AgentChoices(input: ChoicesProps) {
   const { t } = useTranslation();
   const { onPick, failed } = usePickResult(input.onPick);
   const props = { ...input, onPick };
-  const overview =
-    props.agent.pi || props.agent.openCode ? undefined : ready(props.browser.catalog);
+  const onCodex = isCodexSource(sourceOf(props.agent));
+  const overview = onCodex ? ready(props.browser.catalog) : undefined;
   const pi = props.browser.piModel;
   const speed = overview === undefined ? null : agentTraits(overview, props.agent).speed;
   return (
@@ -347,7 +360,7 @@ function AgentChoices(input: ChoicesProps) {
               props.onPick({ pi: true, model: pi.id, effort: effort || null })
             }
           />
-        ) : props.agent.pi || props.agent.openCode ? null : (
+        ) : !onCodex ? null : (
           <EffortColumn
             row={pickedEffort(overview, props.agent)}
             onPick={props.onPick}
@@ -369,30 +382,5 @@ function AgentChoices(input: ChoicesProps) {
         <PickerNotice {...props} />
       </div>
     </>
-  );
-}
-
-function PickerNotice({ browser, agent, search }: ChoicesProps) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const list = search.query.trim() ? browser.searchGroups : browser.shown;
-  const names = (id: string) => {
-    const models = list.find((group) => group.id === id)?.items ?? [];
-    const vendors = [...new Set(models.map((item) => item.value.split("/")[0] ?? item.value))];
-    return new Intl.ListFormat(language, { type: "disjunction" }).format(vendors);
-  };
-  const providers = names("pi");
-  const direct = names("openCode");
-  const retired =
-    browser.piModel &&
-    agent.effort &&
-    !browser.piModel.reasoningEfforts.some((level) => level === agent.effort);
-  return (
-    <div className="px-2 py-1 text-small text-ink-muted">
-      {retired ? <p role="alert">{t("settings.providers.pi.retired")}</p> : null}
-      {providers ? <p>{t("settings.providers.pi.sharing", { providers })}</p> : null}
-      {direct ? <p>{t("settings.providers.openCode.sharing", { providers: direct })}</p> : null}
-      <p>{t("composer.nextTurn")}</p>
-    </div>
   );
 }

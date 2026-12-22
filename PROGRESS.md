@@ -2,7 +2,7 @@
 
 ## Now
 
-Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro.
+Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro, in the app and its docs. Next: its pull request, the council (rule 31) and the merge. Grok Build and Kiro need the owner's sign-in for a real run.
 
 Then ten Ashby copies. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten Greenhouse copies and 69 of 73 on ten Lever copies. Nothing was sent.
 
@@ -82,7 +82,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
 71. Done.
 72. If the owner wants checks across Codex versions (council on 149): verify the `sandbox` and `approvalPolicy` that `thread/start` returns, or make `lockedCatalog` an allow-list.
-73. The owner moved providers ahead of other Phase 1 polish on 2026-12-17. After 211, start Claude Code if cleared under ARCHITECTURE §3.5, otherwise OpenCode. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in its own pull request (rule 28), from T3 Code's driver. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2).
+73. Done.
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
 76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) exceeded 20 s under `bun run check` on 2026-12-06 and again on 2026-12-19 (Next 294). It took 300 ms alone.
@@ -358,6 +358,8 @@ The stack holds 235 to 246.
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
 356. Lists whose options hold direction marks. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored (council of PR 393).
+358. Find why Antigravity needs far longer than Claude Code to fill a form (Gemini Neon took 14 minutes on the Vercel copy on 2026-12-22, Claude Sonnet 2 on the GitLab copy).
+359. In the agent menu's All tab, wait for every provider's list before the number shortcuts work, so a late list cannot move them (design review, 2026-12-22).
 
 ## Questions
 
@@ -374,3 +376,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-22 Mark the Greenhouse playbook tested, with no button.
 - 2026-12-22 Show a form question's options as buttons.
 - 2026-12-22 Run turns on Claude Code, Antigravity, Grok Build and Kiro through their own tools.
+- 2026-12-22 Pick Claude Code, Antigravity, Grok Build or Kiro in the agent menu and Settings.
