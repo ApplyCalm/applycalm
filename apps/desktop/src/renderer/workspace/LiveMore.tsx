@@ -3,13 +3,14 @@
 // a native view that lies over anything the app draws, so the menu opens over a still picture of
 // the page while the view stands down (DESIGN.md, the browser pane).
 import { EllipsisVertical } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton, type PickerChoice, SearchPicker } from "@applycalm/ui";
 import { Schema } from "effect";
 import { type Look, LookSchema } from "../../shared/browser.ts";
 import { latestMoves } from "../latest.ts";
 import { pickerWords } from "../picker-words.ts";
+import { chordLabel, FIND, onMac } from "../shortcuts.ts";
 import {
   CLOSED,
   closed,
@@ -89,12 +90,25 @@ interface MoreMenuProps {
   /** The look of the tab's pages, or undefined before a page opens, when no tab is there to change. */
   readonly look: Look | undefined;
   readonly more: More;
+  /** Opens find on page, which takes the keys. */
+  readonly onFind: () => void;
   readonly onTrouble: () => void;
 }
 
-/** The toolbar's last button and its menu. A chosen look closes it, so the live page shows the look. */
-export function MoreMenu({ look, more, onTrouble }: MoreMenuProps) {
+/**
+ * The toolbar's last button and its menu: Find on page, then Appearance. A chosen look closes it,
+ * so the live page shows the look.
+ */
+export function MoreMenu({ look, more, onFind, onTrouble }: MoreMenuProps) {
   const { t } = useTranslation();
+  // The page behind the list is inert until the list has closed, so the find bar opens then.
+  const finds = useRef(false);
+  const keys = { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") };
+  const find: PickerChoice = {
+    value: "find",
+    label: t("browser.find"),
+    note: chordLabel(FIND, onMac(), keys),
+  };
   const looks: readonly PickerChoice[] = [
     { value: "system", label: t("browser.lookSystem") },
     { value: "light", label: t("browser.lookLight") },
@@ -113,7 +127,22 @@ export function MoreMenu({ look, more, onTrouble }: MoreMenuProps) {
       disabled={look === undefined}
       open={more.open}
       onOpenChange={more.setOpen}
-      groups={[{ label: t("browser.appearance"), choices: looks, selected: look ?? null, onPick }]}
+      groups={[
+        {
+          choices: [find],
+          selected: null,
+          onPick: () => {
+            finds.current = true;
+          },
+        },
+        { label: t("browser.appearance"), choices: looks, selected: look ?? null, onPick },
+      ]}
+      takesFocus={() => {
+        const takes = finds.current;
+        finds.current = false;
+        if (takes) onFind();
+        return takes;
+      }}
       words={pickerWords(t)}
       side="bottom"
       align="end"

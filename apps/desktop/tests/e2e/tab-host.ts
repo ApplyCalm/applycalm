@@ -66,6 +66,7 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-slow-lists.ts")).slowListsOfTab({ page, result });
       if (run === "settles")
         return (await import("./tab-settles.ts")).settlesOfTab({ page, result });
+      if (run === "find") return (await import("./tab-find.ts")).findOnTab({ page, result });
       if (run === "labelled")
         return (await import("./tab-labelled.ts")).labelledOfTab({ page, result });
       if (run === "labelled-cases")

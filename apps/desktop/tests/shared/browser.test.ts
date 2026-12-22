@@ -4,6 +4,9 @@ import { Schema } from "effect";
 import {
   AddressTextSchema,
   BoundsSchema,
+  LONGEST_PHRASE,
+  PageAskSchema,
+  parsePageFindEvent,
   parseTabState,
   PlaceSchema,
   toWindowPixels,
@@ -66,4 +69,27 @@ void test("the page's bounds become the window's pixels at the window's zoom", (
   assert.deepEqual(toWindowPixels(bounds, 1), bounds);
   assert.deepEqual(toWindowPixels(bounds, 1.2), { x: 778, y: 96, width: 758, height: 864 });
   assert.deepEqual(toWindowPixels(bounds, 0.5), { x: 324, y: 40, width: 316, height: 360 });
+});
+
+void test("a search of the page holds a phrase no longer than the bar takes", () => {
+  const isAsk = Schema.is(PageAskSchema);
+  const ask = { text: "x".repeat(LONGEST_PHRASE), forward: true, fresh: true };
+  assert.ok(isAsk(ask));
+  assert.ok(!isAsk({ ...ask, text: `${ask.text}x` }));
+  assert.ok(!isAsk({ text: "hive" }));
+});
+
+void test("the find bar hears a request, whole counts or an end, and nothing else", () => {
+  assert.deepEqual(parsePageFindEvent({ kind: "found", at: 0, of: 0 }), {
+    kind: "found",
+    at: 0,
+    of: 0,
+  });
+  for (const bad of [
+    { kind: "found", at: -1, of: 3 },
+    { kind: "found", at: 1.5, of: 3 },
+    { kind: "found" },
+    { kind: "taken" },
+  ])
+    assert.throws(() => parsePageFindEvent(bad), JSON.stringify(bad));
 });

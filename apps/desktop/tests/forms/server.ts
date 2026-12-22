@@ -70,6 +70,7 @@ const PAGES = {
   "mail-us": {},
   "who-asks": {},
   "told-scheme": {},
+  "find-words": {},
   consent: {},
   "new-window": { action: "/applications" },
   "choice-posts": { action: "/applications" },

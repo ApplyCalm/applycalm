@@ -22,6 +22,7 @@ import {
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
+import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
@@ -114,9 +115,11 @@ export function serveBrowser(
   // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
   const placed = () =>
     bounds === undefined ? undefined : toWindowPixels(bounds, window.webContents.getZoomFactor());
-  const send = (state: TabState) => {
+  const findShown = serveFind(window);
+  const send = (state: TabState, shown: WebContents) => {
     if (latest?.shown !== state.shown || latest.address !== state.address) moves += 1;
     latest = state;
+    findShown(shown);
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
   };
   const made = () => {

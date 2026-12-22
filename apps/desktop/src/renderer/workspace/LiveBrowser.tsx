@@ -11,6 +11,7 @@ import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
 import { useDragStill } from "./drag-still.ts";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
+import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
 import { canSavePage } from "./save-page.ts";
 import { type Control, useBrowserControl } from "./use-browser-control.ts";
 
@@ -183,7 +184,12 @@ function Placed({ more, tab, onTrouble }: PlacedProps) {
       className="relative min-h-0 flex-1 overflow-hidden bg-paper"
     >
       {more.still === undefined ? null : (
-        <img alt="" data-part="still" src={more.still} className="absolute inset-0 size-full" />
+        <img
+          alt=""
+          data-part="still"
+          src={more.still}
+          className="absolute inset-0 size-full object-cover object-top"
+        />
       )}
       {/* Drawn at the size it was taken, so a drag uncovers or hides its edge and never squashes it. */}
       {dragStill.still === undefined ? null : (
@@ -350,14 +356,16 @@ export function LiveBrowserPane({ handBack }: PaneProps) {
   // A result opened after launch can leave the first tab waiting for its first page.
   const state =
     tabs?.address === "" && !tabs.loading && tabs.failed === undefined ? undefined : tabs;
-  const open = state !== undefined;
   const tab = `${state?.shown ?? 0} ${state?.address ?? ""}`;
-  const more = useMore(hasPlace(state, trouble), tab, onTrouble);
+  const placed = hasPlace(state, trouble);
+  const more = useMore(placed, tab, onTrouble);
+  const find = usePageFind(placed);
   return (
     <section
       data-part="browser"
       aria-label={t("browser.label")}
       className="flex min-w-0 flex-1 flex-col"
+      onKeyDown={find.onKeyDown}
     >
       <LiveTabs state={tabs} onTrouble={onTrouble} />
       <div className="@container/toolbar flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
@@ -382,7 +390,7 @@ export function LiveBrowserPane({ handBack }: PaneProps) {
         <IconButton
           icon={RotateCw}
           name={t("browser.reload")}
-          disabled={!open}
+          disabled={state === undefined}
           onClick={() => {
             void window.applycalm.reload().catch(onTrouble);
           }}
@@ -392,8 +400,9 @@ export function LiveBrowserPane({ handBack }: PaneProps) {
         {agent === null ? null : <DrivingMark agent={agent} reads={reads} />}
         {control === undefined ? null : <ControlButton control={control} />}
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
-        <MoreMenu look={state?.look} more={more} onTrouble={onTrouble} />
+        <MoreMenu look={state?.look} more={more} onFind={find.ask} onTrouble={onTrouble} />
       </div>
+      {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}
       <PageArea state={state} trouble={trouble} more={more} tab={tab} onTrouble={onTrouble} />
     </section>
   );

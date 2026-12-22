@@ -106,8 +106,11 @@ export interface BrowserTab {
 }
 
 export interface TabOptions {
-  /** Called with the tabs' state after each change. The titles set while one waits share it. */
-  readonly onState: (state: TabState) => void;
+  /**
+   * Called with the tabs' state after each change, and the page of the tab on show. The titles set
+   * while one waits share it.
+   */
+  readonly onState: (state: TabState, shown: WebContents) => void;
   /** Where a file that a page of any of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
   /** Whether the person drives the tabs, so a tab a page opens shows at once. */
@@ -256,7 +259,7 @@ function report(tabs: Tabs): void {
     return;
   }
   const page = shownPage(tabs);
-  if (page !== undefined) tabs.options.onState(stateOf(tabs, page));
+  if (page !== undefined) tabs.options.onState(stateOf(tabs, page), page);
 }
 
 /** Shows the tab on show at the bounds, and hides every other. */

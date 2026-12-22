@@ -36,6 +36,7 @@ async function runHost(
     | "steps"
     | "send-keys"
     | "settles"
+    | "find"
     | "labelled"
     | "labelled-cases"
     | "covered"
@@ -129,6 +130,9 @@ export const sendKeysInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's reads of a page that takes no press for a moment, on `address`. */
 export const settlesInHost = (folder: string, address: string) =>
   runHost(folder, address, "settles");
+
+/** Runs tab-host.ts's searches of the page at `address` while the agent has the tab. */
+export const findInHost = (folder: string, address: string) => runHost(folder, address, "find");
 
 /** Runs tab-host.ts's answers on a form that hides its choices and file fields, on `address`. */
 export const labelledInHost = (folder: string, address: string) =>

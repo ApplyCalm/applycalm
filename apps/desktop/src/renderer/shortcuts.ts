@@ -1,25 +1,9 @@
 import type { TFunction } from "i18next";
+import { type Chord, type KeyPress, pressedChord } from "../shared/chord.ts";
 
-/** What a shortcut reads of a key press. */
-export interface KeyPress {
-  readonly key: string;
-  readonly code: string;
-  readonly metaKey: boolean;
-  readonly ctrlKey: boolean;
-  readonly altKey: boolean;
-  readonly shiftKey: boolean;
-}
-
-/** One of T3 Code's shortcuts: `mod`, Shift when it says so, and one letter. */
-export interface Chord {
-  /** The letter, in lower case. */
-  readonly letter: string;
-  readonly shift: boolean;
-}
+export { type Chord, FIND, type KeyPress, pressedChord } from "../shared/chord.ts";
 
 export const PALETTE: Chord = { letter: "k", shift: false };
-/** T3 Code's `mod+f`, find in thread. */
-export const FIND: Chord = { letter: "f", shift: false };
 /** T3 Code's `mod+n`, a new thread, here a new application. The sidebar's button shows it. */
 export const NEW_APPLICATION: Chord = { letter: "n", shift: false };
 /** T3 Code's `mod+shift+o`, a new thread too. */
@@ -30,20 +14,6 @@ export const AGENT_PICKER: Chord = { letter: "m", shift: true };
 export const EFFORT: Chord = { letter: "e", shift: true };
 /** T3 Code's `mod+b`, which shows or hides the sidebar. */
 export const SIDEBAR_TOGGLE: Chord = { letter: "b", shift: false };
-
-/** Whether a key press is the chord, with Cmd as `mod` on a Mac and Ctrl elsewhere. */
-export function pressedChord(press: KeyPress, mac: boolean, chord: Chord): boolean {
-  const mod = mac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
-  if (!mod || press.altKey || press.shiftKey !== chord.shift) return false;
-  // T3 Code's resolveEventKeys: a Latin letter is the key it types, wherever it lies. A letter of
-  // another script counts by its key's place, so the shortcut is the same on an Arabic layout.
-  const key = press.key.toLowerCase();
-  if (/^[a-z]$/.test(key)) return key === chord.letter;
-  return (
-    (press.key.length === 1 || press.key === "Dead") &&
-    press.code === `Key${chord.letter.toUpperCase()}`
-  );
-}
 
 /** Whether a key press asks for a new application. */
 export const asksNewApplication = (press: KeyPress, mac: boolean): boolean =>
