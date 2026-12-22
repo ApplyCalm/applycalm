@@ -138,8 +138,13 @@ export async function waitAndReprobe(
   }
 }
 
-const wordsOf = (read: ReturnType<typeof readShownOptions>) =>
-  read.options.map((option) => option.words);
+type Shown = ReturnType<typeof readShownOptions>;
+
+/** The words of each of `first`'s options that is still the same one, or nothing in its place. */
+const unchangedIn = (later: Shown, first: Shown) =>
+  first.options.map(({ element, words }) =>
+    later.options.some((now) => now.element === element && now.words === words) ? words : undefined,
+  );
 
 /**
  * The words of the options `element`'s open list shows, so a refusal can name them. One the guard
@@ -153,22 +158,24 @@ export async function offeredIn(
   const boxes = await resolveCandidateBoxes(element, before);
   const shown = await boxes.evaluateHandle(readShownOptions);
   try {
-    const words = await shown.evaluate(wordsOf);
-    const more = await shown.evaluate((read) => read.more);
-    const safe = new Set<string>();
-    for (const [index, said] of words.entries()) {
+    const { count, more } = await shown.evaluate((read) => ({
+      count: read.options.length,
+      more: read.more,
+    }));
+    const safe = new Set<number>();
+    for (let index = 0; index < count; index += 1) {
       // The person may take the tab during a long list, and their own press waits on no read.
       stillAtWork();
       const option = await shown.evaluateHandle((read, i) => read.options[i]?.element, index);
       const target = option.asElement();
-      if (target !== null && (await optionRefusal(target, control)) === undefined) safe.add(said);
+      if (target !== null && (await optionRefusal(target, control)) === undefined) safe.add(index);
       await option.dispose();
     }
     // The page may have reused an option for other words since they were read.
     const now = await boxes.evaluateHandle(readShownOptions);
-    const still = await now.evaluate(wordsOf);
+    const words = await now.evaluate(unchangedIn, shown);
     await now.dispose();
-    return { options: [...safe].filter((said) => still.includes(said)), more };
+    return { options: words.flatMap((said, at) => (safe.has(at) ? (said ?? []) : [])), more };
   } finally {
     await Promise.all([shown.dispose(), boxes.dispose()]);
   }
