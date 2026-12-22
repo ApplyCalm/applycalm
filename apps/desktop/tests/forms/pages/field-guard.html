@@ -197,6 +197,32 @@
         <span id="saw-kept" class="none">I own a saw</span>
       </p>
       <p>
+        <label>
+          <span
+            id="drill"
+            role="checkbox"
+            aria-checked="false"
+            aria-labelledby="drill-name"
+            tabindex="0"
+          ></span>
+          <input class="none" type="checkbox" name="drill" aria-labelledby="drill-name" />
+        </label>
+        <span id="drill-name">I own a drill <span aria-hidden="true">(required)</span></span>
+      </p>
+      <p>
+        <label>
+          <span
+            id="kettle"
+            role="checkbox"
+            aria-checked="false"
+            aria-label="I own a kettle"
+            tabindex="0"
+          ></span>
+          <input class="none" type="checkbox" name="kettle" />
+          I own a kettle <span aria-hidden="true">*</span>
+        </label>
+      </p>
+      <p>
         <label for="mask" data-sends>
           <input type="checkbox" name="veil" aria-label="I own a veil" />
         </label>
@@ -219,7 +245,7 @@
       const inner = document.querySelector("x-checkbox").attachShadow({ mode: "open" });
       inner.innerHTML = '<input type="checkbox" aria-label="I agree" />';
       inner.firstChild.addEventListener("change", () => heard.push("agree"));
-      for (const drawn of ["socks", "net", "lamp", "saw"])
+      for (const drawn of ["socks", "net", "lamp", "saw", "drill", "kettle"])
         document.querySelector(`[name=${drawn}]`).addEventListener("change", ({ target }) => {
           document.querySelector(`#${drawn}`).setAttribute("aria-checked", String(target.checked));
         });

@@ -9,8 +9,8 @@ interface Kit {
   readonly isHtml: (el: unknown, tag: string) => boolean;
   /** The items of the list `run` gives for the same. */
   readonly listOf: (key: string, on: unknown, ...args: unknown[]) => unknown[];
-  /** What names a box: what aria-labelledby names, its aria-label, all its labels, or its text. */
-  readonly nameOf: (el: unknown) => string;
+  /** Whether `field` has the name of the drawn box `node`, which the read calls `name`. */
+  readonly sameName: (field: unknown, node: unknown, name: string) => boolean;
 }
 
 interface Asked {
@@ -53,6 +53,7 @@ function kitOnPage(): Kit {
   const said = (el: unknown, key: string): string => tidy(run("Element.getAttribute", el, key));
   const wordsOf = (el: unknown): string =>
     said(el, "aria-label") || tidy(run("Node.textContent", el));
+  // What aria-labelledby names, its aria-label, all its labels, or its text.
   const nameOf = (el: unknown): string => {
     const root = run("Node.getRootNode", el);
     const kind = run("Node.nodeType", root) === 9 ? "Document" : "DocumentFragment";
@@ -63,7 +64,15 @@ function kitOnPage(): Kit {
     const from = isHtml(el, "input") ? listOf("HTMLInputElement.labels", el) : [el];
     return tidy(from.map(wordsOf).join(" ")) || said(el, "title");
   };
-  return { run, isHtml, listOf, nameOf };
+  // The read leaves out words the page hides from it and adds drawn ones, so the drawn box's name
+  // is worked out here too, and the star of a required field and blanks count for nothing.
+  const slight = /[\s*\u00AD\u200B]+/gu;
+  const sameName = (field: unknown, node: unknown, name: string): boolean => {
+    const theirs = nameOf(field).replaceAll(slight, "");
+    const names = [name, nameOf(node)].map((each) => each.replaceAll(slight, ""));
+    return theirs !== "" && names[0] !== "" && (theirs === names[0] || theirs === names[1]);
+  };
+  return { run, isHtml, listOf, sameName };
 }
 
 /**
@@ -73,7 +82,7 @@ function kitOnPage(): Kit {
  * listen on the label, and passes one on a drawn box to its own field.
  */
 function metAround(node: unknown, { kit, name }: Asked): "none" | "label" | "other" {
-  const { run, isHtml, nameOf } = kit;
+  const { run, isHtml, sameName } = kit;
   const native = "input[type=checkbox i], input[type=radio i]";
   const isNative = run("Element.matches", node, native) === true;
   const passed = new Set<unknown>([node, null]);
@@ -104,7 +113,7 @@ function metAround(node: unknown, { kit, name }: Asked): "none" | "label" | "oth
     met = "label";
     if (isNative || passed.has(field)) continue;
     // A field with no name to compare may be any, so it is another one.
-    if (run("Element.matches", field, native) !== true || !name || nameOf(field) !== name)
+    if (run("Element.matches", field, native) !== true || !sameName(field, node, name))
       return "other";
   }
   return met;
@@ -116,7 +125,7 @@ function metAround(node: unknown, { kit, name }: Asked): "none" | "label" | "oth
  * and that one's label, only pass the click on. It looks into open shadow roots and slots.
  */
 function metInside(node: unknown, { kit, name }: Asked): boolean {
-  const { run, isHtml, listOf, nameOf } = kit;
+  const { run, isHtml, listOf, sameName } = kit;
   const others =
     'button, a, area, summary, iframe, object, embed, [role~="button" i], [role~="link" i], input:is([type=submit i], [type=image i], [type=button i], [type=reset i], [type=file i])';
   const boxes =
@@ -138,7 +147,7 @@ function metInside(node: unknown, { kit, name }: Asked): boolean {
     const next = stack.pop();
     if (visited > 2000 || run("Element.matches", next, others) === true) return true;
     if (run("Element.matches", next, boxes) === true) {
-      if (!name || nameOf(next) !== name) return true;
+      if (!sameName(next, node, name)) return true;
       alike.add(next);
     }
     if (isHtml(next, "label")) labelled.push(run("HTMLLabelElement.control", next));
