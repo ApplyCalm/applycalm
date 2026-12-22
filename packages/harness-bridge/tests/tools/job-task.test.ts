@@ -220,7 +220,8 @@ void test("the fill prompt never guesses an answer, presses no button and leaves
     ...NOTHING,
   });
   assert.match(prompt, /Never guess/);
-  assert.match(prompt, /Never press a button/);
+  assert.match(prompt, /Never click a button/);
+  assert.match(prompt, /A button that answers a question takes check/);
   assert.match(prompt, /button_needs_human/);
   assert.match(prompt, /presses Submit themselves/);
 });

@@ -22,7 +22,7 @@ Lever postings usually show the job description at `/<company>/<posting-id>` and
 ## Reading the job description
 
 - Read the full posting description before moving to the `/apply` page.
-- While this playbook is still a draft, ApplyCalm hands the tab to the person (`button_needs_human`) whenever a button is clicked. If the form is on a separate `/apply` link in the snapshot, follow the link with `ac_browser_navigate`; otherwise finish reading first and hand over with `ac_handoff(reason: "button_needs_human")`.
+- The form is on a page of its own, whose address ends in `/apply`. Follow that link with `ac_browser_navigate`. When the read shows no such link, hand over with `ac_handoff(reason: "button_needs_human")`.
 
 ## Form quirks
 
@@ -30,7 +30,7 @@ Lever postings usually show the job description at `/<company>/<posting-id>` and
 - **Questions without labels.** Many fields read as "Type your response" or have no name. The question is the text just above the field, and ✱ marks a required one.
 - **Contact and link fields.** Lever commonly asks for Full name, Email, Phone, Current company, and portfolio or GitHub links. Fill only from `ac_profile_get` and never invent links.
 - **Current location.** Leave this box empty for the person, and name it in your handoff summary. It keeps only a place picked from its own suggestions, which ApplyCalm cannot pick. Typed text shows at first, then disappears when the next field takes the focus.
-- **Lists.** Use `select` on native `<select>` elements, which Lever uses for most lists. While this playbook is still a draft, a list the page draws itself returns `drawn_list`. A list of thousands of universities can return `sensitive_field`, because it is longer than ApplyCalm checks. Leave both kinds for the person and name them in the summary.
+- **Lists.** Use `select` on native `<select>` elements, which Lever uses for most lists. A list of thousands of universities can return `sensitive_field`, because it is longer than ApplyCalm checks. Leave it for the person and name it in the summary.
 - **Additional questions.** Call `ac_qa_lookup` first. For any required question without a saved answer, call `ac_ask_user` with a draft grounded in the profile.
 - **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 

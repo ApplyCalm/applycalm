@@ -67,7 +67,7 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 
 ### How to work
 
-**The Greenhouse flow comes first.** Leave the open items under Next in `PROGRESS.md` until the Greenhouse flow works on real forms. Take one only when it blocks that flow or risks an unwanted submission, data loss or a privacy leak. The owner chose this on 2026-12-22.
+**Any site comes first.** ApplyCalm must fill the form of any website that has a job, in one general way with the agent's help. Never tie an ability to a system it knows: a playbook is a hint. Leave the open items under Next in `PROGRESS.md` until this works on real forms. Take one only when it blocks that or risks an unwanted submission, data loss or a privacy leak. The owner chose this on 2026-12-22.
 
 **Keep the owner informed.** Before long work, say in a sentence or two what you plan to do. Then write a short line only when a major part begins, the plan changes or something slow starts. The owner chose this on 2026-12-22.
 

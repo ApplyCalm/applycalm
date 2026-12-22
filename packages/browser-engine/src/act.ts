@@ -8,10 +8,12 @@ import type { ElementHandle, Frame, Page } from "playwright-core";
 import { dispatchClick } from "./click.ts";
 import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
 import type { Offered } from "./combobox-probe.ts";
+import { pressAnswer } from "./answer.ts";
 import { controlOf } from "./control.ts";
 import type { Seen } from "./elements.ts";
 import {
   type Act,
+  answerButton,
   type ActRefusal,
   decideAct,
   type Element as Control,
@@ -51,8 +53,15 @@ function stillAtWork(ended: AbortSignal, mayDrive?: () => void): void {
 /**
  * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
  * regular file. `no_such_option`: the <select> has no option of that value or label.
+ * `answer_not_kept`: a button was pressed, and the page does not show it as the answer.
  */
-type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option" | "field_changed";
+type EngineRefusal =
+  | "no_page"
+  | "not_read"
+  | "not_a_file"
+  | "no_such_option"
+  | "field_changed"
+  | "answer_not_kept";
 
 export type ActResult =
   | { readonly acted: true }
@@ -128,12 +137,11 @@ interface PerformState {
   readonly page: WebContents;
   readonly ended: AbortSignal;
   readonly mayDrive?: (() => void) | undefined;
-  readonly testedPlaybook: boolean;
 }
 
 /**
- * Chooses the option of a <select>, or a guarded ARIA combobox on a tested playbook, whose value
- * or label the agent named. Unsupported custom drawn lists stay refused as `drawn_list` so the tab
+ * Chooses the option of a <select>, or of a guarded ARIA combobox on any site, whose value or
+ * label the agent named. Unsupported custom drawn lists stay refused as `drawn_list` so the tab
  * stays the agent's. The turn may end while options are read, so it is checked again before acting.
  */
 async function choose(
@@ -143,7 +151,7 @@ async function choose(
   state: PerformState,
 ): Promise<ActResult> {
   if (control.tag.toLowerCase() !== "select") {
-    if (!state.testedPlaybook || control.role !== "combobox") return { refused: "drawn_list" };
+    if (control.role !== "combobox") return { refused: "drawn_list" };
     return chooseCombobox(element, control, option, {
       page: state.page,
       timeout: ACT_MS,
@@ -172,6 +180,11 @@ async function perform(
 ): Promise<ActResult> {
   const timeout = { timeout: ACT_MS };
   if (act.kind === "select") return choose(element, control, act.option, state);
+  if (act.kind === "check" && answerButton(control))
+    return pressAnswer(element, control.role, act.checked, {
+      ended: state.ended,
+      stillAtWork: () => stillAtWork(state.ended, state.mayDrive),
+    });
   if (act.kind === "type") await element.fill(act.text, timeout);
   else if (act.kind === "check") await element.setChecked(act.checked, timeout);
   else if (act.kind === "press") {
@@ -268,24 +281,18 @@ async function actOnElement(
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return handedOver(decision.reason, frame, on.confirmedSites);
-  if (on.act.kind === "click" && !ready) {
+  const presses = on.act.kind === "click" || (on.act.kind === "check" && answerButton(control));
+  if (presses && !ready) {
     stillAtWork(on.ended, on.mayDrive);
     await element.hover({ trial: true, timeout: ACT_MS });
     stillAtWork(on.ended, on.mayDrive);
     return actOnElement(element, on, true);
   }
-  const state = {
-    page: on.page,
-    ended: on.ended,
-    mayDrive: on.mayDrive,
-    testedPlaybook: playbook?.status === "tested",
-  };
   const needsLiveCheck =
-    on.act.kind === "click" ||
-    (on.act.kind === "select" && state.testedPlaybook && control.tag.toLowerCase() !== "select");
+    presses || (on.act.kind === "select" && control.tag.toLowerCase() !== "select");
   if (needsLiveCheck && !(await stillNamed(on, on.act.ref))) return { refused: "unknown_element" };
   stillAtWork(on.ended, on.mayDrive);
-  const act = () => perform(element, control, on.act, state);
+  const act = () => perform(element, control, on.act, on);
   return needsLiveCheck ? act() : asAgent(on.page, act);
 }
 
@@ -328,8 +335,11 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     // Input while the act runs is the agent's, so no form the page then sends counts as pressed.
     // Chromium asks for a new window while the act's events run, so before the act ends (§4.5).
     const posted = postsRefused(page);
-    const handed = (answer: ActResult): ActResult =>
-      "acted" in answer && postsRefused(page) > posted ? PAGE_POSTED : answer;
+    const handed = (answer: ActResult): ActResult => {
+      const happened =
+        "acted" in answer || ("refused" in answer && answer.refused === "answer_not_kept");
+      return happened && postsRefused(page) > posted ? PAGE_POSTED : answer;
+    };
     if (act.kind === "scroll")
       return handed(await asAgent(page, () => scroll(tab, act.direction, scope)));
     const shown = seen.get(act.ref);

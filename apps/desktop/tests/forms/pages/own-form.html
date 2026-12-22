@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Field engineer - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Field engineer</h1>
+      <form id="apply" action="/applications" method="post" target="sent">
+        <fieldset data-press="clears">
+          <legend>Are you authorised to work in Egypt?</legend>
+          <button type="button" aria-pressed="false">Yes</button>
+          <button type="button" aria-pressed="false">No</button>
+        </fieldset>
+        <div role="radiogroup" aria-label="Notice period" data-press="keeps">
+          <button type="button" role="radio" aria-checked="false">One month</button>
+          <button type="button" role="radio" aria-checked="false">Two months</button>
+        </div>
+        <fieldset data-press="slow">
+          <legend>Can you travel?</legend>
+          <div role="button" tabindex="0" aria-pressed="false">Often</div>
+          <div role="button" tabindex="0" aria-pressed="false">Rarely</div>
+        </fieldset>
+        <label>
+          <button type="button" role="checkbox" aria-checked="false" data-press="clears"></button>
+          I agree to the privacy notice
+        </label>
+        <fieldset data-press="clears">
+          <legend>Bank account type</legend>
+          <button type="button" aria-pressed="true">Savings</button>
+          <button type="button" aria-pressed="false">Current</button>
+        </fieldset>
+        <fieldset>
+          <legend>Buttons that take no answer</legend>
+          <button type="button" aria-pressed="false" id="dead">Keep me posted</button>
+          <button type="button" aria-pressed="false" id="posts">Quick apply</button>
+          <button type="button" aria-pressed="false" id="renamed">Weekends</button>
+          <button type="button" id="next">Next</button>
+          <button aria-pressed="false">Send it</button>
+          <button type="submit" role="checkbox" aria-checked="false">Send and agree</button>
+        </fieldset>
+      </form>
+    </main>
+    <script>
+      // What each press did, so a test sees a press that should not have come.
+      window.pressed = [];
+      const state = (button) =>
+        button.hasAttribute("aria-pressed") ? "aria-pressed" : "aria-checked";
+      // In a group that `clears`, a press on the chosen button clears it, as on Ashby. One that is
+      // `slow` shows the choice after its site has answered.
+      function choose(group, button) {
+        const buttons = group.matches("button")
+          ? [group]
+          : group.querySelectorAll("button, [role=button]");
+        const on =
+          group.dataset.press === "clears" && button.getAttribute(state(button)) === "true";
+        for (const one of buttons) one.setAttribute(state(one), String(one === button && !on));
+      }
+      for (const group of document.querySelectorAll("[data-press]"))
+        group.addEventListener("click", ({ target }) => {
+          const button = target.closest("button, [role=button]");
+          if (!button) return;
+          window.pressed.push(button.textContent.trim());
+          if (group.dataset.press === "slow") setTimeout(() => choose(group, button), 400);
+          else choose(group, button);
+        });
+      for (const id of ["dead", "posts", "renamed", "next"])
+        document.getElementById(id).addEventListener("click", () => window.pressed.push(id));
+      document.getElementById("posts").addEventListener("click", () => {
+        document.getElementById("apply").requestSubmit();
+      });
+      document
+        .getElementById("apply")
+        .addEventListener("submit", () => window.pressed.push("submit"));
+    </script>
+  </body>
+</html>

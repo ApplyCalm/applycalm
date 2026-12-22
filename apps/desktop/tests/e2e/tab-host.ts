@@ -53,6 +53,8 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "look-all")
         return (await import("./tab-look-all.ts")).lookOfEveryTab({ page, result });
       if (run === "ats") return (await import("./tab-ats.ts")).atsOfTab({ page, result });
+      if (run === "own-form")
+        return (await import("./tab-own-form.ts")).ownFormOfTab({ page, result });
       if (run === "slow-lists")
         return (await import("./tab-slow-lists.ts")).slowListsOfTab({ page, result });
       return (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN });

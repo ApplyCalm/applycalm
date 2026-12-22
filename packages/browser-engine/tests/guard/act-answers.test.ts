@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type Act, type ActContext, decideAct, type Element } from "../../src/guard/act.ts";
+
+// Made-up sites and data only (AGENTS.md, rule 8).
+const CONTEXT: ActContext = {
+  page: "https://orchard-lane.example/jobs/12/apply",
+  confirmedSites: ["https://orchard-lane.example/jobs/12/apply"],
+  playbook: undefined,
+  applicationFolder: "/workspace/applications/orchard-lane",
+};
+const YES: Element = {
+  role: "button",
+  name: "Yes",
+  groups: ["Are you authorised to work in Egypt?"],
+  tag: "button",
+  type: "button",
+  inForm: true,
+  showsAnswer: true,
+};
+/** `YES` built on `tag`, which is no button of the browser's own and so has no type. */
+const drawnOn = (tag: string): Element => {
+  const { type: _type, ...rest } = YES;
+  return { ...rest, tag };
+};
+const TICK: Act = { kind: "check", ref: "e4", checked: true };
+
+const verdictOf = (act: Act, element: Element, context = CONTEXT) => {
+  const decision = decideAct(act, element, context);
+  return decision.verdict === "allow" ? "allow" : `${decision.verdict}:${decision.reason}`;
+};
+
+void test("a button that shows an answer is ticked on a confirmed site with no playbook", () => {
+  const answers: readonly Element[] = [
+    YES,
+    { ...YES, role: "radio" },
+    { ...YES, role: "checkbox" },
+    { ...YES, role: "switch" },
+    { ...YES, tag: "INPUT", type: "Button" },
+    drawnOn("div"),
+  ];
+  for (const element of answers)
+    assert.equal(verdictOf(TICK, element), "allow", `${element.role} ${element.tag}`);
+  assert.equal(
+    verdictOf(TICK, YES, { ...CONTEXT, confirmedSites: [] }),
+    "handoff:site_not_confirmed",
+  );
+});
+
+void test("a button that shows no answer, submits, or leads away is never ticked", () => {
+  const others: readonly Element[] = [
+    { ...YES, showsAnswer: false },
+    { ...YES, role: "radio", showsAnswer: false },
+    { ...YES, type: "submit" },
+    drawnOn("button"),
+    { ...drawnOn("button"), inForm: false },
+    { ...YES, type: "reset" },
+    { ...YES, role: "checkbox", type: "submit" },
+    { ...YES, tag: "input", type: "image" },
+    drawnOn("a"),
+    drawnOn("label"),
+    { ...YES, role: "tab" },
+  ];
+  for (const element of others)
+    assert.equal(
+      verdictOf(TICK, element),
+      "refuse:not_a_choice",
+      `${element.role} ${element.tag} ${element.type ?? "none"}`,
+    );
+});
+
+void test("an answer button in a list, of a private question, or inside another control is refused", () => {
+  assert.equal(verdictOf(TICK, { ...YES, inList: true }), "refuse:drawn_list");
+  assert.equal(
+    verdictOf(TICK, { ...YES, groups: ["Bank account number"] }),
+    "refuse:sensitive_field",
+  );
+  assert.equal(verdictOf(TICK, { ...YES, actsElsewhere: true }), "refuse:acts_elsewhere");
+});
+
+void test("a click on an answer button is refused, as a second one could clear the answer", () => {
+  assert.equal(verdictOf({ kind: "click", ref: "e4" }, YES), "refuse:answer_button");
+  assert.equal(
+    verdictOf({ kind: "click", ref: "e4" }, { ...YES, type: "submit" }),
+    "handoff:button_needs_human",
+  );
+});

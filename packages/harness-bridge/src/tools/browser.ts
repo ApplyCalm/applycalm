@@ -58,7 +58,7 @@ const BrowserAction = Schema.Union([
 // The page changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserAct = Tool.make("ac_browser_act", {
   description:
-    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a native select or standard ARIA combobox by its value or label, where a refusal names what a combobox offers when it has no such option; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a non-submitting button listed by a tested playbook; press, a key that moves between fields or options, on a field the form holds as an input, a select list or a text area: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: any unlisted click, submit button, or key that can press a button, such as Enter or Space, goes to the person. When a custom list refuses selection (drawn_list), fill the other fields and name that list when you hand over. ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: fill the other fields, and leave those to the person. Acts on a field or button happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
+    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a native select or standard ARIA combobox, on any site, by its value or label, where a refusal names what a combobox offers when it has no such option; check, a box, a choice, or a button that answers a question, such as Yes or No, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a non-submitting button listed by a tested playbook; press, a key that moves between fields or options, on a field the form holds as an input, a select list or a text area: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: any unlisted click, submit button, or key that can press a button, such as Enter or Space, goes to the person. When a custom list refuses selection (drawn_list), fill the other fields and name that list when you hand over. ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: fill the other fields, and leave those to the person. Acts on a field or button happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
   parameters: Schema.Struct({ action: BrowserAction }),
   success: Schema.Struct({ acted: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -132,7 +132,11 @@ const ACT_REFUSALS = {
     "The latest read shows no element with that ref. Read the page again and name an element from it.",
   not_a_field: "That element is not a text field. Type only into a field of the latest read.",
   not_a_choice:
-    "That element is not a list, a box or a choice. Choose or tick only in one of those.",
+    "That element is not a list, a box, a choice or a button that shows an answer. Choose or tick only in one of those. When it is a button that seems to answer a question, leave the question to the person and name it when you hand over or end your turn.",
+  answer_button:
+    "That button answers a question, and a click could clear an answer it already shows. Use check on it, with checked true to choose it.",
+  answer_not_kept:
+    "The page does not show that button as you asked, though ApplyCalm tried it. Read the page again. When it shows the answer, go on. Otherwise leave the question to the person, and name it when you hand over or end your turn.",
   not_a_file_field: "That element is not a file field. Upload only to a file field of the form.",
   outside_application_folder:
     "That file is outside the application's folder. Name a file by its path in the folder, such as cv.pdf.",
@@ -147,7 +151,7 @@ const ACT_REFUSALS = {
   field_changed:
     "The list could not restore its previous text. Leave the field for the person and flag it for review at handover.",
   drawn_list:
-    "ApplyCalm does not choose in a list the page draws itself, as only clicks choose in it. Leave that list to the person, with no question for it, since no answer would let you choose in it. Go on with the other fields, and name it to the person when you hand over or end your turn. It does not hold back the handover.",
+    "ApplyCalm cannot choose in this list, as the page draws it in a way only a person's clicks can use. Leave that list to the person, with no question for it, since no answer would let you choose in it. Go on with the other fields, and name it to the person when you hand over or end your turn. It does not hold back the handover.",
   not_a_moving_key:
     "ApplyCalm presses only Tab, an arrow key, Home, End or Escape. To change what a field holds, type its whole text: typing replaces it.",
   sensitive_field:

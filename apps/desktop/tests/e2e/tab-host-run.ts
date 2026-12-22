@@ -19,7 +19,17 @@ after(() => {
 async function runHost(
   folder: string,
   address: string,
-  run: "read" | "held" | "scheme" | "look" | "look-all" | "public" | "turn" | "ats" | "slow-lists",
+  run:
+    | "read"
+    | "held"
+    | "scheme"
+    | "look"
+    | "look-all"
+    | "public"
+    | "turn"
+    | "ats"
+    | "slow-lists"
+    | "own-form",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -77,3 +87,7 @@ export const atsInHost = (folder: string, address: string) => runHost(folder, ad
 /** Runs tab-host.ts's choices in drawn lists that load their options, on `address`. */
 export const slowListsInHost = (folder: string, address: string) =>
   runHost(folder, address, "slow-lists");
+
+/** Runs tab-host.ts's answers on an employer's own form, which no playbook knows, on `address`. */
+export const ownFormInHost = (folder: string, address: string) =>
+  runHost(folder, address, "own-form");
