@@ -1,19 +1,6 @@
-import { CutText } from "../CutText.tsx";
 import { SearchField } from "../SearchField.tsx";
 import { JobRow, type RowMenu } from "./JobRow.tsx";
-
-/** One application the sidebar's search found, as T3 Code's search result row shows a thread. */
-interface SearchRow {
-  readonly id: string;
-  readonly menuName: string;
-  readonly href: string;
-  readonly role: string;
-  /** When it last changed, already written in the person's language. */
-  readonly when: string;
-  readonly company: string;
-  /** Done with, as a settled thread is in T3 Code, so its row is greyed. */
-  readonly settled: boolean;
-}
+import { QuietJob, type QuietRow } from "./QuietJob.tsx";
 
 /** The search at the top of the sidebar, over every application (Question 117). */
 export interface SidebarSearch {
@@ -28,7 +15,7 @@ export interface SidebarSearch {
     /** The list's name, read aloud. */
     readonly name: string;
     /** Undefined while the search runs. */
-    readonly rows: readonly SearchRow[] | undefined;
+    readonly rows: readonly QuietRow[] | undefined;
     /** Said in place of the rows when the search failed. */
     readonly failed: string | undefined;
     /** Said in place of the rows when nothing matched. */
@@ -54,32 +41,6 @@ export function SidebarSearchField({ search }: { readonly search: SidebarSearch 
         clearName={search.clear}
       />
     </div>
-  );
-}
-
-// T3 Code greys a settled thread's title until the pointer is on its row.
-const ROLE = {
-  open: "font-medium text-ink",
-  settled: "text-ink-muted group-hover:text-ink",
-} as const;
-
-function Result({ row }: { readonly row: SearchRow }) {
-  return (
-    <span className="flex min-w-0 flex-1 flex-col text-small">
-      <span className="flex items-baseline gap-2">
-        <CutText
-          data-role=""
-          text={row.role}
-          className={`min-w-0 flex-1 ${row.settled ? ROLE.settled : ROLE.open}`}
-        />
-        <span className="min-w-5 shrink-0 text-end text-meta text-ink-muted tabular-nums group-hover:invisible group-focus-within:invisible">
-          {row.when}
-        </span>
-      </span>
-      {row.company ? (
-        <CutText data-company="" text={row.company} className="min-w-0 text-ink-muted" />
-      ) : null}
-    </span>
   );
 }
 
@@ -116,7 +77,7 @@ export function SearchResults({ search, openId, onPick, menu }: ResultsProps) {
             aria-current={row.id === openId ? "page" : undefined}
             data-settled={row.settled ? "" : undefined}
           >
-            <Result row={row} />
+            <QuietJob row={row} />
           </JobRow>
         ))}
       </ul>

@@ -1,7 +1,15 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { FOCUS, Icon, type NavigationItem, useFrame, useInertBehind } from "@applycalm/ui";
-import { AppWindow, type LucideIcon, PanelLeft, Search, SquarePen, TextSearch } from "lucide-react";
+import {
+  AppWindow,
+  ChevronRight,
+  type LucideIcon,
+  PanelLeft,
+  Search,
+  SquarePen,
+  TextSearch,
+} from "lucide-react";
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { plainText } from "../answers/search.ts";
@@ -70,11 +78,21 @@ export function useCommands() {
   };
 }
 
-export interface Command {
+interface Action {
+  readonly run: () => void;
+}
+
+/** A command that opens its own list in place of the menu's, as T3 Code's Snooze does. */
+interface Opens {
+  readonly choices: Group;
+}
+
+export type Command = CommandLook & (Action | Opens);
+
+interface CommandLook {
   readonly id?: string;
   readonly label: string;
   readonly icon: LucideIcon;
-  readonly run: () => void;
   readonly keepRow?: boolean;
   readonly shortcut?: Chord;
   readonly terms?: string;
@@ -97,7 +115,7 @@ interface Props {
 const go = (href: string) => () => {
   location.hash = href;
 };
-const visit = (page: NavigationItem): Command => ({
+const visit = (page: NavigationItem) => ({
   label: page.name,
   icon: page.icon,
   run: go(page.href),
@@ -118,7 +136,7 @@ function useApplications(query: string) {
   }));
 }
 
-function useGroups({ menu, current, pages, jobs }: Props, query: string) {
+function useGroups({ menu, current, pages, jobs }: Props, query: string, opened?: Group) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   const sidebar = useFrame();
@@ -128,7 +146,7 @@ function useGroups({ menu, current, pages, jobs }: Props, query: string) {
     menu === "palette" && !location.hash.startsWith("#applications/")
       ? location.hash
       : `${base}workspace/${id}`;
-  const find: Command = {
+  const find = {
     label: t("find.label"),
     icon: TextSearch,
     ...(menu === "palette" ? { shortcut: FIND } : {}),
@@ -164,7 +182,7 @@ function useGroups({ menu, current, pages, jobs }: Props, query: string) {
       groups.push({ label: t("frame.settings"), items: sectionItems(t, base).map(visit) });
   }
   const row = useJobGroup(menu === "palette" ? undefined : menu, find, jobs);
-  const filtered = matches(menu === "palette" ? groups : [row], query);
+  const filtered = matches(menu === "palette" ? groups : [opened ?? row], query);
   return {
     filtered,
     find: menu === "palette" && id !== undefined ? find : undefined,
@@ -205,6 +223,7 @@ function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) 
           {item.detail}
         </bdi>
       )}
+      {"choices" in item ? <Icon icon={ChevronRight} pointing className="text-ink-muted" /> : null}
       {item.shortcut === undefined ? null : (
         <kbd className="text-small text-ink-muted">{chordLabel(item.shortcut, onMac(), words)}</kbd>
       )}
@@ -331,15 +350,23 @@ function focusAfter(menu: Menu, choice: Choice) {
   );
 }
 
+const PALETTE_PLACE = "inset-x-0 top-1/6 mx-auto w-full max-w-xl max-h-2/3";
+
 export function Commands(props: Props) {
   const { menu, close } = props;
   const { t } = useTranslation();
   const { hold, release } = useInertBehind();
   const [query, setQuery] = useState("");
-  const { filtered, find, title } = useGroups(props, query.trim());
+  const [opened, setOpened] = useState<Group>();
+  const { filtered, find, title } = useGroups(props, query.trim(), opened);
   const chosen = useRef<Choice>(undefined);
   const frame = useFrame();
   const pick: Pick = (item, event) => {
+    if ("choices" in item) {
+      setQuery("");
+      setOpened(item.choices);
+      return;
+    }
     const stay = item.run === frame.toggle || (item.id !== undefined && item.id === props.current);
     chosen.current = item.keepRow ? undefined : stay ? "stay" : "leave";
     close(event);
@@ -351,9 +378,6 @@ export function Commands(props: Props) {
   useKeys(props, pick, find, filtered);
   const palette = menu === "palette";
   const search = palette ? t("commands.search") : t("picker.search");
-  const position = palette
-    ? "inset-x-0 top-1/6 mx-auto w-full max-w-xl max-h-2/3"
-    : "w-64 max-h-1/2";
   return (
     <Dialog.Root
       open
@@ -370,10 +394,11 @@ export function Commands(props: Props) {
             release();
             return focusAfter(menu, chosen.current);
           }}
-          className={`fixed z-50 flex flex-col rounded-card border border-line bg-raised text-ink shadow-menu outline-none ${position}`}
+          className={`fixed z-50 flex flex-col rounded-card border border-line bg-raised text-ink shadow-menu outline-none ${palette ? PALETTE_PLACE : "w-64 max-h-1/2"}`}
         >
           <Dialog.Title className="sr-only">{title}</Dialog.Title>
           <Choices
+            key={opened?.label}
             groups={filtered}
             search={search}
             query={query}

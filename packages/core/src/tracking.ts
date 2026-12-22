@@ -5,7 +5,7 @@ import { writePrivateFile } from "./private-file.ts";
 import { join } from "node:path";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { applicationFolder, ApplicationStatus, statusOf } from "./applications.ts";
+import { applicationFolder, ApplicationStatus, AT_WORK, statusOf } from "./applications.ts";
 import { recordedJob } from "./fit.ts";
 import { languageOf } from "./languages.ts";
 import { givenAnswers } from "./questions.ts";
@@ -15,7 +15,8 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 
 /**
  * Moves `application` to `status`, as the person chose, and keeps the move for its record. A move
- * to Applied keeps the day too. A move to the status it has keeps nothing.
+ * to Applied keeps the day too. A move back to work brings it back from Settled. A move to the
+ * status it has keeps nothing.
  */
 export const moveApplication = (application: number, status: ApplicationStatus) =>
   Effect.gen(function* () {
@@ -28,6 +29,8 @@ export const moveApplication = (application: number, status: ApplicationStatus) 
         application,
         status === "applied" ? { status, applied_at: at } : { status },
       );
+      if (AT_WORK.includes(status))
+        yield* sql`UPDATE thread_state SET settled_at = NULL WHERE application_id = ${application}`;
     });
     yield* sql.withTransaction(moving);
   });

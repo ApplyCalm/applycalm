@@ -10,6 +10,7 @@
     "./agent-press": "./src/agent-press.ts",
     "./boxes": "./src/boxes.ts",
     "./elements": "./src/elements.ts",
+    "./first-page": "./src/first-page.ts",
     "./frames": "./src/frames.ts",
     "./held": "./src/held.ts",
     "./links": "./src/links.ts",

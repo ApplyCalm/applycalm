@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
 import { needsHandBack } from "./questions.ts";
-import { endedEarly, runsOf, type StoredRun } from "./runs.ts";
+import { endedEarly, endRun, runsOf, type StoredRun } from "./runs.ts";
 
 /** Whose tab the last event of `run` says it was as the app closed on it, if the app cut it off. */
 export function cutOff(run: Pick<StoredRun, "events"> | undefined): "agent" | "person" | undefined {
@@ -29,14 +29,15 @@ function keepsClosing(runs: readonly StoredRun[]): boolean {
 }
 
 /**
- * Whether the turn `due` may start with no press of the person's. A fill opens the form again, so
+ * Whether the turn `due` may start with no press of the person's. A search waits for one, which
+ * agrees to the model the page names for the person's words. A fill opens the form again, so
  * it starts only when the form was still the agent's: handed over, taken or held on its line for
  * Send it, it is the person's to go on with (ARCHITECTURE §4.3).
  */
 function goesOnAlone(due: DueTurn, runs: readonly StoredRun[]): boolean {
   const last = runs.at(-1);
-  if (due === "none" || due === "noCv" || cutOff(last) !== "agent" || keepsClosing(runs))
-    return false;
+  if (due === "none" || due === "noCv" || due === "search") return false;
+  if (cutOff(last) !== "agent" || keepsClosing(runs)) return false;
   if (due !== "fill") return true;
   const held = last?.events.some((event) => event.kind.startsWith("held")) === true;
   return !needsHandBack(last) && !held;
@@ -50,7 +51,7 @@ export interface GoesOn {
 
 /**
  * The applications whose turn the app closed on and that go on by themselves, in the order those
- * turns started. One snoozed now rests until it wakes.
+ * turns started. One settled, or snoozed now, rests until it wakes.
  */
 export const goesOn = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -58,7 +59,8 @@ export const goesOn = Effect.gen(function* () {
   const rows = yield* sql<GoesOn>`
     SELECT a.id AS application, a.source_url AS link
     FROM applications a LEFT JOIN thread_state s ON s.application_id = a.id
-    WHERE ${sql.in("a.status", AT_WORK)} AND (s.snoozed_until IS NULL OR s.snoozed_until <= ${at})
+    WHERE ${sql.in("a.status", AT_WORK)} AND s.settled_at IS NULL
+      AND (s.snoozed_until IS NULL OR s.snoozed_until <= ${at})
     ORDER BY (SELECT MAX(id) FROM agent_runs WHERE application_id = a.id)
   `;
   const going: GoesOn[] = [];
@@ -68,6 +70,18 @@ export const goesOn = Effect.gen(function* () {
     if (goesOnAlone(yield* dueTurn(application), runs)) going.push({ application, link });
   }
   return going;
+});
+
+/**
+ * Ends every run still at work as failed, cut off as the app closed. Run it when the app starts:
+ * a run the app left at work, as when it crashed mid-turn, has no turn any more. The events of a
+ * run whose tab was the person's say so themselves (`cutOff`).
+ */
+export const endWorkingRuns = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ id: number }>`SELECT id FROM agent_runs WHERE state = 'working'`;
+  for (const { id } of rows)
+    yield* endRun(id, "failed", { kind: "ended", reason: "stopped", cutOff: "agent" });
 });
 
 /**

@@ -179,7 +179,7 @@ const lastOfCard = (application: number) =>
  * that closed before applying settles the card (§6.3). Skip archives the application, so a skipped
  * card whose application is at work was moved back by the person, and it waits again (Next 13).
  */
-const waitingFit = (application: number) =>
+export const waitingFit = (application: number) =>
   Effect.gen(function* () {
     if (yield* closedBeforeApplying(application)) return undefined;
     const last = yield* lastOfCard(application);

@@ -18,6 +18,23 @@
       "arab": "٠١٢٣",
       "description": "How ApplyCalm writes numbers and dates."
     },
+    "working": {
+      "section": "While the agent works"
+    },
+    "notices": {
+      "label": "Notifications",
+      "description": "Tells you when the agent needs you, a form is ready or the agent stopped early.",
+      "off": "Off",
+      "banner": "Notification",
+      "sound": "Sound",
+      "both": "Both"
+    },
+    "keepAwake": {
+      "label": "Keep the computer awake",
+      "description": "Your computer stays awake until the agent finishes. The screen can still turn off.",
+      "on": "On",
+      "off": "Off"
+    },
     "browserLook": {
       "label": "Pages in the browser",
       "description": "A site that has a light and a dark look shows the one you pick."
@@ -341,6 +358,12 @@
     "browser": {
       "title": "Browser",
       "section": "Browsing"
+    },
+    "settle": {
+      "section": "Quiet applications",
+      "label": "Settle after",
+      "description": "An application with no activity for this long moves to Settled in the sidebar. One that waits for you stays where it is.",
+      "never": "Never"
     }
   },
   "menu": {
@@ -386,6 +409,10 @@
     "archiveTitle": "Archive this application?",
     "jobFailed": "Could not save the change to “{{role}}”. Try again.",
     "archiveReason": "Archiving stops any active run. You can reopen the application from its record.",
+    "delete": "Delete",
+    "deleteTitle": "Delete this application?",
+    "deleteGoes": "Its messages, activity, tailored CV, answers for this job, attachments and downloads are removed from your computer. Any active run stops, and its page in the browser closes.",
+    "deleteStays": "Your profile, CVs and saved answers stay. You cannot undo this.",
     "cancel": "Cancel",
     "recent": "Recent applications",
     "actions": "Actions",
@@ -403,6 +430,7 @@
     "answers": "Saved answers",
     "settings": "Settings",
     "workingOn": "Working on",
+    "settled": "Settled",
     "showSidebar": "Show the sidebar",
     "hideSidebar": "Hide the sidebar",
     "resizeSidebar": "Drag to resize the sidebar",
@@ -427,7 +455,8 @@
     "noMatch": "No applications match that search.",
     "searchFailed": "Search could not be completed. Try again.",
     "pinned": "Pinned",
-    "snoozed": "Snoozed"
+    "snoozed": "Snoozed",
+    "settled": "Settled"
   },
   "record": {
     "cvSent": "CV sent",
@@ -438,7 +467,12 @@
     "openCvPdf": "Open the PDF",
     "pin": "Pin",
     "unpin": "Unpin",
-    "snooze": "Snooze 1 day",
+    "settle": "Settle",
+    "unsettle": "Unsettle",
+    "snooze": "Snooze",
+    "snoozeAt": "Comes back at {{time}}",
+    "snoozeTomorrow": "Tomorrow",
+    "snoozeWeek": "In a week",
     "unsnooze": "Unsnooze",
     "answers": "Answers given",
     "job": "Job description",
@@ -1301,5 +1335,16 @@
       "notRead": "Your profile couldn’t be read. You can fill this in later in My profile.",
       "finish": "Save and open the Workspace"
     }
+  },
+  "notice": {
+    "question": "The agent has a question for you",
+    "site": "Confirm the employer's site",
+    "fit": "Review your fit and choose a CV",
+    "cvChanges": "Review the changes to your CV",
+    "form": "The form needs you",
+    "ready": "Ready for you to review and submit",
+    "agent": "The agent needs you to continue",
+    "failed": "The agent stopped before it finished",
+    "about": "{{role}}, {{company}}"
   }
 }

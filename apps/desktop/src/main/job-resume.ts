@@ -3,6 +3,7 @@
 import type { DueTurn } from "@applycalm/core/fit";
 import { type GoesOn, goesOn } from "@applycalm/core/resume";
 import { goOn, type NextTurns } from "./job-next.ts";
+import type { ReaderManager } from "./job-readers.ts";
 import type { Current, JobRunOptions } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -10,7 +11,8 @@ export interface Resumed {
   /**
    * Goes on with the applications the app closed on (resume.ts), one after another, each only while
    * no turn is at work, so a turn the person started since keeps the tab. One the person moved,
-   * snoozed or went on with while it waited is left as it is.
+   * snoozed or went on with while it waited is left as it is. Once a fill has a form in the tab, no
+   * other application's turn takes the tab from it, and the rest wait for Continue.
    */
   readonly goOnAfterRestart: (going: readonly GoesOn[]) => Promise<void>;
   /** Whether the person asked anything of `application`, or a run of it started, since the start. */
@@ -27,6 +29,9 @@ interface Turns {
 interface Started {
   readonly options: Pick<JobRunOptions, "workspace" | "takeFailed" | "changed">;
   readonly latestRun: ReadonlyMap<number, unknown>;
+  /** The applications whose fill drove the tab since the start. */
+  readonly control: ReadonlyMap<number, unknown>;
+  readonly readers: Pick<ReaderManager, "currentApplication">;
 }
 
 /** What goes on after a start, and `kept`, which keeps a word of the person's on an application. */
@@ -34,7 +39,14 @@ export function resumed(runs: Started, { next, stillCurrent }: Turns) {
   const { workspace, takeFailed, changed } = runs.options;
   // The applications the person asked something of since the app started.
   const requested = new Set<number>();
-  const alone = { ...next, runTurn: next.runIfIdle };
+  const formOfAnother = (application: number) => {
+    const user = runs.readers.currentApplication();
+    return user !== undefined && user !== application && runs.control.has(user);
+  };
+  const alone: NextTurns = {
+    ...next,
+    runTurn: async (scope) => !formOfAnother(scope.application) && next.runIfIdle(scope),
+  };
   const resumes: Resumed = {
     goOnAfterRestart: async (going) => {
       for (const { application, link } of going) {

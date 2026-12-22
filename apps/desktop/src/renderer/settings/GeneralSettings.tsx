@@ -121,7 +121,7 @@ function SetupRow() {
 export function GeneralSettings({ state }: RowProps) {
   const { t } = useTranslation();
   return (
-    <SettingsSection title={t("settings.general.section")} after={<SaveFailed state={state} />}>
+    <SettingsSection title={t("settings.general.section")}>
       <LanguageRow state={state} />
       <AppearanceRow state={state} />
       <DigitsRow state={state} />

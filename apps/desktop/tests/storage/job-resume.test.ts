@@ -1,9 +1,11 @@
 // The applications the app closed on go on one after another (ROADMAP, Phase 2).
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { goesOn } from "@applycalm/core/resume";
-import { endRun, endWorkingRuns, startRun } from "@applycalm/core/runs";
+import { endWorkingRuns, goesOn } from "@applycalm/core/resume";
+import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
 import { ManagedRuntime } from "effect";
@@ -30,10 +32,67 @@ const cutOffJob = (workspace: Workspace, slug: string) =>
     return id;
   });
 
-void test("the turns the app closed on go on one after another, without one archived meanwhile", async () => {
-  const runtime = ManagedRuntime.make(storageLayer(folder));
+/** The app after a start, on a made-up workspace whose turns end at once. */
+async function restarted(
+  name: string,
+  body: (app: ReturnType<typeof appOn> & { readonly workspace: Workspace }) => Promise<void>,
+) {
+  const at = join(folder, name);
+  mkdirSync(at);
+  const runtime = ManagedRuntime.make(storageLayer(at));
   const workspace: Workspace = (effect) => runtime.runPromise(effect);
   try {
+    await body({ workspace, ...appOn(workspace) });
+  } finally {
+    await runtime.dispose();
+  }
+}
+
+const takeFailed = (error: unknown) => {
+  throw error;
+};
+
+function appOn(workspace: Workspace) {
+  const steps: string[] = [];
+  // The application whose turn last had the tab, and those whose fill drove it.
+  const tab: { user?: number; during?: (application: number) => Promise<void> } = {};
+  const control = new Map<number, unknown>();
+  const runIfIdle = async ({ application }: AnyScope) => {
+    steps.push(`starts ${String(application)}`);
+    tab.user = application;
+    const run = await workspace(startRun(application, "codex"));
+    await tab.during?.(application);
+    await workspace(endRun(run, "ended"));
+    steps.push(`ends ${String(application)}`);
+    return false;
+  };
+  const next: NextTurns = {
+    workspace,
+    folder,
+    changed: () => undefined,
+    playbooks: [],
+    appLanguage: () => "en",
+    // A turn the app starts by itself never stops the person's, so it asks for an idle tab.
+    runTurn: () => Promise.reject(new Error("The turn did not wait for an idle tab")),
+    runIfIdle,
+  };
+  const resumes = resumed(
+    {
+      options: { workspace, takeFailed, changed: () => undefined },
+      latestRun: new Map(),
+      control,
+      readers: { currentApplication: () => tab.user },
+    },
+    { next, stillCurrent: () => Object.assign(() => true, { unsent: () => true }) },
+  );
+  return { steps, tab, control, ...resumes };
+}
+
+const wholeTurns = (...applications: number[]) =>
+  applications.flatMap((id) => [`starts ${String(id)}`, `ends ${String(id)}`]);
+
+void test("the turns the app closed on go on one after another, without one archived meanwhile", () =>
+  restarted("in-turn", async ({ workspace, steps, tab, goOnAfterRestart, kept, touched }) => {
     const first = await cutOffJob(workspace, "first");
     const archived = await cutOffJob(workspace, "archived");
     const last = await cutOffJob(workspace, "last");
@@ -43,43 +102,29 @@ void test("the turns the app closed on go on one after another, without one arch
       going.map(({ application }) => application),
       [first, archived, last],
     );
-    const steps: string[] = [];
-    const runIfIdle = async ({ application }: AnyScope) => {
-      steps.push(`starts ${String(application)}`);
-      const run = await workspace(startRun(application, "codex"));
+    tab.during = async (application) => {
       if (application === first) await workspace(moveApplication(archived, "archived"));
-      await workspace(endRun(run, "ended"));
-      steps.push(`ends ${String(application)}`);
-      return false;
     };
-    const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
-      // A turn the app starts by itself never stops the person's, so it asks for an idle tab.
-      runTurn: () => Promise.reject(new Error("The turn did not wait for an idle tab")),
-      runIfIdle,
-    };
-    const failures: unknown[] = [];
-    const takeFailed = (error: unknown) => failures.push(error);
-    const { goOnAfterRestart, kept, touched } = resumed(
-      { options: { workspace, takeFailed, changed: () => undefined }, latestRun: new Map() },
-      { next, stillCurrent: () => Object.assign(() => true, { unsent: () => true }) },
-    );
     await goOnAfterRestart(going);
-    assert.deepEqual(failures, []);
-    assert.deepEqual(steps, [
-      `starts ${String(first)}`,
-      `ends ${String(first)}`,
-      `starts ${String(last)}`,
-      `ends ${String(last)}`,
-    ]);
+    assert.deepEqual(steps, wholeTurns(first, last));
     assert.equal(touched(archived), false);
     await kept(archived, moveApplication(archived, "in_progress"));
     assert.equal(touched(archived), true);
-  } finally {
-    await runtime.dispose();
-  }
-});
+  }));
+
+void test("once a fill has its form in the tab, no other application's turn takes the tab", () =>
+  restarted("form-in-tab", async ({ workspace, steps, tab, control, goOnAfterRestart }) => {
+    const filled = await cutOffJob(workspace, "filled");
+    const waiting = await cutOffJob(workspace, "waiting");
+    tab.during = async (application) => {
+      control.set(application, { owner: "agent" });
+    };
+    await workspace(endWorkingRuns);
+    await goOnAfterRestart(await workspace(goesOn));
+    assert.deepEqual(steps, wholeTurns(filled));
+    // It still goes on by a press, as its run is cut off as before.
+    assert.deepEqual(
+      (await workspace(goesOn)).map(({ application }) => application),
+      [waiting],
+    );
+  }));

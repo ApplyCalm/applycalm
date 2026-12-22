@@ -9,6 +9,7 @@ import type {
   OpenDialogReturnValue,
   Shell,
 } from "electron";
+import type { DrawBanner } from "./telling.ts";
 
 // Activity is held in memory, so a broken workspace cannot interrupt this read.
 export function activityCheck(userData: string | undefined) {
@@ -80,6 +81,25 @@ export function hideSystem({ dialog, shell }: SystemParts, folder: string): void
   shell.openExternal = async (link) => {
     if (existsSync(join(folder, "no-browser"))) throw new Error("No browser opened");
     appendFileSync(join(folder, "opened-links"), `${link}\n`);
+  };
+}
+
+/**
+ * Stands in for the system's notifications in a hidden run, which draws none on the owner's screen.
+ * `folder` gets a line of notices.jsonl for each: its title, its words and whether it makes a
+ * sound. The test writes notice-press, the id of the application whose notification it presses.
+ */
+export function noticesByFile(folder: string): DrawBanner {
+  const drawn = join(folder, "notices.jsonl");
+  const pressed = join(folder, "notice-press");
+  return ({ title, body, application }, sound, press) => {
+    appendFileSync(drawn, `${JSON.stringify({ title, body, sound })}\n`);
+    const look = setInterval(() => {
+      if (!existsSync(pressed) || readFileSync(pressed, "utf8") !== String(application)) return;
+      rmSync(pressed);
+      press();
+    }, ANSWER_LOOK_MS);
+    return { close: () => clearInterval(look) };
   };
 }
 

@@ -13,6 +13,7 @@ import {
 const SIDEBAR_WIDTH = "applycalm.sidebar.width";
 const SIDEBAR_OPEN = "applycalm.sidebar.open";
 const AGENT_WIDTH = "applycalm.agent.width";
+const SETTLED_OPEN = "applycalm.sidebar.settled";
 
 const watchWindow = (change: () => void) => {
   addEventListener("resize", change);
@@ -57,6 +58,16 @@ export function useSidebarLayout(): SidebarLayout {
   };
   const width = sidebarWidth(kept, window);
   return { width, min: SIDEBAR.min, max: sidebarMax(window), open, setOpen, keep, reset: forget };
+}
+
+/** Whether Settled shows its rows. It starts folded, as T3 Code's does. */
+export function useSettledOpen(): readonly [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(() => localStorage.getItem(SETTLED_OPEN) === "true");
+  const keep = (next: boolean) => {
+    localStorage.setItem(SETTLED_OPEN, JSON.stringify(next));
+    setOpen(next);
+  };
+  return [open, keep];
 }
 
 export interface AgentLayout {

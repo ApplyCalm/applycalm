@@ -22,6 +22,8 @@ export const keepMessage = (application: number, text: string) =>
       RETURNING id
     `;
     if (kept === undefined) return yield* Effect.die(new Error("No id for a message"));
+    // The person works on it again, so it rests no more.
+    yield* sql`UPDATE thread_state SET snoozed_until = NULL WHERE application_id = ${application}`;
     return kept.id;
   });
 

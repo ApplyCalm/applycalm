@@ -2,7 +2,32 @@
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, Fiber } from "effect";
 
+import { type UnderWay, untilOver } from "./under-way.ts";
+
 export type TurnFiber = Fiber.Fiber<string, unknown>;
+
+/** What stops new turns: the app's quit, or the delete of their application. */
+export interface Quitting {
+  /** Whether the app quits. */
+  now: boolean;
+  /** Every turn and step not yet over, which a quit waits for. */
+  readonly turns: UnderWay;
+  /** Those of one application, which its delete waits for. */
+  readonly ofJob: Map<Promise<unknown>, number>;
+  /** The applications the person deleted, or deletes now. */
+  readonly deleted: Set<number>;
+}
+
+/** Keeps `doing` of `application` for its delete and a quit until it is over, and answers as it does. */
+export function jobUnderWay<T>(
+  { turns, ofJob }: Quitting,
+  application: number,
+  doing: Promise<T>,
+): Promise<T> {
+  const kept = untilOver(turns, doing).finally(() => ofJob.delete(kept));
+  ofJob.set(kept, application);
+  return kept;
+}
 
 export type Step = () => Promise<unknown> | void;
 

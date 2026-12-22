@@ -27,13 +27,12 @@ import {
   idleFor,
   lastSteps,
   leaveWork,
-  quitRuns,
   releaseTurn,
   savingFill,
   settleClosed,
   stopByPerson,
 } from "./job-cleanup.ts";
-import { cleanup } from "./turn-ends.ts";
+import { cleanup, jobUnderWay } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startsOf } from "./job-start.ts";
@@ -55,12 +54,13 @@ import {
   takeControl,
   personDrives,
 } from "./job-tools.ts";
+import { type Endings, endings } from "./job-remove.ts";
 import { type Resumed, resumed } from "./job-resume.ts";
 import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
-import { type UnderWay, untilOver } from "./under-way.ts";
+import type { UnderWay } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
@@ -196,7 +196,7 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-export interface JobRuns extends Resumed {
+export interface JobRuns extends Resumed, Endings {
   readonly start: (sent: string, roleTitle?: string | null) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string) => Promise<StartResult>;
@@ -288,8 +288,6 @@ export interface JobRuns extends Resumed {
   readonly givePersonTab: (application?: number, tabId?: number) => void;
   /** Gives the person the tab of `application`'s turn still starting, as their Send it does. */
   readonly sentByPerson: (application: number) => void;
-  /** Ends every turn, waits until each one's end is kept, Codex gone, and starts none after. */
-  readonly quit: () => Promise<void>;
 }
 
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
@@ -402,14 +400,16 @@ type StartChecks = Pick<HandoverChecks, "when" | "claim">;
  * waits until the turn is over.
  */
 async function queuedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, start: StartChecks) {
-  return untilOver(runs.quitting.turns, startedTurn(runs, starting, asQueued(runs, scope), start));
+  const turn = startedTurn(runs, starting, asQueued(runs, scope), start);
+  return jobUnderWay(runs.quitting, scope.application, turn);
 }
 
 /** The steps of `queuedTurn`. */
 async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, start: StartChecks) {
   const { workspace } = runs.options;
   const started = await starting.inTurn(async () => {
-    if (runs.quitting.now) return undefined;
+    const { now, deleted } = runs.quitting;
+    if (now || deleted.has(scope.application)) return undefined;
     if ("keepTailoring" in scope) {
       if (runs.tailoring.has(scope.application)) return undefined;
       if ((await workspace(dueTurn(scope.application))) !== "tailor") return undefined;
@@ -539,6 +539,6 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     sendsOn: readers.sendsOn,
     personDrives: () => personDrives(runs),
     ...heldTabs(runs, () => readers.currentApplication()),
-    quit: () => quitRuns(runs, starting),
+    ...endings(runs, starting),
   };
 }

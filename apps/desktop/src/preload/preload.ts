@@ -126,6 +126,8 @@ const bridge: ApplyCalmBridge = {
     parseThreadStates(await ipcRenderer.invoke(CHANNELS.listThreadStates)),
   setPinned: (input) => done(CHANNELS.setPinned, input),
   setSnoozed: (input) => done(CHANNELS.setSnoozed, input),
+  setSettled: (input) => done(CHANNELS.setSettled, input),
+  deleteApplication: (application) => done(CHANNELS.deleteApplication, application),
   startJob: async (sent, to) =>
     parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to })),
   saveTabJob: async () => parseSaveTabJobResult(await ipcRenderer.invoke(CHANNELS.saveTabJob)),
@@ -258,6 +260,11 @@ const bridge: ApplyCalmBridge = {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
     ipcRenderer.on(CHANNELS.jobChanged, receive);
     return () => ipcRenderer.off(CHANNELS.jobChanged, receive);
+  },
+  onOpenApplication: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
+    ipcRenderer.on(CHANNELS.openApplication, receive);
+    return () => ipcRenderer.off(CHANNELS.openApplication, receive);
   },
   getErrors: async () => parseErrorsSeen(await ipcRenderer.invoke(CHANNELS.getErrors)) ?? undefined,
   dismissErrors: () => done(CHANNELS.dismissErrors),

@@ -2,7 +2,7 @@
 import type { SidebarSearch } from "@applycalm/ui";
 import { useTranslation } from "react-i18next";
 import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
-import { hrefOf, listedOf, settled } from "../applications/live-record.ts";
+import { hrefOf, listedOf, settled, settledIn } from "../applications/live-record.ts";
 import { sinceShort } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "./frame-data.ts";
@@ -11,10 +11,11 @@ import { useFrameData } from "./frame-data.ts";
 export function useSidebarSearchWords(): SidebarSearch | undefined {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { search } = useFrameData();
+  const { search, threads = [] } = useFrameData();
   if (search === undefined) return undefined;
   const untitled = t("start.newApplication");
   const found = search.found;
+  const settledIds = settledIn(threads);
   const rows = found?.rows.map((row) => {
     const application = listedOf(row, untitled);
     return {
@@ -24,7 +25,7 @@ export function useSidebarSearchWords(): SidebarSearch | undefined {
       menuName: t("commands.jobMenu", { role: application.role }),
       when: sinceShort(application.changed, found.now, locale),
       company: application.company,
-      settled: settled(application),
+      settled: settled(application) || settledIds.has(application.id),
     };
   });
   return {

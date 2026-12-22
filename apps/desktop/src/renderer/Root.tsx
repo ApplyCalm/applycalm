@@ -105,11 +105,23 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   return <NewWorkspace route="workspace" state={state} live />;
 }
 
+/** Opens the application whose notification the person pressed, over whatever page shows. */
+function useOpenedFromOutside(): void {
+  useEffect(
+    () =>
+      window.applycalm.onOpenApplication((application) => {
+        location.hash = `#workspace/${application}`;
+      }),
+    [],
+  );
+}
+
 /**
  * The frame's data from the person's own files, their name, the applications at work and the
  * sidebar's search, and the errors nothing caught in the main process.
  */
 function LiveFrame({ children }: { readonly children: ReactNode }) {
+  useOpenedFromOutside();
   const person = usePerson();
   const workingOn = useWorkingOn();
   const errors = useErrors();

@@ -1,28 +1,15 @@
-import { Button, ConfirmDialog } from "@applycalm/ui";
-import { AppWindow, Archive, Bell, Clock, FileText, Pin, PinOff } from "lucide-react";
+import { Button } from "@applycalm/ui";
+import { AppWindow, Archive, FileText, Pin, PinOff, Trash2 } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
 import { isolated } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { CommandDismissed } from "./covered.ts";
-import { PageAddressContext, type PageAddress } from "./page-address.ts";
 import { useFrameData } from "./frame-data.ts";
 import type { Command } from "./Commands.tsx";
-
-interface Target {
-  readonly id: string;
-  readonly role: string;
-  readonly company: string;
-}
-
-async function archive(id: string, address: PageAddress) {
-  const kept = await window.applycalm.moveApplication({
-    application: id,
-    status: "archived",
-    fromRow: true,
-  });
-  if (kept && address.current() === "#workspace/" + id) address.go("#applications/" + id);
-}
+import { type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
+import { restItems } from "./rest-items.ts";
 
 export function returnToRow(anchor: HTMLElement) {
   if (!anchor.isConnected)
@@ -30,8 +17,10 @@ export function returnToRow(anchor: HTMLElement) {
   return anchor;
 }
 
-function useArchiveTarget() {
-  const [job, ask] = useState<Target & { anchor: HTMLElement }>();
+type Asked = NamedJob & { readonly kind: AskedKind; readonly anchor: HTMLElement };
+
+function useAsked() {
+  const [job, ask] = useState<Asked>();
   useEffect(() => {
     if (!job) return undefined;
     const moved = () => ask(undefined);
@@ -42,17 +31,9 @@ function useArchiveTarget() {
 }
 
 export function useJobActions() {
-  const { job, ask } = useArchiveTarget();
+  const { job, ask } = useAsked();
   const { jobFailure } = useFrameData();
-  const address = use(PageAddressContext);
-  const save = async (role: string, operation: Promise<unknown>) => {
-    try {
-      await operation;
-    } catch (error) {
-      if (!jobFailure) throw error;
-      jobFailure.setRole(role);
-    }
-  };
+  const save = useSaveJob();
   const dismissed = use(CommandDismissed);
   const { t } = useTranslation();
   const close = (event: Event) => {
@@ -60,30 +41,7 @@ export function useJobActions() {
     ask(undefined);
   };
   const dialog = job ? (
-    <ConfirmDialog
-      open
-      finalFocus={() => returnToRow(job.anchor)}
-      title={t("commands.archiveTitle")}
-      confirm={t("commands.archive")}
-      cancel={t("commands.cancel")}
-      onOpenChange={(open, event) => {
-        if (!open) close(event);
-      }}
-      onConfirm={(event) => {
-        close(event);
-        void save(job.role, archive(job.id, address));
-      }}
-    >
-      <p className="break-words font-medium">
-        <bdi>{job.role}</bdi>
-        {job.company ? (
-          <span className="block font-normal text-ink-muted">
-            <bdi>{job.company}</bdi>
-          </span>
-        ) : null}
-      </p>
-      <p>{t("commands.archiveReason")}</p>
-    </ConfirmDialog>
+    <AskJob job={job} kind={job.kind} onClose={close} finalFocus={() => returnToRow(job.anchor)} />
   ) : null;
   const notice =
     jobFailure?.role !== undefined ? (
@@ -106,8 +64,8 @@ export type JobActions = Pick<ReturnType<typeof useJobActions>, "ask" | "save">;
 
 function useTarget(id: string | undefined) {
   const { t } = useTranslation();
-  const { workingOn, search } = useFrameData();
-  const active = workingOn.find((item) => item.id === id);
+  const { workingOn, settled = [], search } = useFrameData();
+  const active = [...workingOn, ...settled].find((item) => item.id === id);
   const result = search?.found?.rows.find((row) => row.id === id);
   return active ?? (result && listedOf(result, t("start.newApplication")));
 }
@@ -122,6 +80,7 @@ export function useJobGroup(
   { ask, save }: JobActions,
 ) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const { base, threads, now } = useFrameData();
   const job = useTarget(row?.id);
   const label = job?.company.trim() || job?.role.trim() || t("frame.workingOn");
@@ -140,7 +99,6 @@ export function useJobGroup(
   if (threads === undefined) return { label, items };
   const state = threads.find((item) => item.applicationId === application);
   const pinned = state?.pinned ?? false;
-  const snoozed = state?.snoozedUntil && Date.parse(state.snoozedUntil) > now.getTime();
   if (live)
     items.push({
       label: t("commands.record"),
@@ -156,21 +114,19 @@ export function useJobGroup(
         void save(job.role, window.applycalm.setPinned({ application, pinned: !pinned }));
       },
     },
-    {
-      label: snoozed ? t("record.unsnooze") : t("record.snooze"),
-      icon: snoozed ? Bell : Clock,
-      keepRow: true,
-      run: () => {
-        const until = snoozed ? null : new Date(Date.now() + 86400000).toISOString();
-        void save(job.role, window.applycalm.setSnoozed({ application, until }));
-      },
-    },
+    ...restItems({
+      t,
+      locale,
+      now,
+      job,
+      state,
+      save: (operation) => void save(job.role, operation),
+    }),
   );
+  const asks = (kind: AskedKind) => () =>
+    ask({ kind, id: job.id, role: job.role, company: job.company, anchor: row.anchor });
   if (job.status !== "archived")
-    items.push({
-      label: t("commands.archive"),
-      icon: Archive,
-      run: () => ask({ id: job.id, role: job.role, company: job.company, anchor: row.anchor }),
-    });
+    items.push({ label: t("commands.archive"), icon: Archive, run: asks("archive") });
+  items.push({ label: t("commands.delete"), icon: Trash2, run: asks("delete") });
   return { label, items };
 }

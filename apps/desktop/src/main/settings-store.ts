@@ -92,6 +92,9 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const ownSetup = change.ownSetup ?? current.ownSetup;
   const digits = change.digits ?? current.digits;
   const browserLook = change.browserLook ?? current.browserLook;
+  const notices = change.notices ?? current.notices;
+  const keepAwake = change.keepAwake ?? current.keepAwake;
+  const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
   const { codexAccounts, codexAccount } = current;
   const offMenu = offMenuAfter(current, change);
   const setup = change.setup ?? current.setup;
@@ -101,6 +104,9 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(digits === undefined ? {} : { digits }),
     ...(setup === undefined || setup === "done" ? {} : { setup }),
     ...(browserLook === undefined ? {} : { browserLook }),
+    ...(notices === undefined ? {} : { notices }),
+    ...(keepAwake === undefined ? {} : { keepAwake }),
+    ...(settleAfterDays === undefined ? {} : { settleAfterDays }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
     ...(offMenu.length > 0 ? { offMenu } : {}),

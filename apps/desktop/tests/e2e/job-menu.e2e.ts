@@ -46,6 +46,9 @@ const row = (page: Page) => sidebar(page).getByRole("link", { name: /Garden Plan
 const menu = (page: Page) => page.getByRole("dialog");
 const option = (page: Page, label: string) =>
   menu(page).getByRole("option", { name: label, exact: true });
+/** The day it stands for follows the name of the choice. */
+const tomorrow = (page: Page, say: Say) =>
+  menu(page).getByRole("option", { name: say("record.snoozeTomorrow") });
 
 async function openMenu(page: Page, say: Say, language: string) {
   const job = row(page);
@@ -54,14 +57,16 @@ async function openMenu(page: Page, say: Say, language: string) {
   await job.click({ button: "right" });
   await shown(menu(page).getByRole("combobox"));
   assert.equal(page.url(), before);
-  assert.equal(await menu(page).getByRole("option").count(), 6);
+  assert.equal(await menu(page).getByRole("option").count(), 8);
   for (const key of [
     "commands.open",
     "find.label",
     "commands.record",
     "record.pin",
+    "record.settle",
     "record.snooze",
     "commands.archive",
+    "commands.delete",
   ])
     await shown(option(page, say(key)));
   await page.screenshot({ path: join(shots, language + "-menu.png") });
@@ -77,7 +82,7 @@ async function openMenu(page: Page, say: Say, language: string) {
   await shown(page.locator("[data-part=record]").getByRole("heading", { name }));
 }
 
-async function organize(page: Page, say: Say, id: string) {
+async function organize(page: Page, say: Say, id: string, language: string) {
   const job = row(page);
   await job.hover();
   await sidebar(page)
@@ -94,6 +99,8 @@ async function organize(page: Page, say: Say, id: string) {
   await job.press("Shift+F10");
   await shown(option(page, say("record.unpin")));
   await option(page, say("record.snooze")).click();
+  await page.screenshot({ path: join(shots, language + "-snooze.png") });
+  await tomorrow(page, say).click();
   await shown(record.getByRole("button", { name: say("record.unsnooze") }));
   await shown(job.locator("svg.lucide-clock"));
   const state = await page.evaluate(
@@ -101,7 +108,10 @@ async function organize(page: Page, say: Say, id: string) {
     id,
   );
   assert.ok(state?.pinned && state.snoozedUntil);
-  assert.ok(Math.abs(Date.parse(state.snoozedUntil) - Date.now() - 86400000) < 60000);
+  const back = new Date(state.snoozedUntil);
+  const today = new Date();
+  const morning = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 9);
+  assert.equal(back.getTime(), morning.getTime());
   await job.click({ button: "right" });
   await shown(option(page, say("record.unsnooze")));
   await option(page, say("commands.open")).click();
@@ -164,7 +174,7 @@ for (const language of ["en", "ar"] as const) {
       const say = messagesOf(language);
       await setPageSize(page, { width: 1280, height: 800 });
       await openMenu(page, say, language);
-      await organize(page, say, id);
+      await organize(page, say, id, language);
       await archive(page, say, id, language);
     } finally {
       await app.close();
@@ -307,7 +317,8 @@ for (const language of ["en", "ar"] as const) {
       const next = await other.getAttribute("href");
       assert.ok(next && next !== "#workspace/" + id);
       await row(page).press("Shift+F10");
-      await option(page, words("record.snooze")).evaluate((element, href) => {
+      await option(page, words("record.snooze")).click();
+      await tomorrow(page, words).evaluate((element, href) => {
         if (!(element instanceof HTMLElement)) throw new Error("Missing Snooze option");
         element.click();
         location.hash = href;
@@ -388,6 +399,7 @@ for (const width of [960, 1280]) {
       for (const action of ["record.pin", "record.snooze"] as const) {
         await job.press("Shift+F10");
         await option(page, say(action)).click();
+        if (action === "record.snooze") await tomorrow(page, say).click();
         await shown(menu(page), { state: "hidden" });
         assert.equal(await job.count(), 1);
         assert.ok(await job.evaluate((el) => el === document.activeElement));

@@ -29,15 +29,18 @@ const StoredThreadRow = Schema.Struct({
   applicationId: Schema.Int,
   pinned: Schema.Int,
   snoozedUntil: Schema.NullOr(Schema.String),
+  settledAt: Schema.NullOr(Schema.String),
 });
 
 export interface ThreadState {
   readonly applicationId: number;
   readonly pinned: boolean;
   readonly snoozedUntil: string | null;
+  /** When the person or days without activity settled it, or null while it is active. */
+  readonly settledAt: string | null;
 }
 
-const ensureApplication = (applicationId: number) =>
+export const ensureApplication = (applicationId: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
@@ -57,7 +60,8 @@ export const listThreadStates = Effect.gen(function* () {
     Request: Schema.Void,
     Result: StoredThreadRow,
     execute: () => sql`
-      SELECT application_id AS applicationId, pinned, snoozed_until AS snoozedUntil
+      SELECT application_id AS applicationId, pinned, snoozed_until AS snoozedUntil,
+        settled_at AS settledAt
       FROM thread_state
       ORDER BY application_id
     `,
@@ -67,6 +71,7 @@ export const listThreadStates = Effect.gen(function* () {
     applicationId: row.applicationId,
     pinned: row.pinned !== 0,
     snoozedUntil: row.snoozedUntil,
+    settledAt: row.settledAt,
   }));
 });
 

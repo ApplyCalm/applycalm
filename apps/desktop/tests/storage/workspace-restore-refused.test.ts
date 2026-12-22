@@ -103,7 +103,7 @@ void test("a copy whose rows or migrations cannot be read is damaged, whatever r
     "UPDATE applications SET source_url = x'00ff'",
     "UPDATE agent_runs SET events_json = 'cut off'",
     // The column is there already, so its migration cannot run again.
-    "DELETE FROM effect_sql_migrations WHERE name = 'application_language'",
+    "DELETE FROM effect_sql_migrations WHERE name = 'thread_basics'",
   ]) {
     const odd = join(mkdtempSync(join(root, "odd-")), "copy");
     cpSync(copy, odd, { recursive: true });
@@ -183,11 +183,14 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
   const { data, folder, copy } = await exported();
   inDatabase(
     copy,
-    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language');
+    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics');
      ALTER TABLE agent_choices DROP COLUMN cli_model;
      ALTER TABLE applications DROP COLUMN board_form;
      ALTER TABLE applications DROP COLUMN language;
-     ALTER TABLE qa_memory DROP COLUMN language_code;`,
+     ALTER TABLE qa_memory DROP COLUMN language_code;
+     ALTER TABLE thread_state DROP COLUMN settled_at;
+     ALTER TABLE thread_state DROP COLUMN unsettled_at;
+     DROP TABLE deleted_applications;`,
   );
   await stageBackup(data, (await readBackup(data, copy)).folder, TIME);
   await workspaceFolder(data);

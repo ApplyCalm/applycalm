@@ -2,24 +2,21 @@
 // (rule 26), and the page names an application only by its id.
 import { moved, requestOrder } from "./job-request-order.ts";
 import { pickAgent } from "./job-agent.ts";
-import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
-import { ApplicationNotFound, listApplications } from "@applycalm/core/applications";
-import { shownMessages, takesPictures } from "@applycalm/core/attachments";
+import type { AgentChoice } from "@applycalm/core/agent-choices";
+import { ApplicationNotFound } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
-import { listCvs } from "@applycalm/core/cvs";
-import { dueTurn, jobFit, languageGoingOut, NoFitProposed } from "@applycalm/core/fit";
+import { languageGoingOut, NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
-import { leftOver } from "@applycalm/core/resume";
-import { AskChanged, NoSiteAsked, runsOf } from "@applycalm/core/runs";
+import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
 import { keepAnswersFile } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   type AgentMessage,
@@ -66,6 +63,7 @@ import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import { shownAgent, type RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
+import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices {
@@ -94,33 +92,6 @@ export interface JobServices {
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
   readonly held: HeldLines;
 }
-
-/** The application `id` as stored, and its runs, the first first. */
-const storedJob = (id: number) =>
-  Effect.gen(function* () {
-    const found = (yield* listApplications).find((application) => application.id === id);
-    if (found === undefined) return yield* new ApplicationNotFound({ id });
-    const cvs = (yield* listCvs).map(({ id: cv, name, language, title }) => ({
-      id: String(cv),
-      name,
-      language,
-      title,
-    }));
-    const due = yield* dueTurn(id);
-    const messages = yield* shownMessages(id);
-    const picked = yield* agentChoiceOf(id);
-    return {
-      application: found,
-      runs: yield* runsOf(id),
-      fit: yield* jobFit(id),
-      cvs,
-      due,
-      left: yield* leftOver(id),
-      messages,
-      takesPictures: yield* takesPictures(id),
-      picked,
-    };
-  });
 
 async function jobView(services: JobServices, id: number): Promise<JobView> {
   const { runs, workspace, files, held } = services;

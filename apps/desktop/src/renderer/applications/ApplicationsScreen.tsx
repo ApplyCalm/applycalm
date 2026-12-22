@@ -4,15 +4,15 @@ import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import type { Listed } from "../preview/model.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications, type ApplicationsControls } from "./Applications.tsx";
-import type { SavedCv } from "./Record.tsx";
-import { atWork, hrefOf, keptOf, listedOf } from "./live-record.ts";
+import type { SavedCv, ThreadActions } from "./Record.tsx";
+import { closedBeforeApplying } from "./closed-posting.ts";
+import { atRest, atWork, hrefOf, keptOf, listedOf, settledIn } from "./live-record.ts";
 import { useApplicationSearch } from "./search.ts";
-
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 // The record reads its CV only when the person asks to see it.
 const SAVED_CV: SavedCv = {
@@ -65,9 +65,37 @@ function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded
   return loaded;
 }
 
+type Rows = Extract<Loaded, { readonly rows: readonly ListedApplication[] }>;
+
+/** What the record's buttons do to the chosen application. A closed posting settled it for good. */
+function threadActionsOf(
+  application: Listed,
+  { pinnedIds, snoozedIds }: Pick<ApplicationsControls, "pinnedIds" | "snoozedIds">,
+  settledIds: ReadonlySet<string>,
+): ThreadActions {
+  const { id } = application;
+  const settles = atWork(application.status) && !closedBeforeApplying(application);
+  return {
+    pinned: pinnedIds.has(id),
+    snoozed: snoozedIds.has(id),
+    settled: settles ? settledIds.has(id) : undefined,
+    onTogglePin: () => {
+      void window.applycalm
+        .setPinned({ application: id, pinned: !pinnedIds.has(id) })
+        .catch(console.error);
+    },
+    onSnooze: (until) => {
+      void window.applycalm.setSnoozed({ application: id, until }).catch(console.error);
+    },
+    onSettle: (settled) => {
+      void window.applycalm.setSettled({ application: id, settled }).catch(console.error);
+    },
+  };
+}
+
 function useThreadControls(
-  selectedId: string | undefined,
-  rows: Extract<Loaded, { readonly rows: readonly ListedApplication[] }> | undefined,
+  selected: Listed | undefined,
+  rows: Rows | undefined,
   fallbackNow: Date,
 ): ApplicationsControls {
   const [query, setQuery] = useState("");
@@ -84,26 +112,11 @@ function useThreadControls(
         .map((s) => s.applicationId),
     );
   }, [rows, fallbackNow]);
+  const settledIds = useMemo(() => settledIn(rows?.states ?? []), [rows]);
   const threadActions =
-    selectedId === undefined
+    selected === undefined
       ? undefined
-      : {
-          pinned: pinnedIds.has(selectedId),
-          snoozed: snoozedIds.has(selectedId),
-          onTogglePin: () => {
-            void window.applycalm
-              .setPinned({ application: selectedId, pinned: !pinnedIds.has(selectedId) })
-              .catch(console.error);
-          },
-          onToggleSnooze: () => {
-            const until = snoozedIds.has(selectedId)
-              ? null
-              : new Date(Date.now() + ONE_DAY_MS).toISOString();
-            void window.applycalm
-              .setSnoozed({ application: selectedId, until })
-              .catch(console.error);
-          },
-        };
+      : threadActionsOf(selected, { pinnedIds, snoozedIds }, settledIds);
   return {
     query,
     onQuery: setQuery,
@@ -111,6 +124,7 @@ function useThreadControls(
     searchFailed,
     pinnedIds,
     snoozedIds,
+    rests: (application) => atRest(application, settledIds),
     threadActions,
   };
 }
@@ -135,7 +149,8 @@ export function ApplicationsScreen({
     [rows, untitled],
   );
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
-  const controls = useThreadControls(selectedId, rows, useFrameData().now);
+  const selected = applications?.find((application) => application.id === selectedId);
+  const controls = useThreadControls(selected, rows, useFrameData().now);
   const address = useContext(PageAddressContext);
   const move = async (status: Status) => {
     const moving = selectedId;

@@ -1,0 +1,92 @@
+// What an application waits on the person for, or how its agent failed, as a notification names it
+// (T3_FEATURES, "Desktop notifications"). A waiting card comes before how its run ended.
+import { Effect } from "effect";
+import { AT_WORK, statusOf } from "./applications.ts";
+import { waitingFit } from "./fit.ts";
+import { waitingQuestions } from "./questions.ts";
+import type { RunEndReason, RunEvent } from "./run-events.ts";
+import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
+import { waitingTailoring } from "./tailor.ts";
+
+export type AttentionKind =
+  | "question"
+  | "site"
+  | "fit"
+  | "cvChanges"
+  | "form"
+  | "ready"
+  | "agent"
+  | "failed";
+
+export interface Attention {
+  readonly kind: AttentionKind;
+  /** The same for as long as the same thing waits, so it is told of once. */
+  readonly key: string;
+}
+
+// The person's own ends, a closed posting, which the feed says, and the app's closing are no news.
+const NO_NEWS: ReadonlySet<string> = new Set<RunEndReason>([
+  "byPerson",
+  "tookControl",
+  "otherApplication",
+  "postingClosed",
+]);
+
+/** What the last word of a run asks of the person, once the run is over. */
+function endKind(last: RunEvent | undefined): AttentionKind | undefined {
+  if (last?.kind === "provider" || last?.kind === "noCv") return "agent";
+  if (last?.kind !== "ended" || "cutOff" in last || NO_NEWS.has(last.reason)) return undefined;
+  return "failed";
+}
+
+/** The form the page sent by itself that still waits for Send it. */
+const heldForm = (events: readonly RunEvent[]): string | undefined => {
+  const last = events.findLast((event) => ["held", "heldEnded", "heldLetGo"].includes(event.kind));
+  return last?.kind === "held" ? last.form : undefined;
+};
+
+/** What the runs of an application ask of the person beside its cards. */
+function ofRuns(runs: readonly StoredRun[]) {
+  const run = runs.at(-1);
+  if (run === undefined) return undefined;
+  const held = heldForm(run.events);
+  if (held !== undefined) return { kind: "form" as const, key: `held:${held}` };
+  const handoff = run.events.findLast((event) => event.kind === "handoff");
+  if (handoff?.kind === "handoff")
+    return {
+      kind: handoff.reason === "ready_to_submit" ? ("ready" as const) : ("form" as const),
+      key: `handoff:${String(run.id)}:${handoff.at}`,
+    };
+  if (run.events.some((event) => event.kind === "pack" || event.kind === "emailDraft"))
+    return { kind: "ready" as const, key: `made:${String(run.id)}` };
+  const kind = run.state === "working" ? undefined : endKind(run.events.at(-1));
+  return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
+}
+
+/** What `application` waits on the person for now, if anything. One that left work waits on nothing. */
+export const attentionOf = (application: number) =>
+  Effect.gen(function* () {
+    if (!AT_WORK.includes(yield* statusOf(application))) return undefined;
+    const runs = yield* runsOf(application);
+    const asked = (yield* waitingQuestions(application)).map(({ number }) => number);
+    // One run's questions are one thing to answer, however many it asks.
+    const asking = runs.findLast((run) =>
+      run.events.some((event) => event.kind === "question" && asked.includes(event.number)),
+    );
+    if (asking !== undefined) return attention("question", asking.id);
+    const site = yield* waitingAsk(application);
+    if (site !== undefined) return attention("site", site.run);
+    const fit = yield* waitingFit(application);
+    if (fit !== undefined) return attention("fit", fit);
+    const tailoring = yield* waitingTailoring(application);
+    if (tailoring !== undefined) return attention("cvChanges", tailoring.run);
+    return ofRuns(runs);
+  }).pipe(
+    // One the person deleted meanwhile waits on nothing either.
+    Effect.catchTag("ApplicationNotFound", () => Effect.succeed(undefined)),
+  );
+
+const attention = (kind: AttentionKind, on: number): Attention => ({
+  kind,
+  key: `${kind}:${String(on)}`,
+});

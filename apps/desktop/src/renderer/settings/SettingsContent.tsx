@@ -3,6 +3,8 @@ import type { SettingsState } from "../use-settings.ts";
 import { BrowserSettings } from "./BrowserSettings.tsx";
 import { GeneralSettings, SaveFailed } from "./GeneralSettings.tsx";
 import type { Section } from "./sections.ts";
+import { SettleAfter } from "./SettleAfter.tsx";
+import { WhileWorking } from "./WhileWorking.tsx";
 
 interface SettingsContentProps {
   readonly section: Section;
@@ -34,7 +36,14 @@ export function SettingsContent(props: SettingsContentProps) {
           <SaveFailed state={state} />
         </div>,
       )}
-      {part("general", <GeneralSettings state={state} />)}
+      {part(
+        "general",
+        <>
+          <GeneralSettings state={state} />
+          <SettleAfter state={state} />
+          <WhileWorking state={state} />
+        </>,
+      )}
       {part("browser", <BrowserSettings state={state} sites={props.sites} />)}
       {part("data", props.data)}
       {part("advanced", props.advanced)}

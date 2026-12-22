@@ -18,9 +18,15 @@ export function commandOrder<A extends { readonly id: string; readonly changed: 
 }
 
 /**
- * The applications the agent works on, in the list's order. One whose posting closed
- * before it was sent is settled, and leaves Working on (DESIGN.md, The Workspace).
+ * The applications the agent works on, in the list's order: those at work, and those at rest in
+ * Settled. One whose posting closed before it was sent is settled too, and leaves Working on
+ * (DESIGN.md, The Workspace).
  */
-export function workingOnRows(rows: readonly ListedApplication[]): ListedApplication[] {
-  return rows.filter((row) => atWork(row.status) && row.postingClosedAt === null);
+export function workingOnRows(
+  rows: readonly ListedApplication[],
+  settledIds: ReadonlySet<string> = new Set(),
+): { readonly working: ListedApplication[]; readonly settled: ListedApplication[] } {
+  const live = rows.filter((row) => atWork(row.status));
+  const rests = (row: ListedApplication) => row.postingClosedAt !== null || settledIds.has(row.id);
+  return { working: live.filter((row) => !rests(row)), settled: live.filter(rests) };
 }

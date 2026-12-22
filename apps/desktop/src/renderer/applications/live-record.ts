@@ -2,6 +2,7 @@
 // A row of the Applications list, The record of an application; PROGRESS, Questions 16).
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
+import type { ThreadState } from "../../shared/threads.ts";
 import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
 
@@ -18,6 +19,18 @@ const SETTLED: readonly Status[] = ["applied", "interview", "offer", "archived"]
  * thread is in T3 Code, which its search greys (Question 117). */
 export const settled = (application: Listed): boolean =>
   SETTLED.includes(application.status) || closedBeforeApplying(application);
+
+/** The applications the person or days without activity settled, by their ids. */
+export const settledIn = (threads: readonly ThreadState[]): ReadonlySet<string> =>
+  new Set(threads.filter((state) => state.settledAt !== null).map((state) => state.applicationId));
+
+/**
+ * Whether an application the agent works on is at rest in Settled: settled by hand or by time, or
+ * its posting closed before the person applied. One that was sent has its own status to show.
+ */
+export const atRest = (application: Listed, settledIds: ReadonlySet<string>): boolean =>
+  atWork(application.status) &&
+  (settledIds.has(application.id) || closedBeforeApplying(application));
 
 /** A row as the list draws it. A job not read yet goes by `untitled` until it is. */
 export function listedOf(row: ListedApplication, untitled: string): Listed {

@@ -1,4 +1,13 @@
-import { Building2, Clock, LayoutList, type LucideIcon, Mail, Pin, Plus } from "lucide-react";
+import {
+  Building2,
+  CircleCheck,
+  Clock,
+  LayoutList,
+  type LucideIcon,
+  Mail,
+  Pin,
+  Plus,
+} from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
@@ -225,7 +234,7 @@ function NoApplications() {
   );
 }
 
-/** Live-only search, pin, and snooze controls for the Applications page. */
+/** Live-only search, pin, snooze and settle controls for the Applications page. */
 export interface ApplicationsControls {
   readonly query: string;
   readonly onQuery: (query: string) => void;
@@ -233,6 +242,8 @@ export interface ApplicationsControls {
   readonly searchFailed: boolean;
   readonly pinnedIds: ReadonlySet<string>;
   readonly snoozedIds: ReadonlySet<string>;
+  /** Whether an application rests in Settled. */
+  readonly rests: (application: Listed) => boolean;
   readonly threadActions: ThreadActions | undefined;
 }
 
@@ -251,7 +262,7 @@ interface ApplicationsProps {
   readonly onMove?: ((status: Status) => void) | undefined;
   /** Where the chosen record reads the CV it sent. */
   readonly savedCv?: SavedCv | undefined;
-  /** Live-only search, pin, and snooze controls; omitted in previews. */
+  /** Live-only search, pin, snooze and settle controls; omitted in previews. */
   readonly controls?: ApplicationsControls | undefined;
   /** Where a row opens: an application in progress in the Workspace, any other in its record. */
   readonly hrefOf: (application: Listed) => string;
@@ -294,24 +305,25 @@ export function Applications(props: ApplicationsProps) {
 const newestFirst = (rows: readonly Listed[]) =>
   rows.toSorted((a, b) => b.changed.getTime() - a.changed.getTime());
 
+type Shelf = "settled" | "snoozed" | "pinned" | "status";
+
+/** The part of the list an application stands in. Settled comes before a snooze or a pin it keeps. */
+function shelfOf(app: Listed, controls: ApplicationsControls | undefined): Shelf {
+  if (controls === undefined) return "status";
+  if (controls.rests(app)) return "settled";
+  if (controls.snoozedIds.has(app.id)) return "snoozed";
+  return controls.pinnedIds.has(app.id) ? "pinned" : "status";
+}
+
 function partitionRows(visible: readonly Listed[], controls: ApplicationsControls | undefined) {
-  const snoozed =
-    controls === undefined
-      ? []
-      : newestFirst(visible.filter((app) => controls.snoozedIds.has(app.id)));
-  const active =
-    controls === undefined ? visible : visible.filter((app) => !controls.snoozedIds.has(app.id));
-  const pinned =
-    controls === undefined
-      ? []
-      : newestFirst(active.filter((app) => controls.pinnedIds.has(app.id)));
-  const rest =
-    controls === undefined ? active : active.filter((app) => !controls.pinnedIds.has(app.id));
+  const on = (shelf: Shelf) =>
+    newestFirst(visible.filter((app) => shelfOf(app, controls) === shelf));
+  const rest = on("status");
   const groups = STATUSES.map((status) => ({
     status,
-    rows: newestFirst(rest.filter((application) => application.status === status)),
+    rows: rest.filter((application) => application.status === status),
   })).filter((group) => group.rows.length > 0);
-  return { pinned, groups, snoozed };
+  return { pinned: on("pinned"), groups, snoozed: on("snoozed"), settled: on("settled") };
 }
 
 function GroupedList({
@@ -323,45 +335,20 @@ function GroupedList({
 }) {
   const { t } = useTranslation();
   const { controls, kept, selectedId, now, hrefOf } = props;
-  const { pinned, groups, snoozed } = partitionRows(visible, controls);
-  const narrow = kept !== undefined;
+  const { pinned, groups, snoozed, settled } = partitionRows(visible, controls);
+  const list = { selectedId, narrow: kept !== undefined, now, hrefOf };
+  const shelf = (rows: readonly Listed[], icon: LucideIcon, heading: string, tone: string) =>
+    rows.length === 0 ? null : (
+      <SectionGroup icon={icon} tone={tone} heading={heading} rows={rows} {...list} />
+    );
   return (
     <>
-      {pinned.length === 0 ? null : (
-        <SectionGroup
-          icon={Pin}
-          tone="text-accent"
-          heading={t("applications.pinned")}
-          rows={pinned}
-          selectedId={selectedId}
-          narrow={narrow}
-          now={now}
-          hrefOf={hrefOf}
-        />
-      )}
+      {shelf(pinned, Pin, t("applications.pinned"), "text-accent")}
       {groups.map((group) => (
-        <Group
-          key={group.status}
-          status={group.status}
-          rows={group.rows}
-          selectedId={selectedId}
-          narrow={narrow}
-          now={now}
-          hrefOf={hrefOf}
-        />
+        <Group key={group.status} status={group.status} rows={group.rows} {...list} />
       ))}
-      {snoozed.length === 0 ? null : (
-        <SectionGroup
-          icon={Clock}
-          tone="text-ink-muted"
-          heading={t("applications.snoozed")}
-          rows={snoozed}
-          selectedId={selectedId}
-          narrow={narrow}
-          now={now}
-          hrefOf={hrefOf}
-        />
-      )}
+      {shelf(snoozed, Clock, t("applications.snoozed"), "text-ink-muted")}
+      {shelf(settled, CircleCheck, t("applications.settled"), "text-ink-muted")}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { pauseQuestions } from "@applycalm/core/questions";
 import { Effect } from "effect";
 import type { Driven, Runs } from "./job-tools.ts";
 import type { AnyScope, Current } from "./job-run.ts";
-import { untilOver } from "./under-way.ts";
+import { jobUnderWay } from "./turn-ends.ts";
 
 export interface FillControl {
   readonly owner: "person" | "agent" | "held" | "posted";
@@ -50,8 +50,9 @@ export interface FillOwner extends TabOwner {
 
 /** A press can land after the turn has left the queue. Quit still waits for its write. */
 const pauseFill = (runs: Runs, application: number, run: number) =>
-  untilOver(
-    runs.quitting.turns,
+  jobUnderWay(
+    runs.quitting,
+    application,
     runs.options.workspace(Effect.asVoid(pauseQuestions(application, run))),
   );
 

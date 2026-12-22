@@ -13,6 +13,7 @@ import { CutText } from "../CutText.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
 import { JobRow, type RowMenu } from "./JobRow.tsx";
 import { type Navigation, NavigationList } from "./NavigationList.tsx";
+import { type Settled, SettledGroup } from "./SettledGroup.tsx";
 import {
   SidebarSearchField,
   SearchResults,
@@ -58,6 +59,8 @@ interface SidebarProps {
     readonly drop?: RowDrop | undefined;
     readonly menu?: RowMenu;
   };
+  /** The applications settled, under Working on. A preview page has none. */
+  readonly settled?: Settled | undefined;
   /** The button that starts a new application, as T3 Code's New thread. */
   readonly newApplication: {
     readonly name: string;
@@ -210,7 +213,17 @@ export function Sidebar(props: SidebarProps) {
           onPick={onPick}
         />
       ) : (
-        <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+        <>
+          <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+          {props.settled === undefined ? null : (
+            <SettledGroup
+              settled={props.settled}
+              menu={workingOn.menu}
+              openId={workingOn.openId}
+              onPick={onPick}
+            />
+          )}
+        </>
       )}
       <div className="border-t border-line p-2">{person}</div>
     </div>

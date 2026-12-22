@@ -79,7 +79,7 @@ import type {
   ConfirmedSite,
   ExportResult,
 } from "./settings-info.ts";
-import type { PinInput, SnoozeInput, ThreadState } from "./threads.ts";
+import type { PinInput, SettleInput, SnoozeInput, ThreadState } from "./threads.ts";
 import type { BackupChoice } from "./backup.ts";
 
 export const CHANNELS = {
@@ -160,6 +160,8 @@ export const CHANNELS = {
   listThreadStates: "applications:thread-states",
   setPinned: "applications:pin",
   setSnoozed: "applications:snooze",
+  setSettled: "applications:settle",
+  deleteApplication: "applications:delete",
   startJob: "job:start",
   saveTabJob: "job:save-tab",
   getJob: "job:get",
@@ -193,6 +195,7 @@ export const CHANNELS = {
   editSavedAnswer: "answers:edit",
   removeSavedAnswer: "answers:remove",
   jobChanged: "job:changed",
+  openApplication: "job:open",
   getErrors: "errors:get",
   dismissErrors: "errors:dismiss",
   showErrorLog: "errors:show-log",
@@ -283,6 +286,10 @@ export interface ApplyCalmBridge {
   readonly setPinned: (input: PinInput) => Promise<void>;
   /** Snoozes an application until an ISO timestamp, or clears snooze when null. */
   readonly setSnoozed: (input: SnoozeInput) => Promise<void>;
+  /** Settles an application the person is done with for now, or brings it back. */
+  readonly setSettled: (input: SettleInput) => Promise<void>;
+  /** Deletes an application with its runs, messages and files, and ends its turn at work. */
+  readonly deleteApplication: (application: string) => Promise<void>;
   /** Starts the run of what the person sent, in a new application, with the AI the page showed. */
   readonly startJob: (sent: string, to: ShownAgent) => Promise<StartJobResult>;
   /** Saves the shown browser tab's page as a job, and starts its run. */
@@ -438,6 +445,8 @@ export interface ApplyCalmBridge {
   readonly removeSavedAnswer: (id: string) => Promise<void>;
   /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
+  /** Calls `listener` with the application of a notification the person pressed. */
+  readonly onOpenApplication: (listener: (application: string) => void) => () => void;
   /** The errors nothing caught since the app started or the person dismissed them, if any. */
   readonly getErrors: () => Promise<ErrorsSeen | undefined>;
   /** The person's Dismiss: the page shows none until the next error. */

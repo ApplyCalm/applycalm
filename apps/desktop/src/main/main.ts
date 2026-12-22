@@ -1,7 +1,7 @@
 // The desktop app's main process: one window that shows the interface from the app's own files.
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, extname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, session, shell } from "electron";
 import { Schema } from "effect";
@@ -14,8 +14,8 @@ import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { FillTurnSchema } from "../shared/job.ts";
 import { firstSupportedLanguage, type Language, SettingsChangeSchema } from "../shared/settings.ts";
-import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
-import { assetPath, CONTENT_TYPES, readAsset } from "./asset-path.ts";
+import { APP_ADDRESS, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
+import { serveFilesOf } from "./app-files.ts";
 import { serveAnswers } from "./answers-ipc.ts";
 import { piCatalog } from "./pi-catalog.ts";
 import { serveApplications } from "./applications-ipc.ts";
@@ -31,9 +31,8 @@ import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { placeDownloads } from "./downloads.ts";
 import { described, errorLog } from "./error-log.ts";
-import { heldBy, type HeldLines, heldLines } from "./held-lines.ts";
-import { retryInAWhile } from "./held-note-queue.ts";
-import { type HeldJournal, heldJournal } from "./held-journal.ts";
+import { appHeldLines, type HeldLines } from "./held-lines.ts";
+import { heldJournal } from "./held-journal.ts";
 import {
   desktopCodexEnv,
   fakeReplyLog,
@@ -44,13 +43,14 @@ import {
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
+import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
 import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
-import { settleLastQuit } from "./last-quit.ts";
+import { settleStart } from "./last-quit.ts";
 import { startFailureWords } from "./start-failure.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
@@ -62,7 +62,8 @@ import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { settingsKeeper } from "./settings-store.ts";
 import { startSettings } from "./setup-due.ts";
-import { activityCheck, hideSystem, testRun } from "./test-run.ts";
+import { type Telling, telling, type TellingOptions } from "./telling.ts";
+import { activityCheck, hideSystem, noticesByFile, testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { pageWork } from "./under-way.ts";
 import { windowPlace } from "./window-keep.ts";
@@ -84,7 +85,6 @@ const CONTENT_SECURITY_POLICY = [
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join("; ");
-
 // Tests start the app in the background, so it never takes the owner's focus (AGENTS.md rule 1).
 const {
   background: inBackground,
@@ -126,17 +126,6 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-async function serveFile(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  const file = url.host === APP_HOST ? assetPath(RENDERER, url.pathname) : undefined;
-  const type = file === undefined ? undefined : CONTENT_TYPES[extname(file)];
-  const body = file === undefined || type === undefined ? undefined : await readAsset(file);
-  if (body === undefined || type === undefined) return new Response(null, { status: 404 });
-  return new Response(body, {
-    headers: { "content-type": type, "content-security-policy": CONTENT_SECURITY_POLICY },
-  });
-}
-
 function stayOnApp(details: { readonly url: string; readonly preventDefault: () => void }): void {
   if (!isAppAddress(details.url)) details.preventDefault();
 }
@@ -166,6 +155,12 @@ function reveal(window: BrowserWindow, maximized = false): void {
   window.show();
 }
 
+/** Brings the window to the front, out of the Dock too, as the person asked for it. */
+function toFront(window: BrowserWindow): void {
+  if (window.isMinimized()) window.restore();
+  reveal(window);
+}
+
 async function openWindow(): Promise<BrowserWindow> {
   const place = await windowPlace(join(app.getPath("userData"), "window.json"));
   const window = new BrowserWindow({
@@ -187,10 +182,7 @@ async function openWindow(): Promise<BrowserWindow> {
   lockDown(window);
   place.keep(window);
   window.once("ready-to-show", () => reveal(window, place.maximized));
-  app.on("second-instance", () => {
-    if (window.isMinimized()) window.restore();
-    reveal(window);
-  });
+  app.on("second-instance", () => toFront(window));
   return window;
 }
 
@@ -256,6 +248,7 @@ async function runSetup(
 type RunSetup = Awaited<ReturnType<typeof runSetup>> &
   ServedBrowser & {
     readonly held: HeldLines;
+    readonly changed: Telling["changed"];
   };
 
 /** What prints the tailored CV: each CV language's words and the CV faces. */
@@ -263,11 +256,6 @@ interface PrintSetup {
   readonly messages: i18n;
   readonly faces: () => Promise<FontFile[]>;
 }
-
-/** Tells the page in `window` that the feed of an application changed. */
-const changedIn = (window: BrowserWindow) => (application: number) => {
-  if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, String(application));
-};
 
 /**
  * The runs job links start, on the app's tab, which tell the page when a feed changes, and the
@@ -280,7 +268,7 @@ function serveJobRuns(
   print: PrintSetup,
 ): JobRuns {
   const folder = join(app.getPath("userData"), "workspace");
-  const changed = changedIn(window);
+  const { changed } = setup;
   const checkActivity = APPLYCALM_TEST_BUILD ? activityCheck(userData) : undefined;
   const runs = jobRuns({
     ...setup,
@@ -288,7 +276,6 @@ function serveJobRuns(
     workspace,
     folder,
     tab: setup.tab,
-    changed,
     checkActivity,
     cleanupFailed: caught.cleanupFailed,
     takeFailed: caught.takeFailed,
@@ -307,6 +294,7 @@ function serveJobRuns(
     held,
     actionFailed: caught.actionFailed,
   });
+  serveDelete(window, { runs, workspace, folder, held, changed, failed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     runs.takeControl(fill).catch(caught.takeFailed),
@@ -319,7 +307,11 @@ function serveSettings(
   window: BrowserWindow,
   loaded: Awaited<ReturnType<typeof startSettings>>,
   settings: ReturnType<typeof settingsKeeper>,
-  { text, browser }: { readonly text: i18n; readonly browser: ServedBrowser },
+  {
+    text,
+    browser,
+    tell,
+  }: { readonly text: i18n; readonly browser: ServedBrowser; readonly tell: Telling },
 ): void {
   handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({
     ...loaded,
@@ -328,6 +320,7 @@ function serveSettings(
   handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
     const saved = await settings.change(change);
     nativeTheme.themeSource = saved.appearance;
+    tell.settingsChanged();
     if (change.browserLook !== undefined) browser.lookAll(change.browserLook);
     if (saved.language !== text.language) {
       await text.changeLanguage(saved.language);
@@ -352,20 +345,16 @@ const askedByBrowser = (
   personMoves: async () => runs()?.takeControl().catch(caught.takeFailed),
 });
 
-/** The forms held on the tab, whose endings the journal keeps when the database will not. */
-const heldOf = (
+/** What each change tells the page and the person. A hidden test run draws no notification. */
+const tellingIn = (
   window: BrowserWindow,
-  workspace: Workspace,
-  journal: HeldJournal,
-  runs: () => JobRuns | undefined,
-): HeldLines =>
-  heldLines({
-    workspace,
-    ...heldBy(runs),
-    changed: changedIn(window),
+  of: Pick<TellingOptions, "workspace" | "settings" | "text" | "working">,
+) =>
+  telling(window, {
+    ...of,
+    toFront: () => toFront(window),
     failed: caught.actionFailed,
-    journal: journal.write,
-    later: retryInAWhile,
+    draw: inBackground ? noticesByFile(app.getPath("userData")) : undefined,
   });
 
 async function start(): Promise<void> {
@@ -383,7 +372,7 @@ async function start(): Promise<void> {
   nativeTheme.themeSource = settings.current().appearance;
   const text = await startMainI18n(settings.current().language);
   showMenu(text);
-  protocol.handle(SCHEME, serveFile);
+  protocol.handle(SCHEME, serveFilesOf(RENDERER, CONTENT_SECURITY_POLICY));
   // The build writes the playbooks beside the main process. One that is missing or broken stops
   // the app before its window opens, as a missing CV face stops a print.
   const playbooks = parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8"));
@@ -394,27 +383,30 @@ async function start(): Promise<void> {
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
+  const working = () => runs?.anyWorking() ?? false;
+  const tell = tellingIn(window, { workspace, settings: settings.current, text, working });
+  const { changed } = tell;
   const downloads = placeDownloads({
     workspace,
     folder,
     tabUser: (tabId) => runs?.tabUser(tabId),
-    changed: changedIn(window),
+    changed,
     underWay: pageWork,
   });
-  const journal = heldJournal(folder);
-  const held = heldOf(window, workspace, journal, () => runs);
+  const last = { workspace, folder, journal: heldJournal(folder), failed: caught.actionFailed };
+  const held = appHeldLines(() => runs, { ...last, changed });
   const asked = { downloads, forms: held.watch, ...askedByBrowser(settings, text, () => runs) };
   const browser = serveBrowser(window, workspace, asked);
-  serveSettings(window, loaded, settings, { text, browser });
+  serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, workspace);
-  const setup = { ...(await runSetup(playbooks, settings)), ...browser, held };
+  const setup = { ...(await runSetup(playbooks, settings)), ...browser, held, changed };
   serveCodexAccounts(window, setup.providers, settings, signIns);
   const imports = importFlow({ ...setup, workspace });
   serveCvImport(window, text, imports);
   serveCvs(window, { workspace, messages: text, faces });
   serveApplications(window, workspace, folder);
   serveAnswers(window, workspace);
-  const going = await settleLastQuit({ workspace, folder, journal, failed: caught.actionFailed });
+  const going = await settleStart(last, tell, settings.current);
   const endVendors = serveSettingsInfo(window, {
     workspace,
     folder,

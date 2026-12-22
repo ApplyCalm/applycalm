@@ -12,6 +12,7 @@ import {
 import { type ReactNode, use, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
+import { hrefOf } from "../applications/live-record.ts";
 import { NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLocale } from "../i18n.ts";
@@ -35,7 +36,7 @@ import { useJobActions } from "./JobActions.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
 import { PaneDragContext } from "./pane-drag.ts";
-import { useSidebarLayout } from "./pane-store.ts";
+import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
 import { useSidebarSearchWords } from "./sidebar-search.ts";
 import { useRowDrop } from "./use-row-drop.ts";
@@ -185,6 +186,29 @@ function useRows() {
     );
 }
 
+/** Settled under Working on, with each row as the search draws one that is done with. */
+function useSettled() {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const { settled = [], now } = useFrameData();
+  const [open, onOpen] = useSettledOpen();
+  return {
+    title: t("frame.settled"),
+    count: count(settled.length, locale),
+    open,
+    onOpen,
+    rows: settled.map((application) => ({
+      id: application.id,
+      href: hrefOf(application),
+      role: application.role,
+      company: application.company,
+      when: sinceShort(application.changed, now, locale),
+      menuName: t("commands.jobMenu", { role: application.role }),
+      settled: true,
+    })),
+  };
+}
+
 function FrameNotices({ job }: { readonly job: ReactNode }) {
   const { errors } = useFrameData();
   return (
@@ -221,6 +245,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const pages = destinations(t, base);
   const actions = { current: active, pages, close: commands.close, jobs };
   const rows = useRows();
+  const settled = useSettled();
   const search = useSidebarSearchWords();
   const sidebar = (onPick?: () => void) => (
     <Sidebar
@@ -235,6 +260,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
         openId,
         drop,
       }}
+      settled={settled}
       newApplication={newApplication}
       search={search}
       person={<Person state={state} />}

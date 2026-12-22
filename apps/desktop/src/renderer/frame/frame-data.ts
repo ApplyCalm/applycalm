@@ -8,6 +8,8 @@ import type { FrameSearch } from "./use-sidebar-search.ts";
 /** What the frame shows of the person's own data: their applications in progress and name. */
 export interface FrameData {
   readonly workingOn: readonly Listed[];
+  /** The applications at rest, which Settled holds under Working on. A preview page has none. */
+  readonly settled?: readonly Listed[];
   readonly threads?: readonly ThreadState[];
   /** A save can fail after the workspace that started it has closed. */
   readonly jobFailure?: {

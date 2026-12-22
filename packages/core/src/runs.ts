@@ -58,7 +58,6 @@ const isWebAddress = (text: string) => {
   return true;
 };
 const webAddress = line(2000).check(Schema.makeFilter(isWebAddress));
-const evidence = line(1000);
 
 /**
  * How the agent proposes to apply (ac_route_propose), one object as MCP takes a tool's parameters.
@@ -68,7 +67,7 @@ export const RouteProposal = Schema.Struct({
   kind: ApplicationRoute,
   /** The page that holds the application form, or opens it. */
   url: Schema.optionalKey(webAddress),
-  evidence,
+  evidence: line(1000),
 });
 export type RouteProposal = typeof RouteProposal.Type;
 
@@ -120,6 +119,8 @@ export const startRun = (application: number, harness: string) =>
         })} RETURNING id
       `,
     });
+    // An application at work again is settled no more, as T3 Code's thread is at its next turn.
+    yield* sql`UPDATE thread_state SET settled_at = NULL WHERE application_id = ${application}`;
     return (yield* start(application)).id;
   });
 
@@ -207,18 +208,6 @@ export const keepFound = (
     });
     return yield* sql.withTransaction(keeping);
   });
-
-/**
- * Ends every run still at work as failed, cut off as the app closed. Run it when the app starts:
- * a run the app left at work, as when it crashed mid-turn, has no turn any more. The events of a
- * run whose tab was the person's say so themselves (resume.ts).
- */
-export const endWorkingRuns = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ id: number }>`SELECT id FROM agent_runs WHERE state = 'working'`;
-  for (const { id } of rows)
-    yield* endRun(id, "failed", { kind: "ended", reason: "stopped", cutOff: "agent" });
-});
 
 /** The application's runs, the first first. */
 export const runsOf = (application: number) =>
