@@ -59,3 +59,12 @@ void test("the feed names missing files once, until others are missing", () =>
       [["gone.png"], ["gone.png", "notes.pdf"]],
     );
   }));
+
+void test("two lists of missing files are told apart though a name holds a new line", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const note = (files: readonly string[]) =>
+      atTime(folder, NOW, noteMissingFiles(application, files));
+    assert.equal(await note(["gone.png\nnotes.pdf"]), true);
+    assert.equal(await note(["gone.png", "notes.pdf"]), true);
+  }));

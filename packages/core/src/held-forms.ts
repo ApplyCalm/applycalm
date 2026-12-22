@@ -29,9 +29,9 @@ const notesForm = (form: string) => (event: RunEvent) =>
   (event.kind === "held" || event.kind === "heldLetGo" || event.kind === "heldEnded") &&
   event.form === form;
 
-/** Whether an event notes that Send it let the form `form` go. */
-const letGoOf = (form: string) => (event: RunEvent) =>
-  event.kind === "heldLetGo" && event.form === form;
+/** Whether an event notes that the Send it pressed at `pressed` let the form `form` go. */
+const letGoOf = (form: string, pressed: string) => (event: RunEvent) =>
+  event.kind === "heldLetGo" && event.form === form && event.at === pressed;
 
 /** The run of `runs` that noted the form `form` held. */
 const runThatHeld = (runs: readonly StoredRun[], form: string) =>
@@ -119,19 +119,21 @@ export const noteHeldEnded = (application: number, end: HeldEnd) =>
 
 /**
  * Notes that Send it let the form `form` go, on the run that noted it held, before the form goes,
- * so a form whose site had not answered when the app quit says it had no answer (§4.4).
+ * so a form whose site had not answered when the app quit says it had no answer (§4.4). `pressed`
+ * is when Send it was pressed, which names that press to `takeBackLetGo`.
  */
-export const noteLetGo = (application: number, form: string) =>
-  noteOn(application, (at) => ({ kind: "heldLetGo", form, at }), { heldOn: form });
+export const noteLetGo = (application: number, form: string, pressed?: string) =>
+  noteOn(application, (at) => ({ kind: "heldLetGo", form, at: pressed ?? at }), { heldOn: form });
 
 /**
- * Takes back the note that Send it let the form `form` go, as another application's turn took its
- * tab before it went, so the form shows held, and not sent if the app quits before it goes (§4.4).
+ * Takes back the note that the Send it pressed at `pressed` let the form `form` go, as another
+ * application's turn took its tab before it went, so the form shows held, and not sent if the app
+ * quits before it goes (§4.4). The note of a later press stays.
  */
-export const takeBackLetGo = (application: number, form: string) =>
+export const takeBackLetGo = (application: number, form: string, pressed: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const letGo = letGoOf(form);
+    const letGo = letGoOf(form, pressed);
     const writing = Effect.gen(function* () {
       for (const run of (yield* runsOf(application)).filter((each) => each.events.some(letGo)))
         yield* rewriteEvents(run.id, (event) => (letGo(event) ? undefined : event));
@@ -166,6 +168,7 @@ export const HeldRecord = Schema.Union([
     kind: Schema.Literal("backTaken"),
     application: Schema.Int,
     form: Schema.String,
+    pressed: Schema.String,
   }),
 ]);
 export type HeldRecord = typeof HeldRecord.Type;
@@ -184,7 +187,7 @@ export const keepRecord = (record: HeldRecord) =>
       const runs = yield* runsOf(record.application);
       if (runs.length === 0) return;
       if (record.kind === "backTaken") {
-        yield* takeBackLetGo(record.application, record.form);
+        yield* takeBackLetGo(record.application, record.form, record.pressed);
         return;
       }
       const { form, at } = record.note;

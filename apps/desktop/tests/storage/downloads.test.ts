@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -309,6 +311,9 @@ void test("a file that came whole before a crash is kept at the next start, and 
     whole.ended(true, 5);
     const crashed = mkdtempSync(join(tmpdir(), "applycalm-crashed-"));
     cpSync(join(run.folder, "downloading"), join(crashed, "downloading"), { recursive: true });
+    // Finder leaves a file of its own in a folder the person looked at.
+    for (const at of [".", String(run.application)])
+      writeFileSync(join(crashed, "downloading", "whole", at, ".DS_Store"), "");
     await allOver(run.underWay);
     const failures: unknown[] = [];
     const failed = (error: unknown) => void failures.push(error);
@@ -333,5 +338,41 @@ void test("a file that came whole before a crash is kept at the next start, and 
     rmSync(crashed, { recursive: true, force: true });
   } finally {
     run.close();
+  }
+});
+
+void test("a link among the files that came whole is not followed, so nothing outside is kept or deleted", async () => {
+  const run = await setUp(LIMITS);
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-outside-")));
+  try {
+    const theirs = join(outside, "notes.txt");
+    writeFileSync(theirs, "A file of the person's.");
+    const whole = join(run.folder, "downloading", "whole");
+    const own = join(whole, String(run.application));
+    mkdirSync(join(own, "file"), { recursive: true });
+    symlinkSync(theirs, join(own, "file", "notes.txt"));
+    symlinkSync(outside, join(own, "folder"));
+    mkdirSync(join(outside, "nested"));
+    writeFileSync(join(outside, "nested", "deep.txt"), "Another.");
+    symlinkSync(outside, join(whole, String(run.application + 1)));
+    const failures: unknown[] = [];
+    const keeping = { workspace: run.opened, folder: run.folder };
+    const failed = (error: unknown) => void failures.push(error);
+    await keepWhole(keeping, failed);
+    rmSync(join(run.folder, "downloading"), { recursive: true });
+    // The whole folder a link: its files lie elsewhere too.
+    mkdirSync(join(run.folder, "downloading"));
+    mkdirSync(join(outside, String(run.application), "own"), { recursive: true });
+    const deep = join(outside, String(run.application), "own", "deep.txt");
+    writeFileSync(deep, "A third.");
+    symlinkSync(outside, whole);
+    await keepWhole(keeping, failed);
+    assert.deepEqual(failures, []);
+    for (const file of [theirs, join(outside, "nested", "deep.txt"), deep])
+      assert.ok(existsSync(file), file);
+    assert.deepEqual(await run.noted(0), []);
+  } finally {
+    run.close();
+    rmSync(outside, { recursive: true, force: true });
   }
 });

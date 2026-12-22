@@ -206,7 +206,11 @@ void test("a let-go note taken back leaves the form held, on the run that noted 
     await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
     await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
     await atTime(folder, NOW + 3 * MINUTE, noteLetGo(application, "4f0c"));
-    await atTime(folder, NOW + 4 * MINUTE, takeBackLetGo(application, "4f0c"));
+    await atTime(folder, NOW + 4 * MINUTE, takeBackLetGo(application, "4f0c", iso(NOW)));
+    const [pressed] = await run(storageLayer(folder), runsOf(application));
+    assert.equal(pressed?.events.length, 2, "another press was taken back");
+    const at = iso(NOW + 3 * MINUTE);
+    await atTime(folder, NOW + 4 * MINUTE, takeBackLetGo(application, "4f0c", at));
     const [first, second] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(
       [first?.events, second?.events],

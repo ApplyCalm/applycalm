@@ -1,9 +1,11 @@
 // What the last quit, crash or lost power left half done in the workspace, settled as the app starts.
 import { rm } from "node:fs/promises";
+import { dirname } from "node:path";
 import { endWorkingRuns } from "@applycalm/core/runs";
 import { recoverApprovals } from "./cv-recover.ts";
 import { downloadingIn, keepWhole } from "./downloads.ts";
 import type { HeldJournal } from "./held-journal.ts";
+import { keepRestored } from "./workspace-restore.ts";
 import type { Workspace } from "./workspace.ts";
 
 interface LastQuit {
@@ -31,4 +33,6 @@ export async function settleLastQuit({
   await keepWhole({ workspace, folder }, failed);
   // A download the app left half saved when it last quit is not kept.
   await rm(downloadingIn(folder), { recursive: true, force: true });
+  // A workspace just restored works, as every step above ran on it.
+  keepRestored(dirname(folder));
 }

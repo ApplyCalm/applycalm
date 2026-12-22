@@ -9,7 +9,7 @@ import {
   applicationFolder,
   recordJob,
 } from "@applycalm/core/applications";
-import { savedPrint } from "../../src/main/cv-saved.ts";
+import { savedCard, savedPrint } from "../../src/main/cv-saved.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
 
@@ -81,4 +81,13 @@ void test("an application with no saved CV, or a broken one, fails", async () =>
 void test("an application that is not there has no saved CV", async () => {
   const { folder, workspace } = await withFolder();
   await assert.rejects(savedPrint(workspace, folder, 9), new ApplicationNotFound({ id: 9 }));
+});
+
+void test("the approved card of a CV whose file is gone is none, so its application opens, and a broken file fails", async () => {
+  const { folder, workspace, id, at } = await withFolder();
+  assert.equal(await savedCard(workspace, folder, id), null);
+  writeFileSync(join(at, "resume.json"), JSON.stringify({ printed: PRINTED, card: CARD }));
+  assert.deepEqual(await savedCard(workspace, folder, id), CARD);
+  writeFileSync(join(at, "resume.json"), "{");
+  await assert.rejects(savedCard(workspace, folder, id));
 });

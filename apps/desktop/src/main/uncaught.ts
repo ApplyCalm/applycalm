@@ -11,6 +11,8 @@ export interface CaughtErrors {
   readonly cleanupFailed: (error: unknown) => void;
   readonly takeFailed: (error: unknown) => void;
   readonly deletionFailed: (kind?: "openCodeCleanup" | "openCodeCleanupModels") => void;
+  /** Says that a start went back from the restored workspace, which is now in the folder `kept`. */
+  readonly restoreUndone: (kept: string) => void;
   /** Serves the page's calls behind the notice, and tells `window`'s page of each new error. */
   readonly serve: (window: BrowserWindow) => void;
 }
@@ -41,6 +43,10 @@ export function catchUncaught(log: ErrorLog): CaughtErrors {
     deletionFailed: (kind = "openCodeCleanup") => {
       // Never log the provider's response, which can contain session text.
       log.write("session/delete", kind, new Date());
+      tell();
+    },
+    restoreUndone: (kept) => {
+      log.write(`The restored workspace is kept in ${kept}`, "restoreUndone", new Date());
       tell();
     },
     serve: (window) => {

@@ -77,11 +77,14 @@ async function crashed(language: "en" | "ar") {
     runSql(app.userData, REFUSES);
     await card.getByRole("button", { name: say("feed.sendIt") }).click();
     await untilThere(join(app.userData, "workspace", HELD_JOURNAL));
-    // The files as they lie on the disk now, which the app gets no chance to tidy.
+    // The files as they lie on the disk now, which the app gets no chance to tidy. A retry can
+    // rename the journal's next version away as this copies, so that file is left out.
     const logs = join(app.userData, "logs");
+    const next = join(app.userData, "workspace", `${HELD_JOURNAL}.new`);
+    const passing = [logs, next];
     cpSync(app.userData, left, {
       recursive: true,
-      filter: (file) => !file.includes("Singleton") && file !== logs,
+      filter: (file) => !file.includes("Singleton") && !passing.includes(file),
     });
     runSql(app.userData, "DROP TRIGGER refuses_ends");
     // The app logs the refusal this test made, which its close would take for a flaw.

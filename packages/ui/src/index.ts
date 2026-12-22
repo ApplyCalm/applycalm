@@ -6,6 +6,7 @@ export { ContentText } from "./ContentText.tsx";
 export { Dialog } from "./Dialog.tsx";
 export { CutText } from "./CutText.tsx";
 export { Dot } from "./Dot.tsx";
+export { FilePath } from "./FilePath.tsx";
 export { Icon } from "./Icon.tsx";
 export { inputDirection } from "./input-direction.ts";
 export { SearchField } from "./SearchField.tsx";

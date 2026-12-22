@@ -17,6 +17,7 @@ const NO_RETRY: readonly RunEnd[] = [
   "notPublicQuestion",
   "notPublicSaved",
   "excludedCvCard",
+  "savedCvGone",
 ];
 
 // The person's own Stop, Take control, Send it or work on another application is no fault.
@@ -99,6 +100,7 @@ function useEndWords(cli: Item<"ended">["cli"]): Record<RunEnd, string> {
     noCv: t("run.ended.noCv"),
     excludedCv: t("run.ended.excludedCv"),
     excludedCvCard: t("run.ended.excludedCv"),
+    savedCvGone: t("run.ended.savedCvGone"),
     excludedCvLeftWork: t("run.endedWhy.excludedCv"),
     tookControl: t("run.ended.tookControl"),
     otherApplication: t("run.ended.otherApplication"),

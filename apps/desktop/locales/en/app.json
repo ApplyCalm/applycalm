@@ -1109,6 +1109,7 @@
       "notPublic": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still here. Press Try again to continue. If the job link keeps stopping the agent, start a new application with the public link to the job.",
       "notPublicQuestion": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Answer the remaining questions above to continue.",
       "notPublicSaved": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still here.",
+      "savedCvGone": "The saved copy of this CV is missing from this computer, so ApplyCalm can’t show the changes you approved.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",
       "excludedCv": "This CV still includes an entry you excluded. In My profile, save the entry again with CV use turned off, then return to this application.",
       "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling.",
@@ -1179,6 +1180,7 @@
   "errors": {
     "openCodeCleanup": "OpenCode couldn’t confirm deletion. Your CV or application details may still be in its local database.",
     "openCodeModelCleanup": "OpenCode couldn’t confirm that it deleted the empty session used to check available models.",
+    "restoreUndone": "ApplyCalm could not finish opening the workspace you restored, so it went back to the one you had before. The restored one is kept.",
     "title": "ApplyCalm ran into an error and kept running",
     "once": "At {{time}}.",
     "again": "The first at {{first}} and the last at {{last}}, {{times}} in all.",
@@ -1191,6 +1193,7 @@
     "startNotPrivate": "ApplyCalm keeps your data in a folder that only you can open. It could not make this folder yours alone, so it stopped:",
     "startUnsigned": "You used a signed version of ApplyCalm on this Mac before. This version is not signed, and opening it would delete your sign-ins in the built-in browser, so it stopped. Your data is unchanged. Get the signed version from ApplyCalm’s Releases page on GitHub.",
     "startNoSandbox": "Linux is set up here so that ApplyCalm’s AppImage cannot keep web pages apart from your files. ApplyCalm opens no page that way, so it stopped. On Debian or Ubuntu, install the .deb package from ApplyCalm’s Releases page on GitHub instead.",
+    "startRestored": "ApplyCalm could not open the workspace you restored. Open ApplyCalm again to go back to the workspace you had before.",
     "startLost": "The details could not be written to the log file, so they are lost:"
   }
 }

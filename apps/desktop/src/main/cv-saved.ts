@@ -8,7 +8,8 @@ import { applicationFolder } from "@applycalm/core/applications";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Effect, Schema } from "effect";
 import { PrintableCvSchema, SAVED_PDF_BYTES_MAX } from "../shared/cv-sheet.ts";
-import { TailoredCvSchema } from "../shared/job.ts";
+import { type TailoredCv, TailoredCvSchema } from "../shared/job.ts";
+import { isMissing } from "./file-errors.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const SAVED = "resume.json";
@@ -35,6 +36,21 @@ export async function savedPrint(
 ): Promise<PrintableCv> {
   const at = await workspace(folderOf(folder, id));
   return parseSaved(await readFile(join(at, SAVED), "utf8")).printed;
+}
+
+/** Application `id`'s CV card as the person approved it, or null when its file is gone. */
+export async function savedCard(
+  workspace: Workspace,
+  folder: string,
+  id: number,
+): Promise<TailoredCv | null> {
+  const at = await workspace(folderOf(folder, id));
+  try {
+    return parseSaved(await readFile(join(at, SAVED), "utf8")).card;
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
 }
 
 /** Opens application `id`'s saved resume.pdf in the system file manager, verifying it exists first. */

@@ -25,7 +25,8 @@ export type ErrorKind =
   | "jobCleanup"
   | "openCodeCleanup"
   | "openCodeCleanupModels"
-  | "takeControl";
+  | "takeControl"
+  | "restoreUndone";
 
 export interface ErrorLog {
   readonly file: string;
@@ -97,6 +98,10 @@ function deletionNotice(kind: ErrorKind, seen: ErrorsSeen | undefined) {
   return {};
 }
 
+// The person reads that their old workspace is back until they dismiss it, whatever comes after.
+const restoreNotice = (kind: ErrorKind, seen: ErrorsSeen | undefined) =>
+  kind === "restoreUndone" || seen?.restoreUndone ? ({ restoreUndone: true } as const) : {};
+
 export function errorLog(file: string): ErrorLog {
   let seen: ErrorsSeen | undefined;
   const reported = new WeakMap<object, ErrorsSeen>();
@@ -134,6 +139,7 @@ export function errorLog(file: string): ErrorLog {
       const written = append(file, `${time} ${kind}\n${described(error)}\n\n`);
       seen = {
         ...deletionNotice(kind, seen),
+        ...restoreNotice(kind, seen),
         count: (seen?.count ?? 0) + 1,
         first: seen?.first ?? time,
         last: time,

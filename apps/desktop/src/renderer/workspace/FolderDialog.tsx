@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, CheckboxField, Dialog } from "@applycalm/ui";
+import { Button, CheckboxField, Dialog, FilePath } from "@applycalm/ui";
 import { Paperclip } from "lucide-react";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
@@ -36,21 +36,6 @@ function useFolderFiles(source: FolderSource | undefined) {
     return () => controller.abort();
   }, [source]);
   return { rows, clear: () => setRows("reading") };
-}
-
-function FilePath({ path }: { readonly path: string }) {
-  const folders = path.split(/(?<=\/)/u);
-  const name = folders.pop();
-  return (
-    <span dir="ltr" className="whitespace-pre-wrap">
-      {folders.map((folder, index) => (
-        <bdi dir="ltr" key={index}>
-          {folder}
-        </bdi>
-      ))}
-      {name}
-    </span>
-  );
 }
 
 const PAGE_SIZE = 200;

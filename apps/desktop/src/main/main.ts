@@ -66,7 +66,7 @@ import { pageWork } from "./under-way.ts";
 import { windowPlace } from "./window-keep.ts";
 import { SMALLEST } from "./window-place.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
-import { workspaceFolder } from "./workspace-restore.ts";
+import { isRestoreTried, workspaceFolder } from "./workspace-restore.ts";
 
 const keys = takePiKeys(process.env);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -389,7 +389,7 @@ async function start(): Promise<void> {
   const window = await openWindow();
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
-  const folder = await workspaceFolder(app.getPath("userData"));
+  const folder = await workspaceFolder(app.getPath("userData"), caught.restoreUndone);
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
@@ -436,12 +436,12 @@ async function start(): Promise<void> {
  */
 async function failedToStart(cause: unknown): Promise<void> {
   console.error(described(cause));
-  const { written, file } = errors.write(cause, "start", new Date());
+  const log = errors.write(cause, "start", new Date());
   if (inBackground) return;
+  const restored = isRestoreTried(app.getPath("userData"));
   const language = startLanguage ?? firstSupportedLanguage(app.getPreferredSystemLanguages());
   const text = await startMainI18n(language);
-  const words = startFailureWords(cause, text, { written, file });
-  dialog.showErrorBox(text.t("errors.startTitle"), words);
+  dialog.showErrorBox(text.t("errors.startTitle"), startFailureWords(cause, text, log, restored));
 }
 
 quitAfter(stops, (stopping) => finishForms?.(stopping) ?? stopping);

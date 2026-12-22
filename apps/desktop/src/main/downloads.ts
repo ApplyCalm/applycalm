@@ -5,7 +5,7 @@
 // at once, and how many an application's pages start in one launch, and its folder's room.
 import { randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, statfsSync } from "node:fs";
-import { readdir, rm } from "node:fs/promises";
+import { lstat, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/tab";
 import { applicationFolder } from "@applycalm/core/applications";
@@ -23,6 +23,7 @@ import {
   DOWNLOADS_A_LAUNCH,
   DOWNLOADS_AT_ONCE,
 } from "../shared/download-limits.ts";
+import { isMissing } from "./file-errors.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -146,12 +147,23 @@ async function keep(options: Keeping, came: Came, owed: () => number): Promise<v
   await note(options, came.application, download);
 }
 
-/** The names in the folder `at`, or none when there is no such folder. */
-const namesIn = (at: string): Promise<string[]> =>
-  readdir(at).catch((cause: unknown) => {
-    if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") return [];
-    throw cause;
-  });
+/** Whether `at` is a folder there, and no link to one. */
+const isOwnFolder = (at: string): Promise<boolean> =>
+  lstat(at).then(
+    (seen) => seen.isDirectory(),
+    (cause: unknown) => {
+      if (isMissing(cause)) return false;
+      throw cause;
+    },
+  );
+
+/** The folders or the files in the folder `at`. A link leads elsewhere, so it is neither. */
+async function namesIn(at: string, kind: "folders" | "files"): Promise<string[]> {
+  const entries = await readdir(at, { withFileTypes: true });
+  return entries
+    .filter((entry) => (kind === "folders" ? entry.isDirectory() : entry.isFile()))
+    .map(({ name }) => name);
+}
 
 /**
  * Keeps each file that came whole before a crash or a lost power, and that the app had not kept
@@ -164,9 +176,10 @@ export async function keepWhole(
 ): Promise<void> {
   const options = { ...given, changed: () => undefined, limits: DOWNLOAD_LIMITS };
   const root = wholeIn(given.folder);
-  for (const application of await namesIn(root))
-    for (const own of await namesIn(join(root, application)))
-      for (const name of await namesIn(join(root, application, own))) {
+  if (!(await isOwnFolder(downloadingIn(given.folder))) || !(await isOwnFolder(root))) return;
+  for (const application of await namesIn(root, "folders"))
+    for (const own of await namesIn(join(root, application), "folders"))
+      for (const name of await namesIn(join(root, application, own), "files")) {
         const path = join(root, application, own, name);
         const came = { application: Number(application), path, name, completed: true };
         await keep(options, { ...came, why: undefined }, () => 0).catch(failed);

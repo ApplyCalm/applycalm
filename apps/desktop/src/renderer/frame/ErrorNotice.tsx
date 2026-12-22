@@ -12,6 +12,15 @@ interface ErrorNoticeProps {
   readonly dismiss: (() => void) | undefined;
 }
 
+/** What happened. The person's documents left in OpenCode come first, an empty check's last. */
+function useTitle(seen: ErrorsSeen): string {
+  const { t } = useTranslation();
+  if (seen.openCodeCleanup && !seen.openCodeCheckOnly) return t("errors.openCodeCleanup");
+  if (seen.restoreUndone) return t("errors.restoreUndone");
+  if (seen.openCodeCheckOnly) return t("errors.openCodeModelCleanup");
+  return t("errors.title");
+}
+
 /**
  * An error nothing caught in the app, above every pane, so the tab's page never covers it. The
  * app kept running, and the log file on this computer holds the details (ARCHITECTURE §9).
@@ -19,6 +28,7 @@ interface ErrorNoticeProps {
 export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const title = useTitle(seen);
   const at = (time: string) => clock(new Date(time), locale);
   const when =
     seen.count === 1
@@ -36,13 +46,7 @@ export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
     >
       <Icon icon={CircleAlert} className="mt-0.5 text-danger" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-body font-medium">
-          {seen.openCodeCheckOnly
-            ? t("errors.openCodeModelCleanup")
-            : seen.openCodeCleanup
-              ? t("errors.openCodeCleanup")
-              : t("errors.title")}
-        </p>
+        <p className="text-body font-medium">{title}</p>
         {seen.written ? (
           <p className="flex flex-wrap gap-x-1 text-small text-ink-muted">
             {when} {t("errors.logged")}
