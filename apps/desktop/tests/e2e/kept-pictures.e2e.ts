@@ -1,7 +1,8 @@
 // What the macOS job shows for a failed test: a picture of the app as the test left it.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { env } from "node:process";
 import { test } from "node:test";
 import { freshFolder, LIMIT, startApp, watchFront } from "./app.ts";
 import { keepPictures } from "./kept-pictures.ts";
@@ -23,5 +24,32 @@ void test("the app's page is kept as a picture, and a closed app gives none", LI
   await keepPictures(browser, join(folder, "gone"));
   assert.equal(existsSync(join(folder, "gone-closed-1.png")), false);
 });
+
+void test(
+  "a picture that cannot be kept leaves the test's own failure, and the app closes",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("no-room");
+    // A folder stands where each file would go, so neither the picture nor the reason can be written.
+    for (const kind of ["png", "txt"]) mkdirSync(`${folder}-closed-1.${kind}`);
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    const asked = env["APPLYCALM_E2E_PICTURES"];
+    env["APPLYCALM_E2E_PICTURES"] = "1";
+    const failing = async () => {
+      try {
+        throw new Error("The test's own failure");
+      } finally {
+        await app.close();
+      }
+    };
+    try {
+      await assert.rejects(failing, /The test's own failure/);
+    } finally {
+      if (asked === undefined) delete env["APPLYCALM_E2E_PICTURES"];
+      else env["APPLYCALM_E2E_PICTURES"] = asked;
+    }
+    assert.equal(app.page.context().browser()?.isConnected(), false);
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

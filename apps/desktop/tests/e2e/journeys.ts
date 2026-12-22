@@ -68,6 +68,11 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
   "answers/<id>/remove": ANSWERS,
   profile: FILLED,
   "profile/contact": FILLED,
+  "profile/preferences": {
+    file: "profile-preferences.e2e.ts",
+    title:
+      "a person gives their job preferences and finds them after a restart (${language}, ${appearance})",
+  },
   "profile/new-job": FILLED,
   "profile/new-study": ROWS,
   "profile/new-certification": ROWS,

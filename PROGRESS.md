@@ -31,6 +31,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say in the release workflow which forms its guard suite tries.
 - 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
 - 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
+- 2026-12-23 Close the app when a test's last picture cannot be kept, and tie known breaks to their pages.
+- 2026-12-23 The red check says one or more tests fail, which is what it found.
+- 2026-12-23 Check test coverage, journeys, unused code and plural forms, and test on macOS.
+- 2026-12-23 Test every screen in both languages, and open each with longer words.
 - 2026-12-23 Upgrade hono in the lockfile for a new advisory, which only an archived spike uses.
 - 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
 - 2026-12-23 Refuse an unsigned Mac build that would delete a signed one's sign-ins, and an AppImage started without its sandbox. A release's tag now has to be on main with a lockdown probe recorded.
@@ -41,6 +45,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Preferences, Arabic digits, languages, CV line directions and saved answers' language.
 - 2026-12-23 Build installers for Windows and Linux, sign them once the secrets are set, and find AI tools on Windows by their full paths.
 - 2026-12-23 Add a workflow that builds and starts the installers and drafts a release. It has not run on GitHub yet.
+- 2026-12-22 Ask for a test that fails without the change.
 - 2026-12-22 Fill a job board's own form after the person's yes.
 - 2026-12-22 Mark a saved application that goes by a job board's form.
 - 2026-12-22 Start the work that finishes the roadmap, in ten branches.
