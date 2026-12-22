@@ -60,3 +60,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
 - 2026-12-22 Build a dmg and a zip for each kind of Mac, and refuse one that lets macOS load any http address.
 - 2026-12-22 Tick a box only when no button, link, summary or other label around it takes the click too.
+- 2026-12-22 Refuse a tick on a drawn box that holds a button or shares its label with another question.

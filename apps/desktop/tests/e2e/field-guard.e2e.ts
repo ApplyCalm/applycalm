@@ -28,10 +28,14 @@ void test("a box is ticked only when nothing around it takes the click too", LIM
       box("I have gloves"),
       box("Weekly news"),
       box("I am ready"),
+      box("Any day"),
+      box("I am on time"),
+      box("I am early"),
       box("I own a smoker"),
+      box("I own boots"),
       box("I own a ladder"),
     ],
   );
-  assert.deepEqual(answers, [ELSEWHERE, ELSEWHERE, ELSEWHERE, ELSEWHERE, ELSEWHERE, ACTED, ACTED]);
-  assert.deepEqual(kept, { heard: [], ticked: ["smoker", "ladder"] });
+  assert.deepEqual(answers, [...Array.from({ length: 8 }, () => ELSEWHERE), ACTED, ACTED, ACTED]);
+  assert.deepEqual(kept, { heard: [], ticked: ["smoker", "boots", "ladder"] });
 });

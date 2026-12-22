@@ -47,7 +47,30 @@
         </label>
       </p>
       <p>
+        <label>
+          <span role="checkbox" aria-checked="false" aria-label="Any day" tabindex="0"></span>
+          <input type="checkbox" name="passport" aria-label="I hold a passport" />
+        </label>
+      </p>
+      <p>
+        <span role="checkbox" aria-checked="false" aria-label="I am on time" tabindex="0">
+          <button data-hears="inside">Go</button>
+        </span>
+      </p>
+      <p>
+        <span role="checkbox" aria-checked="false" aria-label="I am early" tabindex="0">
+          <label for="go">Early</label>
+        </span>
+        <button id="go" data-hears="labelled">Go on</button>
+      </p>
+      <p>
         <label><input type="checkbox" name="smoker" />I own a smoker</label>
+      </p>
+      <p>
+        <span id="boots" role="checkbox" aria-checked="false" aria-label="I own boots" tabindex="0">
+          <input class="none" type="checkbox" name="boots" id="boots-box" />
+          <label for="boots-box">Boots</label>
+        </span>
       </p>
       <p>
         <label>
@@ -66,9 +89,10 @@
       const heard = [];
       for (const around of document.querySelectorAll("[data-hears]"))
         around.addEventListener("click", () => heard.push(around.dataset.hears));
-      document.querySelector("[name=ladder]").addEventListener("change", ({ target }) => {
-        document.querySelector("#ladder").setAttribute("aria-checked", String(target.checked));
-      });
+      for (const drawn of ["ladder", "boots"])
+        document.querySelector(`[name=${drawn}]`).addEventListener("change", ({ target }) => {
+          document.querySelector(`#${drawn}`).setAttribute("aria-checked", String(target.checked));
+        });
       window.kept = () => ({
         heard,
         ticked: [...document.querySelectorAll("input:checked")].map(({ name }) => name),
