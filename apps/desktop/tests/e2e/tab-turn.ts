@@ -23,6 +23,7 @@ import { jobRuns } from "../../src/main/job-run.ts";
 import type { FillControl } from "../../src/main/fill-control.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { takeAtStart } from "./tab-startup.ts";
+import { wentBackDuringRead } from "./tab-went-back.ts";
 import { stopWhileEnding } from "./tab-answer.ts";
 import {
   activityOf,
@@ -50,12 +51,7 @@ import { failingServer } from "../failing-server.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
 
-const notQuitting = () => ({
-  now: false,
-  turns: new Set<Promise<unknown>>(),
-  ofJob: new Map(),
-  deleted: new Set<number>(),
-});
+const none = () => ({ turns: new Set<Promise<unknown>>(), ofJob: new Map() });
 
 /** Another application starts while the refused turn is still stopping. */
 async function closedWhileStopping() {
@@ -232,7 +228,7 @@ async function failedLookup(page: WebContents, folder: string) {
         changed: (id: number) => assert.equal(id, 1),
         takeFailed: (error: unknown) => assert.ifError(error),
       },
-      quitting: notQuitting(),
+      quitting: { now: false, deleted: new Set<number>(), ...none() },
       working: new Map<number, Turn>([[1, turn]]),
       stoppedBy: new WeakMap<Turn, StoppedBy>(),
       ends: turnEnds(),
@@ -270,7 +266,7 @@ function turnsOnPage(folder: string, changes: number[]) {
       changed: (application: number) => changes.push(application),
       takeFailed: (error: unknown) => assert.ifError(error),
     },
-    quitting: notQuitting(),
+    quitting: { now: false, deleted: new Set<number>(), ...none() },
     working: new Map<number, Turn>(),
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
@@ -346,6 +342,7 @@ async function readingDuringSave(page: WebContents, folder: string) {
 async function formsOnTab(page: WebContents, folder: string, local: readonly string[]) {
   await agentHasTab(page, join(folder, "agent-has"));
   await heldOnTab(page, folder);
+  await wentBackDuringRead(local);
   await lentTab(page, join(folder, "lent"));
   await leftWork(page, join(folder, "left-work"));
   await childWaits(page, join(folder, "child-waits"));
