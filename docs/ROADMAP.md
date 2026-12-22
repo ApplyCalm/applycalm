@@ -63,7 +63,7 @@ Built in three steps, each usable on its own.
 - [ ] For each job the agent proposes the CV that matches it best, and the user confirms or picks another.
 - [ ] Tailoring patches with citations, and the before-and-after view with a switch per change.
 - [ ] One left-to-right and one right-to-left template, printed to PDF.
-- [ ] The application language follows the job posting, separately from the interface language.
+- [x] The application language follows the job posting, separately from the interface language.
 
 ### Step 3: Routes and tracking
 

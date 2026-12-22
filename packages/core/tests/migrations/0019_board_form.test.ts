@@ -22,34 +22,38 @@ import documentCharacters from "../../src/migrations/0015_document_characters.ts
 import openCodeModel from "../../src/migrations/0016_opencode_model.ts";
 import piModel from "../../src/migrations/0017_pi_model.ts";
 import cliModel from "../../src/migrations/0018_cli_model.ts";
-import { DATABASE_FILE, storageLayer } from "../../src/storage.ts";
+import boardForm from "../../src/migrations/0019_board_form.ts";
+import { DATABASE_FILE } from "../../src/storage.ts";
 import { inFolder, plain, run } from "../folder.ts";
 
-/** The file as the version before a job board's form was a route left it. */
-const before = (folder: string) => {
-  const loader = SqliteMigrator.fromRecord({
-    "0001_profile": profile,
-    "0002_profile_screen": profileScreen,
-    "0003_entry_use_in_cvs": entryUseInCvs,
-    "0004_entry_role": entryRole,
-    "0005_cvs": cvs,
-    "0006_applications": applications,
-    "0007_runs": runs,
-    "0008_qa_memory": qaMemory,
-    "0009_status_moves": statusMoves,
-    "0010_messages": messages,
-    "0011_thread_state": threadState,
-    "0012_agent_choices": agentChoices,
-    "0013_cv_entries": cvEntries,
-    "0014_attachments": attachments,
-    "0015_document_characters": documentCharacters,
-    "0016_opencode_model": openCodeModel,
-    "0017_pi_model": piModel,
-    "0018_cli_model": cliModel,
-  });
-  const client = SqliteClient.layer({ filename: join(folder, DATABASE_FILE) });
-  return SqliteMigrator.layer({ loader }).pipe(Layer.provideMerge(client));
+const EARLIER = {
+  "0001_profile": profile,
+  "0002_profile_screen": profileScreen,
+  "0003_entry_use_in_cvs": entryUseInCvs,
+  "0004_entry_role": entryRole,
+  "0005_cvs": cvs,
+  "0006_applications": applications,
+  "0007_runs": runs,
+  "0008_qa_memory": qaMemory,
+  "0009_status_moves": statusMoves,
+  "0010_messages": messages,
+  "0011_thread_state": threadState,
+  "0012_agent_choices": agentChoices,
+  "0013_cv_entries": cvEntries,
+  "0014_attachments": attachments,
+  "0015_document_characters": documentCharacters,
+  "0016_opencode_model": openCodeModel,
+  "0017_pi_model": piModel,
+  "0018_cli_model": cliModel,
 };
+const layerOf = (folder: string, migrations: Parameters<typeof SqliteMigrator.fromRecord>[0]) =>
+  SqliteMigrator.layer({ loader: SqliteMigrator.fromRecord(migrations) }).pipe(
+    Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
+  );
+/** The file as the version before a job board's form was a route left it. */
+const before = (folder: string) => layerOf(folder, EARLIER);
+/** The same file after this migration alone, as a later one may add columns of its own. */
+const after = (folder: string) => layerOf(folder, { ...EARLIER, "0019_board_form": boardForm });
 
 // Made-up data only (AGENTS.md, rule 8).
 const AT = "2026-12-05T09:00:00.000Z";
@@ -142,7 +146,7 @@ void test("an application saved before keeps every row that refers to it, and go
   inFolder(async (folder) => {
     await run(before(folder), addTheOldWay);
     const saved = await run(before(folder), everyRow);
-    const layer = storageLayer(folder);
+    const layer = after(folder);
     const applicationsNow = ROWS.map((row) => ({ ...row, board_form: 0 }));
     assert.deepEqual(await run(layer, everyRow), { ...saved, applications: applicationsNow });
     await run(
@@ -158,7 +162,7 @@ void test("an application saved before keeps every row that refers to it, and go
 void test("the mark of a board's form is on or off", () =>
   inFolder(async (folder) => {
     await run(before(folder), addTheOldWay);
-    const layer = storageLayer(folder);
+    const layer = after(folder);
     await run(layer, setFlag(1));
     assert.ok(Exit.isFailure(await run(layer, Effect.exit(setFlag(2)))));
   }));

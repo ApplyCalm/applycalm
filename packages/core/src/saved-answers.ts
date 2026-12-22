@@ -39,16 +39,21 @@ export const listSavedAnswers = Effect.gen(function* () {
 const changedOne = (id: number, changed: readonly unknown[]) =>
   changed.length === 0 ? Effect.fail(new SavedAnswerNotFound({ id })) : Effect.void;
 
-/** Keeps `text` as saved answer `id`'s answer, in the language its letters settle, if any. */
+/**
+ * Keeps `text` as saved answer `id`'s answer, in the language its letters settle, if any. The same
+ * words keep the language they were saved in.
+ */
 export const editSavedAnswer = (id: number, text: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = new Date(yield* Clock.currentTimeMillis).toISOString();
-    const [saved] = yield* sql<{ language: string }>`
-      SELECT COALESCE(language_code, language) AS language FROM qa_memory WHERE id = ${id} AND auto_fill = 1
+    const [saved] = yield* sql<{ answer: string; language: string }>`
+      SELECT answer_text AS answer, COALESCE(language_code, language) AS language
+      FROM qa_memory WHERE id = ${id} AND auto_fill = 1
     `;
     if (saved === undefined) return yield* new SavedAnswerNotFound({ id });
-    const language = languageIn(text, saved.language);
+    const same = text === saved.answer;
+    const language = same ? saved.language : languageIn(text, saved.language);
     const kept = answerColumns({ text, language }, at);
     const changed = yield* sql`
       UPDATE qa_memory SET ${sql.update(kept)} WHERE id = ${id} AND auto_fill = 1 RETURNING id

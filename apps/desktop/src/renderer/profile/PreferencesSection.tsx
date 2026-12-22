@@ -29,7 +29,6 @@ function Given({ preferences }: { readonly preferences: Preferences }) {
   const locale = useLocale();
   const { roles, places, remote, salary } = preferences;
   const pay = salary === undefined ? undefined : salaryText(t, locale, salary);
-  const where = [...places, ...(remote ? [t("preferences.remoteShown")] : [])];
   return (
     <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3">
       {roles.length === 0 ? null : (
@@ -37,11 +36,12 @@ function Given({ preferences }: { readonly preferences: Preferences }) {
           <FactLines lines={roles} />
         </Fact>
       )}
-      {where.length === 0 ? null : (
+      {places.length === 0 ? null : (
         <Fact name={t("preferences.places")}>
-          <FactLines lines={where} />
+          <FactLines lines={places} />
         </Fact>
       )}
+      {remote ? <Fact name={t("preferences.remoteWork")}>{t("preferences.remoteYes")}</Fact> : null}
       {pay === undefined ? null : <Fact name={t("preferences.salary")}>{pay}</Fact>}
     </dl>
   );

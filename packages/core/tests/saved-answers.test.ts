@@ -131,6 +131,7 @@ void test("an edited answer keeps no language that its new letters leave open", 
       await inStore(folder, editSavedAnswer(saved?.id ?? 0, text));
       return (await inStore(folder, listSavedAnswers))[0]?.language;
     };
+    assert.equal(await languageAfter("Ab dem 1. März"), "de");
     assert.equal(await languageAfter("From 1 April"), "und");
     assert.equal(await languageAfter("من أول أبريل"), "ar");
   }));

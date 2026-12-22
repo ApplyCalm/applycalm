@@ -34,7 +34,8 @@ const FORM = forms.pageUrl("greenhouse");
 const shots = join(dirname(fileURLToPath(import.meta.url)), "../../dist/e2e/application-language");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
-const WIDE = { width: 1280, height: 900 };
+// The height of the window behind the page, as a taller page is cut off in its picture.
+const WIDE = { width: 1280, height: 768 };
 const LOOKS = [
   ["en", "light", "German"],
   ["en", "dark", "German"],
@@ -182,6 +183,7 @@ for (const { language, appearance, typed, picture, known } of SAVED_LOOKS)
         await shown(original.getByText(note));
         const answer = card.getByRole("textbox", { name: say("question.answer") });
         assert.equal(await answer.inputValue(), TRANSLATED);
+        await answer.scrollIntoViewIfNeeded();
         await attachmentShot(page, join(shots, `${language}-${appearance}-${picture}.png`));
         await card.getByRole("button", { name: say("question.send") }).click();
         await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {

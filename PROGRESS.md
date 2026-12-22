@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `board-form`, `hold-gaps`, `field-guard`, `keep-data`, `application-language`, `applied-by-itself`, `ci-gates`, `packages`, `first-run` and `thread-basics`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `hold-gaps`, `field-guard`, `keep-data`, `applied-by-itself`, `ci-gates`, `packages`, `first-run` and `thread-basics`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 258 of 263.
 
@@ -24,13 +24,14 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
 - 2026-12-23 Start no turn on a message while a sign-in page still waits for Hand back.
 - 2026-12-23 Keep Hand back after a sign-in turn is stopped, and Try again once a later turn went on.
 - 2026-12-23 Wait for the made-up Codex to refuse a send, which failed commits on a busy Mac.
 - 2026-12-23 Ask for a yes to a job board of its own, and fix what the first review of its form found.
+- 2026-12-23 Preferences, Arabic digits, languages, CV line directions and saved answers' language.
 - 2026-12-22 Fill a job board's own form after the person's yes.
 - 2026-12-22 Mark a saved application that goes by a job board's form.
 - 2026-12-22 Start the work that finishes the roadmap, in ten branches.
 - 2026-12-22 Keep the language an application goes out in.
 - 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
-- 2026-12-23 Preferences, Arabic digits, languages, CV line directions and saved answers' language.

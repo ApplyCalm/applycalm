@@ -48,7 +48,7 @@ interface SearchPickerProps {
   readonly words: PickerWords;
   readonly side: "top" | "bottom";
   readonly align: "start" | "end";
-  /** The popup's width and its gap from the trigger. */
+  /** The popup's width. */
   readonly popupClass: string;
 }
 
@@ -146,7 +146,7 @@ function Popup({ props, search }: PopupProps) {
     // On the body, not inside the window that opened it, so the window is inert behind it too.
     <Combobox.Portal container={document.body}>
       {/* A dialog can open a picker. Its inert backdrop still paints over lower layers. */}
-      <Combobox.Positioner side={props.side} align={props.align} className="z-60">
+      <Combobox.Positioner side={props.side} align={props.align} sideOffset={4} className="z-60">
         <Combobox.Popup
           ref={attach}
           data-part="picker"

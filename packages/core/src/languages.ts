@@ -21,9 +21,11 @@ export const UNKNOWN_LANGUAGE = "und";
 /** The language of `text` by its letters alone: Arabic when it has an Arabic letter, else English. */
 export const languageOf = (text: string): "ar" | "en" => (ARABIC.test(text) ? "ar" : "en");
 
+const ARABIC_LETTER = /(?=\p{L})\p{Script=Arabic}/u;
+
 /** The kind of letters `text` is in. */
 const lettersOf = (text: string) => {
-  if (ARABIC.test(text)) return "Arab";
+  if (ARABIC_LETTER.test(text)) return "Arab";
   return /[^\P{L}\p{Script=Latin}]/u.test(text) ? "other" : "Latn";
 };
 

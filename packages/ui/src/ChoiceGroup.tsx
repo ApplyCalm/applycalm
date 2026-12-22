@@ -39,13 +39,13 @@ export function ChoiceGroup<V extends string>({
         aria-labelledby={labelId}
         value={value}
         onValueChange={(next) => onChange(next)}
-        className="inline-flex w-fit gap-1 rounded-control border border-line-strong bg-surface p-1"
+        className="inline-flex min-h-9 w-fit gap-1 rounded-control border border-line-strong bg-surface p-0.5"
       >
         {choices.map((choice) => (
           <Radio.Root
             key={choice.value}
             value={choice.value}
-            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1.5 text-small text-ink outline-accent focus-visible:outline-2 data-checked:bg-accent-soft data-checked:text-accent-ink data-checked:ring-1 data-checked:ring-accent"
+            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1 text-small text-ink outline-accent focus-visible:outline-2 data-checked:bg-accent-soft data-checked:text-accent-ink data-checked:ring-1 data-checked:ring-accent"
           >
             {choice.icon === undefined ? null : (
               <choice.icon aria-hidden="true" className="size-4" strokeWidth={1.75} />

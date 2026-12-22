@@ -72,7 +72,7 @@ export function useProblemText(
     if (problem === "toBeforeFrom") return t("job.toBeforeFrom");
     if (problem === "amount") return t("preferences.amount", { example: count(45_000, locale) });
     if (problem === "tooLow") return t("preferences.tooLow");
-    if (problem === "currency") return t("preferences.noCurrency");
+    if (problem === "currency") return t("preferences.currencyMissing");
     if (problem === "lines")
       return t("preferences.lines", {
         lines: count(LINES_MAX, locale),

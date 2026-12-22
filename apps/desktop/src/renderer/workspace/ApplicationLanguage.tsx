@@ -57,7 +57,7 @@ export function LanguagePick({ heading, posting, known, chosen, choose }: PickPr
           words={pickerWords(t)}
           side="bottom"
           align="start"
-          popupClass="mt-1 w-64"
+          popupClass="w-64"
         />
       </div>
       <p id={help} className="mt-1 text-small text-pretty text-ink-muted">
