@@ -52,6 +52,9 @@ const TICKED = [
     // The drawn box and its field are named by two elements that say the same.
     "I own a lamp",
     "I own a saw",
+    // What the page hides from the name, or marks a required box with, makes no other box of it.
+    "I own a drill",
+    "I own a kettle",
   ].map(box),
   radio("I cannot work here"),
   ...["I own hives", "I agree"].map(box),
@@ -70,7 +73,18 @@ void test("a box is ticked only when nothing around it takes the click too", LIM
   );
   assert.deepEqual(kept, {
     heard: ["label", "agree"],
-    ticked: ["weekly", "smoker", "socks", "net", "work: no", "hives", "lamp", "saw"],
+    ticked: [
+      "weekly",
+      "smoker",
+      "socks",
+      "net",
+      "work: no",
+      "hives",
+      "lamp",
+      "saw",
+      "drill",
+      "kettle",
+    ],
   });
 });
 

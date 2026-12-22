@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-23 Keep the pictures and error logs of a failed guard suite in the Release workflow.
 - 2026-12-23 Wait for the feed's first move to its end before the thread tests scroll it, which failed the Release run on GitHub's Mac.
+- 2026-12-23 Tick a drawn box whose hidden box has the same name but the star of a required field.
 - 2026-12-23 Count a tick held in another field's label as the agent's, so a box the page then opens is not the person's.
 - 2026-12-23 Cancel a read in the takes test only once it began.
 - 2026-12-23 Hold what a page sends when a tick lands in another field's label, and refuse a drawn box unless the box its click reaches has the same name.
@@ -55,4 +56,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Start no turn on a message while a sign-in page still waits for Hand back.
 - 2026-12-23 Keep Hand back after a sign-in turn is stopped, and Try again once a later turn went on.
 - 2026-12-23 Wait for the made-up Codex to refuse a send, which failed commits on a busy Mac.
-- 2026-12-23 Ask for a yes to a job board of its own, and fix what the first review of its form found.
