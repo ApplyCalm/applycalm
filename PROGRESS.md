@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Type-check the tests of the shared components.
 - 2026-12-23 Open a job search's menu clear of its heading, make its agent one full-width field, and show at once on an open record that its search was removed.
 - 2026-12-23 Let a job search pick the agent its new applications start with.
 - 2026-12-23 Name an application's job search over its header, where a press opens that search.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Quit without a stop note on the CV changes when no turn took up the person's comments, so the next start offers Continue.
 - 2026-12-23 Keep pictures of the saved CV form, its removal and the comments on CV changes.
 - 2026-12-23 Say in the removal dialog that a waiting application chooses another CV, and on a CV's page how its entries print.
-- 2026-12-23 Keep the person's comments on CV changes apart from the agent's lines, keep the switches of a sent card through a restart, and leave no application in progress when its turn never starts.
