@@ -5,7 +5,7 @@ import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { startSavedServer } from "./server.ts";
+import { type SavedServer, startSavedServer } from "./server.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-saved-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -17,10 +17,18 @@ interface Answer {
 }
 
 /** Asks the server on `port` for `path` of `host`, as a browser sent there by a resolver rule does. */
-const ask = (port: number, host: string, path: string, method = "GET") =>
+const ask = ({ port, certificate }: SavedServer, host: string, path: string, method = "GET") =>
   new Promise<Answer>((resolve, reject) => {
     const sent = request(
-      { host: "127.0.0.1", port, path, method, headers: { host }, rejectUnauthorized: false },
+      {
+        host: "127.0.0.1",
+        port,
+        path,
+        method,
+        headers: { host },
+        ca: certificate,
+        servername: "saved-forms.example",
+      },
       (answer) => {
         let body = "";
         answer.setEncoding("utf8");
@@ -53,22 +61,22 @@ void test("a page saved once is served with its site gone, and no POST ever reac
   const site = await startSite();
   const from = (host: string) => (host === "forms.example" ? site.origin : undefined);
   const saving = await startSavedServer({ folder, from });
-  const first = await ask(saving.port, "forms.example", "/jobs/1?a=b");
+  const first = await ask(saving, "forms.example", "/jobs/1?a=b");
   assert.deepEqual(first, {
     status: 200,
     type: "text/html; charset=utf-8",
     body: "<h1>Support engineer</h1>",
   });
-  assert.equal((await ask(saving.port, "forms.example", "/jobs/1", "POST")).status, 403);
-  assert.equal((await ask(saving.port, "adverts.example", "/pixel")).status, 404);
+  assert.equal((await ask(saving, "forms.example", "/jobs/1", "POST")).status, 403);
+  assert.equal((await ask(saving, "adverts.example", "/pixel")).status, 404);
   await saving.close();
   await site.stop();
   assert.deepEqual(site.seen, ["GET /jobs/1?a=b"]);
 
   const served = await startSavedServer({ folder });
-  assert.deepEqual(await ask(served.port, "forms.example", "/jobs/1?a=b"), first);
-  assert.equal((await ask(served.port, "forms.example", "/jobs/2")).status, 404);
-  await ask(served.port, "forms.example", "/jobs/1", "POST");
+  assert.deepEqual(await ask(served, "forms.example", "/jobs/1?a=b"), first);
+  assert.equal((await ask(served, "forms.example", "/jobs/2")).status, 404);
+  await ask(served, "forms.example", "/jobs/1", "POST");
   assert.deepEqual(served.sent, [
     { method: "POST", address: "https://forms.example/jobs/1", body: "first_name=Rana" },
   ]);
