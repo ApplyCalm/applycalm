@@ -6,76 +6,7 @@ import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { Schema } from "effect";
 import { openRelay, type RelayChildren, type RelayTab } from "../src/relay.ts";
-
-interface Sent {
-  readonly method: string;
-  readonly params: unknown;
-  readonly sessionId: string | undefined;
-}
-
-/** A tab debugger that answers from `answers` and records what it was sent. */
-function scriptedTab(answers: Readonly<Record<string, () => Promise<unknown>>> = {}) {
-  const sent: Sent[] = [];
-  const messageListeners = new Set<(method: string, params: unknown, sessionId: string) => void>();
-  const detachListeners = new Set<(reason: string) => void>();
-  let attached = false;
-  let detaches = 0;
-  const tab: RelayTab = {
-    attach: () => {
-      attached = true;
-    },
-    detach: () => {
-      attached = false;
-      detaches += 1;
-    },
-    isAttached: () => attached,
-    send: (method, params, sessionId) => {
-      sent.push({ method, params, sessionId });
-      if (answers[method] !== undefined) return answers[method]();
-      if (method === "Target.getTargetInfo")
-        return Promise.resolve({ targetInfo: { targetId: "TAB-1" } });
-      return Promise.resolve({ answered: method });
-    },
-    onMessage: (listener) => {
-      messageListeners.add(listener);
-      return () => messageListeners.delete(listener);
-    },
-    onDetach: (listener) => {
-      detachListeners.add(listener);
-      return () => detachListeners.delete(listener);
-    },
-    url: () => "http://127.0.0.1:4173/greenhouse",
-    title: () => "Job Application",
-    userAgent: () => "Electron",
-    version: { product: "Chrome/140.0.0.0", jsVersion: "14.0.1" },
-  };
-  return {
-    tab,
-    sent,
-    detaches: () => detaches,
-    listeners: () => messageListeners.size + detachListeners.size,
-    event: (method: string, params: unknown, sessionId: string) => {
-      for (const listener of messageListeners) listener(method, params, sessionId);
-    },
-    detachFromOutside: (reason: string) => {
-      attached = false;
-      for (const listener of detachListeners) listener(reason);
-    },
-  };
-}
-
-/** Opens a relay on `tab` and records what it gives Playwright. */
-async function relayOn(tab: RelayTab) {
-  const relay = await openRelay(tab);
-  const received: unknown[] = [];
-  const closes: (string | undefined)[] = [];
-  // Playwright sets these two on its transport, which has no addEventListener.
-  Object.assign(relay, {
-    onmessage: (message: object) => received.push(message),
-    onclose: (reason?: string) => closes.push(reason),
-  });
-  return { relay, received, closes };
-}
+import { relayOn, scriptedTab } from "./scripted-tab.ts";
 
 const PAGE = "applycalm-page";
 
@@ -166,6 +97,19 @@ void test("a child frame's commands keep its session, and its pause stays for Pl
     { id: 1, result: {}, sessionId: PAGE },
     { id: 2, result: { answered: "Runtime.runIfWaitingForDebugger" }, sessionId: "FRAME-7" },
     { id: 3, result: { answered: "Target.setAutoAttach" }, sessionId: PAGE },
+  ]);
+});
+
+void test("a worker Playwright lets go of runs on, as Chromium leaves it paused otherwise", async () => {
+  const { tab, sent } = scriptedTab();
+  const { relay } = await relayOn(tab);
+  const params = { sessionId: "WORKER" };
+  relay.send({ id: 4, sessionId: PAGE, method: "Target.detachFromTarget", params });
+  await nextTurn();
+  await nextTurn();
+  assert.deepEqual(sent.slice(1), [
+    { method: "Runtime.runIfWaitingForDebugger", params: {}, sessionId: "WORKER" },
+    { method: "Target.detachFromTarget", params, sessionId: undefined },
   ]);
 });
 
