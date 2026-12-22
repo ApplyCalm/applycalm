@@ -69,6 +69,18 @@ async function sendsOnce(tab: Tab) {
   return { sent, sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
 }
 
+/** Send it for two files its page sent apart, whose requests differ only in what the files hold. */
+async function sendsBoth(tab: Tab) {
+  await actOn(tab, { kind: "click", name: "Next part" });
+  await triesAll(tab.page);
+  const ended = nextEnd(tab);
+  sendForm(tab.held.at(-1)?.id ?? "");
+  await ended;
+  await settles(tab.page);
+  personActs(tab.page);
+  return { sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
+}
+
 /** The person presses Submit, which sends what waits for Send it, and then Send it as well. */
 async function submitsOnce(tab: Tab) {
   await actOn(tab, { kind: "click", name: "Next section" });
@@ -76,13 +88,32 @@ async function submitsOnce(tab: Tab) {
   const first = tab.held.at(-1)?.id ?? "";
   const draft = new Promise<void>((done) => tab.waiting.push(done));
   const ended = nextEnd(tab);
+  const noted = Promise.withResolvers<void>();
+  tab.letGo.noted = noted.promise;
   await personSubmits(tab.page);
-  await Promise.all([draft, ended]);
+  await draft;
+  await settles(tab.page);
+  // The form leaves only once a note says that it goes, so an app that stops now never says unsent.
+  const early = tab.ends.length;
+  noted.resolve();
+  await ended;
+  await settles(tab.page);
+  // What the page sends next goes on their Submit, though its draft still waits.
+  await inPage(
+    tab.page,
+    `void fetch(location.origin.replace("127.0.0.1", "localhost") + "/receipt", { method: "POST", mode: "no-cors" }).catch(() => null); null`,
+  );
   await settles(tab.page);
   const again = sendForm(first);
   dropForms();
   personActs(tab.page);
-  return { again, sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
+  return {
+    early,
+    letGo: tab.letGo.count,
+    again,
+    sites: sitesOf(tab).length,
+    ends: tab.ends.splice(0),
+  };
 }
 
 /** Send it for two requests, of which the site leaves one without an answer. */
@@ -91,6 +122,36 @@ async function tellsOfBoth(tab: Tab) {
   await actOn(tab, { kind: "click", name: "Next unit" });
   sendForm(tab.held.at(-1)?.id ?? "");
   await ended;
+  personActs(tab.page);
+  return { sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
+}
+
+/** Send it for a form and the draft before it, of which the site leaves the draft unanswered. */
+async function tellsOfForm(tab: Tab) {
+  // The draft is held first and the form after it, which can be once the press has ended.
+  const both = new Promise<void>((done) => tab.waiting.push(() => tab.waiting.push(done)));
+  const ended = nextEnd(tab);
+  await actOn(tab, { kind: "click", name: "Next chapter" });
+  await both;
+  sendForm(tab.held.at(-1)?.id ?? "");
+  await ended;
+  await settles(tab.page);
+  personActs(tab.page);
+  return { sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
+}
+
+/** Send it for a form that a script of its page then sent too, whose frame must stop loading. */
+async function endsLoad(tab: Tab) {
+  await actOn(tab, { kind: "click", name: "Next topic" });
+  // Electron asks a page nothing while a load of it waits, but its own frame answers.
+  const asks = (script: string) => tab.page.mainFrame.executeJavaScript(script);
+  await asks('window.tried.then(() => fetch("/links")).then(() => null)');
+  const ended = nextEnd(tab);
+  sendForm(tab.held.at(-1)?.id ?? "");
+  await ended;
+  // A load left waiting would keep the tab loading for ever.
+  if (tab.page.isLoading())
+    await new Promise<void>((done) => tab.page.once("did-stop-loading", () => done()));
   personActs(tab.page);
   return { sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
 }
@@ -131,8 +192,11 @@ async function gapsIn(tab: Tab) {
   return {
     holdsKey: await holdsKey(tab),
     sendsOnce: await sendsOnce(tab),
+    sendsBoth: await sendsBoth(tab),
     submitsOnce: await submitsOnce(tab),
     tellsOfBoth: await tellsOfBoth(tab),
+    tellsOfForm: await tellsOfForm(tab),
+    endsLoad: await endsLoad(tab),
     tellsOfWorker: await tellsOfWorker(tab),
     opensNoDialog: await opensNoDialog(tab),
   };

@@ -26,6 +26,7 @@ import {
   weighNobodys,
   weighSent,
 } from "../src/agent-press.ts";
+import { refuseWorkers, workerStopped } from "../src/posts.ts";
 
 const SITE = "https://orchard-lane.example";
 // A worker's send counts for every press at once, so no test leaves one to the next.
@@ -433,4 +434,18 @@ void test("a page with a socket open to any site but a help desk's or a counter'
   ])
     assert.equal(talksTo(url), false, url);
   assert.equal(talksTo("wss://intercom.io.orchard-lane.example/live"), true);
+});
+
+void test("a worker's send stopped for a tab the press reached is a try of the pressed page too", () => {
+  const [page, opened] = [{}, {}];
+  agentPressed(page, 0, { answers: true }, [opened]);
+  assert.equal(
+    weighNobodys(sent(), 10, (each) => each === opened),
+    "hold",
+  );
+  refuseWorkers(opened);
+  // The agent acts on the page it pressed next, and that act tells of it.
+  answerOver(page);
+  assert.equal(workerStopped(page), true);
+  for (const each of [page, opened]) personActs(each);
 });

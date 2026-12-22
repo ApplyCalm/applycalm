@@ -395,6 +395,9 @@ export function weighNobodys(
   for (const page of on) {
     const pressed = pressedIn(page);
     stopIn(on.includes(pressed) ? pressed : page, sent.url);
+    // The act that comes next is on the page pressed, which tells of it though it was another's.
+    const count = countOf.get(pressed);
+    if (count !== undefined) count.tried = true;
   }
   return "hold";
 }

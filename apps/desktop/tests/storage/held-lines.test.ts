@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { heldLines } from "../../src/main/held-lines.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
-import { atWork, form, lines, runs, SITE } from "./held-setup.ts";
+import { atWork, form, heldNote, lines, runs, SITE } from "./held-setup.ts";
 
 void test("an obsolete timer firing during Quit's save leaves a retry for a new answer", async () => {
   const { held, untilTold, refusing, notes, retries } = await lines((id) => id);
@@ -404,4 +404,32 @@ void test("a child tab routes its held form to the application bound to that tab
   assert.deepEqual(handedOverTo, [app1]);
   assert.deepEqual(held.open(app1), ["child-form"]);
   assert.deepEqual(held.open(app2), []);
+});
+
+void test("the person's own press that sends a held form is noted before the form goes, as Send it is", async () => {
+  const { application, held, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  // The app may stop as soon as this settles, with no answer yet: the form then never says unsent.
+  await held.watch.letGo(form("4f0c"));
+  const letGo = [heldNote("4f0c"), { kind: "heldLetGo", form: "4f0c" }];
+  assert.deepEqual(await notes(), letGo);
+  // It is on its way, so Send it sends nothing more, and a turn that takes the tab ends nothing.
+  await held.send(application, "4f0c");
+  assert.deepEqual([await notes(), [...held.formsOf(application)]], [letGo, []]);
+  held.watch.ended(form("4f0c"), "sent");
+  await held.quit();
+  assert.deepEqual((await notes()).at(-1), { kind: "heldEnded", form: "4f0c", sent: true });
+});
+
+void test("a full disk keeps the person's own press from nothing, and its note is tried again", async () => {
+  const { held, untilTold, refusing, retries, failures, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.writes = 1;
+  await held.watch.letGo(form("4f0c"));
+  assert.equal(failures.length, 1);
+  retries.shift()?.();
+  await held.betweenNotes(async () => undefined);
+  assert.deepEqual((await notes()).at(-1), { kind: "heldLetGo", form: "4f0c" });
 });

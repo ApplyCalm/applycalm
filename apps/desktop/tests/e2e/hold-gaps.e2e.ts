@@ -18,10 +18,16 @@ void test(
       holdsKey: { keys: ["keydown Enter", "keyup Enter"], sites: [] },
       // A held request and its retries are one, which Send it sends once.
       sendsOnce: { sent: true, sites: 1, ends: ["sent"] },
+      // Two files may differ though all else is the same, so Send it sends both.
+      sendsBoth: { sites: 1, ends: ["sent"] },
       // Submit sent what was held, so its line ends as sent, and the draft beside it waits on.
-      submitsOnce: { again: false, sites: 2, ends: ["sent", "unsent"] },
+      submitsOnce: { early: 0, letGo: 1, again: false, sites: 2, ends: ["sent", "unsent"] },
       // The site answered the first of the two alone, so the line that names both does not say sent.
       tellsOfBoth: { sites: 1, ends: ["noAnswer"] },
+      // The form had its answer, so its line says sent whatever became of the draft.
+      tellsOfForm: { sites: 2, ends: ["sent"] },
+      // The frame's own load goes too, or it would wait for ever.
+      endsLoad: { sites: 1, ends: ["sent"] },
       // The next act tells the agent, once, and none does after the person's own press.
       tellsOfWorker: {
         pressed: { acted: true },
@@ -44,9 +50,20 @@ void test(
       // Send it, and then the person's own Submit.
       "POST /applications",
       "POST /applications",
+      // Send it for two files.
+      "POST /applications",
+      "POST /applications",
       // Send it for two.
       "POST /applications",
+      // Send it for a form and a script's try of it.
+      "POST /applications",
+      "POST /applications",
+      // Send it for the form whose draft gets no answer.
+      "POST /applications",
       "POST /draft",
+      // What the page sent after the person's own Submit.
+      "POST /receipt",
+      "POST /unanswered",
       "POST /unanswered",
     ]);
   },

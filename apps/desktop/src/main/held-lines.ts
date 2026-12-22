@@ -95,7 +95,7 @@ export interface HeldOptions {
 
 export interface HeldLines {
   /** What the tabs tell of each form they hold. */
-  readonly watch: FormWatch;
+  readonly watch: Required<FormWatch>;
   /** The forms still held or on their way, except those waiting on a correction. */
   readonly open: (application: number) => string[];
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
@@ -262,6 +262,22 @@ async function correctRelease(sending: Sending, press: Press) {
   letGo.delete(form);
 }
 
+/**
+ * The person's own press in the page sends the form `form`. It is noted as Send it notes its own,
+ * but a note that cannot be kept stops no press of theirs, so it is tried again later.
+ */
+async function letGoInPage(sending: Sending, form: string): Promise<void> {
+  const { notes, owners, letGo, sent } = sending;
+  const application = owners.get(form)?.application;
+  if (application === undefined) return;
+  letGo.set(form, "pressed");
+  sent.add(form);
+  const record = { kind: "letGo", application, form, pressed: new Date().toISOString() } as const;
+  const write = () => noteLetGo(application, form, record.pressed);
+  keepNote(notes, { application, form, record }, write, () => undefined);
+  await notes.writes.inTurn(async () => undefined);
+}
+
 /** A site can answer while an earlier write runs, adding another write behind it. */
 async function drain(writes: OneAtATime) {
   let tail: Promise<unknown>;
@@ -381,6 +397,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     watch: {
       takes: (tabId) => notes.phase === "open" && options.lineFor(tabId) !== undefined,
       held,
+      letGo: (form) => letGoInPage(sending, form.id),
       ended,
     },
     open: (application) =>
