@@ -1,7 +1,8 @@
 // Serves copies of public application forms from this computer, over https, for the scoring run of
 // ENGINEERING §2.4. A resolver rule sends every host here, so a copy keeps its own address and
 // nothing the run does reaches the site. The copies hold the employers' own words, so they stay
-// out of the repository. Only a GET is ever passed on, and only while the copies are being made.
+// out of the repository. Only a GET, and Ashby's read of a form's questions, which it asks by POST,
+// is ever passed on, and only while the copies are being made.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,6 +11,8 @@ import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Schema } from "effect";
+import { askedOfAshby, type FormRead, formReadOf, isRead } from "./ashby-data.ts";
+import { type AshbyServer, ashbyServer } from "./ashby-server.ts";
 import { standInFor, storedBy } from "./stand-ins.ts";
 
 /** What the page sent that is not a GET, such as an application. None of it left this computer. */
@@ -24,7 +27,7 @@ export interface SavedServer {
   /** The run's own certificate, for a caller that checks it. */
   readonly certificate: Buffer;
   readonly sent: readonly Sent[];
-  /** The files the page stored before its form was sent, as both systems' pages do on a choice. */
+  /** What the page stored before its form was sent: a chosen file and, on Ashby, each answer. */
   readonly stored: readonly Sent[];
   /** The addresses asked for that no copy holds. */
   readonly missed: readonly string[];
@@ -63,7 +66,26 @@ export function readCopy(folder: string, address: string): Copy | undefined {
 /** Fetches `address` from `origin` once, and keeps what it answered. */
 export async function makeCopy(folder: string, address: string, origin: string): Promise<Copy> {
   const { pathname, search } = new URL(address);
-  const answer = await fetch(`${origin}${pathname}${search}`, { redirect: "manual" });
+  return keep(
+    folder,
+    address,
+    await fetch(`${origin}${pathname}${search}`, { redirect: "manual" }),
+  );
+}
+
+/** Asks Ashby at `origin` for a form's questions once, and keeps what it answered. */
+async function copyForm(folder: string, { place, body }: FormRead, origin: string): Promise<Copy> {
+  const { pathname } = new URL(place);
+  const answer = await fetch(`${origin}${pathname}?op=ApiJobPosting`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+    redirect: "manual",
+  });
+  return keep(folder, place, answer);
+}
+
+async function keep(folder: string, address: string, answer: Response): Promise<Copy> {
   const front = {
     address,
     status: answer.status,
@@ -113,6 +135,17 @@ async function answerTo(
   return origin === undefined ? kept : makeCopy(folder, address, origin);
 }
 
+/** The copy of the questions `read` asks for, made now when there is none and one may be made. */
+async function formCopy(
+  read: FormRead | undefined,
+  { folder, from }: SavedOptions,
+): Promise<Copy | undefined> {
+  if (read === undefined) return undefined;
+  const kept = readCopy(folder, read.place);
+  const origin = kept === undefined ? from?.(new URL(read.place)) : undefined;
+  return origin === undefined ? kept : copyForm(folder, read, origin);
+}
+
 async function bodyOf(asked: IncomingMessage): Promise<string> {
   const parts: Buffer[] = [];
   for await (const part of asked) parts.push(Buffer.from(part));
@@ -128,16 +161,63 @@ function answerWith(answer: ServerResponse, copy: Copy): void {
   answer.end(copy.body);
 }
 
+interface Taken {
+  readonly sent: Sent[];
+  readonly stored: Sent[];
+  readonly missed: string[];
+}
+
+const answerJson = (answer: ServerResponse, body: string): void =>
+  answerWith(answer, {
+    address: "",
+    status: 200,
+    type: "application/json",
+    location: null,
+    body: Buffer.from(body),
+  });
+
+/** Answers what the page of Ashby asks, or gives false for an application and for any other page. */
+async function answeredAshby(
+  { address, body }: Sent,
+  answer: ServerResponse,
+  { ashby, missed, stored }: Pick<Taken, "missed" | "stored"> & { ashby: AshbyServer },
+  options: SavedOptions,
+): Promise<boolean> {
+  const form = await formCopy(formReadOf(address, body), options);
+  if (form !== undefined) {
+    ashby.opened(form.body.toString("utf8"));
+    answerWith(answer, form);
+    return true;
+  }
+  const asked = askedOfAshby(address, body);
+  if (asked === undefined) return false;
+  const given = ashby.answerTo(asked);
+  if (given !== undefined) {
+    if (given.saves) stored.push({ method: "POST", address, body });
+    answerJson(answer, given.body);
+    return true;
+  }
+  if (!isRead(asked)) return false;
+  missed.push(address);
+  answer.statusCode = 404;
+  answer.end();
+  return true;
+}
+
 export async function startSavedServer(options: SavedOptions): Promise<SavedServer> {
   const sent: Sent[] = [];
   const stored: Sent[] = [];
   const missed: string[] = [];
+  const ashby = ashbyServer();
   const handle = async (asked: IncomingMessage, answer: ServerResponse) => {
     const address = `https://${asked.headers.host ?? ""}${asked.url ?? "/"}`;
     const method = asked.method ?? "GET";
     if (method !== "GET") {
+      const given = { method, address, body: await bodyOf(asked) };
+      const taking = { ashby, missed, stored };
+      if (method === "POST" && (await answeredAshby(given, answer, taking, options))) return;
       const taken = storedBy(address);
-      (taken === undefined ? sent : stored).push({ method, address, body: await bodyOf(asked) });
+      (taken === undefined ? sent : stored).push(given);
       answer.statusCode = taken?.status ?? 403;
       answer.setHeader("access-control-allow-origin", "*");
       answer.end(taken?.body);

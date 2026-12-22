@@ -1,8 +1,8 @@
-// The public forms ApplyCalm is scored on: ten Greenhouse forms and ten Lever forms.
+// The public forms ApplyCalm is scored on: ten each of Greenhouse, Lever and Ashby.
 export interface SavedForm {
   readonly name: string;
   readonly address: string;
-  /** Where the site gives the form's questions as data. Lever gives none, so its page is read. */
+  /** Where the site gives the form's questions as data, by GET. */
   readonly questions?: string;
 }
 
@@ -58,6 +58,28 @@ export const LEVER_FORMS: readonly SavedForm[] = [
   atLever("metabase", "ee8203b5-2cf7-4eae-afd6-3f9724761ad9"),
 ];
 
+const atAshby = (company: string, job: string): SavedForm => ({
+  name: company,
+  address: `https://jobs.ashbyhq.com/${company}/${job}/application`,
+});
+
+/**
+ * Chosen on 2026-12-22 for the spread of their jobs: ten employers of four regions, a job for new
+ * graduates, one for freelancers and one in support, before any of their questions were seen.
+ */
+export const ASHBY_FORMS: readonly SavedForm[] = [
+  atAshby("pinecone", "08760530-e6c3-4167-9272-923d85a2388d"),
+  atAshby("1password", "f0100f8b-ca22-4cf3-abd8-fda500de8d9e"),
+  atAshby("jane", "49ae2709-d954-4ef5-94db-8b8397632eb4"),
+  atAshby("benchling", "7c32ac1e-3de3-462b-aa17-7618317f0da0"),
+  atAshby("checkout.com", "7c43b26c-6dad-479f-99aa-487e6c477ed0"),
+  atAshby("amplitude", "6f6a079c-db57-41ea-9c64-23bc190b6077"),
+  atAshby("openai", "39e06ef9-5e62-425d-81e2-e8690188011f"),
+  atAshby("quora", "5494e6a1-a973-46af-b9f3-57208eb91b52"),
+  atAshby("elevenlabs", "356d08ba-6119-4c76-93ad-362ca7283569"),
+  atAshby("supabase", "590a0742-97f1-47f4-81a2-567efc939ae2"),
+];
+
 /** The hosts a copy is made from. An advert's, a tracker's and an employer's own are left out. */
 const COPIED_HOSTS: readonly string[] = [
   "job-boards.greenhouse.io",
@@ -65,6 +87,8 @@ const COPIED_HOSTS: readonly string[] = [
   "job-boards.cdn.greenhouse.io",
   "boards.greenhouse.io",
   "jobs.lever.co",
+  "jobs.ashbyhq.com",
+  "cdn.ashbyprd.com",
 ];
 
 /** Whether `address` may be copied. Lever's bot check reports each visit, so it is left out. */
