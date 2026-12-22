@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Keep a key held on Review the form out of the form.
 - 2026-12-23 Keep a deleted application's files gone, and leave the person their form after a restart.
 - 2026-12-23 Make the saved forms' test certificate with a curve's key, as a new RSA key took five seconds on a busy machine and failed the check.
 - 2026-12-23 Hold a restored backup another program wrote to the person's Continue too.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tick a drawn box whose hidden box has the same name but the star of a required field.
 - 2026-12-23 Count a tick held in another field's label as the agent's, so a box the page then opens is not the person's.
 - 2026-12-23 Cancel a read in the takes test only once it began.
-- 2026-12-23 Hold what a page sends when a tick lands in another field's label, and refuse a drawn box unless the box its click reaches has the same name.

@@ -31,6 +31,7 @@ import { followOpenings, personMoves, personOpens } from "./opening.ts";
 import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
+import { watchKeys } from "./keys.ts";
 import { refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { tabOwners } from "./tab-owners.ts";
 
@@ -443,6 +444,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
 function lockPage(tabs: Tabs, page: WebContents): void {
   placing.set(page, tabs.options.downloads);
   watchSent(page, tabs.options.forms);
+  watchKeys(page);
   watchPresses(page, Date.now);
   followHands(page);
   // The agent uses the first tab alone, so another one on show is where the person looks.

@@ -2,7 +2,14 @@
 // person's in the tab gives it to them at once, as Take control and the agent's handoff do, and
 // the agent acts on it no more. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
-import { agentDrivesPresses, agentMoves, agentPresses, personTakes, presses } from "./presses.ts";
+import {
+  agentDrivesPresses,
+  agentMoves,
+  agentPresses,
+  type Heard,
+  personTakes,
+  pressesIn,
+} from "./presses.ts";
 
 /** What an act or a move of the agent's throws once the tab is the person's. */
 export class PersonsTab extends Error {
@@ -57,8 +64,8 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   const taken = new AbortController();
   const watch = {};
   agentDrivesPresses(page, watch);
-  const input = (_event: unknown, seen: { readonly type: string }) => {
-    if (agentPresses(page) || !presses(seen.type)) return;
+  const input = (event: Heard, seen: { readonly type: string }) => {
+    if (agentPresses(page) || !pressesIn(event, seen.type)) return;
     // A tab theirs since a form was held may still have an act, a load or a read of the agent's.
     if (persons) {
       taken.abort();

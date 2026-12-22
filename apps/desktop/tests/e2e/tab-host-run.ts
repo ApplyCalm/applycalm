@@ -32,6 +32,7 @@ async function runHost(
     | "slow-lists"
     | "own-form"
     | "holds"
+    | "hold-gaps"
     | "steps"
     | "settles"
     | "labelled"
@@ -108,6 +109,10 @@ export const ownFormInHost = (folder: string, address: string) =>
 
 /** Runs tab-host.ts's holds after such presses, on `address`, and gives how each ended. */
 export const holdsInHost = (folder: string, address: string) => runHost(folder, address, "holds");
+
+/** Runs tab-host.ts's tries of a page that the hold once missed, on `address`. */
+export const gapsInHost = (folder: string, address: string) =>
+  runHost(folder, address, "hold-gaps");
 
 /** Runs tab-host.ts's presses of a form's step buttons, which no playbook knows, on `address`. */
 export const stepsInHost = (folder: string, address: string) => runHost(folder, address, "steps");
