@@ -147,3 +147,31 @@ void test(
     });
   },
 );
+
+void test(
+  "the person's OK to a question their press opened counts as their press for the form that follows",
+  LIMIT,
+  async () => {
+    const seen = await boxesInHost(freshFolder("oks"), forms.pageUrl("boxes"), "box-oks");
+    const sent = "sent to /applications";
+    assert.deepEqual(seen, {
+      submit: sent,
+      ok: sent,
+      // An alert asks nothing, and Escape closes it as its OK does.
+      alert: "stopped",
+      twice: sent,
+      cancel: "stopped",
+      later: "stopped",
+      neverPressed: "stopped",
+      longPressed: "stopped",
+      handedBack: "stopped",
+      // A press after Hand back ends nothing of it, and one more press while the box waits is fine.
+      takenAgain: "stopped",
+      pressedAgain: sent,
+      agentDrives: "stopped",
+      agentMoved: "stopped",
+      otherTab: [sent, "stopped"],
+      left: 0,
+    });
+  },
+);

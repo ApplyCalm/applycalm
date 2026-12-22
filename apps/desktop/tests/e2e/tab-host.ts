@@ -75,6 +75,8 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-box-owners.ts")).boxOwnersOfTab({ page, result });
       if (run === "box-words")
         return (await import("./tab-box-words.ts")).boxWordsOfTab({ page, result });
+      if (run === "box-oks")
+        return (await import("./tab-box-oks.ts")).boxOksOfTab({ page, result });
       return (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN });
     })
     .then(() => app.exit(0), fail);
