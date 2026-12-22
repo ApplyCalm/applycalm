@@ -11,7 +11,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { openPdf, type PDFDocumentProxy } from "@applycalm/resume-engine/pdf-view";
 import { Button, FOCUS, IconButton } from "@applycalm/ui";
-import { useLanguage } from "../i18n.ts";
+import { percent, year } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { onMac } from "../shortcuts.ts";
 import { asksFind } from "../workspace/thread-find.ts";
 import { PdfBox } from "./PdfBox.tsx";
@@ -155,13 +156,13 @@ type Layout = ReturnType<typeof useLayout>;
 /** The page in view of how many, a step each way, and the zoom, as T3 Code's viewer has them. */
 function Toolbar({ layout }: { readonly layout: Layout }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const { current, count, scale, zoom } = layout;
-  const percent = new Intl.NumberFormat(language, { style: "percent" }).format(scale);
+  const zoomed = percent(scale, locale);
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-1">
       <span data-part="pdf-page" aria-live="polite" className="me-auto text-small tabular-nums">
-        {t("pdf.page", { at: current + 1, of: count })}
+        {t("pdf.page", { at: year(current + 1, locale), of: year(count, locale) })}
       </span>
       <IconButton
         icon={ChevronUp}
@@ -184,10 +185,10 @@ function Toolbar({ layout }: { readonly layout: Layout }) {
       <Button
         kind="plain"
         size="small"
-        aria-label={zoom === null ? t("pdf.fitWidth") : t("pdf.zoomed", { percent })}
+        aria-label={zoom === null ? t("pdf.fitWidth") : t("pdf.zoomed", { percent: zoomed })}
         onClick={layout.fitWidth}
       >
-        {zoom === null ? t("pdf.fitWidth") : percent}
+        {zoom === null ? t("pdf.fitWidth") : zoomed}
       </Button>
       <IconButton
         icon={Plus}

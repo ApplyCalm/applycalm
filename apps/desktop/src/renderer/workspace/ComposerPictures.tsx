@@ -13,9 +13,8 @@ import { useTranslation } from "react-i18next";
 import { Button, CutText, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { cancelWaiting } from "./box-draft.ts";
 import { COMPOSER_FIELD } from "./composer-send.ts";
-import type { Language } from "../../shared/settings.ts";
-import { count, isolated, megabytes } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { count, isolated, type Locale, megabytes } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 export { PicturePreview, PictureStrip } from "./PictureStrip.tsx";
 import { SOURCE_BYTES } from "./photo.ts";
 import { PHOTO_PIXELS } from "./photo-size.ts";
@@ -144,35 +143,35 @@ export function InterruptedFile({ name, replace, remove, early, onEarly }: Inter
 }
 
 /** Why a file was not attached. Each reason's words by its whole key (rule 23). */
-function refusedWords(t: TFunction, language: Language, refused: Refused): string {
+function refusedWords(t: TFunction, locale: Locale, refused: Refused): string {
   if (refused.reason === "readFailed")
     return t("composer.refused.readFailed", { name: isolated(refused.picture) });
   const name = "picture" in refused ? refused.picture : undefined;
-  const size = megabytes(PICTURE_BYTES_MAX / 1024 / 1024, language);
+  const size = megabytes(PICTURE_BYTES_MAX / 1024 / 1024, locale);
   const words: Record<typeof refused.reason, string> = {
     kind: name === undefined ? t("composer.refused.kindOf") : t("composer.refused.kind", { name }),
     conversion: t("composer.refused.conversion", { name }),
-    pixels: t("composer.refused.pixels", { name, max: count(PHOTO_PIXELS / 1_000_000, language) }),
+    pixels: t("composer.refused.pixels", { name, max: count(PHOTO_PIXELS / 1_000_000, locale) }),
     size:
       name === undefined
         ? t("composer.refused.sizeOf", { size })
         : t("composer.refused.size", {
             name,
             size,
-            source: megabytes(SOURCE_BYTES / 1024 / 1024, language),
+            source: megabytes(SOURCE_BYTES / 1024 / 1024, locale),
           }),
-    name: t("composer.refused.name", { max: count(PICTURE_NAME_MAX, language) }),
-    count: t("composer.refused.count", { max: count(PICTURES_MAX, language) }),
+    name: t("composer.refused.name", { max: count(PICTURE_NAME_MAX, locale) }),
+    count: t("composer.refused.count", { max: count(PICTURES_MAX, locale) }),
     total: t("composer.refused.total", {
-      size: megabytes(PICTURES_BYTES_MAX / 1024 / 1024, language),
+      size: megabytes(PICTURES_BYTES_MAX / 1024 / 1024, locale),
     }),
     early: t("composer.refused.early"),
     unopened: t("composer.refused.unopened"),
     noText: t("composer.refused.noText", { name }),
     unreadable: t("composer.refused.unreadable", { name }),
     expanded: t("composer.refused.expanded", { name, size }),
-    longText: t("composer.refused.longText", { name, max: count(DOCUMENT_TEXT_MAX, language) }),
-    textTotal: t("composer.refused.textTotal", { max: count(DOCUMENT_TEXT_MAX, language) }),
+    longText: t("composer.refused.longText", { name, max: count(DOCUMENT_TEXT_MAX, locale) }),
+    textTotal: t("composer.refused.textTotal", { max: count(DOCUMENT_TEXT_MAX, locale) }),
     notReady: t("composer.refused.notReady"),
   };
   if ("readFailed" in refused)
@@ -213,7 +212,7 @@ export function DraftFilesNote({ attached }: { readonly attached: boolean }) {
 
 export function RefusedNote({ refused }: { readonly refused: Refused | undefined }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   // The region is there before its words, so a screen reader says them when they come.
   return (
     <p
@@ -225,7 +224,7 @@ export function RefusedNote({ refused }: { readonly refused: Refused | undefined
           : `max-h-[2lh] overflow-y-auto overscroll-contain text-small leading-5 wrap-anywhere text-danger ${FOCUS}`
       }
     >
-      {refused === undefined ? null : refusedWords(t, language, refused)}
+      {refused === undefined ? null : refusedWords(t, locale, refused)}
     </p>
   );
 }

@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ANSWER_TEXT_MAX, type AnswerEdit, type SavedAnswer } from "../../shared/answers.ts";
 import { count } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import type { Fields, Read } from "../profile/form-values.ts";
 import { FormPage } from "../profile/FormPage.tsx";
 import { type Save, SaveRow, useSubmit } from "../profile/use-submit.tsx";
@@ -92,13 +92,13 @@ interface AnswerFormProps {
 
 export function AnswerForm({ route, state, answer, save, remove, asked }: AnswerFormProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const { problems, failed, onSubmit } = useSubmit(readAnswer(answer.id), save);
   const problem =
     problems.answer === "required"
       ? t("form.required")
       : problems.answer === "tooLong"
-        ? t("form.tooLong", { max: count(ANSWER_TEXT_MAX, language) })
+        ? t("form.tooLong", { max: count(ANSWER_TEXT_MAX, locale) })
         : undefined;
   return (
     <FormPage

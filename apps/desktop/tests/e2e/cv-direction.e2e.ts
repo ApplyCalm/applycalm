@@ -53,8 +53,10 @@ const MIXED = {
   ar: "WebGL: بنيت أدوات الخرائط للسعاة.",
   en: "أطلس لومن: Built the courier map tools.",
 };
+/** The job's organisation, named in the other language than the CV's. */
+const ORG = { ar: "Corvid Studio Ltd.", en: "شركة كورفيد." };
 const turnsFor = (cv: Language) => [
-  importTurn(cv, [MIXED[cv]]),
+  importTurn(cv, [MIXED[cv]], ORG[cv]),
   { calls: firstTurnCalls(FORM) },
   FIT_TURN,
   {
@@ -181,6 +183,9 @@ for (const [language, appearance, cv] of [
         const own = runs(cv === "ar" ? "rtl" : "ltr");
         assert.deepEqual(await drawn(card.getByText(LUMEN[cv].line, { exact: true })), own);
         assert.deepEqual(await drawn(card.locator("del", { hasText: MIXED[cv] })), own);
+        // The entry's heading starts with the organisation, which reads in its own direction.
+        const org = card.locator("h3 bdi", { hasText: ORG[cv] });
+        assert.deepEqual(await drawn(org), runs(other(cv)));
         // So do the lines the CV keeps as they were, all in English: the skills, name and title.
         for (const text of ["TypeScript · WebGL", "Rana Example", "Support engineer"]) {
           assert.deepEqual(await drawn(card.getByText(text, { exact: true })), runs("ltr"));

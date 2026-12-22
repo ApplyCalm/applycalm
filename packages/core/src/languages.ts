@@ -7,6 +7,9 @@ export const LanguageCode = Schema.String.check(
   Schema.isPattern(/^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|\d{3}))?$/),
 );
 
+/** Whether `code` is written as a language's code, as a CV's language may be any words. */
+export const isLanguageCode = Schema.is(LanguageCode);
+
 /** The one spelling of a language's code, so "EN" and "en" are one language. */
 export const canonicalCode = (code: string): string => Intl.getCanonicalLocales(code)[0] ?? code;
 

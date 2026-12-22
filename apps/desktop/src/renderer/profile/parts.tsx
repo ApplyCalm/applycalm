@@ -2,15 +2,14 @@
 import type { TFunction } from "i18next";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
-import { year } from "../format.ts";
-import type { Language } from "../../shared/settings.ts";
+import { type Locale, year } from "../format.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { linesOf } from "./form-values.ts";
 
 /** When a job ran, such as "2019 to 2022", or "2022 to now" for the job the person holds. */
-export function years(t: TFunction, language: Language, from: number, to?: number): string {
-  if (to === undefined) return t("profile.toNow", { from: year(from, language) });
-  return t("profile.years", { from: year(from, language), to: year(to, language) });
+export function years(t: TFunction, locale: Locale, from: number, to?: number): string {
+  if (to === undefined) return t("profile.toNow", { from: year(from, locale) });
+  return t("profile.years", { from: year(from, locale), to: year(to, locale) });
 }
 
 /**
@@ -19,12 +18,12 @@ export function years(t: TFunction, language: Language, from: number, to?: numbe
  */
 export function someYears(
   t: TFunction,
-  language: Language,
+  locale: Locale,
   from: number | undefined,
   to: number | undefined,
 ): string | undefined {
-  if (from !== undefined) return years(t, language, from, to);
-  return to === undefined ? undefined : year(to, language);
+  if (from !== undefined) return years(t, locale, from, to);
+  return to === undefined ? undefined : year(to, locale);
 }
 
 interface ActionLinkProps {
@@ -94,6 +93,35 @@ export function Chips({ names }: { readonly names: readonly string[] }) {
       {names.map((name) => (
         <li key={name} className="rounded-chip border border-line px-1.5 text-meta text-ink-muted">
           <bdi>{name}</bdi>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A fact of the person's, under its name. */
+export function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-small text-ink-muted">{name}</dt>
+      <dd className="text-body">{children}</dd>
+    </div>
+  );
+}
+
+/** A fact of several lines, such as the languages, one line each. */
+export function FactLines({
+  lines,
+  dir,
+}: {
+  readonly lines: readonly string[];
+  readonly dir?: "ltr";
+}) {
+  return (
+    <ul>
+      {lines.map((line) => (
+        <li key={line}>
+          <bdi dir={dir}>{line}</bdi>
         </li>
       ))}
     </ul>

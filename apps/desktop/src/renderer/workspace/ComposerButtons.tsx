@@ -3,7 +3,7 @@ import { type MouseEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@applycalm/ui";
 import { count } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { buttonsOf, type OffReason, slipped } from "./composer-send.ts";
 import { useStopPhase } from "./use-stop-phase.ts";
 
@@ -25,14 +25,14 @@ export interface ComposerButtonsProps {
 /** Why the send button is off, in the person's words. Each reason has a key of its own. */
 function useReason(why: OffReason | undefined, max: number | undefined): string | undefined {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   if (why === "loading") return t("composer.off.loading");
   if (why === "unavailable") return t("composer.off.unavailable");
   if (why === "sending") return t("composer.sending");
   if (why === "reading") return t("composer.off.reading");
   if (why === "interrupted") return t("composer.off.interrupted");
   if (why === "long" && max !== undefined)
-    return t("composer.off.long", { max: count(max, language) });
+    return t("composer.off.long", { max: count(max, locale) });
   return why === "words" ? t("composer.placeholderPictures") : undefined;
 }
 

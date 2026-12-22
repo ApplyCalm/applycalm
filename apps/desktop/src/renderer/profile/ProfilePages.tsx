@@ -1,3 +1,4 @@
+import type { Preferences } from "@applycalm/core/preferences";
 import type { ReactNode } from "react";
 import type {
   CertificationInput,
@@ -13,6 +14,7 @@ import { CertificationForm } from "./CertificationForm.tsx";
 import { ContactForm } from "./ContactForm.tsx";
 import { EntryForm } from "./EntryForm.tsx";
 import { JobForm } from "./JobForm.tsx";
+import { PreferencesForm } from "./PreferencesForm.tsx";
 import { Profile } from "./Profile.tsx";
 import type { Remove, Removing } from "./Removal.tsx";
 import { StudyForm } from "./StudyForm.tsx";
@@ -22,6 +24,7 @@ import { WorkForm } from "./WorkForm.tsx";
 /** How each form saves, and how a row is removed. A preview page saves nothing. */
 export interface ProfileSaves {
   readonly contact: Save<ContactInput>;
+  readonly preferences: Save<Preferences>;
   readonly job: Save<JobInput>;
   readonly entry: Save<EntryInput>;
   readonly work: Save<JobWorkInput>;
@@ -32,6 +35,7 @@ export interface ProfileSaves {
 
 export const NO_SAVES: ProfileSaves = {
   contact: undefined,
+  preferences: undefined,
   job: undefined,
   entry: undefined,
   work: undefined,
@@ -95,6 +99,15 @@ export function ProfilePages(props: ProfilePagesProps) {
   if (id === "contact")
     return (
       <ContactForm route={route} contact={profile.contact} state={state} save={saves.contact} />
+    );
+  if (id === "preferences")
+    return (
+      <PreferencesForm
+        route={route}
+        preferences={profile.preferences}
+        state={state}
+        save={saves.preferences}
+      />
     );
   if (id === "new-job") return <JobForm route={route} state={state} save={saves.job} />;
   if (id === "new-study") return <StudyForm route={route} state={state} save={saves.study} />;

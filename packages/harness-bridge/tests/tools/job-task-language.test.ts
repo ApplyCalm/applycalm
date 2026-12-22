@@ -36,7 +36,7 @@ const ANSWERS = [{ question: "When can you start?", answer: "In May." }];
 const SAVED = [{ question: "When can you start?", answer: "In May.", language: "en" }];
 
 /** Every job turn, for a person who wrote nothing, in an app set to `appLanguage`. */
-async function turnsIn(appLanguage: "en" | "ar") {
+async function turnsIn(appLanguage: string) {
   const told = { messages: [], newMessages: [], appLanguage, pictures: [] };
   const made = { job: JOB, cv: "resume.pdf", kept: null, ...told };
   return [
@@ -56,7 +56,7 @@ const readLanguage = Schema.decodeUnknownSync(
 const languageOf = (task: string) => readLanguage(task.slice(task.lastIndexOf("\n") + 1));
 
 void test("every job turn hands the agent the app's language as data", async () => {
-  const languages: ToldAfterSite["appLanguage"][] = ["en", "ar"];
+  const languages: ToldAfterSite["appLanguage"][] = ["en", "ar", "fa"];
   for (const appLanguage of languages) {
     for (const { task } of await turnsIn(appLanguage)) {
       assert.deepEqual(languageOf(task), { appLanguage });
@@ -68,7 +68,7 @@ void test("every job prompt names the app's language as the person's, and a repl
   for (const { prompt } of await turnsIn("ar")) {
     assert.match(
       prompt,
-      /The person's language is the app's language, under appLanguage in the data: en for English, ar for Arabic\./,
+      /The person's language is the app's language, under appLanguage in the data as a code, such as en for English or ar for Arabic\./,
     );
     assert.match(prompt, /Write in it all the person reads from you, such as notes, reasons/);
     assert.match(prompt, /A reply to a message is in that message's language\./);

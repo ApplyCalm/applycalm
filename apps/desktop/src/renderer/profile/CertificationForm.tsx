@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { isolated, year } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import type { Certification, CertificationInput } from "../../shared/profile.ts";
 import { TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
@@ -27,7 +27,7 @@ export function CertificationForm({
   removing,
 }: CertificationFormProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const { problems, failed, onSubmit } = useSubmit(
     (get) => readCertification(get, certification?.id ?? null),
     save,
@@ -66,8 +66,8 @@ export function CertificationForm({
         <TextField
           name="year"
           label={t("certification.year")}
-          defaultValue={given === undefined ? "" : year(given, language)}
-          description={t("job.yearHint", { example: year(2022, language) })}
+          defaultValue={given === undefined ? "" : year(given, locale)}
+          description={t("job.yearHint", { example: year(2022, locale) })}
           error={problem(problems.year)}
         />
       </div>

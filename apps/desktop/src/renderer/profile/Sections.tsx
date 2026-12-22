@@ -3,7 +3,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFrameData } from "../frame/frame-data.ts";
 import { isolated, year } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import type { Entry, Job, Profile as ProfileData } from "../../shared/profile.ts";
 import { Dot } from "@applycalm/ui";
 import { ActionLink, Chips, Lines, Rows, Section, someYears } from "./parts.tsx";
@@ -130,7 +130,7 @@ function OtherEntries({ profile }: { readonly profile: ProfileData }) {
 
 function Studies({ profile }: { readonly profile: ProfileData }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   return (
     <Section
       title={t("profile.education")}
@@ -145,7 +145,7 @@ function Studies({ profile }: { readonly profile: ProfileData }) {
               key={study.id}
               id={study.id}
               name={study.what}
-              details={[study.where, someYears(t, language, study.from, study.to)]}
+              details={[study.where, someYears(t, locale, study.from, study.to)]}
             />
           ))}
         </Rows>
@@ -156,7 +156,7 @@ function Studies({ profile }: { readonly profile: ProfileData }) {
 
 function Certifications({ profile }: { readonly profile: ProfileData }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   return (
     <Section
       title={t("profile.certifications")}
@@ -173,7 +173,7 @@ function Certifications({ profile }: { readonly profile: ProfileData }) {
               name={found.name}
               details={[
                 found.issuer,
-                found.year === undefined ? undefined : year(found.year, language),
+                found.year === undefined ? undefined : year(found.year, locale),
               ]}
             />
           ))}

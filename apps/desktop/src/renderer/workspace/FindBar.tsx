@@ -3,6 +3,8 @@ import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 
 import { useTranslation } from "react-i18next";
 import { FOCUS, IconButton } from "@applycalm/ui";
 import { findIn, type Finder, type Found } from "./find-marks.ts";
+import { year } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { onMac, popupOpen } from "../shortcuts.ts";
 import { asksFind } from "./thread-find.ts";
 
@@ -122,21 +124,24 @@ interface StepsProps {
 /** The match in hand of how many, a step each way and Close, over the end of the field. */
 function Steps({ has, found, said, onStep, onClose }: StepsProps) {
   const { t } = useTranslation();
-  const outcome = has ? said.found : undefined;
-  const none = outcome?.of === 0;
-  const heard = none ? t("find.saidNone") : t("find.said", { at: outcome?.at, of: outcome?.of });
+  const locale = useLocale();
+  const place = ({ at, of }: Found) => ({ at: year(at, locale), of: year(of, locale) });
+  const heard = ({ found: outcome }: Said) => {
+    if (!has || outcome === undefined) return "";
+    return outcome.of === 0 ? t("find.saidNone") : t("find.said", place(outcome));
+  };
   return (
     <div className="absolute end-1 flex items-center gap-1">
       <span aria-live="polite" className="sr-only">
         {/* A new element each time, so a screen reader says a count equal to the last one. */}
-        <span key={said.turn}>{outcome === undefined ? "" : heard}</span>
+        <span key={said.turn}>{heard(said)}</span>
       </span>
       <bdi
         aria-hidden="true"
         data-part="find-count"
         className={`min-w-10 shrink-0 text-center text-small tabular-nums ${has && found.of === 0 ? "text-danger" : "text-ink-muted"}`}
       >
-        {has ? t("find.count", { at: found.at, of: found.of }) : ""}
+        {has ? t("find.count", place(found)) : ""}
       </bdi>
       <IconButton
         icon={ChevronUp}

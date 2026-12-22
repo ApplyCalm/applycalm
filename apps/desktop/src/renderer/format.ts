@@ -1,5 +1,14 @@
 // Dates, times, durations and money in the language's own form (DESIGN.md, Type).
-import { directionOf, type Language } from "../shared/settings.ts";
+import { type Digits, directionOf, type Language } from "../shared/settings.ts";
+
+/** A language, and the digits its numbers are written in when it has a choice of them. */
+export type Locale = Language | `${Language}-u-nu-${Digits}`;
+
+/** Whether the person may choose the digits: Arabic is written with 0123 and with ٠١٢٣. */
+export const offersDigits = (language: Language): boolean => language === "ar";
+
+export const localeOf = (language: Language, digits: Digits): Locale =>
+  offersDigits(language) ? `${language}-u-nu-${digits}` : language;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -16,8 +25,8 @@ function sameDay(a: Date, b: Date): boolean {
   return a.toDateString() === b.toDateString();
 }
 
-function unit(value: number, name: "minute" | "hour" | "day", language: Language): string {
-  return new Intl.NumberFormat(language, {
+function unit(value: number, name: "minute" | "hour" | "day", locale: Locale): string {
+  return new Intl.NumberFormat(locale, {
     style: "unit",
     unit: name,
     unitDisplay: "narrow",
@@ -25,12 +34,12 @@ function unit(value: number, name: "minute" | "hour" | "day", language: Language
 }
 
 /** When something last changed, as short as a list row needs: 2m, 2h, Mon, or Nov 17. */
-export function sinceShort(then: Date, now: Date, language: Language): string {
+export function sinceShort(then: Date, now: Date, locale: Locale): string {
   const ago = now.getTime() - then.getTime();
-  if (ago < HOUR) return unit(Math.floor(ago / MINUTE), "minute", language);
-  if (sameDay(then, now)) return unit(Math.floor(ago / HOUR), "hour", language);
-  if (ago < WEEK) return new Intl.DateTimeFormat(language, { weekday: "short" }).format(then);
-  return dayMonth(then, language);
+  if (ago < HOUR) return unit(Math.floor(ago / MINUTE), "minute", locale);
+  if (sameDay(then, now)) return unit(Math.floor(ago / HOUR), "hour", locale);
+  if (ago < WEEK) return new Intl.DateTimeFormat(locale, { weekday: "short" }).format(then);
+  return dayMonth(then, locale);
 }
 
 /** The length of one count of the time since `ago`: a minute, an hour or a day. */
@@ -40,12 +49,12 @@ const elapsedStep = (ago: number) => (ago < HOUR ? MINUTE : ago < DAY ? HOUR : D
  * How long ago a check was made, counted as T3 Code counts it: 5m, 2h or 3d, and null under a
  * minute, where the words say "just now". A check dated after now reads as just made.
  */
-export function elapsedShort(then: Date, now: Date, language: Language): string | null {
+export function elapsedShort(then: Date, now: Date, locale: Locale): string | null {
   const ago = Math.max(0, now.getTime() - then.getTime());
   if (ago < MINUTE) return null;
   const step = elapsedStep(ago);
   const name = step === MINUTE ? "minute" : step === HOUR ? "hour" : "day";
-  return unit(Math.floor(ago / step), name, language);
+  return unit(Math.floor(ago / step), name, locale);
 }
 
 /** The milliseconds until `elapsedShort` next gives another answer. */
@@ -69,50 +78,63 @@ export function nextElapsedRead(then: Date, now: Date): number {
  */
 export const isolated = (text: string): string => `\u2068${text}\u2069`;
 
-export function dayMonth(date: Date, language: Language): string {
-  return new Intl.DateTimeFormat(language, { day: "numeric", month: "short" }).format(date);
+export function dayMonth(date: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date);
 }
 
-export function clock(date: Date, language: Language): string {
-  return new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(date);
+export function clock(date: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
 }
 
-export function duration(seconds: number, language: Language): string {
+export function duration(seconds: number, locale: Locale): string {
   const minutes = Math.floor(seconds / 60);
   const remaining = seconds % 60;
-  return new Intl.DurationFormat(language, {
+  return new Intl.DurationFormat(locale, {
     style: "short",
     secondsDisplay: minutes === 0 && remaining === 0 ? "always" : "auto",
   }).format({ minutes, seconds: remaining });
 }
 
-export function count(value: number, language: Language): string {
-  return new Intl.NumberFormat(language).format(value);
+export function count(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale).format(value);
 }
 
 /** A right-to-left line turns a symbol such as UK£ round, so there the currency is named in words. */
-export function moneyRange(money: Money, language: Language): string {
-  const format = new Intl.NumberFormat(language, {
+const moneyFormat = (currency: string, locale: Locale) =>
+  new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: money.currency,
-    currencyDisplay: directionOf(language) === "rtl" ? "name" : "symbol",
+    currency,
+    currencyDisplay: directionOf(locale) === "rtl" ? "name" : "symbol",
     maximumFractionDigits: 0,
   });
-  return format.formatRange(money.low, money.high);
+
+/** One amount of money, such as the lowest salary the person wants. */
+export const money = (amount: number, currency: string, locale: Locale): string =>
+  moneyFormat(currency, locale).format(amount);
+
+/** Two amounts, or one where both ends are the same, which Intl would mark as about right. */
+export const moneyRange = ({ low, high, currency }: Money, locale: Locale): string =>
+  low === high
+    ? money(low, currency, locale)
+    : moneyFormat(currency, locale).formatRange(low, high);
+
+/** A year or a page's number, such as 2022, with no group separator. */
+export function year(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, { useGrouping: false }).format(value);
 }
 
-/** A year, such as 2022, with no group separator. */
-export function year(value: number, language: Language): string {
-  return new Intl.NumberFormat(language, { useGrouping: false }).format(value);
+/** A share of a whole, such as "125%". */
+export function percent(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, { style: "percent" }).format(value);
 }
 
 /** A file's size, such as "184 kB", in the language's own form. */
-export function megabytes(value: number, language: Language): string {
-  return new Intl.NumberFormat(language, { style: "unit", unit: "megabyte" }).format(value);
+export function megabytes(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte" }).format(value);
 }
 
-export function kilobytes(value: number, language: Language): string {
-  return new Intl.NumberFormat(language, { style: "unit", unit: "kilobyte" }).format(value);
+export function kilobytes(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, { style: "unit", unit: "kilobyte" }).format(value);
 }
 
 /** Names joined as the language joins a list, such as "A, B and C". */

@@ -4,7 +4,7 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { clock } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { useAnswerDraft } from "./answer-draft.ts";
@@ -34,7 +34,7 @@ export function focusAnswer() {
 
 function Answered({ item }: QuestionProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   return (
     <>
       <div className="mt-3 border-s-2 border-line-strong ps-3">
@@ -43,7 +43,7 @@ function Answered({ item }: QuestionProps) {
       <p className="mt-2 flex flex-wrap items-center gap-x-3 text-small text-ink-muted">
         {item.sentAt === undefined
           ? null
-          : t("question.sentAt", { time: clock(item.sentAt, language) })}
+          : t("question.sentAt", { time: clock(item.sentAt, locale) })}
         {item.saved ? (
           <span className="flex items-center gap-1">
             <Icon icon={Bookmark} />

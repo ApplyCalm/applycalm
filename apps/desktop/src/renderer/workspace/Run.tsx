@@ -12,7 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { latestMoves } from "../latest.ts";
 import type { FeedItem, StepRow } from "../preview/model.ts";
 import { FOCUS, Icon } from "@applycalm/ui";
@@ -204,9 +204,9 @@ interface RunProps {
 
 function useRunLabel({ item, fold }: RunProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   if (item.seconds === null) return t("workspace.activity");
-  const time = duration(item.seconds, language);
+  const time = duration(item.seconds, locale);
   if (fold.live) return t("feed.working", { duration: time });
   return fold.stopped
     ? t("feed.stoppedAfter", { duration: time })

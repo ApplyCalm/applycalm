@@ -4,7 +4,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, typesLetter, useInertBehind, useSearch } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
-import type { CodexAccount } from "../../shared/settings.ts";
+import { type CodexAccount, directionOf } from "../../shared/settings.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import {
@@ -190,7 +190,7 @@ function PickerButton(props: ButtonProps) {
       ref={trigger}
       title={withShortcut(t, t("composer.agent"), AGENT_PICKER)}
       data-part="agent-picker"
-      data-part-edge={language === "ar" ? "start" : "end"}
+      data-part-edge={directionOf(language) === "rtl" ? "start" : "end"}
       onKeyDown={(event) => {
         if (!typesLetter(event)) return;
         event.preventDefault();

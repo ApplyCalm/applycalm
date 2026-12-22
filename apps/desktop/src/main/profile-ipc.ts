@@ -1,4 +1,5 @@
 // The IPC handlers of My profile. Each parses what the page sends before it is used (rule 26).
+import { Preferences } from "@applycalm/core/preferences";
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -20,6 +21,7 @@ export function serveProfile(window: BrowserWindow, workspace: Workspace): void 
   const store = openProfileStore(workspace);
   handle(window, CHANNELS.getProfile, Schema.Undefined, store.read);
   handle(window, CHANNELS.saveContact, ContactInputSchema, store.saveContact);
+  handle(window, CHANNELS.savePreferences, Preferences, store.savePreferences);
   handle(window, CHANNELS.saveJob, JobInputSchema, store.saveJob);
   handle(window, CHANNELS.saveEntry, EntryInputSchema, store.saveEntry);
   handle(window, CHANNELS.saveJobWork, JobWorkInputSchema, store.saveJobWork);

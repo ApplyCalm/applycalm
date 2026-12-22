@@ -4,6 +4,7 @@ import type { ProfileSaves } from "./ProfilePages.tsx";
 type Bridge = Pick<
   ApplyCalmBridge,
   | "saveContact"
+  | "savePreferences"
   | "saveJob"
   | "saveEntry"
   | "saveJobWork"
@@ -44,6 +45,10 @@ export function profileSaves(
   return {
     contact: async (input) => {
       await bridge.saveContact(input);
+      back();
+    },
+    preferences: async (input) => {
+      await bridge.savePreferences(input);
       back();
     },
     job: async (input) => {

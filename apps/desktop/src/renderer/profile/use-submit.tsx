@@ -1,10 +1,11 @@
 // What the three profile forms share: reading on Submit, naming problems, and a save that failed.
+import { LINE_MAX, LINES_MAX } from "@applycalm/core/preferences";
 import { Check } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count, year } from "../format.ts";
 import { ENTRY_TEXT_MAX } from "../../shared/profile.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { Button } from "@applycalm/ui";
 import { type Fields, fieldsOf, type Problem, type Read } from "./form-values.ts";
 import { saveGate } from "./save-gate.ts";
@@ -63,14 +64,22 @@ export function useProblemText(
   max = ENTRY_TEXT_MAX,
 ): (problem: Problem | undefined) => string | undefined {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   return (problem) => {
     if (problem === "required") return t("form.required");
-    if (problem === "year") return t("form.year", { example: year(2022, language) });
+    if (problem === "year") return t("form.year", { example: year(2022, locale) });
     if (problem === "toMissing") return t("job.toMissing");
     if (problem === "toBeforeFrom") return t("job.toBeforeFrom");
+    if (problem === "amount") return t("preferences.amount", { example: count(45_000, locale) });
+    if (problem === "tooLow") return t("preferences.tooLow");
+    if (problem === "currency") return t("preferences.noCurrency");
+    if (problem === "lines")
+      return t("preferences.lines", {
+        lines: count(LINES_MAX, locale),
+        max: count(LINE_MAX, locale),
+      });
     // Only the text of an entry or of a job's own work has a length the person can reach.
-    if (problem === "tooLong") return t("form.tooLong", { max: count(max, language) });
+    if (problem === "tooLong") return t("form.tooLong", { max: count(max, locale) });
     return undefined;
   };
 }

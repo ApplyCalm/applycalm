@@ -6,7 +6,7 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
 import { BlankSheet, Sheet } from "../cvs/Sheet.tsx";
 import { dayMonth } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import type { Kept, RecordEvent, Status } from "../preview/model.ts";
 import { Button, ContentText, Dot, Icon } from "@applycalm/ui";
 import { StatusMenu } from "../workspace/AgentHeader.tsx";
@@ -137,7 +137,7 @@ function SentActions({
 
 function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedCv | undefined }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const sheet = useId();
   const [shown, setShown] = useState(savedCv?.shown === true);
   // The sheet is drawn the first time it is shown, and kept while hidden, so it is drawn once.
@@ -162,7 +162,7 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
           <bdi dir="ltr">{kept.cv.file}</bdi>
           <Dot />
           <span data-cv-version="" className="text-ink-muted">
-            {cvVersion(t, kept.cv, language)}
+            {cvVersion(t, kept.cv, locale)}
           </span>
         </p>
         {savedCv === undefined ? null : (
@@ -237,7 +237,7 @@ function Job({ kept }: { readonly kept: Kept }) {
 /** What happened, by day: the record's events, and the day its posting closed. */
 function Activity({ kept }: { readonly kept: Kept }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const closed =
     kept.postingClosed === undefined
       ? []
@@ -252,7 +252,7 @@ function Activity({ kept }: { readonly kept: Kept }) {
         {lines.map((line) => (
           <li key={line.at.getTime()} className="flex gap-3">
             <span className="w-16 shrink-0 text-ink-muted tabular-nums">
-              {dayMonth(line.at, language)}
+              {dayMonth(line.at, locale)}
             </span>
             <span>{line.words}</span>
           </li>

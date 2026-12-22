@@ -4,11 +4,11 @@ import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { count, dayMonth, sinceShort } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
+import { nameOfLanguage } from "../language-names.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { Fact } from "../workspace/Facts.tsx";
-import { cvLanguageName } from "../workspace/words.ts";
 import { Sheet } from "./Sheet.tsx";
 import type { CvEntryLink, CvItem, CvsView, OpenCv } from "./view.ts";
 
@@ -26,10 +26,10 @@ interface CvRowProps {
 
 /** A row of the list: the CV's name and when it was last used, then its language and title. */
 function CvRow({ cv, selected, now }: CvRowProps) {
-  const { t } = useTranslation();
   const language = useLanguage();
+  const locale = useLocale();
   const { base } = useFrameData();
-  const used = useLastUsed(cv, (date) => sinceShort(date, now, language));
+  const used = useLastUsed(cv, (date) => sinceShort(date, now, locale));
   return (
     <a
       href={`${base}cv/${cv.id}`}
@@ -48,7 +48,7 @@ function CvRow({ cv, selected, now }: CvRowProps) {
           <span className="shrink-0 text-meta text-ink-muted tabular-nums">{used}</span>
         </span>
         <span className="flex min-w-0 items-center gap-2 text-small text-ink-muted">
-          <span className="shrink-0">{cvLanguageName(t, cv.language)}</span>
+          <span className="shrink-0">{nameOfLanguage(cv.language, language)}</span>
           <Dot />
           <CutText text={cv.title} className="min-w-0" />
         </span>
@@ -71,7 +71,7 @@ function Section({ title, children }: { readonly title: string; readonly childre
 
 /** The profile entries the CV shows, in its order, each opening in My profile. */
 function Entries({ entries }: { readonly entries: readonly CvEntryLink[] }) {
-  const language = useLanguage();
+  const locale = useLocale();
   const { base } = useFrameData();
   return (
     <ol className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-raised">
@@ -82,7 +82,7 @@ function Entries({ entries }: { readonly entries: readonly CvEntryLink[] }) {
             className={`flex items-center gap-3 px-4 py-2 hover:bg-sunken ${FOCUS}`}
           >
             <span className="w-4 shrink-0 text-small text-ink-muted tabular-nums">
-              {count(index + 1, language)}
+              {count(index + 1, locale)}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span data-entry="" className="text-body">
@@ -103,8 +103,9 @@ function Entries({ entries }: { readonly entries: readonly CvEntryLink[] }) {
 function CvRecord({ cv }: { readonly cv: OpenCv }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const locale = useLocale();
   const id = useId();
-  const used = useLastUsed(cv, (date) => dayMonth(date, language));
+  const used = useLastUsed(cv, (date) => dayMonth(date, locale));
   return (
     <section
       data-part="record"
@@ -121,7 +122,7 @@ function CvRecord({ cv }: { readonly cv: OpenCv }) {
           </p>
         </div>
         <dl aria-label={t("cvs.facts")} className="flex flex-wrap gap-1.5">
-          <Fact name={t("cvs.language")}>{cvLanguageName(t, cv.language)}</Fact>
+          <Fact name={t("cvs.language")}>{nameOfLanguage(cv.language, language)}</Fact>
           <Fact name={t("cvs.template")}>{t("cvs.classic")}</Fact>
           <Fact name={t("cvs.lastUsed")}>{used}</Fact>
         </dl>

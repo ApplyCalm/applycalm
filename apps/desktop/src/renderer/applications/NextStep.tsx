@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { clock } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import type { Listed, Waiting } from "../preview/model.ts";
 import { Icon } from "@applycalm/ui";
 import { statusMark, statusWord } from "../workspace/words.ts";
@@ -11,7 +11,7 @@ import { statusMark, statusWord } from "../workspace/words.ts";
  */
 export function NextStep({ application }: { readonly application: Listed }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   if (application.waiting === undefined) return null;
   const mark = statusMark(application.status);
   const words: Record<Waiting, string> = {
@@ -22,7 +22,7 @@ export function NextStep({ application }: { readonly application: Listed }) {
     cvChanges: t("waiting.cvChanges"),
     page: t("waiting.page"),
     form: t("waiting.form"),
-    ready: t("waiting.readySince", { time: clock(application.changed, language) }),
+    ready: t("waiting.readySince", { time: clock(application.changed, locale) }),
   };
   return (
     <span data-next="" className="flex shrink-0 items-center gap-1 text-meta text-ink-muted">

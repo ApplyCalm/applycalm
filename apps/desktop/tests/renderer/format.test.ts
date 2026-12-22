@@ -2,12 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clock,
+  count,
   dayMonth,
   duration,
   elapsedShort,
   isolated,
+  kilobytes,
+  localeOf,
+  megabytes,
+  money,
   moneyRange,
   nextElapsedRead,
+  offersDigits,
+  percent,
   sinceShort,
   untilElapsedChanges,
   year,
@@ -63,9 +70,44 @@ void test("in Arabic, a range of money names its currency in words, with no symb
   );
 });
 
+void test("a range whose ends are the same is one exact amount", () => {
+  const exact = { low: 30_000, high: 30_000, currency: "EUR" };
+  assert.equal(moneyRange(exact, "en"), "€30,000");
+  assert.equal(moneyRange(exact, "ar"), "30,000 يورو");
+});
+
 void test("a year is written with no group separator, in each language", () => {
   assert.equal(year(2022, "en"), "2022");
   assert.equal(year(2022, "ar"), "2022");
+});
+
+void test("in Arabic every number and date takes the digits the person chose", () => {
+  const arab = localeOf("ar", "arab");
+  const salary = { low: 55_000, high: 65_000, currency: "GBP" };
+  const written = [
+    sinceShort(earlier(5), now, arab),
+    elapsedShort(earlier(5), now, arab) ?? "",
+    dayMonth(now, arab),
+    clock(now, arab),
+    duration(125, arab),
+    count(12_345, arab),
+    money(55_000, "EGP", arab),
+    moneyRange(salary, arab),
+    year(2022, arab),
+    percent(1.25, arab),
+    megabytes(10, arab),
+    kilobytes(184, arab),
+  ];
+  for (const text of written) assert.match(text, /[٠-٩]/);
+  for (const text of written) assert.doesNotMatch(text, /[0-9]/);
+  assert.equal(year(2022, arab), "٢٠٢٢");
+  assert.equal(count(12_345, localeOf("ar", "latn")), "12,345");
+});
+
+void test("English has one form of digits, whatever was chosen for Arabic", () => {
+  assert.equal(offersDigits("ar"), true);
+  assert.equal(offersDigits("en"), false);
+  assert.equal(count(12_345, localeOf("en", "arab")), "12,345");
 });
 
 void test("a person's own words set in the app's line keep their own direction, isolated", () => {

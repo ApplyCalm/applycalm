@@ -84,11 +84,13 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const { openCode, piModel, cliModel } = agent;
   const piEffort = change.piModel ? change.piEffort : current.piEffort;
   const ownSetup = change.ownSetup ?? current.ownSetup;
+  const digits = change.digits ?? current.digits;
   const browserLook = change.browserLook ?? current.browserLook;
   const { codexAccounts, codexAccount } = current;
   return {
     language: change.language ?? current.language,
     appearance: change.appearance ?? current.appearance,
+    ...(digits === undefined ? {} : { digits }),
     ...(browserLook === undefined ? {} : { browserLook }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),

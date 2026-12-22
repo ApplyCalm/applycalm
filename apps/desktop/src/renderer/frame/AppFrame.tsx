@@ -14,7 +14,8 @@ import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
+import { screenLanguages } from "../language-names.ts";
 import { pickerWords } from "../picker-words.ts";
 import { isSettings } from "../settings/sections.ts";
 import {
@@ -75,10 +76,7 @@ function Person({ state }: { readonly state: SettingsState }) {
   const language = {
     label: t("settings.language.label"),
     selected: settings.language,
-    choices: [
-      { value: "en", label: t("settings.language.en") },
-      { value: "ar", label: t("settings.language.ar") },
-    ],
+    choices: screenLanguages(),
     onPick: (value: string) => {
       if (isLanguage(value)) choose({ language: value });
     },
@@ -164,7 +162,7 @@ function useDock(): Dock {
 function useRows() {
   const { t } = useTranslation();
   const { workingOn, base, now, threads } = useFrameData();
-  const language = useLanguage();
+  const locale = useLocale();
   const states = new Map(threads?.map((entry) => [entry.applicationId, entry]));
   return workingOn
     .map((application) => {
@@ -176,7 +174,7 @@ function useRows() {
         id: application.id,
         href: `${base}workspace/${application.id}`,
         role: application.role,
-        when: sinceShort(application.changed, now, language),
+        when: sinceShort(application.changed, now, locale),
         company: application.company,
         menuName: t("commands.jobMenu", { role: application.role }),
         step: application.waiting ? <NextStep application={application} /> : null,
@@ -210,7 +208,7 @@ interface AppFrameProps {
 /** The shared frame, given the app's words, destinations and applications in progress. */
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const { workingOn, base } = useFrameData();
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
@@ -229,7 +227,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       navigation={{ name: t("frame.navigation"), items: pages, current }}
       workingOn={{
         title: t("frame.workingOn"),
-        count: count(workingOn.length, language),
+        count: count(workingOn.length, locale),
         empty: t("frame.nothingInProgress"),
         rows,
         menu: commands.onRow,

@@ -21,7 +21,7 @@ const WORDS =
 // not they wrote anything (ARCHITECTURE §12.1; PROGRESS, Questions 78 and 88). A question card keeps
 // the form's words, since its answer goes into the form as it is and a saved answer matches them.
 const LANGUAGE =
-  "The person's language is the app's language, under appLanguage in the data: en for English, ar for Arabic. Write in it all the person reads from you, such as notes, reasons, evidence and handoff words. A reply to a message is in that message's language. Words for the employer, in a form, a CV, an email or a pack's answers, keep the language your steps give them, or the job posting's language where they give none. A question you ask about a form's field keeps the form's own words, and its draft the form's language, as the answer goes into the form as it is.";
+  "The person's language is the app's language, under appLanguage in the data as a code, such as en for English or ar for Arabic. Write in it all the person reads from you, such as notes, reasons, evidence and handoff words. A reply to a message is in that message's language. Words for the employer, in a form, a CV, an email or a pack's answers, keep the language your steps give them, or the job posting's language where they give none. A question you ask about a form's field keeps the form's own words, and its draft the form's language, as the answer goes into the form as it is.";
 // The job holds the language its application goes out in: the posting's, or the one the person
 // picked on the fit card (ARCHITECTURE §12.5).
 const APPLICATION_LANGUAGE =
@@ -59,7 +59,7 @@ const COMPACT_PROMPT =
 export interface ToldMessages {
   readonly messages: readonly string[];
   readonly newMessages: readonly string[];
-  readonly appLanguage: "en" | "ar";
+  readonly appLanguage: string;
 }
 
 /**

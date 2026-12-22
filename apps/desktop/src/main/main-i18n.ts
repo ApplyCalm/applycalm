@@ -1,13 +1,11 @@
 import { createInstance, type i18n } from "i18next";
-import ar from "../../locales/ar/app.json";
-import en from "../../locales/en/app.json";
-import type { Language } from "../shared/settings.ts";
+import { type Language, messageResources } from "../shared/languages.ts";
 
 /** The main process's own messages, for the parts the system draws, such as the menu. */
 export async function startMainI18n(language: Language): Promise<i18n> {
   const instance = createInstance();
   await instance.init({
-    resources: { en: { app: en }, ar: { app: ar } },
+    resources: messageResources(),
     lng: language,
     ns: ["app"],
     defaultNS: "app",

@@ -25,6 +25,7 @@ import { folderOf } from "../../src/main/cv-saved.ts";
 import { tailoredCard } from "../../src/main/cv-tailored.ts";
 import { saveEntry } from "../../src/main/profile-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { languageOfTag } from "../../src/shared/languages.ts";
 import { testFolder } from "./folder.ts";
 
 const shared = "Measured distances";
@@ -32,7 +33,7 @@ const before = "Drew train routes";
 const hidden = "Confidential railway survey";
 const sample = new URL("../../../../packages/resume-engine/tests/fixtures/cv.pdf", import.meta.url);
 
-async function profile(workspace: Workspace, language: "en" | "ar") {
+async function profile(workspace: Workspace, language: "en" | "ar" | "ar-EG") {
   const common = { org: "Sample Geo", startDate: null, endDate: null, skills: [], useInCvs: true };
   const role = await workspace(
     addEntry({
@@ -77,14 +78,14 @@ async function profile(workspace: Workspace, language: "en" | "ar") {
   return { cv, role, exclude };
 }
 
-async function waiting(language: "en" | "ar" = "en") {
+async function waiting(language: "en" | "ar" | "ar-EG" = "en") {
   const folder = testFolder("cv-approval");
   const workspace = openWorkspace(folder);
   const { cv, role, exclude } = await profile(workspace, language);
   const messages = createInstance();
   await messages.init({
     resources: { en: { app: en }, ar: { app: ar } },
-    lng: language,
+    lng: languageOfTag(language) ?? language,
     defaultNS: "app",
   });
   const application = await workspace(
@@ -229,6 +230,14 @@ void test("Approve CV replaces files left by an interrupted Arabic approval", as
     "resume.json",
     "resume.pdf",
   ]);
+});
+
+void test("a CV tagged with its country's Arabic gets the Word file too", async () => {
+  const { folder, workspace, application, messages } = await waiting("ar-EG");
+  const approval = await workspace(toApprove(application, [], messages));
+  await workspace(saveApproval(folder, messages, approval, await readFile(sample)));
+  const at = await workspace(folderOf(folder, application));
+  assert.ok((await readdir(at)).includes("resume.docx"));
 });
 
 void test("rollback leaves a replacement file alone", async () => {

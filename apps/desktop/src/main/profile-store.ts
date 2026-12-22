@@ -9,6 +9,7 @@ import {
   type StoredEntry,
   updateEntry,
 } from "@applycalm/core/profile";
+import { type Preferences, withPreferences } from "@applycalm/core/preferences";
 import { changeEntry } from "@applycalm/core/keep-out";
 import { removeEntry } from "@applycalm/core/remove";
 import { Data, Effect } from "effect";
@@ -128,6 +129,17 @@ const saveRow = (
 export const saveStudy = (input: StudyInput) =>
   saveRow("education", input.studyId, studyEntry(input), (before) => editedStudy(input, before));
 
+/** Keeps what the person looks for on their profile, which their contact facts start. */
+export const savePreferences = (given: Preferences) =>
+  thenRead(
+    Effect.gen(function* () {
+      const profile = yield* loadProfile;
+      if (profile === undefined) return yield* new NotInProfile({ id: "contact" });
+      const preferences = withPreferences(profile.preferences, given);
+      return yield* saveProfile({ ...profile, preferences });
+    }),
+  );
+
 export const saveCertification = (input: CertificationInput) =>
   saveRow("certification", input.certificationId, certificationEntry(input), (before) =>
     editedCertification(input, before),
@@ -139,6 +151,7 @@ export const removeRow = (id: string) => thenRead(removeEntry(Number(id)));
 export interface ProfileStore {
   readonly read: () => Promise<Profile>;
   readonly saveContact: (input: ContactInput) => Promise<Profile>;
+  readonly savePreferences: (input: Preferences) => Promise<Profile>;
   /** Adds or changes the job, and answers with its id, so the page can add its entries. */
   readonly saveJob: (input: JobInput) => Promise<string>;
   readonly saveEntry: (input: EntryInput) => Promise<Profile>;
@@ -160,6 +173,7 @@ export function openProfileStore(workspace: Workspace): ProfileStore {
           }),
         ),
       ),
+    savePreferences: (input) => workspace(savePreferences(input)),
     saveJob: (input) => workspace(saveJob(input)),
     saveEntry: (input) => workspace(saveEntry(input)),
     saveJobWork: (input) => workspace(saveJobWork(input)),

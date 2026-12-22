@@ -12,10 +12,9 @@ import {
   type OpenCodeChoice,
   type CodexAccount,
   type CodexAccountAdd,
-  type Language,
 } from "../../../shared/settings.ts";
-import { elapsedShort } from "../../format.ts";
-import { useLanguage } from "../../i18n.ts";
+import { elapsedShort, type Locale } from "../../format.ts";
+import { useLocale } from "../../i18n.ts";
 import { type AddStage, type AddStep, addStep, CLOSED, opened, shut } from "./add-account-step.ts";
 import { AddAccountDialog, type AddOutcome } from "./AddAccountDialog.tsx";
 import {
@@ -139,9 +138,9 @@ export function checkedAtOf(read: ProvidersRead): Date | undefined {
 }
 
 /** "Checked 5m ago", as T3 Code words it, and "Checked just now" within the first minute. */
-function checkedWords(t: TFunction, at: Date | undefined, now: Date, language: Language) {
+function checkedWords(t: TFunction, at: Date | undefined, now: Date, locale: Locale) {
   if (at === undefined) return undefined;
-  const time = elapsedShort(at, now, language);
+  const time = elapsedShort(at, now, locale);
   return time === null
     ? t("settings.providers.checkedNow")
     : t("settings.providers.checkedAgo", { time });
@@ -330,7 +329,7 @@ function AddDialog({ section, onStartAdd, headingRef, stage, step, setStage }: A
 /** Settings' Providers: every provider the owner chose, found, installed and, for Codex, run. */
 export function ProvidersSection(props: ProvidersSectionProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const [stage, setStage] = useState(CLOSED);
   const step = addStep(
     stage,
@@ -353,7 +352,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
       <ProvidersPanel
         rows={rowsOf(props)}
         selected={account?.id ?? props.selected}
-        checked={checkedWords(t, checkedAtOf(read), props.now, language)}
+        checked={checkedWords(t, checkedAtOf(read), props.now, locale)}
         checking={read === "checking" || codex === "loading"}
         onRefresh={actions.onRefresh}
       >

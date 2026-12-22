@@ -12,6 +12,8 @@ import { useTranslation } from "react-i18next";
 import { textItemsOf } from "@applycalm/resume-engine/pdf-lines";
 import type { PDFDocumentProxy } from "@applycalm/resume-engine/pdf-view";
 import { FOCUS, IconButton } from "@applycalm/ui";
+import { year } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { pdfFindHits } from "./pdf-find.ts";
 
 // The longest phrase the field takes, as the thread's find.
@@ -124,7 +126,9 @@ type Find = ReturnType<typeof usePdfFind>;
 /** What the end of the field shows: the matching page in hand of how many, or that it searches. */
 function Count({ find }: { readonly find: Find }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   if (find.query.trim() === "" || find.failed) return null;
+  const at = find.pages.length === 0 ? 0 : find.at + 1;
   return (
     <bdi
       role="status"
@@ -133,7 +137,7 @@ function Count({ find }: { readonly find: Find }) {
     >
       {find.searching
         ? t("pdf.searching")
-        : t("find.count", { at: find.pages.length === 0 ? 0 : find.at + 1, of: find.pages.length })}
+        : t("find.count", { at: year(at, locale), of: year(find.pages.length, locale) })}
     </bdi>
   );
 }

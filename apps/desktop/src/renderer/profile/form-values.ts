@@ -15,7 +15,16 @@ import {
 export type Fields = (name: string) => string;
 
 /** What is wrong with one field. The form shows each in the person's language. */
-export type Problem = "required" | "year" | "toMissing" | "toBeforeFrom" | "tooLong";
+export type Problem =
+  | "required"
+  | "year"
+  | "toMissing"
+  | "toBeforeFrom"
+  | "tooLong"
+  | "amount"
+  | "tooLow"
+  | "currency"
+  | "lines";
 
 export type Read<I, K extends string> =
   | { readonly input: I }
@@ -44,8 +53,8 @@ export const skillsOf = (text: string): string[] =>
     .map((skill) => skill.trim())
     .filter((skill) => skill !== "");
 
-/** Arabic-Indic and Persian digits as Latin ones, so a year typed in either is read. */
-function latinDigits(text: string): string {
+/** Arabic-Indic and Persian digits as Latin ones, so a number typed in either is read. */
+export function latinDigits(text: string): string {
   return text.replaceAll(/[٠-٩۰-۹]/g, (digit) => String((digit.codePointAt(0) ?? 0) % 16));
 }
 
