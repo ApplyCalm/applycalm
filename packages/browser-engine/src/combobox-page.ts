@@ -359,6 +359,7 @@ export function readShownOptions(boxes: unknown): {
         return words === undefined ? [] : [{ element, words }];
       });
   });
-  const options = all.filter(({ words }) => words.length <= 300).slice(0, 50);
-  return { options, more: options.length < all.length };
+  const each = all.filter((one, at) => all.findIndex(({ words }) => words === one.words) === at);
+  const options = each.filter(({ words }) => words.length <= 300).slice(0, 50);
+  return { options, more: options.length < each.length };
 }
