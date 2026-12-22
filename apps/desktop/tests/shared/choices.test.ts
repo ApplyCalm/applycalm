@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { choicesOf } from "../../src/shared/choices.ts";
+
+void test("with nothing chosen, the app looks and asks as it did before the choices", () => {
+  assert.deepEqual(choicesOf({ language: "en", appearance: "system" }), {
+    textSize: "standard",
+    contrast: "standard",
+    motion: "system",
+    timeFormat: "language",
+    sendKey: "enter",
+    askBeforeArchive: true,
+    askBeforeForget: true,
+  });
+});
+
+void test("a choice made takes the place of its default, and leaves the rest", () => {
+  const chosen = choicesOf({ language: "en", appearance: "dark", askBeforeArchive: false });
+  assert.equal(chosen.askBeforeArchive, false);
+  assert.equal(chosen.askBeforeForget, true);
+  assert.equal("appearance" in chosen, false);
+});

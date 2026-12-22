@@ -2,9 +2,10 @@
 // Remove, which asks first as My profile's Remove does (DESIGN.md, My profile). Drawn on
 // 2026-12-03 while the owner was away (PROGRESS, Questions 17).
 import { Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ANSWER_TEXT_MAX, type AnswerEdit, type SavedAnswer } from "../../shared/answers.ts";
+import { ChoicesContext } from "../choices.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { Fields, Read } from "../profile/form-values.ts";
@@ -33,9 +34,10 @@ interface RemovalProps {
   readonly asked: boolean;
 }
 
-/** Remove at the form's other end, which asks in a dialog before it removes. */
+/** Remove at the form's other end, which asks in a dialog first unless the person turned that off. */
 function AnswerRemoval({ id, remove, asked }: RemovalProps) {
   const { t } = useTranslation();
+  const { askBeforeForget } = use(ChoicesContext);
   const [open, setOpen] = useState(asked);
   const [failed, setFailed] = useState(false);
   // A second Remove while the first still runs would ask the main process twice.
@@ -62,7 +64,11 @@ function AnswerRemoval({ id, remove, asked }: RemovalProps) {
           {t("profile.removeFailed")}
         </p>
       ) : null}
-      <Button kind="remove" icon={Trash2} onClick={() => setOpen(true)}>
+      <Button
+        kind="remove"
+        icon={Trash2}
+        onClick={() => (askBeforeForget ? setOpen(true) : confirm())}
+      >
         {t("answers.remove")}
       </Button>
       <ConfirmDialog

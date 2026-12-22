@@ -8,6 +8,7 @@ import {
   type Settings,
   type SettingsChange,
 } from "../shared/settings.ts";
+import { madeChoices } from "../shared/choices.ts";
 import { isMissing } from "./file-errors.ts";
 
 /** The file's value, or undefined when it is not JSON at all. */
@@ -102,6 +103,8 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   return {
     language: change.language ?? current.language,
     appearance: change.appearance ?? current.appearance,
+    ...madeChoices(current),
+    ...madeChoices(change),
     ...(digits === undefined ? {} : { digits }),
     ...(setup === undefined || setup === "done" ? {} : { setup }),
     ...(activity === undefined ? {} : { activity }),

@@ -7,6 +7,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { screenLanguages } from "../language-names.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
+import { AskRows, MessageRows, ReadingRows, TimeFormatRow } from "./ChoiceRows.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 /** Says that the person's last choice was not saved. */
@@ -145,8 +146,9 @@ function SetupRow() {
 }
 
 /**
- * Settings' General: the language of the app's screens, their appearance (rule 24), their digits,
- * and the set-up. Under it, how much of the agent's activity shows.
+ * Settings' General: the language of the app's screens, their appearance (rule 24), how they read
+ * and move, how numbers and times are written, the set-up, how much of the agent's
+ * activity shows, what sends a message and what asks first.
  */
 export function GeneralSettings({ state }: RowProps) {
   const { t } = useTranslation();
@@ -155,10 +157,21 @@ export function GeneralSettings({ state }: RowProps) {
       <SettingsSection title={t("settings.general.section")}>
         <LanguageRow state={state} />
         <AppearanceRow state={state} />
+        <ReadingRows state={state} />
         <DigitsRow state={state} />
+        <TimeFormatRow state={state} />
         <SetupRow />
       </SettingsSection>
       <ActivitySection state={state} />
+      <SettingsSection title={t("settings.general.messages")}>
+        <MessageRows state={state} />
+      </SettingsSection>
+      <SettingsSection
+        title={t("settings.general.asks")}
+        description={t("settings.general.asksNote")}
+      >
+        <AskRows state={state} />
+      </SettingsSection>
     </>
   );
 }

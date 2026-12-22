@@ -7,7 +7,7 @@ export function When({ at }: { readonly at: Date }) {
   return (
     <time
       dateTime={at.toISOString()}
-      className="w-16 shrink-0 text-meta text-ink-muted tabular-nums"
+      className="w-time shrink-0 text-meta text-ink-muted tabular-nums"
     >
       {clock(at, locale)}
     </time>

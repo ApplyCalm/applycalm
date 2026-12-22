@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Settings, SettingsChange } from "../shared/settings.ts";
+import { showChoices } from "./choices.ts";
 import { showLanguage } from "./i18n.ts";
 
 export interface SettingsState {
@@ -28,6 +29,7 @@ export function useSettings(initial: Settings): SettingsState {
       await i18n.changeLanguage(saved.language);
       showLanguage(i18n, saved.language);
     }
+    showChoices(saved);
     setSettings(saved);
     setSaveFailed(false);
   }

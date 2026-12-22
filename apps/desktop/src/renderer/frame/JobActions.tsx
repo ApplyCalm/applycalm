@@ -3,13 +3,15 @@ import type { TFunction } from "i18next";
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
+import { ChoicesContext } from "../choices.ts";
 import { isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { CommandDismissed } from "./covered.ts";
 import { useFrameData } from "./frame-data.ts";
 import type { Command } from "./Commands.tsx";
-import { type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
+import { archive, type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
 import { moveItems } from "./move-items.ts";
+import { PageAddressContext } from "./page-address.ts";
 import { restItems } from "./rest-items.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { markUnread } from "./visits.ts";
@@ -34,14 +36,21 @@ function useAsked() {
 }
 
 export function useJobActions() {
-  const { job, ask } = useAsked();
+  const { job, ask: askFirst } = useAsked();
   const { jobFailure } = useFrameData();
   const save = useSaveJob();
+  const address = use(PageAddressContext);
+  const { askBeforeArchive } = use(ChoicesContext);
+  // Deleting always asks, whatever the person chose for archiving.
+  const ask = (asked: Asked) => {
+    if (asked.kind === "delete" || askBeforeArchive) askFirst(asked);
+    else void save(asked.role, archive(asked.id, address));
+  };
   const dismissed = use(CommandDismissed);
   const { t } = useTranslation();
   const close = (event: Event) => {
     dismissed?.(event);
-    ask(undefined);
+    askFirst(undefined);
   };
   const dialog = job ? (
     <AskJob job={job} kind={job.kind} onClose={close} finalFocus={() => returnToRow(job.anchor)} />

@@ -17,7 +17,7 @@ export function PersonMenu({ initial, name, groups, words }: PersonMenuProps) {
     <SearchPicker
       part="person"
       label={name}
-      triggerClass="flex h-10 w-full items-center gap-2 rounded-control px-2 text-body hover:bg-line"
+      triggerClass="flex h-10 w-full items-center gap-2 rounded-control px-2 text-body hover:bg-lit"
       trigger={
         <>
           <span

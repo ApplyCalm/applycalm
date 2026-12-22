@@ -61,7 +61,7 @@ export function Tabs({ tabs, shown = 0, off = false, canClose, onShow, onClose }
             // Two tabs can show one address, so a tab is known by its place too.
             key={`${String(index)} ${tab.host}${tab.path}`}
             className={`flex h-8 max-w-56 items-center gap-1 rounded-t-control ps-3 pe-1 ${scroll ? "min-w-28" : "min-w-0"} ${
-              index === shown ? "border border-b-0 border-line bg-surface" : "hover:bg-line"
+              index === shown ? "border border-b-0 border-line bg-surface" : "hover:bg-lit"
             }`}
           >
             {/* A title that does not fit is cut at its own end, whatever the app's language. */}

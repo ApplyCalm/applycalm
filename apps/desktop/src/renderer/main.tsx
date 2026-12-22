@@ -2,11 +2,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { Root } from "./Root.tsx";
+import { showChoices } from "./choices.ts";
 import { startI18n } from "./i18n.ts";
 import { routeOf } from "./setup/steps.ts";
 
 const { settings, setAside } = await window.applycalm.getSettings();
 const i18n = await startI18n(settings.language);
+showChoices(settings);
 // A new data folder opens on its set-up, at the step the person was at. Any other address stays.
 if (location.hash === "" && settings.setup !== undefined)
   history.replaceState(null, "", `#${routeOf(settings.setup)}`);
