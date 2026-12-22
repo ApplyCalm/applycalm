@@ -294,7 +294,7 @@ function serveJobRuns(
     held,
     actionFailed: caught.actionFailed,
   });
-  serveDelete(window, { runs, workspace, folder, held, changed, failed: caught.actionFailed });
+  serveDelete(window, { ...served, folder, held, failed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     runs.takeControl(fill).catch(caught.takeFailed),

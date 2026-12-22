@@ -1,9 +1,11 @@
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { pauseQuestions } from "@applycalm/core/questions";
+import { tabWithPerson } from "@applycalm/core/resume";
 import { Effect } from "effect";
 import type { Driven, Runs } from "./job-tools.ts";
 import type { AnyScope, Current } from "./job-run.ts";
 import { jobUnderWay } from "./turn-ends.ts";
+import type { Workspace } from "./workspace.ts";
 
 export interface FillControl {
   readonly owner: "person" | "agent" | "held" | "posted";
@@ -49,32 +51,32 @@ export interface FillOwner extends TabOwner {
 }
 
 /** A press can land after the turn has left the queue. Quit still waits for its write. */
-const pauseFill = (runs: Runs, application: number, run: number) =>
-  jobUnderWay(
-    runs.quitting,
-    application,
-    runs.options.workspace(Effect.asVoid(pauseQuestions(application, run))),
-  );
+const save = (runs: Runs, application: number, change: Parameters<Workspace>[0]) =>
+  jobUnderWay(runs.quitting, application, runs.options.workspace(Effect.asVoid(change)));
 
 export function fillOwner(runs: Runs, application: number, driven: Driven, run: number): FillOwner {
   // The page can post a form before the harness starts. A Send it or Take control before the tools
   // came up gave the person the tab, and their control stands (Next 335).
   if (!driven.owner.isPersons()) runs.control.set(application, { owner: "agent" });
-  const pause = () => pauseFill(runs, application, run);
+  const pause = () => save(runs, application, pauseQuestions(application, run));
   driven.pause = pause;
+  const refusal = async (reason: "button" | "post") => {
+    if (runs.driven.get(application) !== driven || driven.pause !== pause) return;
+    // A new window reports the post before its form is held. At the tab limit it never opens.
+    if (reason === "post") {
+      if (runs.control.get(application)?.owner === "agent")
+        runs.control.set(application, { owner: "posted" });
+      return;
+    }
+    runs.control.set(application, { owner: "person" });
+    await pause();
+  };
   return {
     ...driven.owner,
     refused: async (reason) => {
       driven.owner.toPerson();
-      if (runs.driven.get(application) !== driven || driven.pause !== pause) return;
-      // A new window reports the post before its form is held. At the tab limit it never opens.
-      if (reason === "post") {
-        if (runs.control.get(application)?.owner === "agent")
-          runs.control.set(application, { owner: "posted" });
-        return;
-      }
-      runs.control.set(application, { owner: "person" });
-      await pause();
+      // The run keeps whose tab it is before it ends, as the app can close in between.
+      await Promise.all([refusal(reason), save(runs, application, tabWithPerson(run))]);
     },
   };
 }

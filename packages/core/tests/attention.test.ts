@@ -5,6 +5,7 @@ import { attentionOf } from "../src/attention.ts";
 import { handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
+import { keepPostingAnswer } from "../src/postings.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import type { RunEndNote } from "../src/run-events.ts";
 import { askSite, endRun, proposeRoute, startRun } from "../src/runs.ts";
@@ -99,3 +100,22 @@ for (const [name, note, kind] of ENDS)
       await inStore(folder, endRun(run, note === undefined ? "ended" : "failed", note));
       assert.equal((await waits(folder, application))?.kind, kind);
     }));
+
+void test("an application whose posting closed before the person applied waits on nothing", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await inStore(folder, startRun(application, "codex"));
+    await inStore(folder, askQuestion(fill, { question: "When can you start?" }));
+    assert.equal((await waits(folder, application))?.kind, "question");
+    await inStore(folder, keepPostingAnswer(application, "closed"));
+    assert.equal(await waits(folder, application), undefined);
+  }));
+
+void test("a turn that fails once its posting closed before the person applied is no news", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await inStore(folder, startRun(application, "codex"));
+    await inStore(folder, keepPostingAnswer(application, "closed"));
+    await inStore(folder, endRun(fill, "failed", { kind: "ended", reason: "stopped" }));
+    assert.equal(await waits(folder, application), undefined);
+  }));

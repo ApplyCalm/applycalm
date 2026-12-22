@@ -153,6 +153,11 @@ export interface TurnScope {
    * queued before they moved the tab from the browser bar (Next 103).
    */
   readonly unsent?: () => boolean;
+  /**
+   * Whether a turn the app goes on with by itself after a restart is still to start, asked as it
+   * would: the person can snooze or settle the application while the turn waits (job-resume.ts).
+   */
+  readonly stands?: () => Promise<boolean>;
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
@@ -416,6 +421,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
     }
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
+    if ("stands" in scope && !(await scope.stands())) return undefined;
     const begun = await startAfterHandover(runs, scope, start, begin);
     if (!begun) return undefined;
     if ("keepTailoring" in scope) runs.tailoring.add(scope.application);

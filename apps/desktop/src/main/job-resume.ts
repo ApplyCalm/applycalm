@@ -43,16 +43,17 @@ export function resumed(runs: Started, { next, stillCurrent }: Turns) {
     const user = runs.readers.currentApplication();
     return user !== undefined && user !== application && runs.control.has(user);
   };
+  const goes = async (application: number) =>
+    !formOfAnother(application) &&
+    (await workspace(goesOn)).some((one) => one.application === application);
   const alone: NextTurns = {
     ...next,
-    runTurn: async (scope) => !formOfAnother(scope.application) && next.runIfIdle(scope),
+    runTurn: (scope) => next.runIfIdle({ ...scope, stands: () => goes(scope.application) }),
   };
   const resumes: Resumed = {
     goOnAfterRestart: async (going) => {
-      for (const { application, link } of going) {
-        const still = (await workspace(goesOn)).some((one) => one.application === application);
-        if (still) await goOn(alone, application, link).catch(takeFailed);
-      }
+      for (const { application, link } of going)
+        if (await goes(application)) await goOn(alone, application, link).catch(takeFailed);
     },
     touched: (application) => requested.has(application) || runs.latestRun.has(application),
     stillCurrent: (application) => {

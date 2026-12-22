@@ -46,6 +46,12 @@ const row = (page: Page) => sidebar(page).getByRole("link", { name: /Garden Plan
 const menu = (page: Page) => page.getByRole("dialog");
 const option = (page: Page, label: string) =>
   menu(page).getByRole("option", { name: label, exact: true });
+/** Opens the row's job. The page opens it a moment after the press, which closes any menu. */
+const open = async (page: Page) => {
+  await row(page).click();
+  await shown(row(page).and(page.locator('[aria-current="page"]')));
+  await shown(page.locator("[data-part=agent]"));
+};
 /** The day it stands for follows the name of the choice. */
 const tomorrow = (page: Page, say: Say) =>
   menu(page).getByRole("option", { name: say("record.snoozeTomorrow") });
@@ -311,8 +317,7 @@ for (const language of ["en", "ar"] as const) {
     withJob(async (page, id, folder) => {
       const words = messagesOf(language);
       refuseThreadWrite(folder);
-      await row(page).click();
-      await shown(page.locator("[data-part=agent]"));
+      await open(page);
       const other = sidebar(page).locator('a[href^="#workspace/"]').filter({ hasNotText: name });
       const next = await other.getAttribute("href");
       assert.ok(next && next !== "#workspace/" + id);
@@ -337,8 +342,7 @@ for (const language of ["en", "ar"] as const) {
 
 void test("Settings closes on the record when archive finishes underneath it", LIMIT, () =>
   withJob(async (page, id) => {
-    await row(page).click();
-    await shown(page.locator("[data-part=agent]"));
+    await open(page);
     await row(page).press("Shift+F10");
     await option(page, say("commands.archive")).click();
     const confirm = page.getByRole("alertdialog");

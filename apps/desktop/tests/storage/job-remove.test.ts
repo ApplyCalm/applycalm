@@ -99,3 +99,36 @@ void test("a delete that fails keeps the application, whose next turn starts", (
     await Promise.all([jobs.stop(application), turn]);
     assert.equal((await workspace(runsOf(application))).length, 1);
   }));
+
+void test("a second delete of the same application ends as the first and erases nothing", () =>
+  waitingRuns(async ({ application, jobs, start, erase, ready }) => {
+    const turn = start();
+    await Promise.race([ready, turn]);
+    let erased = 0;
+    const once = async () => {
+      erased += 1;
+      await erase();
+    };
+    await Promise.all([jobs.remove(application, once), jobs.remove(application, once), turn]);
+    await jobs.remove(application, once);
+    assert.equal(erased, 1);
+    // No turn of it starts after the second one either.
+    await start();
+    assert.equal(jobs.working(application), false);
+  }));
+
+void test("a delete that failed can be asked for again", () =>
+  waitingRuns(async ({ workspace, application, jobs, erase }) => {
+    const refused = new Error("The disk refused.");
+    const fails = () => Promise.reject(refused);
+    await Promise.all([
+      assert.rejects(jobs.remove(application, fails), refused),
+      assert.rejects(jobs.remove(application, fails), refused),
+    ]);
+    await jobs.remove(application, erase);
+    const left = await workspace(listApplications);
+    assert.equal(
+      left.some(({ id }) => id === application),
+      false,
+    );
+  }));

@@ -3,6 +3,7 @@
 import { Effect } from "effect";
 import { AT_WORK, statusOf } from "./applications.ts";
 import { waitingFit } from "./fit.ts";
+import { closedBeforeApplying } from "./postings.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
@@ -63,10 +64,14 @@ function ofRuns(runs: readonly StoredRun[]) {
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }
 
-/** What `application` waits on the person for now, if anything. One that left work waits on nothing. */
+/**
+ * What `application` waits on the person for now, if anything. One that left work waits on nothing,
+ * nor does one whose posting closed before the person applied, which settled it.
+ */
 export const attentionOf = (application: number) =>
   Effect.gen(function* () {
     if (!AT_WORK.includes(yield* statusOf(application))) return undefined;
+    if (yield* closedBeforeApplying(application)) return undefined;
     const runs = yield* runsOf(application);
     const asked = (yield* waitingQuestions(application)).map(({ number }) => number);
     // One run's questions are one thing to answer, however many it asks.

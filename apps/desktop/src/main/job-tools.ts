@@ -5,6 +5,7 @@ import { agentDrives, personsFromStart, type TabOwner } from "@applycalm/browser
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
+import { tabWithPerson } from "@applycalm/core/resume";
 import { addRunEvent } from "@applycalm/core/runs";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
@@ -199,7 +200,7 @@ export async function tookControl(
   await cleanup([
     notify,
     async () => {
-      handed = await runs.options.workspace(handedOver(run));
+      handed = await runs.options.workspace(Effect.andThen(tabWithPerson(run), handedOver(run)));
     },
     async () => {
       if (handed || runs.working.get(application) !== fiber) return;

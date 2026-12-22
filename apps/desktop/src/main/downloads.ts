@@ -8,7 +8,7 @@ import { mkdirSync, renameSync, rmdirSync, statfsSync } from "node:fs";
 import { lstat, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/tab";
-import { applicationFolder } from "@applycalm/core/applications";
+import { applicationFolder, listApplications } from "@applycalm/core/applications";
 import {
   type Download,
   downloadName,
@@ -24,6 +24,7 @@ import {
   DOWNLOADS_AT_ONCE,
 } from "../shared/download-limits.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
+import { type FileWriters, fileWriters } from "./file-writers.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -61,12 +62,13 @@ export interface DownloadOptions {
   readonly limits?: DownloadLimits;
   /** What a quit waits for, which each file that came whole joins until it is kept. */
   readonly underWay?: UnderWay;
+  /** What a delete of an application stops and waits for: the app's own, unless a test gives one. */
+  readonly writers?: FileWriters;
 }
 
-/** What keeping a file that came needs, with the limits to hold to. */
-type Keeping = Pick<DownloadOptions, "workspace" | "folder" | "changed"> & {
-  readonly limits: DownloadLimits;
-};
+/** What keeping a file that came needs, with the limits to hold to, and what a delete waits for. */
+type Keeping = Pick<DownloadOptions, "workspace" | "folder" | "changed"> &
+  Required<Pick<DownloadOptions, "limits" | "writers">>;
 
 /** The folder of the workspace that holds each download while it comes. */
 export const downloadingIn = (folder: string): string => join(folder, "downloading");
@@ -119,11 +121,12 @@ const notKept = (name: string, why?: DownloadWhy): Download =>
     ? { file: downloadName(name), kept: false }
     : { file: downloadName(name), kept: false, why };
 
-/** Notes `download` in the feed of `application`. */
-async function note(options: Keeping, application: number, download: Download) {
-  await options.workspace(noteDownload(application, download));
-  options.changed(application);
-}
+/** Notes `download` in the feed of `application`, unless the person deleted it. */
+const note = (options: Keeping, application: number, download: Download) =>
+  options.writers.write(application, async () => {
+    await options.workspace(noteDownload(application, download));
+    options.changed(application);
+  });
 
 /**
  * Keeps a download in its application's folder when it came whole and has room there, with the
@@ -148,17 +151,17 @@ async function kept(options: Keeping, came: Came, owed: () => number): Promise<D
 
 /**
  * Keeps a download that came whole in its application's folder, and notes it either way, once
- * nothing of it is left coming.
+ * nothing of it is left coming. One of a deleted application is dropped.
  */
 async function keep(options: Keeping, came: Came, owed: () => number): Promise<void> {
-  let download: Download;
+  let download: Download | undefined;
   try {
-    download = await kept(options, came, owed);
+    download = await options.writers.write(came.application, () => kept(options, came, owed));
   } finally {
     await rm(came.path, { force: true });
     clearWait(options.folder, came.path);
   }
-  await note(options, came.application, download);
+  if (download !== undefined) await note(options, came.application, download);
 }
 
 /** Whether `at` is a folder there, and no link to one. */
@@ -188,10 +191,17 @@ export async function keepWhole(
   given: Pick<DownloadOptions, "workspace" | "folder">,
   failed: (error: unknown) => void,
 ): Promise<void> {
-  const options = { ...given, changed: () => undefined, limits: DOWNLOAD_LIMITS };
+  const options = {
+    ...given,
+    changed: () => undefined,
+    limits: DOWNLOAD_LIMITS,
+    writers: fileWriters,
+  };
   const root = wholeIn(given.folder);
   if (!(await isOwnFolder(downloadingIn(given.folder))) || !(await isOwnFolder(root))) return;
-  for (const application of await namesIn(root, "folders"))
+  // The app may have closed on the delete of one before its file was dropped.
+  const there = new Set((await given.workspace(listApplications)).map(({ id }) => String(id)));
+  for (const application of (await namesIn(root, "folders")).filter((id) => there.has(id)))
     for (const own of await namesIn(join(root, application), "folders"))
       for (const name of await namesIn(join(root, application, own), "files")) {
         const path = join(root, application, own, name);
@@ -272,7 +282,8 @@ function startsAnother(
  * application, the download is cancelled.
  */
 export function placeDownloads(given: DownloadOptions): PlaceDownload {
-  const options = { ...given, limits: given.limits ?? DOWNLOAD_LIMITS };
+  const { limits = DOWNLOAD_LIMITS, writers = fileWriters } = given;
+  const options = { ...given, limits, writers };
   const downloading = downloadingIn(options.folder);
   const { fileBytes, atOnce, room } = options.limits;
   const started = new Map<number, number>();
@@ -280,7 +291,7 @@ export function placeDownloads(given: DownloadOptions): PlaceDownload {
   const inTurn = oneKeepAtATime(options.underWay);
   return (download) => {
     const application = options.tabUser(download.tabId);
-    if (application === undefined) return undefined;
+    if (application === undefined || writers.refuses(application)) return undefined;
     if (!startsAnother(options, started, application, download)) return undefined;
     const { name } = download;
     if (download.total > fileBytes) {
@@ -299,6 +310,7 @@ export function placeDownloads(given: DownloadOptions): PlaceDownload {
     if (oldest !== undefined) stopFor(comingNow, oldest, "displaced");
     const coming: Coming = { stop: download.stop, bytes: 0, why: undefined };
     comingNow.push(coming);
+    const over = writers.coming(application, download.stop);
     const path = join(downloading, randomUUID());
     return {
       path,
@@ -307,6 +319,7 @@ export function placeDownloads(given: DownloadOptions): PlaceDownload {
         if (bytes > fileBytes) stopFor(comingNow, coming, "tooLarge");
       },
       ended: (completed, bytes) => {
+        over();
         const at = comingNow.indexOf(coming);
         if (at !== -1) comingNow.splice(at, 1);
         // A file can come whole between two reports of its progress.
