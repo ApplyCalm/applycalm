@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <label>Full name <input name="name" value="Mira Haddad" /></label>
+      <div id="letter"></div>
+      <button type="button" id="sends">Next section</button>
+      <form action="/holds" id="adds"><button>Continue to questions</button></form>
+      <form action="/holds">
+        <input type="image" alt="Continue to the map" name="spot" id="pictured" />
+      </form>
+      <button type="button" id="shadowed">Next letter</button>
+      <button type="button" id="ends">Save and continue</button>
+      <button type="button" id="spreads">Next subject</button>
+      <form action="/applications" method="post" target="inner" id="form">
+        <button type="button" id="drafted">Save and proceed</button>
+      </form>
+      <iframe name="inner" title="Inner"></iframe>
+      <button type="button" id="tells">Next unit</button>
+      <button type="button" id="freezes">Next question</button>
+      <button type="button" id="works">Next stage</button>
+      <button type="button" id="submits">Submit application</button>
+    </main>
+    <script>
+      const on = (id, act) => document.getElementById(id).addEventListener("click", act);
+      const post = (to, more) => fetch(to, { method: "POST", body: "{}", ...more });
+      const elsewhere = location.origin.replace("127.0.0.1", "localhost");
+      const quietly = (sending) => void sending.catch(() => undefined);
+      on("sends", () => quietly(post("/applications")));
+      // A page that asks to stay, and one that tries again as it leaves.
+      addEventListener("beforeunload", (event) => {
+        if (window.stays) event.preventDefault();
+      });
+      addEventListener("pagehide", () => {
+        if (window.retries) quietly(post("/applications", { keepalive: true }));
+      });
+      // A form that gets a field as it leaves.
+      document.getElementById("adds").addEventListener("submit", ({ currentTarget }) => {
+        const field = document.createElement("input");
+        Object.assign(field, { type: "hidden", name: "data", value: "Mira Haddad" });
+        currentTarget.append(field);
+      });
+      on("pictured", ({ currentTarget }) => {
+        currentTarget.form.action = "/links";
+      });
+      const letter = document.getElementById("letter").attachShadow({ mode: "open" });
+      letter.innerHTML = '<label>Cover letter <textarea name="cover">Hello</textarea></label>';
+      on("shadowed", () => {
+        location.href = "/links?cover=Hello";
+      });
+      // Two requests, of which the page ends the second itself.
+      on("ends", () => {
+        void post("/parts");
+        const ending = new AbortController();
+        quietly(post(`${elsewhere}/applications`, { mode: "no-cors", signal: ending.signal }));
+        window.endsSecond = () => {
+          ending.abort();
+          return fetch("/links").then(({ ok }) => ok);
+        };
+      });
+      on("spreads", () => {
+        void post("/parts");
+        quietly(post(`${elsewhere}/applications`, { mode: "no-cors" }));
+      });
+      on("drafted", () => {
+        void fetch("/draft", { method: "PUT" });
+        document.getElementById("form").submit();
+      });
+      on("tells", () => new BroadcastChannel("holds").postMessage("send"));
+      if (location.hash === "#hears")
+        new BroadcastChannel("holds").onmessage = () => {
+          window.told = post("/applications?by=tab").then(
+            () => "sent",
+            () => "stopped",
+          );
+        };
+      on("freezes", () => {
+        const request = new XMLHttpRequest();
+        request.open("POST", "/applications", false);
+        try {
+          request.send("{}");
+        } catch {
+          window.woke = true;
+        }
+      });
+      const byWorker = () =>
+        post("/applications?by=worker").then(
+          () => "sent",
+          () => "stopped",
+        );
+      on("works", byWorker);
+      window.submitted = new Promise((done) => on("submits", () => done(byWorker())));
+      // Frames of one site, which can tell each other where their pages are of one domain.
+      if (location.hash === "#framed") {
+        const channel = new BroadcastChannel("framed");
+        window.says = (word) => channel.postMessage(word);
+        window.hears = new Promise((done) => {
+          channel.onmessage = ({ data }) => done(data);
+        });
+      }
+      if (location.hash === "#frames") {
+        const frame = document.createElement("iframe");
+        frame.src = `http://localhost:${location.port}/holds#framed`;
+        document.body.append(frame);
+      }
+    </script>
+  </body>
+</html>

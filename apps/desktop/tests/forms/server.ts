@@ -81,6 +81,7 @@ const PAGES = {
   "slow-lists": {},
   "own-form": { action: "/applications" },
   steps: { action: "/applications" },
+  holds: { action: "/applications" },
   "person-fields": { action: "/applications" },
   "person-fields-frame": {},
   "odd-fields": { action: "/applications" },

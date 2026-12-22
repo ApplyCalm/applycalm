@@ -13,11 +13,15 @@ const TO = setOf("to الي");
 const PERSONS = setOf(
   [
     "submit apply send finish finalise finalize complete done confirm register",
+    "submitting applying sending finishing finalising finalizing completing confirming registering",
+    "submission confirmation registration checkout paying payments purchasing buying ordering",
+    "signing logging agreeing accepting consenting authorising authorizing",
     "with as via by using without sign signin signup login log account google linkedin email",
     "agree accept consent authorise authorize pay payment purchase buy order card cards",
     "file files document documents attachment attachments photo photos picture pictures image images",
     "video videos cv cvs resume resumes résumé résumés",
     "ارسال ارسل تقديم قدم تقدم انهاء اتمام اكمال اكمل تاكيد تسجيل باستخدام عبر بدون حساب مع جوجل",
+    "سيرتي صورتي ملفي ملفاتك صورك حسابك بريدك كضيف مرور برقم بالهاتف بهاتفك",
     "غوغل لينكد بريد ايميل دخول طريق مفضله فيديو فيديوهات بطاقات بطاقتك سيرتك ملفك صورتك",
     "موافقه موافق اوافق قبول دفع شراء بطاقه ملف ملفات مستند مستندات مرفق مرفقات صوره صور سيره",
   ].join(" "),
@@ -30,7 +34,8 @@ export function namesStep(name: string): boolean {
   const at = words.findIndex((word) => !isOne(word, BEFORE));
   const first = words[at];
   if (first === undefined) return false;
-  // "Add to favourites" adds nothing to the form.
-  if (isOne(first, ADDS)) return !isOne(words[at + 1] ?? "", TO);
+  // "Add to favourites" adds nothing to the form. Arabic writes "to the" as one with its word.
+  const after = words[at + 1] ?? "";
+  if (isOne(first, ADDS)) return !isOne(after, TO) && !after.startsWith("لل");
   return isOne(first, STEPS);
 }

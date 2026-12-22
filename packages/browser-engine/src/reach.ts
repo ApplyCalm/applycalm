@@ -13,6 +13,9 @@ export function watchReach(page: WebContents): void {
   page.once("destroyed", () => open.delete(page));
 }
 
+/** The page of each tab that is open. */
+export const openPages = (): readonly WebContents[] => [...open];
+
 /** Whether a frame of `opener` opened `page`, and `page` can still reach it. */
 function openedBy(page: WebContents, opener: WebContents): boolean {
   const from = page.isDestroyed() ? null : page.opener;
@@ -20,11 +23,21 @@ function openedBy(page: WebContents, opener: WebContents): boolean {
   return framesOf(opener).some(({ frameTreeNodeId }) => frameTreeNodeId === from.frameTreeNodeId);
 }
 
-/** Whether both show pages of one site, which can tell each other to send with no window between. */
+/** The sites that `page` and its frames show. */
+const sitesIn = (page: WebContents): ReadonlySet<string> =>
+  new Set(framesOf(page).flatMap(({ url }) => siteOf(url) ?? []));
+
+/** The end of the host of `page`, as "example.com", which every site of one company has. */
+const endOf = (page: WebContents): string =>
+  (siteOf(page.getURL())?.split(/[/:]+/)[1] ?? "").split(".").slice(-2).join(".");
+
+/**
+ * Whether both show a page or a frame of one site, which can tell each other to send with no window
+ * between. Chromium keeps frames apart whose pages are of two companies.
+ */
 function sharesSite(one: WebContents, other: WebContents): boolean {
-  if (one.isDestroyed() || other.isDestroyed()) return false;
-  const site = siteOf(one.getURL());
-  return site !== undefined && site === siteOf(other.getURL());
+  const sites = sitesIn(other);
+  return [...sitesIn(one)].some((site) => sites.has(site)) && endOf(one) === endOf(other);
 }
 
 const linked = (one: WebContents, other: WebContents): boolean =>

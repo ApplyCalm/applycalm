@@ -98,7 +98,8 @@ void test(
       person: { held: 0 },
       // The next act waits until the press can no longer be what sends.
       typed: { answer: ACTED, waited: true },
-      goesElsewhere: { held: true, anew: false },
+      // The same job's link, opened again, lets nothing go. Another job's starts anew.
+      goesElsewhere: { held: true, again: true, anew: false },
     });
     const sent = forms.requests.filter(({ method }) => method !== "GET");
     const paths = sent

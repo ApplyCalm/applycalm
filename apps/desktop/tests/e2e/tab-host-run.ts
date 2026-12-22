@@ -30,6 +30,7 @@ async function runHost(
     | "ats"
     | "slow-lists"
     | "own-form"
+    | "holds"
     | "steps",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
@@ -92,6 +93,9 @@ export const slowListsInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's answers on an employer's own form, which no playbook knows, on `address`. */
 export const ownFormInHost = (folder: string, address: string) =>
   runHost(folder, address, "own-form");
+
+/** Runs tab-host.ts's holds after such presses, on `address`, and gives how each ended. */
+export const holdsInHost = (folder: string, address: string) => runHost(folder, address, "holds");
 
 /** Runs tab-host.ts's presses of a form's step buttons, which no playbook knows, on `address`. */
 export const stepsInHost = (folder: string, address: string) => runHost(folder, address, "steps");

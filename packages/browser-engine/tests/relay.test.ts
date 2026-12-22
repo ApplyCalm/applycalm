@@ -117,7 +117,7 @@ void test("a worker that is gone, or cannot run on, is let go all the same", asy
   const { tab, sent } = scriptedTab({
     "Runtime.runIfWaitingForDebugger": () => Promise.reject(new Error("No such session")),
   });
-  const { relay } = await relayOn(tab);
+  const { relay, received } = await relayOn(tab);
   const params = { sessionId: "WORKER" };
   relay.send({ id: 4, sessionId: PAGE, method: "Target.detachFromTarget", params });
   await nextTurn();
@@ -127,6 +127,8 @@ void test("a worker that is gone, or cannot run on, is let go all the same", asy
     params,
     sessionId: undefined,
   });
+  // Playwright asked for that alone, so it hears that it was done.
+  assert.deepEqual(received, [{ id: 4, result: {}, sessionId: PAGE }]);
 });
 
 void test("the tab's events reach Playwright once the page is named, under the page's session", async () => {

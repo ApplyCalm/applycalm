@@ -31,10 +31,10 @@ if (userData === undefined || page === undefined || result === undefined) {
   // LinkedIn's host and the intranet's come from the local form server, an advert's is 0.0.0.0,
   // as a blocker of adverts answers, and no other name resolves, so the host reaches no site on
   // the internet (ENGINEERING §2.3).
-  const mapped = `MAP ${LINKEDIN} 127.0.0.1, MAP ${INTRANET} 127.0.0.1, MAP adverts.example 0.0.0.0`;
+  const names = [LINKEDIN, INTRANET, "*.orchard.example"].map((name) => `MAP ${name} 127.0.0.1`);
   app.commandLine.appendSwitch(
     "host-resolver-rules",
-    `${mapped}, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
+    `${names.join(", ")}, MAP adverts.example 0.0.0.0, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
   );
   // The agent opens and reads the form server's own sites, and LinkedIn's, which stand in for
   // the public web here. The intranet is no such site.
@@ -55,6 +55,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "ats") return (await import("./tab-ats.ts")).atsOfTab({ page, result });
       if (run === "own-form")
         return (await import("./tab-own-form.ts")).ownFormOfTab({ page, result });
+      if (run === "holds") return (await import("./tab-holds.ts")).holdsOfTab({ page, result });
       if (run === "steps") return (await import("./tab-steps.ts")).stepsOfTab({ page, result });
       if (run === "slow-lists")
         return (await import("./tab-slow-lists.ts")).slowListsOfTab({ page, result });

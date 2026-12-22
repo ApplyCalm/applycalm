@@ -16,7 +16,7 @@ import {
   type WindowOpenHandlerResponse,
   webContents as contents,
 } from "electron";
-import { pageLeft, personActs, pressCarried, pressTried } from "./agent-press.ts";
+import { pageLeft, pressCarried, pressTried, waitsStill } from "./agent-press.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
@@ -26,6 +26,7 @@ import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
 import { type Answer, type FormWatch, followForms, loadsPage, movedOff, passes } from "./held.ts";
+import { followOpenings, personMoves, personOpens } from "./opening.ts";
 import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
 import { refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
@@ -237,7 +238,8 @@ function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const pressed = sender !== undefined && mayPost(sender, Date.now());
   if (!moved && !refusedOpening(page, details) && pressed) return answer({ cancel: false });
   refusePost(sender ?? page);
-  pressTried(sender ?? page, Date.now());
+  if (moved) waitsStill(page, Date.now());
+  else pressTried(sender ?? page, Date.now(), details.url);
   refuse(page, details, answer);
 }
 
@@ -347,6 +349,7 @@ function follow(tabs: Tabs, page: WebContents): void {
   page.on("page-title-updated", tabs.titled);
   page.on("did-start-loading", changed);
   page.on("did-stop-loading", changed);
+  followOpenings(page);
 }
 
 /** Drops a tab whose page closed, as one a page closes itself, and shows the first if it showed. */
@@ -470,8 +473,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
 async function openIn(tabs: Tabs, page: WebContents, address: URL | undefined): Promise<void> {
   // Reloading the temporary blank page would cancel the requested site.
   if (address === undefined && preparing(page)) return;
-  // The person opens it, so what the page before tried for the agent's press is over.
-  personActs(page);
+  personOpens(page, address?.href ?? page.getURL());
   if (address === undefined) return page.reload();
   return openAddress(page, address, { window: tabs.window, limit: LOAD_LIMIT_MS }, (reason) => {
     if (reason) tabs.failed.set(page, { reason, retry: address });
@@ -512,7 +514,6 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   failedLoadOf(page);
   const onShown = <T>(act: (shown: WebContents) => T) => {
     const shown = shownPage(tabs);
-    if (shown !== undefined) personActs(shown);
     return shown === undefined ? undefined : act(shown);
   };
   return {
@@ -525,8 +526,8 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       return true;
     },
     closeOtherSources: (application) => closeOtherSources(pagesOf(tabs), application),
-    back: () => onShown((shown) => shown.navigationHistory.goBack()),
-    forward: () => onShown((shown) => shown.navigationHistory.goForward()),
+    back: () => onShown((shown) => personMoves(shown, -1)),
+    forward: () => onShown((shown) => personMoves(shown, 1)),
     reload: () => onShown((shown) => openIn(tabs, shown, tabs.failed.get(shown)?.retry)),
     place: (bounds) => {
       tabs.bounds = bounds;

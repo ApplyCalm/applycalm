@@ -171,12 +171,11 @@ async function sendTo(tab: RelayTab, command: Command, sessionId?: string): Prom
   const leaves =
     command.method === "Target.detachFromTarget" ? decodeSubSession(params) : Option.none();
   if (Option.isNone(leaves)) return tab.send(command.method, params, sessionId);
-  try {
-    await tab.send("Runtime.runIfWaitingForDebugger", {}, leaves.value.sessionId);
-  } finally {
-    // One that is gone, or that no one can resume, is let go all the same.
-    await tab.send(command.method, params, sessionId);
-  }
+  // One that is gone cannot be resumed, and the letting go tells Playwright how that went.
+  await Promise.allSettled([
+    tab.send("Runtime.runIfWaitingForDebugger", {}, leaves.value.sessionId),
+  ]);
+  await tab.send(command.method, params, sessionId);
   return {};
 }
 

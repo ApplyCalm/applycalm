@@ -1,0 +1,142 @@
+// What the runs of tab-host.ts that press a form's step buttons share: a tab on an employer's own
+// form, the presses in it, and the forms its line holds (tab-steps.ts, tab-holds.ts).
+import { writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { actTab, type ActScope } from "@applycalm/browser-engine/act";
+import { personActs } from "@applycalm/browser-engine/agent-press";
+import { elementsOf } from "@applycalm/browser-engine/elements";
+import type { Act } from "@applycalm/browser-engine/guard/act";
+import { dropForms, type HeldForm } from "@applycalm/browser-engine/held";
+import { navigateTab } from "@applycalm/browser-engine/navigate";
+import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
+import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
+import { app, BrowserWindow, type WebContents } from "electron";
+
+const SIZE = { width: 1000, height: 1200 };
+
+export interface Run {
+  readonly page: string;
+  readonly result: string;
+}
+
+/** The tab, the reader on it, the forms its line held since the last look, and the run. */
+export interface Tab {
+  readonly page: WebContents;
+  /** The person's own controls of the tab. */
+  readonly controls: BrowserTab;
+  readonly reader: PageReader;
+  readonly held: HeldForm[];
+  /** What waits for the next form the tab holds. */
+  readonly waiting: (() => void)[];
+  readonly run: Run;
+}
+
+export type Named = { readonly kind: "click" | "check" | "type"; readonly name: string };
+
+export async function actOn(
+  { reader, run }: Tab,
+  { kind, name }: Named,
+  more: Partial<ActScope> = {},
+) {
+  const read = await reader.snapshot();
+  const found = [...elementsOf("read" in read ? read.read.tree : "")];
+  const ref = found.find(([, seen]) => seen.name === name)?.[0] ?? "";
+  const ended = new AbortController().signal;
+  const scope = { folder: dirname(run.result), confirmedSites: [run.page], ended, ...more };
+  const act: Act =
+    kind === "check"
+      ? { kind, ref, checked: true }
+      : kind === "type"
+        ? { kind, ref, text: "Mira Haddad" }
+        : { kind, ref };
+  return actTab(reader, scope, act);
+}
+
+export const inPage = async (page: WebContents, script: string): Promise<unknown> =>
+  page.executeJavaScript(script);
+export const pressedIn = (page: WebContents) => inPage(page, "window.pressed.splice(0)");
+export const sitesOf = ({ held }: Tab) => held.splice(0).map(({ site }) => site);
+
+export const HOUR_MS = 60 * 60_000;
+
+/** Presses `name`, whose page sends, and drops what is held. */
+export async function pressHeld(tab: Tab, name: string) {
+  const answer = await actOn(tab, { kind: "click", name });
+  const sites = sitesOf(tab);
+  dropForms();
+  personActs(tab.page);
+  return { answer, sites };
+}
+
+/** A form its page sends itself, held so the page stays. */
+export async function stays(tab: Tab, name: string) {
+  const held = await pressHeld(tab, name);
+  return { ...held, stays: tab.page.getURL() === tab.run.page };
+}
+
+/** The person's own click on what `selector` finds in `page`. */
+export async function personClicks(page: WebContents, selector: string): Promise<void> {
+  const at = await inPage(
+    page,
+    `(() => { const { x, y } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [Math.round(x) + 5, Math.round(y) + 5]; })()`,
+  );
+  const [x, y] = Array.isArray(at) ? at.map(Number) : [];
+  if (x === undefined || y === undefined) throw new Error(`The page shows no ${selector}`);
+  const click = { x, y, button: "left", clickCount: 1 } as const;
+  page.sendInputEvent({ type: "mouseDown", ...click });
+  page.sendInputEvent({ type: "mouseUp", ...click });
+}
+
+// Gives a page its service worker, and sends through it.
+export const WORKS =
+  'new Promise((done) => { navigator.serviceWorker.addEventListener("controllerchange", () => done(true)); void navigator.serviceWorker.register("/steps-worker.js"); })';
+export const SENDS_BY_WORKER =
+  'fetch("/applications?by=worker", { method: "POST" }).then(() => "sent", () => "stopped")';
+
+/** Opens `address` in a tab that no script of `tab` can reach. */
+export async function openApart(tab: Tab, address: string): Promise<WebContents> {
+  const opened = new Promise<WebContents>((done) => {
+    app.once("web-contents-created", (_event, made) =>
+      made.once("did-finish-load", () => done(made)),
+    );
+  });
+  await inPage(tab.page, `open(${JSON.stringify(address)}, "", "noopener"); null`);
+  return opened;
+}
+
+/** Runs `body` on the run's page in a tab of its own, and writes what it saw. */
+export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>): Promise<void> {
+  const window = new BrowserWindow({
+    show: false,
+    ...SIZE,
+    webPreferences: { backgroundThrottling: false },
+  });
+  const held: HeldForm[] = [];
+  const waiting: (() => void)[] = [];
+  const controls = openTab(window, {
+    onState: () => undefined,
+    downloads: () => undefined,
+    personDrives: () => false,
+    forms: {
+      takes: () => true,
+      held: (form) => {
+        held.push(form);
+        for (const each of waiting.splice(0)) each();
+      },
+      ended: () => undefined,
+    },
+  });
+  const { page } = controls;
+  controls.place({ x: 0, y: 0, ...SIZE });
+  const reader = pageReaderFor(page);
+  try {
+    await navigateTab(page, reader, run.page, { kind: "job-link" });
+    writeFileSync(
+      run.result,
+      JSON.stringify(await body({ page, controls, reader, held, waiting, run })),
+    );
+  } finally {
+    await reader.close();
+    window.destroy();
+  }
+}

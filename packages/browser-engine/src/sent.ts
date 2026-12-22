@@ -2,6 +2,7 @@
 // form (ARCHITECTURE §4.4, layer 3). A change here is the owner's to read line by line (rule 28).
 import type { OnBeforeRequestListenerDetails, WebContents } from "electron";
 import {
+  letGoJust,
   noteSocket,
   pageGone,
   pressedPages,
@@ -12,7 +13,7 @@ import {
 import { type Answer, cancelForm, type FormWatch, holdForm, loadsPage } from "./held.ts";
 import { refusePost } from "./posts.ts";
 import { mayPost } from "./presses.ts";
-import { watchReach } from "./reach.ts";
+import { openPages, watchReach } from "./reach.ts";
 
 const watching = new WeakMap<WebContents, FormWatch>();
 // The origins the frames of each tab have shown, whose workers may still send for it.
@@ -43,6 +44,10 @@ function mayUse(page: object, referrer: string): boolean {
 /** Weighs a request of no page, and tells of a stopped one each page it may have come from. */
 function weighWorkers(sent: Sent, at: number, referrer: string): boolean {
   const of = (page: object) => mayUse(page, referrer);
+  // The person just pressed in a page the worker may send for, so what it sends is theirs, though
+  // the agent's press may still count in another tab of its site.
+  if (openPages().some((page) => of(page) && (mayPost(page, at) || letGoJust(page, at))))
+    return true;
   const fate = weighNobodys(sent, at, of);
   if (fate === "hold") for (const page of pressedPages(at).filter(of)) refusePost(page);
   return fate === "pass";

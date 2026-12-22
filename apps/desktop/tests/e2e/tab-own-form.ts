@@ -80,6 +80,9 @@ async function answerIn(reader: PageReader, page: WebContents, run: Run, forms: 
     privateLabel: await tick("August"),
     // Each button has a label of its own, which says the answer again.
     privateLabelled: await tick("Autumn"),
+    // Its label says more than the button does.
+    privateInLabel: await tick("By transfer"),
+    privateByInput: await tick("March"),
     pastField: await tick("June"),
     choicePastField: await tick("November"),
     unread: await tick("Paper"),
