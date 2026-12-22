@@ -34,6 +34,8 @@ export interface PressKind {
   readonly form?: PressedForm | null;
   /** The button answers a question, so the page may save the answer as it saved the others. */
   readonly answers?: boolean;
+  /** An answer picked in a list, whose next step may send for what the step before it asked. */
+  readonly picks?: boolean;
 }
 
 interface Press extends PressKind {
@@ -71,6 +73,9 @@ const runs = new Map<number, readonly Press[]>();
 const saves = new WeakMap<object, Set<string>>();
 // The addresses each page was ever stopped from sending to, which are never such a save.
 const stopped = new WeakMap<object, Set<string>>();
+// The pages with a list the agent opens, until its next act. An address first used then may only
+// load the list's options, so it is no save, and a send there after a pick waits.
+const listing = new WeakSet<object>();
 // When the person last let go what each page held. What it sends just after is no such save either.
 const letGo = new WeakMap<object, number>();
 
@@ -126,8 +131,14 @@ export function pressSettled(page: object, at: number, quiet?: number): boolean 
   return count.press.running.size === 0 && at - count.press.last >= quiet;
 }
 
+/** The agent starts an act on a list of `page`, which may then ask its site for its options. */
+export function listOpens(page: object): void {
+  listing.add(page);
+}
+
 /** The agent acts on `page` again, which ends the hold of an answer it pressed before. */
 export function answerOver(page: object): void {
+  listing.delete(page);
   if (countOf.get(page)?.press.answers === true && !stands(page)) endIn(page);
 }
 
@@ -150,6 +161,12 @@ function stands(page: object): boolean {
   return count !== undefined && (count.tried || count.lasts);
 }
 
+/** What the step of a pick before this one still asks in `page`, whose answer can make it send. */
+function stillRunning(page: object, { picks }: PressKind): Set<number> {
+  const before = countOf.get(page)?.press;
+  return new Set(picks === true && before?.picks === true ? before.running : []);
+}
+
 /** A press of `kind` starts to count in `page` and in the pages `reached` at `at`. */
 function countIn(
   page: object,
@@ -159,7 +176,9 @@ function countIn(
 ): void {
   // Nothing asks about a page that closed, so one whose press is over is let go here.
   for (const each of gone) pressOn(each, at);
-  const press = { ...kind, page, from: at, last: at, stopped: false, running: new Set<number>() };
+  const running = stillRunning(page, kind);
+  const press = { ...kind, page, from: at, last: at, stopped: false, running };
+  for (const id of running) runs.set(id, [...(runs.get(id) ?? []), press]);
   for (const each of [page, ...reached])
     countOf.set(each, { press, lasts: stands(each), tried: false });
 }
@@ -325,7 +344,7 @@ function weighOwn(page: object, sent: Sent, at: number): "pass" | "hold" {
   const again = owed.get(page)?.has(sent.url) === true;
   if (again && (sends(sent) || NAVIGATIONS.has(sent.type))) return "hold";
   const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
-  const own = !theirs && stopped.get(page)?.has(sent.url) !== true;
+  const own = !theirs && !listing.has(page) && stopped.get(page)?.has(sent.url) !== true;
   if (sends(sent) && own) saves.set(page, noted(sent.url, saves.get(page)));
   return "pass";
 }

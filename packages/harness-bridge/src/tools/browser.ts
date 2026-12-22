@@ -58,7 +58,7 @@ const BrowserAction = Schema.Union([
 // The page changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserAct = Tool.make("ac_browser_act", {
   description:
-    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a native select or standard ARIA combobox, on any site, by its value or label, where a refusal names what a combobox offers when it has no such option; check, a box, a choice, or a button that answers a question, such as Yes or No, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button that goes to the form's next step or adds a part to it, such as Next, Continue or Add another, on any site, or one a tested playbook lists; press, a key that moves between fields or options, on a field the form holds as an input, a select list or a text area: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: any other button, such as Submit, and any key that can press a button, such as Enter or Space, goes to the person. What the page tries to send after a click is stopped until the person lets it go. When a custom list refuses selection (drawn_list), fill the other fields and name that list when you hand over. ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: fill the other fields, and leave those to the person. Acts on a field or button happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
+    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a native select, a standard ARIA combobox or a button that opens a list box, on any site, by its value or label, where a refusal names what a drawn list offers when it has no such option; check, a box, a choice, or a button that answers a question, such as Yes or No, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button that goes to the form's next step or adds a part to it, such as Next, Continue or Add another, on any site, or one a tested playbook lists; press, a key that moves between fields or options, on a field the form holds as an input, a select list or a text area: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: any other button, such as Submit, and any key that can press a button, such as Enter or Space, goes to the person. What the page tries to send after a click, a choice in a list, any key on a select list, a slider or a number field, an arrow key on a radio button or a date or time field, or Tab in a combobox is stopped until the person lets it go. When a custom list refuses selection (drawn_list), fill the other fields and name that list when you hand over. ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: fill the other fields, and leave those to the person. Acts on a field or button happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
   parameters: Schema.Struct({ action: BrowserAction }),
   success: Schema.Struct({ acted: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -136,7 +136,9 @@ const ACT_REFUSALS = {
   answer_button:
     "That button answers a question, and a click could clear an answer it already shows. Use check on it, with checked true to choose it.",
   answer_not_kept:
-    "The page does not show that button as you asked: it is off, or the press did not hold. Read the page again. When it shows the answer, go on. Otherwise leave the question to the person, and name it when you hand over or end your turn.",
+    "The page does not show that answer as you asked: the button is off, or the list does not hold the option, as the press did not hold. Read the page again. When it shows the answer, go on. Otherwise leave the question to the person, and name it when you hand over or end your turn.",
+  focus_taken:
+    "The page keeps the keyboard in another part of it, as a notice about cookies does until it is answered, so nobody can use that field from the keyboard now. Go on with the other fields, since you can still type into them and tick them. Name this field, and the notice when the read shows one, to the person when you hand over or end your turn. It does not hold back the handover.",
   not_a_file_field: "That element is not a file field. Upload only to a file field of the form.",
   outside_application_folder:
     "That file is outside the application's folder. Name a file by its path in the folder, such as cv.pdf.",
@@ -149,7 +151,7 @@ const ACT_REFUSALS = {
   no_such_option:
     "That list has no option with that value or label. Name one the latest read shows.",
   field_changed:
-    "The list could not restore its previous text. Leave the field for the person and flag it for review at handover.",
+    "The list did not take the option, and what the field held before could not be put back. Leave the field for the person and flag it for review at handover.",
   drawn_list:
     "ApplyCalm cannot choose here: this is a list the page draws itself, in a way only a person's clicks can use. Leave that list to the person, with no question for it, since no answer would let you choose in it. Go on with the other fields, and name it to the person when you hand over or end your turn. It does not hold back the handover.",
   not_a_moving_key:
@@ -191,7 +193,7 @@ const PAGE_POSTED =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with your task.";
 // Said before the words above when the page does not show the answer the act was to give.
 const NOT_KEPT =
-  "The page does not show the answer you ticked, so leave that question to the person too.";
+  "The page does not show the answer you ticked or chose, so leave that question to the person too.";
 
 // A fill turn's words once the tab went to the person on a refused button or form (§4.4).
 const HANDED_OVER =

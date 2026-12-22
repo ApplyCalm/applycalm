@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  type Answer,
+  holdsPick,
+  lostPick,
+  sameAnswer,
+  showsPick,
+  tookOut,
+  typedStays,
+} from "../src/combobox-kept.ts";
+
+const EMPTY: Answer = {
+  value: "",
+  texts: ["Choose one"],
+  named: [],
+  there: true,
+  chosen: false,
+  several: false,
+  open: true,
+};
+const SHUT: Answer = { ...EMPTY, open: false };
+const OFFERED = ["Rake", "Spade", "Testland +99", "Otherland +98", "المنامة"];
+const shows = (words: string, now: Answer, was: Answer = EMPTY) =>
+  showsPick(words, { was, now }, OFFERED);
+
+void test("a pick is kept once the field shows its words, in its text or beside it", () => {
+  assert.equal(shows("Rake", { ...SHUT, value: "Rake" }), true);
+  assert.equal(shows("Rake", { ...SHUT, texts: ["Rake"] }), true);
+  assert.equal(shows("المنامة", { ...SHUT, texts: ["المنامة"] }), true);
+  // One list of several picks, in one line.
+  assert.equal(shows("Rake", { ...EMPTY, texts: ["Spade, Rake"] }), true);
+  // A page may write a comma between the parts of an option that the option does not write.
+  assert.equal(shows("Rake Long", { ...SHUT, texts: ["Rake, long"] }), true);
+  assert.equal(shows("Rake", { ...EMPTY, chosen: true }), true);
+});
+
+void test("an option that shows no words is kept only when it says that it is chosen", () => {
+  assert.equal(shows("", SHUT), false);
+  assert.equal(shows("", { ...SHUT, texts: [] }, { ...SHUT, texts: [] }), false);
+  assert.equal(shows("", { ...SHUT, value: "Rake" }), false);
+  assert.equal(shows("", { ...EMPTY, chosen: true }), true);
+  assert.equal(holdsPick("", { ...EMPTY, chosen: true }, SHUT), false);
+});
+
+void test("words that may be the field's name count only once they are new", () => {
+  // The label around the field says "Rake", or a part beside it is labelled so.
+  const label = { ...SHUT, named: ["Rake"] };
+  assert.equal(shows("Rake", label, label), false);
+  assert.equal(shows("Rake", label), true);
+  assert.equal(holdsPick("Rake", { ...EMPTY, chosen: true }, label), false);
+});
+
+void test("a pick the field does not show is not kept", () => {
+  assert.equal(shows("Rake", EMPTY), false);
+  assert.equal(shows("Rake", SHUT), false);
+  assert.equal(shows("Rake", { ...SHUT, value: "Spade" }), false);
+  assert.equal(shows("Rake", { ...SHUT, texts: ["Rakes are out"] }), false);
+  // The words typed to find the option stand in the field while its list is open.
+  const typed = { ...EMPTY, value: "Rake" };
+  assert.equal(shows("Rake", typed, typed), false);
+  assert.equal(shows("Rake", { ...typed, open: false }, typed), true);
+  // An option that said before the press that it was chosen says nothing new.
+  const chosen = { ...EMPTY, chosen: true };
+  assert.equal(shows("Rake", chosen, chosen), false);
+});
+
+void test("a short form of the option counts, and another option's words never do", () => {
+  assert.equal(shows("Testland +99", { ...SHUT, value: "+99" }), true);
+  assert.equal(shows("Testland (+99)", { ...SHUT, value: "+99" }), true);
+  assert.equal(shows("Harbour, Testland", { ...SHUT, value: "Harbour" }), true);
+  assert.equal(shows("المحرق، البحرين", { ...SHUT, value: "المحرق" }), true);
+  assert.equal(shows("المحرق؛ البحرين", { ...SHUT, value: "المحرق" }), true);
+  assert.equal(shows("Testland +99", { ...SHUT, value: "+98" }), false);
+  assert.equal(shows("Testland +99", { ...SHUT, value: "+9" }), false);
+  assert.equal(shows("Rake Spade", { ...SHUT, value: "Spade" }), false);
+  // It must be new, as the field's own help may hold such a word.
+  const help = { ...EMPTY, texts: ["Testland"] };
+  assert.equal(shows("Testland +99", { ...help, open: false }, help), false);
+});
+
+void test("two options that differ only in their marks are told apart", () => {
+  const now = { ...SHUT, texts: ["C#"] };
+  assert.equal(showsPick("C++", { was: EMPTY, now }, ["C#", "C++"]), false);
+  assert.equal(showsPick("C#", { was: EMPTY, now }, ["C#", "C++"]), true);
+});
+
+void test("a picked option of a list with several picks is not pressed again", () => {
+  const chosen = { ...EMPTY, chosen: true };
+  const several = { ...chosen, several: true };
+  assert.equal(holdsPick("Rake", several, { ...SHUT, texts: ["Spade, Rake"] }), true);
+  // Such a list may call the option its keys stand on chosen too.
+  assert.equal(holdsPick("Rake", several, { ...SHUT, texts: ["Spade"] }), false);
+  assert.equal(holdsPick("Rake", several, SHUT), false);
+  assert.equal(holdsPick("Rake", chosen, { ...SHUT, texts: ["Spade, Rake"] }), true);
+  assert.equal(holdsPick("Rake", { ...EMPTY, several: true }), false);
+  // A list may call the option its keys stand on chosen, though the field showed another before, or
+  // shows the words only because the agent typed them.
+  assert.equal(holdsPick("Rake", chosen, { ...SHUT, texts: ["Spade"] }), false);
+  assert.equal(holdsPick("Rake", { ...chosen, value: "Rake" }, SHUT), false);
+  assert.equal(holdsPick("Rake", { ...chosen, value: "Rake" }), false);
+});
+
+void test("an answer is as it was when its value and words are", () => {
+  assert.equal(sameAnswer(EMPTY, { ...SHUT, chosen: true }), true);
+  assert.equal(sameAnswer(EMPTY, { ...EMPTY, value: "Rake" }), false);
+  assert.equal(sameAnswer(EMPTY, { ...EMPTY, texts: ["Rake"] }), false);
+});
+
+const lost = (now: Answer, end: Answer, was: Answer = EMPTY) =>
+  lostPick("Rake", { was, now, end }, OFFERED);
+
+void test("a pick is lost once the key that closed its list took it back", () => {
+  assert.equal(lost({ ...EMPTY, value: "Rake" }, SHUT), true);
+  assert.equal(lost({ ...EMPTY, value: "Rake" }, { ...SHUT, value: "Rake" }), false);
+  assert.equal(lost({ ...EMPTY, texts: ["Rake"] }, { ...SHUT, texts: ["Rake"] }), false);
+  // The words typed still stand in the field, and the answer beside them went.
+  const typed = { ...EMPTY, value: "Rake" };
+  assert.equal(lost({ ...typed, texts: ["Rake"] }, { ...typed, open: false }, typed), true);
+  // Its words moved from the field to a part beside it.
+  assert.equal(lost({ ...EMPTY, value: "Rake" }, { ...SHUT, texts: ["Rake"] }), false);
+});
+
+void test("an option that only said it was chosen is no pick once its list closed on nothing", () => {
+  const lit = { ...EMPTY, chosen: true };
+  assert.equal(lost(lit, { ...SHUT, there: false }), true);
+  assert.equal(lost(lit, { ...SHUT, chosen: true }), false);
+  // The words typed to find it are its own, and stay as the answer.
+  const typed = { ...EMPTY, value: "Rake" };
+  assert.equal(
+    lost({ ...typed, chosen: true }, { ...typed, open: false, there: false }, typed),
+    false,
+  );
+});
+
+void test("a pick only its option told of is lost once the option or what came with it is gone", () => {
+  const now = { ...EMPTY, texts: ["2 chosen"], chosen: true };
+  const count = { ...SHUT, texts: ["2 chosen"] };
+  assert.equal(lost(now, { ...count, chosen: true }), false);
+  assert.equal(lost(now, { ...count, there: false }), false);
+  assert.equal(lost(now, count), true);
+  assert.equal(lost(now, { ...SHUT, there: false }), true);
+});
+
+void test("a press that took a pick out of a list with several is told from one that did not", () => {
+  const several = { ...EMPTY, several: true };
+  assert.equal(tookOut({ ...several, chosen: true }, several), true);
+  assert.equal(tookOut({ ...several, chosen: true }, { ...several, there: false }), false);
+  assert.equal(tookOut(several, several), false);
+  assert.equal(tookOut({ ...EMPTY, chosen: true }, EMPTY), false);
+});
+
+const stays = (was: Answer, now: Answer, words = "Rake") =>
+  typedStays(words, { was, now }, " Rake ");
+
+void test("the words typed stay in the field only when the answer shows beside them", () => {
+  const typed = { ...EMPTY, value: "Rake" };
+  const chip = { ...typed, texts: ["Rake"] };
+  assert.equal(stays({ ...typed, several: true }, { ...chip, several: true }), true);
+  assert.equal(stays({ ...typed, several: true }, { ...typed, several: true }), false);
+  // They can be the answer itself in a list with one pick.
+  assert.equal(stays(typed, chip), false);
+  assert.equal(stays(typed, { ...typed, texts: ["Long rake"] }, "Long rake"), true);
+  assert.equal(stays(typed, { ...chip, value: "", several: true }), false);
+});

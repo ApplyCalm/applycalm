@@ -368,8 +368,9 @@ void test(
     // A press the person made before the agent's act sends nothing the page posts after it (§4.4).
     assert.deepEqual([consent["afterPressChose"], consent["afterPressPost"]], [ACTED, "refused"]);
     // A popup's form that the agent's act on the first tab sends goes nowhere, though the person
-    // had just pressed in the popup (§4.4).
-    assert.deepEqual([consent["popupChose"], consent["popupPath"]], [ACTED, "/choice-posts-here"]);
+    // had just pressed in the popup (§4.4). The tab is then the person's, as whatever a site tries
+    // to send after the agent's pick waits for them, as the owner chose on 2026-12-22.
+    assert.deepEqual([consent["popupChose"], consent["popupPath"]], [posted, "/choice-posts-here"]);
     // Nor does one that a page the agent opens in the first tab sends as it loads.
     assert.equal(consent["movePath"], "/choice-posts-here");
     // Nor does a form the first tab sends into the popup by its name, as the press was the popup's,

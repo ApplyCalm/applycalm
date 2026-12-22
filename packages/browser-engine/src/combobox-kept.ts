@@ -1,0 +1,349 @@
+// Reads back what a field shows after an option was pressed, so a pick counts only once the page
+// shows it (combobox.ts). A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import type { ElementHandle, JSHandle } from "playwright-core";
+import { type Before, findLinkedListboxes, readLinkedIds } from "./combobox-page.ts";
+import { openedBoxes, waitNodeSlice, type WaitState } from "./combobox-probe.ts";
+import { personsNow } from "./step.ts";
+
+type Working = Pick<WaitState, "ended" | "stillAtWork">;
+
+// How long the page may take to show a pick, as one that saves it to its site first does.
+const KEEP_MS = 3000;
+const POLL_MS = 40;
+
+/** What a field shows as its answer, and what its list says of the option. */
+export interface Answer {
+  /** The text the field holds. */
+  readonly value: string;
+  /**
+   * The words of each part drawn around the field, up to the next field, less its list, and what
+   * each hidden input there holds.
+   */
+  readonly texts: readonly string[];
+  /**
+   * Words that may be the field's name, so only new ones count: the others in the label around it,
+   * and the label of a part that shows no words.
+   */
+  readonly named: readonly string[];
+  /** Whether the option is still on the page with the same words. */
+  readonly there: boolean;
+  /** Whether the option says it is chosen. */
+  readonly chosen: boolean;
+  /** Whether the option's list lets a person pick several. */
+  readonly several: boolean;
+  /** Whether the list still shows, though perhaps without the option, as when it was picked. */
+  readonly open: boolean;
+}
+
+interface Asked {
+  readonly before: Before;
+  readonly boxes: unknown;
+  readonly target: unknown;
+  readonly words: string;
+}
+
+interface ReaderOf {
+  readonly reader: { readonly read: () => Shown };
+}
+
+/** The lists a field has now: `boxes`, and what its page drew in place of one or beside it. */
+function boxesOnPage(
+  { lists }: Before,
+  { boxes, named, opened }: { boxes: unknown; named: unknown[]; opened: unknown[] },
+): unknown[] {
+  const first: unknown[] = Array.isArray(boxes) ? boxes : [];
+  const gone = first.some((box) => lists.kit.call("Node", "isConnected", box) !== true);
+  return [...new Set([...first, ...named, ...(gone ? opened : [])])];
+}
+
+/** The largest part of the page around `field` that holds no other field, the lists left out. */
+function blockOnPage(
+  field: unknown,
+  { before: { lists }, boxes }: Pick<Asked, "before" | "boxes">,
+) {
+  lists.again();
+  const { call, state } = lists.kit;
+  const tag = (node: unknown) => String(call("Node", "nodeName", node)).toUpperCase();
+  const isField = (node: unknown): boolean => {
+    if (lists.attribute(node, "aria-hidden") === "true") return false;
+    if (tag(node) === "INPUT") return lists.attribute(node, "type").toLowerCase() !== "hidden";
+    if (["SELECT", "TEXTAREA"].includes(tag(node))) return true;
+    if (lists.attribute(node, "aria-haspopup").toLowerCase() === "listbox") return true;
+    return lists.roles(node).some((role) => ["combobox", "textbox", "spinbutton"].includes(role));
+  };
+  const others = (node: unknown): boolean =>
+    lists.inside(node).some((child) => {
+      const left = child === field || (Array.isArray(boxes) && boxes.includes(child));
+      if (left || call("Node", "nodeType", child) !== 1) return false;
+      return isField(child) || others(child);
+    });
+  let block = field;
+  for (let up = lists.around(field), steps = 0; steps < 12; up = lists.around(up), steps += 1) {
+    if (up === null || up === undefined || state.unread) break;
+    if (["FORM", "FIELDSET", "MAIN", "BODY"].includes(tag(up)) || others(up)) break;
+    block = up;
+  }
+  return block;
+}
+
+type Shown = Pick<Answer, "value" | "texts" | "named">;
+
+/** The reader of what `field` shows in `block`, which reads when `answerOnPage` asks. */
+function readerOnPage(
+  field: unknown,
+  { before: { lists }, boxes, block }: Pick<Asked, "before" | "boxes"> & { block: unknown },
+): { readonly read: () => Shown } {
+  const { call } = lists.kit;
+  const tag = (node: unknown) => String(call("Node", "nodeName", node)).toUpperCase();
+  const isText = (node: unknown) => call("Node", "nodeType", node) === 3;
+  const holders = [field];
+  for (let up = field; up !== block && holders.length < 16; holders.push(up)) up = lists.around(up);
+  const valueOf = (node: unknown): string => {
+    const kinds = { INPUT: "HTMLInputElement", TEXTAREA: "HTMLTextAreaElement" };
+    const kind = Object.entries(kinds).find(([one]) => tag(node) === one);
+    const held = kind === undefined ? "" : call(kind[1], "value", node);
+    return typeof held === "string" ? held.replace(/\s+/g, " ").trim() : "";
+  };
+  // The page names the field, or tells a screen reader of its list, with words that are no answer.
+  const left = (node: unknown): boolean =>
+    ["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT", "SELECT", "LEGEND"].includes(tag(node)) ||
+    (tag(node) === "LABEL" && !holders.includes(node)) ||
+    (Array.isArray(boxes) && boxes.includes(node)) ||
+    ["polite", "assertive"].includes(lists.attribute(node, "aria-live").toLowerCase()) ||
+    lists.roles(node).some((role) => ["status", "alert", "log"].includes(role)) ||
+    !lists.drawn(node);
+  const read = (): Shown => {
+    const [texts, named]: [string[], string[]] = [[], []];
+    const keep = (said: string, into = texts) => {
+      const one = said.replace(/\s+/g, " ").trim();
+      if (one !== "" && one.length <= 300) into.push(one);
+    };
+    const from = (node: unknown, into: string[]): string => {
+      const text = isText(node) ? call("Node", "nodeValue", node) : undefined;
+      if (typeof text === "string") return text;
+      if (call("Node", "nodeType", node) !== 1) return "";
+      // A drawn list often puts what its form sends in a hidden input beside it.
+      if (lists.attribute(node, "type").toLowerCase() === "hidden") keep(valueOf(node), into);
+      if (left(node)) return "";
+      if (node !== field) keep(valueOf(node), into);
+      const each = lists.inside(node).map((child) => {
+        const names = tag(node) === "LABEL" && !holders.includes(child);
+        const said = from(child, names ? named : into);
+        if (names) keep(said, named);
+        return { own: isText(child), said: names ? "" : said };
+      });
+      const said = each.map((one) => one.said).join("");
+      const own = each.map((one) => (one.own ? one.said : "")).join("");
+      keep(said, into);
+      // The words beside a chip's own button to take it out.
+      if (own !== said) keep(own, into);
+      // A patch of colour or a picture says its answer only in its label.
+      if (said.trim() === "" && node !== field)
+        keep(lists.attribute(node, "aria-label") || lists.attribute(node, "alt"), named);
+      return said;
+    };
+    from(block, texts);
+    return { value: valueOf(field), texts, named };
+  };
+  return { read };
+}
+
+function answerOnPage(
+  _: unknown,
+  { before: { lists }, boxes, target, words, reader }: Asked & ReaderOf,
+): Answer {
+  lists.again();
+  const { call, state } = lists.kit;
+  const all: unknown[] = Array.isArray(boxes) ? boxes : [];
+  const shown = reader.read();
+  // No option is asked about before the list opens.
+  const there =
+    target !== null && lists.says(target) === words && call("Node", "isConnected", target) === true;
+  const says = (name: string) => lists.attribute(target, name).toLowerCase() === "true";
+  const several = all.some((box) => lists.attribute(box, "aria-multiselectable") === "true");
+  const chosen = there && (says("aria-selected") || says("aria-checked"));
+  const open = all.some((box) => lists.options(box).some(lists.visible));
+  // An answer the page kept back proves nothing, so it reads as one that shows none.
+  const nothing = { value: "", texts: [], named: [], there: false, chosen: false };
+  return state.unread
+    ? { ...nothing, several, open: true }
+    : { ...shown, there, chosen, several, open };
+}
+
+const lettersOf = (words: string) =>
+  words
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+const wordsOf = (words: string) =>
+  words
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => word.replaceAll(/^[(),;،؛]+|[(),;،؛]+$/g, ""));
+
+/** Whether `text` is a short form of `words`, as "+99" is of "Testland (+99)". */
+function shortens(text: string, words: string): boolean {
+  const [part, whole] = [wordsOf(text), wordsOf(words)];
+  return (
+    text.length > 1 &&
+    whole.some((_, at) => part.every((word, next) => word !== "" && word === whole[at + next]))
+  );
+}
+
+/** `text`, and each part of it when it lists several, as "Spade, Rake" does. */
+const partsOf = (text: string): readonly string[] => {
+  const parts = text.split(/\s*[,;،؛]\s*/);
+  return parts.length > 1 ? [text, ...parts] : [text];
+};
+
+/**
+ * Whether the field already holds the option, so a press could only take it out: the option says it
+ * is chosen, and the field showed its words at `start`. A list may call the option its keys stand on
+ * chosen, so neither that alone nor words the agent typed prove it.
+ */
+export const holdsPick = (words: string, { chosen }: Answer, start?: Answer): boolean => {
+  const shown = start === undefined ? [] : [...start.texts, start.value];
+  return words !== "" && chosen && shown.flatMap(partsOf).includes(words);
+};
+
+/** Whether a press took out an option its list had chosen, as the field showed no words of it. */
+export const tookOut = (was: Answer, now: Answer): boolean =>
+  was.chosen && now.several && now.there && !now.chosen;
+
+const newTexts = (was: Answer, now: Answer) =>
+  [...now.texts, ...now.named].filter(
+    (one) => !was.texts.includes(one) && !was.named.includes(one),
+  );
+
+/** What tells whether an answer shows the option of `words`, one of `offered`, against `was`. */
+function shownBy(words: string, was: Answer, offered: readonly string[]) {
+  const others = offered.filter((one) => one !== words);
+  const alike = !others.some((one) => lettersOf(one) === lettersOf(words));
+  // A page may join an option's parts with a comma that the option itself does not write.
+  const same = (one: string) =>
+    words !== "" &&
+    (one.toLowerCase() === words.toLowerCase() ||
+      (alike && lettersOf(one) !== "" && lettersOf(one) === lettersOf(words)));
+  const times = (texts: readonly string[]) => texts.flatMap(partsOf).filter(same).length;
+  const beside = (now: Answer) =>
+    times(now.texts) > times(was.texts) || times(now.named) > times(was.named);
+  return {
+    others,
+    beside,
+    /** Shows the words, and did not before. */
+    newly: (now: Answer) => beside(now) || (same(now.value) && !same(was.value)),
+    shows: (now: Answer) => times(now.texts) > 0 || same(now.value),
+  };
+}
+
+interface Reads {
+  readonly was: Answer;
+  readonly now: Answer;
+}
+
+/**
+ * Whether the field shows the option of `words` as its answer: it shows the words now and did not
+ * before the press, or shows them with its list closed, or the option says it is chosen since, or
+ * the field shows a short form of them. Words of another option of `offered` are never such a form,
+ * and an option with no words is known only by what it says.
+ */
+export function showsPick(words: string, { was, now }: Reads, offered: readonly string[]): boolean {
+  if (now.chosen && !was.chosen) return true;
+  const { others, newly, shows } = shownBy(words, was, offered);
+  if (newly(now) || (!now.open && shows(now))) return true;
+  const fresh = [...newTexts(was, now), ...(now.value === was.value ? [] : [now.value])];
+  return fresh.some((one) => shortens(one, words) && !others.includes(one));
+}
+
+/** Whether the field, which showed the pick as `now`, shows it no more once its list was closed. */
+export function lostPick(
+  words: string,
+  { was, now, end }: Reads & { readonly end: Answer },
+  offered: readonly string[],
+): boolean {
+  const { newly } = shownBy(words, was, offered);
+  if (newly(now)) return !newly(end);
+  const shows = (one: Answer) => showsPick(words, { was, now: { ...one, chosen: false } }, offered);
+  if (shows(now)) return !shows(end);
+  // Only the option told of the pick, and its list may be gone, so what else came must have stayed.
+  // A list may say it of the option its keys stand on, so with nothing shown it proves no pick.
+  const came = newTexts(was, now);
+  const left = newTexts(was, end);
+  if (came.length === 0) return end.there ? !end.chosen : !shows(end);
+  return (end.there && !end.chosen) || !came.some((one) => left.includes(one));
+}
+
+/**
+ * Whether the words the agent typed still stand in the field beside the answer the pick gave it. In
+ * a list with one pick they can be the answer, so they count only when they are not its words.
+ */
+export function typedStays(words: string, { was, now }: Reads, typed: string): boolean {
+  if (now.value !== typed.replace(/\s+/g, " ").trim()) return false;
+  if (now.several) return newTexts(was, now).length > 0;
+  return now.value !== words && shownBy(words, was, []).beside(now);
+}
+
+/** Whether both show the same answer, so nothing of a pick that did not hold is left. */
+export const sameAnswer = (one: Answer, other: Answer): boolean =>
+  one.value === other.value &&
+  one.texts.join("\n") === other.texts.join("\n") &&
+  one.named.join("\n") === other.named.join("\n");
+
+export interface Read {
+  readonly before: JSHandle<Before>;
+  readonly boxes: JSHandle<unknown>;
+  readonly target: ElementHandle | null;
+  readonly words: string;
+}
+
+/** The lists of `element` now, as its page may draw one anew after a press. */
+async function boxesNow(
+  element: ElementHandle,
+  { before, boxes }: Read,
+): Promise<JSHandle<unknown[]>> {
+  const ids = await element.evaluate(readLinkedIds);
+  const named = await element.evaluateHandle(findLinkedListboxes, { ids, before });
+  const opened = await openedBoxes(element, before);
+  try {
+    return await before.evaluateHandle(boxesOnPage, { boxes, named, opened });
+  } finally {
+    await Promise.all([named.dispose(), opened.dispose()]);
+  }
+}
+
+/** What `element` shows as its answer now. */
+export async function answerNow(element: ElementHandle, asked: Read): Promise<Answer> {
+  const boxes = await boxesNow(element, asked);
+  const block = await element.evaluateHandle(blockOnPage, { ...asked, boxes });
+  const reader = await element.evaluateHandle(readerOnPage, { ...asked, boxes, block });
+  try {
+    return await element.evaluate(answerOnPage, { ...asked, boxes, reader });
+  } finally {
+    await Promise.all([boxes.dispose(), block.dispose(), reader.dispose()]);
+  }
+}
+
+/** What the field shows with no list open. */
+export async function showsNow(element: ElementHandle, before: JSHandle<Before>): Promise<Answer> {
+  const boxes = await before.evaluateHandle((): unknown[] => []);
+  try {
+    return await answerNow(element, { before, boxes, target: null, words: "" });
+  } finally {
+    await boxes.dispose();
+  }
+}
+
+/** Waits until the field shows the pick, and says what it shows when it never does. */
+export async function keptPick(
+  element: ElementHandle,
+  asked: Read,
+  { was, offered, ...state }: { was: Answer; offered: readonly string[] } & Working,
+): Promise<{ readonly kept: boolean; readonly now: Answer }> {
+  const deadline = Date.now() + KEEP_MS;
+  for (;;) {
+    const now = await answerNow(element, asked);
+    if (showsPick(asked.words, { was, now }, offered)) return { kept: true, now };
+    if (Date.now() >= deadline || personsNow(state)) return { kept: false, now };
+    await waitNodeSlice(POLL_MS, state.ended);
+  }
+}

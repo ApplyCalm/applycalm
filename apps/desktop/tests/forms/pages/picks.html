@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Beekeeper - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Beekeeper</h1>
+      <label>
+        Notice
+        <select id="notice">
+          <option>Choose</option>
+          <option>One month</option>
+        </select>
+      </label>
+      <label>
+        Country
+        <select id="country">
+          <option>Choose</option>
+          <option>Testland</option>
+        </select>
+      </label>
+      <label>
+        Region
+        <select id="region">
+          <option>Choose</option>
+          <option>Hill region</option>
+        </select>
+      </label>
+      <label>
+        Office
+        <select id="office">
+          <option>Choose</option>
+          <option>Harbour office</option>
+        </select>
+      </label>
+      <label>
+        Shift
+        <select id="shift">
+          <option>Choose</option>
+          <option>Early shift</option>
+        </select>
+      </label>
+      <label>
+        Level
+        <select id="level">
+          <option>Choose</option>
+          <option>Second level</option>
+        </select>
+      </label>
+      <form action="/links">
+        <input type="hidden" name="job" value="7" />
+        <label>
+          Source
+          <select id="source">
+            <option>Choose</option>
+            <option>A friend</option>
+          </select>
+        </label>
+      </form>
+      <form action="/links" id="ride-form">
+        <input type="hidden" name="job" value="7" />
+        <span id="ride-name">Ride</span>
+        <div
+          id="ride"
+          role="combobox"
+          tabindex="0"
+          aria-labelledby="ride-name"
+          aria-expanded="false"
+          aria-controls="ride-list"
+        >
+          Choose
+        </div>
+        <div id="ride-list" role="listbox" hidden><div role="option">By bicycle</div></div>
+      </form>
+      <form method="post" action="/applications">
+        <label>Baskets <input id="basket" type="range" min="0" max="5" value="2" /></label>
+      </form>
+      <form action="/links" id="part-form">
+        <input type="hidden" name="part" value="2" />
+        <div role="button" tabindex="0" id="part">Next</div>
+      </form>
+      <label>Hours <input id="hours" type="range" min="0" max="10" value="5" /></label>
+      <label>Start <input id="start" type="date" value="2027-01-04" /></label>
+      <label>Bee stings <input id="stings" type="number" value="1" /></label>
+      <label><input type="radio" name="contract" value="full" checked /> Full time</label>
+      <label><input type="radio" name="contract" value="part" /> Part time</label>
+      <label id="depot-row">
+        Depot
+        <select id="depot">
+          <option>Choose</option>
+          <option>North depot</option>
+        </select>
+      </label>
+      <label>Days <input id="days" type="range" min="0" max="5" value="2" /></label>
+      <button type="button" id="submit">Submit application</button>
+    </main>
+    <script>
+      const post = (to, method = "POST") => fetch(to, { method, body: "{}" });
+      const quietly = (sent) => void sent.catch(() => undefined);
+      const byId = (id) => document.getElementById(id);
+      const on = (id, kind, act) => byId(id).addEventListener(kind, act);
+      window.pressed = [];
+
+      on("country", "change", () => quietly(post("/applications")));
+      on("region", "input", () => quietly(post("/draft", "PUT")));
+      // An old page that waits for its site with all of itself.
+      on("office", "change", () => {
+        const request = new XMLHttpRequest();
+        request.open("POST", "/applications", false);
+        try {
+          request.send("{}");
+        } catch {
+          window.pressed.push("woke");
+        }
+      });
+      // A list that loads what another list then offers.
+      on("shift", "change", () => quietly(fetch("/late/links")));
+      on("level", "change", () => quietly(post("/saves")));
+      on("source", "change", () => byId("source").form.submit());
+      on("hours", "input", () => quietly(post("/applications")));
+      on("stings", "input", () => quietly(post("/applications")));
+      on("start", "input", () => quietly(post("/applications")));
+      // The page saves a draft and then goes on with its form.
+      on("basket", "change", () => {
+        quietly(post("/basket"));
+        byId("basket").form.submit();
+      });
+      for (const one of document.querySelectorAll("[name=contract]"))
+        one.addEventListener("change", () => quietly(post("/applications")));
+
+      // A field in a frame, which the page takes away as the pick changes it, and sends after.
+      const framed = location.search === "?inside";
+      if (!framed) byId("depot-row").remove();
+      else
+        on("depot", "change", () => {
+          parent.sendsSoon();
+          parent.document.querySelector("iframe").remove();
+        });
+      window.sendsSoon = () => setTimeout(() => quietly(post("/applications")), 100);
+      window.framed = () =>
+        new Promise((done) => {
+          const frame = document.createElement("iframe");
+          frame.src = "/picks?inside";
+          frame.addEventListener("load", () => done(true));
+          document.body.append(frame);
+        });
+
+      // A list and a button drawn of parts in a form that carries its fields in its address.
+      on("ride", "keydown", ({ key }) => {
+        byId("ride-list").hidden = key !== "ArrowDown";
+      });
+      on("ride-list", "click", ({ target }) => {
+        byId("ride").textContent = target.textContent;
+        byId("ride-list").hidden = true;
+        byId("ride-form").submit();
+      });
+      on("part", "click", () => byId("part-form").submit());
+
+      // Makes the page slow to be listened to for a focus, and notes each focus that comes.
+      window.slowly = () => {
+        const { addEventListener, removeEventListener } = EventTarget.prototype;
+        window.listened = 0;
+        for (const each of document.querySelectorAll("input"))
+          each.addEventListener("focus", () => window.pressed.push(`focus ${each.id}`));
+        EventTarget.prototype.addEventListener = function (kind, ...rest) {
+          const until = performance.now() + (kind === "focus" ? 700 : 0);
+          while (performance.now() < until);
+          if (kind === "focus") window.listened += 1;
+          return addEventListener.call(this, kind, ...rest);
+        };
+        EventTarget.prototype.removeEventListener = function (kind, ...rest) {
+          if (kind === "focus") window.listened -= 1;
+          return removeEventListener.call(this, kind, ...rest);
+        };
+      };
+
+      // A drawn list with its roles. `load` gives its options once it opens or takes words.
+      function list(name, options, { load, picks, points, closes, tabs, stays, loses, off } = {}) {
+        const id = name.toLowerCase();
+        const row = document.createElement("div");
+        row.innerHTML = `<label for="${id}">${name}</label>
+          <input id="${id}" role="combobox" aria-expanded="false" aria-controls="${id}-list" />
+          <div id="${id}-list" role="listbox" hidden></div>`;
+        document.querySelector("main").append(row);
+        const [field, box] = [byId(id), byId(`${id}-list`)];
+        const open = (shown) => {
+          box.hidden = !shown;
+          field.setAttribute("aria-expanded", String(shown));
+        };
+        const draw = () => {
+          const typed = field.value.toLowerCase();
+          const found = options.filter((one) => one.toLowerCase().includes(typed));
+          box.replaceChildren(
+            ...found.map((words) => {
+              const option = document.createElement("div");
+              option.setAttribute("role", "option");
+              option.textContent = words;
+              if (points) option.addEventListener("mouseover", points, { once: true });
+              if (off)
+                option.addEventListener("mouseover", () =>
+                  option.setAttribute("aria-disabled", "true"),
+                );
+              option.addEventListener("click", () => {
+                field.value = loses ? "" : words;
+                if (!stays) open(false);
+                picks?.();
+              });
+              return option;
+            }),
+          );
+          open(true);
+        };
+        const asks = () => (load === undefined ? draw() : load(draw));
+        field.addEventListener("input", asks);
+        field.addEventListener("keydown", ({ key }) => {
+          if (key === "ArrowDown") asks();
+          if (key === "Tab" && tabs !== undefined && !box.hidden) {
+            field.value = options[0];
+            open(false);
+            tabs();
+          }
+          if (key !== "Escape" || box.hidden) return;
+          open(false);
+          closes?.();
+        });
+      }
+      const sends = () => quietly(post("/applications"));
+      window.retries = () => (window.trying = setInterval(sends, 300)) > 0;
+      window.retriesNoMore = () => clearInterval(window.trying) === undefined;
+      // A closed list in which an arrow key picks the next option, and which no key opens.
+      const plot = document.createElement("div");
+      plot.innerHTML = `<span id="plot-name">Plot</span>
+        <div id="plot" role="combobox" tabindex="0" aria-labelledby="plot-name">Choose</div>`;
+      document.querySelector("main").append(plot);
+      on("plot", "keydown", ({ key, altKey }) => {
+        if (key !== "ArrowDown" || altKey) return;
+        byId("plot").textContent = "North plot";
+        sends();
+      });
+      list("Town", ["Harbour Town", "Hill Town"]);
+      list("School", ["Harbour College"], {
+        load: (draw) => quietly(fetch("/late/links").then(draw)),
+      });
+      // It asks again once a pick changed its words, as many searches do.
+      list("City", ["Dublin, Testland"], {
+        load: (draw) => quietly(post("/suggest").then(draw)),
+        picks: () => quietly(post("/suggest")),
+      });
+      // It shows what it remembers at once, and asks its site for what is new a moment later.
+      list("Skill", ["Baking", "Bees"], {
+        load: (draw) => {
+          draw();
+          setTimeout(() => quietly(post("/skills")), 200);
+        },
+      });
+      list("Degree", ["Diploma"], { picks: sends });
+      list("Team", ["Orchard team"], { points: sends });
+      list("Crop", ["Clover"], { points: sends });
+      list("Hive", ["Tall hive"], { points: sends, off: true });
+      list("Tools", ["Smoker", "Hive tool"], { stays: true, closes: sends });
+      // Tab picks the option its keys stand on.
+      list("Crew", ["Day crew"], { tabs: sends });
+      list("Unit", ["Unit two"], { picks: sends, loses: true });
+      list("Farm", ["Hill farm"], {
+        picks: () => quietly(post("/applications?by=worker")),
+      });
+      byId("submit").addEventListener("click", sends);
+
+      // The page saves by itself, as one that keeps each field does.
+      quietly(post("/saves"));
+    </script>
+  </body>
+</html>

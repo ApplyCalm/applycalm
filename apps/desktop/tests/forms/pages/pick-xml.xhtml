@@ -1,0 +1,44 @@
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <title>Miller - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Miller</h1>
+      <form method="post" action="/applications">
+        <div>
+          <div
+            id="mill"
+            role="combobox"
+            tabindex="0"
+            aria-label="Mill"
+            aria-expanded="false"
+            aria-controls="mills"
+          >
+            Choose
+          </div>
+          <input id="sent" type="hidden" name="mill" />
+          <div id="mills" role="listbox" hidden="hidden"><div role="option">Hill mill</div></div>
+        </div>
+      </form>
+    </main>
+    <script>
+      //<![CDATA[
+      const [field, sent, list] = ["mill", "sent", "mills"].map((id) =>
+        document.getElementById(id),
+      );
+      const open = (on) => {
+        list.hidden = !on;
+        field.setAttribute("aria-expanded", String(on));
+      };
+      field.addEventListener("keydown", ({ key }) => open(key === "ArrowDown"));
+      list.addEventListener("click", ({ target }) => {
+        // Only what the form sends tells of the pick.
+        sent.value = target.textContent;
+        open(false);
+      });
+      window.kept = () => sent.value;
+      //]]>
+    </script>
+  </body>
+</html>

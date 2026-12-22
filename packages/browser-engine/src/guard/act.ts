@@ -28,6 +28,8 @@ export interface Element {
   readonly inList?: boolean;
   /** Whether it shows an answer that is on or off, as Yes beside No does (answer.ts). */
   readonly showsAnswer?: boolean;
+  /** Whether its own marks say that it opens a list box, as a button that holds an answer does. */
+  readonly opensList?: boolean;
   /**
    * Whether Playwright puts a fill, a choice, a tick or an upload on it into another element, as a
    * fill on a label goes to its control, or cannot be followed on the page.
@@ -35,7 +37,10 @@ export interface Element {
   readonly actsElsewhere?: boolean;
   /** The words the page wrote for it and its groups, or `unread` when the page kept them back. */
   readonly written?: readonly string[] | "unread";
-  /** The words beside a field whose own name they do not hold, or before an answer's button. */
+  /**
+   * The words beside a field, or a button that opens a list, whose own name they do not hold, or
+   * before an answer's button.
+   */
   readonly beside?: string;
   /**
    * Whether the page hides it and draws it on a label or an opener (labelled.ts), which gives it
@@ -206,6 +211,18 @@ export function answerButton(element: Element): boolean {
   return element.role === "button" && !BLOCKED_CLICK_TAGS.has(tag);
 }
 
+/**
+ * Whether `element` is a button that opens a list box, by the page's own marks, so the agent may
+ * choose in that list. The button itself is never pressed: ArrowDown opens the list, and only a
+ * checked option of it is. One that sends its form or follows a link stays the person's.
+ */
+export function listButton(element: Element): boolean {
+  const tag = tagOf(element);
+  if (element.opensList !== true || element.role !== "button") return false;
+  if (tag === "button" || tag === "input") return typeOf(element) === "button";
+  return !BLOCKED_CLICK_TAGS.has(tag);
+}
+
 // A line break, typed key by key into a one-line field, presses Enter and can submit its form.
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
 
@@ -297,7 +314,9 @@ function fieldRefusal(
     const sends = element.hidden === true && (element.drawn ?? [element.name]).some(alsoSends);
     return takes && !sends ? undefined : refuse("not_a_file_field");
   }
-  const answers = act.kind === "check" && answerButton(element);
+  const answers =
+    (act.kind === "check" && answerButton(element)) ||
+    (act.kind === "select" && listButton(element));
   if (!answers && (!CHOICE_ROLES.has(element.role) || pressable(element)))
     return refuse("not_a_choice");
   if (looksSending(element)) return refuse("not_a_choice");
@@ -331,11 +350,13 @@ function decideOnElement(
       ? (decideKey(act.key) ?? (holdsKeys ? undefined : refuse("not_focusable")))
       : fieldRefusal(act, element);
   if (refused !== undefined) return refused;
+  // A button that opens a list asks what a drawn list does, so its words are read as one's.
+  const field = listButton(element) ? { ...element, role: "combobox" } : element;
   // Refused, not handed over, so the agent fills the rest first and then hands over once. An
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice,
   // but for a hidden file field, which had no act at all before a read showed it.
   const judged = act.kind !== "upload" || element.hidden === true;
-  if (judged && onlyTheirs(element)) return refuse("sensitive_field");
+  if (judged && onlyTheirs(field)) return refuse("sensitive_field");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
   // A file a page saved there came from the site, not from the person (§4.5).

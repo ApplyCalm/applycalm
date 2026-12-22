@@ -51,8 +51,13 @@ export async function withNoDialog<A>(element: ElementHandle, press: () => Promi
 /**
  * Ends as `press` does. An old page can send with all of itself waiting for the answer, so the press
  * would last as long as the hold: what it sent is dropped then, and the person can press it again.
+ * Nothing is dropped while the press `waits` for something else.
  */
-export async function pressEnded<A>(page: WebContents, press: Promise<A>): Promise<A> {
+export async function pressEnded<A>(
+  page: WebContents,
+  press: Promise<A>,
+  waits: (from: number) => boolean = () => false,
+): Promise<A> {
   const from = Date.now();
   const ended = press.then(
     () => true,
@@ -62,7 +67,7 @@ export async function pressEnded<A>(page: WebContents, press: Promise<A>): Promi
   while (!(await Promise.race([ended, setTimeout(POLL_MS, false)]))) {
     if (pressSettled(page, Date.now())) stopped += POLL_MS;
     // A page can wait so for what it sent through another tab's scripts too.
-    if (stopped <= FROZEN_MS) continue;
+    if (stopped <= FROZEN_MS || waits(from)) continue;
     for (const each of [page, ...reachedFrom(page)]) dropScriptOf(each, from);
   }
   return press;

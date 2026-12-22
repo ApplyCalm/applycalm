@@ -1,0 +1,47 @@
+// What tab-host.ts runs for the tests that only take acts on a page: each act of steps.json by the
+// element's role and name, each on a read of its own, and what the page then holds as its answers.
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { actTab } from "@applycalm/browser-engine/act";
+import { elementsOf } from "@applycalm/browser-engine/elements";
+import { navigateTab } from "@applycalm/browser-engine/navigate";
+import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
+import { openTab } from "@applycalm/browser-engine/tab";
+import { BrowserWindow } from "electron";
+import { stepsIn } from "./tab-acts-file.ts";
+
+const SIZE = { width: 1000, height: 800 };
+
+export async function actsOfTab(run: { page: string; result: string }): Promise<void> {
+  const folder = dirname(run.result);
+  const steps = stepsIn(readFileSync(join(folder, "steps.json"), "utf8"));
+  const window = new BrowserWindow({
+    show: false,
+    ...SIZE,
+    webPreferences: { backgroundThrottling: false },
+  });
+  const { page, place } = openTab(window, {
+    onState: () => undefined,
+    downloads: () => undefined,
+    personDrives: () => false,
+    forms: { takes: () => false, held: () => undefined, ended: () => undefined },
+  });
+  place({ x: 0, y: 0, ...SIZE });
+  const reader = pageReaderFor(page);
+  const scope = { folder, confirmedSites: [run.page], ended: new AbortController().signal };
+  try {
+    await navigateTab(page, reader, run.page, { kind: "job-link" });
+    const answers = [];
+    for (const { role, name, ...act } of steps) {
+      const read = await reader.snapshot();
+      const found = [...elementsOf("read" in read ? read.read.tree : "")];
+      const ref = found.find(([, seen]) => seen.role === role && seen.name === name)?.[0] ?? "";
+      answers.push(await actTab(reader, scope, { ...act, ref }));
+    }
+    const kept: unknown = await page.executeJavaScript("window.kept()");
+    writeFileSync(run.result, JSON.stringify({ answers, kept }));
+  } finally {
+    await reader.close();
+    window.destroy();
+  }
+}

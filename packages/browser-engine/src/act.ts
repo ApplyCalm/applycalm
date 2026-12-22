@@ -6,11 +6,14 @@ import { isAbsolute, join, normalize, sep } from "node:path";
 import type { WebContents } from "electron";
 import type { ElementHandle, Frame, Page } from "playwright-core";
 import { talksBySocket } from "./agent-press.ts";
-import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
+import { listOpens } from "./agent-press.ts";
+import { chooseCombobox, type FocusNode } from "./combobox.ts";
 import type { Offered } from "./combobox-probe.ts";
 import { pressAnswer } from "./answer.ts";
 import { drawnOver } from "./covered.ts";
 import type { Seen } from "./elements.ts";
+import { giveFocus } from "./focus.ts";
+import { heldChange } from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -18,6 +21,7 @@ import {
   decideAct,
   type Element as Control,
   type GuardPlaybook,
+  listButton,
   pressedByBrowser,
 } from "./guard/act.ts";
 import { onConfirmedSite } from "./guard/site.ts";
@@ -25,6 +29,7 @@ import { controlOfRef } from "./labelled-control.ts";
 import { stillDrawn } from "./labelled.ts";
 import { isOwnRef } from "./labelled-refs.ts";
 import { withElement } from "./links.ts";
+import { besideButton } from "./opens-list.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
@@ -60,7 +65,8 @@ function stillAtWork(ended: AbortSignal, mayDrive?: () => void): void {
 /**
  * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
  * regular file. `no_such_option`: the <select> has no option of that value or label.
- * `answer_not_kept`: a button was pressed, and the page does not show it as the answer.
+ * `answer_not_kept`: a button or an option was pressed, and the page does not show it as the answer.
+ * `focus_taken`: the page moved the focus on from the element, as a notice does until it is answered.
  */
 type EngineRefusal =
   | "no_page"
@@ -68,7 +74,8 @@ type EngineRefusal =
   | "not_a_file"
   | "no_such_option"
   | "field_changed"
-  | "answer_not_kept";
+  | "answer_not_kept"
+  | "focus_taken";
 
 export type ActResult =
   | { readonly acted: true }
@@ -85,7 +92,7 @@ export type ActResult =
   | { readonly handoff: "site_not_confirmed"; readonly pageConfirmed: true }
   /**
    * The act happened, and its page then sent its form, which the tab refused. `kept` is false when
-   * the page does not show the answer the act was to give.
+   * the page does not show the answer the act was to give, or leaves before it can be read.
    */
   | { readonly handoff: "button_needs_human"; readonly pagePosted: true; readonly kept?: false }
   /** Playwright's words for why the act did not happen, such as a field that never showed. */
@@ -151,10 +158,17 @@ interface PerformState {
   readonly mayDrive?: (() => void) | undefined;
 }
 
+const workingOf = ({ page, ended, mayDrive }: PerformState) => ({
+  page,
+  ended,
+  stillAtWork: () => stillAtWork(ended, mayDrive),
+});
+
 /**
- * Chooses the option of a <select>, or of a guarded ARIA combobox on any site, whose value or
- * label the agent named. Unsupported custom drawn lists stay refused as `drawn_list` so the tab
- * stays the agent's. The turn may end while options are read, so it is checked again before acting.
+ * Chooses the option of a <select>, or of a guarded ARIA combobox or button that opens a list box
+ * on any site, whose value or label the agent named. Any other drawn list stays refused as
+ * `drawn_list`, so the tab stays the agent's. The turn may end while options are read, so it is
+ * checked again before acting.
  */
 async function choose(
   element: ElementHandle,
@@ -163,13 +177,8 @@ async function choose(
   state: PerformState,
 ): Promise<ActResult> {
   if (control.tag.toLowerCase() !== "select") {
-    if (control.role !== "combobox") return { refused: "drawn_list" };
-    return chooseCombobox(element, control, option, {
-      page: state.page,
-      timeout: ACT_MS,
-      ended: state.ended,
-      stillAtWork: () => stillAtWork(state.ended, state.mayDrive),
-    });
+    if (!opensDrawnList(control)) return { refused: "drawn_list" };
+    return chooseCombobox(element, control, option, { ...workingOf(state), timeout: ACT_MS });
   }
   const options = await element.evaluate((node: PageNode) =>
     Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
@@ -178,8 +187,48 @@ async function choose(
     options.find(({ value }) => value === option) ??
     options.find(({ label }) => label === option.trim());
   if (match === undefined) return { refused: "no_such_option" };
+  await heldChange(element, workingOf(state), () =>
+    element.selectOption({ value: match.value }, { timeout: ACT_MS }),
+  );
+  return ACTED;
+}
+
+/** Whether the agent may choose in the list the page draws for `control`. */
+const opensDrawnList = (control: Control): boolean =>
+  control.tag.toLowerCase() !== "select" && (control.role === "combobox" || listButton(control));
+
+// The refusals of an act that picked nothing, though its page may have sent something meanwhile.
+const UNPICKED = new Set<string>(["sensitive_field", "no_such_option", "focus_taken"]);
+
+// Inputs whose answer an arrow key changes, as it goes to the next choice, number or day.
+const STEPPED = new Set("radio number date time datetime-local month week".split(" "));
+// Fields that Home and End set to their least and most too.
+const MEASURED = new Set(["slider", "spinbutton"]);
+
+/**
+ * Whether `key` can choose in `control` while its list asks its site for nothing: any key in a
+ * <select>, on a slider or a number, an arrow key on a choice or a date, and Tab in a combobox, as many
+ * lists pick the option their keys stand on.
+ */
+const keyPicks = ({ role, tag, type }: Control, key: string): boolean =>
+  tag.toLowerCase() === "select" ||
+  type?.toLowerCase() === "range" ||
+  MEASURED.has(role) ||
+  (STEPPED.has(type?.toLowerCase() ?? "") && key.startsWith("Arrow")) ||
+  (role === "combobox" && key === "Tab");
+
+/** Presses `key` on `element` itself, or says why nothing was pressed. */
+async function pressKey(
+  element: ElementHandle,
+  key: string,
+  state: PerformState,
+): Promise<ActResult> {
+  // A key goes where the focus is, so one on a field that takes no focus, such as a disabled
+  // one, would reach the element that has it, perhaps a field only the person fills.
+  const focus = await giveFocus(element, () => stillAtWork(state.ended, state.mayDrive));
+  if (focus !== "held") return { refused: focus === "taken" ? "focus_taken" : "not_focusable" };
   stillAtWork(state.ended, state.mayDrive);
-  await element.selectOption({ value: match.value }, { timeout: ACT_MS });
+  await element.press(key, { timeout: ACT_MS });
   return ACTED;
 }
 
@@ -191,25 +240,26 @@ async function perform(
   state: PerformState,
 ): Promise<ActResult> {
   const timeout = { timeout: ACT_MS };
-  const working = {
-    ended: state.ended,
-    stillAtWork: () => stillAtWork(state.ended, state.mayDrive),
-  };
+  const working = workingOf(state);
+  if (opensDrawnList(control)) listOpens(state.page);
   if (act.kind === "select") return choose(element, control, act.option, state);
   if (act.kind === "check" && answerButton(control))
-    return pressAnswer(element, control.role, act.checked, { ...working, page: state.page });
-  if (act.kind === "type") await element.fill(act.text, timeout);
-  else if (act.kind === "check") await element.setChecked(act.checked, timeout);
-  else if (act.kind === "press") {
-    // A key goes where the focus is, so one on a field that takes no focus, such as a disabled
-    // one, would reach the element that has it, perhaps a field only the person fills.
-    await element.focus();
-    if (!(await isFocused(element))) return { refused: "not_focusable" };
-    stillAtWork(state.ended, state.mayDrive);
-    await element.press(act.key, timeout);
-  } else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
-  else if (!(await pressStep(element, pressedByBrowser(control), state.page, working)))
-    return { handoff: "button_needs_human" };
+    return pressAnswer(element, control.role, act.checked, working);
+  if (act.kind === "click") {
+    const pressed = await pressStep(element, pressedByBrowser(control), state.page, working);
+    return pressed ? ACTED : { handoff: "button_needs_human" };
+  }
+  if (act.kind === "press") {
+    const press = () => pressKey(element, act.key, state);
+    return keyPicks(control, act.key)
+      ? heldChange(element, working, press)
+      : asAgent(state.page, press);
+  }
+  await asAgent(state.page, async () => {
+    if (act.kind === "type") await element.fill(act.text, timeout);
+    else if (act.kind === "check") await element.setChecked(act.checked, timeout);
+    else await element.setInputFiles(act.path, timeout);
+  });
   return ACTED;
 }
 
@@ -229,6 +279,8 @@ interface OnElement {
   readonly tab: Page;
   readonly act: ElementAct;
   readonly seen: Seen;
+  /** Every element of that read, by its ref. */
+  readonly all: ReadonlyMap<string, Seen>;
   /** Whether a read of the document found the element the person's. */
   readonly persons: boolean;
   readonly confirmedSites: readonly string[];
@@ -277,6 +329,15 @@ function handedOver(
     : { handoff: reason };
 }
 
+/** What the guard reads of `element`, with the words beside a button that opens a list. */
+async function readControl(element: ElementHandle, on: OnElement): Promise<Control> {
+  const read = await controlOfRef(on.tab, on.act.ref, element, on.seen);
+  const control = { ...read, persons: on.persons };
+  if (on.act.kind !== "select" || !listButton(control)) return control;
+  const beside = await besideButton(on.tab, on.all, on.act.ref);
+  return beside === undefined ? control : { ...control, beside };
+}
+
 /** What the act answers when the guard does not let the agent take it on `control` of `frame`. */
 function notAllowed(on: OnElement, control: Control, frame: Frame): ActResult | undefined {
   const matched = on.playbookFor?.(frame.url());
@@ -303,8 +364,7 @@ async function actOnElement(
 ): Promise<ActResult> {
   const frame = await element.ownerFrame();
   if (frame === null) return { refused: "unknown_element" };
-  const read = await controlOfRef(on.tab, on.act.ref, element, on.seen);
-  const control = { ...read, persons: on.persons };
+  const control = await readControl(element, on);
   const refused = notAllowed(on, control, frame);
   if (refused !== undefined) return refused;
   const presses = on.act.kind === "click" || (on.act.kind === "check" && answerButton(control));
@@ -314,11 +374,8 @@ async function actOnElement(
     stillAtWork(on.ended, on.mayDrive);
     return actOnElement(element, on, true);
   }
-  // Any other list is refused as drawn, so only a combobox is asked about.
-  const opens =
-    on.act.kind === "select" &&
-    control.role === "combobox" &&
-    control.tag.toLowerCase() !== "select";
+  // Any other list is refused as drawn, so only one the agent may choose in is asked about.
+  const opens = on.act.kind === "select" && opensDrawnList(control);
   const hidden = control.hidden === true;
   const checks = on.act.kind === "check" && !presses;
   if (checks) stillAtWork(on.ended, on.mayDrive);
@@ -338,8 +395,7 @@ async function actOnElement(
       ended: on.ended,
       stillAtWork: () => stillAtWork(on.ended, on.mayDrive),
     });
-  const act = () => perform(element, control, on.act, on);
-  return presses || opens ? act() : asAgent(on.page, act);
+  return perform(element, control, on.act, on);
 }
 
 async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
@@ -391,10 +447,10 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     // Chromium asks for a new window while the act's events run, so before the act ends (§4.5).
     const posted = postsRefused(page);
     const handed = (answer: ActResult): ActResult => {
-      if (postsRefused(page) === posted) return answer;
-      if ("acted" in answer) return PAGE_POSTED;
-      const pressed = "refused" in answer && answer.refused === "answer_not_kept";
-      return pressed ? { ...PAGE_POSTED, kept: false } : answer;
+      if (postsRefused(page) === posted || "handoff" in answer) return answer;
+      // Its reason tells the agent more. The form its page sent has a line in the feed.
+      if ("refused" in answer && UNPICKED.has(answer.refused)) return answer;
+      return "acted" in answer ? PAGE_POSTED : { ...PAGE_POSTED, kept: false };
     };
     if (act.kind === "scroll")
       return handed(await asAgent(page, () => scroll(tab, act.direction, scope)));
@@ -405,6 +461,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       tab,
       act,
       seen: shown,
+      all: seen,
       persons: guarded.get(act.ref) === keyOf(shown),
       confirmedSites: scope.confirmedSites,
       folder,

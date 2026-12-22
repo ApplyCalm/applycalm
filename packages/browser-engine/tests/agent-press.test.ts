@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
   agentPressed,
+  answerOver,
   letGoJust,
+  listOpens,
   MOST_MS,
   noteSocket,
   pageGone,
@@ -156,6 +158,45 @@ void test("a page that saves each answer goes on, and an answer that sends elsew
   weighSent(stepped, sent({ url: save }), 0);
   agentPressed(stepped, 100);
   assert.equal(weighSent(stepped, sent({ url: save }), 110), "hold");
+});
+
+void test("after a pick in a list, the page saves where it saved before and sends nowhere else", () => {
+  const page = {};
+  weighSent(page, sent(), 0);
+  agentPressed(page, 100, { answers: true, picks: true });
+  assert.equal(weighSent(page, sent(), 110), "pass");
+  assert.equal(weighSent(page, sent({ url: OTHER }), 120), "hold");
+});
+
+void test("an address first used while the agent opens a list is none the page saves to", () => {
+  const page = {};
+  const pick = { answers: true, picks: true };
+  weighSent(page, sent(), 0);
+  listOpens(page);
+  // The save of the field before comes late, and the list asks for its options.
+  assert.equal(weighSent(page, sent(), 10), "pass");
+  assert.equal(weighSent(page, sent({ url: OTHER }), 20), "pass");
+  agentPressed(page, 100, pick);
+  assert.equal(weighSent(page, sent(), 110), "pass");
+  assert.equal(weighSent(page, sent({ url: OTHER }), 120), "hold");
+  // Once the agent goes on to another field, what the page sends by itself is a save again.
+  const next = {};
+  listOpens(next);
+  answerOver(next);
+  weighSent(next, sent(), 200);
+  agentPressed(next, 300, pick);
+  assert.equal(weighSent(next, sent(), 310), "pass");
+});
+
+void test("a pick's next step still counts what the step before it asked", () => {
+  const page = {};
+  const pick = { answers: true, picks: true };
+  agentPressed(page, 0, pick);
+  assert.equal(weighSent(page, sent({ id: 7, method: "GET" }), 10), "pass");
+  agentPressed(page, 100, pick);
+  // The site answers late, and the page sends what follows from the answer.
+  requestOver(7, QUIET_MS + 1000);
+  assert.equal(weighSent(page, sent(), QUIET_MS + 1010), "hold");
 });
 
 void test("an address counts as a save only when the page used it without the person's press", () => {

@@ -4,9 +4,11 @@
 import type { WebContents } from "electron";
 import type { ElementHandle, JSHandle } from "playwright-core";
 import {
-  collectVisibleListboxes,
+  type Before,
+  collectShown,
   findLinkedListboxes,
-  isFocused,
+  findLinkedTargets,
+  focusedWith,
   pickOptionElement,
   readLinkedIds,
   readShownOptions,
@@ -17,6 +19,7 @@ import type { Element as Control } from "./guard/act.ts";
 // How long a list may take to show the option: its site may answer it.
 const LOAD_MS = 4000;
 const POLL_SLICE_MS = 40;
+const LISTBOX = '[role~="listbox" i]';
 
 /** What an open list offers: its first options' words, and whether it holds more. */
 export interface Offered {
@@ -48,34 +51,73 @@ export function waitNodeSlice(ms: number, ended: AbortSignal): Promise<void> {
   });
 }
 
+/** The visible listboxes in the roots around `element` that did not show before it opened. */
+export async function openedBoxes(
+  element: ElementHandle,
+  before: JSHandle<Before>,
+): Promise<JSHandle<unknown[]>> {
+  const lists = await before.evaluateHandle((held) => held.lists);
+  const now = await element.evaluateHandle(collectShown, { lists, selector: LISTBOX });
+  try {
+    return await now.evaluateHandle(
+      ({ shown }, prev) => shown.filter((el) => !prev.shown.includes(el)),
+      before,
+    );
+  } finally {
+    await Promise.all([lists.dispose(), now.dispose()]);
+  }
+}
+
 export async function resolveCandidateBoxes(
   element: ElementHandle,
-  before: JSHandle<unknown[]>,
+  before: JSHandle<Before>,
 ): Promise<JSHandle<unknown[] | "ambiguous">> {
   const ids = await element.evaluate(readLinkedIds);
-  if (ids.length > 0) return element.evaluateHandle(findLinkedListboxes, ids);
-  if (!(await isFocused(element))) return before.evaluateHandle(() => []);
-  const current = await element.evaluateHandle(collectVisibleListboxes);
+  if (ids.length > 0) return element.evaluateHandle(findLinkedListboxes, { ids, before });
+  const boxes = await openedBoxes(element, before);
+  const held = await element.evaluateHandle(focusedWith, { before, boxes });
   try {
+    // A list no attribute names is the field's only while the field, or the list, has the focus.
+    if (held.asElement() === null) return await before.evaluateHandle(() => []);
     // Return "ambiguous" when multiple newly opened listboxes appear without aria-controls/owns
     // so revealOption skips further input and finishChoice closes them with Escape.
-    return await current.evaluateHandle((now, prev) => {
-      const added = now.filter((el) => !prev.includes(el));
-      return added.length > 1 ? "ambiguous" : added;
-    }, before);
+    return await boxes.evaluateHandle((added) => (added.length > 1 ? "ambiguous" : added));
   } finally {
-    await current.dispose();
+    await Promise.all([boxes.dispose(), held.dispose()]);
+  }
+}
+
+/**
+ * The element a key that closes the list goes to: `element`, or what holds the focus inside the
+ * list it opened, or nothing when the focus is elsewhere.
+ */
+export async function focusHeld(
+  element: ElementHandle,
+  before: JSHandle<Before>,
+): Promise<ElementHandle | null> {
+  const ids = await element.evaluate(readLinkedIds);
+  const boxes =
+    ids.length > 0
+      ? await element.evaluateHandle(findLinkedTargets, { ids, before })
+      : await openedBoxes(element, before);
+  try {
+    const held = await element.evaluateHandle(focusedWith, { before, boxes });
+    const focused = held.asElement();
+    if (focused === null) await held.dispose();
+    return focused;
+  } finally {
+    await boxes.dispose();
   }
 }
 
 export async function probeOption(
   element: ElementHandle,
-  before: JSHandle<unknown[]>,
+  before: JSHandle<Before>,
   option: string,
 ): Promise<ProbeResult> {
   const boxes = await resolveCandidateBoxes(element, before);
   try {
-    const picked = await boxes.evaluateHandle(pickOptionElement, option);
+    const picked = await boxes.evaluateHandle(pickOptionElement, { before, option });
     try {
       const handle = await picked.evaluateHandle((match) =>
         typeof match === "string" ? match : match.element,
@@ -111,7 +153,7 @@ export interface WaitState {
  */
 export async function waitAndReprobe(
   element: ElementHandle,
-  before: JSHandle<unknown[]>,
+  before: JSHandle<Before>,
   option: string,
   state: WaitState,
 ): Promise<ProbeResult> {
@@ -152,11 +194,11 @@ const unchangedIn = (later: Shown, first: Shown) =>
  */
 export async function offeredIn(
   element: ElementHandle,
-  before: JSHandle<unknown[]>,
+  before: JSHandle<Before>,
   { control, stillAtWork }: { readonly control: Control } & Pick<WaitState, "stillAtWork">,
 ): Promise<Offered> {
   const boxes = await resolveCandidateBoxes(element, before);
-  const shown = await boxes.evaluateHandle(readShownOptions);
+  const shown = await boxes.evaluateHandle(readShownOptions, before);
   try {
     const { count, more } = await shown.evaluate((read) => ({
       count: read.options.length,
@@ -168,11 +210,15 @@ export async function offeredIn(
       stillAtWork();
       const option = await shown.evaluateHandle((read, i) => read.options[i]?.element, index);
       const target = option.asElement();
-      if (target !== null && (await optionRefusal(target, control)) === undefined) safe.add(index);
+      if (
+        target !== null &&
+        (await optionRefusal(target, { control, before }, boxes)) === undefined
+      )
+        safe.add(index);
       await option.dispose();
     }
     // The page may have reused an option for other words since they were read.
-    const now = await boxes.evaluateHandle(readShownOptions);
+    const now = await boxes.evaluateHandle(readShownOptions, before);
     const words = await now.evaluate(unchangedIn, shown);
     await now.dispose();
     return { options: words.flatMap((said, at) => (safe.has(at) ? (said ?? []) : [])), more };

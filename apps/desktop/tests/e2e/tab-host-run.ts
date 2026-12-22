@@ -3,11 +3,12 @@
 // (held.e2e.ts) and of the agent's pages kept to the public web (public-web.e2e.ts).
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after } from "node:test";
 import { readResult } from "./tab-result.ts";
+import { readActs, type Steps } from "./tab-acts-file.ts";
 
 // A host still running when the tests end, such as one that hung, is stopped with them.
 const hosts = new Set<ChildProcess>();
@@ -35,7 +36,9 @@ async function runHost(
     | "settles"
     | "labelled"
     | "labelled-cases"
-    | "covered",
+    | "covered"
+    | "acts"
+    | "picks",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -119,3 +122,12 @@ export const labelledCasesInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's ticks of the boxes a page draws something over, on `address`. */
 export const coveredInHost = (folder: string, address: string) =>
   runHost(folder, address, "covered");
+
+/** Runs tab-host.ts's acts of `steps` on `address`, each by its element's role and name. */
+export async function actsInHost(folder: string, address: string, steps: Steps) {
+  writeFileSync(join(folder, "steps.json"), JSON.stringify(steps));
+  return readActs(await runHost(folder, address, "acts"));
+}
+
+/** Runs tab-host.ts's picks in each kind of list, on a form no playbook knows, on `address`. */
+export const picksInHost = (folder: string, address: string) => runHost(folder, address, "picks");

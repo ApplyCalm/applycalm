@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Driver - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Driver</h1>
+      <form method="post" action="/applications">
+        <label>Hours a week <input type="range" id="hours" min="0" max="40" value="0" /></label>
+        <label>Old hours <input type="range" id="old" disabled value="5" max="40" /></label>
+        <label>Depot <input id="depot" role="combobox" aria-expanded="false" /></label>
+      </form>
+    </main>
+    <div id="notice" role="dialog" aria-label="Cookies">
+      <button id="answer" type="button">Decline</button>
+    </div>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      // The notice keeps the focus until it is answered, as a cookie notice does.
+      const notice = byId("notice");
+      const keep = ({ target }) => {
+        if (!notice.contains(target)) byId("answer").focus();
+      };
+      document.addEventListener("focusin", keep);
+      byId("answer").addEventListener("click", () => {
+        document.removeEventListener("focusin", keep);
+        notice.remove();
+      });
+      window.kept = () => ({ hours: byId("hours").value, notice: notice.isConnected });
+    </script>
+  </body>
+</html>

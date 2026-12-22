@@ -191,21 +191,37 @@ function shows(said: readonly string[], name: string): boolean {
 
 const depthOf = (line: string | undefined) => (line ?? "").search(/\S/);
 
-/** The lines of a read, and the element each shows, by its place. */
+/**
+ * The refs of the buttons that open a list, which no line of a read shows, each with whether the
+ * page names it by more than what it holds, as that may be the answer it shows.
+ */
+export type ListButtons = ReadonlyMap<string, boolean>;
+
+/** The lines of a read, the element each shows, by its place, and its buttons that open a list. */
 interface Read {
   readonly lines: readonly string[];
   readonly seenAt: ReadonlyMap<number, ElementLine>;
+  readonly lists: ListButtons;
 }
 
+/** Whether `element` asks for a value, as a field and a button that opens a list do. */
+const asksIn = ({ lists }: Read, element: ElementLine | undefined): boolean =>
+  ASKS.has(element?.seen.role ?? "") || lists.has(element?.ref ?? "");
+
+/** Whether the name of `field` does not say what it asks. */
+const namelessIn = ({ lists }: Read, { ref = "", seen }: ElementLine): boolean =>
+  asksNothing(seen.name) || lists.get(ref) === false;
+
 /** The depth of the outermost line on the way from the field to the next one, or -1 with none. */
-function reachOf({ lines, seenAt }: Read, { index, depth }: ElementLine): number {
+function reachOf(read: Read, { index, depth }: ElementLine): number {
+  const { lines, seenAt } = read;
   let reach = Number.POSITIVE_INFINITY;
   for (let at = index + 1; at < lines.length; at += 1) {
     const here = depthOf(lines[at]);
     // The lines right under the field are its own.
     if (here === -1 || (here > depth && reach === Number.POSITIVE_INFINITY)) continue;
     reach = Math.min(reach, here);
-    if (ASKS.has(seenAt.get(at)?.seen.role ?? "")) return reach;
+    if (asksIn(read, seenAt.get(at))) return reach;
   }
   return -1;
 }
@@ -221,7 +237,7 @@ function saidBefore(read: Read, field: ElementLine): Said {
   // The lines before the field, the nearest first.
   const lined: { readonly depth: number; readonly words: string }[] = [];
   // A named field reads no words out of a block that holds another field, as they may name that one.
-  const named = !asksNothing(field.seen.name);
+  const named = !namelessIn(read, field);
   const reach = named ? reachOf(read, field) : -1;
   let after: number | undefined;
   let [block, told] = [field.depth, false];
@@ -230,13 +246,14 @@ function saidBefore(read: Read, field: ElementLine): Said {
     const before = depthOf(line);
     if (before === -1) continue;
     const role = read.seenAt.get(at)?.seen.role ?? "";
+    const asks = asksIn(read, read.seenAt.get(at));
     // An option is its list's, which comes before it.
     if (role === "option") continue;
-    if (ASKS.has(role) || ANSWERS.has(role)) {
+    if (asks || ANSWERS.has(role)) {
       // The lines under that field are its own, as its value is, and so are those of its block.
       const own = before > block ? before : before + 1;
       while ((lined.at(-1)?.depth ?? -1) >= own) lined.pop();
-      if (ASKS.has(role)) after = at;
+      if (asks) after = at;
       break;
     }
     if (before < block) {
@@ -273,7 +290,7 @@ function inherited(before: Asked | undefined, groups: readonly string[]): string
 function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, Asked>) {
   const { words, after = -1 } = saidBefore(read, field);
   const { name, groups = [] } = field.seen;
-  const nameless = asksNothing(name);
+  const nameless = namelessIn(read, field);
   if (nameless && words.every(asksNothing)) {
     // Words in brackets may be the question, and "Number" the part it asks for.
     const own = words.filter((said) => unmarked(said) !== "" && !tellsHow(said));
@@ -286,32 +303,41 @@ function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, Ask
 }
 
 /** `found` with the words beside each field that its own name does not show. */
-function withBeside(lines: readonly string[], found: readonly ElementLine[]): ElementLine[] {
-  const read = { lines, seenAt: new Map(found.map((element) => [element.index, element])) };
+function withBeside(
+  lines: readonly string[],
+  found: readonly ElementLine[],
+  lists: ListButtons,
+): ElementLine[] {
+  const read = { lines, seenAt: new Map(found.map((element) => [element.index, element])), lists };
   // What each field so far asks, by its place.
   const asked = new Map<number, Asked>();
   return found.map((element) => {
-    if (!ASKS.has(element.seen.role)) return element;
+    if (!asksIn(read, element)) return element;
     const beside = besideOf(read, element, asked);
     const { name, groups = [] } = element.seen;
-    const words = beside ?? (asksNothing(name) ? "" : name);
+    const words = beside ?? (namelessIn(read, element) ? "" : name);
     asked.set(element.index, { words, groups });
     if (beside === undefined) return element;
     return { ...element, seen: { ...element.seen, beside } };
   });
 }
 
-/** Each element of `tree`, with what the read showed of it, in the order of its lines. */
-export function elementLinesOf(tree: string): ElementLine[] {
+const NO_LISTS: ListButtons = new Map();
+
+/**
+ * Each element of `tree`, with what the read showed of it, in the order of its lines. The buttons
+ * of `lists` get the words beside them as fields do.
+ */
+export function elementLinesOf(tree: string, lists: ListButtons = NO_LISTS): ElementLine[] {
   const lines = tree.split("\n");
   const found: ElementLine[] = [];
   let open: readonly OpenGroup[] = [];
-  let lists: readonly number[] = [];
+  let inside: readonly number[] = [];
   for (const [index, line] of lines.entries()) {
     const depth = line.search(/\S/);
     if (depth === -1) continue;
     open = open.filter((group) => group.depth < depth);
-    lists = lists.filter((at) => at < depth);
+    inside = inside.filter((at) => at < depth);
     const element = elementOf(line);
     if (element === undefined) continue;
     const { ref, seen } = element;
@@ -319,23 +345,40 @@ export function elementLinesOf(tree: string): ElementLine[] {
     const shown = {
       ...seen,
       ...(groups.length === 0 ? {} : { groups }),
-      ...(lists.length === 0 ? {} : { inList: true }),
+      ...(inside.length === 0 ? {} : { inList: true }),
     };
     found.push(
       ref === undefined ? { index, depth, seen: shown } : { index, depth, ref, seen: shown },
     );
     if (GROUP_ROLES.has(seen.role) && seen.name !== "")
       open = [...open, { depth, name: seen.name }];
-    if (LIST_ROLES.has(seen.role)) lists = [...lists, depth];
+    if (LIST_ROLES.has(seen.role)) inside = [...inside, depth];
   }
-  return withBeside(lines, found);
+  return withBeside(lines, found, lists);
+}
+
+// The tree each map of elements came from, as an act asks more of it than most acts need.
+const trees = new WeakMap<ReadonlyMap<string, Seen>, string>();
+
+/** `elements`, noted as those of `tree`, which `withLists` reads again. */
+export function readFrom(elements: ReadonlyMap<string, Seen>, tree: string) {
+  trees.set(elements, tree);
+  return elements;
+}
+
+/** `elements` read again, now that the act knows which buttons of theirs open a list. */
+export function withLists(elements: ReadonlyMap<string, Seen>, lists: ListButtons) {
+  const tree = trees.get(elements);
+  if (tree === undefined) throw new Error("No read gave these elements");
+  return elementsOf(tree, lists);
 }
 
 /** Each element of `tree` that has a ref, with what the read showed of it. */
-export function elementsOf(tree: string): ReadonlyMap<string, Seen> {
-  return new Map(
-    elementLinesOf(tree).flatMap(({ ref, seen }): [string, Seen][] =>
+export function elementsOf(tree: string, lists?: ListButtons): ReadonlyMap<string, Seen> {
+  const elements = new Map(
+    elementLinesOf(tree, lists).flatMap(({ ref, seen }): [string, Seen][] =>
       ref === undefined ? [] : [[ref, seen]],
     ),
   );
+  return readFrom(elements, tree);
 }

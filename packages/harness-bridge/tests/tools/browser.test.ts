@@ -148,3 +148,11 @@ void test("a list with no such option is refused with the options it offers", ()
   assert.match(offeredRefusal(["Country 1"], true), /holds more than these/);
   assert.match(offeredRefusal([], false), /other or fewer words of the same true answer/);
 });
+
+// A pick in a list, and a key that picks, are held as a press is (the owner's choice, 2026-12-22).
+void test("the act tool says that what a page sends after a click or a pick waits for the person", () => {
+  assert.match(
+    BrowserToolkit.tools.ac_browser_act.description ?? "",
+    /What the page tries to send after a click, a choice in a list, any key on a select list, a slider or a number field, an arrow key on a radio button or a date or time field, or Tab in a combobox is stopped until the person lets it go\./,
+  );
+});

@@ -1,0 +1,20 @@
+// What a test asks of tab-acts.ts and what it wrote, as files carry them to and from its Electron.
+import { Schema } from "effect";
+
+const Named = { role: Schema.String, name: Schema.String };
+
+const Steps = Schema.Array(
+  Schema.Union([
+    Schema.Struct({ ...Named, kind: Schema.Literal("select"), option: Schema.String }),
+    Schema.Struct({ ...Named, kind: Schema.Literal("check"), checked: Schema.Boolean }),
+    Schema.Struct({ ...Named, kind: Schema.Literal("press"), key: Schema.String }),
+  ]),
+);
+
+export type Steps = typeof Steps.Type;
+export const stepsIn = Schema.decodeUnknownSync(Schema.fromJsonString(Steps));
+
+/** What tab-acts.ts wrote: what each act answered, and the answers the page then holds. */
+export const readActs = Schema.decodeUnknownSync(
+  Schema.Struct({ answers: Schema.Array(Schema.Unknown), kept: Schema.Unknown }),
+);

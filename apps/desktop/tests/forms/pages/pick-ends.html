@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Packer - Orchard Lane</title>
+    <style>
+      [role="option"],
+      [data-row] {
+        min-height: 20px;
+        width: 200px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Packer</h1>
+      <form id="apply" method="post" action="/applications"></form>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const made = (tag, text = "", attributes = {}) => {
+        const one = document.createElement(tag);
+        one.textContent = text;
+        for (const [name, value] of Object.entries(attributes)) one.setAttribute(name, value);
+        return one;
+      };
+      const chips = { crops: [], skills: ["Pruning", "Sorting"] };
+      const log = [];
+
+      // A field with its list right after it. `pick` says what a press on an option does.
+      function field(name, options, given) {
+        const { pick, escape, tag = "input", value = "", several = false, inLabel = false } = given;
+        const id = name.toLowerCase().replaceAll(" ", "-");
+        const row = made(inLabel ? "label" : "div", inLabel ? name : "");
+        const input = made(tag, "", {
+          id,
+          role: "combobox",
+          "aria-expanded": "false",
+          "aria-controls": `${id}-list`,
+        });
+        input.value = value;
+        const shown = made("div", "", { id: `${id}-shown` });
+        if (!inLabel) row.append(made("label", name, { for: id }));
+        row.append(shown, input);
+        const parts = { input, shown, list: undefined, close: undefined, draw: undefined };
+        const newList = () => {
+          parts.list?.remove();
+          parts.list = made("div", "", { id: `${id}-list`, role: "listbox" });
+          if (several) parts.list.setAttribute("aria-multiselectable", "true");
+          parts.list.hidden = true;
+          // A press on a list inside the label would press its field too.
+          if (inLabel) document.body.append(parts.list);
+          else input.after(parts.list);
+        };
+        newList();
+        const open = (on) => {
+          parts.list.hidden = !on;
+          input.setAttribute("aria-expanded", String(on));
+        };
+        parts.close = () => open(false);
+        parts.newList = newList;
+        parts.draw = () => {
+          const typed = given.keepsAll ? "" : input.value.trim().toLowerCase();
+          if (given.typedOnly && typed === "") return open(false);
+          const found = options.filter((one) => one.toLowerCase().includes(typed));
+          parts.list.replaceChildren(
+            ...found.map((words, at) => {
+              const option = made("div", given.unseen ? "" : words, { role: "option" });
+              if (given.unseen) option.setAttribute("aria-label", words);
+              const on = given.chosen?.(words, at);
+              if (on !== undefined) option.setAttribute("aria-selected", String(on));
+              option.addEventListener("click", () => pick(words, parts, option));
+              return option;
+            }),
+          );
+          open(true);
+        };
+        input.addEventListener("input", parts.draw);
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowDown") parts.draw();
+          if (event.key !== "Escape") return;
+          if (escape !== undefined) escape(event, parts);
+          else if (!parts.list.hidden) {
+            event.stopPropagation();
+            parts.close();
+          }
+        });
+        given.starts?.(parts);
+        byId("apply").append(row);
+        return parts;
+      }
+
+      // Its list closes a moment after the pick. A key that then reaches it clears the answer, and
+      // closes the part of the page the form stands in.
+      field("Crate", ["Oak crate", "Pine crate"], {
+        pick: (words, { input, close }) => {
+          input.value = words;
+          setTimeout(close, 60);
+        },
+        escape: (event, { input, list, close }) => {
+          if (list.hidden) input.value = "";
+          else event.stopPropagation();
+          close();
+        },
+      });
+      byId("apply").addEventListener("keydown", ({ key }) => {
+        if (key === "Escape") log.push("form closed");
+      });
+      // Its list stays open after the pick, and the key that closes it takes the answer back.
+      field("Barrel", ["Oak barrel"], {
+        pick: (words, { input }) => (input.value = words),
+        escape: (event, { input, close }) => {
+          event.stopPropagation();
+          input.value = "";
+          close();
+        },
+      });
+      // Options drawn with no text, each named by a label. The field shows one of them as a patch.
+      field("Colour", ["Red", "Green"], {
+        unseen: true,
+        pick: (words, { input, shown, close }) => {
+          input.value = words === "Red" ? words : "";
+          shown.replaceChildren(
+            ...(words === "Red" ? [] : [made("span", "", { role: "img", "aria-label": words })]),
+          );
+          close();
+        },
+      });
+      field("Ribbon", ["Blue"], {
+        unseen: true,
+        pick: (_, { input, close }) => {
+          input.value = "";
+          close();
+        },
+      });
+      // Its label holds the field, and its answer shows beside the words typed.
+      field("Depot", ["North depot", "South depot"], {
+        inLabel: true,
+        pick: (words, { input, shown, close }) => {
+          shown.textContent = words;
+          input.value = "";
+          close();
+        },
+      });
+      // Several picks, each a chip, in a list that opens only for words typed. The option its keys
+      // stand on says that it is chosen, and the words typed stay after a pick.
+      field("Crops", ["Beans", "Beets"], {
+        several: true,
+        typedOnly: true,
+        chosen: (words, at) => at === 0 || chips.crops.includes(words),
+        pick: (words, { shown }) => {
+          const has = chips.crops.includes(words);
+          chips.crops = has ? chips.crops.filter((one) => one !== words) : [...chips.crops, words];
+          shown.replaceChildren(...chips.crops.map((one) => made("span", one)));
+        },
+      });
+      // Several picks, of which the field shows only how many there are.
+      field("Skills", ["Pruning", "Sorting", "Stacking"], {
+        several: true,
+        chosen: (words) => chips.skills.includes(words),
+        starts: ({ shown }) => (shown.textContent = `${chips.skills.length} chosen`),
+        pick: (words, { shown }, option) => {
+          const has = chips.skills.includes(words);
+          chips.skills = has
+            ? chips.skills.filter((one) => one !== words)
+            : [...chips.skills, words];
+          option.setAttribute("aria-selected", String(!has));
+          shown.textContent = `${chips.skills.length} chosen`;
+        },
+      });
+      // A press draws the list again as another element, and answers nothing.
+      field("Shed", ["North shed", "South shed"], {
+        pick: (_, { newList, draw }) => {
+          newList();
+          draw();
+        },
+      });
+      // The same with a list at the end of the page, which its field never names and which opens
+      // only for words typed.
+      field("Gate", ["North gate", "South gate"], {
+        typedOnly: true,
+        starts: ({ input }) => input.removeAttribute("aria-controls"),
+        pick: (_, parts) => {
+          parts.newList();
+          document.body.append(parts.list);
+          parts.draw();
+        },
+      });
+      // A long answer, which a pick that does not hold must leave as it was.
+      field("Lane", ["Hill lane", "Mill lane"], {
+        tag: "textarea",
+        value: "Old lane",
+        keepsAll: true,
+        pick: (_, { input, close }) => {
+          input.value = "Another lane";
+          close();
+        },
+      });
+      // The field gives the focus to its own list as it opens.
+      const street = field("Street", ["High street"], {
+        pick: (words, { input, close }) => {
+          input.value = words;
+          close();
+        },
+      });
+      street.input.addEventListener("focus", () => {
+        if (street.input.value !== "") return;
+        if (street.list.hidden) street.draw();
+        street.list.tabIndex = -1;
+        street.list.focus();
+      });
+
+      // A list whose parts say no role, and whose items show their words from a shadow root.
+      class Row extends HTMLElement {
+        connectedCallback() {
+          if (this.shadowRoot) return;
+          this.attachShadow({ mode: "open" }).innerHTML = "<span></span><slot></slot>";
+          this.shadowRoot.querySelector("span").textContent = this.dataset.row;
+        }
+      }
+      customElements.define("row-words", Row);
+      const next = field("What next", [], { typedOnly: true, pick: () => undefined });
+      const items = made("div", "", { id: "next-items" });
+      next.input.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && items.isConnected) {
+          event.stopPropagation();
+          items.remove();
+        }
+        if (event.key !== "ArrowDown") return;
+        items.replaceChildren(
+          ...["Submit application", "Wait here"].map((words) => {
+            const item = made("div", "", { tabindex: "-1" });
+            item.append(made("row-words", "", { "data-row": words }));
+            item.addEventListener("click", () => {
+              log.push(words);
+              next.input.value = words;
+              items.remove();
+              next.input.setAttribute("aria-expanded", "false");
+            });
+            return item;
+          }),
+        );
+        next.input.after(items);
+        next.input.setAttribute("aria-controls", "next-items");
+        next.input.setAttribute("aria-expanded", "true");
+      });
+
+      window.kept = () => ({
+        ...chips,
+        depot: byId("depot-shown").textContent,
+        values: Object.fromEntries(
+          [...document.querySelectorAll("[role=combobox]")].map(({ id, value }) => [id, value]),
+        ),
+        open: [...document.querySelectorAll("[role=listbox], #next-items")]
+          .filter((list) => !list.hidden)
+          .map(({ id }) => id),
+        log,
+      });
+    </script>
+  </body>
+</html>

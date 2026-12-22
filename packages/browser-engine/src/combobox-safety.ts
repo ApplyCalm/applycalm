@@ -3,9 +3,10 @@
 // elements, keeps raw odd characters intact, and fails closed if prototypes or bounds fail.
 // A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import type { ElementHandle, JSHandle } from "playwright-core";
-import { parentOfOption } from "./combobox-page.ts";
+import { type Before, parentOfOption } from "./combobox-page.ts";
 import type { Element as Control } from "./guard/act.ts";
 import { holdsOdd } from "./guard/odd.ts";
+import { namesSending } from "./guard/sends.ts";
 import { isSensitive } from "./guard/sensitive.ts";
 import { writtenOf } from "./written.ts";
 
@@ -45,6 +46,13 @@ export function isUnsafeOptionText(
   );
 }
 
+/** What the read shows a list's field to be about, its question beside it included. */
+const wordsAbout = ({ name, beside = "", groups = [] }: Control): readonly string[] => [
+  name,
+  beside,
+  ...groups,
+];
+
 /** Reads ancestor `writtenOf(..., "group")` text for an option's composed parent element. */
 async function readAncestorWritten(optionEl: ElementHandle): Promise<readonly string[] | "unread"> {
   const parent = await optionEl.evaluateHandle(parentOfOption);
@@ -60,28 +68,60 @@ async function readAncestorWritten(optionEl: ElementHandle): Promise<readonly st
  * Whether an option, or a group around it, reads as a field only the person fills, holds an odd
  * character, or cannot be read.
  */
-async function optionIsUnsafe(target: ElementHandle, control: Control): Promise<boolean> {
+async function optionIsUnsafe(
+  target: ElementHandle,
+  control: Control,
+  boxes: JSHandle<unknown>,
+): Promise<boolean> {
   const words = await target.evaluate(readOptionOwnWords);
-  const labels = await target.evaluate(readAncestorLabels, true);
+  const labels = await target.evaluate(readAncestorLabels, boxes);
   const refs = await target.evaluate(readAncestorLabelledBy, false);
   const around = await readAncestorWritten(target);
   const written = await writtenOf(target, "option");
   if (words === null || labels === null || refs === null) return true;
   if (around === "unread" || written === "unread") return true;
-  const groups = [...labels, ...refs, ...around, control.name, ...(control.groups ?? [])];
+  const groups = [...labels, ...refs, ...around, ...wordsAbout(control)];
   return isUnsafeOptionText(groups, words, written);
 }
 
-/** Why the guard leaves an option to the person, or nothing when it may be clicked. */
+/**
+ * Whether an item that says no role of its own names sending, as "Submit application" does. The
+ * page never said that such an item is an answer, so its words must not say it is a command. The
+ * words around it do not count, as in "Select all that apply".
+ */
+async function namesCommand(target: ElementHandle, before: JSHandle<Before>): Promise<boolean> {
+  const role = (await target.getAttribute("role")) ?? "";
+  if (role.toLowerCase().split(/\s+/).includes("option")) return false;
+  const own = await target.evaluate(readOptionOwnWords);
+  // A shadow root or a slot shows words the item's own text lacks.
+  const shown = await before.evaluate(({ lists }, item) => {
+    lists.again();
+    const words = lists.words(item);
+    return lists.kit.state.unread ? null : words;
+  }, target);
+  return (
+    own === null || shown === null || [...own, shown].some((words) => namesSending(words, "button"))
+  );
+}
+
+export interface ListOf {
+  readonly control: Control;
+  readonly before: JSHandle<Before>;
+}
+
+/**
+ * Why the guard leaves an option of `boxes` to the person, or nothing when it may be clicked.
+ */
 export async function optionRefusal(
   target: ElementHandle,
-  control: Control,
+  { control, before }: ListOf,
+  boxes: JSHandle<unknown>,
 ): Promise<"drawn_list" | "sensitive_field" | undefined> {
   const safeTree =
     (await target.evaluate(isSafeOptionAncestors)) &&
     (await target.evaluate(isSafeOptionDescendants));
-  if (!safeTree) return "drawn_list";
-  return (await optionIsUnsafe(target, control)) ? "sensitive_field" : undefined;
+  if (!safeTree || (await namesCommand(target, before))) return "drawn_list";
+  return (await optionIsUnsafe(target, control, boxes)) ? "sensitive_field" : undefined;
 }
 
 async function readTargetWords(
@@ -95,7 +135,7 @@ async function readTargetWords(
   try {
     const el = item.asElement();
     if (el === null) return null;
-    const labels = await el.evaluate(readAncestorLabels, false);
+    const labels = await el.evaluate(readAncestorLabels, null);
     const refs = await el.evaluate(readAncestorLabelledBy, true);
     const written = await writtenOf(el, "group");
     return labels === null || refs === null || written === "unread"
@@ -119,7 +159,7 @@ export async function handlesAreSensitive(
     if (part === null) return true;
     words.push(...part);
   }
-  return isUnsafeOptionText([...words, control.name, ...(control.groups ?? [])], []);
+  return isUnsafeOptionText([...words, ...wordsAbout(control)], []);
 }
 
 /**
@@ -282,10 +322,11 @@ function readOptionOwnWords(node: unknown): readonly string[] | null {
 /**
  * Walks enclosing ancestors across open shadow roots to collect `<fieldset><legend>`,
  * `<table><caption>`, `<figure><figcaption>`, `<details><summary>`, container `aria-label`, and
- * `title` words. When `requireListbox` is `true`, starts above `node` and requires an enclosing
- * `[role~="listbox" i]`; when `false`, includes `node` itself for pre-fill target checks.
+ * `title` words. Given `boxes`, the lists an option was found in, starts above `node` and requires
+ * an enclosing `[role~="listbox" i]` or one of them; given `null`, includes `node` itself for
+ * pre-fill target checks.
  */
-function readAncestorLabels(node: unknown, requireListbox = true): readonly string[] | null {
+function readAncestorLabels(node: unknown, boxes: unknown): readonly string[] | null {
   const specs =
     "Element.getAttribute Node.textContent Element.matches Element.querySelector Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host";
   const [gAttr, tOf, mat, qOne, slot, par, rOf, host] = specs.split(" ").map((spec): unknown => {
@@ -320,14 +361,13 @@ function readAncestorLabels(node: unknown, requireListbox = true): readonly stri
       (r === w ? null : Reflect.apply(host, r, []))
     );
   };
-  const captions: readonly [string, string][] = [
-    ["fieldset", ":scope > legend"],
-    ["table", ":scope > caption"],
-    ["figure", ":scope > figcaption"],
-    ["details", ":scope > summary"],
-  ];
+  const captions = "fieldset>legend table>caption figure>figcaption details>summary".split(" ");
   const sel =
     'form, dialog, section, nav, aside, main, article, fieldset, table, figure, details, [role~="listbox" i], [role~="group" i], [role~="dialog" i], [role~="alertdialog" i], [role~="region" i], [role~="form" i], [role~="radiogroup" i], [role~="tabpanel" i], [role~="list" i], [role~="grid" i], [role~="treegrid" i], [role~="search" i], [role~="combobox" i]';
+  const requireListbox = boxes !== null;
+  const isBox = (at: unknown) =>
+    Reflect.apply(mat, at, ['[role~="listbox" i]']) === true ||
+    (Array.isArray(boxes) && boxes.includes(at));
   let foundListbox = !requireListbox;
   for (
     let at: unknown = requireListbox ? stepUp(node) : node, steps = 0;
@@ -335,9 +375,9 @@ function readAncestorLabels(node: unknown, requireListbox = true): readonly stri
     steps += 1, at = stepUp(at)
   ) {
     if (steps > 64) return null;
-    if (Reflect.apply(mat, at, ['[role~="listbox" i]']) === true) foundListbox = true;
-    const hit = captions.find(([tag]) => Reflect.apply(mat, at, [tag]) === true);
-    const child: unknown = hit === undefined ? null : Reflect.apply(qOne, at, [hit[1]]);
+    if (isBox(at)) foundListbox = true;
+    const hit = captions.find((one) => Reflect.apply(mat, at, [one.split(">")[0]]) === true);
+    const child: unknown = hit ? Reflect.apply(qOne, at, [`:scope > ${hit.split(">")[1]}`]) : null;
     if (child !== null && child !== undefined) push(Reflect.apply(tOf, child, []));
     if ((!requireListbox && at === node) || Reflect.apply(mat, at, [sel]) === true)
       push(Reflect.apply(gAttr, at, ["aria-label"]));
