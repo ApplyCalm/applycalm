@@ -46,6 +46,7 @@ export type ComboboxOutcome =
   | { readonly refused: "drawn_list" | "no_such_option" | "sensitive_field" | "field_changed" };
 
 interface ProbeResult {
+  readonly picked?: JSHandle<ReturnType<typeof pickOptionElement>>;
   readonly element: ElementHandle | null;
   readonly status: unknown;
   readonly dispose: () => Promise<void>;
@@ -94,10 +95,25 @@ async function probeOption(
 ): Promise<ProbeResult> {
   const boxes = await resolveCandidateBoxes(element, before);
   try {
-    const handle = await boxes.evaluateHandle(pickOptionElement, option);
-    const found = handle.asElement();
-    const status = found === null ? await handle.jsonValue() : "matched";
-    return { element: found, status, dispose: () => handle.dispose() };
+    const picked = await boxes.evaluateHandle(pickOptionElement, option);
+    try {
+      const handle = await picked.evaluateHandle((match) =>
+        typeof match === "string" ? match : match.element,
+      );
+      const found = handle.asElement();
+      const status = found === null ? await handle.jsonValue() : "matched";
+      return {
+        element: found,
+        status,
+        picked,
+        dispose: async () => {
+          await Promise.all([handle.dispose(), picked.dispose()]);
+        },
+      };
+    } catch (error) {
+      await picked.dispose();
+      throw error;
+    }
   } finally {
     await boxes.dispose();
   }
@@ -262,6 +278,7 @@ async function cleanupCombobox(element: ElementHandle, state: CleanupState): Pro
 
 interface FinishState extends Omit<CleanupState, "closeList"> {
   readonly before: JSHandle<unknown[]>;
+  readonly picked?: JSHandle<ReturnType<typeof pickOptionElement>>;
 }
 
 async function finishChoice(
@@ -286,7 +303,7 @@ async function finishChoice(
   state.stillAtWork();
   try {
     await probe.element.hover({ trial: true, timeout: state.timeout });
-    return await clickOption(element, control, probe.element, state);
+    return await clickOption(element, control, probe.element, { ...state, ...probe });
   } catch (error) {
     await cleanupCombobox(element, { ...state, closeList: true });
     throw error;
@@ -334,7 +351,14 @@ async function clickOption(
     return { refused: "sensitive_field" };
   }
   state.stillAtWork();
-  if (await target.evaluate(dispatchClick, true)) return { acted: true };
+  const boxes = await resolveCandidateBoxes(element, state.before);
+  try {
+    state.stillAtWork();
+    if (state.picked && (await target.evaluate(dispatchClick, { picked: state.picked, boxes })))
+      return { acted: true };
+  } finally {
+    await boxes.dispose();
+  }
   const restored = await cleanupCombobox(element, { ...state, closeList: true });
   return { refused: restored ? "drawn_list" : "field_changed" };
 }

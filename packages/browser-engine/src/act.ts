@@ -179,8 +179,7 @@ async function perform(
     stillAtWork(state.ended, state.mayDrive);
     await element.press(act.key, timeout);
   } else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
-  else if (!(await element.evaluate(dispatchClick, false)))
-    return { handoff: "button_needs_human" };
+  else if (!(await element.evaluate(dispatchClick, null))) return { handoff: "button_needs_human" };
   return ACTED;
 }
 
