@@ -1,0 +1,26 @@
+import type { Finding } from "./lib.ts";
+
+/** The names Windows keeps for devices, with any ending or none. */
+const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
+/** A character Windows refuses in a name, or a dot or a space it drops at the end. */
+const REFUSED = /[<>:"|?*\\]|[. ]$/;
+
+const fault = (file: string, message: string): Finding => ({
+  check: "file-names",
+  file,
+  message,
+  fix: "Rename it, and every place that names it.",
+});
+
+/** Git checks a project out on Windows only when Windows can hold each path. */
+export function findNameFaults(files: readonly string[]): Finding[] {
+  const seen = new Set<string>();
+  return files.flatMap((file) => {
+    const folded = file.toLowerCase();
+    const twin = seen.has(folded);
+    seen.add(folded);
+    if (twin) return [fault(file, "Another path differs from it only in case.")];
+    const kept = file.split("/").some((part) => DEVICE.test(part) || REFUSED.test(part));
+    return kept ? [fault(file, "Windows cannot hold this name.")] : [];
+  });
+}
