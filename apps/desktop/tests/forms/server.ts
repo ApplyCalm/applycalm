@@ -79,6 +79,7 @@ const PAGES = {
   "wheel-posts": { action: "/applications" },
   "drawn-list": { action: "/applications" },
   "slow-lists": {},
+  settles: {},
   "own-form": { action: "/applications" },
   steps: { action: "/applications" },
   holds: { action: "/applications" },

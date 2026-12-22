@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- A made-up form whose page takes no press from each scroll until 200 ms after it, as a theme that
+     wants a fast scroll does, and none ever again once a salary is typed. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Support engineer - Orchard Lane</title>
+    <style>
+      .still * {
+        pointer-events: none !important;
+      }
+      label {
+        display: block;
+        margin-block-start: 1200px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Apply for Support engineer</h1>
+    <a href="/links">Other jobs</a>
+    <form id="apply">
+      <label>Full name <input /></label>
+      <label>City <input /></label>
+      <label>Salary <input id="salary" /></label>
+      <button type="button">Next</button>
+    </form>
+    <script>
+      const { classList } = document.body;
+      let timer;
+      addEventListener("scroll", () => {
+        classList.add("still");
+        clearTimeout(timer);
+        timer = setTimeout(() => classList.remove("still"), 200);
+      });
+      document.getElementById("salary").addEventListener("input", () => {
+        document.documentElement.classList.add("still");
+      });
+    </script>
+  </body>
+</html>

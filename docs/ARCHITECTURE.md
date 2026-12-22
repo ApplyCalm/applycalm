@@ -434,7 +434,7 @@ Reasoning and raw tool-call history are not carried over. Nothing is lost that m
 ### 4.2 Agent access to the page
 
 - The engine attaches to the tab through the Chrome DevTools Protocol and exposes two operations to the tool server: snapshot and act.
-- Snapshots are accessibility trees with element references, which are cheaper than screenshots and survive markup changes better than CSS selectors. A snapshot is the whole tree, with no limit on its length, as the owner chose on 2026-12-02, until the live-site checks measure real forms.
+- Snapshots are accessibility trees with element references, which are cheaper than screenshots and survive markup changes better than CSS selectors. A snapshot is the whole tree, with no limit on its length, as the owner chose on 2026-12-02, until the live-site checks measure real forms. Some pages take no press for a moment after each scroll, and such a control gets no reference. When a control loses the reference it had, the snapshot is taken again for up to one second.
 - `playwright-core` is the intended driver, connected over a relay as T3 Code does. The Phase 0 spike showed that Playwright, in the main process, attaches to an embedded `WebContentsView` tab this way, and that the relay can be an in-process transport object with no socket ([spikes/electron-snapshot](../spikes/electron-snapshot/README.md)). The fallback is to implement snapshot and act directly on CDP.
 - **The relay is not an open port.** If a loopback socket is needed, it uses a random port and an unguessable per-run path, accepts one connection, and closes when the run ends. It is never reachable from the harness.
 
