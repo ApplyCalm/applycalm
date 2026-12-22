@@ -59,7 +59,7 @@ async function startSite() {
 
 void test("a page saved once is served with its site gone, and no POST ever reaches the site", async () => {
   const site = await startSite();
-  const from = (host: string) => (host === "forms.example" ? site.origin : undefined);
+  const from = ({ host }: URL) => (host === "forms.example" ? site.origin : undefined);
   const saving = await startSavedServer({ folder, from });
   const first = await ask(saving, "forms.example", "/jobs/1?a=b");
   assert.deepEqual(first, {
@@ -81,5 +81,20 @@ void test("a page saved once is served with its site gone, and no POST ever reac
     { method: "POST", address: "https://forms.example/jobs/1", body: "first_name=Rana" },
   ]);
   assert.deepEqual(served.missed, ["https://forms.example/jobs/2"]);
+  await served.close();
+});
+
+void test("a CV the page stores on a choice counts as stored, not sent, and Lever's page is told what it read", async () => {
+  const served = await startSavedServer({ folder });
+  const read = await ask(served, "jobs.lever.co", "/parseResume", "POST");
+  assert.equal(read.status, 200);
+  assert.match(read.body, /"name":"Wrong Name"/);
+  assert.deepEqual(served.sent, []);
+  assert.deepEqual(
+    served.stored.map(({ address }) => address),
+    ["https://jobs.lever.co/parseResume"],
+  );
+  const cities = await ask(served, "jobs.lever.co", "/searchLocations?text=Dublin%2C%20I");
+  assert.deepEqual(JSON.parse(cities.body), [{ name: "Dublin, Ireland" }]);
   await served.close();
 });

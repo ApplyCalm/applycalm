@@ -39,6 +39,8 @@ export function optionsOf(job: typeof JobQuestions.Type): ReadonlyMap<string, re
 const TEXTS: readonly (readonly [RegExp, string])[] = [
   [/^(legal )?first name/i, "Rana"],
   [/^preferred/i, "Rana"],
+  [/^full name/i, "Rana Haddad"],
+  [/^current location/i, "Dublin, Ireland"],
   [/^(legal )?last name/i, "Haddad"],
   [/e-?mail/i, "rana.haddad@example.com"],
   [/phone/i, "0851234567"],
@@ -58,6 +60,7 @@ const PICKS: readonly (readonly [RegExp, string])[] = [
   [/^start date month/i, "June"],
   [/^end date month/i, "August"],
   [/^school/i, "Trinity College Dublin"],
+  [/university/i, "University College Dublin - UCD"],
   [/^degree/i, "Bachelor's Degree"],
   [/^discipline/i, "Computer Science"],
 ];
