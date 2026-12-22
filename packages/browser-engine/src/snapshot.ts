@@ -463,6 +463,13 @@ function boxesOn(
 }
 
 /**
+ * Whether `page` shows another application's page than `application`'s. It stays until this one's
+ * own opens, with what is filled in there.
+ */
+const isOthers = (page: WebContents, application: number | undefined): boolean =>
+  application !== undefined && !readableFor(page, application);
+
+/**
  * Reads `page` for the agent. Playwright connects at the first snapshot, and again after
  * anything ends the connection, as a read that ran out of time does.
  */
@@ -489,13 +496,14 @@ export function pageReaderFor(
     if (late.over || closed()) return undefined;
     const before = refusalAt(page.getURL());
     if (before !== undefined) return { refused: before };
-    // Another application's page stays until this one's own opens, with what is filled in there.
-    if (application !== undefined && !readableFor(page, application)) return { refused: "no_page" };
+    if (isOthers(page, application)) return { refused: "no_page" };
     const open = await playwright.open();
     if (open === undefined || late.over || closed()) return undefined;
     const reading = state.documents;
     const found = await readStill(open.tab, state, { ...watching, time: late }, READS);
     if (late.over) return undefined;
+    // The tab may have gone back to one while this waited, and the read is of what it shows since.
+    if (isOthers(page, application)) return { refused: "no_page" };
     return applyRead(state, named, state.documents === reading, found);
   };
   const drop = async () => {

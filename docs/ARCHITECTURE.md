@@ -538,7 +538,7 @@ With no press of the agent's before it, a script's `fetch` or XHR and a GET form
 
 The council reviewed the [Electron snapshot spike](../spikes/electron-snapshot/README.md) on 2026-11-30, and its README lists the findings for Phase 1. Each one has an answer here, which the browser engine and the guard are built to. The owner reads this section line by line (AGENTS.md, rule 28).
 
-**Whose page a tab shows.** The first tab passes from one application to the next with the last page still in it. So the engine notes, for each page of a tab's history, which application's agent opened it or whose page led there. A turn that reads a page of another application, or one no application opened, is told the tab shows no page, and opens its own. Hand back gives the application a page the person opened, never one of another application.
+**Whose page a tab shows.** The first tab passes from one application to the next with the last page still in it. So the engine notes, for each page of a tab's history, which application's agent opened it or whose page led there. A turn that reads a page of another application, or one no application opened, is told the tab shows no page, and opens its own. A page is asked about before a read and again at its end, and a page is the opener's only when the load ApplyCalm began led to it. Hand back gives the application a page the person opened, never one of another application.
 
 **The relay.**
 

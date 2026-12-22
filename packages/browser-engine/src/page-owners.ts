@@ -15,13 +15,18 @@ interface Entry {
   readonly whose: Whose;
 }
 
+/** A page ApplyCalm opens, until it shows or comes to nothing. */
+interface Opening extends Entry {
+  /** Each address of its load once that began: its own, and those the site sent it on to. */
+  readonly led: Set<string>;
+}
+
 interface Shown {
   whose: Whose;
   /** The tab's history as it was at its last page, and which page of it showed. */
   entries: readonly Entry[];
   active: number;
-  /** The page ApplyCalm opens in the tab now, until it shows or comes to nothing. */
-  opening: Entry | undefined;
+  opening: Opening | undefined;
 }
 
 /** What of a tab's page this reads, which a test plays. */
@@ -37,8 +42,16 @@ interface PageOfTab {
 /** What the tab tells of a load that failed: its code, Chromium's name for why, and where. */
 type Failure = [event: unknown, code: number, why: string, url: string, isMainFrame: boolean];
 
+/** What the tab tells of a load that begins, or that the site sends on. */
+interface Move {
+  readonly url: string;
+  readonly isMainFrame: boolean;
+  readonly isSameDocument: boolean;
+}
+
 interface FollowedPage extends PageOfTab {
-  on(event: "did-navigate", heard: () => void): unknown;
+  on(event: "did-start-navigation" | "did-redirect-navigation", heard: (to: Move) => void): unknown;
+  on(event: "did-navigate", heard: (event: unknown, url: string) => void): unknown;
   on(event: "did-stop-loading" | "will-prevent-unload", heard: () => void): unknown;
   on(
     event: "did-navigate-in-page",
@@ -93,19 +106,34 @@ function note(page: PageOfTab, whose?: Whose): void {
   shown.active = active;
 }
 
+/** `url` in full. Chromium writes two signs of a path in another way than Node does. */
+const inFull = (url: string): string | undefined =>
+  URL.parse(url)?.href.replaceAll("%7C", "|").replaceAll("%5E", "^");
+
 /** Notes from now on whose each page of `page` is. */
 export function followPages(page: FollowedPage): void {
-  const came = () => {
+  page.on("did-start-navigation", ({ url, isMainFrame, isSameDocument }) => {
+    const { opening } = shownIn(page);
+    if (opening === undefined || !isMainFrame || isSameDocument) return;
+    if (inFull(url) === inFull(opening.url)) opening.led.add(url);
+    // The page's own move takes the place of the load on its way.
+    else if (opening.led.size > 0) openedNoPage(page);
+  });
+  page.on("did-redirect-navigation", ({ url, isMainFrame }) => {
+    if (isMainFrame) shownIn(page).opening?.led.add(url);
+  });
+  const came = (url: string) => {
     const shown = shownIn(page);
-    const { opening } = shown;
-    shown.opening = undefined;
-    note(page, opening?.whose);
+    // A move the page before had begun can still show once ApplyCalm opens another.
+    const opened = shown.opening?.led.has(url) === true ? shown.opening : undefined;
+    if (opened !== undefined) shown.opening = undefined;
+    note(page, opened?.whose);
   };
-  page.on("did-navigate", came);
+  page.on("did-navigate", (_event, url) => came(url));
   // Chromium's error page takes the place of the page before.
   page.on("did-fail-load", (...failure) => {
-    const [, code, , , isMainFrame] = failure;
-    if (isMainFrame && code !== ABORTED) came();
+    const [, code, , url, isMainFrame] = failure;
+    if (isMainFrame && code !== ABORTED) came(url);
   });
   // The document stays, so the page is still whose it was.
   page.on("did-navigate-in-page", (_event, _url, isMainFrame) => {
@@ -122,7 +150,7 @@ export function followPages(page: FollowedPage): void {
 export function opensPage(page: PageOfTab, url: string, by: "agent" | "person"): void {
   if (by === "person" && url === page.getURL()) return;
   const whose = { application: tabOwners.ownerOf(page.id), persons: by === "person" };
-  shownIn(page).opening = { url, whose };
+  shownIn(page).opening = { url, whose, led: new Set() };
 }
 
 /** What ApplyCalm opened in `page` showed no page. */
@@ -174,6 +202,6 @@ export function ownPage(
   const { url, whose } = shown.opening ?? { url: page.getURL(), whose: shown.whose };
   if (whose.application === application && !whose.persons) return true;
   if (whose.application !== undefined && !whose.persons) return false;
-  const full = URL.parse(url)?.href;
-  return full !== undefined && addresses.some((one) => URL.parse(one)?.href === full);
+  const full = inFull(url);
+  return full !== undefined && addresses.some((one) => inFull(one) === full);
 }
