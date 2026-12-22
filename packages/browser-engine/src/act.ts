@@ -51,6 +51,8 @@ export interface ActScope {
   readonly ended: AbortSignal;
   /** Throws `PersonsTab` once the person has taken control or pressed Send it. */
   readonly mayDrive?: () => void;
+  /** Aborted once the person takes the tab, which stops an act that waits for its element. */
+  readonly taken?: AbortSignal | undefined;
   /** Matches a frame URL to its playbook for the action guard, when the app ships playbooks. */
   readonly playbookFor?: (url: string) => GuardPlaybook | undefined;
 }
@@ -163,11 +165,16 @@ interface PerformState {
   readonly page: WebContents;
   readonly ended: AbortSignal;
   readonly mayDrive?: (() => void) | undefined;
+  /** Aborted once the turn ends or the person takes the tab. */
+  readonly stops: AbortSignal;
 }
 
-const workingOf = ({ page, ended, mayDrive }: PerformState) => ({
+/** How long Playwright waits for an element, and what stops it before it changes the page. */
+const waitOf = ({ stops }: Pick<PerformState, "stops">) => ({ timeout: ACT_MS, signal: stops });
+
+const workingOf = ({ page, ended, mayDrive, stops }: PerformState) => ({
   page,
-  ended,
+  ended: stops,
   stillAtWork: () => stillAtWork(ended, mayDrive),
 });
 
@@ -195,7 +202,7 @@ async function choose(
     options.find(({ label }) => label === option.trim());
   if (match === undefined) return { refused: "no_such_option" };
   await heldChange(element, workingOf(state), async () => {
-    await element.selectOption({ value: match.value }, { timeout: ACT_MS });
+    await element.selectOption({ value: match.value }, waitOf(state));
     agentUses(state.page);
   });
   return ACTED;
@@ -236,7 +243,7 @@ async function pressKey(
   const focus = await giveFocus(element, () => stillAtWork(state.ended, state.mayDrive));
   if (focus !== "held") return { refused: focus === "taken" ? "focus_taken" : "not_focusable" };
   stillAtWork(state.ended, state.mayDrive);
-  await element.press(key, { timeout: ACT_MS });
+  await element.press(key, waitOf(state));
   agentUses(state.page);
   return ACTED;
 }
@@ -248,7 +255,7 @@ async function perform(
   act: ElementAct,
   state: PerformState,
 ): Promise<ActResult> {
-  const timeout = { timeout: ACT_MS };
+  const timeout = waitOf(state);
   const working = workingOf(state);
   if (opensDrawnList(control)) listOpens(state.page);
   if (act.kind === "select") return choose(element, control, act.option, state);
@@ -271,6 +278,16 @@ async function perform(
   });
   agentUses(state.page);
   return ACTED;
+}
+
+/** Why an act of `on` stopped: its turn ended or the tab is the person's, before any other cause. */
+function stopOf({ ended, mayDrive }: PerformState, cause: unknown): unknown {
+  try {
+    stillAtWork(ended, mayDrive);
+    return cause;
+  } catch (stopped) {
+    return stopped;
+  }
 }
 
 /**
@@ -297,6 +314,7 @@ interface OnElement {
   readonly folder: string;
   readonly ended: AbortSignal;
   readonly mayDrive?: (() => void) | undefined;
+  readonly stops: AbortSignal;
   readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
 }
 
@@ -380,7 +398,7 @@ async function actOnElement(
   const presses = on.act.kind === "click" || (on.act.kind === "check" && answerButton(control));
   if (presses && !ready) {
     stillAtWork(on.ended, on.mayDrive);
-    await element.hover({ trial: true, timeout: ACT_MS });
+    await element.hover({ trial: true, ...waitOf(on) });
     stillAtWork(on.ended, on.mayDrive);
     return actOnElement(element, on, true);
   }
@@ -389,7 +407,7 @@ async function actOnElement(
   const hidden = control.hidden === true;
   const checks = on.act.kind === "check" && !presses;
   if (checks) stillAtWork(on.ended, on.mayDrive);
-  const drawn = checks && !hidden ? await drawnOver(element, ACT_MS) : undefined;
+  const drawn = checks && !hidden ? await drawnOver(element, waitOf(on)) : undefined;
   // What is drawn over a box may read as a button that sends, as over one the page hides.
   const sends = drawn === undefined ? undefined : notAllowed(on, { ...control, drawn }, frame);
   if (sends !== undefined) return sends;
@@ -399,12 +417,7 @@ async function actOnElement(
     return { refused: "unknown_element" };
   stillAtWork(on.ended, on.mayDrive);
   // The person may take the tab while a press or a tick waits for its page.
-  if (on.act.kind === "check" && ticks)
-    return tick(element, on.act.checked, {
-      page: on.page,
-      ended: on.ended,
-      stillAtWork: () => stillAtWork(on.ended, on.mayDrive),
-    });
+  if (on.act.kind === "check" && ticks) return tick(element, on.act.checked, workingOf(on));
   return perform(element, control, on.act, on);
 }
 
@@ -494,11 +507,14 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       folder,
       ended: scope.ended,
       mayDrive: scope.mayDrive,
+      stops: AbortSignal.any([scope.ended, ...(scope.taken === undefined ? [] : [scope.taken])]),
       playbookFor: scope.playbookFor,
     };
     const found = await agentMoves(() =>
       withElement(tab, act.ref, (element) =>
-        actOnElement(element, on).catch((cause: unknown) => failedAct(cause, on.folder)),
+        actOnElement(element, on).catch((cause: unknown) =>
+          failedAct(stopOf(on, cause), on.folder),
+        ),
       ),
     );
     if (found.gone) return { refused: "unknown_element" } satisfies ActResult;

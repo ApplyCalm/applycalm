@@ -5,7 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
-import { answeredAtWork, type FillOwner, freeFor, unsentSince } from "./fill-control.ts";
+import { answeredAtWork, asQueued, type FillOwner, freeFor, unsentSince } from "./fill-control.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
@@ -147,7 +147,8 @@ export interface TurnScope {
   readonly fillSite?: () => Promise<Filling>;
   /**
    * Whether the person pressed no Send it on the application's forms since the turn was asked. A
-   * fill asked before one ends as it starts, as Take control ends it (Next 335).
+   * fill asked before one ends as it starts, as Take control ends it (Next 335), and so does one
+   * queued before they moved the tab from the browser bar (Next 103).
    */
   readonly unsent?: () => boolean;
 }
@@ -397,9 +398,7 @@ type StartChecks = Pick<HandoverChecks, "when" | "claim">;
  * waits until the turn is over.
  */
 async function queuedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, start: StartChecks) {
-  // A turn no request asked for counts the presses of Send it from here.
-  const asked = { unsent: unsentSince(runs, scope.application), ...scope };
-  const turn = startedTurn(runs, starting, asked, start);
+  const turn = startedTurn(runs, starting, asQueued(runs, scope), start);
   runs.quitting.turns.add(turn);
   try {
     return await turn;

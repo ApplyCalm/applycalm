@@ -22,7 +22,7 @@ import { type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import { agentTakes } from "./tab-driver.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
-import { type FillControl, fillOwner, formHeld } from "./fill-control.ts";
+import { barMoved, type FillControl, fillOwner, formHeld } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
@@ -155,10 +155,11 @@ export interface Made {
 type Stops = Pick<Runs, "working" | "stoppedBy" | "ends" | "driven">;
 
 export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type): Promise<void> {
+  // Counted though no turn drives the tab yet, so a fill about to start takes no tab after it.
+  if (fill === undefined) barMoved(runs);
   const turns = [...runs.driven].filter(([id, { owner, turnId }]) => {
     if (owner.isPersons()) return false;
-    if (fill === undefined) return true;
-    return id === Number(fill.application) && turnId === fill.turnId;
+    return fill === undefined || (id === Number(fill.application) && turnId === fill.turnId);
   });
   await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));
 }
@@ -265,14 +266,14 @@ export function givePersonTab(runs: Runs, application?: number, tabId?: number):
   for (const [id, driven] of runs.driven) {
     if (application !== undefined && application !== id) continue;
     if (typeof driven.run !== "number" && driven.run !== "continuing") continue;
-    toPersonOf(runs, id, driven);
+    toPersonOf(runs, id, driven, "held");
   }
 }
 
 /** Gives the person the tab `driven`, the turn of `application`, drives, and tells the page. */
-function toPersonOf(runs: Runs, application: number, driven: Driven): void {
+function toPersonOf(runs: Runs, application: number, driven: Driven, form?: "held"): void {
   formHeld(runs, application);
-  driven.owner.toPerson();
+  driven.owner.toPerson(form);
   runs.options.changed(application);
 }
 
@@ -346,7 +347,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   const { options } = runs;
   const { application, run } = scope;
   // A turn that drives the tab moves it only while the tab is still the agent's.
-  const mayDrive = () => made.owner?.owner.agentMay();
+  const owner = () => made.owner?.owner;
   const openPages = async () => {
     made.onTab = true;
     const offWeb = () => offTheWeb(runs, application, scope.ended);
@@ -354,7 +355,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     const handed = () => scope.tools === undefined && made.owner?.owner.isPersons() === true;
     const theirs = () => stoppedBySend(runs, scope, made.fiber) || handed();
     const reader = await runs.readers.readerFor(application);
-    return browserRun(options, reader, scope, { mayDrive, offWeb, theirs });
+    return browserRun(options, reader, scope, { owner, offWeb, theirs });
   };
   const startHelpers = () => {
     const runner = createHelperRunner({

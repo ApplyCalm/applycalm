@@ -1,7 +1,7 @@
 // Opens a list the page draws, by keys alone (combobox.ts). A change here is the owner's to read
 // line by line (AGENTS.md, rule 28).
 import type { ElementHandle } from "playwright-core";
-import { type CleanupState, listIsOpen } from "./combobox-close.ts";
+import { type CleanupState, listIsOpen, waitOf } from "./combobox-close.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { heldChange } from "./held-step.ts";
 import { asAgent } from "./presses.ts";
@@ -29,7 +29,7 @@ async function opensSoon(element: ElementHandle, state: OpenState): Promise<bool
  * Alt with it opens the list. The arrow alone comes second there, held as a pick is.
  */
 export async function openByKey(element: ElementHandle, state: OpenState): Promise<number> {
-  const press = (key: string) => () => element.press(key, { timeout: state.timeout });
+  const press = (key: string) => () => element.press(key, waitOf(state));
   if (state.fillable) {
     await asAgent(state.page, press("ArrowDown"));
     return Date.now();

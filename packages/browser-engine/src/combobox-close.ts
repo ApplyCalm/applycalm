@@ -15,10 +15,17 @@ export interface CleanupState {
   readonly filled: boolean;
   readonly previous: string;
   readonly timeout: number;
+  readonly ended: AbortSignal;
   readonly stillAtWork: () => void;
   /** Set once the pick began, so a step that takes it back or closes its list is held too. */
   readonly held?: HeldOn;
 }
+
+/** How long a step waits for its element, and what stops it before it changes the page. */
+export const waitOf = ({ timeout, ended }: Pick<CleanupState, "timeout" | "ended">) => ({
+  timeout,
+  signal: ended,
+});
 
 const stepOf = <A>({ held }: Pick<CleanupState, "held">, step: () => Promise<A>): Promise<A> =>
   held === undefined ? step() : heldStep(held, step);
@@ -50,7 +57,7 @@ async function closeList(element: ElementHandle, state: CleanupState): Promise<v
   try {
     if (!(await listIsOpen(element, state))) return;
     state.stillAtWork();
-    const press = () => focused.press("Escape", { timeout: state.timeout });
+    const press = () => focused.press("Escape", waitOf(state));
     await stepOf(state, () => asAgent(state.page, press));
   } finally {
     await focused.dispose();
@@ -68,7 +75,7 @@ export async function cleanupCombobox(
     try {
       if ((await isConnected(element)) && (await element.isEditable())) {
         state.stillAtWork();
-        await stepOf(state, () => element.fill(state.previous, { timeout: state.timeout }));
+        await stepOf(state, () => element.fill(state.previous, waitOf(state)));
       }
     } catch {
       state.stillAtWork();

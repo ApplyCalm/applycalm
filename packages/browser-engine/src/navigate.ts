@@ -108,8 +108,20 @@ function followLoad(page: WebContents) {
  * loading, so the wait ends at its document. At `limit`, the tab stops the load and keeps what
  * it committed, as a server that never answers, or answers 204 while a page loads, sends no event.
  */
-async function load(page: WebContents, address: string, limit: number): Promise<Ended> {
+async function load(
+  page: WebContents,
+  address: string,
+  limit: number,
+  stops?: AbortSignal,
+): Promise<Ended> {
   const loading = followLoad(page);
+  // The tab is the person's before a page they open starts to load, so this stops the agent's.
+  const left = () => {
+    const replaces = !loading.committed();
+    loading.end({ failed: "ERR_ABORTED" });
+    if (replaces && !page.isDestroyed()) page.stop();
+  };
+  stops?.addEventListener("abort", left, { once: true });
   // A page with changes not yet saved asks to stay, and the load never starts.
   const asksToStay = () => {
     if (!loading.committed()) loading.end({ refused: "page_asks_to_stay" });
@@ -126,6 +138,7 @@ async function load(page: WebContents, address: string, limit: number): Promise<
     return await loading.ended;
   } finally {
     clearTimeout(timer);
+    stops?.removeEventListener("abort", left);
     page.off("will-prevent-unload", asksToStay);
     loading.stop();
   }
@@ -382,6 +395,8 @@ const jobIn = new WeakMap<WebContents, string>();
 export interface MoveScope {
   /** Throws once the move may load nothing, as when its turn has ended or the tab is the person's. */
   readonly mayMove: () => void;
+  /** Aborted once the turn ends or the person takes the tab, after which no load is followed. */
+  readonly stops?: AbortSignal;
   /** While the agent fills, the site it keeps to (§4.4). */
   readonly filling?: Filling;
 }
@@ -430,9 +445,11 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       const to = { url: first.address, persons };
       const opens = () => {
         agentUses(page);
-        return loadsIn(page, to, () => load(page, first.address, limit));
+        return loadsIn(page, to, () => load(page, first.address, limit, scope?.stops));
       };
       const ended = await agentMoves(() => byAgent(page, opens)).finally(sent.stop);
+      // The page the tab shows by now may be one the person opened.
+      if (scope?.stops?.aborted) scope.mayMove();
       if (job && "parsed" in ended) jobIn.set(page, jobLink);
       // The address may send the tab on to a page off the public web, which the person sees alone,
       // and the agent hears nothing of how the load there ended. It hears of the page judged, and

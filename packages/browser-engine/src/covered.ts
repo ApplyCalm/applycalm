@@ -193,9 +193,9 @@ async function throughFrames(element: ElementHandle, at: At): Promise<boolean> {
  */
 export async function drawnOver(
   input: ElementHandle,
-  timeout: number,
+  wait: { readonly timeout: number; readonly signal: AbortSignal },
 ): Promise<readonly string[] | undefined> {
-  await input.scrollIntoViewIfNeeded({ timeout });
+  await input.scrollIntoViewIfNeeded(wait);
   const asked = { used: USED, overAll: OVER_ALL, whole: WHOLE };
   const look = async (centred: boolean) =>
     readCover(

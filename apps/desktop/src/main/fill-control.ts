@@ -18,6 +18,24 @@ export function unsentSince(runs: Pick<Runs, "sent">, application: number): () =
   return () => runs.sent.get(application) === sends;
 }
 
+// How many times the person moved the first tab from the browser bar, in each app's runs.
+const moves = new WeakMap<Pick<Runs, "driven">, number>();
+
+const movesOf = (runs: Pick<Runs, "driven">): number => moves.get(runs) ?? 0;
+
+export const barMoved = (runs: Pick<Runs, "driven">) => moves.set(runs, movesOf(runs) + 1);
+
+/**
+ * `scope` as it is queued. A turn no request asked for counts the presses of Send it from here, and
+ * a fill the person's moves of the tab it is about to take too (Next 103).
+ */
+export function asQueued(runs: Runs, scope: AnyScope): AnyScope {
+  const asked = { unsent: unsentSince(runs, scope.application), ...scope };
+  if (!("fillSite" in asked)) return asked;
+  const [{ unsent }, before] = [asked, movesOf(runs)];
+  return { ...asked, unsent: () => unsent() && movesOf(runs) === before };
+}
+
 export interface FillOwner extends TabOwner {
   readonly refused: (reason: "button" | "post") => Promise<void>;
 }

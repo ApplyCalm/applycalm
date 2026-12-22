@@ -63,7 +63,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its comparison test too, when the next two runs found only the pictures that wait for the owner. On 2026-12-07, with a second display attached, the comparison's test reported 49453 pixels on `main` and a branch alike; every picture differed on the branch, and on `main` both passes ran out of time.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
 61. Done.
-62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
+62. Done.
 63. Done.
 64. Check the guard's lesser findings from councils on 113, 114 and 119 (§4.4).
 65. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`, where only the browser bar says so.
@@ -104,7 +104,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 100. Done.
 101. Done.
 102. Done.
-103. Close the races the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar, in files the owner reads (rule 28; listed in owner-read).
+103. Done.
 104. Look at the box of a failed start in Arabic on each system, which no test shows since a box takes the focus. If a folder's line reads from the wrong end, mark each path as left to right.
 105. Start the message box's empty hint at the start edge in Arabic. The field reads its direction from what is typed, so while it is empty the Arabic hint sits at the left, the far edge (seen in the pictures of `message-box-note`; older than it).
 106. Measure text under a see-through layer. axe answers `bgOverlap` for text with any part above it in its stack, even one that hides nothing, and the measured pass leaves every `bgOverlap` out (probed 2026-12-07). The council of `message-box-note` named three layouts the app lacks where the pass weighs a shown empty field itself: a field cut by a scrolling parent under a menu, a field taking no clicks above a menu, and a see-through menu. The pass sees no mask, nor a painted part behind a field that is not its ancestor.
@@ -229,7 +229,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 225. Done.
 226. Keep the refs found the person's when another application's turn reads the same page (`act-found-fields`).
 227. Done.
-228. Refuse a tick that a label, button, link or summary around it passes on (`label-control`).
+228. Done.
 229. Refuse an act on a field the page moves under a group of a field only the person fills after the read (PR 228 council; rule 28).
 230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (PR 228 council; rule 28).
 231. Tell apart questions in the same words, as two roles' Start date.

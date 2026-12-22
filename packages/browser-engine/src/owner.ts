@@ -19,8 +19,13 @@ export interface TabOwner {
   readonly agentActs: <A>(act: () => Promise<A>) => Promise<A>;
   /** Throws once the tab is the person's, before a step that sends no input, such as opening a page. */
   readonly agentMay: () => void;
-  /** Gives the tab to the person, as Take control and the agent's handoff do. */
-  readonly toPerson: () => void;
+  /**
+   * Gives the tab to the person, as Take control and the agent's handoff do. An act under way whose
+   * page sent a form that is now `held` still ends by itself, and tells of what it filled.
+   */
+  readonly toPerson: (form?: "held") => void;
+  /** Aborted once the tab is the person's, so an act that waits for its element changes nothing. */
+  readonly taken: AbortSignal;
   /** Whether the tab is the person's: they took it, it was given to them, or the watch stopped. */
   readonly isPersons: () => boolean;
   /** Stops watching the tab, once the turn has ended. */
@@ -34,11 +39,13 @@ export interface TabOwner {
  */
 export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   let persons = false;
+  const taken = new AbortController();
   const watch = {};
   agentDrivesPresses(page, watch);
   const input = (_event: unknown, seen: { readonly type: string }) => {
     if (persons || agentActsOn(page) || !presses(seen.type)) return;
     persons = true;
+    taken.abort();
     personTakes(page, watch, seen);
     onTaken();
   };
@@ -53,13 +60,16 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
       return await agentMoves(act);
     },
     agentMay,
-    toPerson: () => {
+    toPerson: (form) => {
       persons = true;
+      if (form === undefined) taken.abort();
       personTakes(page, watch);
     },
+    taken: taken.signal,
     isPersons: () => persons,
     stop: () => {
       persons = true;
+      taken.abort();
       personTakes(page, watch);
       page.off("before-mouse-event", input);
       page.off("before-input-event", input);

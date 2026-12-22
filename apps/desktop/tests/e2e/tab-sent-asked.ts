@@ -16,7 +16,7 @@ import { stoppedBySend } from "../../src/main/job-browser.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { jobTurnOf } from "../../src/main/job-next.ts";
 import { nextTurnsOf } from "../../src/main/job-run.ts";
-import { type Runs, sentByPerson } from "../../src/main/job-tools.ts";
+import { type Runs, sentByPerson, takeControl } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK, ORCHARD } from "../storage/approved-fill.ts";
@@ -25,6 +25,7 @@ import { MOVE, outcomeOf, READ, REPLY, replyPage, runsOnTab } from "./tab-read-a
 /** The cases of a Send it after a turn was asked for, each in its own folder. */
 export async function sentAfterAsking(page: WebContents, folder: string, local: readonly string[]) {
   await fillAskedBefore(page, join(folder, "fill"));
+  await fillQueuedBefore(page, join(folder, "fill-moved"));
   await answerAskedBefore(page, join(folder, "answer"));
   await linkAskedBefore(page, join(folder, "link"));
   await sentDuringLinkTurn(page, join(folder, "link-work"), local);
@@ -80,6 +81,20 @@ async function fillAskedBefore(page: WebContents, folder: string) {
     const ran = { ...(await due.done()), control: runs.control.get(application)?.owner };
     assert.deepEqual(ran, { started: 0, end: "tookControl", control: "person" }, way);
   }
+}
+
+/**
+ * A fill still queued as the person moves the tab from the browser bar ends as Take control ends
+ * it: no turn drove the tab yet, and the page is the one they went to (Next 103).
+ */
+async function fillQueuedBefore(page: WebContents, folder: string) {
+  const due = await dueOnTab(page, folder, () => fakeHarness([READ]));
+  const { application, runs, turns } = due;
+  const queued = turns.next.runTurn(await fillingTurn(turns.next, application, LINK));
+  await takeControl(runs);
+  await queued;
+  const ran = { ...(await due.done()), control: runs.control.get(application)?.owner };
+  assert.deepEqual(ran, { started: 0, end: "tookControl", control: "person" });
 }
 
 /** An answer given while a form is held can no longer release it once the person sends that form. */
