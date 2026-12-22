@@ -6,6 +6,7 @@ import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, ContentText, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
 import { cliWords } from "../settings/providers/provider-words.ts";
+import { ProviderPlaces } from "./ProviderPlaces.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 
@@ -196,16 +197,19 @@ export function ProviderCard({ item }: { readonly item: Item<"provider"> }) {
   const actions = useRunActions();
   return (
     <article className={CARD}>
-      <h2 className={`flex items-center gap-2 ${HEADING}`}>
-        <Icon icon={Globe} className="text-attention" />
-        {t("import.providerTitle")}
+      <h2 className={`flex items-start gap-2 text-pretty ${HEADING}`}>
+        <Icon icon={Globe} className="mt-1 text-attention" />
+        {t("run.providerTitle")}
       </h2>
-      <p className="mt-2 text-body">{t("run.providerAsk", { provider: item.provider })}</p>
-      <p className="mt-1 text-small text-ink-muted">
+      <div className="mt-2">
+        <ProviderPlaces provider={item.provider} />
+      </div>
+      <p className="mt-2 text-small text-pretty text-ink-muted">{t("run.providerWaits")}</p>
+      <p className="mt-1 text-small text-pretty text-ink-muted">
         {item.eachTime ? t("import.providerEachTime") : t("import.providerOnce")}
       </p>
       <div className="mt-4">
-        <Button kind="main" onClick={actions?.sendToProvider}>
+        <Button kind="main" icon={Send} pointing onClick={actions?.sendToProvider}>
           {t("import.providerYes")}
         </Button>
       </div>

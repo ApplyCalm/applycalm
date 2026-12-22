@@ -76,11 +76,13 @@ function StepBody(props: StepProps) {
       />
     );
   if (view.step === "reading") return <ReadingFiles files={view.files} actions={actions} />;
+  // The notes on Find entries and OpenAI say nothing of the service the question is about.
+  const asking = view.step === "provider";
   // The note stands above the files, so a long list cannot push it out of sight.
   return (
     <div className="flex flex-col gap-6">
       {view.step === "ready" ? null : <RunNotice view={view} actions={actions} cli={cli} />}
-      {piModel || openCodeModel || cli ? null : (
+      {piModel || openCodeModel || cli || asking ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
         />
@@ -88,6 +90,7 @@ function StepBody(props: StepProps) {
       <ReadingFiles
         files={view.files}
         ready
+        asking={asking}
         actions={actions}
         cli={cli}
         piModel={piModel}

@@ -1,11 +1,12 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
-import { CircleAlert, FileSearch, Globe, type LucideIcon } from "lucide-react";
+import { CircleAlert, FileSearch, Globe, type LucideIcon, Send } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RefusedReason } from "../../shared/import.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
+import { ProviderPlaces } from "../workspace/ProviderPlaces.tsx";
 
 interface NoticeProps {
   readonly icon: LucideIcon;
@@ -46,11 +47,12 @@ export function ProviderQuestion({ provider, eachTime, confirm }: ProviderQuesti
   const { t } = useTranslation();
   return (
     <Notice icon={Globe} iconClass="text-attention" title={t("import.providerTitle")}>
-      <p className="text-small text-ink-muted">{t("import.providerAsk", { provider })}</p>
+      <ProviderPlaces provider={provider} />
+      <p className="text-small text-ink-muted">{t("import.providerWaits")}</p>
       <p className="text-small text-ink-muted">
         {eachTime ? t("import.providerEachTime") : t("import.providerOnce")}
       </p>
-      <Button kind="quiet" className="mt-2 w-fit" onClick={confirm}>
+      <Button kind="main" icon={Send} pointing className="mt-2 w-fit" onClick={confirm}>
         {t("import.providerYes")}
       </Button>
     </Notice>

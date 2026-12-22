@@ -14,7 +14,7 @@ const HEADINGS: Record<Headed, (t: TFunction) => string> = {
   cv: (t) => t("cv.title"),
   question: (t) => t("question.title"),
   ready: (t) => t("status.ready"),
-  provider: (t) => t("import.providerTitle"),
+  provider: (t) => t("run.providerTitle"),
   pack: (t) => t("pack.heading"),
   emailDraft: (t) => t("emailDraft.heading"),
 };

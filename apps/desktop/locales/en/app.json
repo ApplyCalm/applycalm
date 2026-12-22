@@ -1031,11 +1031,11 @@
     "failedHelp": "Nothing was saved. Press Find entries to try again. If this happens again, restart ApplyCalm.",
     "openProfile": "Open My profile",
     "jobDetails": "Your work as {{role}}",
-    "providerTitle": "Codex sends its work to another provider",
-    "providerAsk": "Your Codex settings send its runs, with the text of your files, to {{provider}}. Send this import there?",
+    "providerTitle": "Send the text of your files to the AI service in your Codex settings?",
+    "providerWaits": "Codex waits for your answer and sends nothing until then. To use another agent, choose one in Settings.",
     "providerYes": "Send it there",
-    "providerOnce": "ApplyCalm asks again only if this provider or its address changes.",
-    "providerEachTime": "ApplyCalm cannot tell which address Codex will use there, so it asks before every run.",
+    "providerOnce": "ApplyCalm asks again only if this service or its address changes.",
+    "providerEachTime": "ApplyCalm can’t tell the exact address, so it asks every time.",
     "cliTitle": "{{name}} couldn’t finish",
     "cliNote": "Find entries sends the text of these files to {{vendor}} through {{name}}. Review the entries before saving."
   },
@@ -1159,7 +1159,8 @@
     },
     "searchRetry": "If you retry, {{model}} and TinyFish receive the company and role. To skip the search, start a new application with a job link.",
     "tryAgain": "Try again",
-    "providerAsk": "Your Codex settings send its runs, with the job and your profile, to {{provider}}. Send this run there?"
+    "providerTitle": "Send this job and your profile to the AI service in your Codex settings?",
+    "providerWaits": "Codex waits for your answer and sends nothing until then. To use another agent, pick one below."
   },
   "answers": {
     "intro": "When a form asks one of these questions, the agent types the answer you saved here.",
