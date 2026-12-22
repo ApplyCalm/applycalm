@@ -21,6 +21,7 @@ import { type Browser, type CDPSession, chromium, type Page } from "playwright-c
 import type { Section } from "../../src/renderer/settings/sections.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
+import { keepPictures } from "./kept-pictures.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
@@ -288,7 +289,13 @@ const endingOf = (child: ChildProcess): string =>
   child.exitCode === 0 ? "quit" : `ended with ${String(child.signalCode ?? child.exitCode)}`;
 
 /** Stops the app, and answers how it ended, as `endingOf` says, unless it was killed after 10 s. */
-async function stop(child: ChildProcess, browser: Browser | undefined): Promise<string> {
+async function stop(
+  child: ChildProcess,
+  browser: Browser | undefined,
+  userData: string,
+): Promise<string> {
+  // Asked for in CI alone (.github/workflows/macos.yml), since each picture takes a moment.
+  if (env["APPLYCALM_E2E_PICTURES"] === "1") await keepPictures(browser, userData);
   await browser?.close();
   if (child.exitCode !== null || child.signalCode !== null) return endingOf(child);
   child.kill("SIGTERM");
@@ -447,14 +454,14 @@ export async function startApp(
     await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
     const opened = browser;
     const close = async () => {
-      const ending = await stop(child, opened);
+      const ending = await stop(child, opened, userData);
       // A test that cues a failure reads the log itself.
       if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(userData);
       quitOrFail(ending);
     };
     return { page, close, quits: quitsBy(child) };
   } catch (error) {
-    await stop(child, browser);
+    await stop(child, browser, userData);
     throw error;
   }
 }
@@ -482,7 +489,7 @@ export async function startDevApp(
     const page = windowPage(browser);
     const opened = browser;
     const close = async () => {
-      const ending = await stop(child, opened);
+      const ending = await stop(child, opened, userData);
       // A dev build keeps its data in a folder of its own (main.ts). A test that cues a failure
       // reads the log itself.
       if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(`${userData} Dev`);
@@ -490,7 +497,7 @@ export async function startDevApp(
     };
     return { page, close, quits: quitsBy(child) };
   } catch (error) {
-    await stop(child, browser);
+    await stop(child, browser, userData);
     throw error;
   }
 }

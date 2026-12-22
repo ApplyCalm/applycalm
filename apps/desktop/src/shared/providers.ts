@@ -18,7 +18,6 @@ export const ProviderIdSchema = Schema.Literals(PROVIDER_IDS);
 export type ProviderId = typeof ProviderIdSchema.Type;
 export const ReturnScanSchema = Schema.Literals(["pi", "others"]);
 export type ReturnScan = typeof ReturnScanSchema.Type;
-export const parseProviderId = Schema.decodeUnknownSync(ProviderIdSchema);
 
 /**
  * Where the command line tool was found: on the PATH, in the folder the vendor's install script

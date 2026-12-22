@@ -185,6 +185,36 @@ void test("an IPv4 address is public unless a special-purpose or multicast block
   for (const ip of [...near, ...nearToo]) assert.equal(publicIp(ip), true, ip);
 });
 
+void test("each private block holds its last address, and so does its NAT64 form", () => {
+  const last = [
+    "0.255.255.255",
+    "10.255.255.255",
+    "100.127.255.255",
+    "127.255.255.255",
+    "169.254.255.255",
+    "192.0.0.255",
+    "192.0.2.255",
+    "192.88.99.255",
+    "192.168.255.255",
+    "198.51.100.255",
+    "203.0.113.255",
+  ];
+  for (const ip of last) {
+    assert.equal(publicIp(ip), false, ip);
+    assert.equal(publicIp(`64:ff9b::${ip}`), false, `64:ff9b::${ip}`);
+  }
+  const last6 = [
+    "2001:1ff:ffff::1",
+    "2001:db8:ffff::1",
+    "2002:ffff::1",
+    "3fff:fff:ffff::1",
+    "64:ff9b::192.168.1.1",
+  ];
+  for (const ip of last6) assert.equal(publicIp(ip), false, ip);
+  // The upper half of global unicast, and of NAT64's IPv4 addresses.
+  for (const ip of ["3ffe::1", "64:ff9b::193.0.14.129"]) assert.equal(publicIp(ip), true, ip);
+});
+
 void test("an IPv6 address is public in global unicast alone, and a NAT64 one as its IPv4 is", () => {
   const notPublic = [
     "::",
@@ -286,6 +316,7 @@ void test("a page is on the public web only when every address its host reaches 
 
 void test("a host is public only when it reaches some address and every one it reaches is", () => {
   assert.equal(allPublic(["93.184.215.14", "2606:4700::1111"]), true);
+  assert.equal(allPublic(["93.184.215.14"]), true);
   assert.equal(allPublic(["93.184.215.14", "10.20.30.40"]), false);
   assert.equal(allPublic(["2606:4700::1111", "::1"]), false);
   assert.equal(allPublic(["0.0.0.0", "8.8.8.8"]), false);

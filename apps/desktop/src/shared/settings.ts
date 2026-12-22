@@ -9,7 +9,6 @@ export const LanguageSchema = Schema.Literals(LANGUAGES);
 /** The digits of the app's numbers and dates: 0123 or ٠١٢٣ (ARCHITECTURE §12.2). */
 export const DigitsSchema = Schema.Literals(["latn", "arab"]);
 export const AppearanceSchema = Schema.Literals(["light", "dark", "system"]);
-export const APPEARANCES = AppearanceSchema.literals;
 export const SafeSingleLine = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
 

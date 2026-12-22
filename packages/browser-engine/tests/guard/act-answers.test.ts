@@ -112,6 +112,11 @@ void test("a button named for sending is no answer, whatever the page says of it
     "refuse:not_a_choice",
   );
   assert.equal(verdictOf(TICK, { ...long, written: [`I have read this ${terms}`] }), "allow");
+  // One of its names that sends is enough, whatever the others say.
+  assert.equal(
+    verdictOf(TICK, { ...long, written: [`Submit application ${terms}`, "I agree"] }),
+    "refuse:not_a_choice",
+  );
   // A box that agrees to messages is a choice by its role.
   assert.equal(verdictOf(TICK, { ...YES, role: "checkbox", name: "Send me news" }), "allow");
 });
