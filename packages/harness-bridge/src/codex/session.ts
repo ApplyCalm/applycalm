@@ -1,9 +1,11 @@
 // Opens a thread on Codex under the lockdown by default, or with the person's own setup only when
 // they explicitly enabled the Settings Advanced override (ARCHITECTURE §3.3). The owner reads
 // every change to this file line by line (rule 28).
+import { execFile } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Effect, PubSub, Schema } from "effect";
+import { promisify } from "node:util";
+import { Data, Effect, PubSub, Schema } from "effect";
 import {
   CLIENT_INFO,
   type CodexClient,
@@ -11,9 +13,8 @@ import {
   initialize,
   makeCodexClient,
 } from "./client.ts";
-import { CatalogUnread, clearBinaryCaches, readBundledCatalog } from "./binary-cache.ts";
-import { checkAccount } from "./probe.ts";
 import {
+  Catalog,
   checkProvider,
   checkServers,
   ConfigAnswer,
@@ -22,6 +23,7 @@ import {
   lockedAnswer,
   lockedCatalog,
   lockedThreadStart,
+  ownSetupLaunchArguments,
   ownSetupThreadStart,
   readUserSetup,
   type SearchThread,
@@ -46,10 +48,9 @@ export type ThreadRequest = SearchRequest & Pick<LockedThread, "server">;
 const ThreadStarted = Schema.Struct({ thread: Schema.Struct({ id: Schema.String }) });
 
 // Makes the handshake and reads the person's setup, which every locked thread switches off.
-const readSetup = (client: CodexClient, request: SearchRequest, verifyAccount = false) =>
+const readSetup = (client: CodexClient, request: SearchRequest) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
-    if (verifyAccount) yield* checkAccount(client, request.cwd);
     // As T3 Code does: read the person's MCP servers and skills, to switch each off by name.
     const config = yield* client.request(
       "config/read",
@@ -64,22 +65,25 @@ const readSetup = (client: CodexClient, request: SearchRequest, verifyAccount = 
   });
 
 /** Makes the handshake, reads the person's setup, and starts one locked thread. Answers its id. */
-export const lockThread = (client: CodexClient, request: ThreadRequest, verifyAccount = false) =>
+export const lockThread = (client: CodexClient, request: ThreadRequest) =>
   Effect.gen(function* () {
-    const setup = yield* readSetup(client, request, verifyAccount);
+    const setup = yield* readSetup(client, request);
     const start = lockedThreadStart({ ...request, setup });
     return (yield* client.request("thread/start", start, ThreadStarted)).thread.id;
   });
 
 /** As `lockThread`, for a locked thread that only searches the web. Answers its id. */
-export const searchThread = (client: CodexClient, request: SearchRequest, verifyAccount = false) =>
+export const searchThread = (client: CodexClient, request: SearchRequest) =>
   Effect.gen(function* () {
-    const setup = yield* readSetup(client, request, verifyAccount);
+    const setup = yield* readSetup(client, request);
     const start = searchThreadStart({ ...request, setup });
     return (yield* client.request("thread/start", start, ThreadStarted)).thread.id;
   });
 
-export { CatalogUnread, clearBinaryCaches, readBundledCatalog };
+/** `codex debug models --bundled` did not run, or printed what ApplyCalm cannot read. */
+export class CatalogUnread extends Data.TaggedError("CatalogUnread")<{
+  readonly message: string;
+}> {}
 
 /** A Codex to start for a thread that only searches the web. */
 export interface SearchCodex extends SearchRequest {
@@ -96,13 +100,35 @@ export interface LockedCodex extends CatalogRequest, Pick<LockedThread, "server"
   readonly ownSetup?: boolean;
 }
 
+// How long Codex may take to print its catalog, as long as Settings waits for its whole check.
+const CATALOG_MS = 15_000;
+
 /**
  * Writes the locked catalog for the model into the run folder. Answers its path and the model's
  * traits. A run that stops, or a Codex that prints nothing in time, stops the catalog command.
  */
 export const writeCatalog = (codex: CatalogRequest) =>
   Effect.gen(function* () {
-    const bundled = yield* readBundledCatalog(codex.program, codex.cwd, codex.env);
+    const printed = yield* Effect.tryPromise({
+      try: (signal) =>
+        promisify(execFile)(codex.program, ["debug", "models", "--bundled"], {
+          cwd: codex.cwd,
+          env: codex.env,
+          maxBuffer: 64 * 1024 * 1024,
+          signal,
+        }),
+      catch: (error) => new CatalogUnread({ message: String(error) }),
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: CATALOG_MS,
+        orElse: () =>
+          Effect.fail(new CatalogUnread({ message: `No catalog in ${String(CATALOG_MS)} ms` })),
+      }),
+    );
+    // Codex's own output, so a newer Codex fails the run as Codex's, never as ApplyCalm's own error.
+    const bundled = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Catalog))(
+      printed.stdout,
+    ).pipe(Effect.mapError((error) => new CatalogUnread({ message: String(error) })));
     const file = join(codex.cwd, "applycalm-catalog.json");
     const catalog = yield* lockedCatalog(bundled, codex.model);
     const entry: (typeof bundled.models)[number] | undefined = catalog.models[0];
@@ -112,11 +138,13 @@ export const writeCatalog = (codex: CatalogRequest) =>
   });
 
 /**
- * Checks provider confirmation and conflicting `applycalm` server names, then opens an own-setup
- * thread on an already-initialized client (ARCHITECTURE §3.3 override).
+ * Starts a thread with the person's own Codex setup (ARCHITECTURE §3.3 override): still checks
+ * provider confirmation and refuses a conflicting `applycalm` server name, while leaving user
+ * tools, skills, and other MCP servers intact.
  */
-export const openOwnSetupThread = (client: CodexClient, request: ThreadRequest) =>
+export const startOwnSetupThread = (client: CodexClient, request: ThreadRequest) =>
   Effect.gen(function* () {
+    yield* initialize(client, CLIENT_INFO);
     const config = yield* client.request(
       "config/read",
       { cwd: request.cwd, includeLayers: false },
@@ -133,15 +161,18 @@ export const openOwnSetupThread = (client: CodexClient, request: ThreadRequest) 
     return started.thread.id;
   });
 
-/**
- * Starts a thread with the person's own Codex setup (ARCHITECTURE §3.3 override): still checks
- * provider confirmation and refuses a conflicting `applycalm` server name, while leaving user
- * tools, skills, and other MCP servers intact.
- */
-export const startOwnSetupThread = (client: CodexClient, request: ThreadRequest) =>
+/** Starts Codex with the person's own setup, keeping the isolated run cwd and MCP server. */
+export const startOwnSetupCodex = (codex: LockedCodex) =>
   Effect.gen(function* () {
-    yield* initialize(client, CLIENT_INFO);
-    return yield* openOwnSetupThread(client, request);
+    const transport = yield* startCodex({
+      program: codex.program,
+      args: ownSetupLaunchArguments(),
+      cwd: codex.cwd,
+      env: codex.env,
+    });
+    const client = yield* makeCodexClient(transport, lockedAnswer);
+    const threadId = yield* startOwnSetupThread(client, codex);
+    return { client, threadId };
   });
 
 // Starts Codex locked down, and the one thread `open` starts on it.
@@ -166,12 +197,12 @@ const startLocked = <E>(
  * Starts Codex locked down, with one locked thread. Both stop when the scope closes. Answers the
  * traits of the model's catalog entry too, which bound the effort and speed a turn may name.
  */
-export const startLockedCodex = (codex: LockedCodex, verifyAccount = false) =>
-  startLocked(codex, (client) => lockThread(client, codex, verifyAccount));
+export const startLockedCodex = (codex: LockedCodex) =>
+  startLocked(codex, (client) => lockThread(client, codex));
 
 /** As `startLockedCodex`, with one locked thread that only searches the web. */
-export const startSearchCodex = (codex: SearchCodex, verifyAccount = false) =>
-  startLocked(codex, (client) => searchThread(client, codex, verifyAccount));
+export const startSearchCodex = (codex: SearchCodex) =>
+  startLocked(codex, (client) => searchThread(client, codex));
 
 const TurnStarted = Schema.Struct({ turn: Schema.Struct({ id: Schema.String }) });
 const TurnCompleted = Schema.Struct({
@@ -187,8 +218,6 @@ const AgentMessage = Schema.Struct({
   text: Schema.String,
   phase: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
-const isAnswerPhase = (phase: string | null | undefined) =>
-  phase === undefined || phase === null || phase === "final_answer";
 
 /**
  * The words of an item of turn `turnId` that the person reads: an agent's message that answers,
@@ -199,7 +228,8 @@ const wordsOf = (params: unknown, turnId: string) =>
     const { turnId: of, item } = yield* Schema.decodeUnknownEffect(ItemCompleted)(params);
     if (of !== turnId || !isAgentMessage(item)) return "";
     const { text, phase } = yield* Schema.decodeUnknownEffect(AgentMessage)(item);
-    return isAnswerPhase(phase) ? text.trim() : "";
+    const answers = phase === undefined || phase === null || phase === "final_answer";
+    return answers ? text.trim() : "";
   });
 
 // A call of Codex's web search that searched. One that opened a page, or looked for words in one,
