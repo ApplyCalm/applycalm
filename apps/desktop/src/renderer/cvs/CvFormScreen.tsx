@@ -57,6 +57,11 @@ export function CvFormScreen({ route, id, state }: CvFormScreenProps) {
         await window.applycalm.saveCv(input);
         if (form.open()) address.go(`#cv/${id}`);
       }}
+      remove={async () => {
+        await window.applycalm.removeCv(id);
+        if (form.open()) address.go("#cv");
+      }}
+      asked={false}
     />
   );
 }

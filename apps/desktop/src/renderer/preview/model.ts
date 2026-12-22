@@ -478,7 +478,11 @@ export interface CvSheetLine {
 }
 
 /** A CV as the fit card offers it: its name, language and title. */
-export type FitCv = Pick<Cv, "id" | "name" | "headline"> & { readonly language: string };
+export type FitCv = Pick<Cv, "id" | "name" | "headline"> & {
+  readonly language: string;
+  /** The person removed it since. The application still names it, so its card can. */
+  readonly removed?: true | undefined;
+};
 
 /** One of the person's CVs, built on the one profile (ARCHITECTURE §6.2). */
 export interface Cv {

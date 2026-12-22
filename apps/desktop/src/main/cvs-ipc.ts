@@ -2,6 +2,7 @@
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
+import { removeCv } from "@applycalm/core/remove-cv";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { PrintableCvSchema } from "../shared/cv-sheet.ts";
@@ -26,6 +27,9 @@ export function serveCvs(window: BrowserWindow, { workspace, messages, faces }: 
   handle(window, CHANNELS.listCvs, Schema.Undefined, () => workspace(listCvRows(messages)));
   handle(window, CHANNELS.cvToEdit, CvEditInputSchema.fields.id, (id) => workspace(cvToEdit(id)));
   handle(window, CHANNELS.saveCv, CvEditInputSchema, (input) => workspace(saveCvEdit(input)));
+  handle(window, CHANNELS.removeCv, CvEditInputSchema.fields.id, (id) =>
+    workspace(removeCv(Number(id))),
+  );
   handle(window, CHANNELS.cvSheet, PrintableCvSchema, async (cv) =>
     sheetPicture(cv, await faces()),
   );

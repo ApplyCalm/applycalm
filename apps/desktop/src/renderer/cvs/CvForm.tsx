@@ -13,9 +13,11 @@ import {
   type CvEntryChoice,
   type CvToEdit,
 } from "../../shared/cvs.ts";
+import { isolated } from "../format.ts";
 import { LanguageSelect } from "../LanguageSelect.tsx";
 import { pickerWords } from "../picker-words.ts";
 import { FormPage } from "../profile/FormPage.tsx";
+import { AskedRemoval } from "../profile/Removal.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "../profile/use-submit.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { readCv } from "./cv-values.ts";
@@ -26,6 +28,10 @@ interface CvFormProps {
   readonly cv: CvToEdit;
   readonly state: SettingsState;
   readonly save: Save<CvEditInput>;
+  /** Removes the CV. Undefined on a preview page, which removes nothing. */
+  readonly remove: (() => Promise<void>) | undefined;
+  /** The address asks for Remove's dialog to be open. */
+  readonly asked: boolean;
 }
 
 interface GroupProps {
@@ -118,6 +124,21 @@ function CvEntries({ shown, choices, change }: EntriesProps) {
   );
 }
 
+/** Remove CV, whose dialog names the CV as it is saved and says what stays. */
+function CvRemoval({ cv, remove, asked }: Pick<CvFormProps, "cv" | "remove" | "asked">) {
+  const { t } = useTranslation();
+  return (
+    <AskedRemoval
+      label={t("cvs.remove")}
+      title={t("remove.title", { name: isolated(cv.name) })}
+      remove={remove}
+      asked={asked}
+    >
+      <p>{t("cvs.removeKeeps")}</p>
+    </AskedRemoval>
+  );
+}
+
 /** What the form holds beside its text: the language, the entries and the order of the skills. */
 function usePicks(cv: CvToEdit) {
   const [language, setLanguage] = useState(cv.language);
@@ -129,7 +150,7 @@ function usePicks(cv: CvToEdit) {
   return { picks, shown, skills, setLanguage, setEntries, setSkillOrder };
 }
 
-export function CvForm({ route, cv, state, save }: CvFormProps) {
+export function CvForm({ route, cv, state, save, remove, asked }: CvFormProps) {
   const { t } = useTranslation();
   const { picks, shown, skills, setLanguage, setEntries, setSkillOrder } = usePicks(cv);
   const { problems, failed, onSubmit } = useSubmit((get) => readCv(get, picks), save);
@@ -181,7 +202,11 @@ export function CvForm({ route, cv, state, save }: CvFormProps) {
         )}
       </Group>
       <p className="text-small text-pretty text-ink-muted">{t("cvs.keepFile")}</p>
-      <SaveRow label={t("cvs.save")} failed={failed} />
+      <SaveRow
+        label={t("cvs.save")}
+        failed={failed}
+        remove={<CvRemoval cv={cv} remove={remove} asked={asked} />}
+      />
     </FormPage>
   );
 }

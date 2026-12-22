@@ -122,21 +122,31 @@ export const updateCv = (id: number, cv: Cv & Ordered) =>
     if (Option.isNone(updated)) yield* new CvNotFound({ id });
   });
 
-/** Every CV: the last used first, then those never used, the last changed first. */
-export const listCvs = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const findAll = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: CvRow,
-    execute: () => sql`
-      SELECT id, name, language, title, summary, entry_ids_json AS entryIds,
-        skills_json AS skillOrder, template, last_used_at AS lastUsedAt, updated_at AS updatedAt
-      FROM cvs
-      ORDER BY last_used_at IS NULL, last_used_at DESC, updated_at DESC, id DESC
-    `,
+const readCvs = (which: "saved" | "every") =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const findAll = SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: CvRow,
+      execute: () => sql`
+        SELECT id, name, language, title, summary, entry_ids_json AS entryIds,
+          skills_json AS skillOrder, template, last_used_at AS lastUsedAt, updated_at AS updatedAt
+        FROM cvs
+        WHERE removed_at IS NULL OR ${which === "every" ? 1 : 0}
+        ORDER BY last_used_at IS NULL, last_used_at DESC, updated_at DESC, id DESC
+      `,
+    });
+    return yield* findAll(undefined);
   });
-  return yield* findAll(undefined);
-});
+
+/** The person's CVs: the last used first, then those never used, the last changed first. */
+export const listCvs = readCvs("saved");
+
+/**
+ * The person's CVs and those they removed that an application still names (remove-cv.ts). Only what
+ * reads the CV of one application takes these.
+ */
+export const everyCv = readCvs("every");
 
 /** Only the supplied CVs may change. Keep their remaining entries in order. */
 export const dropFromCvs = (cvs: readonly StoredCv[], gone: ReadonlySet<number>) =>

@@ -19,3 +19,12 @@ void test("the fit card opens with the job's language", () => {
 void test("the fit card never takes the CV's language for the posting's", () => {
   assert.equal(cardIn(null), "en");
 });
+
+void test("the fit card marks a proposed CV the person removed", () => {
+  const proposed = { kind: "fit" as const, cv: 4, reasons: ["It leads with maps"], at: at(24) };
+  const card = fitCard(proposed, { ...view([]), cvs: [{ ...CV, removed: true }] }, false);
+  assert.ok(card.kind === "fit");
+  assert.deepEqual(card.cvs, [
+    { id: "4", name: "دعم", language: "ar", headline: "مهندسة دعم", removed: true },
+  ]);
+});

@@ -61,7 +61,7 @@ const movesOf = (application: number) =>
     });
   });
 
-/** The name of CV `id`. CVs are never removed, so it is always there. */
+/** The name of CV `id`. A CV an application names keeps its row once removed (remove-cv.ts). */
 const cvName = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

@@ -36,7 +36,7 @@ const rows = Effect.gen(function* () {
   return plain(yield* sql`SELECT * FROM cvs ORDER BY id`);
 });
 
-void test("a CV from before stays as it was, with no order for its skills", () =>
+void test("a CV from before stays as it was, with no order for its skills and not removed", () =>
   inFolder(async (folder) => {
     const before = layerOf(folder, { "0005_cvs": cvs });
     const after = layerOf(folder, { "0005_cvs": cvs, "0023_cv_edits": cvEdits });
@@ -44,7 +44,7 @@ void test("a CV from before stays as it was, with no order for its skills", () =
     // An older build writes a CV without the new column once the folder has it.
     await run(after, keep(saved(2, "Billing")));
     assert.deepEqual(await run(after, rows), [
-      { ...saved(1, "Support"), skills_json: "[]" },
-      { ...saved(2, "Billing"), skills_json: "[]" },
+      { ...saved(1, "Support"), skills_json: "[]", removed_at: null },
+      { ...saved(2, "Billing"), skills_json: "[]", removed_at: null },
     ]);
   }));

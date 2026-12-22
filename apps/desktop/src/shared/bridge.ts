@@ -156,6 +156,7 @@ export const CHANNELS = {
   listCvs: "cvs:list",
   cvToEdit: "cvs:edit",
   saveCv: "cvs:save",
+  removeCv: "cvs:remove",
   cvSheet: "cvs:sheet",
   listApplications: "applications:list",
   searchApplications: "applications:search",
@@ -280,6 +281,8 @@ export interface ApplyCalmBridge {
   readonly cvToEdit: (id: string) => Promise<CvToEdit | null>;
   /** Changes a saved CV. An application that has its file already keeps it. */
   readonly saveCv: (input: CvEditInput) => Promise<void>;
+  /** Removes the CV with this id. An application that uses it keeps it (core's remove-cv.ts). */
+  readonly removeCv: (id: string) => Promise<void>;
   /** A picture of the CV's printed page, drawn from the print template, as a data address. */
   readonly cvSheet: (cv: PrintableCv) => Promise<string>;
   /** Every application, the one changed last first. */

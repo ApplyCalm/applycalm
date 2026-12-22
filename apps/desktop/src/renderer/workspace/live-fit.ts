@@ -19,7 +19,7 @@ export function fitCard(
     kind: "fit",
     at: new Date(event.at),
     cv: String(event.cv),
-    cvs: view.cvs.map(({ id, name, language, title }) => ({ id, name, language, headline: title })),
+    cvs: view.cvs.map(({ title, ...cv }) => ({ ...cv, headline: title })),
     language: view.language ?? "en",
     reasons: event.reasons.map(asWritten),
     strengths: (view.fit?.strengths ?? []).map(asWritten),

@@ -146,6 +146,7 @@ void test("the migrations make the cvs table, with the columns of §6.2", () =>
       "last_used_at",
       "updated_at",
       "skills_json",
+      "removed_at",
     ]);
   }));
 
