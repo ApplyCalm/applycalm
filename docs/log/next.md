@@ -365,6 +365,6 @@ The stack holds 235 to 246.
 370. End `pressAnswer` (`answer.ts`) when its press leads to a held page load.
 371. Boxes: judge a hidden field's label too before a box's words reach the agent. A `page_box` refusal ends the press an OK renews.
 372. Prepare the pack when a job board's form turns out not to be fillable, such as when its Apply button leads to another site. Today each Hand back starts the fill again, and only a no to the board leads to the pack (council on #407).
-373. Dim the line that names the site to sign in to once a later run exists, and add a made-up job board to the preview's confirmed sites (screen review of #407).
+373. Dim the line that names the site to sign in to, and drop its words to press Hand back, once a later run exists, and add a made-up job board to the preview's confirmed sites (screen review of #407).
 374. A job link's turn, first or resumed, reads the tab with no watch for the person's click or key, so it can move a page they started to use. Only a fill gives way (council on #407).
 375. Read the host for the sign-in line after a page load in flight ends, as a redirect to a sign-in site can leave the line naming the host before it (council on #407).

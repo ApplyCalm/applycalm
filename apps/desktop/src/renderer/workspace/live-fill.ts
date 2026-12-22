@@ -102,18 +102,21 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
 
 type Driving = Pick<Application, "agentDriving" | "agentReads" | "handBack" | "waiting">;
 
+/** What a later turn keeps once it got past a sign-in, or ended with a note that says what to do. */
+const WENT_ON: readonly FeedEvent["kind"][] = ["site", "noCv", "provider", "ended"];
+
 /**
- * Why the tab is still the person's in a job link's turn: the reason of its last handoff, until a
- * later turn asks about a site or keeps a note of its end, which shows Try again. A turn that read
- * nothing after a Hand back keeps neither, so the person can hand back once more (council on #407).
+ * Whether the tab is still the person's in a job link's turn, as at a sign-in, until a later turn
+ * goes on. One that read nothing after a Hand back leaves Hand back to press once more, and so
+ * does a turn that stopped or failed after it asked (council on #407).
  */
-export function pageWaits(view: JobView) {
-  const all = eventsOf(view);
-  const last = all.findLastIndex((event) => event.kind === "handoff");
-  const handoff = all[last];
+export function pageWaits(view: JobView): boolean {
+  const asked = view.runs.findLastIndex((run) => run.events.some(({ kind }) => kind === "handoff"));
+  const handoff = view.runs[asked]?.events.findLast((event) => event.kind === "handoff");
   if (!view.turnDue || handoff?.kind !== "handoff" || handoff.reason === "ready_to_submit")
     return false;
-  return !all.slice(last).some((event) => event.kind === "site" || event.kind === "ended");
+  const later = view.runs.slice(asked + 1).flatMap((run) => run.events);
+  return !later.some(({ kind }) => WENT_ON.includes(kind));
 }
 
 /**
