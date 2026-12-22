@@ -1,0 +1,136 @@
+// The four providers ApplyCalm starts by their own command line tool, on stand-ins for the tools.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect, Fiber, Result } from "effect";
+import { cliHarness } from "../../src/cli/harness.ts";
+import { withTool } from "./tool.ts";
+
+const picture = { kind: "png" as const, bytes: new Uint8Array([1]) };
+
+void test("Claude Code gets the task, ApplyCalm's tools alone and no token on its command line", () =>
+  withTool("claude", async (tool) => {
+    assert.equal(await tool.run("opus", [picture]), "completed");
+    assert.deepEqual(tool.said, ["First\u2028words", "https://jobs.example/role"]);
+    assert.equal(tool.starts(), 1);
+    const calls = await tool.kept("calls");
+    assert.match(calls, /"--tools","","--allowedTools","mcp__applycalm"/);
+    assert.ok(!calls.includes("sample-token"));
+    assert.ok(!(await tool.kept("run/mcp.json")).includes("sample-token"));
+    assert.match(await tool.kept("run/prompt.md"), /Only fill the form\.[^]*Keep the answers\./);
+    assert.match(await tool.kept("input"), /ApplyCalm task:\\nFill it.*"media_type":"image\/png"/);
+    const env = await tool.kept("env");
+    assert.ok(env.includes("Bearer sample-token"));
+    assert.ok(!env.includes("OPENAI_API_KEY"));
+  }));
+
+void test("a search turn of Claude Code says its last words and the addresses its search listed", () =>
+  withTool("claude", async (tool) => {
+    assert.equal(await tool.search("opus"), "completed");
+    assert.deepEqual(tool.said, ["https://jobs.example/role"]);
+    assert.deepEqual(tool.found, ["https://jobs.example/role"]);
+  }));
+
+void test("Claude Code with a tool beyond ApplyCalm's, an error or a cut-off answer fails the turn", async () => {
+  for (const [model, step] of [
+    ["shell", "lockdown"],
+    ["error", "prompt"],
+    ["cut", "closed"],
+  ] as const)
+    await withTool("claude", async (tool) => {
+      assert.equal(await tool.run(model), step);
+      assert.equal(tool.starts(), model === "shell" ? 0 : 1);
+    });
+});
+
+void test("a stopped turn ends the tool at once", () =>
+  withTool("claude", async (tool) => {
+    const running = Effect.runFork(tool.turn("waits"));
+    while (tool.said.length < 2) await new Promise((done) => setImmediate(done));
+    const before = Date.now();
+    await Effect.runPromise(Fiber.interrupt(running));
+    assert.ok(Date.now() - before < 5000);
+  }));
+
+void test("Grok Build runs with its own tools refused, and fails when it still used its shell", async () => {
+  await withTool("grok", async (tool) => {
+    assert.equal(await tool.run("grok-one"), "completed");
+    assert.deepEqual(tool.said, ["Filled"]);
+    const calls = await tool.kept("calls");
+    for (const refused of ["Bash", "Read", "Edit", "Write", "Grep", "WebFetch", "WebSearch"])
+      assert.ok(calls.includes(`"--deny","${refused}"`), refused);
+    assert.ok(!calls.includes("sample-token"));
+    assert.ok(!(await tool.kept("run/.grok/config.toml")).includes("sample-token"));
+    // The person's rules, hooks and plugins for other agents are in the home folder.
+    assert.match(await tool.kept("env"), /"HOME":"[^"]*\/run\/home"/);
+  });
+  await withTool("grok", async (tool) => assert.equal(await tool.run("shell"), "lockdown"));
+  await withTool("grok", async (tool) =>
+    assert.equal(await tool.run("grok-one", [picture]), "pictures"),
+  );
+});
+
+void test("Antigravity and Kiro take the model, the tools and the prompt over their protocol", async () => {
+  await withTool("antigravity", async (tool) => {
+    assert.equal(await tool.run("two"), "completed");
+    assert.deepEqual(tool.said, ["Filled"]);
+    const asked = await tool.kept("asked");
+    assert.match(asked, /"append":"Only fill the form\./);
+    assert.match(asked, /"name":"Authorization","value":"Bearer sample-token"/);
+    const settings = await tool.kept("run/gemini/antigravity-cli/settings.json");
+    for (const refused of ["command(*)", "write_file(*)", "search_web(*)", "subagent(*)"])
+      assert.ok(settings.includes(refused), refused);
+  });
+  await withTool("kiro", async (tool) => {
+    assert.equal(await tool.run("two"), "completed");
+    const agent = await tool.kept("run/.kiro/agents/applycalm.json");
+    assert.match(agent, /"prompt":"Only fill the form\.[^]*"tools":\["@applycalm"\]/);
+    assert.match(await tool.kept("asked"), /"configId":"mode","value":"applycalm"/);
+  });
+});
+
+void test("no provider runs a model its tool did not take", () =>
+  withTool("antigravity", async (tool) => {
+    assert.equal(await tool.run("stuck"), "selection");
+    assert.equal(tool.starts(), 0);
+  }));
+
+void test("a signed-out tool says so before a turn, and Kiro is asked nothing that opens a browser", async () => {
+  for (const provider of ["claude", "antigravity", "grok", "kiro"] as const)
+    await withTool(
+      provider,
+      async (tool) => {
+        assert.equal(await tool.run("one"), "sign-in", provider);
+        const models = await tool.models();
+        assert.equal(Result.isFailure(models) && models.failure.step, "sign-in", provider);
+        const calls = await tool.kept("calls");
+        if (provider === "kiro") assert.ok(!/"acp"|"chat"/.test(calls));
+      },
+      true,
+    );
+});
+
+void test("each provider lists its models under its own name", async () => {
+  for (const [provider, id] of [
+    ["claude", "claude/opus"],
+    ["antigravity", "antigravity/one"],
+    ["grok", "grok/grok-one"],
+    ["kiro", "kiro/one"],
+  ] as const)
+    await withTool(provider, async (tool) => {
+      const models = await tool.models();
+      assert.equal(Result.isSuccess(models) && models.success[0]?.id, id);
+    });
+});
+
+void test("only Claude Code searches the web, and an unknown or missing provider runs nothing", async () => {
+  for (const provider of ["antigravity", "grok", "kiro"] as const)
+    await withTool(provider, async (tool) => assert.equal(await tool.search("one"), "link"));
+  assert.equal(
+    cliHarness(() => undefined, "codex/one"),
+    undefined,
+  );
+  assert.equal(
+    cliHarness(() => undefined, "claude/"),
+    undefined,
+  );
+});

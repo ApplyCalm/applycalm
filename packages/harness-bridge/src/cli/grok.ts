@@ -1,0 +1,138 @@
+// Grok Build, the person's own install, started for one turn with its own tools refused.
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { Effect, Schema } from "effect";
+import { type CliCommand, type Heard, readTool, runLines } from "./lines.ts";
+import { cliEnv, CliFailure, type CliModel, type CliSetup, instructions } from "./provider.ts";
+import type { HarnessTurn } from "../harness.ts";
+
+const fail = (step: string) => new CliFailure({ provider: "grok", step });
+
+// Grok keeps every tool when its list names none, so the list names the one that only takes notes.
+const locks = [
+  "--tools",
+  "todo_write",
+  "--permission-mode",
+  "dontAsk",
+  "--allow",
+  "MCPTool(applycalm__*)",
+  ...["Bash", "Read", "Edit", "Write", "Grep", "WebFetch", "WebSearch"].flatMap((tool) => [
+    "--deny",
+    tool,
+  ]),
+  "--disable-web-search",
+  "--no-subagents",
+  "--no-memory",
+  "--no-plan",
+];
+
+// Grok also loads the rules, hooks and plugins of other agents from the home folder, so it gets an
+// empty one. Its own folder keeps the sign-in.
+const envOf = (setup: CliSetup, home: string) => ({
+  ...cliEnv(setup.env),
+  HOME: home,
+  USERPROFILE: home,
+  GROK_HOME:
+    setup.env["GROK_HOME"] ?? join(setup.env["HOME"] ?? setup.env["USERPROFILE"] ?? home, ".grok"),
+  GROK_DISABLE_AUTOUPDATER: "1",
+});
+
+const quoted = (value: string) => JSON.stringify(value);
+
+async function commandOf(setup: CliSetup, turn: HarnessTurn, model: string): Promise<CliCommand> {
+  const home = join(turn.cwd, "home");
+  await mkdir(home, { mode: 0o700 });
+  await mkdir(join(turn.cwd, ".grok"), { mode: 0o700 });
+  const keep = async (name: string, text: string) => {
+    const file = join(turn.cwd, name);
+    await writeFile(file, text, { flag: "wx", mode: 0o600 });
+    return file;
+  };
+  // The token goes in the environment, never in a file or on a command line.
+  await keep(
+    join(".grok", "config.toml"),
+    [
+      "[mcp_servers.applycalm]",
+      `url = ${quoted(turn.server.url)}`,
+      'headers = { "Authorization" = "${APPLYCALM_MCP_AUTH}" }',
+      `tool_timeout_sec = ${turn.server.toolTimeoutSec}`,
+      "",
+    ].join("\n"),
+  );
+  const prompt = await keep("prompt.md", instructions(turn));
+  const task = await keep("task.md", "ApplyCalm task:\n" + turn.task);
+  return {
+    program: setup.program,
+    args: [
+      "--trust",
+      "--prompt-file",
+      task,
+      "--system-prompt-file",
+      prompt,
+      "--output-format",
+      "stream-json",
+      "--model",
+      model,
+      ...locks,
+    ],
+    cwd: turn.cwd,
+    env: { ...envOf(setup, home), APPLYCALM_MCP_AUTH: turn.server.authorization },
+  };
+}
+
+const event = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      type: Schema.String,
+      subtype: Schema.optionalKey(Schema.String),
+      message: Schema.optionalKey(Schema.Unknown),
+      is_error: Schema.optionalKey(Schema.Boolean),
+      tool_call: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+    }),
+  ),
+);
+const reply = Schema.decodeUnknownSync(
+  Schema.Struct({ content: Schema.Array(Schema.Struct({ text: Schema.String })) }),
+);
+
+/** What each line of Grok's output says. A file read or a shell command ends the turn. */
+export function grokReader(line: string): readonly Heard[] {
+  const read = event(line);
+  if (read.type === "system" && read.subtype === "init") return [{ kind: "started" }];
+  if (read.tool_call && ("readToolCall" in read.tool_call || "shellToolCall" in read.tool_call))
+    return [{ kind: "failed", step: "lockdown" }];
+  if (read.type === "result")
+    return read.subtype === "success" && read.is_error === false
+      ? [{ kind: "ended" }]
+      : [{ kind: "failed", step: "prompt" }];
+  if (read.type !== "assistant") return [];
+  const words = reply(read.message)
+    .content.map(({ text }) => text)
+    .join("");
+  return words.trim() === "" ? [] : [{ kind: "said", words }];
+}
+
+/** The models `grok models` lists, which also says when nobody is signed in. */
+export const grokModels = (setup: CliSetup, cwd: string) =>
+  readTool("grok", { program: setup.program, args: ["models"], cwd, env: envOf(setup, cwd) }).pipe(
+    Effect.flatMap((lines) => {
+      if (lines.some((line) => /not authenticated|not signed in/iu.test(line)))
+        return Effect.fail(fail("sign-in"));
+      const models = lines.flatMap((line): CliModel[] => {
+        const id = /^\s*[*-]\s+(\S+)/u.exec(line)?.[1];
+        return id === undefined ? [] : [{ id, name: id }];
+      });
+      return models.length > 0 ? Effect.succeed(models) : Effect.fail(fail("models"));
+    }),
+  );
+
+export const runGrok = (setup: CliSetup, turn: HarnessTurn, model: string) =>
+  Effect.gen(function* () {
+    if (turn.pictures?.length) return yield* Effect.fail(fail("pictures"));
+    yield* grokModels(setup, turn.cwd);
+    const command = yield* Effect.tryPromise({
+      try: () => commandOf(setup, turn, model),
+      catch: () => fail("config"),
+    });
+    return yield* runLines("grok", command, turn, grokReader);
+  });

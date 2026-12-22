@@ -12,12 +12,26 @@ export interface AcpCommand {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
+  /** What the session starts with, for an agent that takes its tool server and prompt here. */
+  readonly session?: Pick<acp.NewSessionRequest, "mcpServers" | "_meta">;
+  /** The options set on the new session and then checked, in place of the OpenCode agent's own. */
+  readonly select?: readonly Selection[];
 }
+
+export type Selection = readonly [id: string, value: string];
 
 export class AcpFailure extends Data.TaggedError("AcpFailure")<{ step: string }> {}
 
+// The protocol's own code for a session that needs the person to sign in first.
+const AUTH_REQUIRED = -32000;
 const call = <A>(step: string, run: (signal: AbortSignal) => Promise<A>) =>
-  Effect.tryPromise({ try: run, catch: () => new AcpFailure({ step }) });
+  Effect.tryPromise({
+    try: run,
+    catch: (error) =>
+      new AcpFailure({
+        step: error instanceof acp.RequestError && error.code === AUTH_REQUIRED ? "sign-in" : step,
+      }),
+  });
 
 const session = acp.methods.agent.session;
 const client = acp.methods.client.session;
@@ -86,7 +100,7 @@ function start(command: AcpCommand, update: (notification: acp.SessionNotificati
 }
 
 const bounded = { stopWaitingOnCancel: true };
-const open = (agent: acp.ClientContext, cwd: string) =>
+const open = (agent: acp.ClientContext, command: AcpCommand) =>
   Effect.gen(function* () {
     const timeout = AbortSignal.timeout(20000);
     const hello = yield* call("initialize", (signal) =>
@@ -103,27 +117,42 @@ const open = (agent: acp.ClientContext, cwd: string) =>
         { ...bounded, cancellationSignal: AbortSignal.any([signal, timeout]) },
       ),
     );
-    if (hello.protocolVersion !== 1 || !hello.agentCapabilities?.sessionCapabilities?.delete)
+    const can = hello.agentCapabilities?.sessionCapabilities;
+    if (hello.protocolVersion !== 1 || (!command.session && !can?.delete))
       return yield* Effect.fail(new AcpFailure({ step: "capabilities" }));
-    return yield* call("new", (signal) =>
-      agent.request(
-        session.new,
-        { cwd, mcpServers: [] },
-        { ...bounded, cancellationSignal: AbortSignal.any([signal, timeout]) },
-      ),
+    const limits = (signal: AbortSignal) => ({
+      ...bounded,
+      cancellationSignal: AbortSignal.any([signal, timeout]),
+    });
+    const { cwd, session: begins = { mcpServers: [] }, select = [] } = command;
+    let opened = yield* call("new", (signal) =>
+      agent.request(session.new, { cwd, ...begins }, limits(signal)),
     );
+    for (const [configId, value] of select) {
+      const { sessionId } = opened;
+      const { configOptions } = yield* call("selection", (signal) =>
+        agent.request(session.setConfigOption, { sessionId, configId, value }, limits(signal)),
+      );
+      opened = { ...opened, configOptions };
+    }
+    const remove = can?.delete ? session.delete : can?.close ? session.close : undefined;
+    return { opened, remove };
   });
 
 function choices(options: acp.SessionConfigSelectOptions) {
   return options.flatMap((item) => ("value" in item ? [item] : item.options));
 }
 
-export function acceptsSelection(response: acp.NewSessionResponse, model: string) {
-  const options = response.configOptions ?? [];
-  return [
+export function acceptsSelection(
+  response: acp.NewSessionResponse,
+  model: string,
+  select: readonly Selection[] = [
     ["mode", "applycalm"],
     ["model", model],
-  ].every(([id, value]) => {
+  ],
+) {
+  const options = response.configOptions ?? [];
+  return select.every(([id, value]) => {
     const matches = options.filter((option) => option.id === id);
     const only = matches[0];
     return (
@@ -165,17 +194,18 @@ function withSession<A>(
       );
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
-          const opened = yield* restore(open(agent, command.cwd));
+          const { opened, remove } = yield* restore(open(agent, command));
           // Keep deletion failures in the typed error channel so an accepted CV survives cleanup.
           const result = yield* Effect.exit(restore(work({ agent, opened })));
           const removed = yield* Effect.exit(
-            call("cleanup", () =>
-              agent.request(
-                session.delete,
+            call("cleanup", async () => {
+              if (!remove) return;
+              await agent.request(
+                remove,
                 { sessionId: opened.sessionId },
                 { ...bounded, cancellationSignal: AbortSignal.timeout(5000) },
-              ),
-            ),
+              );
+            }),
           );
           if (Exit.isFailure(removed)) deletionFailed?.();
           if (Exit.isFailure(result)) return yield* result;
@@ -257,7 +287,7 @@ export const runAcp = (
       receive,
       ({ opened, agent }) =>
         Effect.gen(function* () {
-          if (!acceptsSelection(opened, model))
+          if (!acceptsSelection(opened, model, command.select))
             return yield* Effect.fail(new AcpFailure({ step: "selection" }));
           if (command.searchReady) {
             const ready = command.searchReady;
