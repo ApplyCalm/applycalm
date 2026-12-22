@@ -2,8 +2,12 @@
 // renderer bundles are reused.
 import { createHash, type Hash } from "node:crypto";
 import {
+  closeSync,
+  constants,
   cpSync,
   existsSync,
+  fstatSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -21,18 +25,26 @@ export function stampOf(config: unknown): string {
 }
 
 function hashEntry(hash: Hash, entryPath: string): void {
-  if (!existsSync(entryPath)) {
+  let fd: number;
+  try {
+    fd = openSync(entryPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
     hash.update(`missing:${entryPath}\0`);
     return;
   }
-  const stat = statSync(entryPath);
-  if (stat.isFile()) {
-    hash.update(`file:${entryPath}\0`);
-    hash.update(readFileSync(entryPath));
-    hash.update("\0");
-    return;
+  try {
+    const stat = fstatSync(fd);
+    if (stat.isFile()) {
+      hash.update(`file:${entryPath}\0`);
+      hash.update(readFileSync(fd));
+      hash.update("\0");
+      return;
+    }
+    if (!stat.isDirectory()) return;
+  } finally {
+    closeSync(fd);
   }
-  if (!stat.isDirectory()) return;
   hash.update(`dir:${entryPath}\0`);
   const names = readdirSync(entryPath, { withFileTypes: true })
     .filter((entry) => !SKIP_DIRS.has(entry.name))
@@ -56,7 +68,9 @@ export function inputsUnchanged(
   buildStartedMs: number,
 ): boolean {
   if (inputsHash(baseInputs) !== before) return false;
-  return deps.every((dep) => existsSync(dep) && statSync(dep).mtimeMs <= buildStartedMs);
+  return deps.every(
+    (dep) => (statSync(dep, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) <= buildStartedMs,
+  );
 }
 
 /** Directories and manifests that always invalidate the cached desktop renderer bundle. */
@@ -69,7 +83,10 @@ export function rendererBaseInputs(desktop: string, repo: string): string[] {
     join(desktop, "package.json"),
     join(repo, "assets"),
     join(repo, "packages", "ui", "src"),
-    join(repo, "packages", "ui", "package.json"),
+    join(repo, "package.json"),
+    ...["browser-engine", "core", "harness-bridge", "resume-engine", "ui"].map((name) =>
+      join(repo, "packages", name, "package.json"),
+    ),
     join(repo, "packages", "resume-engine", "src"),
     join(repo, "bun.lock"),
   ];

@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -23,6 +31,29 @@ function withTempDir(run: (dir: string) => void): void {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+void test("a renderer input replaced by a symlink cannot redirect the cache read", () => {
+  withTempDir((dir) => {
+    const file = join(dir, "file");
+    const link = join(dir, "link");
+    writeFileSync(file, "outside");
+    symlinkSync(file, link);
+    assert.throws(() => inputsHash([link]), { code: "ELOOP" });
+  });
+});
+
+void test("workspace export maps invalidate a warm renderer build", () => {
+  withTempDir((repo) => {
+    const pkg = join(repo, "packages", "resume-engine");
+    mkdirSync(pkg, { recursive: true });
+    const manifest = join(pkg, "package.json");
+    writeFileSync(manifest, JSON.stringify({ exports: { "./pdf-view": "./first.ts" } }));
+    const inputs = rendererBaseInputs(join(repo, "apps", "desktop"), repo);
+    const before = inputsHash(inputs);
+    writeFileSync(manifest, JSON.stringify({ exports: { "./pdf-view": "./second.ts" } }));
+    assert.notEqual(inputsHash(inputs), before);
+  });
+});
 
 void test("stampOf changes when packaging config such as fuses or Info.plist changes", () => {
   const base = { electronVersion: "45.4.1", fuses: { runAsNode: false }, lsui: true };

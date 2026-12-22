@@ -189,6 +189,7 @@ void test("binaryCacheKey ignores non-executable PATH shadows, resolves relative
     const key = binaryCacheKey("codex", env);
     assert.ok(key !== undefined && key.startsWith(realpathSync(program)), String(key));
     assert.equal(binaryCacheKey("./codex", { PATH: "" }, second), binaryCacheKey(program, {}));
+    assert.equal(binaryCacheKey("codex", { PATH: "second" }, root), binaryCacheKey(program, {}));
 
     assert.equal(await Effect.runPromise(codexInstalled(program, env)), "0.177.0");
     assert.equal(callCount(versionLog), 1);
