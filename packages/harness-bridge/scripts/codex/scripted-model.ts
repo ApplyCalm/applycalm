@@ -43,9 +43,16 @@ export interface ModelRequest {
   readonly outputs: readonly string[];
 }
 
+/** The headers of one request, whatever it asked for, to look for planted text in. */
+export interface SentHeaders {
+  readonly path: string;
+  readonly text: string;
+}
+
 export interface ScriptedModel {
   readonly url: string;
   readonly requests: readonly ModelRequest[];
+  readonly headers: readonly SentHeaders[];
   /** Every request that was not a model request, such as a telemetry export. */
   readonly others: readonly string[];
   /** The body of each request Codex sent the search service, when the model stands in for it. */
@@ -120,11 +127,13 @@ export function startScriptedModel(
   search?: unknown,
 ): Promise<ScriptedModel> {
   const requests: ModelRequest[] = [];
+  const headers: SentHeaders[] = [];
   const others: string[] = [];
   const searches: string[] = [];
   let seq = 0;
   const server = createServer((req, res) => {
     let raw = "";
+    headers.push({ path: req.url ?? "/", text: req.rawHeaders.join("\n") });
     req.setEncoding("utf8");
     req.on("data", (chunk: string) => {
       raw += chunk;
@@ -154,6 +163,7 @@ export function startScriptedModel(
       resolve({
         url: `http://127.0.0.1:${port}`,
         requests,
+        headers,
         others,
         searches,
         stop: () => new Promise((done) => server.close(() => done())),

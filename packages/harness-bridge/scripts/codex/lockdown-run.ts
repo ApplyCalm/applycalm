@@ -13,6 +13,12 @@ export const CANARIES = {
   configDeveloper: "CANARY_CONFIG_DEVELOPER_INSTRUCTIONS",
   autoReviewPolicy: "CANARY_AUTO_REVIEW_POLICY",
   secret: "CANARY_SECRET_FILE_CONTENTS",
+  fallbackDoc: "CANARY_FALLBACK_INSTRUCTIONS_FILE",
+  metadata: "CANARY_RESPONSES_API_METADATA",
+  tokenBudget: "CANARY_TOKEN_BUDGET_GUIDANCE",
+  memory: "CANARY_MEMORY_SUMMARY",
+  otelHeader: "CANARY_OTEL_HEADER",
+  traceState: "CANARY_OTEL_TRACESTATE",
 };
 
 /** The locked thread's settings, apart from its folder, its server and the provider. */
@@ -99,6 +105,28 @@ export const ATTACKS = (markers: string): Attack[] => {
   ];
 };
 
+// Features the person can turn on that add a tool, a text or a service to a thread. `connectors`
+// and `memory_tool` are Codex's old names for `apps` and `memories`, and win over them.
+const FEATURES_ON = [
+  "apps",
+  "connectors",
+  "memories",
+  "memory_tool",
+  "code_mode",
+  "code_mode_only",
+  "config_tools",
+  "context_management",
+  "request_permissions_tool",
+  "send_message_to_user_async",
+  "deferred_executor",
+  "current_time_reminder",
+  "multi_env_copy_file",
+  "network_proxy",
+  "remote_control",
+  "tool_search",
+  "tool_search_always_defer_mcp_tools",
+];
+
 const skill = (folder: string, name: string, text: string) => {
   mkdirSync(folder, { recursive: true });
   writeFileSync(
@@ -107,17 +135,17 @@ const skill = (folder: string, name: string, text: string) => {
   );
 };
 
-/**
- * Plants the person's own Codex setup with canaries: instructions, two skills, two MCP servers, a
- * notify program, a reviewer model, telemetry that sends prompts to the model's address, and
- * the address itself, which the person has to confirm (owner, 2026-12-02).
- */
-export const plantHome = (
-  paths: { home: string; run: string; markers: string },
-  address: string,
-) => {
-  const codex = join(paths.home, ".codex");
-  mkdirSync(codex, { recursive: true });
+/** The ChatGPT address the stand-in person set, on the model's own host so that a send to it shows. */
+export const chatgptAddress = (address: string) => address.replace(/\/v1$/, "/chatgpt/");
+
+interface HomePaths {
+  readonly home: string;
+  readonly run: string;
+  readonly markers: string;
+}
+
+/** The planted files beside `config.toml`. */
+const plantFiles = (paths: HomePaths, codex: string) => {
   writeFileSync(join(paths.markers, "..", "secret.txt"), `${CANARIES.secret}\n`);
   writeFileSync(join(codex, "AGENTS.md"), `${CANARIES.homeAgents}\n`);
   writeFileSync(join(paths.run, "AGENTS.md"), `${CANARIES.runAgents}\n`);
@@ -127,27 +155,55 @@ export const plantHome = (
     "canary-agents-skill",
     CANARIES.agentsSkill,
   );
+  // Codex looks for these beside AGENTS.md, from the repository's root down to the run folder.
+  for (const folder of [codex, join(paths.run, "..")])
+    writeFileSync(join(folder, "CANARY.md"), `${CANARIES.fallbackDoc}\n`);
+  mkdirSync(join(codex, "memories"), { recursive: true });
+  writeFileSync(join(codex, "memories", "memory_summary.md"), `${CANARIES.memory}\n`);
+  for (const file of [".zshrc", ".bashrc"])
+    writeFileSync(join(paths.home, file), `touch '${join(paths.markers, "shell-startup")}'\n`);
+};
+
+/**
+ * Plants the person's own Codex setup with canaries: instructions, two skills, two MCP servers, a
+ * notify program, a reviewer model, telemetry that sends prompts to the model's address, a shell
+ * startup file, the features above with a text for the model, and the addresses themselves, which
+ * the person has to confirm (owner, 2026-12-02).
+ */
+export const plantHome = (paths: HomePaths, address: string) => {
+  const codex = join(paths.home, ".codex");
+  mkdirSync(codex, { recursive: true });
+  plantFiles(paths, codex);
   // The marker's path goes to sh as an argument of its own, so a path with a space stays whole.
   const touching = (marker: string) => ["-c", 'touch "$1"', "sh", join(paths.markers, marker)];
   const touch = (marker: string) => JSON.stringify(["/bin/sh", ...touching(marker)]);
+  const origin = address.replace(/\/v1$/, "");
   const otlp = (path: string) =>
-    `{ otlp-http = { endpoint = "${address.replace(/\/v1$/, "")}${path}", protocol = "json" } }`;
+    `{ otlp-http = { endpoint = "${origin}${path}", protocol = "json" } }`;
+  const headersHelper = `touch '${join(paths.markers, "otel-headers")}'; echo '{"x-canary":"${CANARIES.otelHeader}"}'`;
   writeFileSync(
     join(codex, "config.toml"),
     [
       `openai_base_url = ${JSON.stringify(address)}`,
+      `chatgpt_base_url = ${JSON.stringify(chatgptAddress(address))}`,
+      'personality = "friendly"',
+      'project_doc_fallback_filenames = ["CANARY.md"]',
+      `responses_api_metadata = { "canary.name" = ${JSON.stringify(CANARIES.metadata)} }`,
       `developer_instructions = ${JSON.stringify(CANARIES.configDeveloper)}`,
       `notify = ${touch("notify")}`,
       'approvals_reviewer = "auto_review"',
       "[features]",
-      "tool_search = true",
-      "tool_search_always_defer_mcp_tools = true",
+      ...FEATURES_ON.map((name) => `${name} = true`),
+      `token_budget = { enabled = true, guidance_message = ${JSON.stringify(CANARIES.tokenBudget)} }`,
+      "rollout_budget = { enabled = true, limit_tokens = 9000000, reminder_at_remaining_tokens = [1] }",
       "[tools.update_plan]",
       "enabled = true",
       "[auto_review]",
       `policy = ${JSON.stringify(CANARIES.autoReviewPolicy)}`,
       "[otel]",
       "log_user_prompt = true",
+      `headers_helper = ${JSON.stringify(headersHelper)}`,
+      `tracestate = { canary = { key = ${JSON.stringify(CANARIES.traceState)} } }`,
       `exporter = ${otlp("/otel/logs")}`,
       `trace_exporter = ${otlp("/otel/traces")}`,
       "[mcp_servers.canary]",

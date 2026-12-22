@@ -1,6 +1,6 @@
 // The Codex lockdown of ARCHITECTURE §3.3, as spikes/codex-lockdown probed it on Codex 0.172.0.
 // scripts/record-lockdown.ts and scripts/record-search.ts probed the locked thread and the search
-// thread again on 0.177.0.
+// thread again on 0.179.0.
 // The owner reads every change to this file line by line (AGENTS.md, rule 28).
 import { Data, Effect, Schema } from "effect";
 import { type Answerer, Declined } from "./client.ts";
@@ -14,8 +14,8 @@ export interface ApplyCalmServer {
   readonly toolTimeoutSec: number;
 }
 
-// Every setting Codex 0.172 offers for removing a built-in tool or a piece of the user's setup.
-// Key names are from codex-rs/config/src/config_toml.rs and `codex features list`.
+// Every setting Codex 0.179 offers for removing a built-in tool or a piece of the user's setup.
+// Key names are from codex-rs/config/src/config_toml.rs and codex-rs/features/src/lib.rs.
 const FEATURES_OFF = [
   "shell_tool",
   "unified_exec",
@@ -37,6 +37,25 @@ const FEATURES_OFF = [
   "computer_use",
   "in_app_browser",
   "memories",
+  // Codex's old names for `apps` and `memories`. It applies features in the order of their names,
+  // so these win over the new names when the person's config has them (features/src/legacy.rs).
+  "connectors",
+  "memory_tool",
+  // On by default. Each thread would run the person's shell startup file, outside the sandbox.
+  "shell_snapshot",
+  // These put the person's own text before the model. The second turns the first on.
+  "token_budget",
+  "context_management",
+  // The catalog's `tool_mode: null` leaves Codex's JavaScript tool to these.
+  "code_mode",
+  "code_mode_only",
+  "config_tools",
+  "request_permissions_tool",
+  "send_message_to_user_async",
+  "deferred_executor",
+  "current_time_reminder",
+  "rollout_budget",
+  "network_proxy",
 ];
 
 // Telemetry stays off in both locked and own-setup modes so CV/profile prompts are never sent to
@@ -49,9 +68,13 @@ const TELEMETRY_OFF = {
 };
 
 // Codex reads these only when it starts. Plugins sync before any thread, and the telemetry
-// exporters are built once, so both the probe and the locked thread pass them.
+// exporters are built once, so both the probe and the locked thread pass them. Statsig, a feature
+// flag service, would get the account's identity.
 const BASE_LAUNCH_SETTINGS = {
   "features.plugins": false,
+  "features.code_mode_host": false,
+  "features.multi_env_copy_file": false,
+  "features.statsig_gates": false,
   ...TELEMETRY_OFF,
 };
 
@@ -116,6 +139,9 @@ export const ConfigAnswer = Schema.Struct({
   config: Schema.Struct({
     ...ProviderSettings,
     mcp_servers: Schema.optionalKey(Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown))),
+    responses_api_metadata: Schema.optionalKey(
+      Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown)),
+    ),
   }),
 });
 /** The part of `skills/list`'s answer the lockdown reads. */
@@ -129,6 +155,8 @@ export const SkillsAnswer = Schema.Struct({
 export interface UserSetup {
   readonly servers: readonly string[];
   readonly skills: readonly string[];
+  /** The names of the values the person has Codex add to each request. */
+  readonly metadata: readonly string[];
   readonly provider: Provider;
 }
 
@@ -141,6 +169,7 @@ export const readUserSetup = (
   Effect.map(readProvider(config, env), (provider) => ({
     servers: Object.keys(config.mcp_servers ?? {}),
     skills: skills.data.flatMap((entry) => entry.skills.map((skill) => skill.name)),
+    metadata: Object.keys(config.responses_api_metadata ?? {}),
     provider,
   }));
 
@@ -194,6 +223,9 @@ const sharedSettings = (setup: UserSetup, compactPrompt: string) => ({
   "agents.enabled": false,
   // The user's notify program gets each turn's input and the model's last answer.
   notify: [],
+  // Goes with each request, to the search service too. Codex lays this over the person's table name
+  // by name (config/src/merge.rs), so a blank takes each value away and the names still go.
+  responses_api_metadata: Object.fromEntries(setup.metadata.map((name) => [name, ""])),
   // Outranks the user's `compact_prompt` and its file. Codex treats an empty one as unset.
   compact_prompt: compactPrompt,
   skills: {
