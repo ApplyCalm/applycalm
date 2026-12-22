@@ -11,6 +11,7 @@ import {
   SETTINGS,
   STYLES,
 } from "./docx-parts.ts";
+import { lineDirection } from "./line-direction.ts";
 import { directionOf, type PrintableCv, type PrintableEntry } from "./print.ts";
 import { zip } from "./zip.ts";
 
@@ -84,14 +85,28 @@ interface Paragraph {
   readonly before?: number;
 }
 
-function paragraphXml(cv: PrintableCv, { runs, style, before }: Paragraph): string {
+/**
+ * The direction of a paragraph. One line of the other language takes its own, as on the PDF. A line
+ * of parts keeps the sheet's, which orders them, and a bullet keeps its marker on the sheet's side.
+ */
+function runsOf({ runs, style }: Paragraph, sheet: PrintableCv["direction"]) {
+  const [line, ...more] = runs;
+  if (line === undefined || more.length > 0) return sheet;
+  return style === undefined || style === "Title" ? lineDirection(line.text, sheet) : sheet;
+}
+
+function paragraphXml(cv: PrintableCv, paragraph: Paragraph): string {
+  const { runs, style, before } = paragraph;
+  const direction = runsOf(paragraph, cv.direction);
   const properties = [
     style === undefined ? "" : `<w:pStyle w:val="${style}"/>`,
     style === "ListBullet"
       ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${BULLET_LIST}"/></w:numPr>`
       : "",
-    cv.direction === "rtl" ? "<w:bidi/>" : "",
+    direction === "rtl" ? "<w:bidi/>" : "",
     before === undefined ? "" : `<w:spacing w:before="${before}"/>`,
+    // The end of a line turned round is the sheet's start, where the other lines start.
+    direction === cv.direction ? "" : '<w:jc w:val="end"/>',
   ].join("");
   const pPr = properties === "" ? "" : `<w:pPr>${properties}</w:pPr>`;
   return `<w:p>${pPr}${runs.map(runXml).join("")}</w:p>`;

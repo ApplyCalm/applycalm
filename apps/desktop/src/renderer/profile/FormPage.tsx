@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { year } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { PageHeader, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 
@@ -47,9 +47,9 @@ interface YearFieldsProps {
 /** The From and To years of a job or a study, side by side, each with its hint. */
 export function YearFields({ from, to, fromError, toError }: YearFieldsProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
-  const hint = t("job.yearHint", { example: year(2022, language) });
-  const shown = (value: number | undefined) => (value === undefined ? "" : year(value, language));
+  const locale = useLocale();
+  const hint = t("job.yearHint", { example: year(2022, locale) });
+  const shown = (value: number | undefined) => (value === undefined ? "" : year(value, locale));
   return (
     <div className="grid max-w-md grid-cols-2 gap-x-4">
       <TextField

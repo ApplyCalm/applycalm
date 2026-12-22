@@ -1,7 +1,7 @@
 // The words a mark of the rail shows in its preview and reads aloud.
 import type { TFunction } from "i18next";
 import type { Language } from "../../shared/settings.ts";
-import type { FeedItem } from "../preview/model.ts";
+import { type FeedItem, wordsIn } from "../preview/model.ts";
 import type { MarkedKind, RailMark } from "./rail.ts";
 import { siteWords } from "./words.ts";
 
@@ -60,6 +60,7 @@ export function titleOf({ item, words }: RailMark, t: TFunction): string {
  * words of that turn, as T3 Code shows the reply that ended a turn.
  */
 export function bodyOf({ item, words, reply }: RailMark, language: Language): string | undefined {
-  const body = item.kind !== "person" && words !== undefined ? words : reply?.[language];
+  const body =
+    item.kind !== "person" && words !== undefined ? words : reply && wordsIn(reply, language);
   return body === undefined ? undefined : cut(body);
 }

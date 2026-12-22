@@ -1,9 +1,11 @@
 import { createInstance, type i18n } from "i18next";
 import { Schema } from "effect";
+import { createContext, use } from "react";
 import { initReactI18next, useTranslation } from "react-i18next";
-import ar from "../../locales/ar/app.json";
-import en from "../../locales/en/app.json";
-import { directionOf, type Language, LanguageSchema } from "../shared/settings.ts";
+import type en from "../../locales/en/app.json";
+import { messageResources, SOURCE_LANGUAGE } from "../shared/languages.ts";
+import { type Digits, directionOf, type Language, LanguageSchema } from "../shared/settings.ts";
+import { type Locale, localeOf } from "./format.ts";
 
 declare module "i18next" {
   interface CustomTypeOptions {
@@ -23,7 +25,7 @@ export function showLanguage(instance: i18n, language: Language): void {
 export async function startI18n(language: Language): Promise<i18n> {
   const instance = createInstance();
   await instance.use(initReactI18next).init({
-    resources: { en: { app: en }, ar: { app: ar } },
+    resources: messageResources(),
     lng: language,
     ns: ["app"],
     defaultNS: "app",
@@ -38,8 +40,16 @@ export async function startI18n(language: Language): Promise<i18n> {
 
 const isLanguage = Schema.is(LanguageSchema);
 
-/** The page's language, for the dates, times and numbers drawn in it. */
+/** The page's language. */
 export function useLanguage(): Language {
   const { i18n: instance } = useTranslation();
-  return isLanguage(instance.language) ? instance.language : "en";
+  return isLanguage(instance.language) ? instance.language : SOURCE_LANGUAGE;
+}
+
+/** The digits the person chose. */
+export const DigitsContext = createContext<Digits>("latn");
+
+/** The page's language with the person's digits, for every date, time and number drawn in it. */
+export function useLocale(): Locale {
+  return localeOf(useLanguage(), use(DigitsContext));
 }

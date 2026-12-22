@@ -3,6 +3,7 @@
 // these while the owner was away (PROGRESS, Questions 14).
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { preferenceFacts } from "./preferences.ts";
 import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
 import type { NewRunEvent, PauseReason } from "./run-events.ts";
@@ -27,7 +28,7 @@ const profileFacts = Effect.gen(function* () {
     ...(profile?.links ?? []),
     ...(profile?.workAuthorization ?? []),
     ...(profile?.languages ?? []),
-    ...Object.values(profile?.preferences ?? {}),
+    ...preferenceFacts(profile?.preferences ?? {}),
     ...entries.flatMap((entry) => [entry.org, entry.title]),
   ];
   return new Set(lines.flatMap((line) => (line ? [plainOf(line)] : [])));

@@ -4,34 +4,13 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import type { Contact, Job, Profile as ProfileData } from "../../shared/profile.ts";
 import { Button, Dot, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
-import { ActionLink, Rows, Section, someYears } from "./parts.tsx";
+import { ActionLink, Fact, FactLines, Rows, Section, someYears } from "./parts.tsx";
+import { PreferencesSection } from "./PreferencesSection.tsx";
 import { EntryItem, MoreSections, WorkItem } from "./Sections.tsx";
-
-function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="text-small text-ink-muted">{name}</dt>
-      <dd className="text-body">{children}</dd>
-    </div>
-  );
-}
-
-/** A fact of several lines, such as the languages, one line each. */
-function Lines({ lines, dir }: { readonly lines: readonly string[]; readonly dir?: "ltr" }) {
-  return (
-    <ul>
-      {lines.map((line) => (
-        <li key={line}>
-          <bdi dir={dir}>{line}</bdi>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** Each fact the person gave, in this order. A fact they did not give is left out. */
 function facts(t: TFunction, contact: Contact): readonly [string, ReactNode][] {
@@ -39,13 +18,16 @@ function facts(t: TFunction, contact: Contact): readonly [string, ReactNode][] {
     [t("profile.email"), contact.email && <bdi dir="ltr">{contact.email}</bdi>],
     [t("profile.phone"), contact.phone && <bdi dir="ltr">{contact.phone}</bdi>],
     [t("profile.place"), contact.place && <bdi>{contact.place}</bdi>],
-    [t("profile.links"), contact.links.length > 0 && <Lines lines={contact.links} dir="ltr" />],
+    [t("profile.links"), contact.links.length > 0 && <FactLines lines={contact.links} dir="ltr" />],
     [
       t("profile.rightToWork"),
-      contact.rightToWork.length > 0 && <Lines lines={contact.rightToWork} />,
+      contact.rightToWork.length > 0 && <FactLines lines={contact.rightToWork} />,
     ],
     [t("profile.notice"), contact.notice && <bdi>{contact.notice}</bdi>],
-    [t("profile.languages"), contact.languages.length > 0 && <Lines lines={contact.languages} />],
+    [
+      t("profile.languages"),
+      contact.languages.length > 0 && <FactLines lines={contact.languages} />,
+    ],
   ];
   return all.flatMap(([name, value]) => (value ? [[name, value] as const] : []));
 }
@@ -107,9 +89,9 @@ function NoContact() {
  */
 function JobEntries({ job }: { readonly job: Job }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const { base } = useFrameData();
-  const shown = someYears(t, language, job.from, job.to);
+  const shown = someYears(t, locale, job.from, job.to);
   return (
     <div className="mt-4">
       <div className="flex items-center gap-4">
@@ -171,7 +153,14 @@ function Body({ profile }: { readonly profile: ProfileData }) {
   return (
     <>
       {empty ? <p className="text-body text-ink-muted">{t("profile.intro")}</p> : null}
-      {profile.contact === undefined ? <NoContact /> : <ContactFacts contact={profile.contact} />}
+      {profile.contact === undefined ? (
+        <NoContact />
+      ) : (
+        <>
+          <ContactFacts contact={profile.contact} />
+          <PreferencesSection preferences={profile.preferences} />
+        </>
+      )}
       <Section title={t("profile.experience")}>
         {profile.jobs.length === 0 ? (
           <p className="mt-1 text-body text-ink-muted">{t("profile.noJobs")}</p>

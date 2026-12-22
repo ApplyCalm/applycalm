@@ -1,17 +1,17 @@
 // Languages by name, in the app's language, for a list to pick one from and for the cards that
 // name one (ARCHITECTURE §12.5). The names are the platform's own, so any language has one.
-import { canonicalCode, LanguageCode } from "@applycalm/core/languages";
-import { Schema } from "effect";
-import type { Language } from "../shared/settings.ts";
-
-/** Whether `code` is written as a language's code, as a CV's language may be any words. */
-export const isLanguageCode = Schema.is(LanguageCode);
+import { canonicalCode, isLanguageCode } from "@applycalm/core/languages";
+import { type Language, LANGUAGES } from "../shared/languages.ts";
 
 /** The name of the language with `code` in the app's language, or `code` where it has none. */
 export function nameOfLanguage(code: string, language: Language): string {
   if (!isLanguageCode(code)) return code;
   return new Intl.DisplayNames(language, { type: "language" }).of(code) ?? code;
 }
+
+/** The languages of the app's own screens to pick from, each by its own name. */
+export const screenLanguages = () =>
+  LANGUAGES.map((value) => ({ value, label: nameOfLanguage(value, value) }));
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 

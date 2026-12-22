@@ -18,8 +18,8 @@ import {
   DOWNLOADS_AT_ONCE,
 } from "../../shared/download-limits.ts";
 import { count, megabytes } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
-import type { Application, FeedItem } from "../preview/model.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
+import { type Application, type FeedItem, wordsIn } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { AgentChanged } from "./AgentChanged.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
@@ -39,7 +39,9 @@ import { marksOf, type RailMark } from "./rail.ts";
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
   const language = useLanguage();
-  return <ContentText className="text-body leading-relaxed">{item.text[language]}</ContentText>;
+  return (
+    <ContentText className="text-body leading-relaxed">{wordsIn(item.text, language)}</ContentText>
+  );
 }
 
 /** ApplyCalm found the posting closed, and stopped the agent (ARCHITECTURE §6.3). */
@@ -85,14 +87,14 @@ function Hidden({ item }: { readonly item: Extract<FeedItem, { kind: "hidden" }>
 /** A file a page of the tab downloaded, kept in the application's folder or not, and why not. */
 function Downloaded({ item }: { readonly item: Extract<FeedItem, { kind: "download" }> }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   // The words for a download a limit stopped, by the limit (ARCHITECTURE §4.5).
   const stopped: Record<DownloadWhy, string> = {
-    tooLarge: t("feed.downloadTooLarge", { size: megabytes(DOWNLOAD_MEGABYTES, language) }),
-    displaced: t("feed.downloadDisplaced", { atOnce: count(DOWNLOADS_AT_ONCE, language) }),
+    tooLarge: t("feed.downloadTooLarge", { size: megabytes(DOWNLOAD_MEGABYTES, locale) }),
+    displaced: t("feed.downloadDisplaced", { atOnce: count(DOWNLOADS_AT_ONCE, locale) }),
     full: t("feed.downloadsFull"),
     disk: t("feed.downloadDiskFull"),
-    tooMany: t("feed.downloadsTooMany", { most: count(DOWNLOADS_A_LAUNCH, language) }),
+    tooMany: t("feed.downloadsTooMany", { most: count(DOWNLOADS_A_LAUNCH, locale) }),
   };
   const notKept = item.why === undefined ? t("feed.notDownloaded") : stopped[item.why];
   return (

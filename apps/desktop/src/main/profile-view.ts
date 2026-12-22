@@ -1,5 +1,6 @@
 // Turns the profile's rows into what My profile shows, and its forms into rows (ARCHITECTURE §6.2).
 import type { StoredCv } from "@applycalm/core/cvs";
+import { preferencesOf } from "@applycalm/core/preferences";
 import type {
   Entry as Row,
   Profile as Stored,
@@ -114,7 +115,13 @@ export function profileView(
     skills: [...new Set(rows.flatMap((row) => row.skills))],
     cvs: cvs.map((cv) => ({ id: String(cv.id), name: cv.name, rows: cv.entryIds.map(String) })),
   };
-  return saved === undefined ? view : { contact: contactOf(saved), ...view };
+  if (saved === undefined) return view;
+  const preferences = preferencesOf(saved.preferences);
+  return {
+    contact: contactOf(saved),
+    ...(preferences === undefined ? {} : { preferences }),
+    ...view,
+  };
 }
 
 const orNull = (value: string): string | null => (value === "" ? null : value);

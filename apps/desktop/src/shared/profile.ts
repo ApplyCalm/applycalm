@@ -1,4 +1,5 @@
 // What My profile shows, and what its forms send to the main process (rule 26).
+import { Preferences } from "@applycalm/core/preferences";
 import { Schema } from "effect";
 
 /** Bounds on what the page may send, so a page that misbehaves cannot fill the disk. */
@@ -95,6 +96,8 @@ export type Contact = typeof ContactSchema.Type;
 export const ProfileViewSchema = Schema.Struct({
   /** Left out until the person saves their contact facts. */
   contact: Schema.optionalKey(ContactSchema),
+  /** What the person looks for, left out until they give any of it. */
+  preferences: Schema.optionalKey(Preferences),
   jobs: Schema.Array(JobViewSchema),
   others: Schema.Array(OtherEntrySchema),
   studies: Schema.Array(StudySchema),

@@ -2,7 +2,8 @@
 // draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card,
 // tailored CV, the fill's handoff and ready card (live-fill.ts), held forms (live-held.ts), and notes.
 import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
-import type { Language } from "../../shared/settings.ts";
+import { isLanguageCode } from "@applycalm/core/languages";
+import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
 import { listed } from "../format.ts";
@@ -92,7 +93,7 @@ function cvCard(at: Date, card: TailoredCv, language: Language): FeedItem {
   return {
     kind: "cv",
     at,
-    language: card.language === "ar" ? "ar" : "en",
+    language: isLanguageCode(card.language) ? card.language : SOURCE_LANGUAGE,
     name,
     headline,
     sections,

@@ -4,7 +4,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addCv } from "@applycalm/core/cvs";
 import { CvsNotNamed } from "@applycalm/core/keep-out";
-import { addEntry, type Entry, listEntries } from "@applycalm/core/profile";
+import {
+  addEntry,
+  type Entry,
+  listEntries,
+  loadProfile,
+  saveProfile,
+} from "@applycalm/core/profile";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -16,6 +22,7 @@ import {
   saveEntry,
   saveJob,
   saveJobWork,
+  savePreferences,
   saveStudy,
 } from "../../src/main/profile-store.ts";
 import { testFolder } from "./folder.ts";
@@ -44,6 +51,36 @@ const under = (roleId: number | null, title: string): Entry => ({
   startDate: null,
   bullets: ["Wrote the help pages."],
   roleId,
+});
+
+void test("job preferences are kept on the profile, and need its contact facts first", async () => {
+  const folder = fresh();
+  const given = {
+    roles: ["Support engineer"],
+    places: ["Alexandria"],
+    remote: true,
+    salary: { low: 30_000, currency: "EGP", per: "month" as const },
+  };
+  await assert.rejects(run(folder, savePreferences(given)), NotInProfile);
+  const contact = {
+    fullName: "Rana Example",
+    headline: null,
+    notice: null,
+    languages: [],
+    email: "rana@example.com",
+    phone: null,
+    location: null,
+    links: [],
+    workAuthorization: [],
+    preferences: {},
+  };
+  await run(folder, saveProfile(contact));
+  const view = await run(folder, savePreferences(given));
+  assert.deepEqual(view.preferences, given);
+  assert.equal(view.contact?.email, "rana@example.com");
+  assert.equal((await run(folder, loadProfile))?.preferences["targetRoles"], "Support engineer");
+  const none = await run(folder, savePreferences({ roles: [], places: [], remote: false }));
+  assert.equal(none.preferences, undefined);
 });
 
 void test("a job's new company name reaches the entries saved under it, and no other", async () => {

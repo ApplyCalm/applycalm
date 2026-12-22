@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
 import { dueByAnswers, dueTurn } from "../src/fit.ts";
+import { loadProfile, saveProfile } from "../src/profile.ts";
 import { keepMessage, startsOnMessage, toldMessages } from "../src/messages.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { endRun, RunEnded, startRun } from "../src/runs.ts";
@@ -111,6 +112,25 @@ void test("a label's direction marks count for nothing, and a question of marks 
       { kind: "filled", field: `${VISA_AR}\u200F`, from: "saved", at },
       { kind: "filled", field: "", from: "other", at },
     ]);
+  }));
+
+void test("a field that holds a wanted role takes it from the profile, and a Yes does not", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const profile = await inStore(folder, loadProfile);
+    assert.ok(profile !== undefined);
+    const preferences = { targetRoles: "Editor\nHelp writer", remote: "yes" };
+    await atTime(folder, NOW, saveProfile({ ...profile, preferences }));
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    for (const filled of [
+      { field: "Role you want", value: "Help writer" },
+      { field: "Do you need a visa?", value: "Yes" },
+    ])
+      await atTime(folder, NOW, keepFilled(fill, filled));
+    const from = (await lastEvents(folder, application, 2))?.map((event) =>
+      event.kind === "filled" ? event.from : event.kind,
+    );
+    assert.deepEqual(from, ["profile", "other"]);
   }));
 
 void test("a run that ended keeps no fill and no handoff", () =>

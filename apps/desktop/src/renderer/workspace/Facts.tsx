@@ -2,10 +2,9 @@ import type { TFunction } from "i18next";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { count, dayMonth, isolated, moneyRange } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { count, dayMonth, isolated, type Locale, moneyRange } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import type { Application, UsedCv } from "../preview/model.ts";
-import type { Language } from "../../shared/settings.ts";
 import { Icon } from "@applycalm/ui";
 import { routeWord } from "./words.ts";
 
@@ -25,8 +24,8 @@ type FactsOf = Pick<
 > & { readonly site?: string };
 
 /** The CV an application uses and the version made for it, such as "Frontend, v1". */
-export function cvVersion(t: TFunction, cv: UsedCv, language: Language): string {
-  return t("facts.cvVersion", { cv: isolated(cv.name), version: count(cv.version, language) });
+export function cvVersion(t: TFunction, cv: UsedCv, locale: Locale): string {
+  return t("facts.cvVersion", { cv: isolated(cv.name), version: count(cv.version, locale) });
 }
 
 /** Whether the application has any fact to show yet. A run that has not read the job has none. */
@@ -41,7 +40,7 @@ function anyFact(application: FactsOf): boolean {
  */
 export function Facts({ application }: { readonly application: FactsOf }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   if (!anyFact(application)) return null;
   return (
     <dl aria-label={t("workspace.facts")} className="flex flex-wrap gap-1.5">
@@ -61,11 +60,11 @@ export function Facts({ application }: { readonly application: FactsOf }) {
         </Fact>
       )}
       {application.deadline === undefined ? null : (
-        <Fact name={t("facts.deadline")}>{dayMonth(application.deadline, language)}</Fact>
+        <Fact name={t("facts.deadline")}>{dayMonth(application.deadline, locale)}</Fact>
       )}
       {application.salary === undefined ? null : (
         <Fact name={t("facts.salary")}>
-          <bdi className="tabular-nums">{moneyRange(application.salary, language)}</bdi>
+          <bdi className="tabular-nums">{moneyRange(application.salary, locale)}</bdi>
         </Fact>
       )}
       {application.location === undefined ? null : (
@@ -76,7 +75,7 @@ export function Facts({ application }: { readonly application: FactsOf }) {
       {application.cv === undefined ? null : (
         <Fact name={t("facts.cv")}>
           {/* The app's own words around the CV's name, so they keep the app's direction. */}
-          <span data-cv-version="">{cvVersion(t, application.cv, language)}</span>
+          <span data-cv-version="">{cvVersion(t, application.cv, locale)}</span>
         </Fact>
       )}
     </dl>

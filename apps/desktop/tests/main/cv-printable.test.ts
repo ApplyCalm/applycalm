@@ -196,6 +196,13 @@ void test("an Arabic CV prints right to left, and a section with no entry is lef
   );
 });
 
+void test("a CV prints in its own language's direction, and one named in words left to right", () => {
+  const directions = ["fa", "ar-EG", "de", "Klingon, spoken"].map(
+    (language) => printableCv({ ...cv([5]), language }, PROFILE, ENTRIES, WORDS).direction,
+  );
+  assert.deepEqual(directions, ["rtl", "rtl", "ltr", "ltr"]);
+});
+
 void test("a CV that lists an entry the profile no longer holds fails, naming it", () => {
   assert.throws(() => printableCv(cv([1, 99]), PROFILE, ENTRIES, WORDS), /99/);
 });

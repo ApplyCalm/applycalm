@@ -6,6 +6,8 @@ import {
   TextLayer,
 } from "@applycalm/resume-engine/pdf-view";
 import { type PdfTextItem, textItemsOf } from "@applycalm/resume-engine/pdf-lines";
+import { year } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { pdfFindHits } from "./pdf-find.ts";
 
 // The most pixels a page's picture holds, as in T3 Code, so a zoomed page stays within memory.
@@ -133,6 +135,7 @@ function useMarks(drawn: Drawn | undefined, query: string) {
 /** One page of the PDF: its picture, and over it the text a person can select and find. */
 export function PdfPage(props: PdfPageProps) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState<Drawn | undefined>(undefined);
@@ -142,7 +145,7 @@ export function PdfPage(props: PdfPageProps) {
     <>
       <canvas
         ref={canvas}
-        aria-label={t("pdf.pageLabel", { number: props.index + 1 })}
+        aria-label={t("pdf.pageLabel", { number: year(props.index + 1, locale) })}
         className="block size-full"
       />
       <div ref={text} data-pdf-text="" />

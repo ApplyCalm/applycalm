@@ -3,7 +3,7 @@ import { FileText, X } from "lucide-react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { kilobytes } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { SentDocument } from "./SentDocument.tsx";
 
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
 
 export function DocumentList({ files, onRemove, compact, children }: Props) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   if (!files.length && !children?.length) return null;
   // A long draft must leave room to write. Sent files scroll with the feed.
   const height = compact ? "max-h-16" : "max-h-24";
@@ -37,7 +37,7 @@ export function DocumentList({ files, onRemove, compact, children }: Props) {
             <Icon icon={FileText} className="text-ink-muted" />
             <CutText className="min-w-0 flex-1" text={name} title={name} />
             <span className="shrink-0 text-ink-muted">
-              {kilobytes(Math.ceil(size / 1024), language)}
+              {kilobytes(Math.ceil(size / 1024), locale)}
             </span>
             {onRemove ? (
               <IconButton

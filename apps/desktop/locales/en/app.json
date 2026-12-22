@@ -3,8 +3,6 @@
   "settings": {
     "language": {
       "label": "Language",
-      "en": "English",
-      "ar": "العربية",
       "description": "The language of ApplyCalm's own screens."
     },
     "appearance": {
@@ -13,6 +11,12 @@
       "dark": "Dark",
       "system": "Follow the system",
       "description": "How ApplyCalm's screens look."
+    },
+    "digits": {
+      "label": "Digits",
+      "latn": "0123",
+      "arab": "٠١٢٣",
+      "description": "How ApplyCalm writes numbers and dates."
     },
     "browserLook": {
       "label": "Pages in the browser",
@@ -855,14 +859,41 @@
     "classic": "Classic",
     "entries": "Entries, in order",
     "preview": "Preview",
-    "english": "English",
-    "arabic": "Arabic",
     "notUsed": "Not used yet",
     "intro": "Each CV is built on My profile, with its own name, title and summary, and the entries it shows.",
     "none": "No CVs yet. Add the CV files you have, and the agent reads them into My profile.",
     "sheet": "{{name}}, as it prints",
     "sheetFailed": "The preview could not be drawn.",
     "readFailed": "Your CVs could not be read. Restart ApplyCalm to try again."
+  },
+  "preferences": {
+    "title": "Job preferences",
+    "add": "Add job preferences",
+    "edit": "Edit job preferences",
+    "save": "Save job preferences",
+    "none": "Not set yet. The agent uses these when a form asks what you want.",
+    "roles": "Roles",
+    "rolesHint": "One role a line, such as Support engineer",
+    "places": "Places",
+    "placesHint": "One city or country a line",
+    "lines": "Write at most {{lines}} lines of {{max}} characters each",
+    "remote": "I would work remotely",
+    "remoteShown": "Remote",
+    "salary": "Salary",
+    "salaryHint": "Optional. When a form asks what you expect, the agent answers from it.",
+    "low": "From",
+    "high": "To",
+    "amount": "Write the amount in digits, such as {{example}}",
+    "tooLow": "This is less than the amount in From",
+    "currency": "Currency",
+    "noCurrency": "Choose a currency",
+    "per": "Salary period",
+    "year": "A year",
+    "month": "A month",
+    "atLeast": "From {{amount}}",
+    "upTo": "Up to {{amount}}",
+    "aYear": "{{amount}} a year",
+    "aMonth": "{{amount}} a month"
   },
   "contact": {
     "title": "Contact facts",

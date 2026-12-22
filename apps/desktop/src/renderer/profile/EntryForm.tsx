@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { isolated } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import type { Entry, EntryInput, Job } from "../../shared/profile.ts";
 import { askedAbout } from "./keep-out.ts";
 import { CheckboxField, Dot, TextField } from "@applycalm/ui";
@@ -30,7 +30,7 @@ interface EntryFormProps {
 /** The job or the company above the entry's fields. */
 export function OwnerLine({ owner }: { readonly owner: EntryOwner }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   if ("company" in owner)
     return (
       <p className="text-small text-ink-muted">
@@ -38,7 +38,7 @@ export function OwnerLine({ owner }: { readonly owner: EntryOwner }) {
       </p>
     );
   const { job } = owner;
-  const shown = someYears(t, language, job.from, job.to);
+  const shown = someYears(t, locale, job.from, job.to);
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
       <bdi>{job.company}</bdi>

@@ -1,10 +1,13 @@
 // A stored CV as the print template takes it (ARCHITECTURE §7, step 4). The owner chose on
 // 2026-12-02 that a CV prints as jobs with their entries, then education and certifications.
 import type { StoredCv } from "@applycalm/core/cvs";
+import { isLanguageCode } from "@applycalm/core/languages";
 import { cvSkills } from "@applycalm/core/tailor";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { PrintableCv, PrintableEntry, PrintableSection } from "@applycalm/resume-engine/print";
 import type { i18n } from "i18next";
+import { languageOfTag, SOURCE_LANGUAGE } from "../shared/languages.ts";
+import { directionOf } from "../shared/settings.ts";
 
 /** The words a printed CV carries, in the CV's own language. */
 export interface CvWords {
@@ -22,7 +25,7 @@ export interface CvWords {
 
 /** The CV's words from its language's message file, or English's for a language with none yet. */
 export function cvWords(messages: i18n, language: string): CvWords {
-  const t = messages.getFixedT(language === "ar" ? "ar" : "en");
+  const t = messages.getFixedT(languageOfTag(language) ?? SOURCE_LANGUAGE);
   return {
     summary: t("cvSheet.summary"),
     experience: t("cvSheet.experience"),
@@ -109,8 +112,7 @@ export function printableCv(
   const contact = [profile?.email, profile?.phone, profile?.location, ...(profile?.links ?? [])];
   return {
     language: cv.language,
-    // Only Arabic is written right to left among the languages the app reads today.
-    direction: cv.language === "ar" ? "rtl" : "ltr",
+    direction: isLanguageCode(cv.language) ? directionOf(cv.language) : "ltr",
     name: profile?.fullName ?? "",
     title: cv.title,
     contact: contact.filter(

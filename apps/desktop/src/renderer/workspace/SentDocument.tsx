@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { isolated, kilobytes } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { KeepPlace } from "./feed-follow.ts";
 import { useRunActions } from "./run-actions.ts";
 
@@ -119,13 +119,13 @@ function DocumentText({ id, name, top }: Pick<FileInfo, "id" | "name"> & { reado
 
 export function SentDocument({ id, name, size }: FileInfo) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const [top, setTop] = useState<number | null>(null);
   const open = top !== null;
   const keep = useContext(KeepPlace);
   const panel = useId();
   const extension = /\.(pdf|docx)$/iu.exec(name)?.[1]?.toUpperCase();
-  const amount = kilobytes(Math.ceil(size / 1024), language);
+  const amount = kilobytes(Math.ceil(size / 1024), locale);
   return (
     <li className="min-w-0 scroll-my-2 rounded-card bg-sunken">
       <div className="relative flex min-w-0 items-center gap-2 rounded-card px-3 py-2 hover:bg-surface">

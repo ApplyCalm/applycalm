@@ -1,10 +1,10 @@
 import { Switch } from "@base-ui/react/switch";
 import { FileCheck, RotateCw } from "lucide-react";
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Direction, directionOf } from "../../shared/settings.ts";
 import { clock } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
 import { useCvKeep } from "./cv-keep.ts";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
@@ -20,6 +20,20 @@ const DROPPED = "text-ink-muted line-through decoration-line-strong";
 // A line in another language than its CV's runs in its own direction (lineDirection) and starts at
 // the sheet's start edge. Chromium knows match-parent only by its -webkit- name.
 const OWN = "[text-align:-webkit-match-parent]";
+
+// What the main process puts between an entry's organisation, title and years.
+const PART = " · ";
+
+/** A section's heading, each part of it in its own direction, in the sheet's order. */
+function Heading({ text, sheet }: { readonly text: string; readonly sheet: Direction }) {
+  return text.split(PART).map((part, at) => (
+    // The parts of one heading never move, so a part's place names it.
+    <Fragment key={`${at} ${part}`}>
+      {at === 0 ? "" : PART}
+      <bdi dir={lineDirection(part, sheet)}>{part}</bdi>
+    </Fragment>
+  ));
+}
 
 /** How a line is laid out: as a block or inline, on a sheet that runs `sheet`. */
 interface Laid {
@@ -190,7 +204,7 @@ function CvApproval({ saveFailed }: { readonly saveFailed: boolean }) {
  */
 export function CvChanges({ item }: { readonly item: CvItem }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const approved = item.approvedAt !== undefined;
   const sheet = directionOf(item.language);
   const unchanged = item.sections.every((section) =>
@@ -202,7 +216,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
         <h2 className="text-heading font-medium">{t("cv.title")}</h2>
         {item.approvedAt === undefined ? null : (
           <p className="text-small text-ink-muted">
-            {t("cv.approvedAt", { time: clock(item.approvedAt, language) })}
+            {t("cv.approvedAt", { time: clock(item.approvedAt, locale) })}
           </p>
         )}
       </div>
@@ -222,7 +236,9 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
         </p>
         {item.sections.map((section) => (
           <section key={section.heading} className="mt-4">
-            <h3 className="border-b border-line pb-1 font-medium">{section.heading}</h3>
+            <h3 className="border-b border-line pb-1 font-medium">
+              <Heading text={section.heading} sheet={sheet} />
+            </h3>
             <ul className="mt-2 flex flex-col gap-2">
               {section.lines.map((line) => (
                 // A line moved is one removed and one added with the same words, so the change counts.

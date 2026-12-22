@@ -2,7 +2,7 @@ import { FileUp } from "lucide-react";
 import type { DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { Button, Icon } from "@applycalm/ui";
 import type { ImportActions } from "./view.ts";
 
@@ -12,7 +12,7 @@ const take = (event: DragEvent) => event.preventDefault();
 /** Before any file: where to drop the CVs, the button that does the same, and what happens next. */
 export function ChooseFiles({ actions }: { readonly actions: ImportActions | undefined }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const steps = [t("import.stepRead"), t("import.stepSort"), t("import.stepCheck")];
   const drop = (event: DragEvent) => {
     event.preventDefault();
@@ -45,7 +45,7 @@ export function ChooseFiles({ actions }: { readonly actions: ImportActions | und
           {steps.map((step, index) => (
             <li key={step} className="flex items-baseline gap-3 text-body">
               <span className="w-4 shrink-0 text-small text-ink-muted tabular-nums">
-                {count(index + 1, language)}
+                {count(index + 1, locale)}
               </span>
               <span>{step}</span>
             </li>

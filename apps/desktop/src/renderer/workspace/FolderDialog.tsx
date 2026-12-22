@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button, CheckboxField, Dialog } from "@applycalm/ui";
 import { Paperclip } from "lucide-react";
 import { count } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { type FolderSource, listFolder } from "./folder-files.ts";
 
 export interface FolderPicker {
@@ -67,15 +67,15 @@ function FolderPages({
   readonly move: (page: number) => void;
 }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const disabled = "disabled:bg-sunken disabled:text-line-strong";
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p role="status" className="me-auto text-small text-ink-muted">
         {t("composer.folderPage", {
-          page: count(page + 1, language),
-          pages: count(pages, language),
-          selected: count(selected, language),
+          page: count(page + 1, locale),
+          pages: count(pages, locale),
+          selected: count(selected, locale),
         })}
       </p>
       <Button

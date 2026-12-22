@@ -8,7 +8,7 @@ import type { SavedAnswer } from "../../shared/answers.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { dayMonth } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { ActionLink, Rows } from "../profile/parts.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { ContentText, PageHeader, SearchField } from "@applycalm/ui";
@@ -16,7 +16,7 @@ import { searchAnswers } from "./search.ts";
 
 function AnswerRow({ answer }: { readonly answer: SavedAnswer }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const { base } = useFrameData();
   return (
     <li className="flex items-start gap-4 px-4 py-3">
@@ -26,7 +26,7 @@ function AnswerRow({ answer }: { readonly answer: SavedAnswer }) {
           {answer.answer}
         </ContentText>
         <p className="text-meta text-ink-muted">
-          {t("answers.changed", { day: dayMonth(new Date(answer.changedAt), language) })}
+          {t("answers.changed", { day: dayMonth(new Date(answer.changedAt), locale) })}
         </p>
       </div>
       <ActionLink

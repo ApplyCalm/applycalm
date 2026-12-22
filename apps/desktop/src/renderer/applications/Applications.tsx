@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { count, sinceShort } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import type { Kept, Listed, Route, Status } from "../preview/model.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader, SearchField } from "@applycalm/ui";
@@ -114,7 +114,7 @@ function RowMeta({
 }
 
 function Row({ application, href, now, selected, narrow }: RowProps) {
-  const language = useLanguage();
+  const locale = useLocale();
   const row = useShownWhenSelected(selected);
   return (
     <a
@@ -132,7 +132,7 @@ function Row({ application, href, now, selected, narrow }: RowProps) {
             className="min-w-0 flex-1 text-body font-medium"
           />
           <span className="shrink-0 text-meta text-ink-muted tabular-nums">
-            {sinceShort(application.changed, now, language)}
+            {sinceShort(application.changed, now, locale)}
           </span>
         </span>
         <span className="flex items-center gap-3">
@@ -165,7 +165,7 @@ interface SectionGroupProps {
 }
 
 function SectionGroup(props: SectionGroupProps) {
-  const language = useLanguage();
+  const locale = useLocale();
   const id = useId();
   return (
     <section aria-labelledby={id}>
@@ -175,7 +175,7 @@ function SectionGroup(props: SectionGroupProps) {
       >
         <Icon icon={props.icon} className={props.tone} />
         <span>{props.heading}</span>
-        <span className="text-ink-muted tabular-nums">{count(props.rows.length, language)}</span>
+        <span className="text-ink-muted tabular-nums">{count(props.rows.length, locale)}</span>
       </h2>
       <ul className="mt-1 flex flex-col gap-0.5">
         {props.rows.map((application) => (

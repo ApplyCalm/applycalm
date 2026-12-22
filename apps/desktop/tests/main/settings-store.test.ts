@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Schema } from "effect";
-import { SettingsChangeSchema } from "../../src/shared/settings.ts";
+import { parseSettings, SettingsChangeSchema } from "../../src/shared/settings.ts";
 import { readSettings, settingsKeeper, writeSettings } from "../../src/main/settings-store.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-settings-"));
@@ -184,6 +184,18 @@ void test("the look of the browser's pages is saved, and stays through a change 
     ...expected,
     browserLook: "system",
   });
+});
+
+void test("the digits are saved, stay through another change, and only a known form is kept", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "ar", appearance: "system" });
+  const expected = { language: "ar", appearance: "system", digits: "arab" };
+  assert.deepEqual(await keeper.change({ digits: "arab" }), expected);
+  await keeper.change({ appearance: "dark" });
+  assert.deepEqual(await readSettings(file, ["en"]), {
+    settings: { ...expected, appearance: "dark" },
+  });
+  assert.throws(() => parseSettings({ ...expected, digits: "roman" }));
 });
 
 void test("OpenCode keeps the source and exact model across edits and restarts", async () => {

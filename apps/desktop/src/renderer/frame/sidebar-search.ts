@@ -4,13 +4,13 @@ import { useTranslation } from "react-i18next";
 import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
 import { hrefOf, listedOf, settled } from "../applications/live-record.ts";
 import { sinceShort } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { useFrameData } from "./frame-data.ts";
 
 /** The search the sidebar draws, or none on a preview page, whose frame has no search. */
 export function useSidebarSearchWords(): SidebarSearch | undefined {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const { search } = useFrameData();
   if (search === undefined) return undefined;
   const untitled = t("start.newApplication");
@@ -22,7 +22,7 @@ export function useSidebarSearchWords(): SidebarSearch | undefined {
       href: hrefOf(application),
       role: application.role,
       menuName: t("commands.jobMenu", { role: application.role }),
-      when: sinceShort(application.changed, found.now, language),
+      when: sinceShort(application.changed, found.now, locale),
       company: application.company,
       settled: settled(application),
     };

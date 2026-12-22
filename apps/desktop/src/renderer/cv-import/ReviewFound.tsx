@@ -2,9 +2,9 @@ import { FileText } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { ContactChoice, ImportReview, ReviewGroup } from "../../shared/import-review.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
+import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
-import { cvLanguageName } from "../workspace/words.ts";
 import { ChoiceGroup, Dot, Icon, TextField } from "@applycalm/ui";
 import type { Fields } from "../profile/form-values.ts";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
@@ -37,6 +37,7 @@ interface CvToKeepProps extends FieldsProps {
 /** A file the import keeps as a CV, with the name and title the agent read from it. */
 function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const detail = t("import.cvFieldOf", { file: cv.file });
   const name = FIELD.cvName(at);
   const title = FIELD.cvTitle(at);
@@ -46,7 +47,7 @@ function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
         <Icon icon={FileText} />
         <bdi className="min-w-0 truncate">{t("import.fromFile", { file: cv.file })}</bdi>
         <Dot />
-        <span className="shrink-0">{cvLanguageName(t, cv.language)}</span>
+        <span className="shrink-0">{nameOfLanguage(cv.language, language)}</span>
       </p>
       <div className="grid grid-cols-2 gap-3">
         <TextField
@@ -73,11 +74,11 @@ const yearOf = (month: string): number => Number(month.slice(0, 4));
 /** The years of a job, from the months the files give: its end alone with no start, or none. */
 function JobYears({ group }: { readonly group: ReviewGroup }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const [from, to] = [group.from, group.to].map((month) =>
     month === null ? undefined : yearOf(month),
   );
-  const shown = someYears(t, language, from, to);
+  const shown = someYears(t, locale, from, to);
   if (shown === undefined) return null;
   return (
     <>

@@ -140,6 +140,41 @@ void test("an Arabic CV's paragraphs run right to left, and an English CV's do n
   assert.doesNotMatch(partOf(cvDocx(ENGLISH), "word/document.xml"), /<w:bidi\/>/);
 });
 
+/** The paragraph of the DOCX that starts with `text`. */
+const paragraphOf = (cv: PrintableCv, text: string) =>
+  partOf(cvDocx(cv), "word/document.xml")
+    .split("<w:p>")
+    .find((paragraph) => paragraph.includes(`>${text}`)) ?? "";
+
+void test("a line in the other language runs its own way from the sheet's start, as on the PDF", async () => {
+  const title = "Frontend engineer.";
+  const summary = "Six years of design systems.";
+  const mixed = { ...ARABIC, title, summary };
+  for (const text of [title, summary]) {
+    assert.doesNotMatch(paragraphOf(mixed, text), /<w:bidi\/>/);
+    assert.match(paragraphOf(mixed, text), /<w:jc w:val="end"\/><\/w:pPr>/);
+  }
+  assert.match(paragraphOf(mixed, ARABIC.name), /<w:bidi\/>/);
+  assert.doesNotMatch(paragraphOf(mixed, ARABIC.name), /<w:jc/);
+  // An Arabic name on an English CV starts at the left as the lines under it do.
+  assert.match(paragraphOf({ ...ENGLISH, name: ARABIC.name }, ARABIC.name), /<w:bidi\/>.*w:jc/);
+  assert.equal(
+    spaced(await textOf({ kind: "docx", bytes: cvDocx(mixed) })),
+    spaced(linesOf(mixed).join(" ")),
+  );
+});
+
+void test("an English line under a job keeps its marker on an Arabic CV's side, and its run left to right", () => {
+  const bullet = "Cut a page's launch to four days.";
+  const [section] = ARABIC.sections;
+  const [entry] = section?.entries ?? [];
+  assert.ok(section !== undefined && entry !== undefined);
+  const sections = [{ ...section, entries: [{ ...entry, bullets: [bullet] }] }];
+  const paragraph = paragraphOf({ ...ARABIC, sections }, "Cut a page");
+  assert.match(paragraph, /<w:bidi\/>/);
+  assert.doesNotMatch(paragraph, /<w:jc|<w:rtl/);
+});
+
 void test("a tab parts each piece of a line, so an Arabic line keeps its phone and email apart", () => {
   const document = partOf(cvDocx(ARABIC), "word/document.xml");
   const pieces = ARABIC.contact.length - 1 + ARABIC.skills.length - 1 + 2;

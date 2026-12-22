@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, CutText, Dialog, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { count } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import type { Preparing } from "./box-draft.ts";
 import type { DraftPicture } from "./picture-draft.ts";
 function reveal(element: HTMLSpanElement | null) {
@@ -149,7 +149,7 @@ function Tiles({ pictures, onRemove, onPreview }: StripProps) {
     onPreview?.(picture);
   };
   const visible = folded ? Math.max(1, capacity - 1) : pictures.length;
-  const remaining = count(pictures.length - visible, useLanguage());
+  const remaining = count(pictures.length - visible, useLocale());
   useLayoutEffect(() => {
     const index = firstHidden.current;
     if (!expanded || index === null) return;

@@ -13,6 +13,7 @@ import { useErrors } from "./frame/use-errors.ts";
 import { usePerson } from "./frame/use-person.ts";
 import { useSidebarSearch } from "./frame/use-sidebar-search.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
+import { DigitsContext } from "./i18n.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
@@ -166,24 +167,26 @@ export function Root({ initial, setAside }: RootProps) {
   const preview = `#${route}`.startsWith(PREVIEW);
   return (
     <DirectionProvider direction={directionOf(state.settings.language)}>
-      <FindRequest value={find}>
-        {preview ? (
-          <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
-        ) : (
-          <LiveFrame>
-            <CommandDismissed value={cover.dismissed}>
-              <CoveredContext value={settings || cover.held}>
-                <PageAddressContext value={address}>
-                  <AppPage route={page} state={state} />
-                </PageAddressContext>
-              </CoveredContext>
-            </CommandDismissed>
-            {settings ? (
-              <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
-            ) : null}
-          </LiveFrame>
-        )}
-      </FindRequest>
+      <DigitsContext value={state.settings.digits ?? "latn"}>
+        <FindRequest value={find}>
+          {preview ? (
+            <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
+          ) : (
+            <LiveFrame>
+              <CommandDismissed value={cover.dismissed}>
+                <CoveredContext value={settings || cover.held}>
+                  <PageAddressContext value={address}>
+                    <AppPage route={page} state={state} />
+                  </PageAddressContext>
+                </CoveredContext>
+              </CommandDismissed>
+              {settings ? (
+                <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
+              ) : null}
+            </LiveFrame>
+          )}
+        </FindRequest>
+      </DigitsContext>
     </DirectionProvider>
   );
 }

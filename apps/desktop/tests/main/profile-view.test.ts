@@ -148,7 +148,8 @@ void test("each job holds the entries saved under it, in the order they were add
   assert.deepEqual(view.skills, ["Writing", "SQL"]);
 });
 
-void test("the contact facts leave out each fact the person did not give", () => {
+void test("the contact facts and preferences leave out each fact the person did not give", () => {
+  assert.deepEqual(profileView(SAVED, [], []).preferences, { roles: [], places: [], remote: true });
   assert.deepEqual(profileView(SAVED, [], []).contact, {
     name: "Rana Example",
     email: "rana@example.com",

@@ -44,9 +44,9 @@ export const LUMEN = {
 
 /**
  * What the import's agent hands back: a CV in `language` for each file, both showing one job,
- * whose lines are its one line and then `more`.
+ * at `org`, whose lines are its one line and then `more`.
  */
-const imported = (language: "en" | "ar", more: readonly string[]) => ({
+const imported = (language: "en" | "ar", more: readonly string[], org: string) => ({
   cvs: [
     ["maps.pdf", "Maps", "Map front-end engineer"],
     ["support.pdf", "Support", "Support engineer"],
@@ -63,7 +63,7 @@ const imported = (language: "en" | "ar", more: readonly string[]) => ({
     {
       id: "lumen",
       type: "role",
-      org: LUMEN[language].org,
+      org,
       title: LUMEN[language].title,
       startDate: "2021-03",
       endDate: null,
@@ -75,8 +75,12 @@ const imported = (language: "en" | "ar", more: readonly string[]) => ({
 });
 export const REASONS = ["It leads with the support work this job asks for"];
 /** The import, whose CVs are in `language`. */
-export const importTurn = (language: "en" | "ar", more: readonly string[] = []) => ({
-  calls: [{ name: "ac_profile_import_propose", arguments: imported(language, more) }],
+export const importTurn = (
+  language: "en" | "ar",
+  more: readonly string[] = [],
+  org = LUMEN[language].org,
+) => ({
+  calls: [{ name: "ac_profile_import_propose", arguments: imported(language, more, org) }],
 });
 export const IMPORT_TURN = importTurn("en");
 /** What the fit turn says of the person's fit for the job. */

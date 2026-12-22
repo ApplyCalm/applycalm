@@ -13,7 +13,7 @@ import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
 import { count, kilobytes, megabytes } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { Button, CutText, Dot, Icon, IconButton } from "@applycalm/ui";
 import type { ImportActions, ImportFile, ReadState } from "./view.ts";
@@ -34,7 +34,7 @@ const MARKS: Record<ReadState, { readonly icon: LucideIcon; readonly className: 
 /** The words for each state, and for a file that cannot be used, what the person can do. */
 function useStateWords() {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const words: Record<ReadState, string> = {
     read: t("import.read"),
     sorting: t("import.sorting"),
@@ -49,8 +49,8 @@ function useStateWords() {
     pictures: t("import.picturesHelp"),
     unopened: t("import.unopenedHelp"),
     notCv: t("import.notCvHelp"),
-    tooBig: t("import.tooBigHelp", { size: megabytes(CV_FILE_BYTES_MAX / 1024 / 1024, language) }),
-    tooMany: t("import.tooManyHelp", { limit: count(CV_FILES_MAX, language) }),
+    tooBig: t("import.tooBigHelp", { size: megabytes(CV_FILE_BYTES_MAX / 1024 / 1024, locale) }),
+    tooMany: t("import.tooManyHelp", { limit: count(CV_FILES_MAX, locale) }),
     added: t("import.addedHelp"),
   };
   return { words, help };
@@ -69,10 +69,10 @@ function FileState({ state, word }: { readonly state: ReadState; readonly word: 
 
 /** The file's kind and size, each left out when ApplyCalm does not know it. */
 function FileFacts({ file }: { readonly file: ImportFile }) {
-  const language = useLanguage();
+  const locale = useLocale();
   const facts = [
     file.kind,
-    file.kilobytes === undefined ? undefined : kilobytes(file.kilobytes, language),
+    file.kilobytes === undefined ? undefined : kilobytes(file.kilobytes, locale),
   ].filter((fact) => fact !== undefined);
   return (
     <span className="flex items-center gap-2 text-small text-ink-muted">

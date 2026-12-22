@@ -2,7 +2,7 @@ import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import { clock, count } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLocale } from "../i18n.ts";
 import { Button, Icon } from "@applycalm/ui";
 
 interface ErrorNoticeProps {
@@ -18,15 +18,15 @@ interface ErrorNoticeProps {
  */
 export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
-  const at = (time: string) => clock(new Date(time), language);
+  const locale = useLocale();
+  const at = (time: string) => clock(new Date(time), locale);
   const when =
     seen.count === 1
       ? t("errors.once", { time: at(seen.last) })
       : t("errors.again", {
           first: at(seen.first),
           last: at(seen.last),
-          times: count(seen.count, language),
+          times: count(seen.count, locale),
         });
   return (
     <div

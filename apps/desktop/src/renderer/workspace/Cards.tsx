@@ -17,8 +17,9 @@ import {
 import { Fragment, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
-import type { FeedItem, Local } from "../preview/model.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
+import { nameOfLanguage } from "../language-names.ts";
+import { type FeedItem, type Local, wordsIn } from "../preview/model.ts";
 import { directionOf } from "../../shared/settings.ts";
 import { Button, CutText, Dot, FOCUS, Icon } from "@applycalm/ui";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
@@ -26,7 +27,7 @@ import { ChosenLanguage, LanguagePick } from "./ApplicationLanguage.tsx";
 import { FormPicture } from "./FormPicture.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
-import { cvLanguageName, siteWords } from "./words.ts";
+import { siteWords } from "./words.ts";
 
 export const CARD = "rounded-card border border-line bg-raised p-4";
 export const HEADING = "text-heading font-medium";
@@ -123,7 +124,7 @@ function Points({ points, good }: { readonly points: readonly Local[]; readonly 
             icon={good ? Plus : Minus}
             className={`mt-1 ${good ? "text-success" : "text-attention"}`}
           />
-          <AgentLine text={point[language]} />
+          <AgentLine text={wordsIn(point, language)} />
         </li>
       ))}
     </ul>
@@ -137,7 +138,7 @@ function Reasons({ reasons }: { readonly reasons: readonly Local[] }) {
       {reasons.map((reason) => (
         <li key={reason.en} className="flex gap-2 text-body">
           <Icon icon={Check} className="mt-1 text-ink-muted" />
-          <AgentLine text={reason[language]} />
+          <AgentLine text={wordsIn(reason, language)} />
         </li>
       ))}
     </ul>
@@ -169,6 +170,7 @@ interface CvChoiceProps {
  */
 function CvChoice({ item, chosen, choose }: CvChoiceProps) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const label = useId();
   const proposed = item.cvs.find((cv) => cv.id === item.cv);
   return (
@@ -199,7 +201,7 @@ function CvChoice({ item, chosen, choose }: CvChoiceProps) {
                 ) : null}
               </span>
               <span className="flex min-w-0 items-center gap-2 text-small text-ink-muted">
-                <span className="shrink-0">{cvLanguageName(t, cv.language)}</span>
+                <span className="shrink-0">{nameOfLanguage(cv.language, language)}</span>
                 <Dot />
                 <CutText text={cv.headline} className="min-w-0" />
               </span>
@@ -331,15 +333,15 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
 /** The second moment: the filled form waits for the person, with a folded corner from the logo. */
 export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const locale = useLocale();
   const actions = useRunActions();
   const [notOpen, setNotOpen] = useState(false);
   const review = () => void actions?.reviewForm().then((shown) => setNotOpen(!shown));
   const facts = [
-    { key: "filled", name: t("ready.filled"), value: count(item.filled, language) },
-    { key: "profile", name: t("ready.fromProfile"), value: count(item.fromProfile, language) },
-    { key: "saved", name: t("ready.fromSaved"), value: count(item.fromSaved, language) },
-    { key: "answered", name: t("ready.answered"), value: count(item.answered, language) },
+    { key: "filled", name: t("ready.filled"), value: count(item.filled, locale) },
+    { key: "profile", name: t("ready.fromProfile"), value: count(item.fromProfile, locale) },
+    { key: "saved", name: t("ready.fromSaved"), value: count(item.fromSaved, locale) },
+    { key: "answered", name: t("ready.answered"), value: count(item.answered, locale) },
   ];
   return (
     <article className={`relative ${CARD}`}>

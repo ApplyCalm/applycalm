@@ -4,7 +4,7 @@ import { ChevronDown, Languages } from "lucide-react";
 import { useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SearchPicker } from "@applycalm/ui";
-import { LANGUAGES } from "../../shared/settings.ts";
+import { LANGUAGES } from "../../shared/languages.ts";
 import { useLanguage } from "../i18n.ts";
 import { languageChoices, nameOfLanguage } from "../language-names.ts";
 import { pickerWords } from "../picker-words.ts";

@@ -1,7 +1,7 @@
 // The fit card in the live Workspace (PRD, Journey B step 4): the CV the agent proposed, the job's
 // fit, the person's CVs and the language the application goes out in.
+import { isLanguageCode } from "@applycalm/core/languages";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
-import { isLanguageCode } from "../language-names.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
 
 // The agent's words are in the person's language, so both languages show them as written.

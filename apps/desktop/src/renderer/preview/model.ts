@@ -1,13 +1,18 @@
 // The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { DownloadWhy } from "@applycalm/core/run-events";
+import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { Money } from "../format.ts";
 
 /** Text the agent wrote, in the person's language. */
-export interface Local {
+export interface Local extends Partial<Readonly<Record<Language, string>>> {
   readonly en: string;
   readonly ar: string;
 }
+
+/** The text in `language`, or as it was first written when that language has none of its own. */
+export const wordsIn = (text: Local, language: Language): string =>
+  text[language] ?? text[SOURCE_LANGUAGE];
 
 export type Status =
   | "inbox"
@@ -159,7 +164,7 @@ export type FeedItem =
   | {
       readonly kind: "cv";
       readonly at: Date;
-      readonly language: "en" | "ar";
+      readonly language: string;
       readonly name: string;
       readonly headline: string;
       readonly sections: readonly CvSection[];

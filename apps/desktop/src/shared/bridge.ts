@@ -2,6 +2,7 @@
 import type { AnswerEdit, SavedAnswer } from "./answers.ts";
 import type { ListedApplication } from "./applications.ts";
 import type { Bounds, Look, TabState } from "./browser.ts";
+import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvRow } from "./cvs.ts";
 import type { ErrorsSeen } from "./errors.ts";
@@ -121,6 +122,7 @@ export const CHANNELS = {
   getTabState: "browser:get-state",
   getProfile: "profile:get",
   saveContact: "profile:save-contact",
+  savePreferences: "profile:save-preferences",
   saveJob: "profile:save-job",
   saveEntry: "profile:save-entry",
   saveJobWork: "profile:save-job-work",
@@ -219,6 +221,8 @@ export interface ApplyCalmBridge {
   readonly getProfile: () => Promise<Profile>;
   /** Saves the contact facts and answers with the profile as saved. */
   readonly saveContact: (input: ContactInput) => Promise<Profile>;
+  /** Saves what the person looks for. Fails before their contact facts are saved. */
+  readonly savePreferences: (input: Preferences) => Promise<Profile>;
   /** Adds or changes a job and answers with its id. */
   readonly saveJob: (input: JobInput) => Promise<string>;
   /** Adds or changes an entry and answers with the profile as saved. */
