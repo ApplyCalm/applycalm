@@ -10,7 +10,7 @@ import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import type { Playbook } from "../../src/playbooks.ts";
 import { fillTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
@@ -64,7 +64,7 @@ export interface FillRun {
   readonly asked: () => number;
 }
 
-/** A workspace with two applications, and the fill turn's tools of a run of the second one. */
+/** A workspace with two applications in English, and the fill turn's tools of a run of the second one. */
 export async function withRun(name: string, body: (run: FillRun) => Promise<void>) {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, `${name}-`));
@@ -73,6 +73,8 @@ export async function withRun(name: string, body: (run: FillRun) => Promise<void
     Effect.gen(function* () {
       const first = yield* addApplication(KESTREL);
       const second = yield* addApplication(KESTREL);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE applications SET language = 'en'`;
       const started = yield* startRun(second, "codex");
       return [first, second, started] as const;
     }),

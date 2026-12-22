@@ -11,7 +11,7 @@ import { endRun, startRun } from "@applycalm/core/runs";
 import { SavedAnswerNotFound } from "@applycalm/core/saved-answers";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import { editAnswer, listAnswers, removeAnswer } from "../../src/main/answers-view.ts";
 import { parseSavedAnswers } from "../../src/shared/answers.ts";
 import { testFolder } from "./folder.ts";
@@ -24,19 +24,24 @@ const run = <A, E>(folder: string, body: Effect.Effect<A, E, SqlClient.SqlClient
 // Made-up data only (AGENTS.md, rule 8).
 const START = "When could you start?";
 
+/** An English application of `folder`. */
+const english = Effect.gen(function* () {
+  const application = yield* addApplication({
+    company: null,
+    roleTitle: null,
+    location: null,
+    sourceUrl: "https://jobs.example.com/orchard-lane/support",
+    status: "in_progress",
+  });
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`UPDATE applications SET language = 'en'`;
+  return application;
+});
+
 /** A folder whose person saved `text` as the answer to START on a question card. */
 async function savedStart(text: string): Promise<string> {
   const folder = fresh();
-  const application = await run(
-    folder,
-    addApplication({
-      company: null,
-      roleTitle: null,
-      location: null,
-      sourceUrl: "https://jobs.example.com/orchard-lane/support",
-      status: "in_progress",
-    }),
-  );
+  const application = await run(folder, english);
   const fill = await run(folder, startRun(application, "codex"));
   await run(folder, askQuestion(fill, { question: START }));
   await run(folder, endRun(fill, "ended"));

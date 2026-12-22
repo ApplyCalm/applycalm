@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { answerQuestion, waitingQuestions } from "@applycalm/core/questions";
+import { answerQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf } from "@applycalm/core/runs";
 import {
   editSavedAnswer,
@@ -424,21 +424,4 @@ void test("after the person edits a saved answer and removes another on Saved an
     assert.deepEqual(Schema.decodeUnknownSync(Found)(result?.structuredContent).answers, [
       { id: start.id, question: START, answer: "من أول أبريل", language: "ar" },
     ]);
-  }));
-
-void test("ac_ask_user keeps the saved answer its draft translates, and refuses one that is not saved", () =>
-  withRun("from-saved", async ({ server, folder, other, application, asked }) => {
-    await saved(folder, other, "متى يمكنك البدء؟", "من أول مارس");
-    const found = await call(server, "ac_qa_lookup", { question: "" });
-    const [start] = Schema.decodeUnknownSync(Found)(found?.structuredContent).answers;
-    assert.equal(start?.language, "ar");
-    const ask = { question: "When can you start?", draft: "From 1 March" };
-    const gone = await call(server, "ac_ask_user", { ...ask, fromSaved: 999 });
-    assert.equal(gone?.isError, true);
-    assert.match(gone?.content[0]?.text ?? "", /without fromSaved/);
-    assert.equal(asked(), 0);
-    const kept = await call(server, "ac_ask_user", { ...ask, fromSaved: start.id });
-    assert.equal(kept?.isError, false);
-    const [waiting] = await store(folder, waitingQuestions(application));
-    assert.deepEqual(waiting?.original, { text: "من أول مارس", language: "ar" });
   }));

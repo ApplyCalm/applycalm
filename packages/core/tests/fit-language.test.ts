@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { recordJob } from "../src/applications.ts";
-import { chooseCv, proposeCv, recordedJob } from "../src/fit.ts";
+import { addApplication, recordJob } from "../src/applications.ts";
+import { chooseCv, languageGoingOut, proposeCv, recordedJob } from "../src/fit.ts";
 import { storageLayer } from "../src/storage.ts";
 import { atTime, FIT, JOB, NOW, REASONS, recorded } from "./fit-job.ts";
 import { inFolder, run } from "./folder.ts";
@@ -38,4 +38,18 @@ void test("a job an earlier build recorded goes out in the language of its text"
     await run(storageLayer(folder), forget);
     const job = await run(storageLayer(folder), recordedJob(folder, application));
     assert.equal(job.language, "ar");
+    // The fit card shows the language the turns work in.
+    assert.equal(await run(storageLayer(folder), languageGoingOut(folder, application)), "ar");
+  }));
+
+void test("an application whose job is not recorded has no language yet", () =>
+  inFolder(async (folder) => {
+    const link = { sourceUrl: "https://jobs.example.com/orchard-lane/support" };
+    const job = { company: null, roleTitle: null, location: null, ...link };
+    const application = await atTime(
+      folder,
+      NOW,
+      addApplication({ ...job, status: "in_progress" }),
+    );
+    assert.equal(await run(storageLayer(folder), languageGoingOut(folder, application)), null);
   }));

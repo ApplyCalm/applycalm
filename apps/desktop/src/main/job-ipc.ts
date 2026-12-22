@@ -8,7 +8,7 @@ import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { handBack } from "@applycalm/core/fill";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
 import { listCvs } from "@applycalm/core/cvs";
-import { dueTurn, jobFit, NoFitProposed } from "@applycalm/core/fit";
+import { dueTurn, jobFit, languageGoingOut, NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
 import { AskChanged, NoSiteAsked, runsOf } from "@applycalm/core/runs";
@@ -126,6 +126,9 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     return { stored: read, heldOpen: held.open(id), heldWaiting: held.waiting(id) };
   });
   const agent = shownAgent(services.agentOf(stored.picked));
+  // A job an earlier build recorded keeps no language, and only the fit card shows one.
+  const kept = stored.application.language;
+  const derives = kept === null && stored.fit !== null;
   return {
     application: listedOf(stored.application),
     runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events, hidden }) => ({
@@ -137,7 +140,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
       ...(hidden === undefined ? {} : { hidden }),
     })),
     fit: stored.fit,
-    language: stored.application.language,
+    language: derives ? await workspace(languageGoingOut(files.folder, id)) : kept,
     cvs: stored.cvs,
     tailored: await tailoredView(
       files,

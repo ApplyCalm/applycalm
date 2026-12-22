@@ -16,7 +16,6 @@ void test("the fit card opens with the job's language", () => {
   assert.equal(cardIn("de"), "de");
 });
 
-void test("a job an earlier build recorded opens with its CV's language, or English where that is no code", () => {
-  assert.equal(cardIn(null), "ar");
-  assert.equal(cardIn(null, { ...CV, language: "Plain English" }), "en");
+void test("the fit card never takes the CV's language for the posting's", () => {
+  assert.equal(cardIn(null), "en");
 });

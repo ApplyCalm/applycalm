@@ -636,6 +636,8 @@
     "fold": "Collapse question",
     "expand": "Expand question",
     "original": "Your saved answer in {{language}}",
+    "originalUnknown": "Your saved answer",
+    "maybeTranslated": "ApplyCalm does not know which language you saved this in. Check the draft before you send it.",
     "translated": "The draft is the agent's translation. Check it before you send it.",
     "answer": "Your answer",
     "other": "Or type your own answer",

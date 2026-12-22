@@ -5,7 +5,8 @@ import { Schema } from "effect";
 /** The most characters of a role or a place, and the most of either. */
 export const LINE_MAX = 200;
 export const LINES_MAX = 50;
-const Line = Schema.String.check(Schema.isMaxLength(LINE_MAX));
+// Each is kept on a line of its own, so a line break inside one would make it two.
+const Line = Schema.String.check(Schema.isMaxLength(LINE_MAX), Schema.isPattern(/^[^\r\n]*$/));
 const Lines = Schema.Array(Line).check(Schema.isMaxLength(LINES_MAX));
 const Amount = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 999_999_999_999 }));
 
@@ -41,7 +42,7 @@ const NAMES = [
 ];
 
 const linesOf = (kept: string | undefined): string[] =>
-  (kept ?? "").split("\n").filter((line) => line !== "");
+  (kept ?? "").split(/\r\n?|\n/).filter((line) => line !== "");
 
 function salaryOf(kept: Kept): Salary | undefined {
   const { salaryFrom, salaryTo, salaryCurrency, salaryPer } = kept;
