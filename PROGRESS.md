@@ -2,9 +2,9 @@
 
 ## Now
 
-Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro, in the app and its docs. Next: merge PR 394, whose two council rounds are done. Grok Build and Kiro need the owner's sign-in.
+Merge `keep-refs`: one choice in a list no longer makes the agent read the page again. It needs the council. Then `ashby-forms`, the score of ten public Ashby forms, each copied in one visit and tested offline. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on Greenhouse and 69 of 73 on Lever.
 
-Then ten Ashby copies. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten Greenhouse copies and 69 of 73 on ten Lever copies. Nothing was sent.
+All seven providers are on `main` (PR 394). Grok Build and Kiro need the owner's sign-in for a real run.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
@@ -376,4 +376,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Pick Claude Code, Antigravity, Grok Build or Kiro in the agent menu and Settings.
+- 2026-12-22 Keep a read's refs after a click or a choice in a drawn list.

@@ -211,11 +211,15 @@ interface OnElement {
   readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
 }
 
-/** Re-reads the live ARIA role and accessible name of `ref` so in-place SPA mutations cannot spoof clicks or comboboxes. */
+/**
+ * Re-reads the live ARIA role and accessible name of `ref` so in-place SPA mutations cannot spoof
+ * clicks or comboboxes. Playwright finds refs in its last snapshot alone, so this one is of the
+ * whole page: one of the element would lose every other ref the agent's read gave it.
+ */
 async function liveSeen(tab: Page, ref: string): Promise<Seen | undefined> {
   try {
-    const tree = await tab.locator(`aria-ref=${ref}`).ariaSnapshot({ timeout: ACT_MS });
-    return elementLinesOf(tree)[0]?.seen;
+    const tree = await tab.ariaSnapshot({ mode: "ai", timeout: ACT_MS });
+    return elementLinesOf(tree).find((line) => line.ref === ref)?.seen;
   } catch {
     // Frame navigated, detached, or timed out while re-reading; fail closed as unknown_element.
     return undefined;

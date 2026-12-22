@@ -23,21 +23,35 @@ interface Run {
   readonly result: string;
 }
 
-async function chooseIn(reader: PageReader, run: Run) {
-  const pick = async (name: string, option: string) => {
-    const read = await reader.snapshot();
-    const tree = "read" in read ? read.read.tree : "";
-    const found = [...elementsOf(tree)].find(
-      ([, seen]) => seen.role === "combobox" && seen.name === name,
-    );
-    const scope = {
-      folder: dirname(run.result),
-      confirmedSites: [run.page],
-      ended: new AbortController().signal,
-      playbookFor: () => TESTED,
-    };
-    return actTab(reader, scope, { kind: "select", ref: found?.[0] ?? "", option });
+/** Reads the page once, and gives the choosing in its lists by the refs of that one read. */
+async function listsOf(reader: PageReader, run: Run) {
+  const read = await reader.snapshot();
+  const found = [...elementsOf("read" in read ? read.read.tree : "")];
+  const scope = {
+    folder: dirname(run.result),
+    confirmedSites: [run.page],
+    ended: new AbortController().signal,
+    playbookFor: () => TESTED,
   };
+  return (name: string, option: string) => {
+    const list = found.find(([, seen]) => seen.role === "combobox" && seen.name === name);
+    return actTab(reader, scope, { kind: "select", ref: list?.[0] ?? "", option });
+  };
+}
+
+/** Three choices by one read's refs, as an agent makes them that takes an option from a refusal. */
+async function chooseFromOneRead(reader: PageReader, run: Run) {
+  const pick = await listsOf(reader, run);
+  const source = "How did you hear about this job?";
+  return [
+    await pick(source, "Mars"),
+    await pick(source, "A friend"),
+    await pick("State", "Georgia, United States"),
+  ];
+}
+
+async function chooseIn(reader: PageReader, run: Run) {
+  const pick = async (name: string, option: string) => (await listsOf(reader, run))(name, option);
   return {
     searched: await pick("City", "Dublin"),
     nothingFound: await pick("School", "Mars"),
@@ -52,6 +66,7 @@ async function chooseIn(reader: PageReader, run: Run) {
     slowUntypedList: await pick("Notice period", "Two months"),
     slowOpenList: await pick("School", "Harbour College"),
     slowHiddenList: await pick("City", "Dublin, Ireland"),
+    oneRead: await chooseFromOneRead(reader, run),
   };
 }
 
