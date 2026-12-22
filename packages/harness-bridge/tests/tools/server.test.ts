@@ -9,14 +9,13 @@ import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry } from "@applycalm/core/profile";
 import { proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import type { HelperRunner } from "../../src/tools/helpers.ts";
 import {
-  browserTools,
-  fitTools,
   serveTools,
+  startFillTools,
   startFitTools,
   type ToolServer,
   workspaceTools,
@@ -148,18 +147,23 @@ void test("startFitTools exposes only the profile and CV tools, and refuses unau
 const unused = () => Promise.reject(new Error("No page is read in this test."));
 
 // Claude Code saves a longer answer outside the run, where the agent cannot read it.
-void test("the tools that read a page or the profile ask Claude Code for the whole of a long answer", () =>
-  withFitRun(async ({ folder, run }) => {
+void test("the tools that read a page, the profile or saved answers ask Claude Code for the whole of it", () =>
+  withFitRun(async ({ folder, application, run }) => {
     const browser = { snapshot: unused, navigate: unused, act: unused, handsOver: false };
-    const tools = Layer.mergeAll(fitTools({ folder, run }), browserTools(browser));
-    const server = await serveTools(tools);
+    const calls = { handedOver: () => undefined, asked: () => undefined };
+    const server = await startFillTools({ folder, application, run }, browser, calls, []);
     try {
       const reply = await (await connect(server)).call("tools/list", {});
       const long = Schema.decodeUnknownSync(LongTools)(reply.result)
         .tools.filter(({ _meta }) => _meta?.["anthropic/maxResultSizeChars"] === 500_000)
         .map((tool) => tool.name)
         .toSorted();
-      assert.deepEqual(long, ["ac_browser_snapshot", "ac_experience_search", "ac_profile_get"]);
+      assert.deepEqual(long, [
+        "ac_browser_snapshot",
+        "ac_experience_search",
+        "ac_profile_get",
+        "ac_qa_lookup",
+      ]);
     } finally {
       await server.stop();
     }

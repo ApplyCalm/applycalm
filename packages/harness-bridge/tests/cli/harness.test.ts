@@ -70,7 +70,11 @@ void test("Grok Build runs with its own tools refused, and fails when it still u
     assert.match(env, /"GROK_AUTH_PATH":"[^"]*(?<!\/run)\/\.grok\/auth\.json"/);
   });
   for (const model of ["shell", "read", "server", "file"])
-    await withTool("grok", async (tool) => assert.equal(await tool.run(model), "lockdown", model));
+    await withTool("grok", async (tool) => {
+      assert.equal(await tool.run(model), "lockdown", model);
+      // It is killed, not asked to wind down.
+      await assert.rejects(tool.kept("wound-down"), model);
+    });
   await withTool("grok", async (tool) =>
     assert.equal(await tool.run("grok-one", [picture]), "pictures"),
   );
@@ -101,21 +105,27 @@ void test("Antigravity and Kiro take the model, the tools and the prompt over th
     assert.equal(await tool.run("two"), "completed");
     const agent = await tool.kept("run/.kiro/agents/applycalm.json");
     assert.match(agent, /"prompt":"Only fill the form\.[^]*"tools":\["@applycalm"\]/);
-    // Its own first agent would start the servers of the person's settings.
-    assert.match(await tool.kept("calls"), /"acp","--agent","applycalm"/);
-    assert.match(await tool.kept("asked"), /"configId":"mode","value":"applycalm"/);
+    // Its own first agent could start the servers of the person's settings.
+    const asked = await tool.kept("asked");
+    assert.match(asked, /"method":"session\/new"[^\n]*"_meta":\{"kiro":\{"modeId":"applycalm"\}\}/);
+    assert.match(asked, /"configId":"mode","value":"applycalm"/);
   });
 });
 
 void test("a tool beyond ApplyCalm's ends a turn of Antigravity and of Kiro", async () => {
-  // The second one takes the id of a call that was allowed.
+  // The last two take the id of a call that was allowed.
   for (const provider of ["antigravity", "kiro"] as const)
-    for (const id of ["foreign", "own"])
+    for (const [path, id] of [
+      ["/sample.txt", "foreign"],
+      ["/sample.txt", "own"],
+      ["unnamed", "own"],
+    ])
       await withTool(provider, async (tool) => {
-        tool.stray("/sample.txt", id);
-        assert.equal(await tool.run("two"), "lockdown", provider);
-        assert.deepEqual(tool.said, [], provider);
-        // The tool is stopped, not asked to close its session first.
+        tool.stray(path, id);
+        tool.saveOnceGone();
+        assert.equal(await tool.run("two"), "lockdown", `${provider} ${path} ${id}`);
+        assert.deepEqual(tool.said, ["Reading"], provider);
+        // The tool is stopped before the words are kept, and not asked to close its session first.
         assert.ok(!(await tool.kept("asked")).includes("session/close"), provider);
       });
 });

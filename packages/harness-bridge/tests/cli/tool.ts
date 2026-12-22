@@ -46,6 +46,14 @@ const ended = async (run: Effect.Effect<string, { readonly step: string }>) => {
   return Result.isFailure(result) ? result.failure.step : result.success;
 };
 
+const runs = (pid: number) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+
 function toolIn(folder: string, provider: CliProvider) {
   const env = { PATH: process.env["PATH"] ?? "", HOME: folder, OPENAI_API_KEY: "sample" };
   const setup = { program: plantCli(folder, provider), env };
@@ -54,6 +62,7 @@ function toolIn(folder: string, provider: CliProvider) {
   const said: string[] = [];
   const found: string[] = [];
   let starts = 0;
+  let save: (() => Promise<void>) | undefined;
   const base = {
     ...parts,
     cwd,
@@ -62,6 +71,7 @@ function toolIn(folder: string, provider: CliProvider) {
     },
     said: async (words: string) => {
       said.push(words);
+      await save?.();
     },
   };
   const server = { url: "http://127.0.0.1:1/mcp", authorization: "Bearer sample-token" };
@@ -89,6 +99,15 @@ function toolIn(folder: string, provider: CliProvider) {
     models: () => Effect.runPromise(Effect.result(inspectCli(provider, setup, folder))),
     stray: (path = "/sample.txt", id = "foreign") =>
       writeFileSync(join(folder, "strays"), JSON.stringify({ path, id })),
+    /** Stands in for a workspace that keeps no words until the tool has gone. */
+    saveOnceGone: () => {
+      save = async () => {
+        const pid = Number(await readFile(join(folder, "pid"), "utf8"));
+        for (const last = Date.now() + 5000; runs(pid);)
+          if (Date.now() > last) throw new Error("The tool still runs");
+          else await new Promise((done) => setImmediate(done));
+      };
+    },
     failClose: () => writeFileSync(join(folder, "stuck-close"), ""),
     kept: (name: string) => readFile(join(folder, name), "utf8"),
   };
