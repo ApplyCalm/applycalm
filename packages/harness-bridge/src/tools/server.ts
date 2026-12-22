@@ -8,7 +8,13 @@ import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { emailHandlers, EmailToolkit } from "./email.ts";
-import { handoffHandlers, HandoffToolkit } from "./handoff.ts";
+import {
+  type FirstHandoffCalls,
+  firstHandoffHandlers,
+  FirstHandoffToolkit,
+  handoffHandlers,
+  HandoffToolkit,
+} from "./handoff.ts";
 import { delegateRegistration, type HelperRunner, noteRegistration } from "./helpers.ts";
 import type { Playbook } from "../playbooks.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
@@ -126,19 +132,21 @@ export interface RunScope {
 }
 
 /**
- * The first turn's tools that work on the workspace: the job, the route, the site and a note to
- * the person, which calls `notified`. The turn opens pages the person has not confirmed, so no
- * tool of it reads the profile or a CV or starts a helper, which reads the profile, as the owner
- * chose on 2026-12-08.
+ * The first turn's tools that work on the workspace: the job, the route, the site, a note to the
+ * person, which calls `notified`, and the handoff, which `handoff` hears of. The turn opens
+ * pages the person has not confirmed, so no tool of it reads the profile or a CV or starts a
+ * helper, which reads the profile, as the owner chose on 2026-12-08.
  */
 export const workspaceTools = (
   { folder, application, run }: RunScope,
   notified: () => void = () => undefined,
+  handoff: FirstHandoffCalls = { handedOver: () => undefined, site: () => undefined },
 ) =>
   Layer.mergeAll(
     McpServer.toolkit(JobToolkit).pipe(Layer.provide(jobHandlers(folder, application, run))),
     McpServer.toolkit(RouteToolkit).pipe(Layer.provide(routeHandlers(run))),
     noteRegistration(run, notified),
+    McpServer.toolkit(FirstHandoffToolkit).pipe(Layer.provide(firstHandoffHandlers(run, handoff))),
   ).pipe(
     // A workspace file that will not open is a defect, not an answer a tool gives.
     Layer.provide(Layer.orDie(storageLayer(folder))),
@@ -178,15 +186,15 @@ export function startFitTools(
 /**
  * Every tool of a run's first turn, on one server. Each call works on that application only
  * (ARCHITECTURE §3.6), and `answered` follows each answer, so the page shows a kept job or route
- * while the turn still works.
+ * while the turn still works. `handedOver` gives the person the tab at once.
  */
 export function startRunTools(
   scope: RunScope,
   browser: BrowserRun,
-  answered: () => void,
+  { answered, ...handoff }: FirstHandoffCalls & { readonly answered: () => void },
 ): Promise<ToolServer> {
   return serveTools(
-    Layer.mergeAll(workspaceTools(scope, answered), browserTools(browser)),
+    Layer.mergeAll(workspaceTools(scope, answered, handoff), browserTools(browser)),
     answered,
   );
 }

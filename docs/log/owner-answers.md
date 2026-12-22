@@ -35,8 +35,8 @@ Just before that the owner answered two questions about Ashby. The agent may use
 The same evening the owner asked whether ApplyCalm will try LinkedIn and Indeed too, and chose through the question tool that the agent fills their own forms.
 
 - The person signs in inside ApplyCalm, the agent fills Easy Apply or Indeed Apply, and the person presses Submit. This replaces the answer of 2026-12-08 that the agent reads a posting there and fills no form.
-- Claude first said that both sites forbid automated tools and may restrict an account, and that a form behind a sign-in can't be tested on a saved copy.
-- It is built after the work on employers' own forms. Until then PRD §6 and §7 describe the app as it is.
+- Claude first said that both sites forbid automated tools and may restrict an account, and that a form behind a sign-in can't be tested on a saved copy. The other choice was to read the posting there and fill the form at the employer.
+- It is built after the work on employers' own forms, for any job board and with no board named in code (PRD, Journey C1 and §6.2).
 
 On PR 381, the owner kept the five-second saved-answer budget. The pack and lookup tests now check that the first call includes the short answer, all four safe answers arrive within five calls, and no call includes the sensitive answer. All 26 pack and lookup tests passed locally.
 

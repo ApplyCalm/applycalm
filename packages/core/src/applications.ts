@@ -21,8 +21,41 @@ export type ApplicationStatus = typeof ApplicationStatus.Type;
 /** The statuses of an application the agent works on, which the Workspace opens. */
 export const AT_WORK: readonly ApplicationStatus[] = ["in_progress", "needs_you", "ready"];
 
-/** How the person applies: on the employer's site, through a job board only, or by email. */
-export const ApplicationRoute = Schema.Literals(["employer_site", "board_only", "email"]);
+/**
+ * How the person applies: in a form the agent fills, on the employer's site or on a job board, by
+ * hand on a job board only, or by email.
+ */
+export const ApplicationRoute = Schema.Literals([
+  "employer_site",
+  "board_form",
+  "board_only",
+  "email",
+]);
+export type ApplicationRoute = typeof ApplicationRoute.Type;
+
+/** Whether the agent fills a form on `route`, on a site the person confirms first (PRD §6.2). */
+export const fillsForm = (route: string | null): boolean =>
+  route === "employer_site" || route === "board_form";
+
+/**
+ * The columns that keep `route` and the address it goes to. A board's form keeps the name
+ * board_only, the only board route an older build knows, with a mark beside it (migration 19).
+ */
+export const routeColumns = (route: ApplicationRoute | null, url: string | null = null) => ({
+  route: route === "board_form" ? "board_only" : route,
+  board_form: route === "board_form" ? 1 : 0,
+  apply_url: url,
+});
+
+/**
+ * The route a row of `applications` holds, as `routeColumns` keeps it. A board's form always has an
+ * address, so a mark with none was left by an older build, which wrote its own route over it.
+ */
+export const storedRoute = (sql: SqlClient.SqlClient) =>
+  sql`
+    CASE WHEN route = 'board_only' AND board_form = 1 AND apply_url IS NOT NULL
+      THEN 'board_form' ELSE route END
+  `;
 
 /** A new application: the job as far as it is known, and where it starts. */
 export const NewApplication = Schema.Struct({
@@ -104,7 +137,7 @@ export const listApplications = Effect.gen(function* () {
     Result: StoredApplication,
     execute: () => sql`
       SELECT id, company, role_title AS roleTitle, location, source_url AS sourceUrl, status,
-        route, posting_state AS postingState, posting_closed_at AS postingClosedAt,
+        ${storedRoute(sql)} AS route, posting_state AS postingState, posting_closed_at AS postingClosedAt,
         created_at AS createdAt, updated_at AS updatedAt
       FROM applications
       ORDER BY updated_at DESC, id DESC

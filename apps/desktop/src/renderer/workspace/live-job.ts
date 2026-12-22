@@ -161,11 +161,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv" }];
   if (event.kind === "agent")
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
-  if (event.kind === "site") {
-    const { domain, ashby } = event;
-    const address = withoutScheme(event.address);
-    return [{ kind: "site", at, address, domain, ...(ashby === undefined ? {} : { ashby }) }];
-  }
+  if (event.kind === "site") return [{ ...event, at, address: withoutScheme(event.address) }];
   if (event.kind === "ended") return endOf(event, feeding);
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);

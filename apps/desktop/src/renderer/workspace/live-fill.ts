@@ -87,6 +87,8 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
   const words: FeedItem = { kind: "agent", at, text: { en: event.message, ar: event.message } };
   const all = eventsOf(view);
   const before = all.slice(0, all.indexOf(event) + 1);
+  if (event.reason === "login_required" && event.site !== undefined)
+    return [words, { kind: "signIn", at, site: event.site }];
   if (event.reason !== "ready_to_submit") return [words];
   const ready: FeedItem = {
     kind: "ready",
@@ -103,8 +105,8 @@ type Driving = Pick<Application, "agentDriving" | "agentReads" | "handBack" | "w
 /**
  * Who drives the tab, and what the fill waits on. The agent drives while its turn works, only to
  * read unless the turn fills, and no more once the tab is the person's: it handed the tab over, or
- * a button the guard refused gave it to them. While no turn works and the fill is due, Hand back
- * goes on with it.
+ * a button the guard refused gave it to them. While no turn works, Hand back goes on with a fill
+ * that is due, or with a job link's turn that gave the person the tab, as at a sign-in.
  */
 export function drivingOf(view: JobView): Driving {
   const handoff = view.runs.at(-1)?.events.findLast((event) => event.kind === "handoff");
@@ -112,13 +114,16 @@ export function drivingOf(view: JobView): Driving {
   const ready = eventsOf(view).findLast((event) => event.kind === "handoff");
   const formReady =
     !view.fillDue && ready?.kind === "handoff" && ready.reason === "ready_to_submit";
-  const idle = !view.working && view.fillDue;
+  const reading = view.turnDue && handed !== undefined && handed !== "ready_to_submit";
+  const idle = !view.working && (view.fillDue || reading);
   return {
     agentDriving: view.working && handed === undefined && !view.personsTab,
     ...(view.working && !view.drives ? { agentReads: true } : {}),
     ...(idle ? { handBack: true } : {}),
     ...(formReady ? { waiting: "ready" as const } : {}),
-    ...(idle && handed !== undefined ? { waiting: "form" as const } : {}),
+    ...(idle && handed !== undefined
+      ? { waiting: view.fillDue ? ("form" as const) : ("page" as const) }
+      : {}),
   };
 }
 

@@ -4,6 +4,7 @@
 import { Clock, Effect, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
+import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
@@ -84,11 +85,13 @@ export const toldMessages = (application: number) =>
 /**
  * Whether a message the person sends starts the turn `application` is due. A search starts only
  * when the application never began one, as after a quit before its first: nothing else could
- * start it, since Try again shows on a run that ended.
+ * start it, since Try again shows on a run that ended. A job link's turn that gave the tab to the
+ * person, as at a sign-in, waits for their Hand back, as a fill does.
  */
 export const startsOnMessage = (application: number) =>
   Effect.gen(function* () {
     const turn = yield* dueTurn(application);
+    if (turn === "job" && (yield* waitsForHandBack(application))) return false;
     if (turn !== "search") return messageStarts(turn);
     return (yield* runsOf(application)).length === 0;
   });

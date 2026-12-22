@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
 import type { NewRunEvent, PauseReason } from "./run-events.ts";
-import { append, atWork, changeStatus } from "./runs.ts";
+import { append, atWork, changeStatus, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -110,14 +110,22 @@ export const keepAttached = (
  */
 export const handOff = (
   id: number,
-  { reason, message }: { readonly reason: PauseReason; readonly message: string },
+  handoff: {
+    readonly reason: PauseReason;
+    readonly message: string;
+    readonly site?: string | undefined;
+  },
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
+    const { reason, message, site } = handoff;
+    const on = site === undefined ? {} : { site };
     const handing = Effect.gen(function* () {
       yield* atWork(id);
-      const application = yield* append(id, [{ kind: "handoff", reason, message, at: happened }]);
+      const application = yield* append(id, [
+        { kind: "handoff", reason, message, ...on, at: happened },
+      ]);
       const asking = (yield* waitingQuestions(application)).length > 0;
       const status = reason === "ready_to_submit" && !asking ? "ready" : "needs_you";
       yield* changeStatus(application, status);
@@ -138,7 +146,31 @@ export const handedOver = (id: number) =>
   });
 
 /**
- * The person's Hand back: the fill goes on, so an application that waited on them after a handoff
+ * Whether the last run of `application` gave the tab to the person. A job link's turn that did, as
+ * at a sign-in, goes on with their Hand back alone.
+ */
+export const waitsForHandBack = (application: number) =>
+  Effect.map(
+    runsOf(application),
+    (runs) => runs.at(-1)?.events.some((event) => event.kind === "handoff") === true,
+  );
+
+/**
+ * The address of the page `application`'s last site card asked about, when the person said it is
+ * not the employer's site. A no to a job board refuses no employer's page.
+ */
+export const refusedSite = (application: number) =>
+  Effect.map(runsOf(application), (runs) => {
+    const events = runs.flatMap((run) => run.events);
+    const asked = events.findLastIndex((event) => event.kind === "site");
+    const card = events[asked];
+    if (card?.kind !== "site" || card.board === true) return undefined;
+    const answer = events.slice(asked).find((event) => event.kind === "siteAnswer");
+    return answer?.kind === "siteAnswer" && !answer.confirmed ? card.address : undefined;
+  });
+
+/**
+ * The person's Hand back: the turn goes on, so an application that waited on them after a handoff
  * is in progress again. A form ready to submit stays ready.
  */
 export const handBack = (application: number) =>

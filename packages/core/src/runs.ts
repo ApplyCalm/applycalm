@@ -6,7 +6,10 @@ import {
   ApplicationRoute,
   type ApplicationStatus,
   AT_WORK,
+  fillsForm,
   keepFoundLink,
+  routeColumns,
+  storedRoute,
 } from "./applications.ts";
 import {
   isKnownEvent,
@@ -59,11 +62,11 @@ const evidence = line(1000);
 
 /**
  * How the agent proposes to apply (ac_route_propose), one object as MCP takes a tool's parameters.
- * Only the employer's site needs an address, which proposeRoute checks.
+ * A form the agent fills needs an address, which proposeRoute checks.
  */
 export const RouteProposal = Schema.Struct({
   kind: ApplicationRoute,
-  /** The page that holds the application form. */
+  /** The page that holds the application form, or opens it. */
   url: Schema.optionalKey(webAddress),
   evidence,
 });
@@ -83,12 +86,12 @@ export const atWork = (id: number) =>
     else if (row.state !== "working") yield* new RunEnded({ id });
   });
 
-/** A route on the employer's site names no page with the form. */
+/** A route to a form the agent fills names no page with the form. */
 export class RouteNeedsAddress extends Data.TaggedError("RouteNeedsAddress")<{
   readonly id: number;
 }> {}
 
-/** The host is not the one of the address a route on the employer's site gave. */
+/** The host is not the one of the address a route to a form gave. */
 export class SiteNotRouted extends Data.TaggedError("SiteNotRouted")<{ readonly domain: string }> {}
 
 export class NoSiteAsked extends Data.TaggedError("NoSiteAsked")<{ readonly id: number }> {}
@@ -288,7 +291,7 @@ export const keepMove = (application: number, status: ApplicationStatus, at: str
   });
 
 /**
- * Keeps the route run `id` found for its application. The feed shows the employer's page it found,
+ * Keeps the route run `id` found for its application. The feed shows the form's page it found,
  * if any, and the agent's evidence in its own words. While a site ask waits, the route stays.
  */
 export const proposeRoute = (id: number, route: RouteProposal) =>
@@ -297,21 +300,17 @@ export const proposeRoute = (id: number, route: RouteProposal) =>
     const happened = yield* now;
     const said: NewRunEvent = { kind: "agent", text: route.evidence, at: happened };
     const found = Effect.gen(function* () {
-      if (route.kind !== "employer_site") return [];
+      if (!fillsForm(route.kind)) return [];
       if (route.url === undefined) return yield* new RouteNeedsAddress({ id });
-      const step: NewRunEvent = {
-        kind: "step",
-        step: "foundApplyPage",
-        detail: route.url,
-        at: happened,
-      };
-      return [step];
+      const step = route.kind === "board_form" ? "foundBoardForm" : "foundApplyPage";
+      const page: NewRunEvent = { kind: "step", step, detail: route.url, at: happened };
+      return [page];
     });
     const proposing = Effect.gen(function* () {
       yield* atWork(id);
       yield* noAskWaiting((yield* routeOf(id)).application);
       const application = yield* append(id, [...(yield* found), said]);
-      yield* changeApplication(application, { route: route.kind, apply_url: route.url ?? null });
+      yield* changeApplication(application, routeColumns(route.kind, route.url));
     });
     yield* sql.withTransaction(proposing);
   });
@@ -330,7 +329,7 @@ const routeOf = (id: number) =>
       Request: Schema.Int,
       Result: Routed,
       execute: (key) => sql`
-        SELECT a.id AS application, a.route, a.apply_url AS address
+        SELECT a.id AS application, ${storedRoute(sql)} AS route, a.apply_url AS address
         FROM agent_runs r JOIN applications a ON a.id = r.application_id WHERE r.id = ${key}
       `,
     });
@@ -344,16 +343,17 @@ const routedSite = (id: number, domain: string) =>
   Effect.gen(function* () {
     const { application, route, address } = yield* routeOf(id);
     const host = address === null ? undefined : new URL(address).hostname;
-    if (route === "employer_site" && address !== null && host === domain.toLowerCase()) {
-      return { application, address, host };
+    if (fillsForm(route) && address !== null && host === domain.toLowerCase()) {
+      return { application, address, host, board: route === "board_form" };
     }
     return yield* new SiteNotRouted({ domain });
   });
 
 /**
- * Asks the person whether `domain` is the employer's site, for run `id`'s application. The domain
- * must be the host of the address its route on the employer's site gave, as the owner chose on
- * 2026-12-02, and the card shows that address. The ask confirms nothing: the person does.
+ * Asks the person whether `domain` is the employer's site, or whether to fill the form on it when it
+ * is a job board, for run `id`'s application. The domain must be the host of the address its route
+ * gave, as the owner chose on 2026-12-02, and the card shows that address. The ask confirms
+ * nothing: the person does.
  */
 export const askSite = (id: number, domain: string) =>
   Effect.gen(function* () {
@@ -361,9 +361,10 @@ export const askSite = (id: number, domain: string) =>
     const happened = yield* now;
     const asking = Effect.gen(function* () {
       yield* atWork(id);
-      const { application, address, host } = yield* routedSite(id, domain);
+      const { application, address, host, board } = yield* routedSite(id, domain);
       yield* noAskWaiting(application);
-      yield* append(id, [{ kind: "site", address, domain: host, at: happened }]);
+      const ask = { address, domain: host, ...(board ? { board: true as const } : {}) };
+      yield* append(id, [{ kind: "site", ...ask, at: happened }]);
       yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(asking);
@@ -380,9 +381,10 @@ const askShown = (application: number, domain: string) =>
 
 /**
  * Keeps the person's answer to the waiting site ask of `application`, about `domain`, the host its
- * card showed. Only a yes confirms the host, for this application only. A no withdraws the route
- * that named it, since the agent looks again, and the host if a yes confirmed it before, as the
- * person's last word on a site counts at every status. Either way the agent works on
+ * card showed. Only a yes confirms the host, for this application only. A no withdraws the
+ * route that named it, since the agent looks again, or leaves a job board to the person's own hands
+ * (PRD, Journey C1). It withdraws the host too if a yes confirmed it before, as the person's last
+ * word on a site counts at every status. Either way the agent works on
  * (ARCHITECTURE §5).
  */
 export const answerSite = (
@@ -408,13 +410,14 @@ export const answerSite = (
         `;
       }
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
-      if (!confirmed) yield* changeApplication(application, { route: null, apply_url: null });
+      const left = open.ask.board === true ? "board_only" : null;
+      if (!confirmed) yield* changeApplication(application, routeColumns(left));
       yield* changeStatus(application, "in_progress");
     });
     yield* sql.withTransaction(answering);
   });
 
-/** The hosts the person confirmed as the employer's for `application`, the first first. */
+/** The hosts the person confirmed for `application`, the first first. */
 export const confirmedHosts = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -432,17 +435,17 @@ export interface ConfirmedSite {
   readonly sites: readonly string[];
 }
 
-/** The site cards confirmed in `runs`, on `hosts`, the hosts the person still holds. */
-function confirmedOf(runs: readonly StoredRun[], hosts: readonly string[]): ConfirmedSite {
+/** The site cards confirmed in `runs`, on `hosts`, those the person still holds, a board's with `boards`. */
+function confirmedOf(runs: readonly StoredRun[], hosts: string[], boards = true): ConfirmedSite {
   const held = new Set(hosts);
-  let shown: { readonly domain: string; readonly address: string } | undefined;
+  let shown: Extract<RunEvent, { kind: "site" }> | undefined;
   const confirmed = new Map<string, string>();
   // A site ask waits alone, so the answer after an ask is that ask's. A no unconfirms its host.
   for (const event of runs.flatMap((each) => each.events)) {
     if (event.kind === "site") shown = event;
     else if (event.kind === "siteAnswer" && shown !== undefined) {
       confirmed.delete(shown.domain);
-      if (event.confirmed) confirmed.set(shown.domain, shown.address);
+      if (event.confirmed && (boards || !shown.board)) confirmed.set(shown.domain, shown.address);
     }
   }
   const sites = [...confirmed].filter(([domain]) => held.has(domain)).map(([, address]) => address);
@@ -470,14 +473,14 @@ const routeRow = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const [row] = yield* sql<{ route: string | null; address: string | null }>`
-      SELECT route, apply_url AS address FROM applications WHERE id = ${application}
+      SELECT ${storedRoute(sql)} AS route, apply_url AS address FROM applications WHERE id = ${application}
     `;
     return row;
   });
 
 /**
  * The employer's page `application`'s route goes to, when it goes by the employer's site, and the
- * sites of `confirmedSite`, in one transaction, so a route proposed between the reads cannot pair
+ * sites of `confirmedSite` but the job boards, in one transaction, so a route proposed between the reads cannot pair
  * with cards read before it (Question 104).
  */
 export const employerRoute = (application: number) =>
@@ -489,10 +492,10 @@ export const employerRoute = (application: number) =>
       )
       .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
     const address = row?.route === "employer_site" ? (row.address ?? undefined) : undefined;
-    return { address, sites: confirmedOf(runs, hosts).sites };
+    return { address, sites: confirmedOf(runs, hosts, false).sites };
   });
 
-/** One employer domain the person confirmed, joined with its application's company and role. */
+/** One domain the person confirmed, joined with its application's company and role. */
 export const ConfirmedSiteRow = Schema.Struct({
   id: Schema.Int,
   applicationId: Schema.Int,
@@ -503,7 +506,7 @@ export const ConfirmedSiteRow = Schema.Struct({
 });
 export type ConfirmedSiteRow = typeof ConfirmedSiteRow.Type;
 
-/** Employer domains confirmed for applications currently at work, newest first. */
+/** Domains confirmed for applications currently at work, newest first. */
 export const listConfirmedSites = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const list = SqlSchema.findAll({

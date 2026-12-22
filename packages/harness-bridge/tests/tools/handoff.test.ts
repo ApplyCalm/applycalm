@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { endRun, runsOf } from "@applycalm/core/runs";
+import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
 import {
   call,
   type FillRun,
@@ -80,6 +81,64 @@ void test("a handoff after the run ended keeps nothing", () =>
     assert.deepEqual(await kinds(folder, application), ["ended"]);
     assert.deepEqual(await statuses(folder), ["in_progress", "in_progress"]);
     assert.equal(handed(), 0);
+  }));
+
+const SIGN_IN = {
+  reason: "login_required",
+  message: "Sign in to see how to apply, then hand the tab back.",
+};
+
+/** The site each handoff in the folder was made on. */
+const handedAt = async (folder: string, application: number) =>
+  (await store(folder, runsOf(application))).flatMap((run) =>
+    run.events.flatMap((event) => (event.kind === "handoff" ? [event.site] : [])),
+  );
+
+/** The tools of a job link's first turn, which reads the job and fills nothing. */
+async function withFirstTurn(body: (run: FirstRun) => Promise<void>) {
+  await withFill(async ({ folder, application, run }) => {
+    let handed = 0;
+    const server = await serveTools(
+      workspaceTools({ folder, application, run }, undefined, {
+        handedOver: () => (handed += 1),
+        site: () => "jobs.harbor.example",
+      }),
+    );
+    try {
+      await body({ server, folder, application, handed: () => handed });
+    } finally {
+      await server.stop();
+    }
+  });
+}
+
+interface FirstRun {
+  readonly server: ToolServer;
+  readonly folder: string;
+  readonly application: number;
+  readonly handed: () => number;
+}
+
+void test("the first turn gives the person the tab to sign in, prove they are there or answer a box", () =>
+  withFirstTurn(async ({ server, folder, application, handed }) => {
+    for (const reason of ["login_required", "captcha_or_verification", "button_needs_human"]) {
+      const result = await call(server, "ac_handoff", { ...SIGN_IN, reason });
+      assert.deepEqual(result?.structuredContent, { handedOver: true }, reason);
+    }
+    assert.equal(handed(), 3);
+    // The host is the app's to say, so the person sees where they sign in whatever the agent wrote.
+    assert.deepEqual(await handedAt(folder, application), Array(3).fill("jobs.harbor.example"));
+    assert.deepEqual(await statuses(folder), ["needs_you", "in_progress"]);
+  }));
+
+void test("the first turn, which fills no form, hands none over", () =>
+  withFirstTurn(async ({ server, folder, handed }) => {
+    for (const reason of ["ready_to_submit", "sensitive_field", "unknown_question"]) {
+      const result = await call(server, "ac_handoff", { ...SIGN_IN, reason });
+      assert.ok(result === undefined || result.isError, reason);
+    }
+    assert.equal(handed(), 0);
+    assert.deepEqual(await statuses(folder), ["in_progress", "in_progress"]);
   }));
 
 void test("ac_handoff leaves a question the person can answer on a card to ac_ask_user", () =>

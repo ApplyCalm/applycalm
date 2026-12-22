@@ -22,13 +22,22 @@ export type Status =
 export type Route = "site" | "board" | "email";
 
 /** What a row that waits on the person names as the next step. */
-export type Waiting = "site" | "fit" | "question" | "cvChanges" | "form" | "ready" | "savedStatus";
+export type Waiting =
+  | "site"
+  | "fit"
+  | "question"
+  | "cvChanges"
+  | "page"
+  | "form"
+  | "ready"
+  | "savedStatus";
 
 export type Step =
   | "foundJob"
   | "openedJob"
   | "readJob"
   | "foundApplyPage"
+  | "foundBoardForm"
   | "readProfile"
   | "comparedFit"
   | "wroteCv"
@@ -119,9 +128,11 @@ export type FeedItem =
       readonly address: string;
       /** The host the person answers about, which a live card sends with the answer. */
       readonly domain?: string;
+      /** The form is a job board's own, so the card asks whether to fill it there. */
+      readonly board?: true;
       /** The form is on Ashby, which saves each answer before Submit, so the card says so. */
       readonly ashby?: true;
-      /** The person's answer: yes confirms the site, and no sends the agent to look again. */
+      /** The person's answer: yes confirms the site, and no sends the agent to look again, or a board's job to a pack. */
       readonly answer?: "yes" | "no";
     }
   | {
@@ -185,6 +196,8 @@ export type FeedItem =
       /** The form waits on this card, so its Review the form is the main action. */
       readonly waits?: true;
     }
+  /** The site a job link's turn asks the person to sign in to, as ApplyCalm's tab names it. */
+  | { readonly kind: "signIn"; readonly at: Date; readonly site: string }
   /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
   | { readonly kind: "closed"; readonly at: Date }
   /** The run holds events a newer build saved that this build can't show, kept as saved. */

@@ -41,3 +41,17 @@ void test("a site ask about an Ashby form says so on its card, and any other say
   assert.ok(cardOf(ask) !== undefined);
   assert.equal(cardOf(ask)?.ashby, undefined);
 });
+
+void test("a job board's ask is marked as a board's, waiting and answered", () => {
+  const ask = {
+    kind: "site",
+    address: FORM,
+    domain: "jobs.example",
+    board: true,
+    at: at(20),
+  } as const;
+  assert.equal(cardOf(ask)?.board, true);
+  const answer: FeedEvent = { kind: "siteAnswer", confirmed: false, at: at(22) };
+  const card = applicationOf(view([run([ask, answer])]), WORDS, NOW).feed.at(-1);
+  assert.equal(card?.kind === "site" && card.board, true);
+});

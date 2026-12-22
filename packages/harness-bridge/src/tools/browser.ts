@@ -182,7 +182,7 @@ const ACT_REFUSALS = {
   persons_tab: PERSONS_TAB,
 } as const;
 
-// A turn with no ac_handoff, as the one a job link starts, leaves those fields to the person.
+// A turn that fills nothing, as the one a job link starts, leaves those fields to the person.
 const SENSITIVE_KEPT =
   "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with your task, and leave that field to the person.";
 

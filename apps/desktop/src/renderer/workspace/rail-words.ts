@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import type { Language } from "../../shared/settings.ts";
 import type { FeedItem } from "../preview/model.ts";
 import type { MarkedKind, RailMark } from "./rail.ts";
+import { siteWords } from "./words.ts";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { readonly kind: K }>;
 type Headed = Exclude<MarkedKind, "person" | "held" | "site">;
@@ -30,8 +31,9 @@ function cut(words: string): string {
 
 /** The site card's question, or the line the feed shows once the person has answered it. */
 function siteTitle(item: Item<"site">, t: TFunction): string {
-  if (item.answer === undefined) return t("site.question");
-  return item.answer === "yes" ? t("site.confirmed") : t("site.refused");
+  const words = siteWords(t, item);
+  if (item.answer === undefined) return words.question;
+  return item.answer === "yes" ? words.confirmed : words.refused;
 }
 
 /** What became of a held form, read in the order its line in the feed reads it. */

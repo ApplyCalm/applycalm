@@ -17,7 +17,6 @@ import { dropForms } from "@applycalm/browser-engine/held";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
-import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
 import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -56,12 +55,11 @@ import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import { jobDocument } from "./job-document.ts";
-import { messagesTo } from "./job-told.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import type { Current, JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import { notePausedApproval } from "./job-next.ts";
+import { jobTurnOf, notePausedApproval } from "./job-next.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { confirmAsk, harnessOf, shownAgent, type RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
@@ -157,12 +155,12 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
   };
 }
 
-/** The job link of application `id`, and the address of the last site the person was asked about. */
+/** The job link of application `id`, and the last site the person was asked about. */
 async function linkOf({ workspace }: JobServices, id: number) {
   const { application, runs } = await workspace(storedJob(id));
   if (application.sourceUrl === null) throw new ApplicationNotFound({ id });
   const asked = runs.flatMap((run) => run.events).findLast((event) => event.kind === "site");
-  return { link: application.sourceUrl, asked: asked?.kind === "site" ? asked.address : undefined };
+  return { link: application.sourceUrl, asked: asked?.kind === "site" ? asked : undefined };
 }
 
 /**
@@ -302,19 +300,18 @@ async function answeredQuestion(
 
 /**
  * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn, unless a turn is
- * at work: that one goes on to it when it ends well. After "Not this site" the agent looks again
- * (ARCHITECTURE §5).
+ * at work: that one goes on to it when it ends well. A no to a job board goes on the same way, to
+ * the CV of the pack the person sends. After "Not this site" the agent looks again (ARCHITECTURE §5).
  */
 async function answer(services: JobServices, { application, ...given }: SiteAnswer) {
   const id = Number(application);
   const { link, asked } = await linkOf(services, id);
   await services.runs.answerSite(id, given);
-  if (given.confirmed) {
+  if (given.confirmed || asked?.board === true) {
     if (!services.runs.working(id)) void services.runs.goOn(id, link);
   } else if (asked !== undefined) {
-    // Read once at work, so a message kept while the turn waited to start is in it.
     const told = { workspace: services.workspace, appLanguage: () => services.settings().language };
-    const turn = async () => lookAgainTurn(link, asked, await messagesTo(told, id));
+    const turn = jobTurnOf(told, id, link);
     void services.runs.turnThenFit({ application: id, link, turn });
   }
 }

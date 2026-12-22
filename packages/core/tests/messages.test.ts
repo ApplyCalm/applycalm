@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication, ApplicationNotFound, listApplications } from "../src/applications.ts";
+import { handOff } from "../src/fill.ts";
 import {
   keepMessage,
   keepMessageStarts,
@@ -140,6 +141,21 @@ void test("a message starts a search only when the application never began one",
     );
     await atTime(folder, NOW, endRun(again, "ended"));
     // With the link kept, the first turn is due, and a message starts it.
+    assert.equal(await starts(), true);
+  }));
+
+void test("a message starts no first turn while the tab is the person's after its handoff, as at a sign-in", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(job("kestrel/frontend")));
+    const starts = () => inStore(folder, startsOnMessage(application));
+    const first = await atTime(folder, NOW, startRun(application, "codex"));
+    const signIn = { reason: "login_required", message: "Sign in, then hand back." } as const;
+    await atTime(folder, NOW + MINUTE, handOff(first, signIn));
+    await atTime(folder, NOW + MINUTE, endRun(first, "ended"));
+    assert.equal(await starts(), false);
+    // The turn after their Hand back gives the tab to nobody, so a message starts the next again.
+    const second = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 3 * MINUTE, endRun(second, "ended"));
     assert.equal(await starts(), true);
   }));
 

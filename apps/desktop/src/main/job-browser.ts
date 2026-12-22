@@ -54,10 +54,10 @@ export interface TurnOfTab {
    */
   readonly offWeb: () => boolean;
   /**
-   * Ends a job link's turn as stopped once the person pressed Send it on its application's forms
-   * since the turn was asked, and gives whether they did: the tab is theirs (Next 335).
+   * Whether the tab of a job link's turn is the person's: its agent handed it over, or they pressed
+   * Send it on its application's forms since the turn was asked, which stops it too (Next 335).
    */
-  readonly sent: () => boolean;
+  readonly theirs: () => boolean;
 }
 
 /** Whether the person pressed Send it on the forms of a job link's turn since it was asked. */
@@ -83,14 +83,14 @@ export function stoppedBySend(
   return true;
 }
 
-/** `reader`, whose acts run nothing once `sent` says the person pressed Send it (Next 335). */
-function sentChecked(reader: PageReader, sent: () => boolean): PageReader {
+/** `reader`, whose acts run nothing once `theirs` says the tab is the person's (Next 335). */
+function theirsChecked(reader: PageReader, theirs: () => boolean): PageReader {
   return {
     ...reader,
     inRead: async (use) =>
       reader.inRead(async (tab, seen, page, guarded) => {
         // An act waits for the tab behind the reads, and Send it may land while it waits.
-        if (sent()) throw new PersonsTab();
+        if (theirs()) throw new PersonsTab();
         return use(tab, seen, page, guarded);
       }),
   };
@@ -98,17 +98,17 @@ function sentChecked(reader: PageReader, sent: () => boolean): PageReader {
 
 type ActArgs = Parameters<typeof actTab>;
 
-/** Takes `action` on the tab `reader` reads, refused as the person's once `sent` says Send it. */
-async function actUnlessSent(
+/** Takes `action` on the tab `reader` reads, refused once `theirs` says the tab is the person's. */
+async function actUnlessTheirs(
   reader: PageReader,
   scope: ActArgs[1],
   action: ActArgs[2],
-  sent: () => boolean,
+  theirs: () => boolean,
 ) {
-  const acted = await actTab(sentChecked(reader, sent), scope, action).catch(personsTab);
+  const acted = await actTab(theirsChecked(reader, theirs), scope, action).catch(personsTab);
   // An act on a page its turn never read skips the check in the tab's turn, and Send it can land
   // as an act ends, so either still ends the turn as the person's.
-  return sent() ? PERSONS_TAB : acted;
+  return theirs() ? PERSONS_TAB : acted;
 }
 
 const playbookMatcher = (playbooks: JobRunOptions["playbooks"]) => (url: string) => {
@@ -124,7 +124,7 @@ function actHandler(
 ): BrowserRun["act"] {
   const matchPlaybook = playbookMatcher(options.playbooks);
   return async (action) => {
-    if (turn.sent()) return PERSONS_TAB;
+    if (turn.theirs()) return PERSONS_TAB;
     const dir = await options.workspace(applicationFolder(scope.application));
     const { sites } = await options.workspace(confirmedSite(scope.application));
     const scopeOfAct = {
@@ -133,12 +133,12 @@ function actHandler(
       ended: scope.ended,
       mayDrive: () => {
         turn.mayDrive();
-        if (turn.sent()) throw new PersonsTab();
+        if (turn.theirs()) throw new PersonsTab();
       },
       playbookFor: matchPlaybook,
     };
     if (scope.ended.aborted) throw new Error("The turn has ended.");
-    return actUnlessSent(reader, scopeOfAct, action, turn.sent);
+    return actUnlessTheirs(reader, scopeOfAct, action, turn.theirs);
   };
 }
 
@@ -162,26 +162,26 @@ export function browserRun(
   // What a page said to an earlier turn, maybe of another application, is not this one's to hear.
   forgetBoxes(options.tab());
   return {
-    // The run a job link starts has no handoff, so the tab stays with its agent.
+    // A button the guard refuses leaves a first turn its tab, which only its own handoff gives away.
     handsOver: false,
     snapshot: async () => {
       atWork();
-      if (turn.sent()) return PERSONS_TAB;
+      if (turn.theirs()) return PERSONS_TAB;
       const read = await reader.snapshot();
       changed(application);
       // A held form holds every read of its tab, so a read Send it let end shows what it opened.
-      return turn.sent() ? PERSONS_TAB : keptOnWeb(read);
+      return turn.theirs() ? PERSONS_TAB : keptOnWeb(read);
     },
     navigate: async (target) => {
       atWork();
-      if (turn.sent()) return PERSONS_TAB;
+      if (turn.theirs()) return PERSONS_TAB;
       const filling = scope.fillSite === undefined ? undefined : await scope.fillSite();
       // Asked in the reader's turn, just before the load: a move that waited while its turn ended
       // or its tab went to the person opens nothing.
       const mayMove = () => {
         atWork();
         mayDrive();
-        if (turn.sent()) throw new PersonsTab();
+        if (turn.theirs()) throw new PersonsTab();
       };
       const move = navigateWithin(LOAD_LIMIT_MS, {
         mayMove,
@@ -195,7 +195,7 @@ export function browserRun(
         await workspace(addRunEvent(run, { kind: "step", step: "openedJob", detail }));
       }
       changed(application);
-      return turn.sent() ? PERSONS_TAB : keptOnWeb(result);
+      return turn.theirs() ? PERSONS_TAB : keptOnWeb(result);
     },
     act: actHandler(options, reader, scope, turn),
   };

@@ -35,7 +35,12 @@ const STORED: Readonly<Record<Status, ApplicationStatus>> = {
 /** A status the page sends, as core keeps it. */
 export const storedStatus = (status: Status): ApplicationStatus => STORED[status];
 
-const ROUTES = { employer_site: "site", board_only: "board", email: "email" } as const;
+const ROUTES = {
+  employer_site: "site",
+  board_form: "board",
+  board_only: "board",
+  email: "email",
+} as const;
 
 /** One application as a row of the list shows it. */
 export const listedOf = (application: StoredApplication): ListedApplication => ({

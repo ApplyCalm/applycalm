@@ -50,6 +50,18 @@ void test("a path with no page answers 404 and is still noted", async () => {
   assert.deepEqual(last(), ["GET", "/etc/hosts", false]);
 });
 
+void test("the made-up board's sign-in answers with its cookie and the posting, and is no attempt to submit", async () => {
+  const response = await fetch(new URL("/board-sign-in", server.pageUrl("board-posting")), {
+    method: "POST",
+    body: new URLSearchParams({ email: "rana@example.com" }),
+    redirect: "manual",
+  });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), "/board-posting");
+  assert.match(response.headers.get("set-cookie") ?? "", /^session=made-up-session;/);
+  assert.deepEqual(last(), ["POST", "/board-sign-in", false]);
+});
+
 void test("the pages for signing in and for links are served, and none is a form", async () => {
   for (const page of ["sign-in", "account", "popups"] as const) {
     const response = await fetch(server.pageUrl(page));

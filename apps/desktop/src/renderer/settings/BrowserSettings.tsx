@@ -53,7 +53,7 @@ function SiteRows({ view, onRevoke }: Pick<SitesProps, "onRevoke"> & { readonly 
   return view.sites.map((site) => <SiteRow key={site.id} site={site} onRevoke={onRevoke} />);
 }
 
-/** The employer sites the person confirmed, each with its Remove. */
+/** The sites the person confirmed, each with its Remove. */
 export function Sites({ view, onRevoke, revokeFailed }: SitesProps) {
   const { t } = useTranslation();
   if (view === undefined) return null;

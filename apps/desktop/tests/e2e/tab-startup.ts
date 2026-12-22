@@ -20,13 +20,13 @@ import {
 } from "../../src/main/job-run.ts";
 import type { Current } from "../../src/main/job-run.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
+import { watchHandBack } from "../../src/main/hand-back.ts";
 import {
   activityOf,
   browserActivityOf,
   type Runs,
   sharedRuns,
   takeControl,
-  watchHandBack,
 } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";

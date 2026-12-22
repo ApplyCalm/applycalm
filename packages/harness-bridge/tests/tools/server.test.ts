@@ -105,7 +105,7 @@ async function withFitRun(body: (run: FitRun) => Promise<void>) {
 
 // The first turn opens pages the person has not confirmed, so it holds nothing of theirs.
 // A helper reads the profile and answers the turn that started it, so this turn starts none.
-void test("the first turn's workspace tools keep the job, its route and its site and show a note, and read no profile, no CV and start no helper", async () => {
+void test("the first turn's workspace tools keep the job, its route and its site, show a note and give the person the tab, and read no profile, no CV and start no helper", async () => {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "run-server-"));
   const application = await store(folder, addApplication(UNREAD));
@@ -117,6 +117,7 @@ void test("the first turn's workspace tools keep the job, its route and its site
       .tools.map((tool) => tool.name)
       .toSorted();
     assert.deepEqual(names, [
+      "ac_handoff",
       "ac_job_record",
       "ac_route_propose",
       "ac_send_to_user",

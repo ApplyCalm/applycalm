@@ -89,11 +89,12 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
    - paste a job link, or
    - type a company and role, or
    - while browsing any site in ApplyCalm's browser, press **Save this job** in ApplyCalm's own toolbar.
-2. **Find the way to apply.** The agent looks for the employer's own application page. The result is one of three routes:
+2. **Find the way to apply.** The agent looks for the employer's own application page. The result is one of four routes:
    - **Employer's site** (the normal case): continue with step 3.
-   - **Job board only**: go to Journey C1.
+   - **Job board's form**: the board takes the application itself, and the agent found no page of the employer. Continue with step 3, as Journey C1 says.
+   - **Job board only**: the user applies by hand (Journey C1).
    - **Email**: go to Journey C2.
-3. **Confirm the site.** For each application, ApplyCalm shows the address of the site it is about to fill and asks the user to confirm it is the real employer. Personal data is typed only into a site confirmed for that application.
+3. **Confirm the site.** For each application, ApplyCalm shows the address of the site it is about to fill and asks the user to confirm it is the real employer. On a job board it asks whether to fill the form there. Personal data is typed only into a site confirmed for that application.
 4. **Fit summary.** A plain-English card: the CV that best matches the job, with the reasons (the requirements it covers and the job's language) and a way to pick another CV, then strengths that match, real gaps, and a **Tailor and fill** or **Skip** choice. The agent proposes the CV and the user confirms it, as the owner chose on 2026-12-01.
 5. **The chosen CV, tailored, with a visual diff.** Before and after, with each change switchable on or off. Approving builds the PDF.
 6. **Guided filling.** The form fills in the built-in browser while the user watches. A status pill shows who is driving, with **Take control** always available.
@@ -104,7 +105,13 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 
 ### Journey C: Other ways to apply
 
-**C1. The job exists only on a job board.** Many small employers post only on a board such as Indeed. ApplyCalm prepares a pack (tailored CV and drafted answers), and the user applies on the board by hand, in a tab where the agent is switched off.
+**C1. The job exists only on a job board.** Many small employers post only on a board such as Indeed. When the board takes the application itself, as LinkedIn's Easy Apply and Indeed Apply do, ApplyCalm can fill that form:
+
+1. When the board shows the job or its form only to someone signed in, the agent hands the tab over. The app names the site they sign in to. The user signs in and hands it back.
+2. A card shows the board's address and asks whether to fill the form there. It asks the user to check that the address is the board they know, and says that some job boards, LinkedIn and Indeed among them, do not allow automated tools and may limit the account.
+3. After a yes, the journey is Journey B from step 4. The user opens the form with the board's own button, such as Easy Apply, and hands the tab back. The agent fills each step and stops at the end. The user presses the button that sends.
+
+After a no, or when the board's form cannot be filled, ApplyCalm prepares a pack (tailored CV and drafted answers), and the user applies on the board by hand, in a tab where the agent is switched off. The owner chose the board's own form on 2026-12-22, in place of the choice of 2026-12-08 that the agent fills nothing there.
 
 **C2. The employer asks for email.** ApplyCalm drafts the email and opens it in the user's own mail app, with the tailored CV shown in the file manager ready to attach. The user sends it. ApplyCalm does not connect to email accounts for sending.
 
@@ -140,9 +147,11 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 
 ApplyCalm keeps no list of sites the agent stays off. The owner removed the list, which held LinkedIn and Indeed, on 2026-12-08. A later managed policy builds its own list.
 
-- A link on LinkedIn or Indeed is as a link on any job board. The agent opens and reads the posting, then looks for the employer's own page.
-- The agent fills forms only on the site the user confirmed as the employer's (§6.4).
-- A job found only on a board gets a tailored CV and drafted answers, and the user applies by hand (Journey C1).
+- A link on LinkedIn or Indeed is as a link on any job board. The agent opens and reads the posting, then looks for the employer's own page. No code names a board: the agent says which kind of page it found.
+- The agent fills a board's own form only when it found no page of the employer and the user said yes to that board for this application (Journey C1, §6.4). The card they answer says that a board may limit the account of someone who uses automated tools.
+- The user signs in to a board themselves, in ApplyCalm's tab. The agent is told to read only the posting and the form there, and no page of the user's account, messages or network. What it reads of a page goes to the user's AI provider, and a signed-in page can show the user's name.
+- The user presses the button that opens a board's form and the button that sends it.
+- Otherwise the job gets a tailored CV and drafted answers, and the user applies by hand.
 
 ### 6.3 Honesty with sites
 
@@ -170,7 +179,7 @@ ApplyCalm installs only official, unmodified harnesses. The user signs in throug
 ## 7. Non-goals
 
 - **Not a mass-apply tool.** No queue that applies unattended.
-- **Not an auto-applier for job boards.** The agent reads a posting on LinkedIn or Indeed and fills no form there.
+- **Not an auto-applier for job boards.** The agent fills a board's form for one application at a time, only after the user's yes, and the user presses the button that sends it (Journey C1).
 - **Not a cloud service.** No ApplyCalm account, no telemetry of personal data, no paywall on the core app.
 - **Not an AI provider.** ApplyCalm bundles no model, sells no usage and makes no direct calls to a model API.
 - **Not a CAPTCHA bypass.**

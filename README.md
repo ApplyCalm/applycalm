@@ -14,7 +14,7 @@ ApplyCalm prepares one application at a time in a browser you watch, so each app
 4. Inside ApplyCalm's built-in browser, the agent fills the form while you watch, and you can take control of the tab at any time. When your profile and saved answers do not cover a question, the agent pauses with a draft and remembers your answer if you save it.
 5. Before submitting, the agent stops so you can read the form and press Submit yourself. It also hands the tab to you at logins, verification codes, CAPTCHAs, and sensitive fields such as a government ID number, date of birth, bank details or a password.
 
-If a job exists only on a job board, ApplyCalm prepares a tailored CV and drafted answers so you can apply by hand. For employers who ask for email, ApplyCalm drafts the message in your mail app with the CV ready to attach.
+If a job exists only on a job board, ApplyCalm asks whether to fill the board's own form, such as LinkedIn's Easy Apply. You sign in there yourself, and you press the button that sends it. Some job boards do not allow automated tools and may limit your account, and the question says so. If you say no, ApplyCalm prepares a tailored CV and drafted answers so you can apply by hand. For employers who ask for email, ApplyCalm drafts the message in your mail app with the CV ready to attach.
 
 ## Promises
 

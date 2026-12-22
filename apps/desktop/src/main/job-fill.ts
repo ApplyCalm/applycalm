@@ -1,7 +1,7 @@
 // The fill turn after Approve CV (PRD, Journey B steps 6 and 8): the agent fills the form on the
-// employer's site the person confirmed, in the tab it drives until the person takes it or the
-// agent hands it over (ARCHITECTURE §4.3), and stops before Submit. The run keeps each field
-// ApplyCalm saw the agent fill and each file it attached (Questions 14).
+// site the person confirmed, the employer's or a job board's, in the tab it drives until the
+// person takes it or the agent hands it over (ARCHITECTURE §4.3), and stops before Submit. The run
+// keeps each field ApplyCalm saw the agent fill and each file it attached (Questions 14).
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { pictureOf } from "@applycalm/browser-engine/look";
@@ -38,7 +38,9 @@ const fillData = (folder: string, application: number) =>
       return yield* Effect.die(new Error(`Application ${application} has no CV to send.`));
     const answers = yield* givenAnswers(application);
     const { form } = yield* fillSite(application);
-    return { job, form, cv: approved.file, answers };
+    const asked = events.findLast((event) => event.kind === "site");
+    const board = asked?.kind === "site" && asked.board === true ? { board: true as const } : {};
+    return { job, form, ...board, cv: approved.file, answers };
   });
 
 /** The fill turn's site, in one read: the cards the person confirmed, and the form it starts on. */

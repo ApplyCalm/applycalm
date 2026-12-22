@@ -78,7 +78,7 @@ What the agent checks before calling `ac_handoff(reason: "ready_to_submit")`.
 | **`primary`**   | Tested by the maintainers on real forms and covered by the guard test suite | Greenhouse first, then Lever and Ashby    |
 | **`community`** | Contributed and maintained by users, tested as far as contributors can      | Workday, iCIMS, SmartRecruiters, BambooHR |
 
-There are no playbooks for job boards such as LinkedIn or Indeed. A job found only on a board gets a pack, and the user applies by hand ([PRD](./PRD.md), Journey C1).
+There are no playbooks for job boards such as LinkedIn or Indeed. The agent fills a board's own form without one, once the user said yes to it, and otherwise the user applies by hand with a pack ([PRD](./PRD.md), Journey C1).
 
 ---
 

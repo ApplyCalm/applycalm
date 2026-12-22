@@ -6,9 +6,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { handOff } from "@applycalm/core/fill";
 import { keepMessage } from "@applycalm/core/messages";
-import { endRun, startRun } from "@applycalm/core/runs";
-import { goOn, type NextTurns, searchThenJob } from "../../src/main/job-next.ts";
+import { answerSite, askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
+import { Schema } from "effect";
+import {
+  goOn,
+  jobTurnOf,
+  type NextTurns,
+  searchThenJob,
+  turnThenFit,
+} from "../../src/main/job-next.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -45,6 +53,83 @@ void test("an application whose job is on LinkedIn runs its job turn as any othe
       link,
     );
     assert.deepEqual(ran, [link]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+const told = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ handedBack: Schema.optionalKey(Schema.Boolean) })),
+);
+
+void test("a first turn that gave the tab to the person starts no other, and their Hand back starts one told of it", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
+  try {
+    const workspace = openWorkspace(folder);
+    const link = "https://kestrel-jobs.example/jobs/12";
+    const untitled = { company: null, roleTitle: null, location: null, sourceUrl: link };
+    const application = await workspace(addApplication({ ...untitled, status: "in_progress" }));
+    const handedBack: unknown[] = [];
+    // The first turn hands over at a sign-in, and the person writes before it ends.
+    const runTurn: NextTurns["runTurn"] = async ({ turn }) => {
+      const run = await workspace(startRun(application, "codex"));
+      const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+      handedBack.push(told(task.slice(task.lastIndexOf("\n") + 1)).handedBack);
+      if (handedBack.length > 1) return false;
+      await workspace(handOff(run, { reason: "login_required", message: "Please sign in." }));
+      await workspace(keepMessage(application, "I am signing in now."));
+      await workspace(endRun(run, "ended"));
+      return true;
+    };
+    const next: NextTurns = {
+      workspace,
+      folder,
+      changed: () => undefined,
+      playbooks: [],
+      appLanguage: () => "en",
+      runTurn,
+      runIfIdle: runTurn,
+    };
+    await turnThenFit(next, { application, link, turn: jobTurnOf(next, application, link) });
+    assert.deepEqual(handedBack, [undefined]);
+    await goOn(next, application, link, true);
+    assert.deepEqual(handedBack, [undefined, true]);
+    // Try again starts the turn with nothing handed back.
+    await goOn(next, application, link);
+    assert.deepEqual(handedBack, [undefined, true, undefined]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+const searchData = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      refused: Schema.optionalKey(Schema.String),
+      handedBack: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
+);
+
+void test("the turn after Not this site and a Hand back still names the site the person turned down", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
+  try {
+    const workspace = openWorkspace(folder);
+    const link = "https://kestrel-jobs.example/jobs/12";
+    const refused = "https://not-kestrel.example/apply/12";
+    const untitled = { company: null, roleTitle: null, location: null, sourceUrl: link };
+    const application = await workspace(addApplication({ ...untitled, status: "in_progress" }));
+    const run = await workspace(startRun(application, "codex"));
+    const evidence = "The posting links here.";
+    await workspace(proposeRoute(run, { kind: "employer_site", url: refused, evidence }));
+    await workspace(askSite(run, "not-kestrel.example"));
+    await workspace(answerSite(application, { domain: "not-kestrel.example", confirmed: false }));
+    const next = { workspace, appLanguage: () => "en" as const };
+    const { task } = await jobTurnOf(next, application, link, true)();
+    assert.deepEqual(searchData(task.slice(task.lastIndexOf("\n") + 1)), {
+      refused,
+      handedBack: true,
+    });
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

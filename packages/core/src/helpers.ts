@@ -2,7 +2,12 @@
 import { basename } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { ApplicationNotFound, ApplicationRoute, ApplicationStatus } from "./applications.ts";
+import {
+  ApplicationNotFound,
+  ApplicationRoute,
+  ApplicationStatus,
+  storedRoute,
+} from "./applications.ts";
 import { listCvs } from "./cvs.ts";
 import { messagesOf } from "./messages.ts";
 import { givenAnswers, waitingQuestions } from "./questions.ts";
@@ -92,7 +97,7 @@ export const buildHandoverBrief = (application: number) =>
       Request: Schema.Int,
       Result: AppBriefRow,
       execute: (key) => sql`
-        SELECT id, company, role_title AS roleTitle, source_url AS sourceUrl, route, status,
+        SELECT id, company, role_title AS roleTitle, source_url AS sourceUrl, ${storedRoute(sql)} AS route, status,
           cv_id AS cvId
         FROM applications WHERE id = ${key}
       `,

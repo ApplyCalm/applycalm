@@ -47,6 +47,7 @@ void test("each status and route has its word on the page", () => {
     assert.equal(listedOf({ ...KESTREL, status: stored }).status, shown);
   const routes = [
     ["employer_site", "site"],
+    ["board_form", "board"],
     ["board_only", "board"],
     ["email", "email"],
     [null, null],

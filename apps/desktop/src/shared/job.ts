@@ -200,7 +200,7 @@ const at = { at: Schema.String };
 export const FeedEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("step"),
-    step: Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage"]),
+    step: Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage", "foundBoardForm"]),
     detail: Schema.optionalKey(Schema.String),
     links: Schema.optionalKey(Schema.Array(ResultAddress)),
     ...at,
@@ -223,6 +223,8 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("site"),
     address: Schema.String,
     domain: Schema.String,
+    /** The form is a job board's own. */
+    board: Schema.optionalKey(Schema.Literal(true)),
     /** The form is on Ashby, which saves each answer before Submit. */
     ashby: Schema.optionalKey(Schema.Literal(true)),
     ...at,
@@ -276,6 +278,8 @@ export const FeedEventSchema = Schema.Union([
       "site_not_confirmed",
     ]),
     message: Schema.String,
+    /** The host the tab was on when a job link's turn gave it over. */
+    site: Schema.optionalKey(Schema.String),
     ...at,
   }),
   Schema.Struct({

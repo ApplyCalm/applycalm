@@ -1,4 +1,4 @@
-import { ChevronDown, CircleSlash, EyeOff, FileDown, FileX } from "lucide-react";
+import { ChevronDown, CircleSlash, EyeOff, FileDown, FileX, Globe } from "lucide-react";
 import {
   type RefObject,
   use,
@@ -50,6 +50,21 @@ function Closed({ item }: { readonly item: Extract<FeedItem, { kind: "closed" }>
       <When at={item.at} />
       <Icon icon={CircleSlash} className="mt-0.5 self-start text-ink-muted" />
       <span>{t("feed.postingClosed")}</span>
+    </p>
+  );
+}
+
+/** Where the person signs in, by the tab's own address, whatever the page and the agent say. */
+function SignIn({ item }: { readonly item: Extract<FeedItem, { kind: "signIn" }> }) {
+  const { t } = useTranslation();
+  return (
+    <p className="flex items-baseline gap-2 text-small">
+      <When at={item.at} />
+      <Icon icon={Globe} className="mt-0.5 self-start text-ink-muted" />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+        <span>{t("feed.signInSite")}</span>
+        <bdi className="min-w-0 font-medium break-all">{item.site}</bdi>
+      </span>
     </p>
   );
 }
@@ -110,6 +125,7 @@ function Item({ item, fold, join }: EntryProps) {
   if (item.kind === "cv") return <CvChanges item={item} />;
   if (item.kind === "question") return <QuestionCard item={item} />;
   if (item.kind === "closed") return <Closed item={item} />;
+  if (item.kind === "signIn") return <SignIn item={item} />;
   if (item.kind === "hidden") return <Hidden item={item} />;
   if (item.kind === "download") return <Downloaded item={item} />;
   if (item.kind === "ended") return <RunEnded item={item} />;

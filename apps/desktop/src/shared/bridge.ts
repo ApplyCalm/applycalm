@@ -388,7 +388,7 @@ export interface ApplyCalmBridge {
   readonly chooseCodexHome: () => Promise<CodexBinaryChoice>;
   /** Employer domains confirmed across applications, newest first. */
   readonly listConfirmedSites: () => Promise<readonly ConfirmedSite[]>;
-  /** Revokes one confirmed employer domain by its id. */
+  /** Revokes one confirmed domain by its id. */
   readonly revokeConfirmedSite: (id: string) => Promise<void>;
   /** Copies non-personal diagnostics to the clipboard and returns the copied text. */
   readonly copyDiagnostics: () => Promise<string>;
