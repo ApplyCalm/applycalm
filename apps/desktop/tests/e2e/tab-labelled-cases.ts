@@ -303,6 +303,8 @@ export async function labelledCasesOfTab(run: Run): Promise<void> {
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: { takes: () => true, held: () => undefined, ended: () => undefined },
   });
   place({ x: 0, y: 0, ...SIZE });

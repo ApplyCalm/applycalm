@@ -62,6 +62,10 @@ export function childrenOf(primary: WebContents, application?: number): RelayChi
   };
 }
 
+/** The pages of the child tabs `childrenOf` exposes now. */
+export const childPagesOf = (primary: WebContents, application?: number): WebContents[] =>
+  [...groupOf(primary).relays.keys()].filter((child) => matchesOwner(child, application));
+
 /** Registers `child` under `primary`, until the returned stop. */
 export function registerChildTab(primary: WebContents, child: WebContents): () => void {
   const group = groupOf(primary);

@@ -412,6 +412,8 @@ export async function readTab({ page, result, linkedIn }: Run): Promise<void> {
     onState: () => undefined,
     downloads: downloads.place,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   tab.place({ x: 0, y: 0, ...SIZE });

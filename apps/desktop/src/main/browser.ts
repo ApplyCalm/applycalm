@@ -24,6 +24,7 @@ import {
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
+import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
 
@@ -81,6 +82,8 @@ export interface BrowserOptions {
    */
   readonly personMoves: () => Promise<void>;
   readonly forms: FormWatch;
+  /** The words that let the person stop a page that opens box after box. */
+  readonly noMoreBoxes: () => string;
   /** The look Settings gives every tab now, which the first tab starts in. */
   readonly look: () => Look;
 }
@@ -118,7 +121,7 @@ export function serveBrowser(
   };
   const made = () => {
     if (tab !== undefined) return tab;
-    const opened = openTab(window, { onState: send, ...options });
+    const opened = openTab(window, { onState: send, agentHas, ...options });
     followApplication(window, opened);
     opened.place(placed());
     // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default. The

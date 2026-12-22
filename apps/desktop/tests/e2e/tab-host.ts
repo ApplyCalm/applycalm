@@ -44,6 +44,7 @@ if (userData === undefined || page === undefined || result === undefined) {
   void app
     .whenReady()
     .then(async () => {
+      (await import("./page-boxes.ts")).drawNoBox();
       (await import("@applycalm/browser-engine/guard/public")).allowLocalSites(local);
       if (run === "held") return (await import("./tab-held.ts")).holdTab({ page, result });
       if (run === "scheme") return (await import("./tab-scheme.ts")).schemeOfTab({ page, result });
@@ -69,6 +70,11 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
       if (run === "acts") return (await import("./tab-acts.ts")).actsOfTab({ page, result });
       if (run === "picks") return (await import("./tab-picks.ts")).picksOfTab({ page, result });
+      if (run === "boxes") return (await import("./tab-boxes.ts")).boxesOfTab({ page, result });
+      if (run === "box-owners")
+        return (await import("./tab-box-owners.ts")).boxOwnersOfTab({ page, result });
+      if (run === "box-words")
+        return (await import("./tab-box-words.ts")).boxWordsOfTab({ page, result });
       return (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN });
     })
     .then(() => app.exit(0), fail);

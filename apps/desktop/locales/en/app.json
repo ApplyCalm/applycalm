@@ -815,7 +815,8 @@
     "typeAddress": "Type an address",
     "noPage": "No page open",
     "trouble": "The browser did not answer",
-    "notOpened": "This page did not open"
+    "notOpened": "This page did not open",
+    "noMoreBoxes": "Stop all further messages from this site"
   },
   "waiting": {
     "site": "Site to confirm",

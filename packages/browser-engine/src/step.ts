@@ -4,6 +4,7 @@ import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
 import { agentPressed, answerOver, pressSettled } from "./agent-press.ts";
+import { agentUses } from "./box-owner.ts";
 import { clickSubmitter, dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { dropScriptOf } from "./held.ts";
@@ -85,6 +86,7 @@ export async function pressStep(
 ): Promise<boolean> {
   return withNoDialog(element, async () => {
     state.stillAtWork();
+    agentUses(page);
     // Reading the form runs in the page, which can send as it is read, so the hold starts before.
     agentPressed(page, Date.now(), { form: null }, reachedFrom(page));
     const form = await formOf(element, browsers);

@@ -104,6 +104,8 @@ export async function slowListsOfTab(run: Run): Promise<void> {
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: { takes: () => false, held: () => undefined, ended: () => undefined },
   });
   place({ x: 0, y: 0, ...SIZE });

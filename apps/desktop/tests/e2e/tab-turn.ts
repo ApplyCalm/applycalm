@@ -38,6 +38,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { heldOn, heldOnTab, lineOf, newJob } from "./tab-held-close.ts";
+import { agentHasTab } from "./tab-agent-has.ts";
 import { childWaits } from "./tab-child-waits.ts";
 import { lentTab } from "./tab-lent.ts";
 import { leftWork } from "./tab-left.ts";
@@ -318,10 +319,11 @@ async function readingDuringSave(page: WebContents, folder: string) {
 }
 
 /**
- * The cases of held forms and Send it on the host's tab, each in a folder under `folder`, where the
- * agent may read the sites on this computer `local` holds.
+ * The cases of whose the host's tab is, and of held forms and Send it on it, each in a folder under
+ * `folder`, where the agent may read the sites on this computer `local` holds.
  */
 async function formsOnTab(page: WebContents, folder: string, local: readonly string[]) {
+  await agentHasTab(page, join(folder, "agent-has"));
   await heldOnTab(page, folder);
   await lentTab(page, join(folder, "lent"));
   await leftWork(page, join(folder, "left-work"));

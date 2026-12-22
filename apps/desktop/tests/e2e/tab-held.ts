@@ -437,6 +437,8 @@ export async function holdTab({ page, result }: { page: string; result: string }
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: watch,
   });
   opened.place({ x: 0, y: 0, ...SIZE });

@@ -25,9 +25,28 @@ async function crashDuringFrameWait(tab: WebContents, page: string, limit: numbe
 }
 
 /**
- * Crashes the renderer of a page of its own while its navigation waits on an address never
- * answered, as a held form keeps it waiting, and gives what the main process threw meanwhile. The
- * owner saw it throw on 2026-12-04.
+ * Opens `page` in `tab` and crashes its renderer while its next navigation waits on an address never
+ * answered, as a held form keeps it waiting.
+ */
+export async function crashesLoading(tab: WebContents, page: string): Promise<void> {
+  await tab.loadURL(page);
+  const started = new Promise<void>((resolve) => tab.once("did-start-navigation", () => resolve()));
+  // Ahead of the watch, whose throw would keep a later listener from hearing the stop.
+  const stopped = new Promise<void>((resolve) =>
+    tab.prependOnceListener("did-stop-loading", () => resolve()),
+  );
+  const loading = tab.loadURL(new URL("/never", page).href).then(
+    () => "loaded",
+    () => "ended",
+  );
+  await Promise.race([started, loading]);
+  tab.forcefullyCrashRenderer();
+  await Promise.race([stopped, loading]);
+}
+
+/**
+ * Crashes a page of its own as it loads another, and gives what the main process threw meanwhile.
+ * The owner saw it throw on 2026-12-04.
  */
 async function crashDuringNavigation(page: string) {
   const thrown: string[] = [];
@@ -36,21 +55,7 @@ async function crashDuringNavigation(page: string) {
   const tab = new BrowserWindow({ show: false }).webContents;
   frameWatchOf(tab);
   try {
-    await tab.loadURL(page);
-    const started = new Promise<void>((resolve) =>
-      tab.once("did-start-navigation", () => resolve()),
-    );
-    // Ahead of the watch, whose throw would keep a later listener from hearing the stop.
-    const stopped = new Promise<void>((resolve) =>
-      tab.prependOnceListener("did-stop-loading", () => resolve()),
-    );
-    const loading = tab.loadURL(new URL("/never", page).href).then(
-      () => "loaded",
-      () => "ended",
-    );
-    await Promise.race([started, loading]);
-    tab.forcefullyCrashRenderer();
-    await Promise.race([stopped, loading]);
+    await crashesLoading(tab, page);
     await new Promise((resolve) => setImmediate(resolve));
     return { thrown };
   } finally {

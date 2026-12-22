@@ -5,6 +5,7 @@
 // The pick is then read back, and one that did not hold is taken out.
 // A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import type { ElementHandle, JSHandle } from "playwright-core";
+import { agentUses } from "./box-owner.ts";
 import { type CleanupState, cleanupCombobox, saysOpen } from "./combobox-close.ts";
 import {
   type Answer,
@@ -419,6 +420,7 @@ async function chooseFrom(
   const start = await showsNow(element, before);
   const stood = await saysOpen(element);
   state.stillAtWork();
+  agentUses(state.page);
   const focus = await giveFocus(element, state.stillAtWork);
   const focused = Date.now();
   if (focus === "none") return { refused: "drawn_list" };

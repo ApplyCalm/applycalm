@@ -7,6 +7,8 @@ import type { WebContents } from "electron";
 import type { ElementHandle, Frame, Page } from "playwright-core";
 import { talksBySocket } from "./agent-press.ts";
 import { listOpens } from "./agent-press.ts";
+import { agentUses } from "./box-owner.ts";
+import { boxCame } from "./boxes.ts";
 import { chooseCombobox, type FocusNode } from "./combobox.ts";
 import type { Offered } from "./combobox-probe.ts";
 import { pressAnswer } from "./answer.ts";
@@ -63,7 +65,8 @@ function stillAtWork(ended: AbortSignal, mayDrive?: () => void): void {
 }
 
 /**
- * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
+ * `not_read`: the tab's page has not been read since it came. `page_box`: a box that waits for the
+ * person holds the page. `not_a_file`: an upload names no
  * regular file. `no_such_option`: the <select> has no option of that value or label.
  * `answer_not_kept`: a button or an option was pressed, and the page does not show it as the answer.
  * `focus_taken`: the page moved the focus on from the element, as a notice does until it is answered.
@@ -71,13 +74,14 @@ function stillAtWork(ended: AbortSignal, mayDrive?: () => void): void {
 type EngineRefusal =
   | "no_page"
   | "not_read"
+  | "page_box"
   | "not_a_file"
   | "no_such_option"
   | "field_changed"
   | "answer_not_kept"
   | "focus_taken";
 
-export type ActResult =
+type ActAnswer =
   | { readonly acted: true }
   /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
   | { readonly refused: ActRefusal | EngineRefusal | "persons_tab" }
@@ -97,6 +101,9 @@ export type ActResult =
   | { readonly handoff: "button_needs_human"; readonly pagePosted: true; readonly kept?: false }
   /** Playwright's words for why the act did not happen, such as a field that never showed. */
   | { readonly failed: string };
+
+/** What came of an act, and whether the page opened a box that no act told of yet (§4.3). */
+export type ActResult = ActAnswer & { readonly openedBox?: true };
 
 const ACTED: ActResult = { acted: true };
 // How long an act waits for its element to show and be ready, before it fails.
@@ -187,9 +194,10 @@ async function choose(
     options.find(({ value }) => value === option) ??
     options.find(({ label }) => label === option.trim());
   if (match === undefined) return { refused: "no_such_option" };
-  await heldChange(element, workingOf(state), () =>
-    element.selectOption({ value: match.value }, { timeout: ACT_MS }),
-  );
+  await heldChange(element, workingOf(state), async () => {
+    await element.selectOption({ value: match.value }, { timeout: ACT_MS });
+    agentUses(state.page);
+  });
   return ACTED;
 }
 
@@ -229,6 +237,7 @@ async function pressKey(
   if (focus !== "held") return { refused: focus === "taken" ? "focus_taken" : "not_focusable" };
   stillAtWork(state.ended, state.mayDrive);
   await element.press(key, { timeout: ACT_MS });
+  agentUses(state.page);
   return ACTED;
 }
 
@@ -260,6 +269,7 @@ async function perform(
     else if (act.kind === "check") await element.setChecked(act.checked, timeout);
     else await element.setInputFiles(act.path, timeout);
   });
+  agentUses(state.page);
   return ACTED;
 }
 
@@ -398,7 +408,12 @@ async function actOnElement(
   return perform(element, control, on.act, on);
 }
 
-async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
+async function scroll(
+  tab: Page,
+  page: WebContents,
+  direction: "up" | "down",
+  scope: ActScope,
+): Promise<ActResult> {
   const decision = decideAct({ kind: "scroll", direction }, undefined, {
     page: tab.url(),
     confirmedSites: scope.confirmedSites,
@@ -413,9 +428,18 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
   }
   // A wheel turn scrolls as the person would, with no code run on the page.
   return tab.mouse.wheel(0, direction === "down" ? SCROLL_PX : -SCROLL_PX).then(
-    () => ACTED,
+    () => {
+      agentUses(page);
+      return ACTED;
+    },
     (cause: unknown) => failedAct(cause, ""),
   );
+}
+
+/** `answer`, and that the page opened a box. The agent hears nothing more of the person's tab. */
+function withBox(page: WebContents, answer: ActResult): ActResult {
+  if ("refused" in answer && answer.refused === "persons_tab") return answer;
+  return boxCame(page) ? { ...answer, openedBox: true } : answer;
 }
 
 /** What an act whose page tried to send a form answers: the form is the person's (§4.4). */
@@ -453,7 +477,10 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       return "acted" in answer ? PAGE_POSTED : { ...PAGE_POSTED, kept: false };
     };
     if (act.kind === "scroll")
-      return handed(await asAgent(page, () => scroll(tab, act.direction, scope)));
+      return withBox(
+        page,
+        handed(await asAgent(page, () => scroll(tab, page, act.direction, scope))),
+      );
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
     const on = {
@@ -475,7 +502,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       ),
     );
     if (found.gone) return { refused: "unknown_element" } satisfies ActResult;
-    return handed(found.value);
+    return withBox(page, handed(found.value));
   });
-  return done ?? { refused: "not_read" };
+  return done ?? { refused: reader.boxWaits() ? "page_box" : "not_read" };
 }

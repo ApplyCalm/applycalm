@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). The [score](./docs/ENGINEERING.md) on twenty forms without one is 258 of 263. Next action: merge the fix for page boxes.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). The [score](./docs/ENGINEERING.md) on twenty forms without one is 258 of 263. Next action: count the person's OK on a site's box as their press.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -370,7 +370,7 @@ The stack holds 235 to 246.
 367. Hidden controls: leave out robot traps out of view with `tabindex="-1"`, refuse a file to a see-through field drawn as a button that sends, read a page with a very long label, judge a label past 900 letters, and tell a clipped label, a dialog inside a label and a scaled frame.
 368. Drawn lists: pick in one that listens only to `mousedown`, know a pick a field shows only as a count, and never take the error "Required" for an option's short form. Hide the answer on a person's list button from the read, and let "Do you hold a passport number?" on one take Yes or No.
 369. Ask the owner whether the agent may pick in a list while its page has a socket open, which no hold covers.
-370. End `pressAnswer` (`answer.ts`) when its press leads to a held page load, as a pick does (read, not run).
+370. End `pressAnswer` (`answer.ts`) when its press leads to a held page load.
 
 ## Questions
 
@@ -384,4 +384,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Choose in lists a site draws or opens from a button, and hold what it sends after every pick.
+- 2026-12-22 Leave a site's box to the person in their time, and answer the agent's with Cancel.

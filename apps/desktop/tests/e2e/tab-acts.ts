@@ -24,6 +24,8 @@ export async function actsOfTab(run: { page: string; result: string }): Promise<
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: { takes: () => false, held: () => undefined, ended: () => undefined },
   });
   place({ x: 0, y: 0, ...SIZE });

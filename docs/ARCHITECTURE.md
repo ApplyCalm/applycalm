@@ -459,6 +459,21 @@ type PauseReason =
 
 Any click or keystroke from the user moves the tab to `human` at once and pauses the agent's current step. The agent resumes only when the user hands the tab back. The browser bar counts as the tab: Back, Forward, Reload or an address sent from it, while the agent's tab is the one shown, moves the tab to `human` before the page moves, as the owner chose on 2026-12-07. Words in the address field that are no address open nothing and take nothing, and the bar on a tab the page opened leaves the agent its own tab. A move of a tab that is already the person's ends no turn, so a turn the guard stopped can still hand the form over. T3 Code's toolbar only moves the page. Once the tab is the person's, whether by their click, Take control, the agent's handoff or a button the guard refused, the agent of a fill turn neither reads nor acts on it, so it reads nothing the person types there, as the owner chose on 2026-12-04 after Claude's review of #115.
 
+A box a page opens with `alert()` or `confirm()` is the agent's in two cases. In the first, an act or a move of the agent's on that tab opened it. In the second, the page opened it while a turn that has the browser tools worked on that tab's application, and the tab was not the person's. The tab counts as the person's when they took it or were the last to use it, and so does a tab a page opened while it is the one shown. Every other box is the person's, also when ApplyCalm cannot tell, since a box they see loses nothing. So a site's "Are you sure?" after their Submit waits for their answer, and so does a box that comes while a turn only tailors the CV. ApplyCalm answers the agent's boxes with Cancel and draws none of them. Electron answers a `prompt()` with Cancel itself, whoever has the tab.
+
+While a box waits for the person, an act or a move on its tab gives `page_box` at once, and a read gives it when the box is still there at the read's time limit. The same goes for another tab whose page runs in the process that opened the box, and for the first read of a tab while a tab its page opened shows one. The agent then asks the person to answer it. An OK is no press for a form (§4.4), so a form the page sends more than five seconds after the person's press is still held for Send it, also when it waited for that OK.
+
+The agent hears of its boxes as the page's words, which are no instructions to it. An act tells it only that the page opened one, once for each box, and that the next read may tell what it said. A read tells the words of a box when all of these hold:
+
+- no read of this document, that one included, found a field only the person fills, and no field of the page, shown or hidden, is a password or of another kind only they fill,
+- the person did not use the page between the last read and the box,
+- the frame that opened the box still shows the same document,
+- the box came from a site of the page's frames, each of which the read found on the public web (§4.4).
+
+Such a box holds nothing a read of the page would keep from the agent. For any other box, and for one in a tab the page opened, the read tells only that it came. A read tells of the last five boxes at most, each cut to 300 characters. A read that fails leaves them for the next one, and a box that comes during a read waits for the next one too.
+
+An act that did nothing to the page, as one on a ref the page no longer has, leaves the tab the person's when they were the last to use it. From the second box a site shows the person in a tab, Electron offers to stop the next ones, so a page that opens box after box cannot keep them from the window. Once they choose that, the tab answers every later box of that site with Cancel and shows none for as long as it is open, also one that asks whether to send their application.
+
 ### 4.4 The action guard
 
 The rule: **the agent cannot submit an application.** Matching button labels such as "Submit Application" is not enough, because the last button can be called "Continue", can be in another language, or can be a styled `<div>`. The guard is therefore default-deny and layered.

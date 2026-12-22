@@ -390,6 +390,8 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
     },
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   tab.place({ x: 0, y: 0, ...SIZE });

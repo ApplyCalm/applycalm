@@ -4,8 +4,6 @@
 import {
   app,
   type BrowserWindow,
-  type DownloadItem,
-  type Event,
   type HandlerDetails,
   type OnBeforeRequestListenerDetails,
   type Session,
@@ -17,8 +15,11 @@ import {
   webContents as contents,
 } from "electron";
 import { pageLeft, pressCarried, pressTried, waitsStill } from "./agent-press.ts";
+import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.ts";
+import { watchBoxes } from "./boxes.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
+import { place, placing } from "./downloads.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { openAddress, pageName, preparing } from "./first-page.ts";
@@ -120,52 +121,21 @@ export interface TabOptions {
   readonly downloads: PlaceDownload;
   /** Whether the person drives the tabs, so a tab a page opens shows at once. */
   readonly personDrives: () => boolean;
+  /**
+   * Whether a turn at work has its tools on the pages of tab `tabId`'s application, and the tab is
+   * not the person's, so a box a page opens there is the agent's (ARCHITECTURE §4.3).
+   */
+  readonly agentHas: (tabId: number) => boolean;
+  /**
+   * What Electron offers the person beside the second box a page opens and each after it, in their
+   * language: to have the next ones closed with Cancel unseen.
+   */
+  readonly noMoreBoxes: () => string;
   /** Who shows a form the guard refused, held for the person's Send it (ARCHITECTURE §4.4). */
   readonly forms: FormWatch;
 }
 
 const locked = new WeakSet<Session>();
-const placing = new WeakMap<WebContents, PlaceDownload>();
-
-/**
- * Saves the download `item` of `from` where its tab places it (ARCHITECTURE §4.5). Any other
- * download is cancelled, so no Save dialog opens. A placement that throws cancels it too.
- */
-function place(event: Event, item: DownloadItem, from: WebContents | null): void {
-  let placed: DownloadPlace | undefined;
-  try {
-    const stop = () => item.cancel();
-    // A download whose tab closed before it came has no tab (Electron's Session::OnDownloadCreated).
-    if (from !== null)
-      placed = placing.get(from)?.({
-        name: item.getFilename(),
-        tabId: from.id,
-        total: item.getTotalBytes(),
-        stop,
-      });
-  } finally {
-    if (placed === undefined) event.preventDefault();
-  }
-  if (placed === undefined) return;
-  const { came, ended } = placed;
-  item.setSavePath(placed.path);
-  // Its place hears of its end once: at once for one the network broke off, which waits for a
-  // resume that never comes and so is cancelled, and otherwise when Chromium ends it.
-  let over = false;
-  const end = (completed: boolean) => {
-    if (over) return;
-    over = true;
-    ended(completed, item.getReceivedBytes());
-  };
-  item.on("updated", (_updated, state) => {
-    if (state !== "interrupted") came(item.getReceivedBytes());
-    else {
-      end(false);
-      item.cancel();
-    }
-  });
-  item.once("done", (_done, state) => end(state === "completed"));
-}
 
 // For each frame that a page of another tab sent somewhere, by the frame's id, that page and the
 // address: a page can send its form into a window it named, and the form leaves on that page's
@@ -262,9 +232,17 @@ const ABORTED = -3;
 
 // A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
 const MOST_TABS = 10;
-const isolatedView = () =>
+
+/** Lets the person stop a page that opens box after box, which would keep them from the window. */
+const stoppingBoxes = ({ noMoreBoxes }: TabOptions) => ({
+  safeDialogs: true,
+  safeDialogsMessage: noMoreBoxes(),
+});
+
+const isolatedView = (options: TabOptions) =>
   new WebContentsView({
     webPreferences: {
+      ...stoppingBoxes(options),
       partition: PROFILE_PARTITION,
       sandbox: true,
       contextIsolation: true,
@@ -390,7 +368,10 @@ function adopt(
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
   if (carries && typeof opener !== "number") carryPress(opener, page);
-  if (typeof opener !== "number") pressCarried(opener, page);
+  if (typeof opener !== "number") {
+    pressCarried(opener, page);
+    inheritHands(opener, page);
+  }
   page.once("destroyed", () => {
     unregisterChild?.();
     tabOwners.forget(page.id);
@@ -446,6 +427,8 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
   return {
     action: "allow",
     outlivesOpener: true,
+    // Electron gives a tab a page opens the locks of its opener's preferences, and not these.
+    overrideBrowserWindowOptions: { webPreferences: stoppingBoxes(tabs.options) },
     createWindow: (options) => {
       const made = adopt(tabs, page, new WebContentsView(options), !refused);
       if (refused) refusedOpenings.set(made, unhashed(details.url));
@@ -459,6 +442,21 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   placing.set(page, tabs.options.downloads);
   watchSent(page, tabs.options.forms);
   watchPresses(page, Date.now);
+  followHands(page);
+  // The agent uses the first tab alone, so another one on show is where the person looks.
+  const first = () => tabs.views[0]?.webContents;
+  const personsView = () => page !== first() && page === shownPage(tabs);
+  const agentHas = () => !personsView() && tabs.options.agentHas(page.id);
+  watchBoxes(
+    page,
+    () => boxIsPersons(page, agentHas),
+    () => {
+      const read = first();
+      // The agent hears of the tabs of its own application alone.
+      const same = read && tabOwners.ownerOf(read.id) === tabOwners.ownerOf(page.id);
+      return same ? read : undefined;
+    },
+  );
   page.setWindowOpenHandler((details) => opened(tabs, page, details));
   page.on("will-frame-navigate", (details) => {
     if (!opens(details.url)) details.preventDefault();
@@ -474,11 +472,18 @@ async function openIn(tabs: Tabs, page: WebContents, address: URL | undefined): 
   // Reloading the temporary blank page would cancel the requested site.
   if (address === undefined && preparing(page)) return;
   personOpens(page, address?.href ?? page.getURL());
+  byPerson(page);
   if (address === undefined) return page.reload();
   return openAddress(page, address, { window: tabs.window, limit: LOAD_LIMIT_MS }, (reason) => {
     if (reason) tabs.failed.set(page, { reason, retry: address });
     report(tabs);
   });
+}
+
+/** The person's Back or Forward in the browser bar. */
+function goesBy(page: WebContents, by: -1 | 1): void {
+  personMoves(page, by);
+  byPerson(page);
 }
 
 /**
@@ -490,7 +495,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   // A session takes the app-wide user agent when it is made, so that one is set first.
   presentAsChrome(app, session.defaultSession, process.versions.chrome);
   lockSession(session.fromPartition(PROFILE_PARTITION));
-  const first = isolatedView();
+  const first = isolatedView(options);
   first.setVisible(false);
   window.contentView.addChildView(first);
   const tabs: Tabs = {
@@ -521,13 +526,13 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     open: (address) => openIn(tabs, shownPage(tabs) ?? page, address),
     openSource: async (address, application) => {
       if (tabs.views.length >= MOST_TABS) return false;
-      const child = adopt(tabs, application, isolatedView(), false);
+      const child = adopt(tabs, application, isolatedView(options), false);
       await openIn(tabs, child, address);
       return true;
     },
     closeOtherSources: (application) => closeOtherSources(pagesOf(tabs), application),
-    back: () => onShown((shown) => personMoves(shown, -1)),
-    forward: () => onShown((shown) => personMoves(shown, 1)),
+    back: () => onShown((shown) => goesBy(shown, -1)),
+    forward: () => onShown((shown) => goesBy(shown, 1)),
     reload: () => onShown((shown) => openIn(tabs, shown, tabs.failed.get(shown)?.retry)),
     place: (bounds) => {
       tabs.bounds = bounds;
