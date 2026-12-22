@@ -359,11 +359,11 @@ The stack holds 235 to 246.
 356. Lists whose options hold direction marks. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored (council of PR 393).
 358. Find why Antigravity fills slowly: 14 minutes on one copy, Claude Code 2 on another.
-359. In the agent menu's All tab, start the number shortcuts once every list is in, so a late one cannot move them.
+359. Start the number shortcuts of the agent menu's All tab once every list is in.
 360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro. See where Kiro keeps sessions and if its engine ends when it is killed (council of PR 394).
 361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (PR 394).
 362. PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
-363. Read a native radio's plain-text question too, and refuse a tick once its node serves another question (PR 396).
+363. PR 397: read a native radio's plain-text question, refuse a tick once its node serves another question, and press an answer its own label wraps.
 
 ## Questions
 
@@ -377,4 +377,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Find the question past words like "Required" before answer buttons.
+- 2026-12-22 Find the question of an answer past help buttons and other labels.

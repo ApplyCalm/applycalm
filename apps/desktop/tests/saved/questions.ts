@@ -114,9 +114,11 @@ export async function fillEach(scope: FillScope, ways: FormWays): Promise<FieldS
   }
   const tree = await treeOf(scope.reader);
   const scores: FieldScore[] = [];
-  for (const [at, question] of questionsIn(tree).entries()) {
-    const one = done[at];
-    if (one === undefined) throw new Error(`The form came to ask ${question.label}`);
+  const last = questionsIn(tree);
+  for (const [at, one] of done.entries()) {
+    const question = last[at];
+    if (question?.label !== one.label || last.length !== done.length)
+      throw new Error(`The form changed its questions after ${one.label} was answered`);
     const file = tree.includes("cv.pdf") ? "cv.pdf" : "";
     const shows = one.asked === "cv.pdf" ? file : await shownBy(scope.reader, question);
     // A file the form shows already is no answer to a question whose own act was refused.

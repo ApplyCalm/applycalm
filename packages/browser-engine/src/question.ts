@@ -61,6 +61,10 @@ const ALIKE: ReadonlyMap<string, string> = new Map([
   ["switch", '[role~="switch" i]'],
 ]);
 
+// Words that start by saying what to choose, as "Choose your year" under "Year of birth" does.
+const CHOOSE =
+  /^\s*(?:(?:please|يرجى|الرجاء)\s+)?(?:select|choose|pick|tick|check|mark|indicate|اختر|اختاري?|اختيار|حدد|حددي|تحديد)(?![\p{L}\p{M}])/iu;
+
 const readSurroundings = Schema.decodeUnknownSync(Surroundings);
 
 /** Gives the words and the controls inside a node, in the page's order, into open shadow roots. */
@@ -95,8 +99,8 @@ function itemsOnPage(_: unknown, { kit, selectors }: { kit: Kit; selectors: Sele
 }
 
 /**
- * Reads outwards from `node`, block by block, until a control of another kind stands before it and,
- * when `pairs`, the buttons beside it are found.
+ * Reads outwards from `node`, block by block, until another field stands before it and, when
+ * `pairs`, the buttons beside it are found.
  */
 function aroundOnPage(
   node: unknown,
@@ -122,7 +126,7 @@ function aroundOnPage(
     const after = beside ? [] : blocksOn("nextSibling", at);
     if (state.unread) break;
     levels.push({ before, after });
-    ended ||= has(before, ({ alike }) => !alike);
+    ended ||= has(before, ({ button, alike }) => !button && !alike);
     beside ||= has([...before, ...after], ({ button }) => button);
     const up = call("Element", "assignedSlot", at) ?? call("Node", "parentNode", at);
     // A shadow root is a fragment, and the page goes on around its host.
@@ -148,16 +152,27 @@ export function aroundIn(
   { role, name }: Pick<Seen, "role" | "name">,
 ): Around | "unread" {
   const words: string[] = [];
-  // The words since the last answer beside it. A radio button is one answer of several, so its own
-  // label is no question, and another's stands before or after that one.
+  // The words since the last answer beside it.
   let since: string[] = [];
-  const asks = (): boolean => {
-    const said = since.filter((one) => role !== "radio" || one.trim() !== name);
-    const letters = /\p{L}/u.test(said.join(""));
-    return letters && !asksNothing(said.join(" ")) && said.some((one) => !asksNothing(one));
+  // A radio button or a box may be one answer of several, so its own label is no question.
+  const choice = role !== "button";
+  const label = (one: string) => choice && one.trim() === name;
+  /** Whether those words, as one text and in some part, pass `test`. */
+  const tell = (test: (text: string) => boolean): boolean => {
+    const said = label(since.join("")) ? [] : since.filter((one) => !label(one));
+    const joined = said.join(" ");
+    return /\p{L}/u.test(joined) && test(joined) && said.some(test);
+  };
+  const asks = () => tell((text) => !asksNothing(text));
+  // The question itself may stand further out than words that say what to choose.
+  const settles = () => tell((text) => !asksNothing(text) && !CHOOSE.test(text));
+  const ends = ({ button, alike }: Exclude<Item, string>): boolean => {
+    // A button such as "?" for help stands in a question, or after the words of the one before.
+    if (!alike) return !button || settles();
+    return !choice && asks();
   };
   let ended = false;
-  let paired = role === "button" ? undefined : false;
+  let paired = choice ? false : undefined;
   const found = (): Around => ({
     words: words
       .filter((one) => !tellsHow(one))
@@ -169,16 +184,21 @@ export function aroundIn(
   });
   for (const level of levels) {
     paired ??= pairIn(level);
+    // Words beside another such choice may be that one's label, so they end no search.
+    let labels = false;
     for (const item of ended ? [] : level.before.flatMap((items) => items.toReversed())) {
       if (typeof item === "string") {
         words.unshift(item);
         since.unshift(item);
-      } else if (!item.alike || (role !== "radio" && asks())) {
-        ended = true;
-        break;
-      } else since = [];
+        continue;
+      }
+      ended = ends(item);
+      if (ended) break;
+      if (!item.alike) continue;
+      labels = choice;
+      since = [];
     }
-    ended ||= asks();
+    ended ||= !labels && settles();
     if (ended && paired !== undefined) return found();
   }
   return whole ? found() : "unread";

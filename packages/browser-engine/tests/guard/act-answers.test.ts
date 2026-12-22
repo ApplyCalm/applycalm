@@ -104,6 +104,14 @@ void test("a button named for sending is no answer, whatever the page says of it
     );
   // A read leaves out a name past 900 characters, so one it does not show may say anything.
   assert.equal(verdictOf(TICK, { ...YES, name: "" }), "refuse:not_a_choice");
+  // A box may show no name for the same reason, and then the words the page wrote for it tell.
+  const long: Element = { ...YES, role: "checkbox", name: "" };
+  const terms = "and I accept the terms ".repeat(50);
+  assert.equal(
+    verdictOf(TICK, { ...long, written: [`Submit application ${terms}`] }),
+    "refuse:not_a_choice",
+  );
+  assert.equal(verdictOf(TICK, { ...long, written: [`I have read this ${terms}`] }), "allow");
   // A box that agrees to messages is a choice by its role.
   assert.equal(verdictOf(TICK, { ...YES, role: "checkbox", name: "Send me news" }), "allow");
 });
