@@ -16,6 +16,7 @@ import { keepAnswersFile } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
+import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
 import { Effect, Schema } from "effect";
@@ -49,6 +50,7 @@ import { givenAnswer } from "./answer-words.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { listedOf, recordOf } from "./applications-view.ts";
+import { withAshbyMarked } from "./ashby-form.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
@@ -75,6 +77,8 @@ export interface JobServices {
   /** Asks about the posting of an application the person opens (ARCHITECTURE §6.3). */
   readonly watch: PostingWatch;
   readonly workspace: Workspace;
+  /** The playbooks the app ships, which know the address of a form on Ashby. */
+  readonly playbooks: readonly Playbook[];
   /** The agent a turn of an application runs with: its pick, or Settings' while it has none. */
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   readonly settings: () => Settings;
@@ -131,7 +135,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
       state,
       startedAt,
       endedAt,
-      events,
+      events: withAshbyMarked(services.playbooks, events),
       ...(hidden === undefined ? {} : { hidden }),
     })),
     fit: stored.fit,

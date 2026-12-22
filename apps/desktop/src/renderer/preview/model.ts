@@ -119,6 +119,8 @@ export type FeedItem =
       readonly address: string;
       /** The host the person answers about, which a live card sends with the answer. */
       readonly domain?: string;
+      /** The form is on Ashby, which saves each answer before Submit, so the card says so. */
+      readonly ashby?: true;
       /** The person's answer: yes confirms the site, and no sends the agent to look again. */
       readonly answer?: "yes" | "no";
     }

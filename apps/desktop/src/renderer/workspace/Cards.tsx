@@ -69,6 +69,7 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
       >
         {item.address}
       </div>
+      {item.ashby ? <p className="mt-3 text-body text-pretty">{t("site.ashby")}</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button kind="main" icon={ShieldCheck} onClick={answer(true)}>
           {t("site.confirm")}
