@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Close a gap in how the checks read code, and count a reason in a pull request only where GitHub shows it.
 - 2026-12-23 Refuse a file name that Windows cannot hold.
 - 2026-12-23 Fix what the second review of the new checks found: a helper's own test, a division in a template, a narrowed list of languages, a quoted count and an error outside a test.
 - 2026-12-23 Close the holes the council found in the new checks.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-22 Start the work that finishes the roadmap, in ten branches.
 - 2026-12-22 Keep the language an application goes out in.
 - 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
-- 2026-12-22 Build a dmg and a zip for each kind of Mac, and refuse one that lets macOS load any http address.

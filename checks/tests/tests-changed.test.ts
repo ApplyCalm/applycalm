@@ -97,7 +97,11 @@ void test("a label with no reason is a fault, and the template's example is none
   assert.deepEqual(messagesOf([SOURCE], labelled("refactor", "Moves code.")), [message]);
   const template = "<!--\nExemption: why no test changes\n-->\r\nMoves code.";
   assert.deepEqual(messagesOf([SOURCE], labelled("refactor", template)), [message]);
+  const open = "Moves code.\n<!-- note -->\n<!--\nExemption: hidden in a comment nobody closed";
+  assert.deepEqual(messagesOf([SOURCE], labelled("refactor", open)), [message]);
   assert.deepEqual(messagesOf([SOURCE], labelled("refactor", "Hi.\r\nExemption: moved.")), []);
+  const after = "<!-- a -->\nExemption: moved --> there.";
+  assert.deepEqual(messagesOf([SOURCE], labelled("refactor", after)), []);
 });
 
 const refused = (path: string, label: string) =>
