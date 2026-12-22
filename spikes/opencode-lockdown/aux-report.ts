@@ -1,8 +1,8 @@
-// Prints what an --aux run found: bun run aux.ts runs/<name>/report.json
+// Prints what an --aux run found: bun run aux-report.ts runs/<name>/report.json
 import { argv } from "node:process";
 
 const path = argv[2];
-if (!path) throw new Error("usage: bun run aux.ts runs/<name>/report.json");
+if (!path) throw new Error("usage: bun run aux-report.ts runs/<name>/report.json");
 const report = await Bun.file(path).json();
 
 console.log("markers:", report.fileEvidence.markers, "| leaks:", report.leaks);
