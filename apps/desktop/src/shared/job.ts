@@ -275,6 +275,8 @@ export const FeedEventSchema = Schema.Union([
     saveable: Schema.Boolean,
     /** A held question, which the person answers with Yes or No alone (Question 79). */
     yesNo: Schema.optionalKey(Schema.Literal(true)),
+    /** The form's own options for the field, which the person may pick one of. */
+    options: Schema.optionalKey(Schema.Array(Schema.String)),
     ...at,
   }),
   Schema.Struct({

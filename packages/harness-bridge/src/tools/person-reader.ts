@@ -23,7 +23,7 @@ const ReadReply = Schema.Union([
   Schema.Struct({
     id: Schema.Int,
     kind: Schema.Literal("ask"),
-    refusal: Schema.NullOr(Schema.Literals(["question", "draft", "odd", "long"])),
+    refusal: Schema.NullOr(Schema.Literals(["question", "draft", "options", "odd", "long"])),
     yesNo: Schema.Boolean,
   }),
   Schema.Struct({

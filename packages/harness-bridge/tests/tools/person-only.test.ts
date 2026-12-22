@@ -213,6 +213,26 @@ void test("a read of Arabic words counts as three of the guard's reads, so a dra
   assert.ok((user + system) / 1000 < 10_000, `${(user + system) / 1000} ms`);
 });
 
+void test("a question's options are read as its draft is: with the question, for odd characters and for length", () => {
+  const question = "Which of these can you show us?";
+  assert.deepEqual(askVerdict({ question, options: ["A letter", "A reference"] }), {
+    refusal: undefined,
+    yesNo: false,
+  });
+  // The question names the thing and an option its number, which neither does alone.
+  for (const ask of [
+    { question, options: ["A letter", "Passport number"] },
+    { question: "Passport details", options: ["Number: 12"] },
+  ])
+    assert.notEqual(personOnly(ask), undefined, JSON.stringify(ask));
+  assert.equal(personOnly({ question, options: ["A letter", "Date of birth"] }), "options");
+  assert.equal(personOnly({ question, options: ["A let\u200bter"] }), "options");
+  assert.equal(
+    personOnly({ question, options: Array.from({ length: 12 }, () => "\ufdfa".repeat(300)) }),
+    "options",
+  );
+});
+
 void test("a read given 0.1 s of a draft past its reads stops near them", () => {
   const since = process.threadCpuUsage();
   assert.equal(personOnly(PAST_READS, 100), "long");

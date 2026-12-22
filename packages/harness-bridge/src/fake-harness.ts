@@ -94,7 +94,7 @@ export function withRefs(call: OneCall, tree: string): OneCall {
   return call;
 }
 
-// An act whose text the script names as the person's answer to a question, which the task holds.
+// An act whose text or option the script names as the person's answer to a question in the task.
 const AnswerOf = Schema.Struct({ answerOf: Schema.String });
 const asAnswerOf = Schema.decodeUnknownOption(AnswerOf);
 const answersOf = Schema.decodeUnknownOption(
@@ -106,7 +106,7 @@ const answersOf = Schema.decodeUnknownOption(
 );
 
 /**
- * The call with the text its act names by `{ answerOf: question }` given the person's answer to
+ * The call with the text or option its act names by `{ answerOf: question }` given the person's answer to
  * that question in the data on the last line of `task`, as the agent reads it. Any other call goes
  * as it is.
  */
@@ -114,7 +114,8 @@ export function withAnswers(call: OneCall, task: string): OneCall {
   const acting = asActing(call.arguments);
   if (Option.isNone(acting)) return call;
   const { action } = acting.value;
-  const named = asAnswerOf(action["text"]);
+  const field = Option.isSome(asAnswerOf(action["option"])) ? "option" : "text";
+  const named = asAnswerOf(action[field]);
   if (Option.isNone(named)) return call;
   const { answerOf } = named.value;
   const data = answersOf(task.slice(task.lastIndexOf("\n") + 1));
@@ -123,7 +124,7 @@ export function withAnswers(call: OneCall, task: string): OneCall {
     : undefined;
   if (given === undefined)
     throw new Error(`The turn's task holds no answer to ${JSON.stringify(answerOf)}`);
-  return { name: call.name, arguments: { action: { ...action, text: given.answer } } };
+  return { name: call.name, arguments: { action: { ...action, [field]: given.answer } } };
 }
 
 /** What the server answered one call of the fake, under the name of the tool it called. */

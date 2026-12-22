@@ -241,6 +241,8 @@ export const NewRunEvent = Schema.Union([
     draft: Schema.String,
     saveable: Schema.Boolean,
     yesNo: Schema.optionalKey(Schema.Literal(true)),
+    /** The form's own options for the field, which the person may pick one of. */
+    options: Schema.optionalKey(Schema.Array(Schema.String)),
     /** The tab changed hands without a handoff or an early end in the feed. */
     needsHandBack: Schema.optionalKey(Schema.Literal(true)),
     ...at,

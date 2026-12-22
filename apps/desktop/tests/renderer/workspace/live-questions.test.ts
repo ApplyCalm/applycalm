@@ -77,6 +77,13 @@ void test("a held question's card takes Yes or No and shows no draft (Question 7
   });
 });
 
+void test("a question's card shows the options its form offers", () => {
+  const options = ["LinkedIn", "A friend", "Other"];
+  const events = [{ ...asked(1, "How did you hear about us?", 20), options }];
+  const card = applicationOf(view([run(events)]), WORDS, NOW).feed.at(-1);
+  assert.deepEqual(card?.kind === "question" ? card.options : [], options);
+});
+
 void test("a question about this job only offers no saving", () => {
   const shown = applicationOf(
     view([run([asked(1, WHY, 20, false)])], { fillDue: false }),

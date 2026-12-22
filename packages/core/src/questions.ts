@@ -17,6 +17,12 @@ export const QuestionAsk = Schema.Struct({
   question: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1000)),
   /** An answer the agent drafted from the profile, which the person edits. */
   draft: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(4000))),
+  /** What the form offers for a field that takes one of a short list, which the person picks from. */
+  options: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(300))).check(
+      Schema.isMaxLength(12),
+    ),
+  ),
   /** False for a question about this job only, whose answer the person may not save. */
   saveable: Schema.optionalKey(Schema.Boolean),
 });
@@ -141,11 +147,12 @@ const applicationOf = (id: number) =>
 /**
  * Asks the person `question` for run `id`'s application, and answers with its number there. The
  * application waits on the person. A question the application has already is refused. A question
- * that takes only Yes or No (`yesNo`) keeps no draft, as its card shows none (Question 79).
+ * that takes only Yes or No (`yesNo`) keeps no draft and no options, as its card shows none
+ * (Question 79).
  */
 export const askQuestion = (
   id: number,
-  { question, draft, saveable }: QuestionAsk,
+  { question, draft, options = [], saveable }: QuestionAsk,
   yesNo = false,
 ) =>
   Effect.gen(function* () {
@@ -170,6 +177,7 @@ export const askQuestion = (
         draft: yesNo ? "" : (draft ?? ""),
         saveable: saveable ?? true,
         ...(yesNo ? { yesNo } : {}),
+        ...(yesNo || options.length === 0 ? {} : { options: [...new Set(options)] }),
         at: happened,
       };
       yield* append(id, [event]);

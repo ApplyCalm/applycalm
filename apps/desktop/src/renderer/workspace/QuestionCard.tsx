@@ -11,10 +11,16 @@ import { CARD, HEADING } from "./Cards.tsx";
 import { pressOnce } from "./choice-press.ts";
 import { KeepPlace } from "./feed-follow.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
+import { QuestionOptions } from "./QuestionOptions.tsx";
 import { useRunActions } from "./run-actions.ts";
 
 interface QuestionProps {
   readonly item: Extract<FeedItem, { kind: "question" }>;
+}
+
+interface AnswerProps extends QuestionProps {
+  /** The id of the question's words. */
+  readonly prompt: string;
 }
 
 export function focusAnswer() {
@@ -51,39 +57,53 @@ function Answered({ item }: QuestionProps) {
 /**
  * The person's answer, the agent's draft at first, and whether to save it for later applications,
  * which a question about this job only does not offer. The header's Go to question finds it. Both
- * stay as the person left them when they open another application and come back.
+ * stay as the person left them when they open another application and come back. Where the form
+ * offers options, a press on one sends it, and the field takes any other answer.
  */
-function AnswerForm({ item }: QuestionProps) {
+function AnswerForm({ item, prompt }: AnswerProps) {
   const { t } = useTranslation();
   const actions = useRunActions();
-  const { number } = item;
+  const { number, options = [] } = item;
   const { text, save, write, tick, sent } = useAnswerDraft(number, item.draft);
-  const send = () => {
+  const [off, setOff] = useState(false);
+  const pressed = useRef(false);
+  const send = (answer: string) => {
     if (actions === undefined || number === undefined) return;
     // The draft goes once the answer is kept: one not kept stays, as the field still shows it.
-    void actions.answerQuestion(number, text.trim(), save).then(sent);
+    void pressOnce(pressed, setOff, () =>
+      actions.answerQuestion(number, answer.trim(), save).then(sent),
+    );
   };
   return (
     <form
       data-part="answer"
       onSubmit={(event) => {
         event.preventDefault();
-        send();
+        send(text);
       }}
       className="mt-3 flex flex-col gap-3"
     >
+      {options.length === 0 ? null : (
+        <QuestionOptions
+          labelledBy={prompt}
+          options={options}
+          chosen={text}
+          disabled={off}
+          onPick={send}
+        />
+      )}
       <TextField
-        label={t("question.answer")}
-        defaultValue={text}
+        label={options.length === 0 ? t("question.answer") : t("question.other")}
+        defaultValue={options.includes(text) ? "" : text}
         multiline
-        rows={5}
+        rows={options.length === 0 ? 5 : 2}
         onChange={write}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         {item.saveable === false ? null : (
           <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
         )}
-        <Button type="submit" kind="main" icon={Send} pointing disabled={text.trim() === ""}>
+        <Button type="submit" kind="main" icon={Send} pointing disabled={off || text.trim() === ""}>
           {t("question.send")}
         </Button>
       </div>
@@ -174,7 +194,11 @@ function PendingQuestion({ item }: QuestionProps) {
         {item.question}
       </ContentText>
       <div id={body} hidden={!open}>
-        {item.yesNo === true ? <ChoiceForm item={item} /> : <AnswerForm item={item} />}
+        {item.yesNo === true ? (
+          <ChoiceForm item={item} />
+        ) : (
+          <AnswerForm item={item} prompt={prompt} />
+        )}
       </div>
     </>
   );
