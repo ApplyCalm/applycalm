@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Wait for the feed's first move to its end before the thread tests scroll it, which failed the Release run on GitHub's Mac.
 - 2026-12-23 Test that no try of the agent to submit a filled Lever-style or Ashby-style form reaches the site.
 - 2026-12-23 Give the packer ready-made Mac and Windows icons, since its own converter hung on GitHub's machines.
 - 2026-12-23 Close a gap in how the checks read code, and count a reason in a pull request only where GitHub shows it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-22 Ask for a test that fails without the change.
 - 2026-12-22 Fill a job board's own form after the person's yes.
 - 2026-12-22 Mark a saved application that goes by a job board's form.
-- 2026-12-22 Start the work that finishes the roadmap, in ten branches.
