@@ -74,8 +74,11 @@ function tasksOf(plan: Plan, root: string, cwd: string): Task[] {
 
 const failed = (results: readonly TaskResult[]) => results.filter((result) => result.code !== 0);
 
-/** The count of failed tests Bun ends with, or Node, which counts one that ran too long by itself. */
-const FAILED_TESTS = /^(?: *[1-9]\d* fail|[ℹ#] (?:fail|cancelled) [1-9]\d*)$/m;
+/**
+ * The count of failed tests, or of errors outside them, that Bun ends with. Node counts a test that
+ * ran too long by itself.
+ */
+const FAILED_TESTS = /^(?: *[1-9]\d* (?:fail|errors?)|[ℹ#] (?:fail|cancelled) [1-9]\d*)$/m;
 
 /** What kept a runner from its tests' end, or undefined when each that failed names failed tests. */
 export function runFault(results: readonly TaskResult[]): string | undefined {
@@ -105,10 +108,13 @@ async function copyBase(range: Range, copy: string, changes: readonly Change[]):
   );
   if (install?.code !== 0)
     throw new Error(`The base's packages did not install:\n${install?.output}`);
-  // A helper with a changed test of its own is the code under test, so the base keeps its own.
+  const kinds = new Set(changes.map(kindOf));
+  const isHelpersOnly = !(["source", "words", "spike"] as const).some((kind) => kinds.has(kind));
+  // When only helpers changed, one with a changed test of its own is the code under test, so the
+  // base keeps its own. Beside other code it would fail there and prove nothing about that code.
   const tested = new Set(
     changes
-      .filter((change) => kindOf(change) === "test" && change.adds)
+      .filter((change) => isHelpersOnly && kindOf(change) === "test" && change.adds)
       .map(({ path }) => path.replace(/\.test\.tsx?$/, "")),
   );
   const tests = changes.filter(

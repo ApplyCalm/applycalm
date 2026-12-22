@@ -94,6 +94,14 @@ interface Loop {
   readonly to: number;
 }
 
+/** The strings of the list written at `at`, or none when code after it could change the list. */
+function stringsOf(tokens: readonly Token[], at: number): string[] {
+  if (!isCode(tokens[at], "[")) return [];
+  const end = matchingToken(tokens, at, "[", "]");
+  if (![")", ";", "as", "satisfies"].some((after) => isCode(tokens[end + 1], after))) return [];
+  return tokens.slice(at, end).flatMap(({ kind, text }) => (kind === "string" ? [text] : []));
+}
+
 function loopsIn(tokens: readonly Token[]): Loop[] {
   return tokens.flatMap((token, at) => {
     if (!isCode(token, "for") || !isCode(tokens[at + 1], "(")) return [];
@@ -104,10 +112,9 @@ function loopsIn(tokens: readonly Token[]): Loop[] {
     const named = tokens.findIndex(
       (one, i) => isCode(one, "const") && tokens[i + 1]?.text === tokens[of + 1]?.text,
     );
-    const isNamed = tokens[of + 1]?.kind === "word" && named !== -1;
-    const closes = tokens.findIndex((one, i) => i > named && isCode(one, ";"));
-    const list = isNamed ? tokens.slice(named, closes) : tokens.slice(of, end);
-    const strings = list.filter(({ kind }) => kind === "string").map(({ text }) => text);
+    const isNamed = tokens[of + 1]?.kind === "word" && named !== -1 && of + 2 === end;
+    const value = tokens.findIndex((one, i) => i > named && isCode(one, "="));
+    const strings = stringsOf(tokens, (isNamed ? value : of) + 1);
     return [{ name, strings, from: end, to: bodyEnd(tokens, end + 1) }];
   });
 }
