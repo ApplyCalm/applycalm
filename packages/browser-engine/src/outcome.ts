@@ -2,7 +2,8 @@
 // Journey B step 9). It works on any site by the words a person would read, in English and Arabic.
 // A false "applied" is worse than a missed one, so all that is not plain is unclear.
 import { namesSending } from "./guard/sends.ts";
-import { wordsOf } from "./guard/words.ts";
+import { isOne, setOf, wordsOf } from "./guard/words.ts";
+import { deniesIt, type Sentence, sentencesOf, saysArrived } from "./arrived.ts";
 
 /** What the frames of a page show a person. No value of a field is read. */
 export interface PageSaid {
@@ -15,73 +16,16 @@ export interface PageSaid {
   /** Whether the page marks a field as wrong. */
   readonly invalid: boolean;
   readonly buttons: readonly string[];
-  /** The name of the button under the pointer or the focus as the person pressed. */
+  /** The name of the button the person pressed. */
   readonly pressed?: string | undefined;
 }
 
 export type Outcome = "applied" | "unclear";
 
-// Each reads a sentence in the small letters and plain Arabic letters `wordsOf` gives.
-const YOURS = "(?:your|the|this) (?:job )?application";
-const SAYS: readonly RegExp[] = [
-  /\bthank(?:s| you)(?: (?:so|very) much)? for (?:applying|your (?:job )?application|(?:submitting|sending|completing) your (?:job )?application)\b/,
-  new RegExp(
-    `\\b${YOURS} (?:has been|have been|was|is|has)(?: now)?(?: successfully)?(?: been)? (?:submitted|received|sent)\\b`,
-  ),
-  new RegExp(`\\b(?:received|submitted|sent) ${YOURS}\\b`),
-  /\bsuccessfully applied\b/,
-  /^(?:job )?application(?: successfully)? (?:submitted|received|sent)(?: successfully)?$/,
-  /(?:^| )(?:تم|لقد تم)(?: بنجاح)? (?:استلام|تسلم|ارسال|تقديم) (?:طلبك|طلبكم|طلب التوظيف|طلب التقديم)(?: |$)/,
-  /(?:^| )(?:استلمنا|تلقينا|وصلنا|تسلمنا) (?:طلبك|طلبكم)(?: |$)/,
-  /(?:^| )تم (?:التقديم|ارسال الطلب|استلام الطلب|تقديم الطلب) بنجاح(?: |$)/,
-  /(?:^| )شكرا(?: لك| لكم| جزيلا)?(?: علي)? (?:لتقديمك|لتقديمكم|لتقدمك|لتقدمكم|تقديمك|تقديمكم|تقدمك|للتقديم|التقديم|تقديم طلبك|لتقديم طلبك|لارسال طلبك|ارسال طلبك)(?: |$)/,
-];
-
-// A list of the steps of hiring, or of what the person sent another day, names its steps alone.
-const STAGE =
-  /^(?:withdraw(?: application)?|(?:phone |first |final )?interviews?|(?:job )?offer|assessment|screening|المقابله|عرض العمل)$/;
-
-const wordSet = (words: string): ReadonlySet<string> => new Set(words.split(" "));
-// Before what the page says, these make it a condition, a denial or an old application.
-const NOT_YET = wordSet(
-  "once after when if until before unless whether not never no cannot already will would could should must please yet لم لن لا اذا عند عندما بعد بمجرد حين قبل حتي سوف سيتم يرجي",
-);
-// Right after it, these make it one.
-const DEPENDS = wordSet(
-  "when once if after only by before until unless without as عند عندما اذا بعد قبل بمجرد",
-);
-const WRONG =
-  /\b(?:went wrong|try again|an error|errors|failed to|not (?:been )?(?:submitted|received|sent)|please (?:correct|fix|complete))\b|(?:^| )(?:حدث خطا|حاول مره|حاول مجددا|فشل|تعذر|يرجي تصحيح|يرجي اكمال)(?: |$)/;
-
-// The page still asks something of the person, or the job is gone, whatever else it thanks for.
-const NOT_OVER =
-  /\b(?:not (?:yet )?complete|incomplete|almost (?:done|there|finished)|to (?:finish|complete)|(?:verify|confirm|activate) your|more questions|draft|step \d+ of \d+|expired|no longer|closed|enter the code|(?:could|was) not)\b|(?:^| )(?:غير مكتمل|لاكمال|لانهاء|اكمل|(?:تحقق|التحقق) من|(?:تاكيد|اكد) (?:عنوان )?بريدك|مسوده|ادخل الرمز|انتهت|مغلق|لم يعد|(?:ال)?خطوه \d+ من \d+)(?: |$)/;
-// After what the page says, these make it a word of another day, another job or a copy. So does
-// any number, as in a date.
-const ELSEWHERE =
-  /\d|\b(?:previously|before|already|another|other|different|back|incorrectly|ago|draft|to your (?:email|inbox))\b|(?:^| )(?:سابقا|مسبقا|من قبل|ك?مسوده|اخري|اخر|الي بريدك)(?: |$)/;
-
-/** The sentences of `text` in plain letters. A line ends one too, as a heading has no full stop. */
-const sentencesOf = (text: string): readonly string[] =>
-  text
-    .split(/[\n.!?؟:;؛]+/)
-    .map((sentence) => wordsOf(sentence).join(" "))
-    .filter((sentence) => sentence !== "");
-
-/** Whether `sentence` says plainly that an application arrived. */
-function saysArrived(sentence: string): boolean {
-  return SAYS.some((says) => {
-    const found = says.exec(sentence);
-    if (found === null) return false;
-    const before = sentence.slice(0, found.index).split(" ");
-    const rest = sentence.slice(found.index + found[0].length).trim();
-    const [next = ""] = rest.split(" ");
-    const depends = before.some((word) => NOT_YET.has(word)) || DEPENDS.has(next);
-    return !depends && !ELSEWHERE.test(rest);
-  });
-}
-
-const SUBMITS = wordSet("submit send ارسال ارسل");
+const SUBMITS = setOf("submit send ارسال ارسل");
+// A button that only moves on belongs to a form that goes on, as "Continue" and "Save and next" do.
+const MOVES_ON =
+  /^(?:save (?:and )?)?(?:next|continue|proceed)(?: (?:step|page|now|application|to (?:the )?next (?:step|page)))?$|^(?:حفظ )?و?(?:ال)?(?:تالي|متابعه|تابع|استمرار|استمر)(?: (?:الي )?(?:الخطوه|الصفحه|الطلب|التقديم)(?: التاليه)?)?$/;
 
 // A thank-you page may keep a box for news. More fields than these are a form that goes on.
 const MOST_LEFT = 2;
@@ -92,16 +36,36 @@ function stillAsks(before: PageSaid, after: PageSaid): boolean {
   // A page may keep a box for news under each of its pages, so one name in both is no sign.
   const kept = after.fields.filter((name) => name !== "" && before.fields.includes(name));
   if (kept.length > 0 && kept.length * 2 >= before.fields.length) return true;
-  return after.buttons.some((name) => wordsOf(name).some((word) => SUBMITS.has(word)));
+  return after.buttons.some((name) => {
+    const words = wordsOf(name);
+    return words.some((word) => SUBMITS.has(word)) || MOVES_ON.test(words.join(" "));
+  });
+}
+
+/** Whether the person pressed a button that sends an application or moves it on. */
+export const pressSends = ({ pressed = "" }: PageSaid): boolean => namesSending(pressed, "button");
+
+const SENDS = setOf("submit apply send ارسال ارسل تقديم قدم تقدم");
+// These end a form too, unless the button saves it, as "Save and finish" does.
+const ENDS = setOf("finish complete confirm finalise finalize انهاء اتمام اكمال تاكيد");
+const SAVES = setOf("save حفظ");
+const LEAVES = setOf("later draft exit close cancel لاحقا مسوده خروج اغلاق الغاء");
+
+/** Whether the button the person pressed sends the whole form, and does not save it or move on. */
+export function pressSubmits(before: PageSaid): boolean {
+  if (!pressSends(before)) return false;
+  const words = wordsOf(before.pressed ?? "");
+  const has = (of: ReadonlySet<string>) => words.some((word) => isOne(word, of));
+  return !has(LEAVES) && (has(SENDS) || (has(ENDS) && !has(SAVES)));
 }
 
 /**
- * Whether `before` could send an application: a form of more than one box, or a last page that only
- * shows what was filled. One box alone is a search, a sign-up or a sign-in by email.
+ * Whether `before` could send an application: its last button was pressed, on a form of more than
+ * one box or a last page that only shows what was filled. One box alone is a search, a sign-up or
+ * a sign-in by email.
  */
 const couldApply = (before: PageSaid): boolean =>
-  !before.password &&
-  (before.file || before.fields.length > 1 || (before.fields.length === 0 && pressSends(before)));
+  !before.password && pressSubmits(before) && (before.file || before.fields.length !== 1);
 
 /**
  * What `after`, the page once a site answered, says of the form that `before` showed as the person
@@ -110,12 +74,8 @@ const couldApply = (before: PageSaid): boolean =>
  */
 export function outcomeOf(before: PageSaid, after: PageSaid): Outcome {
   if (!couldApply(before) || stillAsks(before, after)) return "unclear";
-  const shown = new Set(sentencesOf(before.text));
-  const fresh = sentencesOf(after.text).filter((sentence) => !shown.has(sentence));
-  const denies = [WRONG, STAGE, NOT_OVER];
-  if (fresh.some((sentence) => denies.some((words) => words.test(sentence)))) return "unclear";
+  const shown = new Set(sentencesOf(before.text).map(({ words }) => words));
+  const fresh = sentencesOf(after.text).filter(({ words }: Sentence) => !shown.has(words));
+  if (fresh.some(deniesIt)) return "unclear";
   return fresh.some(saysArrived) ? "applied" : "unclear";
 }
-
-/** Whether the person pressed a button that sends an application or moves it on. */
-export const pressSends = ({ pressed = "" }: PageSaid): boolean => namesSending(pressed, "button");

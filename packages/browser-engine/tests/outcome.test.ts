@@ -72,6 +72,114 @@ void test("words that say it did not arrive, or only may, are unclear", () => {
     assert.equal(after(text), "unclear", text);
 });
 
+void test("words that deny it, or ask whether it arrived, are unclear however they are written", () => {
+  for (const text of [
+    "You haven't submitted your application yet.",
+    "You haven’t submitted your application yet.",
+    "You havenʼt submitted your application",
+    "You havent submitted your application",
+    "Sorry, we haven't received your application.",
+    "We hadn’t received your application",
+    "We can't say we received your application",
+    "Nobody received your application",
+    "Nobody at Orchard Lane has received your application",
+    "None of us received your application",
+    "We are unable to say we received your application",
+    "We failed after we received your application",
+    "Your application has been submitted to nobody",
+    "Your application was received? Not yet",
+    "Has the team received your application?",
+    "Have you submitted your application",
+    "Make sure your application has been submitted",
+    "Check your application was received",
+    "Anyone who sent your application can see it",
+    "Thank you for applying. Unfortunately your application wasn't submitted",
+    "Thank you for applying. We haven't received your application",
+    "Thank you for applying. We were unable to submit it",
+    "Thank you for applying. The upload failed",
+    "ما استلمنا طلبك",
+    "لم يتم استلام طلبك",
+    "لن يكون قد تم استلام طلبك",
+    "لا نعرف إن تم استلام طلبك",
+    "ليس صحيحًا أنه تم استلام طلبك",
+    "غير مؤكد أنه تم استلام طلبك",
+    "تعذر القول إنه تم استلام طلبك",
+    "شكرًا لتقديمك. ما وصلنا طلبك بعد",
+    "هل تم استلام طلبك؟",
+  ])
+    assert.equal(after(text), "unclear", text);
+});
+
+void test("a greeting, a name or a plain start before the words changes nothing", () => {
+  for (const text of [
+    "Congratulations Mira, your application has been submitted",
+    "This is to confirm that we have received your application.",
+    "Hi Mira, we've received your application",
+    "The hiring team at Orchard Lane has received your application",
+    "Thank you for your interest in Orchard Lane, we have received your application",
+    "Your application has been received and no further action is needed",
+    "تهانينا! لقد استلمنا طلبك",
+    "مرحبا، تم استلام طلبك",
+  ])
+    assert.equal(after(text), "applied", text);
+});
+
+void test("a step of a form that goes on is unclear, in Arabic digits and words too", () => {
+  const thanks = "شكرًا لتقديمك";
+  for (const text of [
+    `${thanks}\nالخطوة ٢ من ٣`,
+    `${thanks}\nالخطوة ۲ من ۳`,
+    `${thanks}\nالخطوة الثانية من ثلاث`,
+    `${thanks}\n٢ من ٣`,
+    "تم استلام طلبك في ٢٠٢٣",
+    "Thank you for applying\nStep two of three",
+    "Thank you for applying\nStep 2/3",
+    "Thank you for applying\nPage 2 of 3",
+  ])
+    assert.equal(after(text), "unclear", text);
+  for (const name of ["Continue", "Next", "Save and continue", "متابعة", "التالي"])
+    assert.equal(after(thanks, { buttons: [name] }), "unclear", name);
+  for (const name of ["Continue browsing jobs", "Close"])
+    assert.equal(after(thanks, { buttons: [name] }), "applied", name);
+});
+
+void test("a press that saves, leaves or only moves on sent no application", () => {
+  const said = page("Your application has been submitted");
+  for (const pressed of [
+    "Save and exit",
+    "Save",
+    "Save and finish later",
+    "Submit later",
+    "Save and continue",
+    "Continue",
+    "Next",
+    "Cancel",
+    "حفظ وخروج",
+    "حفظ",
+    "",
+  ])
+    assert.equal(outcomeOf({ ...FORM, pressed }, said), "unclear", pressed);
+  for (const pressed of [
+    "Submit",
+    "Apply now",
+    "Finish",
+    "Review and submit",
+    "إرسال الطلب",
+    "تقديم",
+  ])
+    assert.equal(outcomeOf({ ...FORM, pressed }, said), "applied", pressed);
+});
+
+void test("a list of the person's applications tells of no one of them", () => {
+  for (const text of [
+    "My applications\nNurse\nApplication submitted",
+    "Your applications (3)\nBaker\nApplication received",
+    "طلباتي\nممرض\nتم استلام طلبك",
+  ])
+    assert.equal(after(text), "unclear", text);
+  assert.equal(after("Application submitted\nView my applications"), "applied");
+});
+
 void test("words about another application, a draft or a closed job are unclear", () => {
   for (const text of [
     "Your application was submitted previously",
