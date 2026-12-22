@@ -86,6 +86,12 @@ export function clock(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
 }
 
+/** A day with its year and the time of day, as "Dec 22, 2026, 10:15 AM". */
+export function dayAndClock(date: Date, locale: Locale): string {
+  const style = { dateStyle: "medium", timeStyle: "short" } as const;
+  return new Intl.DateTimeFormat(locale, style).format(date);
+}
+
 export function duration(seconds: number, locale: Locale): string {
   const minutes = Math.floor(seconds / 60);
   const remaining = seconds % 60;

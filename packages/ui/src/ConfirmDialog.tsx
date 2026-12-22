@@ -45,7 +45,12 @@ export function ConfirmDialog({
       }}
     >
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-(--shade)" />
+        {/* Base UI leaves the shade out of a dialog that another one opened, such as Settings. */}
+        <AlertDialog.Backdrop
+          forceRender
+          data-part="confirm-shade"
+          className="fixed inset-0 z-40 bg-(--shade)"
+        />
         <AlertDialog.Popup
           ref={hold}
           finalFocus={finalFocus}

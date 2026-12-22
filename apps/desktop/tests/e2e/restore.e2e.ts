@@ -24,8 +24,8 @@ import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { chromium, type Page } from "playwright-core";
 import { ENCRYPTED_MARK } from "../../src/main/kept-sign-ins.ts";
-import { exportWorkspace } from "../../src/main/workspace-export.ts";
-import { count } from "../../src/renderer/format.ts";
+import { exportWorkspace, stampedAt } from "../../src/main/workspace-export.ts";
+import { count, dayAndClock } from "../../src/renderer/format.ts";
 import { appearIn } from "./appear.ts";
 import {
   assertNoErrorsLogged,
@@ -218,6 +218,22 @@ async function showsRestored(userData: string, port: string | undefined, languag
   }
 }
 
+/** The dialog says which copy it is, what changes, what is kept and which files are missing. */
+async function readsWhatHappens(page: Page, copy: string, language: "en" | "ar") {
+  const say = messagesOf(language);
+  const asks = page.getByRole("alertdialog", { name: say("settings.data.restoreAsk") });
+  await shown(asks.getByText(copy, { exact: true }));
+  await shown(asks.getByText(/workspace-before-restore-\d{8}-\d{6}$/));
+  await shown(asks.getByText(say("settings.data.restoreReplaces")));
+  const made = stampedAt(copy);
+  assert.ok(made !== undefined);
+  const when = dayAndClock(made, language);
+  await shown(asks.getByText(say("settings.data.restoreMade", { when })));
+  // Settings is a dialog too, and the page behind this one is dimmed all the same.
+  await shown(page.locator("[data-part=confirm-shade]"));
+  await shown(asks.getByText(say("settings.data.restoreMissing", { missing: count(2, language) })));
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(`in ${language}, a workspace comes back from its export`, LIMIT, async () => {
     const say = messagesOf(language);
@@ -235,11 +251,7 @@ for (const language of ["en", "ar"] as const) {
       choose(copy);
       await restore.click();
       const asks = page.getByRole("alertdialog", { name: say("settings.data.restoreAsk") });
-      await shown(asks.getByText(copy, { exact: true }));
-      await shown(asks.getByText(/workspace-before-restore-\d{8}-\d{6}$/));
-      await shown(
-        asks.getByText(say("settings.data.restoreMissing", { missing: count(2, language) })),
-      );
+      await readsWhatHappens(page, copy, language);
       const places = [
         [dirname(copy), "/Users/sample/Documents"],
         [userData, "/Users/sample/Library/Application Support/ApplyCalm"],
