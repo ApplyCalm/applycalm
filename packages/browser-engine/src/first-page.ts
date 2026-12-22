@@ -1,5 +1,6 @@
 import type { BrowserWindow, WebContents } from "electron";
 import { lookOf, setLook } from "./look.ts";
+import { opensPage, pageEmptied } from "./page-owners.ts";
 
 type Failure = { readonly failed: "ERR_FAILED" | "ERR_TIMED_OUT" };
 const starting = new WeakMap<WebContents, Promise<void | Failure>>();
@@ -70,6 +71,7 @@ export async function openAddress(
     if (failure && !page.isDestroyed()) return reportFailure(failure.failed);
   }
   if (page.isDestroyed()) return;
+  opensPage(page, address.href, "person");
   // Electron already reported why the site failed through did-fail-load.
   page.loadURL(address.href).catch(() => reportFailure());
 }
@@ -85,6 +87,7 @@ export async function emptyPage(page: WebContents): Promise<void> {
   const commit = () => {
     blank.add(page);
     page.navigationHistory.clear();
+    pageEmptied(page);
   };
   page.on("will-prevent-unload", leave);
   page.prependOnceListener("did-navigate", commit);

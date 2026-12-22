@@ -9,9 +9,15 @@ import { cutOff, endWorkingRuns } from "@applycalm/core/resume";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
-import { fillOwner } from "../../src/main/fill-control.ts";
+import { fillOwner, runBegan } from "../../src/main/fill-control.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
-import { type Driven, sharedRuns, tookControl } from "../../src/main/job-tools.ts";
+import {
+  type Driven,
+  givePersonTab,
+  sentByPerson,
+  sharedRuns,
+  tookControl,
+} from "../../src/main/job-tools.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
@@ -85,4 +91,52 @@ void test("a tab the person took is theirs after a crash", async () => {
   runs.working.set(application, Effect.runFork(Effect.never));
   await tookControl(runs, application, driven);
   assert.equal(await afterCrash(application), "person");
+});
+
+void test("the person's Send it while a later fill starts leaves them the tab after a crash", async () => {
+  const { application, runs } = await filling();
+  runs.working.set(application, Effect.runFork(Effect.never));
+  sentByPerson(runs, application);
+  assert.equal(await afterCrash(application), "person");
+});
+
+void test("their Send it as a fill's end is saved, or on a job link's turn, does too", async () => {
+  const saving = await filling();
+  saving.driven.run = "saving";
+  sentByPerson(saving.runs, saving.application);
+  assert.equal(await afterCrash(saving.application), "person");
+  const link = await filling();
+  link.runs.driven.delete(link.application);
+  sentByPerson(link.runs, link.application);
+  assert.equal(await afterCrash(link.application), "person");
+});
+
+void test("a tab the person took before the fill's harness started is theirs after a crash", async () => {
+  for (const at of ["run", "starting"] as const) {
+    const { application, run, runs, driven } = await filling();
+    driven.run = at === "run" ? run : at;
+    await tookControl(runs, application, driven);
+    assert.equal(await afterCrash(application), "person", at);
+  }
+});
+
+void test("a form the page sent by itself leaves them the tab before its note is kept", async () => {
+  const { application, runs } = await filling();
+  givePersonTab(runs, application);
+  assert.equal(await afterCrash(application), "person");
+});
+
+void test("a run that begins once the tab is the person's says so", async () => {
+  const { application, run, runs, driven } = await filling();
+  const scope = { application, link: "https://orchard-lane.example/jobs/1", turn: "" };
+  const over = new AbortController().signal;
+  await runBegan(runs, scope, { owner: driven }, { run, over });
+  assert.equal(runs.latestRun.get(application)?.run, run);
+  driven.owner.toPerson();
+  await runBegan(runs, scope, { owner: driven }, { run, over });
+  assert.equal(await afterCrash(application), "person");
+  const asked = await filling();
+  const sent = { ...scope, application: asked.application, unsent: () => false };
+  await runBegan(asked.runs, sent, {}, { run: asked.run, over });
+  assert.equal(await afterCrash(asked.application), "person");
 });

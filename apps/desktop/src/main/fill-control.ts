@@ -2,8 +2,8 @@ import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { pauseQuestions } from "@applycalm/core/questions";
 import { tabWithPerson } from "@applycalm/core/resume";
 import { Effect } from "effect";
-import type { Driven, Runs } from "./job-tools.ts";
-import type { AnyScope, Current } from "./job-run.ts";
+import type { Driven, Made, Runs } from "./job-tools.ts";
+import type { AnyScope, Current, JobRunOptions } from "./job-run.ts";
 import { jobUnderWay } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -50,9 +50,39 @@ export interface FillOwner extends TabOwner {
   readonly refused: (reason: "button" | "post") => Promise<void>;
 }
 
+type Saves = Pick<Runs, "quitting"> & { readonly options: Pick<JobRunOptions, "workspace"> };
+
 /** A press can land after the turn has left the queue. Quit still waits for its write. */
-const save = (runs: Runs, application: number, change: Parameters<Workspace>[0]) =>
+const save = (runs: Saves, application: number, change: Parameters<Workspace>[0]) =>
   jobUnderWay(runs.quitting, application, runs.options.workspace(Effect.asVoid(change)));
+
+/**
+ * Keeps on the run at work that the tab is the person's, as they get it: the notes of a form or of
+ * the turn's end wait behind other writes, and the app can close before them.
+ */
+export function keepPersonsTab(
+  runs: Saves & { readonly options: Pick<JobRunOptions, "takeFailed"> },
+  application: number,
+): void {
+  void save(runs, application, tabWithPerson(application)).catch(runs.options.takeFailed);
+}
+
+/**
+ * Notes the run that just began for the turn of `scope`, and on the run that the tab is the
+ * person's already, where they took it or pressed Send it while the turn waited to start.
+ */
+export async function runBegan(
+  runs: Pick<Runs, "latestRun" | "options">,
+  scope: { readonly application: number; readonly unsent?: () => boolean },
+  made: Made,
+  began: { readonly run: number; readonly over: AbortSignal },
+): Promise<void> {
+  const { application } = scope;
+  runs.latestRun.set(application, began);
+  const unsent = scope.unsent?.() ?? true;
+  if (!unsent || made.owner?.owner.isPersons() === true)
+    await runs.options.workspace(tabWithPerson(application));
+}
 
 export function fillOwner(runs: Runs, application: number, driven: Driven, run: number): FillOwner {
   // The page can post a form before the harness starts. A Send it or Take control before the tools
@@ -76,7 +106,7 @@ export function fillOwner(runs: Runs, application: number, driven: Driven, run: 
     refused: async (reason) => {
       driven.owner.toPerson();
       // The run keeps whose tab it is before it ends, as the app can close in between.
-      await Promise.all([refusal(reason), save(runs, application, tabWithPerson(run))]);
+      await Promise.all([refusal(reason), save(runs, application, tabWithPerson(application))]);
     },
   };
 }

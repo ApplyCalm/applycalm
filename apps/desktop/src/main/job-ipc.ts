@@ -12,6 +12,7 @@ import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
 import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
 import { keepAnswersFile } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
+import { handedTo } from "@applycalm/browser-engine/page-owners";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
@@ -180,6 +181,7 @@ function handedBack(services: JobServices, application: string, ordered: Ordered
   const id = Number(application);
   return services.runs.handBack(id, () => {
     personHandsBack(services.tab());
+    handedTo(services.tab(), id);
     dropForms();
     const saved = services.workspace(handBack(id)).then(() => services.changed(id));
     const ready = ordered(application, async (current) => {

@@ -13,6 +13,7 @@ import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/p
 import { readLabelled } from "./labelled.ts";
 import { linksOf } from "./links.ts";
 import { connectionTo } from "./connection.ts";
+import { readableFor } from "./page-owners.ts";
 import { resolverOf } from "./resolver.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 import { type Found, hideValues } from "./values-page.ts";
@@ -488,6 +489,8 @@ export function pageReaderFor(
     if (late.over || closed()) return undefined;
     const before = refusalAt(page.getURL());
     if (before !== undefined) return { refused: before };
+    // Another application's page stays until this one's own opens, with what is filled in there.
+    if (application !== undefined && !readableFor(page, application)) return { refused: "no_page" };
     const open = await playwright.open();
     if (open === undefined || late.over || closed()) return undefined;
     const reading = state.documents;

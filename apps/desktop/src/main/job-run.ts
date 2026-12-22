@@ -5,7 +5,14 @@ import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
-import { answeredAtWork, asQueued, type FillOwner, freeFor, unsentSince } from "./fill-control.ts";
+import {
+  answeredAtWork,
+  asQueued,
+  type FillOwner,
+  freeFor,
+  runBegan,
+  unsentSince,
+} from "./fill-control.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
@@ -40,6 +47,7 @@ import { startAfterHandover, tabReaders } from "./job-handover.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
+import { heldTabs } from "./held-tabs.ts";
 import {
   activityOf,
   browserActivityOf,
@@ -50,7 +58,6 @@ import {
   type Runs,
   sharedRuns,
   stopDriving,
-  heldTabs,
   takeControl,
   personDrives,
 } from "./job-tools.ts";
@@ -303,9 +310,9 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
   const run = await workspace(startRun(scope.application, harnessId));
   const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
   const turnOver = new AbortController();
-  runs.latestRun.set(scope.application, { run, over: turnOver.signal });
   closeQuestion(runs, scope.application);
   try {
+    await runBegan(runs, scope, made, { run, over: turnOver.signal });
     changed(scope.application);
     await workspace(addRunEvent(run, agentUsed(agent)));
     // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.

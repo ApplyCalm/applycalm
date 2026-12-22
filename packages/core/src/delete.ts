@@ -6,7 +6,6 @@ import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationFolder } from "./applications.ts";
 import { folderOf } from "./attachments.ts";
-import { runsOf } from "./runs.ts";
 
 /** Deletes the rows that name application `id`, each before the row it names. */
 const deleteRows = (id: number) =>
@@ -86,6 +85,17 @@ export const deleteApplication = (workspace: string, id: number, aside: string) 
   });
 
 /**
+ * Wipes what deletes left in the file SQLite writes ahead to, where the words of a deleted row stay
+ * for as long as the app is open, and after it, as the app never closes the database.
+ */
+export const wipeDeleted = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const [row] = yield* sql<{ busy: number }>`PRAGMA wal_checkpoint(TRUNCATE)`;
+  if (row?.busy !== 0)
+    yield* Effect.fail(new Error("The database was in use, so deleted words stay in it."));
+});
+
+/**
  * Puts back the files in `staging` of each application that is still there: the app closed after
  * its delete set them aside and before the database kept that its rows were gone.
  */
@@ -102,26 +112,12 @@ export const putBackKept = (workspace: string, staging: string) =>
     }
   });
 
-/**
- * The addresses of application `id`'s own pages: its job link, the page that opened, its form, and
- * each site the person was asked about.
- */
+/** The addresses of application `id`'s own pages, in full: its job link and its form. */
 export const ownAddresses = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{ link: string | null; form: string | null }>`
       SELECT source_url AS link, apply_url AS form FROM applications WHERE id = ${id}
     `;
-    const asked = (yield* runsOf(id)).flatMap((run) =>
-      run.events.flatMap((event) => {
-        if (event.kind === "site") return [event.address];
-        if (event.kind !== "step" || event.step !== "openedJob") return [];
-        // The step keeps no scheme and no query. An http address stands for its https site too
-        // (site.ts), and a path with no number at its end may be one that many jobs share.
-        const { detail = "" } = event;
-        return /\d[^/]*$/u.test(detail) ? [`http://${detail}`] : [];
-      }),
-    );
-    const kept = rows.flatMap(({ link, form }) => [link, form]);
-    return [...new Set([...kept.filter((address) => address !== null), ...asked])];
+    return rows.flatMap(({ link, form }) => [link, form]).filter((address) => address !== null);
   });

@@ -18,7 +18,16 @@ import {
   untilEnded,
 } from "./fill-steps.ts";
 import { appWith, attachmentShot, toFitCard } from "./fit-steps.ts";
-import { firstTurnCalls, JOB, send, shownId, siteCard, toldTasks, untilKind } from "./job-steps.ts";
+import {
+  firstTurnCalls,
+  heard,
+  JOB,
+  send,
+  shownId,
+  siteCard,
+  toldTasks,
+  untilKind,
+} from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -144,6 +153,33 @@ void test("a late Take control cannot interrupt a later fill of the same job", L
 });
 
 const second = form + "?other";
+
+void test("a new job's agent reads nothing of the form still in the tab", LIMIT, async () => {
+  const say = messagesOf("en");
+  const filled = [read, type("First name *", "Rana"), read, handoff("button_needs_human", "Look.")];
+  // The new job's agent reads the tab before it opens its own link.
+  const early = { calls: [read, ...other.calls] };
+  const turns = [...turnsIn("en", form, [{ calls: filled }]), early];
+  const app = await appWith("reads-own", "en", turns);
+  const { page } = app;
+  try {
+    await toFill(page, say, form, "handoff");
+    await untilEnded(page, "ended");
+    const reads = () =>
+      heard(app.userData, "ac_browser_snapshot").map((one) => JSON.stringify(one));
+    const before = reads();
+    assert.match(before.at(-1) ?? "", /Rana/);
+    await startNew(page, say);
+    await send(page, say, forms.pageUrl("employer"));
+    await siteCard(page, say, form);
+    const [first = "", own = "", ...more] = reads().slice(before.length);
+    assert.match(first, /The tab shows no page yet/);
+    assert.match(own, /Careers at Orchard Lane/);
+    assert.deepEqual(more, []);
+  } finally {
+    await app.close();
+  }
+});
 const paused = { calls: [read, handoff("button_needs_human", "Review the form.")] };
 
 async function reopenPaused(page: Page, say: Say) {
@@ -171,7 +207,10 @@ for (const action of ["Space", "double click", "refusal"]) {
     const endsWhen = join(freshFolder("shared-key"), "finish");
     const refused = { calls: [...fill.calls, click("Submit application")], waits: true };
     const turn = action === "refusal" ? refused : { calls: fill.calls, endsWhen };
-    const next = turnsIn("en", second, [turn, fill]);
+    // The tab still shows the other job's page, so the fill opens its own form first.
+    const own = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };
+    const again = { ...fill, calls: [read, own, ...fill.calls] };
+    const next = turnsIn("en", second, [turn, again]);
     const turns = [...turnsIn("en", form, [paused]), ...next.slice(1)];
     const app = await appWith("shared-" + action, "en", turns);
     const { page } = app;

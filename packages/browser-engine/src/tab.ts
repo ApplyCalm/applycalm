@@ -28,6 +28,7 @@ import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
 import { type Answer, type FormWatch, followForms, loadsPage, movedOff, passes } from "./held.ts";
 import { followOpenings, personMoves, personOpens } from "./opening.ts";
+import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
 import { refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
@@ -229,9 +230,6 @@ function lockSession(profile: Session): void {
 
 const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:blank";
 
-// Chromium gives -3, ERR_ABORTED, when a newer navigation replaces one, which is no failure.
-const ABORTED = -3;
-
 // A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
 const MOST_TABS = 10;
 
@@ -330,6 +328,7 @@ function follow(tabs: Tabs, page: WebContents): void {
   page.on("did-start-loading", changed);
   page.on("did-stop-loading", changed);
   followOpenings(page);
+  followPages(page);
 }
 
 /** Drops a tab whose page closed, as one a page closes itself, and shows the first if it showed. */
@@ -373,6 +372,7 @@ function adopt(
   if (typeof opener !== "number") {
     pressCarried(opener, page);
     inheritHands(opener, page);
+    inheritPage(opener, page);
   }
   page.once("destroyed", () => {
     unregisterChild?.();
