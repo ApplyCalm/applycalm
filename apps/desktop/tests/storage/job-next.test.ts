@@ -11,6 +11,7 @@ import { keepMessage } from "@applycalm/core/messages";
 import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { Schema } from "effect";
 import {
+  confirmedTurns,
   goOn,
   jobTurnOf,
   type NextTurns,
@@ -57,6 +58,39 @@ void test("an application whose job is on LinkedIn runs its job turn as any othe
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+// ApplyCalm cannot tell the address, so a run that goes on by itself asks again.
+void test("a yes for one run goes to the first turn alone", async () => {
+  const once = { name: "corp", address: null, service: "Amazon Bedrock", hash: "made-up" };
+  const heard: unknown[] = [];
+  const runTurn: NextTurns["runTurn"] = async (scope) => {
+    heard.push([scope.recipient, scope.once]);
+    return true;
+  };
+  const next: NextTurns = {
+    workspace: async () => {
+      throw new Error("no turn here reads the workspace");
+    },
+    folder: "",
+    changed: () => undefined,
+    playbooks: [],
+    appLanguage: () => "en",
+    runTurn,
+    runIfIdle: runTurn,
+  };
+  const turns = confirmedTurns(next, { recipient: "provider.json", once });
+  const scope = {
+    application: 1,
+    link: "https://kestrel-jobs.example/jobs/12",
+    turn: { prompt: "", compactPrompt: "", task: "" },
+  };
+  await turns.runTurn(scope);
+  await turns.runIfIdle(scope);
+  assert.deepEqual(heard, [
+    ["provider.json", once],
+    ["provider.json", undefined],
+  ]);
 });
 
 const told = Schema.decodeUnknownSync(

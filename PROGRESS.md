@@ -51,6 +51,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Test every screen in both languages, and open each with longer words.
 - 2026-12-23 Let each system's build finish in the Release workflow when another one fails.
 - 2026-12-23 Rename a spike's file that Windows cannot hold, which stopped the first Release run on GitHub.
+- 2026-12-23 Ask before every run about an Amazon Bedrock provider whose address ApplyCalm can't tell, with no address shown.
 - 2026-12-23 Show and keep a Codex provider's address without its path, query or sign-in, which can hold a token, and ask again when a named provider turns into Amazon's or Google's.
 - 2026-12-23 Ask about a ChatGPT address left in Codex's settings only for a ChatGPT sign-in.
 - 2026-12-23 Read the variables of a local Codex provider as Codex does, in any case on Windows and with its own port for one it can't read.

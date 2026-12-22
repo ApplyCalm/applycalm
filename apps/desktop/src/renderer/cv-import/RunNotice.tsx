@@ -32,19 +32,24 @@ function Notice({ icon, iconClass, title, children }: NoticeProps) {
 
 interface ProviderQuestionProps {
   readonly provider: string;
+  /** ApplyCalm cannot tell the provider's address, so it asks before every run. */
+  readonly eachTime: true | undefined;
   readonly confirm: (() => void) | undefined;
 }
 
 /**
  * The person's Codex sends its runs to a provider other than OpenAI. ApplyCalm names it and asks
- * once before the first run, and again when the setting changes (ARCHITECTURE §3.3).
+ * once before the first run, and again when the setting changes, or before every run when it cannot
+ * tell the address (ARCHITECTURE §3.3).
  */
-export function ProviderQuestion({ provider, confirm }: ProviderQuestionProps) {
+export function ProviderQuestion({ provider, eachTime, confirm }: ProviderQuestionProps) {
   const { t } = useTranslation();
   return (
     <Notice icon={Globe} iconClass="text-attention" title={t("import.providerTitle")}>
       <p className="text-small text-ink-muted">{t("import.providerAsk", { provider })}</p>
-      <p className="text-small text-ink-muted">{t("import.providerOnce")}</p>
+      <p className="text-small text-ink-muted">
+        {eachTime ? t("import.providerEachTime") : t("import.providerOnce")}
+      </p>
       <Button kind="quiet" className="mt-2 w-fit" onClick={confirm}>
         {t("import.providerYes")}
       </Button>

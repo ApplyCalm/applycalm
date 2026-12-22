@@ -14,13 +14,24 @@ export interface Provider {
   readonly address: string | null;
   /** The origin of their `chatgpt_base_url`, left out when it is ChatGPT's own or no run asks it. */
   readonly backend?: string;
+  /**
+   * The service the runs go to, when ApplyCalm cannot tell at which address. The address can change
+   * with no trace, so the person's answer covers the one run it was given for.
+   */
+  readonly service?: string;
   /** SHA-256 of the whole addresses. An answer kept before 2026-12-23 has none, and holds no more. */
   readonly hash?: string;
 }
 
 /** What `account/read` answers of the person's sign-in. */
 export const AccountAnswer = Schema.Struct({
-  account: Schema.NullOr(Schema.Struct({ type: Schema.String })),
+  account: Schema.NullOr(
+    Schema.Struct({
+      type: Schema.String,
+      /** Of an `amazonBedrock` one. Codex takes the region of a key it manages from the key. */
+      usesCodexManagedCredentials: Schema.optionalKey(Schema.Unknown),
+    }),
+  ),
   requiresOpenaiAuth: Schema.Boolean,
 });
 
@@ -110,8 +121,9 @@ const checked = (setting: string, address: string | null | undefined) =>
     : unread(setting);
 
 /**
- * The address Amazon's `provider` has in the region of the person's config, or null when only the
- * environment or AWS's own files name one. A region that is no plain name could be another host.
+ * The address Amazon's `provider` has in the region of the person's config. Without one, Codex's own
+ * `.env` file can replace the region of the environment, and a key Codex manages has its own, so
+ * only the service is certain. A region that is no plain name could be another host.
  */
 const amazonAddress = (
   provider: (typeof AMAZON)[number],
@@ -122,7 +134,12 @@ const amazonAddress = (
   const region = own ?? variable(start, "AWS_REGION") ?? variable(start, "AWS_DEFAULT_REGION");
   if (region !== undefined && !/^[a-z0-9-]+$/.test(region.trim()))
     return unread(`region for ${provider.name}`);
-  return Effect.succeed(own === undefined ? null : provider.address(own));
+  const known = start.account?.account?.usesCodexManagedCredentials === false;
+  return Effect.succeed(
+    own !== undefined && known
+      ? { address: provider.address(own) }
+      : { address: null, service: provider.name },
+  );
 };
 
 /** Where the runs go, whole, with the `title` a person's entry with no address gives itself. */
@@ -130,6 +147,7 @@ interface Destination {
   readonly name: string | null;
   readonly address: string | null;
   readonly backend?: string | undefined;
+  readonly service?: string;
   readonly title?: string | null | undefined;
 }
 
@@ -145,12 +163,14 @@ export const providerAt = (to: Destination) =>
   Effect.gen(function* () {
     const address = yield* originOf(to.address);
     const backend = yield* originOf(to.backend);
-    const whole = JSON.stringify([to.name, to.address, to.backend ?? null, to.title ?? null]);
+    const parts = [to.name, to.address, to.backend, to.service, to.title];
+    const whole = JSON.stringify(parts.map((part) => part ?? null));
     const hash = createHash("sha256").update(whole).digest("hex");
     const provider: Provider = {
       name: to.name,
       address,
       ...(backend === null ? {} : { backend }),
+      ...(to.service === undefined ? {} : { service: to.service }),
       hash,
     };
     return provider;
@@ -182,7 +202,7 @@ const destinationOf = (settings: typeof Settings.Type, name: string, start: Code
     if (port !== undefined) return { name, address: localAddress(port, start) };
     const amazon = AMAZON.find((one) => one.id === name || one.name === entry.name);
     if (amazon !== undefined)
-      return { name, address: yield* amazonAddress(amazon, entry.aws?.region, start) };
+      return { name, ...(yield* amazonAddress(amazon, entry.aws?.region, start)) };
     if (name === GOOGLE.id || entry.name === GOOGLE.name) return { name, address: GOOGLE.address };
     // Codex sends a listed provider with no address to OpenAI's, unless its title names a service.
     return listed

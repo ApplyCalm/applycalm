@@ -117,6 +117,8 @@ void test("the person is asked about each address their Codex settings name", ()
   const address = "https://llm.example.com/v1";
   assert.equal(providerLabel({ name: "corp", address }), address);
   assert.equal(providerLabel({ name: "corp", address: null }), "corp");
+  const service = "Amazon Bedrock";
+  assert.equal(providerLabel({ name: "corp", address: null, service }), service);
   assert.equal(providerLabel({ name: null, address: null, backend }), backend);
   assert.equal(providerLabel({ name: "corp", address, backend }), `${address}, ${backend}`);
   assert.equal(providerLabel({ name: null, address, backend: address }), address);

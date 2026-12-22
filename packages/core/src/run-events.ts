@@ -104,7 +104,12 @@ const Ended = Schema.Struct({
   sentForm: Schema.optionalKey(Schema.Literal(true)),
 });
 /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
-const AsksProvider = Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String });
+const AsksProvider = Schema.Struct({
+  kind: Schema.Literal("provider"),
+  provider: Schema.String,
+  /** ApplyCalm cannot tell the provider's address, so it asks before every run. */
+  eachTime: Schema.optionalKey(Schema.Literal(true)),
+});
 
 /** What a run that ends early keeps as its last event, for the feed. */
 export const RunEndNote = Schema.Union([Ended, AsksProvider]);

@@ -172,6 +172,10 @@ void test("an address set for OpenAI's own provider entry is asked about", async
   assert.equal(asked.address, HOUSE_ORIGIN);
 });
 
+const bedrock = (usesCodexManagedCredentials: boolean) => ({
+  account: { type: "amazonBedrock", usesCodexManagedCredentials },
+  requiresOpenaiAuth: false,
+});
 const runtime = (region: string) => ({
   model_provider: "amazon-bedrock-runtime",
   model_providers: { "amazon-bedrock-runtime": { aws: { region } } },
@@ -180,13 +184,14 @@ const runtime = (region: string) => ({
 // Codex makes Amazon's address from a region, and does not check it for the runtime endpoint
 // (model-provider/src/amazon_bedrock/runtime.rs), so a region can name another host.
 void test("a Bedrock provider's region is part of its address, and names no other host", async () => {
-  const east = await providerOf(runtime("us-east-1"));
+  const start = { account: bedrock(false) };
+  const east = await providerOf(runtime("us-east-1"), start);
   assert.equal(east.address, "https://bedrock-runtime.us-east-1.amazonaws.com");
-  await passes(runtime("us-east-1"), east);
-  assert.ok((await asks(runtime("eu-west-1"), east)) instanceof ProviderNotConfirmed);
+  await passes(runtime("us-east-1"), east, start);
+  assert.ok((await asks(runtime("eu-west-1"), east, start)) instanceof ProviderNotConfirmed);
 
   const mantle = { model_providers: { "amazon-bedrock": { aws: { region: "us-east-1" } } } };
-  const { address } = await providerOf({ model_provider: "amazon-bedrock", ...mantle });
+  const { address } = await providerOf({ model_provider: "amazon-bedrock", ...mantle }, start);
   assert.equal(address, "https://bedrock-mantle.us-east-1.api.aws");
 
   // Codex picks the endpoint by the entry's own name, whatever the person calls the provider.
@@ -201,6 +206,29 @@ void test("a Bedrock provider's region is part of its address, and names no othe
     assert.ok(
       (await failure(readUserSetup({ config }, NO_SKILLS, { env }))) instanceof ConfigUnread,
     );
+});
+
+// Codex takes the region of an API key it manages from the key, which account/read does not tell
+// apart from access keys it manages. Its own .env file and AWS's files can name one too, and that
+// .env file wins over the environment ApplyCalm gives Codex (amazon_bedrock/auth.rs, arg0/src/lib.rs).
+void test("a Bedrock region ApplyCalm cannot tell is asked about by Amazon's name, with no address", async () => {
+  const none = { model_provider: "amazon-bedrock" };
+  const cases: readonly (readonly [Settings, CodexStart, string])[] = [
+    [runtime("us-east-1"), { account: bedrock(true) }, "Amazon Bedrock Runtime"],
+    [runtime("us-east-1"), {}, "Amazon Bedrock Runtime"],
+    [none, { account: bedrock(false) }, "Amazon Bedrock"],
+    [none, { account: bedrock(false), env: { AWS_REGION: "us-east-1" } }, "Amazon Bedrock"],
+    [titled("Amazon Bedrock"), { account: bedrock(false) }, "Amazon Bedrock"],
+  ];
+  for (const [config, start, service] of cases) {
+    const asked = await asks(config, undefined, start);
+    assert.ok(asked instanceof ProviderNotConfirmed);
+    assert.deepEqual([asked.address, asked.service], [null, service]);
+  }
+  // An address of the person's own wins over every region.
+  const moved = { ...none, model_providers: { "amazon-bedrock": { base_url: HOUSE } } };
+  const known = await providerOf(moved, { account: bedrock(true) });
+  assert.deepEqual([known.address, known.service], [HOUSE_ORIGIN, undefined]);
 });
 
 // Codex takes these from its environment, which config/read does not tell (model-provider-info).

@@ -99,7 +99,13 @@ function StepBody(props: StepProps) {
 
 function RunNotice({ view, actions, cli }: Pick<StepProps, "view" | "actions" | "cli">) {
   if (view.step === "provider")
-    return <ProviderQuestion provider={view.provider} confirm={actions?.confirmProvider} />;
+    return (
+      <ProviderQuestion
+        provider={view.provider}
+        eachTime={view.eachTime}
+        confirm={actions?.confirmProvider}
+      />
+    );
   if (view.step === "refused") return <RunRefused reason={view.reason} cli={cli} />;
   if (view.step === "failed") return <StepFailed />;
   return <NothingFound />;

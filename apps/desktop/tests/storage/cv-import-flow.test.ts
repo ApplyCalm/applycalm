@@ -278,6 +278,21 @@ void test("another provider is asked about once, then used until the setting cha
   assert.equal((await flow.find(FILES)).kind, "found", "no second question");
 });
 
+// ApplyCalm cannot tell which address Amazon's service uses, so it asks before every run.
+void test("a provider with no address ApplyCalm can tell is asked about before each import", async () => {
+  const service = { name: "corp", address: null, service: "Amazon Bedrock", hash: "made-up" };
+  const { flow, providerOf } = flowOn((confirmed) =>
+    confirmed?.hash === service.hash
+      ? fakeHarness(PROPOSE)
+      : fakeHarness([], { fails: new ProviderNotConfirmed(service) }),
+  );
+  const question = { kind: "provider", provider: "Amazon Bedrock", eachTime: true };
+  assert.deepEqual(await flow.find(FILES), question);
+  assert.equal((await flow.confirmProvider(FILES)).kind, "found");
+  assert.equal(await providerOf(WORK.id), undefined);
+  assert.deepEqual(await flow.find(FILES), question);
+});
+
 void test("Find entries with no file read runs no turn", async () => {
   const { flow } = flowOn(() => fakeHarness([], { fails: new Error("a turn ran") }));
   assert.deepEqual(await flow.find([]), { kind: "nothing" });

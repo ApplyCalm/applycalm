@@ -43,22 +43,31 @@ export const providerAsked = ({
   name,
   address,
   backend,
+  service,
   hash,
 }: ProviderNotConfirmed): Provider => ({
   name,
   address,
   ...(backend === undefined ? {} : { backend }),
+  ...(service === undefined ? {} : { service }),
   ...(hash === undefined ? {} : { hash }),
 });
 
 /**
- * What the person reads of a provider: its address, or its name when it has none, and the ChatGPT
+ * What the person reads of a provider: its address, or its service or name with none, and the ChatGPT
  * address their settings name. The lockdown asks only when one of the three is set.
  */
-export const providerLabel = ({ name, address, backend }: Provider) => {
-  const parts = [address ?? name, backend].filter((part) => typeof part === "string");
+export const providerLabel = ({ name, address, service, backend }: Provider) => {
+  const parts = [address ?? service ?? name, backend].filter((part) => typeof part === "string");
   return [...new Set(parts)].join(", ");
 };
+
+/** The question about `provider`. One with no address ApplyCalm can tell comes before every run. */
+export const providerQuestion = (provider: Provider) => ({
+  kind: "provider" as const,
+  provider: providerLabel(provider),
+  ...(provider.service === undefined ? {} : { eachTime: true as const }),
+});
 
 const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReason])[] = [
   [AcpFailure, "openCodeFailed"],

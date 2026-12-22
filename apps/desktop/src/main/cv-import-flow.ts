@@ -7,18 +7,24 @@ import type { ImportFileText } from "@applycalm/harness-bridge/tools/import-task
 import { Effect, Result } from "effect";
 import type { FindResult, ImportSave, SaveResult } from "../shared/import-review.ts";
 import type { Settings } from "../shared/settings.ts";
-import { providerForTurn, type TurnStop } from "./codex-provider.ts";
+import type { TurnStop } from "./codex-provider.ts";
 import { reviewOf } from "./cv-import-review.ts";
-import { type ConfirmedProvider, findEntries, providerLabel, reasonOf } from "./cv-import-run.ts";
+import {
+  type ConfirmedProvider,
+  findEntries,
+  providerQuestion,
+  reasonOf,
+} from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
   acceptsConfirmation,
+  type Agreed,
   confirmAsk,
+  confirmedFor,
   type ProviderAsk,
   type RunAgent,
   setupOf,
-  stopFor,
   harnessOf,
 } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
@@ -94,18 +100,19 @@ function importRuns() {
   };
 }
 
+// A save that failed ends the run as a turn that read the same file would.
+const refusedBy = (stop: TurnStop) => ({ kind: "refused", reason: reasonOf(stop) }) as const;
+
 async function readEntries(
   options: ImportFlowOptions,
   agent: RunAgent,
   files: readonly ImportFileText[],
-  stop: AbortSignal,
+  { stop, unsaved, once }: Agreed & { readonly stop: AbortSignal },
 ) {
+  if (unsaved) return refusedBy(unsaved);
   const revision = options.recipientRevision();
-  const confirmed =
-    harnessOf(agent) !== "codex"
-      ? undefined
-      : stopFor(agent, await providerForTurn(agent.providerFile));
-  if (confirmed instanceof Error) return { kind: "refused", reason: reasonOf(confirmed) } as const;
+  const confirmed = harnessOf(agent) !== "codex" ? undefined : await confirmedFor(agent, once);
+  if (confirmed instanceof Error) return refusedBy(confirmed);
   const harness = options.harness(confirmed, false, setupOf(agent));
   const outcome = await findEntries(files, harness, options.runs, stop);
   if (outcome.kind === "provider") {
@@ -120,12 +127,9 @@ async function readEntries(
 
 type PendingProvider = ProviderAsk & { readonly revision: number };
 
-// A save that failed ends the run as a turn that read the same file would.
-const refusedBy = (stop: TurnStop) => ({ kind: "refused", reason: reasonOf(stop) }) as const;
-
 // Once the app quits, a run's signal is stopped from the start, and a quit waits for no write.
 const keep = (options: ImportFlowOptions, ask: PendingProvider, stop: AbortSignal) =>
-  stop.aborted ? Promise.resolve(undefined) : confirmAsk(ask, options.settings());
+  stop.aborted ? Promise.resolve<Agreed>({}) : confirmAsk(ask, options.settings());
 
 function currentQuestion(options: ImportFlowOptions, ask: PendingProvider, agent: RunAgent) {
   return ask.revision === options.recipientRevision() && acceptsConfirmation(agent, ask.file);
@@ -155,17 +159,17 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     files: readonly ImportFileText[],
     stop: AbortSignal,
     confirmed?: PendingProvider,
-    unsaved?: TurnStop,
+    agreed: Agreed = {},
   ): Promise<FindResult> => {
     if (files.length === 0) return { kind: "nothing" };
     const agent = options.agentOf(undefined);
     if (confirmed && !currentQuestion(options, confirmed, agent)) return { kind: "cancelled" };
-    const answer = unsaved ? refusedBy(unsaved) : await readEntries(options, agent, files, stop);
+    const answer = await readEntries(options, agent, files, { stop, ...agreed });
     // A Stop pressed as the run ended keeps nothing either (owner, 2026-12-07).
     if (answer.kind === "cancelled" || stop.aborted) return { kind: "cancelled" };
     if (answer.kind === "provider") {
       asked = answer.ask;
-      return { kind: "provider", provider: providerLabel(asked.provider) };
+      return providerQuestion(asked.provider);
     }
     if (answer.kind === "refused" || answer.kind === "nothing") return answer;
     proposal = answer.proposal;
@@ -177,7 +181,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     const stop = begin();
     if (!ask || !currentQuestion(options, ask, options.agentOf(undefined)))
       return Promise.resolve({ kind: "cancelled" });
-    return runs.track(keep(options, ask, stop).then((unsaved) => look(files, stop, ask, unsaved)));
+    return runs.track(keep(options, ask, stop).then((agreed) => look(files, stop, ask, agreed)));
   };
 
   const save = async (input: ImportSave): Promise<SaveResult> => {

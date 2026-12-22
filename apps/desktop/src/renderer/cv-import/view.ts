@@ -33,7 +33,13 @@ export type ImportView =
   | { readonly step: "choose" }
   | { readonly step: "ready"; readonly files: readonly ImportFile[] }
   | { readonly step: "reading"; readonly files: readonly ImportFile[] }
-  | { readonly step: "provider"; readonly files: readonly ImportFile[]; readonly provider: string }
+  | {
+      readonly step: "provider";
+      readonly files: readonly ImportFile[];
+      readonly provider: string;
+      /** ApplyCalm cannot tell the provider's address, so it asks before every run. */
+      readonly eachTime?: true;
+    }
   | {
       readonly step: "refused";
       readonly files: readonly ImportFile[];

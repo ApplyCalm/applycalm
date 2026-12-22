@@ -17,8 +17,7 @@ import { fillingTurn } from "./job-fill.ts";
 import type { FillSequence } from "./job-cleanup.ts";
 import { emailTurnScope, packTurnScope } from "./job-pack.ts";
 import type { AnyScope, TurnScope, TurnTools } from "./job-run.ts";
-import type { Recipient } from "./run-agent.ts";
-import type { TurnStop } from "./codex-provider.ts";
+import type { Agreed, Recipient } from "./run-agent.ts";
 import { searchScope } from "./job-search.ts";
 import { tailoringTurn } from "./job-tailor.ts";
 import { messagesTo, toldAfterSiteTo } from "./job-told.ts";
@@ -47,23 +46,26 @@ export interface NextTurns {
   readonly underWay?: UnderWay;
 }
 
-/**
- * What the person agreed to: the recipient shown then, and what stopped the save of a provider
- * they confirmed, which ends the turn as one that read the same file would.
- */
-export interface Confirmed {
+/** What the person agreed to: the recipient shown then, and what their yes to a provider gives. */
+export interface Confirmed extends Agreed {
   readonly recipient: Recipient;
-  readonly unsaved?: TurnStop | undefined;
   /** The agent shown as they sent a new job, for its first turn while they have picked none. */
   readonly chosen?: AgentChoice;
 }
 
-// A queued retry belongs to the recipient shown when the person agreed.
-export function confirmedTurns(next: NextTurns, confirmed: Confirmed): NextTurns {
+// A queued retry belongs to the recipient shown when the person agreed. A yes for one run goes to
+// the first turn alone.
+export function confirmedTurns(next: NextTurns, { once, ...confirmed }: Confirmed): NextTurns {
+  let left = once;
+  const scoped = (scope: AnyScope): AnyScope => {
+    const yes = left;
+    left = undefined;
+    return { ...scope, ...confirmed, once: yes };
+  };
   return {
     ...next,
-    runTurn: (scope) => next.runTurn({ ...scope, ...confirmed }),
-    runIfIdle: (scope) => next.runIfIdle({ ...scope, ...confirmed }),
+    runTurn: (scope) => next.runTurn(scoped(scope)),
+    runIfIdle: (scope) => next.runIfIdle(scoped(scope)),
   };
 }
 

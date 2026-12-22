@@ -3,6 +3,15 @@ import { test } from "node:test";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import { at, run, view, NOW, WORDS } from "./fill-view.ts";
 
+void test("the question says when ApplyCalm asks it before every run", () => {
+  const asks = { kind: "provider", provider: "Amazon Bedrock", eachTime: true } as const;
+  const { feed } = applicationOf(view([run([{ ...asks, at: at(1) }], "failed")]), WORDS, NOW);
+  assert.deepEqual(
+    feed.flatMap((item) => (item.kind === "provider" ? [[item.provider, item.eachTime]] : [])),
+    [["Amazon Bedrock", true]],
+  );
+});
+
 void test("an OpenCode application does not ask to send data to the previous Codex provider", () => {
   const job = view([
     run([{ kind: "provider", provider: "https://llm.example/v1", at: at(1) }], "failed"),

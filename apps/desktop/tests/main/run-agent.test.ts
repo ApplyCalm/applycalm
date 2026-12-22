@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -144,6 +144,15 @@ void test("a confirmed provider goes to the account of the run that asked, thoug
   assert.equal(existsSync(ownFile), false);
 });
 
+void test("a yes to a provider whose address ApplyCalm cannot tell is kept in no file", async () => {
+  mkdirSync(join(data, "codex-accounts", WORK.id), { recursive: true });
+  const { account, providerFile: file } = runAgent(data, SETTINGS, undefined);
+  const before = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  const provider = { name: "corp", address: null, service: "Amazon Bedrock", hash: "made-up" };
+  assert.deepEqual(await confirmAsk({ provider, account, file }, SETTINGS), { once: provider });
+  assert.equal(existsSync(file) ? readFileSync(file, "utf8") : undefined, before);
+});
+
 void test("a provider confirmed for an account removed since its turn asked is kept nowhere", async () => {
   // Side's turn asked; then Remove took Side and its folder from Settings.
   const asking = runAgent(data, SETTINGS, { ...OWN, account: SIDE.id });
@@ -159,7 +168,7 @@ void test("a confirmation whose account folder went gives back the changed folde
   const provider = { name: "corp", address: "https://llm.example.com/v1" };
   const ask = { provider, account: SIDE.id, file: asking.providerFile };
   // Side names a Codex home of its own, so the folder that went is ApplyCalm's.
-  assert.ok((await confirmAsk(ask, SETTINGS)) instanceof AccountFolderChanged);
+  assert.ok((await confirmAsk(ask, SETTINGS)).unsaved instanceof AccountFolderChanged);
   assert.equal(existsSync(asking.providerFile), false);
 });
 

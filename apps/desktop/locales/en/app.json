@@ -1035,6 +1035,7 @@
     "providerAsk": "Your Codex settings send its runs, with the text of your files, to {{provider}}. Send this import there?",
     "providerYes": "Send it there",
     "providerOnce": "ApplyCalm asks again only if this provider or its address changes.",
+    "providerEachTime": "ApplyCalm cannot tell which address Codex will use there, so it asks before every run.",
     "cliTitle": "{{name}} couldn’t finish",
     "cliNote": "Find entries sends the text of these files to {{vendor}} through {{name}}. Review the entries before saving."
   },

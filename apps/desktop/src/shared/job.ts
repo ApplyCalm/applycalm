@@ -328,7 +328,12 @@ export const FeedEventSchema = Schema.Union([
     said: Schema.optionalKey(Schema.String),
     ...at,
   }),
-  Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("provider"),
+    provider: Schema.String,
+    eachTime: Schema.optionalKey(Schema.Literal(true)),
+    ...at,
+  }),
   Schema.Struct({
     kind: Schema.Literal("download"),
     file: Schema.String,

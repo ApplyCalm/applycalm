@@ -380,7 +380,7 @@ The stack holds 235 to 246.
 385. Keep the brighter colours of an Ultra HDR photo. The app drops its gain map with the camera's notes, so the photo is saved as the plain JPEG in it (council on kept data).
 386. Two rare ends of a lost power or a full disk. On a disk without links, a power cut as a copied download gets its name leaves an empty file of that name, and the next start keeps the download as "name (1)". When the disk is too full to note which workspace a restore sets aside, each start tries the restore again and the box says only that the app could not start (council on kept data).
 
-Other tasks hold 381 to 390.
+Other tasks hold 384 to 390.
 
 391. Close the gap of `environments.toml` in the Codex home. Codex opens a websocket to each `url` entry when it starts, which no setting stops, and runs each `program` entry when a thread starts, which `environments: []` in `thread/start` should stop. Record that first, and say so to a person who has a `url` entry or start no thread. No path from there to the person's text was found in Codex 0.179.0 (rule 28; review of item 120).
-392. Read the region of a Bedrock provider when only Codex's `.env` file or AWS's own files name it. Codex puts it into the host of Bedrock Runtime unchecked, so a changed file can move runs to another host with no question (rule 28; review of item 119).
+392. Done. ApplyCalm asks about Amazon Bedrock before every run when it cannot tell the region Codex will use, and names no address.

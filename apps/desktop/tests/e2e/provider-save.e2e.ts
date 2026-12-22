@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
@@ -65,5 +65,40 @@ for (const language of ["en", "ar"] as const) {
       },
     );
   }
+}
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  void test(
+    `a job keeps no answer about a provider whose address ApplyCalm cannot tell in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`provider-each-${language}`);
+      const turns = [
+        { calls: [], unconfirmedService: "Amazon Bedrock" },
+        { calls: [], waits: true },
+      ];
+      writeFileSync(fakeHarnessFile(folder), JSON.stringify({ turns }));
+      const app = await startApp(folder, { language, appearance });
+      const say = messagesOf(language);
+      const { page } = app;
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await send(page, say, forms.pageUrl("employer"));
+        const yes = page.getByRole("button", { name: say("import.providerYes") });
+        await shown(yes, { timeout: STEP_MS });
+        await shown(page.getByText(say("import.providerEachTime")));
+        const picture = `../../dist/oc-consent/${language}-${appearance}-each-job.png`;
+        await page.screenshot({ path: join(import.meta.dirname, picture) });
+        await yes.click();
+        await shown(yes, { state: "hidden", timeout: STEP_MS });
+        assert.equal(existsSync(join(folder, "codex-provider.json")), false);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 }
 void test("the app stayed in the background", neverInFront);
