@@ -1,13 +1,12 @@
 // The language the application goes out in, on the fit card (ARCHITECTURE §12.5): the posting's at
 // first, which the person confirms with Tailor and fill or changes to any other.
-import { ChevronDown, Languages } from "lucide-react";
+import { Languages } from "lucide-react";
 import { useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon, SearchPicker } from "@applycalm/ui";
-import { LANGUAGES } from "../../shared/languages.ts";
+import { Icon } from "@applycalm/ui";
 import { useLanguage } from "../i18n.ts";
-import { languageChoices, nameOfLanguage } from "../language-names.ts";
-import { pickerWords } from "../picker-words.ts";
+import { LanguageSelect } from "../LanguageSelect.tsx";
+import { nameOfLanguage } from "../language-names.ts";
 
 interface PickProps {
   /** The heading's look, which the card's other parts share. */
@@ -23,41 +22,19 @@ interface PickProps {
 /** The pick of the application's language, with what it changes. */
 export function LanguagePick({ heading, posting, known, chosen, choose }: PickProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
   const help = useId();
-  const choices = useMemo(
-    () => languageChoices([posting, ...known, ...LANGUAGES], language),
-    [posting, known, language],
-  );
+  const first = useMemo(() => [posting, ...known], [posting, known]);
   return (
     <>
       <h3 className={`mt-3 ${heading}`}>{t("fit.language")}</h3>
       <div role="group" aria-label={t("fit.language")} aria-describedby={help} className="mt-1">
-        <SearchPicker
+        <LanguageSelect
           part="application-language"
-          label={`${t("fit.language")}: ${nameOfLanguage(chosen, language)}`}
-          triggerClass="inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken"
-          trigger={
-            <>
-              <span className="truncate">{nameOfLanguage(chosen, language)}</span>
-              <Icon icon={ChevronDown} className="text-ink-muted" />
-            </>
-          }
-          groups={[
-            {
-              choices: choices.map(({ code, name }) => ({
-                value: code,
-                label: name,
-                note: code === posting ? t("fit.postingLanguage") : undefined,
-              })),
-              selected: chosen,
-              onPick: choose,
-            },
-          ]}
-          words={pickerWords(t)}
-          side="bottom"
-          align="start"
-          popupClass="w-64"
+          label={t("fit.language")}
+          first={first}
+          chosen={chosen}
+          choose={choose}
+          noteOf={(code) => (code === posting ? t("fit.postingLanguage") : undefined)}
         />
       </div>
       <p id={help} className="mt-1 text-small text-pretty text-ink-muted">

@@ -4,7 +4,7 @@ import type { ListedApplication } from "./applications.ts";
 import type { Bounds, Look, TabState } from "./browser.ts";
 import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
-import type { CvRow } from "./cvs.ts";
+import type { CvEditInput, CvRow, CvToEdit } from "./cvs.ts";
 import type { ErrorsSeen } from "./errors.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
@@ -154,6 +154,8 @@ export const CHANNELS = {
   stopCvImport: "import:stop",
   saveCvImport: "import:save",
   listCvs: "cvs:list",
+  cvToEdit: "cvs:edit",
+  saveCv: "cvs:save",
   cvSheet: "cvs:sheet",
   listApplications: "applications:list",
   searchApplications: "applications:search",
@@ -274,6 +276,10 @@ export interface ApplyCalmBridge {
   readonly saveCvImport: (input: ImportSave) => Promise<SaveResult>;
   /** Every CV, the one used last first, with the entries it shows and what it prints. */
   readonly listCvs: () => Promise<readonly CvRow[]>;
+  /** The CV with this id as its form opens it, or null when there is none. */
+  readonly cvToEdit: (id: string) => Promise<CvToEdit | null>;
+  /** Changes a saved CV. An application that has its file already keeps it. */
+  readonly saveCv: (input: CvEditInput) => Promise<void>;
   /** A picture of the CV's printed page, drawn from the print template, as a data address. */
   readonly cvSheet: (cv: PrintableCv) => Promise<string>;
   /** Every application, the one changed last first. */

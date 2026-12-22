@@ -2,19 +2,10 @@
 // checked changes wait on the card, and Approve CV saves the CV with those kept, as a PDF a reader
 // gets whole and a DOCX for Arabic. Claude chose these while the owner was away (Questions 13).
 import assert from "node:assert/strict";
-import {
-  closeSync,
-  fstatSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { textOf } from "@applycalm/resume-engine/extract";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
@@ -22,8 +13,7 @@ import { appWith, FIT_TURN, importCvs, importTurn, LUMEN, toFitCard } from "./fi
 import { read, type, untilEnded } from "./fill-steps.ts";
 import { firstTurnCalls, runsShown, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { assertInOrder } from "./read-back.ts";
-import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
+import { applicationFolder, assertInOrder, readBack } from "./read-back.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -71,14 +61,6 @@ const turnsIn = (language: "en" | "ar") => [
   // Approve CV starts the fill turn, which fill.e2e.ts tests. Here it fills nothing.
   { calls: [] },
 ];
-
-/** The folder of the one application the app holds. */
-function applicationFolder(userData: string): string {
-  const root = join(userData, "workspace", "applications");
-  const [dir] = readdirSync(root);
-  if (dir === undefined) throw new Error("The workspace holds no application folder");
-  return join(root, dir);
-}
 
 /** Goes from the job link to the tailored CV's card, past the fit card's Tailor and fill. */
 async function toCvCard(page: Page, say: Say, summary: string) {
@@ -130,26 +112,6 @@ const decorationOf = (line: Locator) =>
       drawn.add(getComputedStyle(at).textDecorationLine);
     return [...drawn].join(" ");
   });
-
-/** Opens `file` once, asserts mode 0600 on its descriptor, and returns its bytes. */
-function readPrivateBytes(file: string): Uint8Array {
-  const fd = openSync(file, "r");
-  try {
-    assert.equal(fstatSync(fd).mode & 0o777, keptMode(0o600));
-    return new Uint8Array(readFileSync(fd));
-  } finally {
-    closeSync(fd);
-  }
-}
-
-/** What the saved CV reads as: the PDF's text, or for an Arabic CV the DOCX's, which reads whole. */
-async function readBack(folder: string, language: "en" | "ar"): Promise<string> {
-  const pdf = readPrivateBytes(join(folder, "resume.pdf"));
-  readPrivateBytes(join(folder, "resume.json"));
-  assert.equal(Buffer.from(pdf.subarray(0, 5)).toString("latin1"), "%PDF-");
-  if (language === "en") return textOf({ kind: "pdf", bytes: pdf });
-  return textOf({ kind: "docx", bytes: readPrivateBytes(join(folder, "resume.docx")) });
-}
 
 for (const language of ["en", "ar"] as const) {
   void test(

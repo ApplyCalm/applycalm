@@ -97,6 +97,7 @@ const cv = (entryIds: number[]): StoredCv => ({
   title: "Senior frontend engineer",
   summary: "Seven years of web apps.",
   entryIds,
+  skillOrder: [],
   template: "classic",
   lastUsedAt: null,
   updatedAt: "2026-12-02T09:00:00.000Z",
@@ -161,6 +162,11 @@ void test("a CV prints each job with its own lines and then its entries' lines, 
       ],
     },
   ]);
+});
+
+void test("a CV prints its skills in the order the person gave them", () => {
+  const ordered = { ...cv([1, 3]), skillOrder: ["TypeScript", "React"] };
+  assert.deepEqual(printableCv(ordered, PROFILE, ENTRIES, WORDS).skills, ["TypeScript", "React"]);
 });
 
 void test("a CV prints the person's name and contact facts, its own title and summary, and its entries' skills once", () => {

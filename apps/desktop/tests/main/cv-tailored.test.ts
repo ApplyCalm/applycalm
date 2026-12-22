@@ -50,6 +50,7 @@ const cv = (entryIds: number[], summary = "Seven years of web apps."): StoredCv 
   title: "Senior frontend engineer",
   summary,
   entryIds,
+  skillOrder: [],
   template: "classic",
   lastUsedAt: null,
   updatedAt: "2026-12-03T09:00:00.000Z",

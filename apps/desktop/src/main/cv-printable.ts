@@ -2,7 +2,7 @@
 // 2026-12-02 that a CV prints as jobs with their entries, then education and certifications.
 import type { StoredCv } from "@applycalm/core/cvs";
 import { isLanguageCode } from "@applycalm/core/languages";
-import { cvSkills } from "@applycalm/core/tailor";
+import { cvSkills } from "@applycalm/core/cv-skills";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { PrintableCv, PrintableEntry, PrintableSection } from "@applycalm/resume-engine/print";
 import type { i18n } from "i18next";
@@ -120,7 +120,7 @@ export function printableCv(
     ),
     summary: cv.summary,
     skillsHeading: words.skills,
-    skills: cvSkills(shown),
+    skills: cvSkills(cv.skillOrder, shown),
     sections: [
       ...section(words.experience, jobsOf(shown, entries, words)),
       ...section(

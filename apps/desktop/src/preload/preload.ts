@@ -5,7 +5,7 @@ import { parseListedApplications } from "../shared/applications.ts";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
 import { parsePicture, parseTabState } from "../shared/browser.ts";
 import { parsePrintableCv, parseSavedPdf, parseSheetPicture } from "../shared/cv-sheet.ts";
-import { parseCvRows } from "../shared/cvs.ts";
+import { parseCvRows, parseCvToEdit } from "../shared/cvs.ts";
 import { parseErrorsSeen } from "../shared/errors.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
@@ -117,6 +117,8 @@ const bridge: ApplyCalmBridge = {
   saveCvImport: async (input) =>
     parseSaveResult(await ipcRenderer.invoke(CHANNELS.saveCvImport, input)),
   listCvs: async () => parseCvRows(await ipcRenderer.invoke(CHANNELS.listCvs)),
+  cvToEdit: async (id) => parseCvToEdit(await ipcRenderer.invoke(CHANNELS.cvToEdit, id)),
+  saveCv: (input) => done(CHANNELS.saveCv, input),
   cvSheet: async (cv) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, cv)),
   listApplications: async () =>
     parseListedApplications(await ipcRenderer.invoke(CHANNELS.listApplications)),

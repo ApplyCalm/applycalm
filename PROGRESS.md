@@ -31,6 +31,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
 - 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
 - 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
+- 2026-12-23 Let the person edit a saved CV: its name, title, summary, language, entries and the order of its skills.
 - 2026-12-23 Take only a message of its own site in a test page.
 - 2026-12-23 Say when ApplyCalm can't tell whether an application arrived, read the line out, and keep the main button off a sent form.
 - 2026-12-23 Read Arabic thanks for going forward as no application.
@@ -54,3 +55,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Send what a page tried again and again once.
 - 2026-12-23 Count no press for a form whose frame Electron does not name.
 - 2026-12-23 Keep a key held on Review the form out of the form.
+- 2026-12-23 Keep a deleted application's files gone, and leave the person their form after a restart.
+- 2026-12-23 Make the saved forms' test certificate with a curve's key, as a new RSA key took five seconds on a busy machine and failed the check.
+- 2026-12-23 Hold a restored backup another program wrote to the person's Continue too.
+- 2026-12-23 Expect the held-form test's early read to answer that the tab shows no page, since a turn no longer reads another application's page.
+- 2026-12-23 Wait in the picker tests until the search box has the keys, which it gets a frame after it shows. GitHub's Mac read the box inside that frame.
+- 2026-12-23 Test the end-to-end runner's limit with a file that never ends.

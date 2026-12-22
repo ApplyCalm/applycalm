@@ -953,7 +953,29 @@
     "none": "No CVs yet. Add the CV files you have, and the AI reads them into My profile.",
     "sheet": "{{name}}, as it prints",
     "sheetFailed": "The preview could not be drawn.",
-    "readFailed": "Your CVs could not be read. Restart ApplyCalm to try again."
+    "readFailed": "Your CVs could not be read. Restart ApplyCalm to try again.",
+    "edit": "Edit CV",
+    "editNamed": "Edit {{name}}",
+    "save": "Save CV",
+    "name": "Name",
+    "nameHint": "What you and the agent call this CV. It does not print.",
+    "title": "Title",
+    "titleHint": "Prints under your name.",
+    "summary": "Summary",
+    "languageHint": "Sets the reading direction and the headings, which are Arabic for an Arabic CV and English for any other. Your own words stay as you wrote them.",
+    "entriesHint": "Jobs print first, then education, certifications and other entries. Each part keeps this order.",
+    "addEntry": "Add entry",
+    "noEntries": "This CV shows no entries yet.",
+    "skills": "Skills, in order",
+    "skillsHint": "These come from the entries above. To change a skill, edit its entry in My profile.",
+    "noSkills": "The entries above name no skills.",
+    "keepFile": "An application that already has its CV file keeps that file."
+  },
+  "order": {
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "remove": "Take {{name}} out of this CV",
+    "moved": "{{name}} is now {{place}} of {{all}}."
   },
   "preferences": {
     "title": "Job preferences",
