@@ -148,19 +148,21 @@ const ANSWERS = new Set(["checkbox", "option", "radio", "switch"]);
 const PART = /^(?:day|month|year|dd|mm|yy(?:yy)?|number|num|no|(?:ال)?(?:يوم|شهر|سنة|عام|رقم))$/i;
 // Words that say only how to answer, as "Type your response" and "Select..." do.
 const HOW =
-  /^(?:(?:please )?(?:select|choose|pick)(?: (?:one|an? (?:option|answer)))?|(?:please )?(?:type|enter|write)(?: (?:your|an) (?:response|answer))?(?: here)?|your (?:response|answer)|required|optional|مطلوب|(?:اكتب|[اأ]دخل)(?: (?:هنا|[اإ]جابتك))?|اختر(?: خيارا)?)$/i;
+  /^(?:(?:please )?(?:select|choose|pick)(?: (?:one|an? (?:option|answer)))?|(?:please )?(?:type|enter|write)(?: (?:your|an) (?:response|answer))?(?: here)?|your (?:response|answer)|required|optional|مطلوب|(?:اكتب|[اأ]دخل)(?: [اإ]جابتك)?(?: هنا)?|اختر(?: خيارا)?|يرجى الاختيار)$/i;
 
-/** `text` without the marks a page puts at a required question. */
-const unmarked = (text: string) => text.replaceAll(/[*✱]/g, "").trim();
+/** `text` without the marks a page puts at a required question, or Arabic vowel marks. */
+const unmarked = (text: string) => text.replaceAll(/\p{Mn}|[*✱ـ]/gu, "").trim();
+
+/** Whether `words` are all in brackets, as "(city, country)" under a question tells how to answer. */
+const bracketed = (words: string) => /^\([^()]*\)$/.test(unmarked(words));
+
+/** Whether `words` say only how to answer. */
+const tellsHow = (words: string) => HOW.test(unmarked(words).replace(/[.…]+$/, ""));
 
 /** Whether `words` ask for nothing: a mark, a part of an answer, as "DD/MM/YYYY", or how to answer. */
 function asksNothing(words: string): boolean {
-  const said = unmarked(words).replace(/[.…]+$/, "");
-  // Words in brackets alone, as "(city, country)", tell how to answer the question above them.
-  if (/^\([^()]*\)$/.test(said)) return true;
-  return (
-    HOW.test(said) || (said.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).every((one) => PART.test(one))
-  );
+  const parts = unmarked(words).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return bracketed(words) || tellsHow(words) || parts.every((one) => PART.test(one));
 }
 
 /** The words `line` shows itself: its name and its text. A button's tell what it does. */
@@ -250,30 +252,49 @@ function saidBefore(read: Read, field: ElementLine): Said {
   return after === undefined ? { words } : { words, after };
 }
 
+/** What a field asks, by the words beside it or its name, and the groups around it. */
+interface Asked {
+  readonly words: string;
+  readonly groups: readonly string[];
+}
+
+/** What the field before asks, unless a group with a name of its own starts after it. */
+function inherited(before: Asked | undefined, groups: readonly string[]): string {
+  if (before === undefined) return "";
+  const starts = groups.some((name) => !asksNothing(name) && !before.groups.includes(name));
+  return starts ? "" : before.words;
+}
+
 /**
  * The words beside `field` that its name does not show. Lever writes a question so, unlabelled. A
- * field that nothing names, right after another, asks what the words beside that one do (`asked`).
+ * field that nothing names, right after another, asks what that one does (`asked`).
  */
-function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, string>) {
+function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, Asked>) {
   const { words, after = -1 } = saidBefore(read, field);
-  const { name, groups } = field.seen;
+  const { name, groups = [] } = field.seen;
   const nameless = asksNothing(name);
-  if (nameless && words.every(asksNothing)) return asked.get(after);
-  const beside = words.join(" ");
-  if (groups?.includes(beside) === true) return undefined;
+  if (nameless && words.every(asksNothing)) {
+    // Words in brackets may be the question when none stands above them.
+    const said = [inherited(asked.get(after), groups), ...words.filter(bracketed)].join(" ").trim();
+    return said === "" ? undefined : said;
+  }
+  const beside = words.filter((said) => !tellsHow(said)).join(" ");
+  if (beside === "" || groups.includes(beside)) return undefined;
   return !nameless && (words.length === 0 || shows(words, name)) ? undefined : beside;
 }
 
 /** `found` with the words beside each field that its own name does not show. */
 function withBeside(lines: readonly string[], found: readonly ElementLine[]): ElementLine[] {
   const read = { lines, seenAt: new Map(found.map((element) => [element.index, element])) };
-  // The words beside each field so far, by its place.
-  const asked = new Map<number, string>();
+  // What each field so far asks, by its place.
+  const asked = new Map<number, Asked>();
   return found.map((element) => {
     if (!ASKS.has(element.seen.role)) return element;
     const beside = besideOf(read, element, asked);
+    const { name, groups = [] } = element.seen;
+    const words = beside ?? (asksNothing(name) ? "" : name);
+    asked.set(element.index, { words, groups });
     if (beside === undefined) return element;
-    asked.set(element.index, beside);
     return { ...element, seen: { ...element.seen, beside } };
   });
 }

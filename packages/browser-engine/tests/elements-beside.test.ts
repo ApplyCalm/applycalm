@@ -123,7 +123,7 @@ void test("words after the field before, in a block of its own, are that field's
     "  - text: Bank account",
     "  - textbox [ref=e5]",
   ];
-  assert.equal(besideOf(tree, "e4"), undefined);
+  assert.equal(besideOf(tree, "e4"), "Pay");
   assert.equal(besideOf(tree, "e5"), "Bank account");
 });
 
@@ -145,6 +145,7 @@ void test("each part of a date asks what the words over the date ask", () => {
     ["", "", ""],
     ["Day", "Month", "Year"],
     ["يوم", "الشهر", "السنة"],
+    ["اليَوم", "الشَّهر", "السَّنة"],
     ["DD", "MM", "YYYY"],
   ];
   for (const parts of names)
@@ -198,6 +199,9 @@ void test("a name that only tells how to answer does not name the field", () => 
     "Required",
     "*",
     "اكتب هنا",
+    "اكتب إجابتك هنا",
+    "اختر خيارًا",
+    "يرجى الاختيار",
     "اختر",
     "يوم/شهر/سنة",
   ];
@@ -242,4 +246,54 @@ void test("words in brackets alone say how to answer the question above them", (
     '  - textbox "Type your response" [ref=e4]',
   ];
   assert.equal(besideOf(tree, "e4"), "Passport number (letters and digits) ✱");
+  // With nothing above them, or another field's question, they may be the question.
+  const alone = ["- text: (Passport number)", "- textbox [ref=e1]"];
+  assert.equal(besideOf(alone, "e1"), "(Passport number)");
+  const after = [
+    "- text: Town",
+    "- textbox [ref=e1]",
+    "- text: (Passport number)",
+    "- textbox [ref=e2]",
+  ];
+  assert.equal(besideOf(after, "e2"), "Town (Passport number)");
+});
+
+void test("a field nothing names asks what the named field right before it does", () => {
+  const split = [
+    "- text: Social security number",
+    '- textbox "Social security number" [ref=e1]',
+    "- textbox [ref=e2]",
+    "- textbox [ref=e3]",
+    '- combobox "Date of birth" [ref=e4]',
+    '- combobox "Month" [ref=e5]',
+    '- combobox "Year" [ref=e6]',
+  ];
+  assert.equal(besideOf(split, "e1"), undefined);
+  for (const ref of ["e2", "e3"]) assert.equal(besideOf(split, ref), "Social security number");
+  for (const ref of ["e5", "e6"]) assert.equal(besideOf(split, ref), "Date of birth");
+});
+
+/** A date of birth, then a group named `group` with two lists. */
+const under = (group: string) => [
+  "- text: Date of birth",
+  "- textbox [ref=e1]",
+  `- group "${group}" [ref=e2]:`,
+  '  - combobox "Month" [ref=e3]',
+  '  - combobox "Year" [ref=e4]',
+];
+
+void test("a group with a name of its own does not ask what the field before it does", () => {
+  for (const ref of ["e3", "e4"]) {
+    assert.equal(besideOf(under("Start date"), ref), undefined);
+    assert.equal(besideOf(under("Month"), ref), "Date of birth");
+  }
+});
+
+void test("a hint between the question and the field is no part of the question", () => {
+  for (const hint of ["Required", "مطلوب", "Select..."]) {
+    const tree = ["- text: Bank", `- generic [ref=e1]: ${hint}`, "- textbox [ref=e2]"];
+    assert.equal(besideOf(tree, "e2"), "Bank");
+  }
+  const hinted = ["- text: Required", '- textbox "Email" [ref=e1]'];
+  assert.equal(besideOf(hinted, "e1"), undefined);
 });
