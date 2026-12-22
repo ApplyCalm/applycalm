@@ -96,6 +96,20 @@ async function stoppable<A, E>(
   }
 }
 
+const joined = (line: string): string => line.replaceAll(/\s*[\r\n]\s*/g, " ").trim();
+
+/**
+ * The proposal with every bullet on one line. A file wraps a long line, and the agent may copy the
+ * break with it, which My profile's form would read as two bullets and renumber the ones below.
+ */
+function onOneLine(proposal: ImportProposal): ImportProposal {
+  const entries = proposal.entries.map((entry) => ({
+    ...entry,
+    bullets: entry.bullets.map(joined).filter((line) => line !== ""),
+  }));
+  return { ...proposal, entries };
+}
+
 /**
  * Runs the agent's one turn on `files`, in a new folder under `runs` that is gone after it.
  * A Stop through `stop` ends the turn.
@@ -112,7 +126,7 @@ export async function findEntries<E>(
   const tools = await startImportTools({
     files: files.map((file) => file.name),
     propose: (proposal) => {
-      found = proposal;
+      found = onOneLine(proposal);
     },
   });
   try {

@@ -99,7 +99,7 @@ export class NoSiteAsked extends Data.TaggedError("NoSiteAsked")<{ readonly id: 
 /** A site ask of the application still waits on the person, whose card names its address. */
 export class SiteAskOpen extends Data.TaggedError("SiteAskOpen")<{ readonly id: number }> {}
 
-/** The person answered about a site the waiting ask does not name, as a card left from before. */
+/** The person answered on a card of an earlier ask, or about a site the waiting ask does not name. */
 export class AskChanged extends Data.TaggedError("AskChanged")<{ readonly domain: string }> {}
 
 /** Starts a run of application `application` on harness `harness`, and answers with its id. */
@@ -370,43 +370,44 @@ export const askSite = (id: number, domain: string) =>
     yield* sql.withTransaction(asking);
   });
 
-/** The waiting ask of `application`, when it names the host the person's card showed. */
-const askShown = (application: number, domain: string) =>
+/** The site and the time of the ask a person's card showed. */
+type ShownAsk = Readonly<Record<"domain" | "asked", string>>;
+
+/** The waiting ask of `application`, when it is the one the person's card showed. */
+const askShown = (application: number, { domain, asked }: ShownAsk) =>
   Effect.gen(function* () {
     const waiting = yield* waitingAsk(application);
     if (waiting === undefined) return yield* new NoSiteAsked({ id: application });
-    if (waiting.ask.domain === domain.toLowerCase()) return waiting;
+    // The host alone cannot tell two asks apart: the later one may be for another form on it.
+    if (waiting.ask.domain === domain.toLowerCase() && waiting.ask.at === asked) return waiting;
     return yield* new AskChanged({ domain });
   });
 
 /**
- * Keeps the person's answer to the waiting site ask of `application`, about `domain`, the host its
- * card showed. Only a yes confirms the host, for this application only. A no withdraws the
- * route that named it, since the agent looks again, or leaves a job board to the person's own hands
- * (PRD, Journey C1). It withdraws the host too if a yes confirmed it before, as the person's last
- * word on a site counts at every status. Either way the agent works on
+ * Keeps the person's answer to the waiting site ask of `application`, about `domain`, asked at
+ * `asked`, as its card showed both. Only a yes confirms the host, for this application only. A no
+ * withdraws the route that named it, since the agent looks again, or leaves a job board to the
+ * person's own hands (PRD, Journey C1). It withdraws the host too if a yes confirmed it before, as
+ * the person's last word on a site counts at every status. Either way the agent works on
  * (ARCHITECTURE §5).
  */
 export const answerSite = (
   application: number,
-  { domain, confirmed }: { readonly domain: string; readonly confirmed: boolean },
+  { confirmed, ...shown }: ShownAsk & { readonly confirmed: boolean },
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const answering = Effect.gen(function* () {
-      const open = yield* askShown(application, domain);
+      const open = yield* askShown(application, shown);
+      const { domain } = open.ask;
       if (confirmed) {
-        const row = {
-          application_id: application,
-          domain: open.ask.domain,
-          confirmed_at: happened,
-        };
+        const row = { application_id: application, domain, confirmed_at: happened };
         yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
       } else {
         yield* sql`
           DELETE FROM confirmed_sites
-          WHERE application_id = ${application} AND domain = ${open.ask.domain}
+          WHERE application_id = ${application} AND domain = ${domain}
         `;
       }
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);

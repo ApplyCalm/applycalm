@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmdirSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
+import { HELD_JOURNAL, heldJournal } from "../../src/main/held-journal.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { form, heldNote, interruptedPress, lines } from "./held-setup.ts";
+
+/** Starts the app again on `folder`, as last-quit.ts does, and gives what it reports. */
+async function startAgain(folder: string) {
+  const reported: string[] = [];
+  await heldJournal(folder).replay(openWorkspace(folder), (error) => reported.push(String(error)));
+  return reported;
+}
+
+/** A form the person sent with Send it, whose site has not answered yet. */
+async function released() {
+  const lined = await lines((id) => id);
+  const { application, held, untilTold } = lined;
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  await held.send(application, "4f0c");
+  const file = join(lined.folder, HELD_JOURNAL);
+  return { ...lined, file };
+}
+
+const sent = { kind: "heldEnded", form: "4f0c", sent: true };
+const letGo = { kind: "heldLetGo", form: "4f0c" };
+
+void test("an answer the last save of a Quit could not keep is kept at the next start", async () => {
+  const { folder, held, refusing, retries, notes, file } = await released();
+  refusing.writes = Infinity;
+  held.watch.ended(form("4f0c"), "sent");
+  const quitting = held.quit();
+  await setImmediate();
+  retries.shift()?.();
+  await quitting;
+  assert.deepEqual((await notes()).at(-1), letGo);
+  assert.deepEqual(await startAgain(folder), []);
+  assert.deepEqual(await notes(), [heldNote("4f0c"), letGo, sent]);
+  assert.equal(existsSync(file), false);
+  assert.deepEqual(await startAgain(folder), []);
+  assert.equal((await notes()).length, 3);
+});
+
+void test("an answer that comes as the window closes is in the file before the call returns", async () => {
+  const { folder, held, notes, untilTold, told, file } = await released();
+  await held.quit();
+  const before = told.length;
+  held.watch.ended(form("4f0c"), "sent");
+  assert.equal(existsSync(file), true);
+  // The app may end just after the database has the note and before the file goes.
+  const kept = join(folder, "kept.json");
+  copyFileSync(file, kept);
+  await untilTold(before + 1);
+  assert.equal(existsSync(file), false);
+  copyFileSync(kept, file);
+  assert.deepEqual(await startAgain(folder), []);
+  assert.deepEqual(await notes(), [heldNote("4f0c"), letGo, sent]);
+});
+
+void test("a crash keeps an answer the database refused, with no Quit", async () => {
+  const { folder, held, refusing, notes, untilTold, told } = await released();
+  refusing.writes = 1;
+  const before = told.length;
+  held.watch.ended(form("4f0c"), "noAnswer");
+  await untilTold(before + 1);
+  assert.deepEqual(await startAgain(folder), []);
+  assert.deepEqual((await notes()).at(-1), { ...sent, sent: false, noAnswer: true });
+});
+
+void test("a hold and its end the database refused come back in their order, on their run", async () => {
+  const { folder, held, refusing, notes, untilTold } = await lines((id) => id);
+  held.watch.held(form("9a1b"), undefined);
+  await untilTold(1);
+  refusing.writes = Infinity;
+  held.watch.held(form("4f0c"), "9a1b");
+  held.watch.ended(form("4f0c"), "unsent");
+  await untilTold(3);
+  assert.deepEqual(await startAgain(folder), []);
+  assert.deepEqual(await notes(), [heldNote("4f0c"), { ...sent, sent: false }]);
+});
+
+void test("a form whose Send it never left says so after a Quit that could not save", async () => {
+  const { folder, held, retries, notes, first } = await interruptedPress("scheduled");
+  const quitting = held.quit();
+  await setImmediate();
+  retries.shift()?.();
+  await quitting;
+  assert.deepEqual((await notes()).at(-1), { kind: "heldLetGo", form: first.id });
+  assert.deepEqual(await startAgain(folder), []);
+  assert.deepEqual(await notes(), [heldNote(first.id)]);
+});
+
+void test("the notes of an application removed since are left out, and the rest are kept", async () => {
+  const { folder, application, notes, file } = await released();
+  const at = "2026-12-22T10:00:00.000Z";
+  const ended = (of: number) => ({
+    kind: "ended",
+    application: of,
+    note: { form: "4f0c", sent: true, at },
+  });
+  writeFileSync(file, JSON.stringify([ended(9_999), ended(application)]));
+  assert.deepEqual(await startAgain(folder), []);
+  assert.deepEqual((await notes()).at(-1), sent);
+  assert.equal(existsSync(file), false);
+});
+
+void test("a note the database refuses at the start is reported and stays in the file", async () => {
+  const { folder, application, notes, file } = await released();
+  const at = "2026-12-22T10:00:00.000Z";
+  const lost = {
+    kind: "held",
+    application,
+    note: { form: "9a1b", site: "a.example", at, run: 9_999 },
+  };
+  const ended = { kind: "ended", application, note: { form: "4f0c", sent: true, at } };
+  writeFileSync(file, JSON.stringify([lost, ended]));
+  assert.equal((await startAgain(folder)).length, 1);
+  assert.deepEqual((await notes()).at(-1), sent);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), [lost]);
+});
+
+void test("a file that cannot be read stops no start and is left as it is", async () => {
+  const { folder, file } = await released();
+  writeFileSync(file, "not a list");
+  assert.equal((await startAgain(folder)).length, 1);
+  assert.equal(readFileSync(file, "utf8"), "not a list");
+});
+
+void test("a journal that cannot be written is reported, and the note is still kept", async () => {
+  const { held, refusing, retries, notes, untilTold, told, failures, file } = await released();
+  mkdirSync(file);
+  refusing.writes = 1;
+  const before = told.length;
+  held.watch.ended(form("4f0c"), "sent");
+  await untilTold(before + 1);
+  assert.equal(failures.length, 2);
+  rmdirSync(file);
+  retries.shift()?.();
+  await untilTold(before + 2);
+  assert.deepEqual((await notes()).at(-1), sent);
+});

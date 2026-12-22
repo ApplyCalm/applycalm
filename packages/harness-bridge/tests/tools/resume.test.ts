@@ -9,10 +9,11 @@ import { addApplication, listApplications, recordJob } from "@applycalm/core/app
 import { addCv } from "@applycalm/core/cvs";
 import { skipFit } from "@applycalm/core/fit";
 import { addEntry, type Entry, updateEntry } from "@applycalm/core/profile";
-import { answerSite, askSite, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
+import { askSite, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
+import { answerCard } from "../../../core/tests/site-card.ts";
 import { connect } from "../../src/mcp-client.ts";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
 
@@ -174,7 +175,7 @@ void test("a proposal before the route, or before the person's yes on its site, 
     await store(folder, askSite(run, domain));
     const asked = await call(server, "ac_resume_propose", proposal);
     assert.match(asked?.content[0]?.text ?? "", /question to answer first. End your turn/);
-    await store(folder, answerSite(application, { domain, confirmed: true }));
+    await store(folder, answerCard(application, { domain, confirmed: true }));
     assert.equal((await call(server, "ac_resume_propose", proposal))?.isError, false);
   }));
 

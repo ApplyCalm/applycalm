@@ -110,6 +110,21 @@ function Downloaded({ item }: { readonly item: Extract<FeedItem, { kind: "downlo
   );
 }
 
+/** An attachment the agent worked without, and how the person gives it again (Next 254). */
+function MissingFile({ item }: { readonly item: Extract<FeedItem, { kind: "missingFile" }> }) {
+  const { t } = useTranslation();
+  return (
+    <p className="flex items-baseline gap-2 text-small">
+      <When at={item.at} />
+      <Icon icon={FileX} className="mt-0.5 self-start text-attention" />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+        <span>{t("feed.missingFile")}</span>
+        <bdi className="min-w-0 break-words text-ink-muted">{item.file}</bdi>
+      </span>
+    </p>
+  );
+}
+
 interface EntryProps {
   readonly item: FeedItem;
   /** A run's fold, by how the run stands in the feed. */
@@ -131,6 +146,7 @@ function Item({ item, fold, join }: EntryProps) {
   if (item.kind === "signIn") return <SignIn item={item} />;
   if (item.kind === "hidden") return <Hidden item={item} />;
   if (item.kind === "download") return <Downloaded item={item} />;
+  if (item.kind === "missingFile") return <MissingFile item={item} />;
   if (item.kind === "ended") return <RunEnded item={item} />;
   if (item.kind === "provider") return <ProviderCard item={item} />;
   if (item.kind === "held") return <HeldForm item={item} />;

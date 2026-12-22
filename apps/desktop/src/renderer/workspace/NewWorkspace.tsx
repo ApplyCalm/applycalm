@@ -8,6 +8,7 @@ import { AppFrame } from "../frame/AppFrame.tsx";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { cliOf, type Settings } from "../../shared/settings.ts";
+import { shownAgentOf } from "../../shared/shown-agent.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
@@ -104,7 +105,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
   const address = use(PageAddressContext);
   useEffect(() => {
     const current = linkStarter({
-      start: (sent) => window.applycalm.startJob(sent),
+      start: (sent, to) => window.applycalm.startJob(sent, to),
       open: (application) => {
         address.go(`#workspace/${application}`);
       },
@@ -137,10 +138,8 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
                     return links ? job.kind === "link" : job.kind !== "none";
                   },
                   // A start that fails gives the words back to the box, with its line.
-                  onSend: async (text: string) => {
-                    await starter.current?.send(text);
-                    return undefined;
-                  },
+                  onSend: async (text: string) =>
+                    starter.current?.send(text, shownAgentOf(state.settings)),
                 }
               : {})}
           />

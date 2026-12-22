@@ -3,6 +3,13 @@ import { type BoxDraft, boxes, setSending } from "./box-draft.ts";
 import { type DraftAttachment, restoredText } from "./picture-draft.ts";
 import type { PictureDraft, Refused } from "./use-picture-draft.ts";
 
+/** Settings names another AI than the page showed, so nothing went to either. */
+export interface AgentChanged {
+  readonly reason: "agentChanged";
+}
+
+type Refusal = PictureRefusal | AgentChanged;
+
 /**
  * Sends the box's words with its pictures. An answer that comes later says whether the message was
  * kept: undefined when it was, or why not.
@@ -10,7 +17,7 @@ import type { PictureDraft, Refused } from "./use-picture-draft.ts";
 export type Send = (
   text: string,
   pictures: readonly DraftAttachment[],
-) => Promise<PictureRefusal | undefined> | undefined;
+) => Promise<Refusal | undefined> | undefined;
 
 interface Box {
   readonly key: string;
@@ -28,13 +35,13 @@ interface Box {
  * between.
  */
 export function useComposerSend({ key, send, draft, change }: Box) {
-  const settle = async (
-    answer: Promise<PictureRefusal | undefined>,
-    back: (why?: Refused) => void,
-  ) => {
+  const settle = async (answer: Promise<Refusal | undefined>, back: (why?: Refused) => void) => {
     try {
       const refusal = await answer;
-      if (refusal !== undefined) back(refusal);
+      if (refusal?.reason === "agentChanged") {
+        change((now) => ({ ...now, unsent: "agentChanged" }));
+        back();
+      } else if (refusal !== undefined) back(refusal);
     } catch (error) {
       // The draft comes back with a line that says it was not sent, and the failure rises to the
       // page's console, as every failed call of the page does (PROGRESS, Next 156).

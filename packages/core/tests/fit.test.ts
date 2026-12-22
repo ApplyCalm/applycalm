@@ -29,7 +29,6 @@ import { keepMessage } from "../src/messages.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { addEntry, updateEntry } from "../src/profile.ts";
 import {
-  answerSite,
   askSite,
   endRun,
   proposeRoute,
@@ -63,6 +62,7 @@ import {
   recorded,
   columns,
 } from "./fit-job.ts";
+import { answerCard } from "./site-card.ts";
 
 void test("the agent reads each CV with the entries it shows, leaving out those kept out of CVs", () =>
   inFolder(async (folder) => {
@@ -168,7 +168,7 @@ void test("a proposal waits for a route, and on the employer's site for the pers
     assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof SiteNotConfirmed);
     await atTime(folder, NOW, askSite(runId, HOST));
     assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof SiteAskOpen);
-    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed: true }));
     await atTime(folder, NOW + MINUTE, proposeCv(runId, proposal));
     const [kept] = await run(storageLayer(folder), runsOf(application));
     assert.equal(kept?.events.at(-1)?.kind, "fit");
@@ -256,7 +256,7 @@ void test("the first turn is due until the job and its route are kept, and its s
     assert.equal(await dueOf(folder, application), "job");
     await atTime(folder, NOW, askSite(runId, HOST));
     assert.equal(await dueOf(folder, application), "none");
-    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed: true }));
     assert.equal(await dueOf(folder, application), "noCv");
     const role = await atTime(folder, NOW, addEntry(ROLE));
     await atTime(folder, NOW, addCv(cvOf("Maps", [role])));

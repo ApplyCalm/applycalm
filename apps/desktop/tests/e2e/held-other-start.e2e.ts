@@ -243,7 +243,10 @@ for (const [language, appearance] of [
         await shown(card, { timeout: STEP_MS });
         // Another application starts while this one's feed is on screen, which says so at once.
         const link = forms.pageUrl("employer");
-        const started = await app.page.evaluate((job) => window.applycalm.startJob(job), link);
+        const started = await app.page.evaluate(
+          (job) => window.applycalm.startJob(job, { provider: "codex", model: null }),
+          link,
+        );
         if (started.kind !== "started") throw new Error("The other application did not start");
         await untilMade(files.startAsked);
         const waits = card.getByText(say("feed.heldWaits"), { exact: true });
@@ -297,7 +300,10 @@ void test(
         .filter({ hasText: say("feed.held", { site: SITE }) });
       await shown(card, { timeout: STEP_MS });
       const link = forms.pageUrl("employer");
-      const started = await app.page.evaluate((job) => window.applycalm.startJob(job), link);
+      const started = await app.page.evaluate(
+        (job) => window.applycalm.startJob(job, { provider: "codex", model: null }),
+        link,
+      );
       if (started.kind !== "started") throw new Error("The other application did not start");
       await untilMade(files.startAsked);
       await shown(card.getByText(say("feed.heldWaits"), { exact: true }), { timeout: STEP_MS });

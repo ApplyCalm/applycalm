@@ -4,6 +4,8 @@ import type { StoredCv } from "@applycalm/core/cvs";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import { cvWords, type CvWords, printableCv } from "../../src/main/cv-printable.ts";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
+import { parsePrintableCv } from "../../src/shared/cv-sheet.ts";
+import { ENTRY_TEXT_MAX } from "../../src/shared/profile.ts";
 
 // Made-up data only (AGENTS.md, rule 8): Maya's profile and one of her CVs.
 const PROFILE: StoredProfile = {
@@ -219,4 +221,25 @@ void test("a CV's words come from its language's message file, and English's for
     [french.experience, french.years("2019", "2022")],
     ["Experience", "2019 to 2022"],
   );
+});
+
+void test("the CVs page reads a CV with any line and any links the profile's forms save", () => {
+  // The longest line one entry's form takes, and as many short lines as fit in it, in one job.
+  const long = entry({ id: 30, title: "Atlas", roleId: 1, bullets: ["a".repeat(ENTRY_TEXT_MAX)] });
+  const many = entry({
+    id: 31,
+    title: "Tiles",
+    roleId: 1,
+    bullets: "a\n"
+      .repeat(ENTRY_TEXT_MAX / 2)
+      .trim()
+      .split("\n"),
+  });
+  const profile = {
+    ...PROFILE,
+    location: "Leeds",
+    links: Array.from({ length: 50 }, (_, at) => `https://example.com/${at}`),
+  };
+  const printable = printableCv(cv([1, 30, 31]), profile, [LUMEN, long, many], WORDS);
+  assert.deepEqual(parsePrintableCv(printable), printable);
 });

@@ -1,16 +1,19 @@
 // Starts a job from a link sent on a new application, one at a time, ignoring an answer that
 // arrives after the person left the page (Next 45).
 import type { StartJobResult } from "../../shared/job.ts";
+import type { ShownAgent } from "../../shared/shown-agent.ts";
+import type { AgentChanged } from "./use-composer-send.ts";
 
 export interface LinkStarterOptions {
-  readonly start: (sent: string) => Promise<StartJobResult>;
+  readonly start: (sent: string, to: ShownAgent) => Promise<StartJobResult>;
   readonly open: (application: string) => void;
   /** Checks whether the location is still on the new-application screen before applying a reply. */
   readonly stillHere?: () => boolean;
 }
 
 export interface LinkStarter {
-  readonly send: (sent: string) => Promise<void>;
+  /** Sends to the AI the page shows now, and answers when Settings names another, so none began. */
+  readonly send: (sent: string, to: ShownAgent) => Promise<AgentChanged | undefined>;
   /** Stops any answer still in flight from opening a Workspace or updating the page. */
   readonly leave: () => void;
 }
@@ -26,13 +29,15 @@ export function linkStarter(options: LinkStarterOptions): LinkStarter {
   let left = false;
   let inFlight = false;
   return {
-    send: async (sent) => {
-      if (left || inFlight) return;
+    send: async (sent, to) => {
+      if (left || inFlight) return undefined;
       inFlight = true;
       try {
-        const result = await options.start(sent);
-        if (left || options.stillHere?.() === false) return;
+        const result = await options.start(sent, to);
+        if (result.kind === "agentChanged") return { reason: "agentChanged" };
+        if (left || options.stillHere?.() === false) return undefined;
         if (result.kind === "started") options.open(result.application);
+        return undefined;
       } finally {
         inFlight = false;
       }

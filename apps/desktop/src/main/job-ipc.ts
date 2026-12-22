@@ -34,11 +34,10 @@ import {
   QuestionAnswerSchema,
   RetrySchema,
   type SiteAnswer,
-  SentLinkSchema,
   SiteAnswerSchema,
-  type StartJobResult,
   StopJobSchema,
 } from "../shared/job.ts";
+import { StartJobSchema } from "../shared/shown-agent.ts";
 import {
   DocumentAskSchema,
   FormPictureAskSchema,
@@ -58,6 +57,7 @@ import { jobDocument } from "./job-document.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import type { Current, JobRuns } from "./job-run.ts";
+import { startShown } from "./job-start.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf, notePausedApproval } from "./job-next.ts";
 import type { PostingWatch } from "./posting-watch.ts";
@@ -336,9 +336,6 @@ async function tailorAndFill(
   if (!services.runs.working(id)) void services.runs.goOnUnlessAtWork(id, link, current);
 }
 
-const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult =>
-  result.kind === "started" ? { kind: "started", application: String(result.application) } : result;
-
 function serveRecord(
   window: BrowserWindow,
   services: JobServices,
@@ -441,7 +438,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   // The number of the latest move of each application, counted as each arrives.
   const moves = new Map<number, number>();
   const { ordered, stop } = requestOrder(runs, moves);
-  handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) => started(await runs.send(sent)));
+  handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
   handle(window, CHANNELS.saveTabJob, Schema.Undefined, () =>
     savingTab.inTurn(() =>
       saveTabJob({

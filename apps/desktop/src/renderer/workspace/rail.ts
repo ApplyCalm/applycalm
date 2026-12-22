@@ -31,6 +31,7 @@ const MARKS = {
   hidden: false,
   tookOver: false,
   download: false,
+  missingFile: false,
   ended: false,
 } as const satisfies Record<FeedItem["kind"], boolean>;
 

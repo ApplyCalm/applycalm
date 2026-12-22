@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
+import { test } from "node:test";
+import { CHANNELS } from "../../src/shared/bridge.ts";
+import { allOver, pageWork, type UnderWay, untilOver, workOf } from "../../src/main/under-way.ts";
+
+void test("a quit waits for work that began while it waited, and a failure ends its own caller", async () => {
+  const work: UnderWay = new Set();
+  const [first, second] = [Promise.withResolvers<string>(), Promise.withResolvers<string>()];
+  const failing = assert.rejects(untilOver(work, first.promise), /Made-up failure/);
+  const over: string[] = [];
+  const waiting = allOver(work).then(() => over.push("quit"));
+  const later = untilOver(work, second.promise);
+  first.reject(new Error("Made-up failure"));
+  await failing;
+  await setImmediate();
+  assert.deepEqual(over, []);
+  second.resolve("kept");
+  assert.equal(await later, "kept");
+  await waiting;
+  assert.equal(work.size, 0);
+});
+
+void test("a call that keeps the person's words is waited for, and a read is not", () => {
+  for (const channel of [CHANNELS.approveCv, CHANNELS.sendJobPictures, CHANNELS.saveContact])
+    assert.equal(workOf(channel), pageWork);
+  for (const channel of [CHANNELS.getJob, CHANNELS.chooseCvFiles, CHANNELS.sendHeldForm])
+    assert.equal(workOf(channel), undefined);
+});

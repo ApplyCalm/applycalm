@@ -4,14 +4,15 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 
 /** True when `candidate` is equal to `base` or sits inside it. */
-function isSameOrInside(base: string, candidate: string): boolean {
+export function isSameOrInside(base: string, candidate: string): boolean {
   const rel = relative(base, candidate);
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-function stamp(now: Date): string {
+/** `now` as an export's folder and a workspace set aside carry it. */
+export function stamp(now: Date): string {
   return [
     now.getUTCFullYear(),
     pad(now.getUTCMonth() + 1),

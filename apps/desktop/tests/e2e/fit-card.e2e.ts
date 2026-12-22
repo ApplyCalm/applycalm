@@ -21,6 +21,7 @@ import {
   toFitCard,
 } from "./fit-steps.ts";
 import {
+  askedAt,
   endings,
   firstTurnCalls,
   heard,
@@ -298,6 +299,7 @@ for (const language of ["en", "ar"] as const) {
           {
             application: shownId(page),
             domain,
+            asked: await askedAt(page),
           },
         );
         await stopThenTryAgain(page, say);

@@ -24,6 +24,7 @@ import type {
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
+import type { ShownAgent } from "./shown-agent.ts";
 import type {
   DocumentAsk,
   FormPictureAsk,
@@ -74,6 +75,7 @@ import type {
   ExportResult,
 } from "./settings-info.ts";
 import type { PinInput, SnoozeInput, ThreadState } from "./threads.ts";
+import type { BackupChoice } from "./backup.ts";
 
 export const CHANNELS = {
   getSettings: "settings:get",
@@ -107,6 +109,8 @@ export const CHANNELS = {
   revokeConfirmedSite: "settings:revoke-site",
   copyDiagnostics: "settings:copy-diagnostics",
   exportWorkspace: "settings:export-workspace",
+  chooseBackup: "settings:choose-backup",
+  restoreBackup: "settings:restore-backup",
   openPage: "browser:open",
   openSearchLink: "browser:open-search-link",
   placeBrowser: "browser:place",
@@ -198,8 +202,8 @@ export interface ApplyCalmBridge {
   readonly reload: () => Promise<void>;
   /** Shows the tab at this place in the strip. */
   readonly showTab: (index: number) => Promise<void>;
-  /** Closes the tab at this place in the strip, one a page opened. */
-  readonly closeTab: (index: number) => Promise<void>;
+  /** Closes the tab with this id, one a page opened, and does nothing when it is gone. */
+  readonly closeTab: (id: number) => Promise<void>;
   /** Sets the look of the tab on show: the app's own appearance, Light or Dark. */
   readonly setTabLook: (look: Look) => Promise<void>;
   /**
@@ -265,8 +269,8 @@ export interface ApplyCalmBridge {
   readonly setPinned: (input: PinInput) => Promise<void>;
   /** Snoozes an application until an ISO timestamp, or clears snooze when null. */
   readonly setSnoozed: (input: SnoozeInput) => Promise<void>;
-  /** Starts the run of the job link the person sent, in a new application. */
-  readonly startJob: (sent: string) => Promise<StartJobResult>;
+  /** Starts the run of what the person sent, in a new application, with the AI the page showed. */
+  readonly startJob: (sent: string, to: ShownAgent) => Promise<StartJobResult>;
   /** Saves the shown browser tab's page as a job, and starts its run. */
   readonly saveTabJob: () => Promise<SaveTabJobResult>;
   /** An application and its runs, for the Workspace's feed. */
@@ -398,6 +402,10 @@ export interface ApplyCalmBridge {
   readonly copyDiagnostics: () => Promise<string>;
   /** Prompts for a folder and exports a backup copy of the workspace into it. */
   readonly exportWorkspace: () => Promise<ExportResult>;
+  /** Prompts for a folder an export made, and tells what it holds. Nothing changes yet. */
+  readonly chooseBackup: () => Promise<BackupChoice>;
+  /** Uses the copy chosen last: the app closes and starts again on it. */
+  readonly restoreBackup: () => Promise<void>;
   /** Every answer the person saved on a question card, the one changed last first. */
   readonly listSavedAnswers: () => Promise<readonly SavedAnswer[]>;
   /** Keeps the person's new words for a saved answer. */

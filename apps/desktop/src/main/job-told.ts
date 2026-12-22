@@ -1,7 +1,7 @@
 // What a job turn reads of the person's: their messages, the pictures attached to them once the
 // site is confirmed, and the app's language, which the agent writes to them in (ARCHITECTURE §12.1;
 // PROGRESS, Questions 78 and 88).
-import { toldAfterSite } from "@applycalm/core/attachments";
+import { noteMissingFiles, toldAfterSite } from "@applycalm/core/attachments";
 import { toldMessages } from "@applycalm/core/messages";
 import type { NextTurns } from "./job-next.ts";
 
@@ -15,11 +15,17 @@ export const messagesTo = async (
   return { ...(await next.workspace(toldMessages(application))), appLanguage };
 };
 
-/** The same, with the pictures attached to the messages, for a turn after the site is confirmed. */
+/**
+ * The same, with the files attached to the messages, for a turn after the site is confirmed. The
+ * feed names the files the turn works without (Next 254).
+ */
 export const toldAfterSiteTo = async (
-  next: Pick<NextTurns, "workspace" | "folder" | "appLanguage">,
+  next: Pick<NextTurns, "workspace" | "folder" | "appLanguage" | "changed">,
   application: number,
 ) => {
   const appLanguage = next.appLanguage();
-  return { ...(await next.workspace(toldAfterSite(next.folder, application))), appLanguage };
+  const told = await next.workspace(toldAfterSite(next.folder, application));
+  if (told.missingFiles && (await next.workspace(noteMissingFiles(application, told.missingFiles))))
+    next.changed(application);
+  return { ...told, appLanguage };
 };

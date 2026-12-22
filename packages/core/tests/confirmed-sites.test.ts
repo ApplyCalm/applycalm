@@ -7,7 +7,6 @@ import { test } from "node:test";
 import { Effect, Exit, References, Schema } from "effect";
 import { addApplication, type ApplicationStatus, recordJob } from "../src/applications.ts";
 import {
-  answerSite,
   askSite,
   confirmedHosts,
   confirmedSite,
@@ -22,6 +21,7 @@ import { backupDatabase, DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { inFolder, run } from "./folder.ts";
 import { keptMode } from "./kept-mode.ts";
+import { answerCard } from "./site-card.ts";
 
 const NEW = {
   company: null,
@@ -47,7 +47,7 @@ const confirmApplicationSite = (sourceUrl: string, domain: string, applyUrl: str
       evidence: `Apply form is hosted on ${domain}.`,
     });
     yield* askSite(runId, domain);
-    yield* answerSite(appId, { domain, confirmed: true });
+    yield* answerCard(appId, { domain, confirmed: true });
     return appId;
   });
 
@@ -194,7 +194,7 @@ void test("a no to a later card on the confirmed host leaves the application no 
         yield* proposeRoute(runId, { kind: "employer_site", url: other, evidence: "Another." });
         yield* askSite(runId, host);
         const waiting = yield* formOf(appId);
-        yield* answerSite(appId, { domain: host, confirmed: false });
+        yield* answerCard(appId, { domain: host, confirmed: false });
         return [first, waiting, yield* formOf(appId)];
       }),
     );
@@ -207,7 +207,7 @@ const askAndAnswer = (appId: number, url: string, confirmed: boolean) =>
     const runId = yield* startRun(appId, "codex");
     yield* proposeRoute(runId, { kind: "employer_site", url, evidence: "Another." });
     yield* askSite(runId, new URL(url).hostname);
-    yield* answerSite(appId, { domain: new URL(url).hostname, confirmed });
+    yield* answerCard(appId, { domain: new URL(url).hostname, confirmed });
     return yield* formOf(appId);
   });
 
@@ -334,7 +334,7 @@ void test("a no to a card left waiting while the application is out of work unco
           yield* proposeRoute(runId, { kind: "employer_site", url: other, evidence: "Another." });
           yield* askSite(runId, host);
           yield* moveApplication(appId, status);
-          yield* answerSite(appId, { domain: host, confirmed: false });
+          yield* answerCard(appId, { domain: host, confirmed: false });
           // Back at work, the host the person turned down takes no typing and no fill moves.
           yield* moveApplication(appId, "in_progress");
           return yield* confirmedHosts(appId);
@@ -362,7 +362,7 @@ void test("the confirmed form and sites read beside a yes to a revoked host's ne
         const runId = yield* startRun(appId, "codex");
         yield* proposeRoute(runId, { kind: "employer_site", url: fresh, evidence: "Another." });
         yield* askSite(runId, alder);
-        const yes = answerSite(appId, { domain: alder, confirmed: true });
+        const yes = answerCard(appId, { domain: alder, confirmed: true });
         const both = Effect.all([confirmedSite(appId), yes], { concurrency: "unbounded" });
         const [read] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
         return read;

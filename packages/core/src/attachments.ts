@@ -3,9 +3,10 @@
 import { documentText, pictureBytes, prepareFolder } from "./attachment-file.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Data, Effect, Option, Scheduler, Schema } from "effect";
+import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { statusOf } from "./applications.ts";
+import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
 import { keepMessage, toldMessages } from "./messages.ts";
 import {
@@ -19,6 +20,7 @@ import {
   PICTURES_MAX,
 } from "./picture-kind.ts";
 import { isMissing, removeFilesSync, writePrivateFileSync } from "./private-file.ts";
+import { append, runsOf } from "./runs.ts";
 
 /** A picture as the person sent it. Its name says nothing of what it is. */
 export interface SentPicture {
@@ -80,10 +82,10 @@ const checked = (file: SentAttachment) =>
         bytes: new TextEncoder().encode(file.text),
       };
     }
-    const { bytes } = file;
-    const kind = pictureKind(bytes);
+    const kind = pictureKind(file.bytes);
     if (kind === null) return yield* new PictureRefused({ reason: "kind", picture: name });
-    return { name, size, bytes, kind, characters: 0 };
+    const bytes = withoutCameraNotes(file.bytes, kind);
+    return { name, size: bytes.length, bytes, kind, characters: 0 };
   });
 
 const Held = Schema.Struct({ count: Schema.Int, bytes: Schema.Int, characters: Schema.Int });
@@ -223,7 +225,8 @@ export async function fileBytes(file: string): Promise<Uint8Array | null> {
 /**
  * The attachments the next turn of `application` reads: every one the person sent, the first first,
  * or none while the job, its route or its site is not ready, as after the person took their yes
- * to the site back. An attachment whose file the person took out of the folder is left out.
+ * to the site back. `missing` names those whose file is gone, also when a later one has its name, as
+ * pasted pictures share one. A file replaced by a link or another file stops the turn.
  */
 const toldAttachments = (workspace: string, application: number) =>
   Effect.gen(function* () {
@@ -231,7 +234,8 @@ const toldAttachments = (workspace: string, application: number) =>
     const dir = yield* picturesFolder(workspace, application);
     const pictures: ToldPicture[] = [];
     const documents: ToldDocument[] = [];
-    if (dir === null) return { pictures, documents };
+    const missing: string[] = [];
+    if (dir === null) return { pictures, documents, missing };
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
       Result: Row,
@@ -246,13 +250,16 @@ const toldAttachments = (workspace: string, application: number) =>
       const path = fileOf(dir, id, kind);
       if (kind === "txt") {
         const text = yield* Effect.promise(() => documentText(workspace, path));
-        if (text !== null) documents.push({ name, text });
+        if (text === null) missing.push(name);
+        else documents.push({ name, text });
       } else {
         const bytes = yield* Effect.promise(() => pictureBytes(workspace, path));
-        if (bytes !== null) pictures.push({ name, kind, bytes });
+        if (bytes === null) missing.push(name);
+        // An earlier build kept a picture with what its camera wrote.
+        else pictures.push({ name, kind, bytes: withoutCameraNotes(bytes, kind) });
       }
     }
-    return { pictures, documents };
+    return { pictures, documents, missing };
   });
 
 export const toldPictures = (workspace: string, application: number) =>
@@ -357,6 +364,33 @@ export const shownPicture = (workspace: string, application: number, id: number)
 export const toldAfterSite = (workspace: string, application: number) =>
   Effect.gen(function* () {
     const told = yield* toldMessages(application);
-    const { pictures, documents } = yield* toldAttachments(workspace, application);
-    return { ...told, pictures, ...(documents.length ? { documents } : {}) };
+    const { pictures, documents, missing } = yield* toldAttachments(workspace, application);
+    return {
+      ...told,
+      pictures,
+      ...(documents.length ? { documents } : {}),
+      ...(missing.length ? { missingFiles: missing } : {}),
+    };
+  });
+
+/**
+ * Notes on the last run of `application` that its turn works without `files`, and answers whether
+ * it did: the feed says so once, until other files are missing.
+ */
+export const noteMissingFiles = (application: number, files: readonly string[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const noting = Effect.gen(function* () {
+      const runs = yield* runsOf(application);
+      const said = runs
+        .flatMap((run) => run.events)
+        .findLast((event) => event.kind === "missingFiles");
+      const last = runs.at(-1);
+      const same = said?.kind === "missingFiles" && said.files.join("\n") === files.join("\n");
+      if (last === undefined || same) return false;
+      const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+      yield* append(last.id, [{ kind: "missingFiles", files, at }]);
+      return true;
+    });
+    return yield* sql.withTransaction(noting);
   });

@@ -1,32 +1,35 @@
 // A CV as the print template takes it, which the page sends for its sheet's picture, and the
 // picture the main process answers with (ARCHITECTURE §7, step 4).
 import { Schema } from "effect";
+import { ENTRY_TEXT_MAX } from "./profile.ts";
 
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Lines = (max: number, each: number) =>
   Schema.Array(Text(each)).check(Schema.isMaxLength(max));
 
-// A job prints its own lines and those of every entry under it, so its bounds hold a whole import.
+// A job prints its own lines and those of every entry under it. The CVs page reads no CV at all
+// when one is over a bound, so these hold the longest line and the most lines the forms save.
 const PrintableEntrySchema = Schema.Struct({
   title: Text(500),
   org: Text(500),
   dates: Text(100),
-  bullets: Lines(1000, 2000),
+  bullets: Lines(100_000, ENTRY_TEXT_MAX),
 });
 
 /**
  * A CV as the main process lists it and the page sends it back to be drawn: bounded, so one call
- * cannot hold the main process up, with room for any CV an import can save.
+ * cannot hold the main process up, with room for any CV an import or the profile's forms can save.
  */
 export const PrintableCvSchema = Schema.Struct({
   language: Text(35),
   direction: Schema.Literals(["ltr", "rtl"]),
   name: Text(500),
   title: Text(500),
-  contact: Lines(50, 500),
+  // An import adds up to 200 links to those My profile holds.
+  contact: Lines(1000, 500),
   summary: Text(10_000),
   skillsHeading: Text(100),
-  skills: Lines(1000, 200),
+  skills: Lines(10_000, 200),
   sections: Schema.Array(
     Schema.Struct({
       heading: Text(100),

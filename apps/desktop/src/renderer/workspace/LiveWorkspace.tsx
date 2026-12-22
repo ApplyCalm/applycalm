@@ -181,8 +181,8 @@ const actionsFor = (
   searchModel: string | null,
 ): RunActions => ({
   searchModel,
-  answerSite: (domain, confirmed) => {
-    void window.applycalm.answerSite({ application, domain, confirmed });
+  answerSite: (answer) => {
+    void window.applycalm.answerSite({ application, ...answer });
   },
   tryAgain: () => {
     void window.applycalm.tryJobAgain(application, searchModel);

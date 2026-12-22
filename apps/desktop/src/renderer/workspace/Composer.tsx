@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { inputDirection } from "@applycalm/ui";
 import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
-import { boxes, waiting } from "./box-draft.ts";
+import { type BoxDraft, boxes, waiting } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import {
   AttachButton,
@@ -139,12 +139,16 @@ function usePictures(
 }
 
 /** The line that says the last message was not kept, over the box its words came back to. */
-function UnsentNote({ unsent }: { readonly unsent: boolean }) {
+function UnsentNote({ unsent }: { readonly unsent: BoxDraft["unsent"] }) {
   const { t } = useTranslation();
   // The region is there before its words, so a screen reader says them when they come.
   return (
     <p role="alert" data-part="not-sent" className={unsent ? "text-small text-danger" : "sr-only"}>
-      {unsent ? t("composer.notSent") : null}
+      {unsent === "agentChanged"
+        ? t("composer.agentChanged")
+        : unsent
+          ? t("composer.notSent")
+          : null}
     </p>
   );
 }
@@ -220,7 +224,7 @@ export function Composer(props: ComposerProps) {
   const attached = files.waiting || pictures.length > 0 || rows > 0;
   const submit = useComposerSend({ key, send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
-  const warning = unsent || files.warning;
+  const warning = unsent !== false || files.warning;
   const height = fieldHeight(rows, pictures.length, warning);
   return (
     <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">

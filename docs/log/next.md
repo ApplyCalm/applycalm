@@ -95,7 +95,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 91. Done.
 92. Done.
 93. Done.
-94. Let a quit wait for what follows a turn (`job-next.ts`) and for work the window starts as it waits (quit-stop's council).
+94. Done.
 95. Write the made-up programs that tests now write as shell scripts in TypeScript, as `closes-input.ts` (168).
 96. Done.
 97. Done.
@@ -117,7 +117,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 113. Done.
 114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
-116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it.
+116. Done.
 117. Investigate exit timeouts during concurrent checks. Three composer suites on Next 278, fill-posted on Next 123 and fill and held-line on PR 373 passed separately.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Hold a provider's address in the confirmation ApplyCalm asks for, on every locked thread. Today the check reads `model_provider` and `openai_base_url` alone: a `[model_providers.<name>]` whose `base_url` changes keeps its name and so its confirmation, and `chatgpt_base_url` and a changed `[model_providers.openai]` are not read at all. Read Codex's source for each first. A lockdown change, and its own task (rule 28; council of `search-turn`).
@@ -128,7 +128,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 124. Restore Try again after a quit (Question 56). A search can keep its link but lose the next turn or the stop note if the app exits between writes or the second write fails (PR 313). Only a message restarts it.
 125. Tell a message as new when it was kept between the moment a turn read the messages and the moment its run started. The turn after counts it as read, though no turn was told it as new. Older than `job-from-words` (its council).
 126. Ask the owner whether My profile folds a row with many lines. An entry an import wrote holds up to 30, and its row then runs past the window (picture `profile-entry/en-profile.png` of Next 88).
-127. Keep a long line out of the printed CV's way. Its schema (`shared/cv-sheet.ts`) refuses a line over 2,000 characters and a job that prints over 1,000 lines, and the CVs page then reads no CV at all. The entry's form took such a line before Next 88, and the job's form since 159. Bound a line in both forms and in their IPC schema, or let the list show the CVs it can read (council of Next 88).
+127. Done.
 128. Ask the owner how a skills field keeps a skill with a comma once another skill is edited. Left as shown the skills stay whole. When one is edited, added or removed, the field is split on commas again, in the entry's form and the job's (council of Next 88).
 129. Draw the CV import's review as My profile draws an entry. Its lines run together in one paragraph, a skill with a comma shows as two chips, and an edit of the name or the text alone saves it as two (`FoundRow.tsx`, `cv-import/live.ts`; council of Next 88, older than it).
 130. Fix what the security scan of 2026-12-08 found, before Next 121 and in the order the owner chose (Questions 59). The list is kept in private, outside this repository. Each fix to the guard, a tool definition, the lockdown, an Electron security setting or a check is a task of its own that the owner reads.
@@ -151,7 +151,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 147. Done.
 148. Ask the owner whether the agent may put an attached file into a form's upload field (rule 28).
 149. Done.
-150. Ask the owner whether a picture loses what its camera wrote in it, such as the place, before the provider gets it.
+150. Done.
 151. Ask the owner what taking a site's yes back in Settings does to an application past its fit. Today no turn stops and none asks for the site again, so the fill ends at `site_not_confirmed` and no picture is kept or sent.
 152. Drafts done. Sent pictures wait for Phase 2.
 153. Ask the owner whether a picture may go with no words, as in T3 Code.
@@ -189,14 +189,14 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 185. Catch the last step a read's time limit leaves running, and give no tree from a read whose page's document changed meanwhile (`public-only`).
 186. Have a fill turn whose read gives nothing twice tell the person and end, rather than open the job link and leave the form it filled (rule 28).
 187. Let a posting's answer that comes after the person archived its application change nothing (`posting-public`).
-188. Close a tab by its page, not by its place in the list, so a tab dropped between the person's press and the close leaves its neighbour open (`page-titles`).
+188. Done.
 189. Bound the tabs' state a page can make the app send: cut each address and title to what the app's page shows, and merge the states of in-page moves and of titles over a short time (`page-titles`).
 190. Done.
 191. Let `checks/main.ts` and `checks/run-commit.ts` set the exit code as the runner does, the leaf test scripts print a start error, and the runner keep a task's error output off its other output's last line (the runner's councils).
-192. Count a download's copy still to come against the disk's room, read `owed` with the disk, keep a Cancel pressed while a named Codex folder is checked, keep a staged download over a quit, and tell its outcome to its own run.
+192. Count a download's copy still to come against the disk's room, read `owed` with the disk, keep a Cancel pressed while a named Codex folder is checked, and tell a download's outcome to its own run.
 193. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
 194. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
-195. Bind a site card's Yes or No to the ask it showed (rule 28).
+195. Done.
 196. Let Hand back go on from a later step of the confirmed form at another address.
 197. 125, raised again by the worker's third council.
 198. End only the stopped read in the question reader's queue: today the worker ends, and every other read starts again on a new one (rule 28; PR 196).
@@ -246,7 +246,7 @@ The stack holds 235 to 246.
 251. Show the catalog speed name on the picker button when it differs from the ID (PR 257).
 252. Keep a long step in place when it opens (PR 253). Check the heading after a step without links.
 253. Bring a message just sent into view after reading back (PR 253, `timeline.md` row 34).
-254. Provide recovery when a saved attachment becomes unreadable or corrupt. A turn must not silently omit the file (PR 272).
+254. Done.
 255. Check folder link handling on Windows. On macOS, Electron omitted file and directory links through both the picker and drop (PR 272).
 256. Explain a file collision after a crash. The owner chose to leave existing files untouched. If a crash left an attachment without its database row, another send can reuse the same name and fail until the file moves (PR 272).
 257. Done.
@@ -256,7 +256,7 @@ The stack holds 235 to 246.
 261. Done.
 262. Done.
 263. Done.
-264. Check recovery after power loss between saving the CV files and committing approval. The open card fix merged in PR 286.
+264. Done.
 265. Done.
 266. Hide the Gaps heading when the fit card has no gaps to list (PR 284 screenshots).
 267. Check how the person learns that filling failed to start after a successful CV save (Claude, reviewed-cv-approval).
@@ -346,14 +346,14 @@ The stack holds 235 to 246.
 351. Investigate the ten-second timeout in Pi's turn start test on PR 373.
 352. Explain on the form card why Send it waits for a failed save (PR 373).
 353. Order late holds and ends with feed messages (PR 373).
-354. Check for site answers during window teardown (PR 373).
-355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
+354. Done.
+355. Done.
 356. Lists whose options hold direction marks. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored.
 358. Find why Antigravity fills slowly: 14 minutes on one copy, Claude Code 2 on another.
 359. Start the number shortcuts of the agent menu's All tab once every list is in.
 360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro. See where Kiro keeps sessions and if its engine ends when it is killed.
-361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (PR 394).
+361. Done.
 362. PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
 363. PR 397: read a native radio's plain-text question, refuse a tick once its node serves another question, and press an answer its own label wraps.
 364. PR 398: tell of a worker's send stopped between acts, and of one of several sent together that failed. Send a held request's retries once and none after their own press. Open no file dialog for an answer.

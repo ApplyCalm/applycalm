@@ -69,7 +69,7 @@ export async function startAfterHandover<T>(
     if (!cancelled()) start.claim?.();
   };
   try {
-    const read = async () => agentOf(await workspace(agentChoiceOf(application)));
+    const read = async () => agentOf((await workspace(agentChoiceOf(application))) ?? scope.chosen);
     // A turn of this application still at work gives way first, as the new run replaces it, and
     // launchTurn checks the provider then. So does a read that fails with no stop to name: launchTurn
     // reads again, ends the run and lets the failure rise.

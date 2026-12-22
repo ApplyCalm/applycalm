@@ -8,20 +8,14 @@ import { addApplication, recordJob, type NewApplication } from "../src/applicati
 import { addCv } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { addEntry, type Entry, type Profile, saveProfile } from "../src/profile.ts";
-import {
-  answerSite,
-  askSite,
-  proposeRoute,
-  type RouteProposal,
-  runsOf,
-  startRun,
-} from "../src/runs.ts";
+import { askSite, proposeRoute, type RouteProposal, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
 import { plain, run } from "./folder.ts";
+import { answerCard } from "./site-card.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
-const KESTREL: NewApplication = {
+export const KESTREL: NewApplication = {
   company: null,
   roleTitle: null,
   location: null,
@@ -58,7 +52,8 @@ const PROFILE: Profile = {
   preferences: {},
 };
 const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
-const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
+export const HOST = "apply.workable.example";
+export const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
 export const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 
 // 2026-12-03 at 14:00 UTC, then a minute at a time, so each saved time is known.
@@ -88,7 +83,7 @@ export const approved = async (folder: string, route: RouteProposal = ON_SITE, l
   if (route.url !== undefined) {
     const domain = new URL(route.url).hostname;
     await atTime(folder, NOW, askSite(first, domain));
-    await atTime(folder, NOW, answerSite(application, { domain, confirmed: true }));
+    await atTime(folder, NOW, answerCard(application, { domain, confirmed: true }));
   }
   await atTime(folder, NOW, saveProfile(PROFILE));
   const role = await atTime(folder, NOW, addEntry(ROLE));

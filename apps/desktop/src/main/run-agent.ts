@@ -96,6 +96,17 @@ export function runAgent(
   return agent;
 }
 
+/** The pick that runs as `agent` does, whatever Settings names later. */
+export const choiceOf = (agent: RunAgent): AgentChoice => ({
+  account: agent.account,
+  model: agent.piModel || agent.openCode || agent.cliModel ? null : agent.model,
+  effort: agent.effort,
+  serviceTier: agent.serviceTier,
+  ...(agent.piModel ? { piModel: agent.piModel } : {}),
+  ...(agent.openCode ? { openCodeModel: agent.openCode.model } : {}),
+  ...(agent.cliModel ? { cliModel: agent.cliModel } : {}),
+});
+
 export type HarnessId = "codex" | "opencode" | "pi" | CliProvider;
 
 export const harnessOf = (agent: RunAgent): HarnessId =>

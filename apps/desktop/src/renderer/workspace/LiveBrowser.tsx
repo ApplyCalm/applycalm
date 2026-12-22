@@ -253,7 +253,9 @@ function LiveTabs({ state, onTrouble }: LiveTabsProps) {
         void window.applycalm.showTab(index).catch(onTrouble);
       }}
       onClose={(index) => {
-        void window.applycalm.closeTab(index).catch(onTrouble);
+        // A tab that closes by itself meanwhile moves the ones after it, so its page names it.
+        const id = state?.tabs[index]?.id;
+        if (id !== undefined) void window.applycalm.closeTab(id).catch(onTrouble);
       }}
     />
   );

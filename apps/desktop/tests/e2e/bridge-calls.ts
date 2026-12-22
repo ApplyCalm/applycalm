@@ -25,6 +25,8 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   dismissErrors: true,
   editSavedAnswer: true,
   exportWorkspace: true,
+  chooseBackup: true,
+  restoreBackup: true,
   findCvEntries: true,
   getBrowserActivity: true,
   getCodexDefaultHolder: true,

@@ -164,6 +164,8 @@ const keep = (): void => undefined;
 /** Your data's buttons in the preview: the export is cancelled and nothing is copied. */
 const MADE_UP_DATA: DataActions = {
   exportWorkspace: () => Promise.resolve({ kind: "cancelled" }),
+  chooseBackup: () => Promise.resolve({ kind: "cancelled" }),
+  restoreBackup: () => Promise.resolve(),
   copyDiagnostics: () => Promise.resolve(""),
 };
 

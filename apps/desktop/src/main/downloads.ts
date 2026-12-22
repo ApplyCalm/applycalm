@@ -4,8 +4,8 @@
 // Limits keep what a page's downloads take of the disk bounded: each file's bytes, how many come
 // at once, and how many an application's pages start in one launch, and its folder's room.
 import { randomUUID } from "node:crypto";
-import { mkdirSync, statfsSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { mkdirSync, renameSync, statfsSync } from "node:fs";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/tab";
 import { applicationFolder } from "@applycalm/core/applications";
@@ -23,6 +23,7 @@ import {
   DOWNLOADS_A_LAUNCH,
   DOWNLOADS_AT_ONCE,
 } from "../shared/download-limits.ts";
+import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** What a page's downloads may take (ARCHITECTURE §4.5). */
@@ -57,13 +58,36 @@ export interface DownloadOptions {
   readonly changed: (application: number) => void;
   /** The limits to hold to: the app's own, unless a test gives small ones. */
   readonly limits?: DownloadLimits;
+  /** What a quit waits for, which each file that came whole joins until it is kept. */
+  readonly underWay?: UnderWay;
 }
 
-/** The options with the limits they hold to. */
-type Placing = DownloadOptions & { readonly limits: DownloadLimits };
+/** What keeping a file that came needs, with the limits to hold to. */
+type Keeping = Pick<DownloadOptions, "workspace" | "folder" | "changed"> & {
+  readonly limits: DownloadLimits;
+};
 
 /** The folder of the workspace that holds each download while it comes. */
 export const downloadingIn = (folder: string): string => join(folder, "downloading");
+
+/** Where in it a file that came whole waits to be kept, so a start after a crash finds it. */
+const wholeIn = (folder: string): string => join(downloadingIn(folder), "whole");
+
+/**
+ * Moves the file at `path`, which came whole for `application`, among those that wait to be kept,
+ * under its own name. Answers with where it is: `path` still, when the disk refuses the move.
+ */
+function setWhole(folder: string, application: number, path: string, name: string): string {
+  const own = join(wholeIn(folder), String(application), randomUUID());
+  const whole = join(own, downloadName(name));
+  try {
+    mkdirSync(own, { recursive: true });
+    renameSync(path, whole);
+    return whole;
+  } catch {
+    return path;
+  }
+}
 
 interface Came {
   readonly application: number;
@@ -82,7 +106,7 @@ const notKept = (name: string, why?: DownloadWhy): Download =>
     : { file: downloadName(name), kept: false, why };
 
 /** Notes `download` in the feed of `application`. */
-async function note(options: DownloadOptions, application: number, download: Download) {
+async function note(options: Keeping, application: number, download: Download) {
   await options.workspace(noteDownload(application, download));
   options.changed(application);
 }
@@ -91,7 +115,7 @@ async function note(options: DownloadOptions, application: number, download: Dow
  * Keeps a download in its application's folder when it came whole and has room there, with the
  * `owed` bytes the downloads still coming may yet take.
  */
-async function kept(options: Placing, came: Came, owed: () => number): Promise<Download> {
+async function kept(options: Keeping, came: Came, owed: () => number): Promise<Download> {
   const { application, path, name } = came;
   if (!came.completed || came.why !== undefined) return notKept(name, came.why);
   // Before its job is recorded, the application has no folder to keep the file in.
@@ -112,7 +136,7 @@ async function kept(options: Placing, came: Came, owed: () => number): Promise<D
  * Keeps a download that came whole in its application's folder, and notes it either way, once
  * nothing of it is left coming.
  */
-async function keep(options: Placing, came: Came, owed: () => number): Promise<void> {
+async function keep(options: Keeping, came: Came, owed: () => number): Promise<void> {
   let download: Download;
   try {
     download = await kept(options, came, owed);
@@ -120,6 +144,33 @@ async function keep(options: Placing, came: Came, owed: () => number): Promise<v
     await rm(came.path, { force: true });
   }
   await note(options, came.application, download);
+}
+
+/** The names in the folder `at`, or none when there is no such folder. */
+const namesIn = (at: string): Promise<string[]> =>
+  readdir(at).catch((cause: unknown) => {
+    if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") return [];
+    throw cause;
+  });
+
+/**
+ * Keeps each file that came whole before a crash or a lost power, and that the app had not kept
+ * yet. It runs as the app starts, before any page downloads. A file it cannot keep goes to
+ * `failed`, and the others are still kept.
+ */
+export async function keepWhole(
+  given: Pick<DownloadOptions, "workspace" | "folder">,
+  failed: (error: unknown) => void,
+): Promise<void> {
+  const options = { ...given, changed: () => undefined, limits: DOWNLOAD_LIMITS };
+  const root = wholeIn(given.folder);
+  for (const application of await namesIn(root))
+    for (const own of await namesIn(join(root, application)))
+      for (const name of await namesIn(join(root, application, own))) {
+        const path = join(root, application, own, name);
+        const came = { application: Number(application), path, name, completed: true };
+        await keep(options, { ...came, why: undefined }, () => 0).catch(failed);
+      }
 }
 
 /** One download that is still coming, the bytes of it that came, and why a limit stopped it. */
@@ -148,12 +199,12 @@ function diskFree(downloading: string): number | undefined {
  * Runs each keep once the one before it has ended, so each reads the folder's room after the
  * copy before it. A keep that fails still reaches the app's error log, as nothing awaits it.
  */
-function oneKeepAtATime(): (step: () => Promise<void>) => void {
+function oneKeepAtATime(work: UnderWay | undefined): (step: () => Promise<void>) => void {
   let last: Promise<void> = Promise.resolve();
   return (step) => {
     const turn = last.then(step);
     last = new Promise((next) => {
-      void turn.finally(next);
+      void untilOver(work, turn).finally(next);
     });
   };
 }
@@ -175,7 +226,7 @@ function stopFor(comingNow: Coming[], coming: Coming, why: DownloadWhy): void {
  * limit is noted; the ones after it are cancelled with no note, as each note rewrites the run.
  */
 function startsAnother(
-  options: Placing,
+  options: Keeping,
   started: Map<number, number>,
   application: number,
   download: ComingDownload,
@@ -194,12 +245,12 @@ function startsAnother(
  * application, the download is cancelled.
  */
 export function placeDownloads(given: DownloadOptions): PlaceDownload {
-  const options: Placing = { ...given, limits: given.limits ?? DOWNLOAD_LIMITS };
+  const options = { ...given, limits: given.limits ?? DOWNLOAD_LIMITS };
   const downloading = downloadingIn(options.folder);
   const { fileBytes, atOnce, room } = options.limits;
   const started = new Map<number, number>();
   const comingNow: Coming[] = [];
-  const inTurn = oneKeepAtATime();
+  const inTurn = oneKeepAtATime(options.underWay);
   return (download) => {
     const application = options.tabUser(download.tabId);
     if (application === undefined) return undefined;
@@ -233,7 +284,9 @@ export function placeDownloads(given: DownloadOptions): PlaceDownload {
         if (at !== -1) comingNow.splice(at, 1);
         // A file can come whole between two reports of its progress.
         const why = coming.why ?? (bytes > fileBytes ? "tooLarge" : undefined);
-        const came = { application, path, name, completed, why };
+        const whole = completed && why === undefined;
+        const from = whole ? setWhole(options.folder, application, path, name) : path;
+        const came = { application, path: from, name, completed, why };
         inTurn(() => keep(options, came, () => owedBy(comingNow, fileBytes)));
       },
     };

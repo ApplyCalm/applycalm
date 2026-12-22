@@ -1,14 +1,29 @@
 // What a page's downloads may take of the disk (ARCHITECTURE §4.5), with small limits, on a real
 // workspace: the tab's part is played by calls such as Chromium's progress and end make.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { ComingDownload, DownloadPlace } from "@applycalm/browser-engine/tab";
-import { addApplication, type NewApplication, recordJob } from "@applycalm/core/applications";
+import {
+  addApplication,
+  applicationFolder,
+  type NewApplication,
+  recordJob,
+} from "@applycalm/core/applications";
 import { runsOf, startRun } from "@applycalm/core/runs";
-import { type DownloadLimits, placeDownloads } from "../../src/main/downloads.ts";
+import { type DownloadLimits, keepWhole, placeDownloads } from "../../src/main/downloads.ts";
+import { allOver, type UnderWay } from "../../src/main/under-way.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 
 const LIMITS: DownloadLimits = {
@@ -58,10 +73,15 @@ async function setUp(limits: DownloadLimits) {
     seen += 1;
     for (const wait of waits) if (seen >= wait.count) wait.resolve();
   };
-  const place = placeDownloads({ workspace, folder, tabUser: () => application, changed, limits });
+  const underWay: UnderWay = new Set();
+  const tabUser = () => application;
+  const place = placeDownloads({ workspace, folder, tabUser, changed, limits, underWay });
   const stopped: string[] = [];
   return {
     folder,
+    application,
+    opened,
+    underWay,
     stopped,
     calls: () => calls,
     /** Places a download of `name` that declared `total` bytes, or none. */
@@ -258,6 +278,59 @@ void test("a download whose folder cannot be read is noted as not saved, and not
     cameWhole(blocked, 3);
     assert.deepEqual(await run.noted(1), [{ file: "blocked.pdf", kept: false, why: undefined }]);
     assert.equal(existsSync(blocked.path), false);
+  } finally {
+    run.close();
+  }
+});
+
+void test("a quit waits until the files that came whole are kept", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    cameWhole(placed(run.place("one.pdf")), 3);
+    cameWhole(placed(run.place("two.pdf")), 4);
+    await allOver(run.underWay);
+    assert.deepEqual(await run.noted(0), [
+      { file: "one.pdf", kept: true, why: undefined },
+      { file: "two.pdf", kept: true, why: undefined },
+    ]);
+  } finally {
+    run.close();
+  }
+});
+
+void test("a file that came whole before a crash is kept at the next start, and a half one is not", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    const half = placed(run.place("half.pdf"));
+    writeFileSync(half.path, "xx");
+    // The disk as a crash leaves it: the app ends in the turn the file came whole in.
+    const whole = placed(run.place("عرض العمل.pdf"));
+    writeFileSync(whole.path, "offer");
+    whole.ended(true, 5);
+    const crashed = mkdtempSync(join(tmpdir(), "applycalm-crashed-"));
+    cpSync(join(run.folder, "downloading"), join(crashed, "downloading"), { recursive: true });
+    await allOver(run.underWay);
+    const failures: unknown[] = [];
+    const failed = (error: unknown) => void failures.push(error);
+    const workspace = openWorkspace(crashed);
+    assert.equal(await workspace(addApplication(APPLICATION)), run.application);
+    await workspace(recordJob(crashed, run.application, JOB));
+    await workspace(startRun(run.application, "codex"));
+    await keepWhole({ workspace, folder: crashed }, failed);
+    assert.deepEqual(failures, []);
+    const [only] = await workspace(runsOf(run.application));
+    assert.deepEqual(
+      only?.events.map((event) => (event.kind === "download" ? event.file : event.kind)),
+      ["عرض العمل.pdf"],
+    );
+    const dir = await workspace(applicationFolder(run.application));
+    assert.ok(dir !== null, "the application has no folder");
+    const kept = join(crashed, dir, "downloads", "عرض العمل.pdf");
+    assert.equal(readFileSync(kept, "utf8"), "offer");
+    // Kept once: the next start finds nothing to keep.
+    await keepWhole({ workspace, folder: crashed }, failed);
+    assert.deepEqual(readdirSync(join(crashed, dir, "downloads")), ["عرض العمل.pdf"]);
+    rmSync(crashed, { recursive: true, force: true });
   } finally {
     run.close();
   }

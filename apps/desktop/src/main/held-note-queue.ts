@@ -1,3 +1,4 @@
+import type { HeldRecord } from "@applycalm/core/held-forms";
 import type { HeldOptions } from "./held-lines.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
@@ -12,6 +13,8 @@ export interface NoteTarget {
   readonly application: number;
   readonly form: string;
   readonly replaced?: string | undefined;
+  /** What the journal keeps of the note until the database has it. */
+  readonly record: HeldRecord;
   /** A failed correction can still close a form that Quit stopped before release. */
   readonly closeHeld?: PendingWrite & { held: () => boolean; saved: () => void };
 }
@@ -31,12 +34,39 @@ export interface Notes {
   readonly options: HeldOptions;
   readonly writes: OneAtATime;
   readonly pending: Set<Note>;
+  /** Whether the journal holds notes, which it drops as the database takes them. */
+  journaled?: boolean;
+  /** Why the journal could not be written, reported once while it stays so. */
+  journalError?: string;
   // Quit can wait for one scheduled retry without waiting forever on a failed disk.
   retry?: {
     readonly ready: Promise<void>;
     readonly finish: () => void;
     readonly failed: readonly Note[];
   };
+}
+
+// How long a held form's note not kept waits before it is tried again, as a full disk may clear.
+const RETRY_MS = 10_000;
+
+/** `HeldOptions.later` by the clock. */
+export const retryInAWhile = (retry: () => void) => {
+  setTimeout(retry, RETRY_MS);
+};
+
+/** The app can end before a note is kept, so the journal has it until then. */
+export function journal(notes: Notes) {
+  const { options, pending } = notes;
+  if (options.journal === undefined) return;
+  try {
+    options.journal([...pending].map((note) => note.record));
+    notes.journaled = pending.size > 0;
+    delete notes.journalError;
+  } catch (error) {
+    // The note still waits on the database, and the file stays as it was.
+    if (notes.journalError !== String(error)) options.failed(error);
+    notes.journalError = String(error);
+  }
 }
 
 /** Two writes can share an error notice while each still needs its own first attempt. */
@@ -56,6 +86,7 @@ async function written(
       reported.add(message);
       options.failed(error);
     }
+    journal(notes);
     // A late answer may get its first write only after an older note succeeds.
     if (first && notes.phase === "last") return written(notes, attempt, reported);
     return false;
@@ -74,6 +105,7 @@ export function tellFeed(options: HeldOptions, application: number) {
 
 function finishNote(notes: Notes, note: Note) {
   notes.pending.delete(note);
+  if (notes.journaled) journal(notes);
   note.kept();
   tellFeed(notes.options, note.application);
 }
@@ -230,6 +262,8 @@ export function keepNote(
     told: false,
   };
   notes.pending.add(note);
+  // The window may close, and the app end, before the database's turn comes.
+  if (notes.phase !== "open") journal(notes);
   inTurn(notes, note);
   return note;
 }

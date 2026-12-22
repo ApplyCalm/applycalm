@@ -232,6 +232,8 @@ export type FeedItem =
       readonly kept: boolean;
       readonly why?: DownloadWhy;
     }
+  /** A file of the person's the agent worked without, as ApplyCalm could not open it any more. */
+  | { readonly kind: "missingFile"; readonly at: Date; readonly file: string }
   /**
    * The run ended before its work was done, with what Codex `said` of an error it ended on.
    * `retryOff`: Try again would only end the same way with the agent picked now.

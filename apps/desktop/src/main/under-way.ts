@@ -1,0 +1,58 @@
+// What a quit waits for besides the turns at work (ARCHITECTURE §9; Next 94): the steps between one
+// turn and the next, and what the page asked the app to keep, also when it asks as the app waits.
+import { CHANNELS } from "../shared/bridge.ts";
+
+/** Work not over yet. Each piece leaves as it ends, well or not. */
+export type UnderWay = Set<Promise<unknown>>;
+
+/** Keeps `doing` in `work` until it is over, and answers as it answers. */
+export function untilOver<T>(work: UnderWay | undefined, doing: Promise<T>): Promise<T> {
+  if (work === undefined) return doing;
+  const kept = doing.finally(() => work.delete(kept));
+  work.add(kept);
+  return kept;
+}
+
+/** Waits until `work` is empty, with what was added meanwhile. A failure is its own caller's. */
+export async function allOver(work: UnderWay): Promise<void> {
+  while (work.size > 0) await Promise.allSettled(work);
+}
+
+/** What the page asked to keep and the app has not finished. */
+export const pageWork: UnderWay = new Set();
+
+// The calls that keep what the person wrote, chose or approved. A read, a wait for a site and a
+// box of the system's are not here, as a quit would wait for the person.
+const KEEPS: ReadonlySet<string> = new Set([
+  CHANNELS.startJob,
+  CHANNELS.saveTabJob,
+  CHANNELS.sendJobMessage,
+  CHANNELS.sendJobPictures,
+  CHANNELS.answerSite,
+  CHANNELS.answerQuestion,
+  CHANNELS.chooseCv,
+  CHANNELS.approveCv,
+  CHANNELS.skipJob,
+  CHANNELS.handBack,
+  CHANNELS.moveApplication,
+  CHANNELS.pickJobAgent,
+  CHANNELS.confirmJobProvider,
+  CHANNELS.setPinned,
+  CHANNELS.setSnoozed,
+  CHANNELS.saveCvImport,
+  CHANNELS.saveContact,
+  CHANNELS.saveJob,
+  CHANNELS.saveEntry,
+  CHANNELS.saveJobWork,
+  CHANNELS.saveStudy,
+  CHANNELS.saveCertification,
+  CHANNELS.removeFromProfile,
+  CHANNELS.editSavedAnswer,
+  CHANNELS.removeSavedAnswer,
+  CHANNELS.changeSettings,
+  CHANNELS.revokeConfirmedSite,
+]);
+
+/** The work a call of the page on `channel` counts among, if it keeps something. */
+export const workOf = (channel: string): UnderWay | undefined =>
+  KEEPS.has(channel) ? pageWork : undefined;

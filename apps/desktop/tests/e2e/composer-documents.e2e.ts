@@ -171,7 +171,7 @@ for (const later of ["archive", "another job"] as const)
           const other =
             action === "archive"
               ? await api.moveApplication({ application, status: "archived" })
-              : await api.startJob(secondLink);
+              : await api.startJob(secondLink, { provider: "codex", model: null });
           const [saved] = await Promise.all([sent, choice]);
           const view = await api.getJob(application);
           const chosen = view.runs.some((run) => run.events.some((e) => e.kind === "cvChoice"));

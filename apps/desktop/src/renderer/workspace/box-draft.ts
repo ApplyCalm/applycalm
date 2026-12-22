@@ -24,7 +24,7 @@ export interface BoxDraft {
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
   /** The last message was not kept, until the next send. */
-  readonly unsent: boolean;
+  readonly unsent: boolean | "agentChanged";
 }
 
 const EMPTY: BoxDraft = {

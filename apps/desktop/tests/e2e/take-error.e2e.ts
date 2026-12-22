@@ -19,7 +19,7 @@ import {
   type,
 } from "./fill-steps.ts";
 import { appWith, attachmentShot, fitCard, importCvs, toFitCard } from "./fit-steps.ts";
-import { send, shownId, siteCard } from "./job-steps.ts";
+import { askedAt, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const background = watchFront();
@@ -351,15 +351,15 @@ void test("an old site answer leaves the current site waiting", LIMIT, async () 
     await importCvs(page);
     await send(page, say, form);
     await siteCard(page, say, form);
-    await page.evaluate(
-      (application) =>
-        window.applycalm.answerSite({
-          application,
-          domain: "previous.example",
-          confirmed: true,
-        }),
-      shownId(page),
-    );
+    const application = shownId(page);
+    const { hostname: domain } = new URL(form);
+    const cards = [
+      { application, domain: "previous.example", asked: await askedAt(page), confirmed: true },
+      { application, domain, asked: "2026-01-05T09:00:00.000Z", confirmed: true },
+    ];
+    await page.evaluate(async (stale) => {
+      for (const answer of stale) await window.applycalm.answerSite(answer);
+    }, cards);
     assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
     const site = await siteCard(page, say, form);
     await site.getByRole("button", { name: say("site.confirm") }).click();
