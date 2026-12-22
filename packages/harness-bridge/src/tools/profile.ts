@@ -4,6 +4,7 @@ import { listEntries, loadProfile, Profile, StoredEntry } from "@applycalm/core/
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
+import { LONG_RESULT } from "./long-result.ts";
 
 /** Why a tool could not answer, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
@@ -16,6 +17,7 @@ const ProfileGet = Tool.make("ac_profile_get", {
   failure: ToolFailure,
   failureMode: "return",
 })
+  .annotate(Tool.Meta, LONG_RESULT)
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
@@ -25,6 +27,7 @@ const ExperienceSearch = Tool.make("ac_experience_search", {
   parameters: Schema.Struct({ query: Schema.String.check(Schema.isMaxLength(500)) }),
   success: Schema.Struct({ entries: Schema.Array(StoredEntry) }),
 })
+  .annotate(Tool.Meta, LONG_RESULT)
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 

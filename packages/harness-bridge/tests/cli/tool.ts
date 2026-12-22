@@ -89,6 +89,7 @@ function toolIn(folder: string, provider: CliProvider) {
     models: () => Effect.runPromise(Effect.result(inspectCli(provider, setup, folder))),
     stray: (path = "/sample.txt", id = "foreign") =>
       writeFileSync(join(folder, "strays"), JSON.stringify({ path, id })),
+    failClose: () => writeFileSync(join(folder, "stuck-close"), ""),
     kept: (name: string) => readFile(join(folder, name), "utf8"),
   };
 }

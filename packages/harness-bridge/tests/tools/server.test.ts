@@ -9,11 +9,13 @@ import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry } from "@applycalm/core/profile";
 import { proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import type { HelperRunner } from "../../src/tools/helpers.ts";
 import {
+  browserTools,
+  fitTools,
   serveTools,
   startFitTools,
   type ToolServer,
@@ -54,12 +56,21 @@ const ROLE: Entry = {
 const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 
 const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
+const LongTools = Schema.Struct({
+  tools: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      _meta: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+    }),
+  ),
+});
 const CallResult = Schema.Struct({ isError: Schema.Boolean });
 
 interface FitRun {
   readonly server: ToolServer;
   readonly folder: string;
   readonly application: number;
+  readonly run: number;
   readonly cv: number;
   readonly answered: number[];
 }
@@ -86,7 +97,7 @@ async function withFitRun(body: (run: FitRun) => Promise<void>) {
   const answered: number[] = [];
   const server = await startFitTools({ folder, run }, () => answered.push(1));
   try {
-    await body({ server, folder, application, cv, answered });
+    await body({ server, folder, application, run, cv, answered });
   } finally {
     await server.stop();
     rmSync(folder, { recursive: true, force: true });
@@ -132,6 +143,26 @@ void test("startFitTools exposes only the profile and CV tools, and refuses unau
       "ac_resume_list",
       "ac_resume_propose",
     ]);
+  }));
+
+const unused = () => Promise.reject(new Error("No page is read in this test."));
+
+// Claude Code saves a longer answer outside the run, where the agent cannot read it.
+void test("the tools that read a page or the profile ask Claude Code for the whole of a long answer", () =>
+  withFitRun(async ({ folder, run }) => {
+    const browser = { snapshot: unused, navigate: unused, act: unused, handsOver: false };
+    const tools = Layer.mergeAll(fitTools({ folder, run }), browserTools(browser));
+    const server = await serveTools(tools);
+    try {
+      const reply = await (await connect(server)).call("tools/list", {});
+      const long = Schema.decodeUnknownSync(LongTools)(reply.result)
+        .tools.filter(({ _meta }) => _meta?.["anthropic/maxResultSizeChars"] === 500_000)
+        .map((tool) => tool.name)
+        .toSorted();
+      assert.deepEqual(long, ["ac_browser_snapshot", "ac_experience_search", "ac_profile_get"]);
+    } finally {
+      await server.stop();
+    }
   }));
 
 // The host's runner of helper sessions, which starts none here and knows no task.
