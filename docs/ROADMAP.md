@@ -96,6 +96,7 @@ Built in three steps, each usable on its own.
 - [ ] Helper agents: `ac_delegate` and `@model`, read-only.
 - [ ] Thread basics from T3 Code: queue or steer a follow-up, pin, settle, snooze, archive, search, resume after restart.
 - [ ] The posting watch: a posting that closes before the user applied marks the application **Posting closed** and settles its thread ([ARCHITECTURE §6.3](./ARCHITECTURE.md)). Each primary playbook records its `posting_closed` answers.
+- [ ] Forms on any site, with no playbook: Next, Continue and Add another behind a hold on what the page sends, scored on employers' own forms (the owner, 2026-12-22).
 - [ ] Lever and Ashby playbooks, tested, with network hold.
 - [ ] **Save this job** in the toolbar.
 - [ ] Prepared pack for job-board-only applications, and email drafts.

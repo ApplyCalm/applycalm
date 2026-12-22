@@ -1,5 +1,4 @@
-// Guarded selection for custom ARIA comboboxes on tested playbooks (React-Select, Greenhouse,
-// Ashby, Lever). Opens only via focus, ArrowDown, or text filtering (never clicks an unverified
+// Guarded selection for custom ARIA comboboxes on any site the person confirmed. Opens only via focus, ArrowDown, or text filtering (never clicks an unverified
 // container) and clicks only a verified non-submitting, non-sensitive [role="option"] inside a
 // linked or single newly opened visible listbox. A change here is the owner's to read line by line
 // (AGENTS.md, rule 28).

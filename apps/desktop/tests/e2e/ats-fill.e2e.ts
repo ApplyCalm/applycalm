@@ -182,7 +182,6 @@ function assertOffers(outcome: typeof ResultSchema.Type): void {
 function assertRefusals(outcome: typeof ResultSchema.Type): void {
   assertAll(
     [
-      outcome.draftCombo,
       outcome.ambiguousPicker,
       outcome.duplicateOption,
       outcome.trap,
@@ -311,6 +310,8 @@ void test(
         outcome.first,
         outcome.last,
         outcome.email,
+        // A list needs no tested playbook.
+        outcome.draftCombo,
         outcome.location,
         outcome.workAuth,
         outcome.focusOpened,

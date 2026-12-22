@@ -33,7 +33,7 @@ export interface ProbeResult {
 }
 
 /** Waits on Node's timer (never page timers) and wakes immediately if `ended` aborts. */
-function waitNodeSlice(ms: number, ended: AbortSignal): Promise<void> {
+export function waitNodeSlice(ms: number, ended: AbortSignal): Promise<void> {
   if (ended.aborted || ms <= 0) return Promise.resolve();
   return new Promise((resolve) => {
     const onAbort = () => {

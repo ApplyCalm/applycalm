@@ -64,7 +64,8 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields
     assert.equal(draft.form_shape, "single_page");
     assert.deepEqual(draft.allowed_buttons, []);
     assert.deepEqual(draft.submit_request_patterns, []);
-    assert.ok(draft.guidance.includes("drawn_list"));
+    // A playbook is a hint: lists and answer buttons work alike whatever its status.
+    assert.doesNotMatch(draft.guidance, /still a draft|drawn_list/);
     assert.ok(draft.guidance.includes("button_needs_human"));
     assert.ok(draft.guidance.endsWith("The agent does not click the final button. The user does."));
   }

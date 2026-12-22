@@ -3,6 +3,7 @@
 import type { ElementHandle } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
+import { answerAttribute } from "./answer.ts";
 import { writtenOf } from "./written.ts";
 
 interface TagAndForm {
@@ -294,10 +295,12 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
     ((await element.evaluate(hasInteractiveAncestor)) ||
       (await element.evaluate(hasInteractiveDescendant)));
   const listed = await element.evaluate(listedOnPage);
+  const answer = await element.getAttribute(answerAttribute(seen.role));
   const written = await writtenOf(element, seen.role);
   return {
     ...seen,
     ...(listed ? { inList: true } : {}),
+    showsAnswer: answer === "true" || answer === "false",
     tag,
     inForm,
     actsElsewhere: baseElsewhere || clickInterferes,

@@ -4,19 +4,12 @@ import { writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
-import type { GuardPlaybook } from "@applycalm/browser-engine/guard/act";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow } from "electron";
 
 const SIZE = { width: 1000, height: 800 };
-const TESTED: GuardPlaybook = {
-  status: "tested",
-  allowedButtons: [],
-  submitRequests: [],
-  multiStep: false,
-};
 
 interface Run {
   readonly page: string;
@@ -27,7 +20,6 @@ const scopeOf = (run: Run) => ({
   folder: dirname(run.result),
   confirmedSites: [run.page],
   ended: new AbortController().signal,
-  playbookFor: () => TESTED,
 });
 
 /** Reads the page once, and gives the choosing in its lists by the refs of that one read. */

@@ -23,6 +23,8 @@ export interface Element {
   readonly persons?: boolean;
   /** Whether the read shows it under a list box, a combobox or an option. */
   readonly inList?: boolean;
+  /** Whether the page says of it that it is on or off, as `aria-pressed` does of a button. */
+  readonly showsAnswer?: boolean;
   /**
    * Whether Playwright puts a fill, a choice, a tick or an upload on it into another element, as a
    * fill on a label goes to its control, or cannot be followed on the page.
@@ -72,6 +74,8 @@ export type ActRefusal =
   | "line_break_in_field"
   /** The list is one the page draws itself, not a <select>, which only clicks choose in. */
   | "drawn_list"
+  /** A click on a button that shows an answer, which a second one could clear. A tick keeps it. */
+  | "answer_button"
   /** The key neither moves between fields nor can press a button, such as Backspace or a letter. */
   | "not_a_moving_key"
   /** A field only the person fills: a government ID, a date of birth, bank details or a password. */
@@ -166,6 +170,21 @@ function pressable(element: Element): boolean {
   return tag === "input" && ["submit", "image", "button", "reset"].includes(typeOf(element) ?? "");
 }
 
+// Tags that navigate, forward clicks, or embed another document, never clicked even with role=button.
+const BLOCKED_CLICK_TAGS = new Set(["a", "area", "label", "iframe", "object", "embed"]);
+const ANSWER_ROLES = new Set(["button", "checkbox", "radio", "switch"]);
+
+/**
+ * Whether `element` is a button that answers a question, as Yes and No do: the page says it is on
+ * or off, and a press sends no form and follows no link. It needs no playbook, as a box needs none.
+ */
+export function answerButton(element: Element): boolean {
+  const tag = tagOf(element);
+  if (element.showsAnswer !== true || !ANSWER_ROLES.has(element.role)) return false;
+  if (tag === "button" || tag === "input") return typeOf(element) === "button";
+  return element.role === "button" && !BLOCKED_CLICK_TAGS.has(tag);
+}
+
 // A line break, typed key by key into a one-line field, presses Enter and can submit its form.
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
 
@@ -183,9 +202,6 @@ function inAList(element: Element): boolean {
   return LIST_ROLES.has(element.role) || element.inList === true;
 }
 
-// Tags that navigate, forward clicks, or embed another document, never clicked even with role=button.
-const BLOCKED_CLICK_TAGS = new Set(["a", "area", "label", "iframe", "object", "embed"]);
-
 /** Layers 1, 2 and 6 for a click. */
 function decideClick(element: Element, context: ActContext): ActDecision {
   const tag = tagOf(element);
@@ -198,6 +214,7 @@ function decideClick(element: Element, context: ActContext): ActDecision {
   if (submitsForm(element) && (!multiStepAdvance || listed)) return NEEDS_HUMAN;
   // Refused as choosing in it is, so the tab stays the agent's, as the owner chose on 2026-12-04.
   if (listed) return refuse("drawn_list");
+  if (answerButton(element)) return refuse("answer_button");
   if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
     return NEEDS_HUMAN;
   // Multi-step advance buttons require layer 3 request holds behind them (ATS_PLAYBOOKS.md).
@@ -239,7 +256,9 @@ function fieldRefusal(
     return tagOf(element) === "input" && typeOf(element) === "file"
       ? undefined
       : refuse("not_a_file_field");
-  if (!CHOICE_ROLES.has(element.role) || pressable(element)) return refuse("not_a_choice");
+  const answers = act.kind === "check" && answerButton(element);
+  if (!answers && (!CHOICE_ROLES.has(element.role) || pressable(element)))
+    return refuse("not_a_choice");
   if (act.kind === "select" && tagOf(element) !== "select" && LINE_BREAK.test(act.option))
     return refuse("line_break_in_field");
   // A tick is a click, so one in a list the page draws chooses in it.

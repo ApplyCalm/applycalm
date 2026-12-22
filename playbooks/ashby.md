@@ -12,7 +12,7 @@ allowed_buttons: []
 submit_request_patterns: []
 ---
 
-> **Draft.** Written before any testing on live forms. Every statement below, including the URL patterns, must be checked against real Ashby postings before promoting this playbook. `allowed_buttons` and `submit_request_patterns` are empty until verified on real applications.
+> **Draft.** The form quirks were checked on saved copies of ten public forms on 2026-12-22, and nobody has checked them on a live application. `allowed_buttons` and `submit_request_patterns` are empty until verified on real applications.
 
 ## Overview
 
@@ -21,12 +21,16 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 ## Reading the job description
 
 - Read the full overview tab if you still need details from the posting before filling the form.
-- While this playbook is still a draft, ApplyCalm hands the tab to the person (`button_needs_human`) whenever a button is clicked, including the **Application** tab or **Apply for this Job** button. Follow an explicit `/application` link in the snapshot if present, or hand over with `ac_handoff(reason: "button_needs_human")`.
+- The form is behind the **Application** tab, whose address ends in `/application`. Follow that link when the read shows one. ApplyCalm clicks neither the tab nor **Apply for this Job**, so without a link hand over with `ac_handoff(reason: "button_needs_human")`.
 
 ## Form quirks
 
-- **Resume upload.** Upload the approved `resume.pdf` from this application's folder and wait until Ashby confirms the attachment. If autofill runs after upload, check every field again against `ac_profile_get`.
-- **Custom button groups and searchable pickers.** Ashby frequently renders yes/no questions as styled buttons and location/school pickers as ARIA comboboxes. Use `select` on native `<select>` elements (and on standard ARIA comboboxes once this playbook is promoted to `tested`). While this playbook is still a draft, ApplyCalm refuses custom dropdowns (`drawn_list`) and hands the tab to the person on button clicks (`button_needs_human`). Fill all standard fields first before touching any custom button, then list any custom controls left for the person in your handoff summary.
+- **Answers are saved early.** Ashby sends each answer to its server as it is filled in, before Submit. Put in only what the person approved.
+- **Resume upload.** Some forms have a box at the top that offers to fill the form from a CV. Leave it, and upload the approved `resume.pdf` to the **Resume** field of the form.
+- **Yes and No.** These are two buttons under their question. Use `check` on the one that holds the answer.
+- **Pickers.** A picker often reads as "Start typing...", and its question is the text above it. `select` searches in it. Use few words, such as the city alone, and take the option from the refusal when there is one.
+- **School.** Leave this picker for the person and name it in your handoff summary. Ashby runs each school's name, country and website together, so ApplyCalm cannot match one.
+- **Dates.** A date field takes typed text. Read the page again to check what it kept.
 - **Screening questions.** Call `ac_qa_lookup` first. For any required question without a saved answer, call `ac_ask_user` with a draft grounded in the profile.
 - **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 
