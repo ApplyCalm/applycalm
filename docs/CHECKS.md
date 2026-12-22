@@ -28,6 +28,7 @@ The owner approved an exception for GHSA-rwwr-mcmf-whxp on 2026-12-22. The locke
 | CI, `Check`     | `bun run check`, then the commit rules on every commit of the pull request                                                                                                                 |
 | CI, `Security`  | `bun audit`, gitleaks (PR commits on pull requests, full history on `main` pushes and the weekly schedule; owner approved 2026-12-21), zizmor on the workflow files, and dependency review |
 | CI, `CodeQL`    | GitHub's code scanner on the TypeScript code and the workflow files                                                                                                                        |
+| CI, `Release`   | On a version tag or by hand: the tag names the app's version, each finished Mac app passes `checkMacApp`, and each installer is installed and started once on its own system               |
 | GitHub          | Secret scanning with push protection, Dependabot alerts and updates, and the branch rules on `main`                                                                                        |
 | CodeRabbit      | A review on every pull request. It advises and blocks nothing ([ENGINEERING §5.2](./ENGINEERING.md))                                                                                       |
 
