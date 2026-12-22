@@ -4,7 +4,7 @@
 
 Make the fill work on real Greenhouse forms. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten local copies. Nothing was sent.
 
-Next, the council on `slow-lists`, then the app with Codex on the copies.
+Next, round 2 of the council on `slow-lists`, then Codex on the copies.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
@@ -356,7 +356,7 @@ The stack holds 235 to 246.
 353. Order late holds and ends with feed messages (PR 373).
 354. Check for site answers during window teardown (PR 373).
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
-356. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
+356. Lists whose options hold direction marks. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 
 ## Questions
 
@@ -370,4 +370,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Wait for drawn lists that load slowly, and name what a list offers.
+- 2026-12-22 Wait for slow drawn lists, and name what they offer.

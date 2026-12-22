@@ -42,7 +42,14 @@ async function chooseIn(reader: PageReader, run: Run) {
     searched: await pick("City", "Dublin"),
     nothingFound: await pick("School", "Mars"),
     filteredAway: await pick("How did you hear about this job?", "Mars"),
+    // The words typed leave one option of the two the list held.
+    filteredDown: await pick("How did you hear about this job?", "friend"),
     long: await pick("Country", "Mars"),
+    closedWhenEmpty: await pick("Office", "Mars"),
+    // The list keeps the options it had until its site answers.
+    slowKeptList: await pick("Office", "Oslo"),
+    sameWordsAsAValue: await pick("State", "Georgia"),
+    slowUntypedList: await pick("Notice period", "Two months"),
     slowOpenList: await pick("School", "Harbour College"),
     slowHiddenList: await pick("City", "Dublin, Ireland"),
   };
@@ -66,7 +73,7 @@ export async function slowListsOfTab(run: Run): Promise<void> {
     await navigateTab(page, reader, run.page, { kind: "job-link" });
     const chosen = await chooseIn(reader, run);
     const values: unknown = await page.executeJavaScript(
-      `["school", "city", "source", "country"].map((id) => document.getElementById(id).value)`,
+      `["school", "city", "source", "country", "office", "state"].map((id) => document.getElementById(id).value).concat(document.getElementById("notice").textContent)`,
     );
     writeFileSync(run.result, JSON.stringify({ ...chosen, values }));
   } finally {

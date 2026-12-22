@@ -46,9 +46,7 @@ export function isUnsafeOptionText(
 }
 
 /** Reads ancestor `writtenOf(..., "group")` text for an option's composed parent element. */
-export async function readAncestorWritten(
-  optionEl: ElementHandle,
-): Promise<readonly string[] | "unread"> {
+async function readAncestorWritten(optionEl: ElementHandle): Promise<readonly string[] | "unread"> {
   const parent = await optionEl.evaluateHandle(parentOfOption);
   try {
     const el = parent.asElement();
@@ -56,6 +54,34 @@ export async function readAncestorWritten(
   } finally {
     await parent.dispose();
   }
+}
+
+/**
+ * Whether an option, or a group around it, reads as a field only the person fills, holds an odd
+ * character, or cannot be read.
+ */
+async function optionIsUnsafe(target: ElementHandle, control: Control): Promise<boolean> {
+  const words = await target.evaluate(readOptionOwnWords);
+  const labels = await target.evaluate(readAncestorLabels, true);
+  const refs = await target.evaluate(readAncestorLabelledBy, false);
+  const around = await readAncestorWritten(target);
+  const written = await writtenOf(target, "option");
+  if (words === null || labels === null || refs === null) return true;
+  if (around === "unread" || written === "unread") return true;
+  const groups = [...labels, ...refs, ...around, control.name, ...(control.groups ?? [])];
+  return isUnsafeOptionText(groups, words, written);
+}
+
+/** Why the guard leaves an option to the person, or nothing when it may be clicked. */
+export async function optionRefusal(
+  target: ElementHandle,
+  control: Control,
+): Promise<"drawn_list" | "sensitive_field" | undefined> {
+  const safeTree =
+    (await target.evaluate(isSafeOptionAncestors)) &&
+    (await target.evaluate(isSafeOptionDescendants));
+  if (!safeTree) return "drawn_list";
+  return (await optionIsUnsafe(target, control)) ? "sensitive_field" : undefined;
 }
 
 async function readTargetWords(
@@ -100,7 +126,7 @@ export async function handlesAreSensitive(
  * Verifies an option is enabled, does not itself match an interactive control, and has no
  * interactive ancestor across open shadow roots (fail closed above 1000 steps).
  */
-export function isSafeOptionAncestors(node: unknown): boolean {
+function isSafeOptionAncestors(node: unknown): boolean {
   const specs =
     "Element.getAttribute Element.matches Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host";
   const [getAttr, matches, slot, parent, rootOf, host] = specs.split(" ").map((spec): unknown => {
@@ -139,7 +165,7 @@ export function isSafeOptionAncestors(node: unknown): boolean {
  * Verifies an option contains no interactive descendant across open shadow roots and slotted
  * elements (`HTMLSlotElement.prototype.assignedElements`), failing closed above 2000 elements.
  */
-export function isSafeOptionDescendants(node: unknown): boolean {
+function isSafeOptionDescendants(node: unknown): boolean {
   const specs =
     "Element.matches Element.namespaceURI Element.localName Element.children Element.shadowRoot DocumentFragment.children HTMLSlotElement.assignedElements";
   const [matches, nsGet, localGet, childrenOf, shadowOf, fragChildren, assignedEls] = specs
@@ -198,7 +224,7 @@ export function isSafeOptionDescendants(node: unknown): boolean {
  * `alt`/`title`. Fails closed (`null`) if prototypes fail or > 64 labeled descendants exist.
  * CSS pseudo-elements, slots, and deep shadow trees are additionally checked via `writtenOf`.
  */
-export function readOptionOwnWords(node: unknown): readonly string[] | null {
+function readOptionOwnWords(node: unknown): readonly string[] | null {
   const specs =
     "Node.ownerDocument Node.getRootNode Node.nodeType Element.getAttribute Node.textContent Element.querySelectorAll Document.getElementById DocumentFragment.getElementById";
   const [oDoc, rOf, nType, gAttr, tOf, qAll, dId, fragId] = specs
@@ -259,7 +285,7 @@ export function readOptionOwnWords(node: unknown): readonly string[] | null {
  * `title` words. When `requireListbox` is `true`, starts above `node` and requires an enclosing
  * `[role~="listbox" i]`; when `false`, includes `node` itself for pre-fill target checks.
  */
-export function readAncestorLabels(node: unknown, requireListbox = true): readonly string[] | null {
+function readAncestorLabels(node: unknown, requireListbox = true): readonly string[] | null {
   const specs =
     "Element.getAttribute Node.textContent Element.matches Element.querySelector Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host";
   const [gAttr, tOf, mat, qOne, slot, par, rOf, host] = specs.split(" ").map((spec): unknown => {
@@ -325,10 +351,7 @@ export function readAncestorLabels(node: unknown, requireListbox = true): readon
  * and ARIA container landmarks (`DocumentFragment.prototype.getElementById` guarded by
  * `nodeType === 11`). When `includeSelf` is `true`, inspects `node` itself too.
  */
-export function readAncestorLabelledBy(
-  node: unknown,
-  includeSelf = false,
-): readonly string[] | null {
+function readAncestorLabelledBy(node: unknown, includeSelf = false): readonly string[] | null {
   const specs =
     "Node.ownerDocument Node.getRootNode Node.nodeType Element.getAttribute Node.textContent Element.matches Element.assignedSlot Node.parentElement ShadowRoot.host Document.getElementById DocumentFragment.getElementById";
   const [oDoc, rOf, nType, gAttr, tOf, mat, slot, par, host, dId, fragId] = specs

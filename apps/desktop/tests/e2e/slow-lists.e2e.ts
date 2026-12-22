@@ -24,19 +24,32 @@ void test(
         more: false,
       },
       // What the list held before the words left nothing in it, without a name only the person
-      // fills, one with an unseen character, or a blank one.
+      // fills, one under such a name, one with an unseen character, or a blank one.
       filteredAway: {
         refused: "no_such_option",
         options: ["A friend", "A job board"],
         more: false,
       },
+      filteredDown: {
+        refused: "no_such_option",
+        options: ["A friend", "A job board"],
+        more: false,
+      },
+      closedWhenEmpty: { refused: "no_such_option", options: ["Cairo", "Lisbon"], more: false },
+      slowKeptList: { acted: true },
+      sameWordsAsAValue: { acted: true },
+      slowUntypedList: { acted: true },
       long: {
         refused: "no_such_option",
         options: Array.from({ length: 50 }, (_, at) => `Country ${at + 1}`),
         more: true,
       },
       nothingFound: { refused: "no_such_option", options: [], more: false },
-      values: ["Harbour College", "Dublin, Ireland", "", ""],
+      values: ["Harbour College", "Dublin, Ireland", "", "", "Oslo", "Georgia", "Two months"],
     });
+    assert.deepEqual(
+      forms.requests.filter(({ submit }) => submit),
+      [],
+    );
   },
 );

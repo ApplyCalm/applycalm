@@ -26,23 +26,11 @@ import {
   type WaitState,
   waitAndReprobe,
 } from "./combobox-probe.ts";
-import {
-  handlesAreSensitive,
-  isSafeOptionAncestors,
-  isSafeOptionDescendants,
-  isUnsafeOptionText,
-  readAncestorLabelledBy,
-  readAncestorLabels,
-  readAncestorWritten,
-  readOptionOwnWords,
-} from "./combobox-safety.ts";
+import { handlesAreSensitive, isUnsafeOptionText, optionRefusal } from "./combobox-safety.ts";
 import type { Element as Control } from "./guard/act.ts";
-import { writtenOf } from "./written.ts";
 
 export { type FocusNode, isFocused, isUnsafeOptionText };
 
-// How long a list asked with typed words may take to show an option: its site answers it.
-const LOAD_MS = 4000;
 const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "tel", "url"]);
 
 /** Whether a combobox element is a text-like `<input>` that can safely accept `fill()`. */
@@ -94,6 +82,12 @@ interface Revealed {
   readonly offered: Offered;
 }
 
+/** What the words typed found, then what the list held before them, which they may have hidden. */
+const bothOffered = (found: Offered, held: Offered): Offered => {
+  const all = [...new Set([...found.options, ...held.options])];
+  return { options: all.slice(0, 50), more: found.more || held.more || all.length > 50 };
+};
+
 /** Whether a list is open and does not hold the option. */
 const isMiss = (status: unknown) => status === "no_match" || status === "no_options";
 
@@ -113,9 +107,13 @@ async function revealOption(
       if (!(await isFocused(element))) return { probe, filled, offered };
       state.stillAtWork();
       await asAgent(state.page, () => element.press("ArrowDown", { timeout: state.timeout }));
-      const next = state.fillable
-        ? await probeOption(element, before, option)
-        : await waitAndReprobe(element, before, option, state);
+      const next = await probeOption(element, before, option);
+      await probe.dispose();
+      probe = next;
+    }
+    // A list that takes no words may still be loading the options it opened with.
+    if (!state.fillable && ["no_listbox", "no_options"].includes(String(probe.status))) {
+      const next = await waitAndReprobe(element, before, option, state);
       await probe.dispose();
       probe = next;
     }
@@ -137,7 +135,7 @@ async function revealOption(
       state.stillAtWork();
       filled = true;
       await element.fill(option.trim(), { timeout: state.timeout });
-      const next = await waitAndReprobe(element, before, option, { ...state, loadMs: LOAD_MS });
+      const next = await waitAndReprobe(element, before, option, state);
       await probe.dispose();
       probe = next;
     }
@@ -216,8 +214,10 @@ async function finishChoice(
     });
     if (!restored) return { refused: "field_changed" };
     if (sensitive) return { refused: "sensitive_field" };
-    if (!missed) return { refused: "drawn_list" };
-    return { refused: "no_such_option", ...(found.options.length > 0 ? found : state.offered) };
+    // A page may close a list that the words typed left empty, after it showed what it holds.
+    if (!missed && (probe.status !== "no_listbox" || state.offered.options.length === 0))
+      return { refused: "drawn_list" };
+    return { refused: "no_such_option", ...bothOffered(found, state.offered) };
   }
   state.stillAtWork();
   try {
@@ -236,38 +236,10 @@ async function clickOption(
   state: FinishState,
 ): Promise<ComboboxOutcome> {
   state.stillAtWork();
-  const safeTree =
-    (await target.evaluate(isSafeOptionAncestors)) &&
-    (await target.evaluate(isSafeOptionDescendants));
-  if (!safeTree) {
-    if (!(await cleanupCombobox(element, { ...state, closeList: true })))
-      return { refused: "field_changed" };
-    return { refused: "drawn_list" };
-  }
-  const optionTexts = await target.evaluate(readOptionOwnWords);
-  const ancestorLabels = await target.evaluate(readAncestorLabels, true);
-  const ancestorRefs = await target.evaluate(readAncestorLabelledBy, false);
-  const ancestorWritten = await readAncestorWritten(target);
-  const written = await writtenOf(target, "option");
-  const allGroups =
-    ancestorLabels === null || ancestorRefs === null || ancestorWritten === "unread"
-      ? undefined
-      : [
-          ...ancestorLabels,
-          ...ancestorRefs,
-          ...ancestorWritten,
-          control.name,
-          ...(control.groups ?? []),
-        ];
-  if (
-    optionTexts === null ||
-    allGroups === undefined ||
-    written === "unread" ||
-    isUnsafeOptionText(allGroups, optionTexts, written)
-  ) {
-    if (!(await cleanupCombobox(element, { ...state, closeList: true })))
-      return { refused: "field_changed" };
-    return { refused: "sensitive_field" };
+  const refused = await optionRefusal(target, control);
+  if (refused !== undefined) {
+    const restored = await cleanupCombobox(element, { ...state, closeList: true });
+    return { refused: restored ? refused : "field_changed" };
   }
   state.stillAtWork();
   const boxes = await resolveCandidateBoxes(element, state.before);
