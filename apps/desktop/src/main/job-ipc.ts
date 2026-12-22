@@ -89,6 +89,8 @@ export interface JobServices {
   readonly currentTab: () => TabState | null;
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
   readonly held: HeldLines;
+  /** Writes the active time counted so far, before the record tells it, and reports a failure. */
+  readonly counted: () => Promise<void>;
 }
 
 /** The job link of application `id`, and the last site the person was asked about. */
@@ -288,7 +290,7 @@ function serveRecord(
     services.runs.activity(Number(id)),
   );
   handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
-    services.workspace(recordOf(services.files.folder, Number(id))),
+    services.counted().then(() => services.workspace(recordOf(services.files.folder, Number(id)))),
   );
   handle(window, CHANNELS.checkPosting, ApplicationIdSchema, (id) =>
     services.watch.opened(Number(id)).catch(services.actionFailed),

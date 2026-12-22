@@ -69,6 +69,7 @@ import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { pageWork } from "./under-way.ts";
 import { windowPlace } from "./window-keep.ts";
 import { SMALLEST } from "./window-place.ts";
+import type { ActiveTime } from "./active-time.ts";
 import { watchActive } from "./watch-active.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
 import { isRestoreTried, workspaceFolder } from "./workspace-restore.ts";
@@ -251,6 +252,7 @@ type RunSetup = Awaited<ReturnType<typeof runSetup>> &
   ServedBrowser & {
     readonly held: HeldLines;
     readonly changed: Telling["changed"];
+    readonly active: ActiveTime;
   };
 
 /** What prints the tailored CV: each CV language's words and the CV faces. */
@@ -294,6 +296,7 @@ function serveJobRuns(
     piLevels: setup.providers.piCatalog.levels,
     cliListed: setup.providers.cliCatalog.listed,
     held,
+    counted: () => setup.active.kept().catch(caught.actionFailed),
     actionFailed: caught.actionFailed,
   });
   serveDelete(window, { ...served, folder, held, failed: caught.actionFailed });
@@ -423,9 +426,9 @@ async function start(): Promise<void> {
     settings: () => settings.current(),
     signIns,
   });
-  runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
-  const keepActive = watchActive(window, { ...last, background: inBackground });
-  stops.push(imports.quit, runs.quit, endVendors, keepActive);
+  const active = watchActive(window, { ...last, background: inBackground });
+  runs = serveJobRuns(window, workspace, { ...setup, active }, { messages: text, faces });
+  stops.push(imports.quit, runs.quit, endVendors, active.leaves);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
   void runs.goOnAfterRestart(going).catch(caught.actionFailed);

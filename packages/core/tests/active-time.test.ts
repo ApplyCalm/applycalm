@@ -21,3 +21,10 @@ void test("active time adds up in the application's record, and moves the applic
     assert.equal(activeMs, 33_000);
     assert.deepEqual(await changed(), before);
   }));
+
+void test("the time in an application that is gone is kept for none", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await inStore(folder, addActiveTime(application + 1, 5000));
+    assert.equal(await inStore(folder, activeTimeOf(application + 1)), 0);
+  }));
