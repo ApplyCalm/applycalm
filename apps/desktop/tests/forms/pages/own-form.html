@@ -88,6 +88,28 @@
             <div role="radio" aria-checked="false" tabindex="0">Paper</div>
           </div>
         </div>
+        <div role="group" aria-label="About you">
+          <label for="born">Month of birth</label>
+          <div data-press="keeps">
+            <button type="button" aria-pressed="false" id="born">July</button>
+            <button type="button" aria-pressed="false">August</button>
+          </div>
+          <p>Date of birth</p>
+          <input aria-label="Day" />
+          <div data-press="keeps">
+            <button type="button" aria-pressed="false">May</button>
+            <button type="button" aria-pressed="false">June</button>
+          </div>
+          <input aria-label="Year" />
+          <div data-press="keeps">
+            <div role="radio" aria-checked="false" tabindex="0">October</div>
+            <div role="radio" aria-checked="false" tabindex="0">November</div>
+          </div>
+          <div role="group" aria-label="Can you drive?" data-press="keeps">
+            <button type="button" aria-pressed="false">I drive</button>
+            <button type="button" aria-pressed="false">I do not</button>
+          </div>
+        </div>
       </form>
     </main>
     <script>

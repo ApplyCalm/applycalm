@@ -18,6 +18,8 @@ type ItemsOf = (node: unknown) => Item[];
 const Level = Schema.Struct({
   before: Schema.Array(Schema.Array(Item)),
   after: Schema.Array(Schema.Array(Item)),
+  /** Whether the page names the block, as an `aria-label` does. */
+  named: Schema.Boolean,
 });
 export type Level = typeof Level.Type;
 
@@ -32,7 +34,7 @@ const Surroundings = Schema.Struct({
 export interface Around {
   /** The words before it, back to the field before, in the nearest block that asks something. */
   readonly words: string;
-  /** Whether those words ask something, as "Required" alone does not. */
+  /** Whether those words, or the name of a group no field stands in before it, ask something. */
   readonly asks: boolean;
   /** Whether another button that shows an answer stands beside it, each one on its own. */
   readonly paired: boolean;
@@ -42,6 +44,7 @@ interface Selectors {
   readonly buttons: string;
   readonly fields: string;
   readonly silent: string;
+  readonly named: string;
   readonly alike: string;
 }
 
@@ -51,6 +54,7 @@ const SELECTORS = {
   fields:
     'input, select, textarea, [role~="radio" i], [role~="checkbox" i], [role~="switch" i], [role~="textbox" i], [role~="combobox" i], [role~="listbox" i]',
   silent: 'script, style, template, noscript, input[type="hidden" i]',
+  named: '[aria-label]:not([aria-label=""]), [aria-labelledby]',
 };
 
 /** The other answers to the question of a button of each role. */
@@ -72,11 +76,13 @@ function itemsOnPage(_: unknown, { kit, selectors }: { kit: Kit; selectors: Sele
   const { call, listOf, charge, state } = kit;
   const is = (node: unknown, selector: string) =>
     call("Element", "matches", node, selector) === true;
-  // The label of a button is that answer's own words, and not the question's.
+  // The label of a button that holds no words is that answer's own, and not the question's.
   const namesButton = (node: unknown): boolean => {
     if (!is(node, "label")) return false;
     const control = call("HTMLLabelElement", "control", node);
-    return control !== null && is(control, selectors.buttons);
+    if (control === null || !is(control, selectors.buttons) || is(control, "input")) return false;
+    const held = call("Node", "textContent", control);
+    return typeof held === "string" && held.trim() === "";
   };
   const itemsOf: ItemsOf = (node) => {
     charge(1);
@@ -104,7 +110,7 @@ function itemsOnPage(_: unknown, { kit, selectors }: { kit: Kit; selectors: Sele
  */
 function aroundOnPage(
   node: unknown,
-  { kit, itemsOf, pairs }: { kit: Kit; itemsOf: ItemsOf; pairs: boolean },
+  { kit, itemsOf, pairs, name }: { kit: Kit; itemsOf: ItemsOf; pairs: boolean; name: string },
 ): typeof Surroundings.Encoded {
   const { call, state } = kit;
   const blocksOn = (side: "previousSibling" | "nextSibling", from: unknown): Item[][] => {
@@ -118,14 +124,17 @@ function aroundOnPage(
   };
   const has = (blocks: Item[][], is: (one: { button: boolean; alike: boolean }) => boolean) =>
     blocks.some((items) => items.some((item) => typeof item !== "string" && is(item)));
-  const levels: { before: Item[][]; after: Item[][] }[] = [];
+  const levels: { before: Item[][]; after: Item[][]; named: boolean }[] = [];
   let [ended, beside] = [false, !pairs];
   let at = node;
   while (at !== null && at !== undefined && !(ended && beside)) {
     const before = blocksOn("previousSibling", at);
     const after = beside ? [] : blocksOn("nextSibling", at);
     if (state.unread) break;
-    levels.push({ before, after });
+    const block = call("Node", "parentNode", at);
+    const named =
+      call("Node", "nodeType", block) === 1 && call("Element", "matches", block, name) === true;
+    levels.push({ before, after, named });
     ended ||= has(before, ({ button, alike }) => !button && !alike);
     beside ||= has([...before, ...after], ({ button }) => button);
     const up = call("Element", "assignedSlot", at) ?? call("Node", "parentNode", at);
@@ -149,7 +158,7 @@ function pairIn({ before, after }: Level): boolean | undefined {
 /** What the words and controls around a button of `role` named `name` say, or that none tells. */
 export function aroundIn(
   { levels, whole }: typeof Surroundings.Type,
-  { role, name }: Pick<Seen, "role" | "name">,
+  { role, name, groups = [] }: Pick<Seen, "role" | "name" | "groups">,
 ): Around | "unread" {
   const words: string[] = [];
   // The words since the last answer beside it.
@@ -172,6 +181,7 @@ export function aroundIn(
     return !choice && asks();
   };
   let ended = false;
+  let grouped = false;
   let paired = choice ? false : undefined;
   const found = (): Around => ({
     words: words
@@ -179,7 +189,7 @@ export function aroundIn(
       .join(" ")
       .replaceAll(/\s+/g, " ")
       .trim(),
-    asks: asks(),
+    asks: asks() || (grouped && groups.length > 0),
     paired: paired === true,
   });
   for (const level of levels) {
@@ -198,6 +208,8 @@ export function aroundIn(
       labels = choice;
       since = [];
     }
+    // A group further out than another field may ask what that field does.
+    grouped ||= !ended && level.named;
     ended ||= !labels && settles();
     if (ended && paired !== undefined) return found();
   }
@@ -215,7 +227,12 @@ export async function aroundOf(element: ElementHandle, seen: Seen): Promise<Arou
   });
   try {
     const pairs = seen.role === "button";
-    const read = await element.evaluate(aroundOnPage, { kit, itemsOf: items, pairs });
+    const read = await element.evaluate(aroundOnPage, {
+      kit,
+      itemsOf: items,
+      pairs,
+      name: SELECTORS.named,
+    });
     return aroundIn(readSurroundings(read), seen);
   } finally {
     await Promise.all([kit.dispose(), items.dispose()]);
