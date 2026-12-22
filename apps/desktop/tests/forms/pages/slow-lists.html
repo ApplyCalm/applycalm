@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Support engineer - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Support engineer</h1>
+      <form>
+        <label for="school">School</label>
+        <input id="school" role="combobox" aria-controls="school-list" aria-expanded="false" />
+        <div id="school-list" role="listbox" hidden></div>
+        <label for="city">City</label>
+        <input id="city" role="combobox" aria-controls="city-list" aria-expanded="false" />
+        <div id="city-list" role="listbox" hidden></div>
+        <label for="source">How did you hear about this job?</label>
+        <input id="source" role="combobox" aria-controls="source-list" aria-expanded="false" />
+        <div id="source-list" role="listbox" hidden></div>
+        <label for="country">Country</label>
+        <input id="country" role="combobox" aria-controls="country-list" aria-expanded="false" />
+        <div id="country-list" role="listbox" hidden></div>
+      </form>
+    </main>
+    <script>
+      // Each list answers after `wait` ms, as one that asks its site for the options does. While
+      // it waits, `loading` shows an open list with no option in it, and else no list at all.
+      function list(id, { wait, loading, answers }) {
+        const field = document.getElementById(id);
+        const box = document.getElementById(`${id}-list`);
+        let latest = 0;
+        const draw = (options) => {
+          box.replaceChildren(
+            ...options.map((text) => {
+              const option = document.createElement("div");
+              option.setAttribute("role", "option");
+              option.textContent = text;
+              option.addEventListener("click", () => {
+                field.value = text;
+                box.hidden = true;
+              });
+              return option;
+            }),
+          );
+          if (options.length === 0) box.textContent = "No options";
+          box.hidden = false;
+        };
+        const ask = () => {
+          const asked = (latest += 1);
+          const found = answers(field.value.trim().toLowerCase());
+          if (wait === 0) return draw(found);
+          box.textContent = "Loading...";
+          box.hidden = !loading;
+          setTimeout(() => {
+            if (asked === latest) draw(found);
+          }, wait);
+        };
+        field.addEventListener("input", ask);
+        field.addEventListener("keydown", ({ key }) => {
+          if (key === "ArrowDown" && wait === 0) ask();
+          if (key !== "Escape") return;
+          latest += 1;
+          box.hidden = true;
+        });
+      }
+      const holding = (options) => (typed) =>
+        options.filter((one) => one.toLowerCase().includes(typed));
+      const SCHOOLS = ["Orchard Lane College", "Harbour College"];
+      const CITIES = ["Dublin, Ireland", "Dublin, Ohio, United States"];
+      const SOURCES = ["A friend", "A job board", "National ID office", "Zero\u200bwidth", " "];
+      const COUNTRIES = Array.from({ length: 70 }, (_, at) => `Country ${at + 1}`);
+      list("school", { wait: 1500, loading: true, answers: holding(SCHOOLS) });
+      list("city", { wait: 1500, loading: false, answers: holding(CITIES) });
+      list("source", { wait: 0, loading: false, answers: holding(SOURCES) });
+      list("country", { wait: 0, loading: false, answers: holding(COUNTRIES) });
+    </script>
+  </body>
+</html>

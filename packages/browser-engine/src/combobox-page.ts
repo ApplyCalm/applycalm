@@ -280,11 +280,13 @@ export function pickOptionElement(boxes: unknown, option: string) {
   const textMatch = (raw: unknown): boolean =>
     wanted !== "" && typeof raw === "string" && raw.replace(/\s+/g, " ").trim() === wanted;
   const attr = (el: unknown, key: string): unknown => Reflect.apply(getAttr, el, [key]);
-  const matches = () => {
-    const options = boxes.flatMap((box) => {
+  const shown = () =>
+    boxes.flatMap((box) => {
       const list: ArrayLike<unknown> = Reflect.apply(elQuery, box, ['[role~="option" i]']);
       return Array.from(list).filter(visible);
     });
+  const matches = () => {
+    const options = shown();
     const values = options.filter(
       (el) => attr(el, "data-value") === option || attr(el, "value") === option,
     );
@@ -293,7 +295,7 @@ export function pickOptionElement(boxes: unknown, option: string) {
     return texts.length ? texts : options.filter((el) => textMatch(attr(el, "aria-label")));
   };
   const hits = matches();
-  if (hits.length === 0) return "no_match";
+  if (hits.length === 0) return shown().length === 0 ? "no_options" : "no_match";
   if (hits.length !== 1) return "ambiguous";
   const element = hits[0];
   const html: unknown = Reflect.apply(htmlOf, element, []);
@@ -305,4 +307,55 @@ export function pickOptionElement(boxes: unknown, option: string) {
     return now.length === 1 && now[0] === element && Reflect.apply(htmlOf, element, []) === html;
   };
   return { element, valid };
+}
+
+/**
+ * The words of the first 50 options `boxes` show, each by its text or else its `aria-label`, as
+ * `pickOptionElement` matches them, and whether there are more. Words past 300 characters are left
+ * out, since a cut option would match nothing.
+ */
+export function readOptionLabels(boxes: unknown): { labels: string[]; more: boolean } {
+  const none = { labels: [], more: false };
+  if (!Array.isArray(boxes)) return none;
+  const specs =
+    "Element.querySelectorAll Element.getBoundingClientRect Element.getAttribute Node.textContent";
+  const [elQuery, rectOf, getAttr, textOf] = specs.split(" ").map((spec): unknown => {
+    const [k = "", n = ""] = spec.split(".");
+    const c: unknown = Reflect.get(globalThis, k);
+    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
+    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
+    return d?.get ?? d?.value;
+  });
+  const getStyle: unknown = Reflect.get(globalThis, "getComputedStyle");
+  if (typeof elQuery !== "function" || typeof rectOf !== "function") return none;
+  if (typeof getAttr !== "function" || typeof textOf !== "function") return none;
+  if (typeof getStyle !== "function") return none;
+  const visible = (el: unknown): boolean => {
+    const s: unknown = Reflect.apply(getStyle, globalThis, [el]);
+    if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
+    if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
+    const r: unknown = Reflect.apply(rectOf, el, []);
+    return Boolean(
+      r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
+    );
+  };
+  const all = new Set<string>();
+  for (const box of boxes) {
+    const list: ArrayLike<unknown> = Reflect.apply(elQuery, box, ['[role~="option" i]']);
+    for (const option of Array.from(list).filter(visible)) {
+      const said = [
+        Reflect.apply(textOf, option, []),
+        Reflect.apply(getAttr, option, ["aria-label"]),
+      ];
+      const words = said.map((raw) =>
+        String(raw ?? "")
+          .replace(/\s+/g, " ")
+          .trim(),
+      );
+      all.add(words.find(Boolean) ?? "");
+    }
+  }
+  const named = [...all].filter(Boolean);
+  const labels = named.filter((label) => label.length <= 300).slice(0, 50);
+  return { labels, more: labels.length < named.length };
 }

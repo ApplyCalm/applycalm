@@ -2,9 +2,9 @@
 
 ## Now
 
-Make the fill work on real Greenhouse forms. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten local copies whose lists answer at once. Nothing was sent.
+Make the fill work on real Greenhouse forms. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten local copies. Nothing was sent.
 
-Next, wait for lists that load slowly and name the options when one is missing. Then run the app with Codex on the copies.
+Next, the council on `slow-lists`, then the app with Codex on the copies.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
@@ -370,4 +370,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Score the fill engine on local copies of ten public Greenhouse forms (389).
+- 2026-12-22 Wait for drawn lists that load slowly, and name what a list offers.

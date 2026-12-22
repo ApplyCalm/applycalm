@@ -78,6 +78,7 @@ const PAGES = {
   "object-posts": {},
   "wheel-posts": { action: "/applications" },
   "drawn-list": { action: "/applications" },
+  "slow-lists": {},
   "person-fields": { action: "/applications" },
   "person-fields-frame": {},
   "odd-fields": { action: "/applications" },
