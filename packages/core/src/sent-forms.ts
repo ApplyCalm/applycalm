@@ -1,0 +1,59 @@
+// What an application keeps of a form its person sent themselves: Applied by itself once the page
+// said the application arrived, or a line that asks while that is not plain (PRD, Journey B step 9).
+import { Clock, Effect, Schema } from "effect";
+import { SqlClient } from "effect/sql";
+import { statusOf } from "./applications.ts";
+import { type NewRunEvent, WorkStatus } from "./run-events.ts";
+import { append, changeApplication, keepMove, rewriteEvents, runsOf } from "./runs.ts";
+
+const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
+
+const isWork = Schema.is(WorkStatus);
+
+/** Adds `event` to the last run of `application`, in place of the line that asked before. */
+const note = (application: number, event: NewRunEvent) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const last = runs.at(-1);
+    if (last === undefined) yield* Effect.die(new Error("No run to note the form on."));
+    else {
+      for (const run of runs.filter(({ events }) =>
+        events.some(({ kind }) => kind === "maybeSent"),
+      ))
+        yield* rewriteEvents(run.id, (each) => (each.kind === "maybeSent" ? undefined : each));
+      yield* append(last.id, [event]);
+    }
+  });
+
+/**
+ * Moves `application` to Applied, as `site` said it arrived, and keeps the day and the status it
+ * had, for the way back. One the person moved out of work meanwhile keeps the status they chose.
+ */
+export const appliedByItself = (application: number, site: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const at = yield* now;
+    const moving = Effect.gen(function* () {
+      const from = yield* statusOf(application);
+      if (!isWork(from)) return;
+      yield* keepMove(application, "applied", at);
+      yield* changeApplication(application, { status: "applied", applied_at: at });
+      yield* note(application, { kind: "applied", site, from, at });
+    });
+    yield* sql.withTransaction(moving);
+  });
+
+/**
+ * Notes that the person sent a form on `site` that may have been the application, so its line
+ * offers Mark as applied. It takes the place of the line before it.
+ */
+export const noteMaybeSent = (application: number, site: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const at = yield* now;
+    const noting = Effect.gen(function* () {
+      if (!isWork(yield* statusOf(application))) return;
+      yield* note(application, { kind: "maybeSent", site, at });
+    });
+    yield* sql.withTransaction(noting);
+  });

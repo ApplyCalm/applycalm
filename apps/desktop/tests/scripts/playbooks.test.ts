@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parsePlaybooks, playbookFor } from "@applycalm/harness-bridge/playbooks";
+import { matchesAddress, parsePlaybooks, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import { readPlaybook, readPlaybooks, writePlaybooks } from "../../scripts/playbooks.ts";
 
 function withFolder(body: (folder: string) => void) {
@@ -40,6 +40,7 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields
     form_shape: "single_page",
     allowed_buttons: [],
     submit_request_patterns: [],
+    posting_closed: [{ redirect: "job-boards.greenhouse.io/*?error=true" }],
   });
   assert.ok(guidance.startsWith("## Overview"));
   assert.ok(!/draft playbook|still a draft/iu.test(guidance));
@@ -92,9 +93,23 @@ const FRONT = [
   "form_shape: multi_step",
   "allowed_buttons: []",
   "submit_request_patterns: []",
+  "posting_closed: [{ text: This job is closed }]",
 ];
 const markdown = (front: readonly string[], text = "## Overview\n\nThree steps.\n") =>
   ["---", ...front, "---", "", text].join("\n");
+
+void test("each shipped playbook says what a closed posting answers", () => {
+  const signs = Object.fromEntries(readPlaybooks().map((each) => [each.id, each.posting_closed]));
+  const redirect = "job-boards.greenhouse.io/*?error=true";
+  assert.deepEqual(signs, {
+    ashby: [{ status: 404 }],
+    greenhouse: [{ redirect }],
+    lever: [{ status: 404 }],
+  });
+  // Where a posting closed since 2024 moved to on 2026-12-22, and one that is open.
+  assert.ok(matchesAddress(redirect, "https://job-boards.greenhouse.io/kestrel?error=true"));
+  assert.ok(!matchesAddress(redirect, "https://job-boards.greenhouse.io/kestrel/jobs/4012"));
+});
 
 void test("a playbook's text after its front matter is its guidance", () => {
   const playbook = readPlaybook(markdown(FRONT), "stepwise.md");
@@ -110,6 +125,11 @@ void test("a playbook with no front matter, or one that breaks the schema, fails
   assert.throws(() => readPlaybook(markdown(noPatterns), "nopatterns.md"), /nopatterns\.md/);
   const trusted = FRONT.map((line) => (line === "status: tested" ? "status: trusted" : line));
   assert.throws(() => readPlaybook(markdown(trusted), "trusted.md"), /trusted\.md/);
+  // A redirect to any site at all would close postings on a page that says nothing of them.
+  const anywhere = FRONT.map((line) =>
+    line.startsWith("posting_closed") ? 'posting_closed: [{ redirect: "*?error=true" }]' : line,
+  );
+  assert.throws(() => readPlaybook(markdown(anywhere), "anywhere.md"), /anywhere\.md/);
 });
 
 void test("the build writes beside the main process the list the main process reads", () =>

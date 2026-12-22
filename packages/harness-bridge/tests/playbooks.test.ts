@@ -22,6 +22,7 @@ const BOARD: Playbook = {
   form_shape: "single_page",
   allowed_buttons: ["Apply for this job"],
   submit_request_patterns: [],
+  posting_closed: [],
   guidance: "## Form quirks\n\nRead the whole form before you fill it.",
 };
 const STEPS: Playbook = {
@@ -33,6 +34,7 @@ const STEPS: Playbook = {
   status: "tested",
   allowed_buttons: ["Next"],
   submit_request_patterns: ["POST /apply/submit"],
+  posting_closed: [],
   guidance: "## Overview\n\nThree steps.",
 };
 const PATH_ONLY: Playbook = {

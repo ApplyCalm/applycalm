@@ -33,7 +33,8 @@ url_patterns:
 tier: primary # primary | community
 requires_login: false
 form_shape: single_page # single_page | multi_step
-posting_closed: [] # what the job's address answers once the posting closed, recorded from a real closed posting
+posting_closed: # what the job's address answers once the posting closed, recorded from a real closed posting
+  - redirect: "job-boards.greenhouse.io/*?error=true"
 
 # Guard configuration (maintainer review required, see §5)
 allowed_buttons: [] # accessible names the agent may click; none of them may submit
@@ -65,8 +66,8 @@ What the agent checks before calling `ac_handoff(reason: "ready_to_submit")`.
 
 - **`status`**: `draft` until the playbook's fields are checked on local copies of real forms ([ENGINEERING §2.4](./ENGINEERING.md)). Under a draft, ApplyCalm ignores `allowed_buttons`. Nothing else depends on the status: lists the page draws, buttons that answer a question and buttons such as Next work alike on every site the person confirmed, with or without a playbook, as the owner chose on 2026-12-22. A `tested` playbook names the system's own hosts in `url_patterns`, and lists a button only once someone has pressed it on the live site and seen that it submits nothing.
 - **`allowed_buttons`**: buttons the agent may click on this system besides those it may press on any site ([ARCHITECTURE §4.4](./ARCHITECTURE.md)), as one that reveals the form. Keep the list short. Never list a button that submits the application or moves past the final review step. The same system shows different labels in different languages, so a button can be given per language, for example `- { en: "Apply for this job", ar: "..." }`. Take each label from a real form. Do not translate it yourself.
-- **`submit_request_patterns`**: the request that submits an application, which nothing reads yet. Record it from a real submission. Do not guess it.
-- **`posting_closed`**: how the posting watch tells that a job's posting closed, without the AI ([ARCHITECTURE §6.3](./ARCHITECTURE.md)): the status, the redirect or the text that the job's address answers once the posting closed. Record each from a real closed posting. Do not guess it.
+- **`submit_request_patterns`**: the request that submits an application, which nothing reads yet. ApplyCalm tells a sent application by what the page says after it, on every site ([ARCHITECTURE §4.7](./ARCHITECTURE.md)). Record it from a real submission. Do not guess it.
+- **`posting_closed`**: how the posting watch tells that a job's posting closed, without the AI ([ARCHITECTURE §6.3](./ARCHITECTURE.md)): each entry holds one `status`, one `redirect` or one `text` that the job's address answers once the posting closed, and any one of them is enough. A `redirect` is a pattern as in `url_patterns`, on the system's own host, for the address the site moves the page to. A `text` is words the page shows, in any case. Words in a script do not count. A 404 or a 410 closes a posting on every site, so an entry for one only records what was seen. Record each from a real closed posting. Do not guess it.
 - **`form_shape: multi_step`**: for systems with several pages. The playbook must say how to recognise the final step, where the agent stops. The button that advances between steps needs no entry in `allowed_buttons` when it is named Next, Continue or the like.
 
 ---

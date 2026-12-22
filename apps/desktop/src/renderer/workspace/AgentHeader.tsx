@@ -5,6 +5,7 @@ import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
 import { pickerWords } from "../picker-words.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
+import { atWork } from "../applications/live-record.ts";
 import { PostingMark } from "../applications/PostingMark.tsx";
 import { Facts } from "./Facts.tsx";
 import { focusAnswer } from "./QuestionCard.tsx";
@@ -61,7 +62,9 @@ function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   if (closedBeforeApplying(application)) return null;
-  if (application.waiting === "ready")
+  // The line of a form the person sent offers it where they read what happened.
+  const offered = application.feed.some((item) => item.kind === "maybeSent" && item.asks === true);
+  if (application.waiting === "ready" && atWork(application.status) && !offered)
     return <Button onClick={() => actions?.move("applied")}>{t("workspace.markApplied")}</Button>;
   if (application.waiting === "question")
     return (

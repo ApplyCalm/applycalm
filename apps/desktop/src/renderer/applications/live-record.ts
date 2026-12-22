@@ -6,6 +6,8 @@ import type { ThreadState } from "../../shared/threads.ts";
 import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
 
+const MINUTE_MS = 60_000;
+
 /** The statuses of an application the agent works on, which open the Workspace. */
 const AT_WORK: readonly Status[] = ["inProgress", "needsYou", "ready"];
 
@@ -50,11 +52,11 @@ export function listedOf(row: ListedApplication, untitled: string): Listed {
 export const hrefOf = (application: Listed): string =>
   `#${atWork(application.status) ? "workspace" : "applications"}/${application.id}`;
 
-/** What happened to the application: the job saved, then each status the person chose. */
+/** What happened to the application: the job saved, then each status it moved to. */
 function eventsOf(record: KeptRecord): RecordEvent[] {
-  const moves = record.moves.map(({ status, at }): RecordEvent =>
+  const moves = record.moves.map(({ status, at, site }): RecordEvent =>
     status === "applied"
-      ? { kind: "applied", at: new Date(at) }
+      ? { kind: "applied", at: new Date(at), ...(site === undefined ? {} : { site }) }
       : { kind: "moved", at: new Date(at), to: status },
   );
   return [{ kind: "saved", at: new Date(record.savedAt) }, ...moves];
@@ -72,5 +74,9 @@ export function keptOf(record: KeptRecord, untitled: string): Kept {
     answers: record.answers,
     ...(job === null ? {} : { job }),
     events: eventsOf(record),
+    // Less than a minute says nothing.
+    ...(record.activeMs < MINUTE_MS
+      ? {}
+      : { activeMinutes: Math.floor(record.activeMs / MINUTE_MS) }),
   };
 }

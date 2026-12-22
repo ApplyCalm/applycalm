@@ -11,6 +11,11 @@ requires_login: false
 form_shape: single_page
 allowed_buttons: []
 submit_request_patterns: []
+# Seen on 2026-12-22 with plain requests, on a posting closed since 2024 and a number never used: the
+# job's address answers 302 to the employer's list of jobs, with "?error=true" at its end. An address
+# on boards.greenhouse.io moves to the same path on job-boards.greenhouse.io first.
+posting_closed:
+  - redirect: "job-boards.greenhouse.io/*?error=true"
 ---
 
 ## Overview

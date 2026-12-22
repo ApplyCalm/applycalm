@@ -4,6 +4,13 @@ import type { GuardPlaybook } from "@applycalm/browser-engine/guard/act";
 import { Schema } from "effect";
 
 const NonEmpty = Schema.String.check(Schema.isMinLength(1));
+// One way the job's address answers once the posting closed: a status, a redirect or words shown.
+const HostScoped = NonEmpty.check(Schema.makeFilter((pattern) => isHostScopedPattern(pattern)));
+const ClosedSign = Schema.Union([
+  Schema.Struct({ status: Schema.Int }),
+  Schema.Struct({ redirect: HostScoped }),
+  Schema.Struct({ text: NonEmpty }),
+]);
 const AllowedButton = Schema.Union([NonEmpty, Schema.Record(NonEmpty, NonEmpty)]);
 
 /**
@@ -39,6 +46,7 @@ const frontFields = {
   form_shape: Schema.Literals(["single_page", "multi_step"]),
   allowed_buttons: Schema.Array(AllowedButton),
   submit_request_patterns: Schema.Array(NonEmpty),
+  posting_closed: Schema.Array(ClosedSign),
 };
 
 const testedPatternsScoped = Schema.makeFilter(
@@ -107,6 +115,16 @@ function patternMatches(pattern: string, url: URL): boolean {
     );
   }
   return globMatches(pattern, `${url.host}${url.pathname}${url.search}`);
+}
+
+/** Whether `pattern` matches `address`, a web page's. */
+export function matchesAddress(pattern: string, address: string): boolean {
+  const url = URL.parse(address);
+  return (
+    url !== null &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    patternMatches(pattern, url)
+  );
 }
 
 /** The first of `playbooks` whose patterns match `address`, a web page's, if any. */

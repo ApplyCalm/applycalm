@@ -5,6 +5,7 @@ import { writePrivateFile } from "./private-file.ts";
 import { join } from "node:path";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { activeTimeOf } from "./active-time.ts";
 import { applicationFolder, ApplicationStatus, AT_WORK, statusOf } from "./applications.ts";
 import { recordedJob } from "./fit.ts";
 import { languageOf } from "./languages.ts";
@@ -37,7 +38,10 @@ export const moveApplication = (application: number, status: ApplicationStatus) 
 
 const Move = Schema.Struct({ status: ApplicationStatus, at: Schema.String });
 
-/** The moves the person made of `application`, the first first. */
+/**
+ * The moves of `application`, the first first: each the person made, and the one to Applied it
+ * made by itself, with the site that said the application arrived (sent-forms.ts).
+ */
 const movesOf = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -48,7 +52,13 @@ const movesOf = (application: number) =>
         SELECT status, moved_at AS at FROM status_moves WHERE application_id = ${key} ORDER BY id
       `,
     });
-    return yield* findAll(application);
+    const arrived = (yield* runsOf(application)).flatMap((run) =>
+      run.events.flatMap((event) => (event.kind === "applied" ? [event] : [])),
+    );
+    return (yield* findAll(application)).map((move) => {
+      const site = arrived.find(({ at }) => move.status === "applied" && at === move.at)?.site;
+      return site === undefined ? move : { ...move, site };
+    });
   });
 
 /** The name of CV `id`. CVs are never removed, so it is always there. */
@@ -92,7 +102,8 @@ const jobText = (workspace: string, application: number) =>
 /**
  * What the record of `application` keeps beside its row of the list: the employer's site the
  * person confirmed, the CV sent, the answers given on question cards, the job's text from job.md
- * in `workspace`, and the person's moves. Each is left out when the application has none.
+ * in `workspace`, the person's moves and how long they were active in it. Each is left out when
+ * the application has none.
  */
 export const keptRecord = (workspace: string, application: number) =>
   Effect.gen(function* () {
@@ -103,6 +114,7 @@ export const keptRecord = (workspace: string, application: number) =>
       answers: yield* givenAnswers(application),
       job: yield* jobText(workspace, application),
       moves: yield* movesOf(application),
+      activeMs: yield* activeTimeOf(application),
     };
   });
 

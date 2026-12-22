@@ -10,6 +10,9 @@ requires_login: false
 form_shape: single_page
 allowed_buttons: []
 submit_request_patterns: []
+# Seen on 2026-12-22 with one plain request, on a posting id never used. An open posting answers 200.
+posting_closed:
+  - status: 404
 ---
 
 > **Draft.** The form quirks were checked on saved copies of ten public forms on 2026-12-22, and nobody has checked them on a live application. `allowed_buttons` and `submit_request_patterns` are empty until verified on real applications.

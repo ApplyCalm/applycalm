@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
 import { BlankSheet, Sheet } from "../cvs/Sheet.tsx";
-import { dayMonth } from "../format.ts";
+import { dayMonth, minutesLong } from "../format.ts";
 import { AskJob, type NamedJob } from "../frame/job-changes.tsx";
 import { useLocale } from "../i18n.ts";
 import type { Kept, RecordEvent, Status } from "../preview/model.ts";
@@ -20,7 +20,10 @@ import { SnoozePicker } from "./SnoozePicker.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
   if (event.kind === "saved") return t("record.saved");
-  if (event.kind === "applied") return t("record.applied");
+  if (event.kind === "applied")
+    return event.site === undefined
+      ? t("record.applied")
+      : t("record.appliedByItself", { site: event.site });
   return t("record.moved", { status: statusWord(t, event.to) });
 }
 
@@ -260,6 +263,11 @@ function Activity({ kept }: { readonly kept: Kept }) {
           </li>
         ))}
       </ol>
+      {kept.activeMinutes === undefined ? null : (
+        <p className="text-small text-ink-muted">
+          {t("record.active", { time: minutesLong(kept.activeMinutes, locale) })}
+        </p>
+      )}
     </Section>
   );
 }

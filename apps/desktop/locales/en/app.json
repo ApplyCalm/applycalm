@@ -480,8 +480,10 @@
     "activity": "Activity",
     "saved": "Job saved",
     "applied": "Applied",
+    "appliedByItself": "Applied, after {{site}} said it arrived",
     "moved": "Moved to {{status}}",
-    "postingClosed": "Posting closed"
+    "postingClosed": "Posting closed",
+    "active": "You were active on this application for {{time}}."
   },
   "pdf": {
     "about": "The CV saved for this application.",
@@ -660,6 +662,10 @@
     "heldSent": "Sent on your press: the form {{site}} tried to send",
     "heldNotSent": "Not sent: the form {{site}} tried to send",
     "heldNoAnswer": "No answer from the site: the form {{site}} tried to send",
+    "applied": "{{site}} said your application arrived, so it is now in Applied.",
+    "moveBack": "Move back to {{status}}",
+    "maybeSent": "You sent a form on {{site}}. If that was your whole application, mark it as applied.",
+    "formSent": "You sent a form on {{site}}.",
     "agentChanged": "Agent changed",
     "agentChangedTo": "to"
   },

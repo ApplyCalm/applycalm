@@ -1,0 +1,111 @@
+// Reads what a page's document shows a person after a form was sent (outcome.ts): its words, the
+// fields it still asks for and its buttons. It runs in the page and reads no value of any field.
+import type { Kit } from "./written.ts";
+
+/** How the person pressed, which tells where to look for the button. */
+export type PressedBy = "pointer" | "key";
+
+const CONTROL = "button, input, a, summary, [role=button]";
+const FIELDS =
+  "input, select, textarea, [role=combobox], [role=textbox], [contenteditable=''], [contenteditable=true]";
+const BUTTONS = "button, input[type=submit], input[type=button], [role=button]";
+// Kinds of `<input>` that ask for no answer in words, or that are read apart.
+const OTHER = "hidden search submit button reset image checkbox file password color range".split(
+  " ",
+);
+
+export const SELECTORS = { control: CONTROL, fields: FIELDS, buttons: BUTTONS, other: OTHER };
+
+type Kind = "Document" | "DocumentFragment";
+
+/** Finds and reads what the page shows, in its open shadow roots too. */
+export interface Finder {
+  readonly kit: Kit;
+  readonly roots: readonly { readonly root: unknown; readonly kind: Kind }[];
+  readonly found: (selector: string) => unknown[];
+  readonly said: (of: unknown, name: string) => string;
+  readonly seen: (of: unknown) => boolean;
+  readonly words: (of: unknown) => string;
+}
+
+export function finderOnPage(kit: Kit): Finder {
+  const { call, listOf } = kit;
+  const page: unknown = Reflect.get(globalThis, "document");
+  const roots: { readonly root: unknown; readonly kind: Kind }[] = [
+    { root: page, kind: "Document" },
+  ];
+  // A list gives the roots added while it is read too.
+  for (const { root, kind } of roots)
+    for (const each of listOf(call(kind, "querySelectorAll", root, "*"))) {
+      const shadow = call("Element", "shadowRoot", each);
+      if (shadow !== null && shadow !== undefined)
+        roots.push({ root: shadow, kind: "DocumentFragment" });
+    }
+  const found = (selector: string): unknown[] =>
+    roots.flatMap(({ root, kind }) => listOf(call(kind, "querySelectorAll", root, selector)));
+  const said = (of: unknown, name: string): string => {
+    const value = call("Element", "getAttribute", of, name);
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const seen = (of: unknown): boolean =>
+    call("Element", "checkVisibility", of, { visibilityProperty: true, opacityProperty: true }) ===
+    true;
+  const isHtml = (of: unknown) =>
+    call("Element", "namespaceURI", of) === "http://www.w3.org/1999/xhtml";
+  const words = (of: unknown): string => {
+    const text = isHtml(of) ? call("HTMLElement", "innerText", of) : "";
+    return typeof text === "string" ? text : "";
+  };
+  return { kit, roots, found, said, seen, words };
+}
+
+/** Everything the frame shows, as `PageSaid` names it, or nothing when the page hides a part. */
+export function saidOnPage(
+  { kit, roots, found, said, seen, words }: Finder,
+  by: PressedBy,
+  selectors: typeof SELECTORS,
+): unknown {
+  const { call, listOf, state } = kit;
+  const kindOf = (of: unknown) => said(of, "type").toLowerCase();
+  const nameOf = (of: unknown) => said(of, "aria-label") || words(of).trim() || said(of, "value");
+  const tops = roots.flatMap(({ root, kind }) =>
+    kind === "Document"
+      ? (call("Document", "body", root) ?? [])
+      : listOf(call("DocumentFragment", "children", root)),
+  );
+  const asks = found(selectors.fields).filter(seen);
+  const names = asks
+    .filter((each) => !selectors.other.includes(kindOf(each)))
+    .map((each) => said(each, "name") || said(each, "id") || said(each, "aria-label"));
+  // A drawn upload button hides its input, whose place in the page still shows.
+  const file = found("input[type=file]").some((each) => {
+    const around = call("Node", "parentElement", each);
+    return seen(each) || (around !== null && around !== undefined && seen(around));
+  });
+  const secret = asks.some(
+    (each) => kindOf(each) === "password" || said(each, "autocomplete").includes("one-time-code"),
+  );
+  const under = roots.flatMap(({ root, kind }) =>
+    by === "pointer"
+      ? listOf(call(kind, "querySelectorAll", root, ":hover")).slice(-1)
+      : (call(kind === "Document" ? "Document" : "ShadowRoot", "activeElement", root) ?? []),
+  );
+  const at = under.at(-1);
+  const control = at === undefined ? null : call("Element", "closest", at, selectors.control);
+  const takes = asks.includes(control);
+  const form = takes ? call("Element", "closest", control, "form") : null;
+  // Enter in a field presses the form's own button.
+  const own =
+    form === null ? null : call("Element", "querySelector", form, "button, [type=submit]");
+  const pressed = takes ? own : control;
+  const result = {
+    text: tops.map(words).join("\n"),
+    fields: [...new Set(names.filter((name) => name !== "")), ...names.filter((name) => !name)],
+    password: secret,
+    file,
+    invalid: found("[aria-invalid=true]").some(seen),
+    buttons: found(selectors.buttons).filter(seen).map(nameOf),
+    pressed: pressed === null || pressed === undefined ? "" : nameOf(pressed),
+  };
+  return state.unread ? undefined : result;
+}

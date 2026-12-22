@@ -119,6 +119,14 @@ export function duration(seconds: number, locale: Locale): string {
   }).format({ minutes, seconds: remaining });
 }
 
+/** A length of time in whole minutes, as "1 hour, 5 minutes". */
+export function minutesLong(minutes: number, locale: Locale): string {
+  return new Intl.DurationFormat(locale, { style: "long" }).format({
+    hours: Math.floor(minutes / 60),
+    minutes: minutes % 60,
+  });
+}
+
 export function count(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale).format(value);
 }

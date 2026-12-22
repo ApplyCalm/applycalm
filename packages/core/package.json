@@ -32,6 +32,8 @@
     "./picture-kind": "./src/picture-kind.ts",
     "./downloads": "./src/downloads.ts",
     "./held-forms": "./src/held-forms.ts",
+    "./sent-forms": "./src/sent-forms.ts",
+    "./active-time": "./src/active-time.ts",
     "./private-file": "./src/private-file.ts",
     "./threads": "./src/threads.ts",
     "./settle": "./src/settle.ts",

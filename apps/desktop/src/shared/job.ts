@@ -367,6 +367,15 @@ export const FeedEventSchema = Schema.Union([
    * when the app quit says it had no answer.
    */
   Schema.Struct({ kind: Schema.Literal("heldLetGo"), form: Schema.String, ...at }),
+  /** The site said the application the person sent arrived, so it moved to Applied by itself. */
+  Schema.Struct({
+    kind: Schema.Literal("applied"),
+    site: Schema.String,
+    from: Schema.Literals(["in_progress", "needs_you", "ready"]),
+    ...at,
+  }),
+  /** The person sent a form on `site` that may have been the application. */
+  Schema.Struct({ kind: Schema.Literal("maybeSent"), site: Schema.String, ...at }),
   Schema.Struct({
     kind: Schema.Literal("pack"),
     file: Schema.String,

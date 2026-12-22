@@ -34,6 +34,7 @@ const DRAFT_GREENHOUSE = {
   form_shape: "single_page" as const,
   allowed_buttons: ["Apply for this job"],
   submit_request_patterns: [],
+  posting_closed: [],
   guidance: "Draft guidance",
 };
 

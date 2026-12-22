@@ -31,7 +31,8 @@ import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { placeDownloads } from "./downloads.ts";
 import { described, errorLog } from "./error-log.ts";
-import { appHeldLines, type HeldLines } from "./held-lines.ts";
+import { formWatches } from "./form-watches.ts";
+import type { HeldLines } from "./held-lines.ts";
 import { heldJournal } from "./held-journal.ts";
 import {
   desktopCodexEnv,
@@ -68,6 +69,7 @@ import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { pageWork } from "./under-way.ts";
 import { windowPlace } from "./window-keep.ts";
 import { SMALLEST } from "./window-place.ts";
+import { watchActive } from "./watch-active.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
 import { isRestoreTried, workspaceFolder } from "./workspace-restore.ts";
 
@@ -282,8 +284,8 @@ function serveJobRuns(
     underWay: pageWork,
   });
   const files = { workspace, folder, ...print };
-  const watch = postingWatch({ workspace, settle: runs.settle, changed });
   const { agentOf, settings, tab, currentTab, held, playbooks } = setup;
+  const watch = postingWatch({ workspace, playbooks, settle: runs.settle, changed });
   const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
   serveJobs(window, {
     ...served,
@@ -399,8 +401,8 @@ async function start(): Promise<void> {
     underWay: pageWork,
   });
   const last = { workspace, folder, journal: heldJournal(folder), failed: caught.actionFailed };
-  const held = appHeldLines(() => runs, { ...last, changed });
-  const asked = { downloads, forms: held.watch, ...askedByBrowser(settings, text, () => runs) };
+  const { held, watches } = formWatches({ ...last, changed }, () => runs);
+  const asked = { downloads, ...watches, ...askedByBrowser(settings, text, () => runs) };
   const browser = serveBrowser(window, workspace, asked);
   serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, workspace);
@@ -422,7 +424,12 @@ async function start(): Promise<void> {
     signIns,
   });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
-  stops.push(imports.quit, runs.quit, endVendors);
+  const keepActive = watchActive(window, {
+    workspace,
+    failed: caught.actionFailed,
+    background: inBackground,
+  });
+  stops.push(imports.quit, runs.quit, endVendors, keepActive);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
   void runs.goOnAfterRestart(going).catch(caught.actionFailed);

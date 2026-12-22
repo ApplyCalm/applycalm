@@ -23,14 +23,19 @@ import {
 import { refusePost, refuseWorkers } from "./posts.ts";
 import { mayPost } from "./presses.ts";
 import { openPages, watchReach } from "./reach.ts";
+import { lookBefore, sendLeft, type SendWatch, watchSends } from "./send-watch.ts";
 
 const watching = new WeakMap<WebContents, FormWatch>();
 // The origins the frames of each tab have shown, whose workers may still send for it.
 const shown = new WeakMap<object, Set<string>>();
 
-/** Shows what `page` may not send by itself through `watch`, from now on. */
-export function watchSent(page: WebContents, watch: FormWatch): void {
+/**
+ * Shows what `page` may not send by itself through `watch`, from now on, and tells `sends` how each
+ * form the person sends ended.
+ */
+export function watchSent(page: WebContents, watch: FormWatch, sends?: SendWatch): void {
   watching.set(page, watch);
+  if (sends !== undefined) watchSends(page, sends);
   watchReach(page);
   const origins = new Set<string>();
   shown.set(page, origins);
@@ -81,18 +86,28 @@ export function refuse(
 ): void {
   const watch = watchedBy(page);
   if (watch === undefined) cancelForm(page, answer, !loadsPage(details));
-  else holdForm(page, details, answer, watch);
+  else {
+    lookBefore(page, "key");
+    holdForm(page, details, answer, watch);
+  }
 }
 
 /** Lets the request of `details` go on the person's own press in `page`, once a note says so. */
-export function letGo(
-  page: WebContents,
-  details: OnBeforeRequestListenerDetails,
-  answer: Answer,
-): void {
+function letGo(page: WebContents, details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const noted = sentByPerson(page, details);
   if (noted === undefined) answer({ cancel: false });
   else void noted.finally(() => answer({ cancel: false }));
+}
+
+/** Lets the form of `details`, which loads in `page`, go on the person's press in `sender`. */
+export function letFormGo(
+  page: WebContents,
+  details: OnBeforeRequestListenerDetails,
+  answer: Answer,
+  sender: WebContents,
+): void {
+  sendLeft(page, details, true, sender);
+  letGo(sender, details, answer);
 }
 
 /**
@@ -109,7 +124,10 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   const pressed = mayPost(page, at);
   const another = sends(sent) && forAnother(page, url);
   const fate = another ? "hold" : weighSent(page, { ...sent, pressed }, at);
-  if (fate === "pass" && pressed) return letGo(page, details, answer);
+  if (fate === "pass" && pressed) {
+    sendLeft(page, details, false);
+    return letGo(page, details, answer);
+  }
   if (fate !== "hold") return answer({ cancel: fate === "drop" });
   refusePost(page);
   refuse(page, details, answer);

@@ -80,7 +80,7 @@ Built in three steps, each usable on its own.
 - Zero agent submissions in real use and in the guard test suite.
 - Every screen works and reads correctly in Arabic and in English.
 - Every merged change passed the merge gates, and the guard's decision code has 100% line and function coverage.
-- Active minutes per application measured against applying by hand.
+- Active minutes per application measured against applying by hand. The app counts the minutes in it, which the record shows. The minutes by hand are still to be measured.
 
 ---
 
@@ -95,7 +95,7 @@ Built in three steps, each usable on its own.
 - [ ] Hand a thread over to another harness or model mid-application ([ARCHITECTURE §3.7](./ARCHITECTURE.md)).
 - [ ] Helper agents: `ac_delegate` and `@model`, read-only.
 - [ ] Thread basics from T3 Code: queue or steer a follow-up, pin, settle, snooze, archive, search, resume after restart.
-- [ ] The posting watch: a posting that closes before the user applied marks the application **Posting closed** and settles its thread ([ARCHITECTURE §6.3](./ARCHITECTURE.md)). Each primary playbook records its `posting_closed` answers.
+- [ ] The posting watch: a posting that closes before the user applied marks the application **Posting closed** and settles its thread ([ARCHITECTURE §6.3](./ARCHITECTURE.md)). Each primary playbook records its `posting_closed` answers. Greenhouse's and Lever's come from postings that had closed. Ashby's comes from an address with no posting, until one that closed is seen.
 - [x] Forms on any site, with no playbook: Next, Continue and Add another behind a hold on what the page sends, scored on employers' own forms (the owner, 2026-12-22).
 - [ ] Lever and Ashby playbooks, tested, with network hold.
 - [ ] **Save this job** in the toolbar.

@@ -10,6 +10,7 @@ import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
+import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { Effect, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -63,12 +64,13 @@ function workspaceAt(clock: { now: number }) {
 }
 
 /** A watch of a new workspace, with the applications it settled and told the page about. */
-function watched(clock: { now: number }) {
+function watched(clock: { now: number }, playbooks: readonly Playbook[] = []) {
   const workspace = workspaceAt(clock);
   const settled: number[] = [];
   const changed: number[] = [];
   const watch = postingWatch({
     workspace,
+    playbooks,
     settle: async (application) => {
       settled.push(application);
     },
@@ -107,6 +109,7 @@ for (const mode of ["opened", "sweep"] as const) {
     const settled: number[] = [];
     const watch = postingWatch({
       workspace,
+      playbooks: [],
       changed: () => {
         throw failed;
       },
@@ -146,6 +149,7 @@ void test("a failed shutdown on one closed posting still lets the daily check se
   const settled: number[] = [];
   const watch = postingWatch({
     workspace,
+    playbooks: [],
     changed: () => undefined,
     settle: async (application) => {
       settled.push(application);
@@ -182,6 +186,30 @@ void test("the daily check asks about each posting once a day, and settles one t
   clock.now = NOW + 72 * HOUR;
   await watch.sweep();
   assert.equal(timesAsked("/daily/closing"), 2, "a closed posting was asked about again");
+});
+
+void test("a posting closed as its system's playbook says settles, and another site's same answer does not", async () => {
+  const playbook: Playbook = {
+    id: "orchard",
+    name: "Orchard",
+    version: 1,
+    status: "draft",
+    url_patterns: ["127.0.0.1:*/orchard/*"],
+    tier: "community",
+    requires_login: false,
+    form_shape: "single_page",
+    allowed_buttons: [],
+    submit_request_patterns: [],
+    posting_closed: [{ status: 403 }],
+    guidance: "## Overview",
+  };
+  const { watch, settled, job } = watched({ now: NOW }, [playbook]);
+  const closed = await job("/orchard/1");
+  await job("/elsewhere/1");
+  answers.set("/orchard/1", 403);
+  answers.set("/elsewhere/1", 403);
+  await watch.sweep();
+  assert.deepEqual(settled, [closed]);
 });
 
 void test("opening an application asks about its posting at once, though it is not due", async () => {
