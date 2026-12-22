@@ -6,7 +6,14 @@ import { stopChildRuns } from "@applycalm/core/helpers";
 import { pauseQuestions } from "@applycalm/core/questions";
 import { endRun } from "@applycalm/core/runs";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
-import { cancelWaiting, type Driven, refresh, type Runs, stopDriving } from "./job-tools.ts";
+import {
+  cancelWaiting,
+  type Driven,
+  type Made,
+  refresh,
+  type Runs,
+  stopDriving,
+} from "./job-tools.ts";
 import { stopNote, stoppedFor } from "./job-turn-end.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { cleanup, type Step, type TurnFiber } from "./turn-ends.ts";
@@ -41,10 +48,11 @@ export async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> 
 export async function releaseTurn(
   runs: Runs,
   scope: AnyScope,
-  begun: { readonly fiber: TurnFiber; readonly owner: Driven | undefined; readonly run: number },
+  begun: { readonly fiber: TurnFiber; readonly made: Pick<Made, "owner">; readonly run: number },
   completed: boolean,
 ) {
-  const { fiber, owner: driven } = begun;
+  const { fiber } = begun;
+  const driven = begun.made.owner;
   const { application } = scope;
   const current = runs.working.get(application) === fiber;
   if (current) runs.working.delete(application);

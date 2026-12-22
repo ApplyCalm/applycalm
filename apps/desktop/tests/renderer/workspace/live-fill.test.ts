@@ -72,6 +72,22 @@ void test("a form ready to submit shows the agent's words and the ready card, an
   ]);
 });
 
+void test("a sign-in names the site the tab is on, beside the agent's words", () => {
+  const message = "Sign in to see how to apply, then hand the tab back.";
+  const event: FeedEvent = {
+    kind: "handoff",
+    reason: "login_required",
+    message,
+    site: "jobs.harbor.example",
+    at: at(30),
+  };
+  const shown = applicationOf(view([run([event])], { fillDue: false }), WORDS, NOW);
+  assert.deepEqual(shown.feed.slice(-2), [
+    { kind: "agent", at: new Date(at(30)), text: { en: message, ar: message } },
+    { kind: "signIn", at: new Date(at(30)), site: "jobs.harbor.example" },
+  ]);
+});
+
 void test("a ready card shows the form as it was at its handoff, not as a later fill left it", () => {
   const later: readonly FeedEvent[] = [
     { kind: "attached", field: "Resume/CV", file: "resume-2.pdf", at: at(42) },
@@ -236,6 +252,22 @@ void test("a form that goes on only after a button waits on the person, with Han
     at: new Date(at(30)),
     text: { en: NEXT, ar: NEXT },
   });
+});
+
+void test("a job link's turn that asked the person to sign in waits on them, with Hand back", () => {
+  const signIn = "Sign in on this job board, then press Hand back.";
+  const handed = {
+    kind: "handoff",
+    reason: "login_required",
+    message: signIn,
+    at: at(30),
+  } as const;
+  const waits = view([run([handed])], { status: "needsYou", fillDue: false });
+  const shown = applicationOf(waits, WORDS, NOW);
+  assert.deepEqual([shown.waiting, shown.handBack, shown.agentDriving], ["page", true, false]);
+  // Any other turn that is due, such as one that failed, has Try again and no Hand back.
+  const failed = applicationOf(view([run([])], { fillDue: false }), WORDS, NOW);
+  assert.deepEqual([failed.waiting, failed.handBack], [undefined, undefined]);
 });
 
 void test("the person's Take control ends the turn with its note, and Hand back goes on", () => {

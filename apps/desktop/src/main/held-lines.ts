@@ -37,8 +37,8 @@ export interface HeldOptions {
   /**
    * The application whose line shows a form the guard refused now: the one whose turn drives the
    * tab, or, while no turn works, the one whose turn last used it. Undefined while no line can
-   * show it, as while a job link's, fit or tailoring turn works, which never hands the tab over:
-   * the form is then cancelled (§4.4).
+   * show it, as while a fit or tailoring turn works, or a job link's before its handoff: the form
+   * is then cancelled (§4.4).
    */
   readonly lineFor: (tabId?: number) => number | undefined;
   /** Capture the run before the hold waits behind another write. */

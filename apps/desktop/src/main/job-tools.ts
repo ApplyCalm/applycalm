@@ -14,15 +14,15 @@ import { providerForTurn, providerStore } from "./codex-provider.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { ReaderManager } from "./job-readers.ts";
-import { type Confirmed, goOn, type NextTurns } from "./job-next.ts";
-import type { Current, JobRunOptions, JobRuns } from "./job-run.ts";
+import type { Confirmed } from "./job-next.ts";
+import type { JobRunOptions } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import { agentTakes } from "./tab-driver.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
-import { currentWhile, type FillControl, fillOwner, formHeld } from "./fill-control.ts";
+import { type FillControl, fillOwner, formHeld } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
@@ -219,12 +219,11 @@ export function offTheWeb(runs: Stops, application: number, ended: AbortSignal):
 // Fill buttons need an identity before a fiber exists. Other turns use their positive fiber IDs.
 let nextFill = 0;
 
-export function watchFill(runs: Runs, application: number): Driven {
+export function watchFill(runs: Runs, application: number, turnId = (nextFill -= 1)): Driven {
   const owner = agentDrives(runs.options.tab(), () => {
     void tookControl(runs, application, driven).catch(runs.options.takeFailed);
   });
-  nextFill -= 1;
-  const driven: Driven = { turnId: nextFill, owner, run: "waiting" };
+  const driven: Driven = { turnId, owner, run: "waiting" };
   runs.driven.set(application, driven);
   try {
     runs.options.changed(application);
@@ -327,37 +326,20 @@ export function cancelWaiting(runs: Runs, application: number, notify = runs.opt
   notify(application);
 }
 
-export async function watchHandBack(
-  runs: Runs,
-  application: number,
-  ready: Parameters<JobRuns["handBack"]>[1],
-  unlessAtWork: (current: Current, driven: Driven) => NextTurns,
-) {
-  if (runs.driven.get(application)?.stopped) cancelWaiting(runs, application);
-  if (
-    runs.working.has(application) ||
-    runs.driven.has(application) ||
-    [...runs.driven.values()].some((other) => !other.owner.isPersons())
-  )
-    return;
-  const driven = watchFill(runs, application);
-  const release = () => {
-    if (runs.driven.get(application) !== driven) return;
-    stopDriving(runs, application, driven);
-    runs.options.changed(application);
-  };
-  let queuedFill = false;
-  try {
-    const request = await ready();
-    if (!request || driven.stopped) return;
-    const current = currentWhile(request.current, () => runs.driven.get(application) === driven);
-    if (!current()) return;
-    queuedFill = true;
-    void goOn(unlessAtWork(current, driven), application, request.link).finally(release);
-  } finally {
-    if (!queuedFill) release();
-  }
+/**
+ * Gives the person the tab of the job link's turn of `scope`, whose agent asked them to sign in or
+ * to answer the page. The turn drove no tab until now, so it keeps the id its Stop names.
+ */
+function firstHandedOver(runs: Runs, { application, run }: TurnRun, made: Made): void {
+  const driven = (made.owner ??= watchFill(runs, application, made.fiber?.id));
+  driven.run = run;
+  driven.owner.toPerson();
+  runs.options.changed(application);
 }
+
+/** The host of `address`, or undefined for a page that has none, as an empty tab. */
+const hostOf = (address: string) =>
+  (URL.canParse(address) ? new URL(address).host : "") || undefined;
 
 /** The turn's own tools, or every tool of the run, on the application's tab. */
 async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServer> {
@@ -368,9 +350,11 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   const openPages = async () => {
     made.onTab = true;
     const offWeb = () => offTheWeb(runs, application, scope.ended);
-    const sent = () => stoppedBySend(runs, scope, made.fiber);
+    // A fill's own tools ask who drives before each step. A first turn has only these.
+    const handed = () => scope.tools === undefined && made.owner?.owner.isPersons() === true;
+    const theirs = () => stoppedBySend(runs, scope, made.fiber) || handed();
     const reader = await runs.readers.readerFor(application);
-    return browserRun(options, reader, scope, { mayDrive, offWeb, sent });
+    return browserRun(options, reader, scope, { mayDrive, offWeb, theirs });
   };
   const startHelpers = () => {
     const runner = createHelperRunner({
@@ -397,9 +381,11 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   };
   const reach = oneReach({ browser: openPages, drive, helpers: startHelpers, page: options.tab });
   if (scope.tools === undefined) {
-    return startRunTools({ folder: options.folder, application, run }, await reach.browser(), () =>
-      options.changed(application),
-    );
+    return startRunTools({ folder: options.folder, application, run }, await reach.browser(), {
+      answered: () => options.changed(application),
+      handedOver: () => firstHandedOver(runs, scope, made),
+      site: () => hostOf(options.tab().getURL()),
+    });
   }
   return scope.tools({ run, ...reach });
 }
@@ -478,6 +464,10 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
     const keeps = made.owner?.owner.isPersons() === true || stoppedBySend(runs, scope, made.fiber);
     if (!keeps) made.took = true;
     if (!keeps && made.onTab) agentTakes(runs, application);
+    // A first turn has no owner of its own, so an older Stop or click would hold back the fill.
+    const persons = runs.control.get(application)?.owner === "person";
+    if (!keeps && made.onTab && !made.owner && persons)
+      runs.control.set(application, { owner: "agent" });
     runs.readers.startEnded(application, made.onTab === true && !keeps);
   };
   return started(

@@ -38,6 +38,7 @@ import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } fro
 import { type StartResult, startJob, startSent } from "./job-start.ts";
 import { startAfterHandover, tabReaders } from "./job-handover.ts";
 import { heldRun } from "./held-lines.ts";
+import { watchHandBack } from "./hand-back.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
 import {
   activityOf,
@@ -52,7 +53,6 @@ import {
   heldTabs,
   takeControl,
   personDrives,
-  watchHandBack,
 } from "./job-tools.ts";
 import { type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -186,8 +186,8 @@ interface Begun {
   readonly fiber: Fiber.Fiber<string, unknown>;
   /** Ends the turn for its tools, before its end is kept. */
   readonly turnOver: AbortController;
-  /** Who drives the tab, when the turn drives it. */
-  readonly owner: Driven | undefined;
+  /** Holds who drives the tab once the turn does, which a first turn's handoff can set late. */
+  readonly made: Made;
   /** Helper runner to drain when the turn ends, if this turn enabled helper delegation. */
   readonly helpers: ManagedHelperRunner | undefined;
   readonly agent: RunAgent;
@@ -272,8 +272,8 @@ export interface JobRuns {
   /**
    * The application whose line shows a form the guard refused now (ARCHITECTURE §4.4): the one
    * whose turn drives the tab, or, while no turn works, the one whose turn last used it. Undefined
-   * while a turn that never drives the tab works, a job link's, fit or tailoring turn, as it never
-   * hands the tab over, so the form is cancelled.
+   * while a turn that never drives the tab works, a fit or tailoring turn or a job link's before
+   * its handoff, so the form is cancelled.
    */
   readonly heldFor: (tabId?: number) => number | undefined;
   readonly runForHold: (application: number) => { run: number | undefined; working: boolean };
@@ -308,8 +308,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
     const fiber = await launchTurn(runs, turnRun, made, { over: turnOver, useOwnSetup });
-    const { owner, helpers } = made;
-    return { run, cwd, fiber, turnOver, owner, helpers, agent };
+    return { run, cwd, fiber, turnOver, made, helpers: made.helpers, agent };
   } catch (error) {
     turnOver.abort();
     stopDriving(runs, scope.application, made.owner);
@@ -340,7 +339,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
   const readEnd = async () => {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
-    savingFill(runs, scope.application, fiber, begun.owner);
+    savingFill(runs, scope.application, fiber, begun.made.owner);
     const end = turnEnd(exit, runs.stoppedBy.get(fiber));
     if (end.state === "ended" && end.note === undefined && "missingOutput" in scope)
       missing = await scope.missingOutput();
@@ -383,7 +382,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
   ]);
   // Stop can arrive during the save. Take control can still be checking for a handoff.
   return (
-    completed() && !missing && !runs.stoppedBy.has(fiber) && begun.owner?.stopped === undefined
+    completed() && !missing && !runs.stoppedBy.has(fiber) && begun.made.owner?.stopped === undefined
   );
 }
 

@@ -28,11 +28,14 @@ const KEEP_LANGUAGE =
 
 const PROMPT = [
   "You are ApplyCalm's application agent. A person wants to apply for a job and gave you its link. In this turn you read the job and find where to apply. The person presses Submit themselves, later.",
-  "1. Open the job link with ac_browser_navigate, target job-link, then read the page with ac_browser_snapshot.",
+  "1. Open the job link with ac_browser_navigate, target job-link, then read the page with ac_browser_snapshot. When handedBack is true in the data, the person did what you last asked of them in the tab and gave it back, so open the job link again and go on from there.",
   "2. Keep the job with ac_job_record: the company, the role and the posting's text, in the posting's own words and language.",
-  "3. Find the employer's own application page. Look first on the employer's site or its application system: follow links of your latest read with snapshot-link, or open a site's home address the application has named with site-home.",
-  "4. Say how the person applies with ac_route_propose, with the evidence in one or two plain sentences the person reads.",
-  "5. For the employer's site, ask the person with ac_site_confirm about the host of the address you gave, then end your turn. The person's answer starts your next turn.",
+  "3. Find the employer's own application page. Look first on the employer's site or its application system: follow links of your latest read with snapshot-link, or open a site's home address the application has named with site-home. When you find none and the job is on a job board that takes the application itself, as an Easy Apply button on the posting shows, that board's own form is the way to apply.",
+  "4. Say how the person applies with ac_route_propose, with the evidence in one or two plain sentences the person reads: employer_site when you found the employer's page, else board_form for a job board's own form, else board_only, or email when the posting asks for it.",
+  "5. For employer_site or board_form, ask the person with ac_site_confirm about the host of the address you gave, then end your turn. The person's answer starts your next turn.",
+  "6. When only the person can get you further, call ac_handoff and end your turn: their Hand back starts your next turn. Ask them to sign in only when the posting, or how to apply, cannot be read without it, and look for the employer's page first. When handedBack is true and the page still asks for the same thing, do not hand it over again: go on with what you can read, and when you cannot read the posting, tell the person so with ac_send_to_user and end your turn.",
+  "On a job board, open no link that applies, such as Apply or Easy Apply. When such a link or button opens the board's own form, give the posting's own address for board_form.",
+  "On a site the person signed in to, read only the posting and how to apply. Open no page of their account, profile, messages, network or notifications, and put nothing such a page says about the person in the job or the evidence.",
   "Do not type, choose or upload anything in this turn: nothing goes into a form before the person confirms the site.",
   MESSAGES,
   WORDS,
@@ -83,18 +86,28 @@ const messagesOnly = ({ messages, newMessages, appLanguage }: ToldMessages): Tol
   appLanguage,
 });
 
-/** The prompt, the prompt for a shortened thread, and the task, for the job at `link`. */
-export function jobTurn(link: string, told: ToldMessages) {
-  const task = asked({ link, ...messagesOnly(told) }, ["Read this job and find where to apply."]);
+/**
+ * The prompt, the prompt for a shortened thread, and the task, for the job at `link`. With
+ * `handedBack`, the turn goes on after the person's Hand back of a tab the last one gave them.
+ */
+export function jobTurn(link: string, told: ToldMessages, handedBack = false) {
+  const data = { link, ...(handedBack ? { handedBack } : {}), ...messagesOnly(told) };
+  const task = asked(data, ["Read this job and find where to apply."]);
   return { prompt: PROMPT, compactPrompt: COMPACT_PROMPT, task };
 }
 
 /**
  * The turn after the person answered "Not this site" about the page at `refused`: the agent looks
- * again for the employer's own page (ARCHITECTURE §5, step 5).
+ * again for the employer's own page (ARCHITECTURE §5, step 5). `handedBack` is as for `jobTurn`.
  */
-export function lookAgainTurn(link: string, refused: string, told: ToldMessages) {
-  const task = asked({ link, refused, ...messagesOnly(told) }, [
+export function lookAgainTurn(
+  link: string,
+  refused: string,
+  told: ToldMessages,
+  handedBack = false,
+) {
+  const data = { link, refused, ...(handedBack ? { handedBack } : {}), ...messagesOnly(told) };
+  const task = asked(data, [
     "The person said the site of the address under refused is not the employer's. Find the employer's own application page again, from the job link, and do not propose that site.",
   ]);
   return { prompt: PROMPT, compactPrompt: COMPACT_PROMPT, task };
@@ -190,13 +203,14 @@ export function tailorTurn(
 }
 
 const FILL_PROMPT = [
-  "You are ApplyCalm's application agent. A person is applying for the job in the data, on the employer's site they confirmed, with the CV they approved, saved in the application's folder as the file in the data. In this turn you fill the application form and stop before Submit. The person presses Submit themselves.",
-  "1. Read the tab with ac_browser_snapshot. When it shows neither the form at the address in the data nor a later step of that form, open it with ac_browser_navigate, target confirmed-form, and read it. Then call ac_playbook_get with the form's address. When it gives a playbook, follow its guidance on how that system's forms behave, as far as these steps allow: these steps and ApplyCalm's refusals hold over it, and step 6 holds for any button it names.",
+  "You are ApplyCalm's application agent. A person is applying for the job in the data, on the site they confirmed, the employer's or a job board's, with the CV they approved, saved in the application's folder as the file in the data. In this turn you fill the application form and stop before Submit. The person presses Submit themselves.",
+  "1. Read the tab with ac_browser_snapshot. When it shows neither the form at the address in the data nor a later step of that form, open it with ac_browser_navigate, target confirmed-form, and read it. When the page there opens the form only from a button, such as Apply, that button is the person's, as the lines after step 6 say. Then call ac_playbook_get with the form's address. When it gives a playbook, follow its guidance on how that system's forms behave, as far as these steps allow: these steps and ApplyCalm's refusals hold over it, and step 6 holds for any button it names.",
   "2. Read the person's profile with ac_profile_get, and their experience with ac_experience_search.",
   "3. Fill each field the profile answers with ac_browser_act: type into a text field, select an option, check a box, a choice, or the button that holds the true answer, such as Yes or No. Attach the CV before you fill the rest, with an upload of the file in the data to the field that asks for a CV or résumé, never to one that only offers to fill the form from it. Some sites read the CV and fill fields from it, sometimes wrongly, so read the page again and check each field against the profile. A list that takes several answers keeps each one you select, and you cannot take one out. Read the page again after your acts, as a page can change while you fill it.",
   "4. The answers in the data are the person's own, given on their question cards: put each one, as it is, into the field that asks its question: type it, or select or check the option it names.",
   "5. For a field none of these answers, look for a saved answer with ac_qa_lookup, and type it when it answers the field's question as asked, in the form's language. Never guess or invent an answer: no date, number, name, salary or reason the profile, the answers and the saved answers do not hold.",
   "6. Click only a button that adds a part the profile has more for, such as Add another, or one that goes to the form's next step, such as Next or Continue. Click the second only when no required field of this page is empty and every question you asked about it is answered, then read the page again. When it shows the next step, fill that as these steps say. When it shows the same step with errors, correct what they name and click once more. Never click the button that would send the application, whatever it is named, as one on a page that reviews all the answers: hand over as step 8 says. ApplyCalm refuses any other button. It also stops whatever the page tries to send after a click, as a form that saves each step does, and gives the tab to the person: once they hand it back, read the page and go on from the step it shows. A button that answers a question takes check, as step 3 says. When the page asks the person to sign in or to prove a person is there, call ac_handoff with that reason. A field for a government ID, a date of birth, bank details or a password is the person's: ApplyCalm puts nothing in it, and you never ask for it with a question.",
+  "When the form opens only from a button on the job's posting, such as Apply, Easy Apply or Apply now, often in a dialog over it, the form is the person's to open. Never click that button: call ac_handoff with button_needs_human, naming it and asking the person to press it and then hand the tab back, and end your turn. When board is true in the data, the site is a job board: open no link there that applies, such as Apply, either, and hand it over the same way. Once the form shows, fill it where it stands and do not open the address again while it shows, since that closes it. Fill only the application's form, never the page's search box, a message, a post or a job alert. A job board may fill fields, or choose a CV, from the person's account: check each against the profile, and attach the approved CV.",
   "7. When a required field other than the person's own is still empty, ask the person with ac_ask_user, one question for each such field, in the form's words, with a draft when the profile and experience hold what it needs. When the field takes one option of a list, give the question its options. A closed list shows none in a read, so first select one it cannot have, such as '?': the refusal names what it offers, and the field stays as it was unless the refusal says otherwise. Leave an optional field empty. After your questions, end your turn without ac_handoff: the person's answers start your next turn.",
   "A fact only the person's messages hold is never typed: ask for it with ac_ask_user, with that fact as the draft.",
   "8. When every field you can fill is filled, no required field is empty but the person's own, and the CV is attached where the form takes one, call ac_handoff. When a field that is the person's is still to fill, give sensitive_field, naming those fields and any button such as Next they press after them, and saying what you filled. A read shows [hidden] for what is in a field of the person's, and no choice in a list or a box of theirs, so once the person hands the tab back, hand it over again for their fields only while one of them reads empty. Else, when the form goes on only after a button ApplyCalm refused, or one that led nowhere twice, give button_needs_human, naming the button and saying what you filled. Else give ready_to_submit, saying in one to three sentences what you filled and which optional fields the person may still fill. Then end your turn.",
@@ -218,13 +232,16 @@ const FILL_COMPACT_PROMPT =
  */
 export interface FillData extends ToldAfterSite {
   readonly job: JobRecord;
+  /** The page that holds the form, or opens it. */
   readonly form: string;
+  /** Set when the form is a job board's own. */
+  readonly board?: true;
   readonly cv: string;
   readonly answers: readonly { readonly question: string; readonly answer: string }[];
 }
 
 /**
- * The turn after Approve CV, on the employer's site the person confirmed: the agent fills the form
+ * The turn after Approve CV, on the site the person confirmed: the agent fills the form
  * from the profile, the person's answers and their saved answers, attaches the CV, asks about a
  * required field none of these answers, and hands the tab to the person before Submit (PRD,
  * Journey B steps 6 to 8). Claude wrote it while the owner was away (PROGRESS, Questions 14 and 15).
@@ -237,7 +254,7 @@ export function fillTurn({ pictures, ...data }: FillData) {
 }
 
 const PACK_PROMPT = [
-  "You are ApplyCalm's application agent. This job is on a job board only, where ApplyCalm does not touch the form (PRD, Journey C1). The person approved their tailored CV, saved as the file in the data.",
+  "You are ApplyCalm's application agent. The person applies for this job by hand on a job board, where ApplyCalm does not touch the form (PRD, Journey C1). The person approved their tailored CV, saved as the file in the data.",
   "1. Read the person's profile with ac_profile_get and their experience with ac_experience_search.",
   "2. Draft concise answers for any screening questions mentioned in the job posting, grounded strictly in the person's profile, experience, and savedAnswers in the data. Never invent facts, numbers, salaries, or dates.",
   "3. Unless the task says the pack is already kept, call ac_pack_prepare with the drafted answers and a short note in the person's language naming the tailored CV file to attach on the job board. Then end your turn.",

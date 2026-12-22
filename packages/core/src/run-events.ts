@@ -3,7 +3,13 @@
 import { Schema } from "effect";
 
 /** A step of the agent's that the feed names. A search turn's is the posting it found (§5). */
-export const RunStep = Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage"]);
+export const RunStep = Schema.Literals([
+  "foundJob",
+  "openedJob",
+  "readJob",
+  "foundApplyPage",
+  "foundBoardForm",
+]);
 
 /**
  * Why a page's download was not kept: it was over the size one file may have, a newer one stopped
@@ -178,6 +184,8 @@ export const NewRunEvent = Schema.Union([
     kind: Schema.Literal("site"),
     address: Schema.String,
     domain: Schema.String,
+    /** The form is a job board's own. */
+    board: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
@@ -233,6 +241,8 @@ export const NewRunEvent = Schema.Union([
     kind: Schema.Literal("handoff"),
     reason: PauseReason,
     message: Schema.String,
+    /** The host the tab was on when a job link's turn gave it over, as at a sign-in. */
+    site: Schema.optionalKey(Schema.String),
     ...at,
   }),
   /**

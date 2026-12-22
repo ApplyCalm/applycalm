@@ -9,7 +9,7 @@ interface SettingsContentProps {
   readonly state: SettingsState;
   /** Providers: the person's own, or the preview's made-up ones. */
   readonly providers: ReactNode;
-  /** The confirmed employer sites: the person's own, or the preview's made-up ones. */
+  /** The confirmed sites: the person's own, or the preview's made-up ones. */
   readonly sites: ReactNode;
   /** Your data, whose buttons the preview leaves made up. */
   readonly data: ReactNode;

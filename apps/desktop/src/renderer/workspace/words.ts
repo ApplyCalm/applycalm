@@ -12,7 +12,7 @@ import {
   Inbox,
   type LucideIcon,
 } from "lucide-react";
-import type { Route, Status, Step } from "../preview/model.ts";
+import type { FeedItem, Route, Status, Step } from "../preview/model.ts";
 
 export function statusWord(t: TFunction, status: Status): string {
   const words: Record<Status, string> = {
@@ -77,12 +77,32 @@ export function routeWord(t: TFunction, route: Route): string {
   return words[route];
 }
 
+/** What a site card asks and the answers it takes, about the employer's site or a job board. */
+export function siteWords(t: TFunction, item: Extract<FeedItem, { readonly kind: "site" }>) {
+  if (item.board)
+    return {
+      question: t("site.boardQuestion"),
+      confirm: t("site.boardConfirm"),
+      reject: t("site.boardReject"),
+      confirmed: t("site.boardConfirmed"),
+      refused: t("site.boardRefused"),
+    };
+  return {
+    question: t("site.question"),
+    confirm: t("site.confirm"),
+    reject: t("site.reject"),
+    confirmed: t("site.confirmed"),
+    refused: t("site.refused"),
+  };
+}
+
 export function stepWords(t: TFunction, step: Step): string {
   const words: Record<Step, string> = {
     foundJob: t("feed.foundJob"),
     openedJob: t("feed.openedJob"),
     readJob: t("feed.readJob"),
     foundApplyPage: t("feed.foundApplyPage"),
+    foundBoardForm: t("feed.foundBoardForm"),
     readProfile: t("feed.readProfile"),
     comparedFit: t("feed.comparedFit"),
     wroteCv: t("feed.wroteCv"),

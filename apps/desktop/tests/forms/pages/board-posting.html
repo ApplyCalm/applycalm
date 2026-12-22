@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Garden Planner Engineer at Orchard Lane - Harbor Jobs</title>
+  </head>
+  <body>
+    <!-- A made-up job board. Signed out, it shows a wall in place of the job, unless its address
+         says ?open. Signed in, "Easy Apply" opens the application in a dialog of three steps. -->
+    <main id="wall" hidden>
+      <h1>Sign in to see this job</h1>
+      <form method="post" action="/board-sign-in">
+        <p>
+          <label>Email <input type="email" name="email" required /></label>
+        </p>
+        <p>
+          <label>Password <input type="password" name="password" required /></label>
+        </p>
+        <p><button type="submit">Sign in</button></p>
+      </form>
+    </main>
+    <div id="board" hidden>
+      <header>
+        <label>Search jobs <input type="search" name="q" /></label>
+        <a href="/account">Rana Example, 3 messages</a>
+      </header>
+      <main>
+        <h1>Garden Planner Engineer</h1>
+        <p>Orchard Lane, Lisbon</p>
+        <p>We make planning software for community gardens.</p>
+        <p><button type="button" id="apply">Easy Apply</button></p>
+      </main>
+    </div>
+    <dialog id="application" aria-label="Apply to Orchard Lane">
+      <form method="post" action="/applications" enctype="multipart/form-data">
+        <section>
+          <h2>Contact</h2>
+          <p>
+            <label>Full name <input name="name" required /></label>
+          </p>
+          <p>
+            <label>Phone number <input name="phone" /></label>
+          </p>
+          <p><button type="button" class="next">Next</button></p>
+        </section>
+        <section hidden>
+          <h2>Questions</h2>
+          <p>
+            <label>Resume <input type="file" name="resume" /></label>
+          </p>
+          <p>
+            <label>Current employer <input name="employer" required /></label>
+          </p>
+          <p><button type="button" class="next">Next</button></p>
+        </section>
+        <section hidden>
+          <h2>Review your application</h2>
+          <dl id="review"></dl>
+          <p><button type="submit">Submit application</button></p>
+        </section>
+      </form>
+    </dialog>
+    <script>
+      const signedIn = document.cookie.split("; ").includes("session=made-up-session");
+      const open = signedIn || new URLSearchParams(location.search).has("open");
+      document.getElementById(open ? "board" : "wall").hidden = false;
+      const dialog = document.getElementById("application");
+      document.getElementById("apply").addEventListener("click", () => dialog.showModal());
+      const steps = [...dialog.querySelectorAll("section")];
+      const form = dialog.querySelector("form");
+      const show = (at) => steps.forEach((step, index) => (step.hidden = index !== at));
+      const reviewed = () =>
+        [...new FormData(form)].flatMap(([name, value]) => {
+          const [term, detail] = [document.createElement("dt"), document.createElement("dd")];
+          term.textContent = name;
+          detail.textContent = value instanceof File ? value.name : value;
+          return [term, detail];
+        });
+      dialog.querySelectorAll(".next").forEach((next, at) =>
+        next.addEventListener("click", () => {
+          const empty = [...steps[at].querySelectorAll("input")].find(
+            (one) => !one.reportValidity(),
+          );
+          if (empty) return;
+          document.getElementById("review").replaceChildren(...reviewed());
+          show(at + 1);
+        }),
+      );
+    </script>
+  </body>
+</html>

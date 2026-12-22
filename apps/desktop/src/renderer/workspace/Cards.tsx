@@ -24,7 +24,7 @@ import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { FormPicture } from "./FormPicture.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
-import { cvLanguageName } from "./words.ts";
+import { cvLanguageName, siteWords } from "./words.ts";
 
 export const CARD = "rounded-card border border-line bg-raised p-4";
 export const HEADING = "text-heading font-medium";
@@ -32,11 +32,12 @@ const SUBHEADING = "text-small font-medium text-ink-muted";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
-/** The address the agent is about to fill, which the person confirms once per application. */
+/** The site of the form the agent is about to fill, which the person confirms once per application. */
 export function SiteCard({ item }: { readonly item: Item<"site"> }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   const { domain } = item;
+  const words = siteWords(t, item);
   const answer = (confirmed: boolean) =>
     actions === undefined || domain === undefined
       ? undefined
@@ -47,14 +48,14 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
       <p className="flex items-center gap-2 text-small">
         <When at={item.at} />
         <Icon icon={yes ? Check : X} className={yes ? "text-success" : "text-ink-muted"} />
-        <span className="shrink-0">{yes ? t("site.confirmed") : t("site.refused")}</span>
+        <span className="shrink-0">{yes ? words.confirmed : words.refused}</span>
         <bdi className="min-w-0 truncate text-ink-muted">{item.address}</bdi>
       </p>
     );
   }
   return (
     <article className={CARD}>
-      <h2 className={HEADING}>{t("site.question")}</h2>
+      <h2 className={HEADING}>{words.question}</h2>
       {/* The host the person confirms shows whole, where no scroll hides its end. */}
       <p className="mt-3 text-body font-medium break-all">
         <bdi>{domain}</bdi>
@@ -69,12 +70,13 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
       >
         {item.address}
       </div>
+      {item.board ? <p className="mt-3 text-body text-pretty">{t("site.board")}</p> : null}
       {item.ashby ? <p className="mt-3 text-body text-pretty">{t("site.ashby")}</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button kind="main" icon={ShieldCheck} onClick={answer(true)}>
-          {t("site.confirm")}
+          {words.confirm}
         </Button>
-        <Button onClick={answer(false)}>{t("site.reject")}</Button>
+        <Button onClick={answer(false)}>{words.reject}</Button>
       </div>
     </article>
   );

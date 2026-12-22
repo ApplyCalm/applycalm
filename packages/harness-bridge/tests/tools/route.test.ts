@@ -120,10 +120,32 @@ void test("a route to a page on LinkedIn is kept as one to any other site", () =
     ]);
   }));
 
+const ON_BOARD = {
+  kind: "board_form",
+  url: "https://jobs.pinboard.example/view/4821",
+  evidence: "Kestrel Maps has no page for this job, and Pinboard takes applications itself.",
+};
+
+void test("a job board's form is kept with its address, and its site card asks about the board", () =>
+  withRun(async ({ server, folder, application, other }) => {
+    const result = await call(server, "ac_route_propose", ON_BOARD);
+    assert.deepEqual(result?.structuredContent, { saved: true });
+    const asked = await call(server, "ac_site_confirm", { domain: "jobs.pinboard.example" });
+    assert.deepEqual(asked?.structuredContent, { asked: true });
+    assert.deepEqual(await routes(folder), [
+      [application, "board_form", "needs_you"],
+      [other, null, "in_progress"],
+    ]);
+    const events = (await store(folder, runsOf(application))).flatMap((run) => run.events);
+    const card = events.at(-1);
+    assert.equal(card?.kind === "site" && card.board, true);
+  }));
+
 void test("a route with no web address is refused and kept nowhere", () =>
   withRun(async ({ server, folder, application }) => {
     for (const wrong of [
       { kind: "employer_site", evidence: EVIDENCE },
+      { kind: "board_form", evidence: EVIDENCE },
       { ...ON_SITE, url: "mailto:jobs@kestrel.example" },
       { ...ON_SITE, evidence: "" },
     ]) {

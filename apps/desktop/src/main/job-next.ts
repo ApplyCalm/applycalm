@@ -1,15 +1,16 @@
 // Which turn a job's run goes on with. ApplyCalm picks it, not the agent (PROGRESS, Questions 12):
 // the search while an application started from words has no link, then the first turn until the job, its route and its site are settled, then the fit turn, which
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
-// and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
+// and after Approve CV the fill turn, on the site the person confirmed (Questions 14).
 import { addressToOpen } from "@applycalm/browser-engine/address";
+import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { messagesOf } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, runsOf } from "@applycalm/core/runs";
 import { Clock, Effect } from "effect";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
-import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
+import { fitTurn, jobTurn, lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFitTools } from "@applycalm/harness-bridge/tools/server";
 import { fillingTurn } from "./job-fill.ts";
 import type { FillSequence } from "./job-cleanup.ts";
@@ -62,12 +63,23 @@ export function confirmedTurns(next: NextTurns, confirmed: Confirmed): NextTurns
 
 /**
  * The job turn on `link`, which reads the person's messages once its run is at work, so one kept
- * while it waited to start is in it (council on #215).
+ * while it waited to start is in it (council on #215). After "Not this site" it looks for another
+ * page than the refused one. With `handedBack`, it goes on after the person's Hand back.
  */
 export const jobTurnOf =
-  (next: Pick<NextTurns, "workspace" | "appLanguage">, application: number, link: string) =>
-  async () =>
-    jobTurn(link, await messagesTo(next, application));
+  (
+    next: Pick<NextTurns, "workspace" | "appLanguage">,
+    application: number,
+    link: string,
+    handedBack = false,
+  ) =>
+  async () => {
+    const told = await messagesTo(next, application);
+    const refused = await next.workspace(refusedSite(application));
+    return refused === undefined
+      ? jobTurn(link, told, handedBack)
+      : lookAgainTurn(link, refused, told, handedBack);
+  };
 
 /** Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. */
 async function tailor(
@@ -206,6 +218,8 @@ async function drainQueuedJobTurns(
   const parsed = addressToOpen(link.trim());
   if (parsed === undefined) return;
   while ((await next.workspace(dueTurn(application))) === "job") {
+    // The tab is the person's, as at a sign-in, so the job goes on with their Hand back alone.
+    if (await next.workspace(waitsForHandBack(application))) return;
     if ((await messagesTo(next, application)).newMessages.length === 0) return;
     const turn = jobTurnOf(next, application, parsed.href);
     if (!(await next.runIfIdle({ application, link: parsed.href, turn }))) return;
@@ -268,12 +282,14 @@ export async function searchThenJob(next: NextTurns, application: number): Promi
 /**
  * Runs the turn `application` is due, as Try again, the person's yes on the site card, their word
  * on a provider, their Tailor and fill, their Approve CV and their Hand back do. None is due while
- * a card waits on the person. Only an application whose search is due has no `link`.
+ * a card waits on the person. Only an application whose search is due has no `link`. Only their
+ * Hand back is `handedBack`, as a turn told of it does not ask for the same thing again.
  */
 export async function goOn(
   next: NextTurns,
   application: number,
   link: string | null,
+  handedBack = false,
 ): Promise<void> {
   const due = await next.workspace(dueTurn(application));
   if (due === "search") return searchThenJob(next, application);
@@ -281,7 +297,7 @@ export async function goOn(
   if (due === "job") {
     const parsed = addressToOpen(link.trim());
     if (parsed === undefined) return;
-    const turn = jobTurnOf(next, application, parsed.href);
+    const turn = jobTurnOf(next, application, parsed.href, handedBack);
     await turnThenFit(next, { application, link: parsed.href, turn });
   } else await fitAfter(next, application, link, next.runTurn);
 }

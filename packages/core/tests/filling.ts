@@ -8,7 +8,14 @@ import { addApplication, recordJob, type NewApplication } from "../src/applicati
 import { addCv } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { addEntry, type Entry, type Profile, saveProfile } from "../src/profile.ts";
-import { answerSite, askSite, proposeRoute, runsOf, startRun } from "../src/runs.ts";
+import {
+  answerSite,
+  askSite,
+  proposeRoute,
+  type RouteProposal,
+  runsOf,
+  startRun,
+} from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
 import { plain, run } from "./folder.ts";
@@ -50,7 +57,6 @@ const PROFILE: Profile = {
   preferences: {},
 };
 const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
-const HOST = "apply.workable.example";
 const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
 export const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 
@@ -70,14 +76,15 @@ export const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlCli
   run(storageLayer(folder), Effect.flip(effect));
 
 /** An application on `route`, its site confirmed if it has one, whose tailored CV is approved. */
-export const approved = async (folder: string, route: typeof ON_SITE | typeof BOARD = ON_SITE) => {
+export const approved = async (folder: string, route: RouteProposal = ON_SITE) => {
   const application = await atTime(folder, NOW, addApplication(KESTREL));
   await atTime(folder, NOW, recordJob(folder, application, JOB));
   const first = await atTime(folder, NOW, startRun(application, "codex"));
   await atTime(folder, NOW, proposeRoute(first, route));
-  if (route.kind === "employer_site") {
-    await atTime(folder, NOW, askSite(first, HOST));
-    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+  if (route.url !== undefined) {
+    const domain = new URL(route.url).hostname;
+    await atTime(folder, NOW, askSite(first, domain));
+    await atTime(folder, NOW, answerSite(application, { domain, confirmed: true }));
   }
   await atTime(folder, NOW, saveProfile(PROFILE));
   const role = await atTime(folder, NOW, addEntry(ROLE));

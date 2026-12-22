@@ -45,6 +45,7 @@ import { leftWork } from "./tab-left.ts";
 import { failedTabNotice } from "./tab-told.ts";
 import { sentDuringFill } from "./tab-read-after.ts";
 import { sentAfterAsking } from "./tab-sent-asked.ts";
+import { firstTurnHandsOver } from "./tab-first-handoff.ts";
 import { failingServer } from "../failing-server.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
@@ -330,6 +331,7 @@ async function formsOnTab(page: WebContents, folder: string, local: readonly str
   await childWaits(page, join(folder, "child-waits"));
   await sentDuringFill(page, join(folder, "read-after"), local);
   await sentAfterAsking(page, join(folder, "asked"), local);
+  await firstTurnHandsOver(page, join(folder, "first-handoff"), local);
 }
 
 /** Where the turn run writes its result, and the sites on this computer its agent may read. */

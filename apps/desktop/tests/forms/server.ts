@@ -57,6 +57,7 @@ const PAGES = {
   "employer-proxied": {},
   "employer-nested": {},
   "board-frames": {},
+  "board-posting": { action: "/applications" },
   slow: {},
   links: {},
   "footer-link": { action: "/applications" },
@@ -234,6 +235,11 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A form's site that moves it on, which Chromium sends again, body and all, to the new address.
   else if (path === "/moves") response.writeHead(307, { location: "/moved-unanswered" }).end();
   else if (path === "/moves-on") response.writeHead(307, { location: "/applications" }).end();
+  // A made-up board's sign-in, which keeps no word of what was typed and sends the tab back.
+  else if (path === "/board-sign-in") {
+    const cookie = "session=made-up-session; max-age=3600; path=/";
+    response.writeHead(303, { location: "/board-posting", "set-cookie": cookie }).end();
+  }
   // A page that sends the load back to itself until Chromium gives up.
   else if (path === "/loops") response.writeHead(302, { location: "/loops" }).end();
   // A form's site that moves it on within itself, then to another site where nothing listens.

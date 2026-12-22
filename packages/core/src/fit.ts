@@ -5,7 +5,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { applicationFolder, AT_WORK, JobFit, JobRecord, statusOf } from "./applications.ts";
+import {
+  applicationFolder,
+  AT_WORK,
+  fillsForm,
+  JobFit,
+  JobRecord,
+  statusOf,
+  storedRoute,
+} from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { listEntries } from "./profile.ts";
@@ -45,7 +53,7 @@ export class JobNotRecorded extends Data.TaggedError("JobNotRecorded")<{ readonl
 /** The run has proposed no route yet, so the CV would have no way to be sent. */
 export class NoRouteYet extends Data.TaggedError("NoRouteYet")<{ readonly id: number }> {}
 
-/** The route is on the employer's site, whose host the person has not confirmed yet. */
+/** The route goes to a form on a site whose host the person has not confirmed yet. */
 export class SiteNotConfirmed extends Data.TaggedError("SiteNotConfirmed")<{
   readonly id: number;
 }> {}
@@ -111,7 +119,7 @@ const Routed = Schema.Struct({
   address: Schema.NullOr(Schema.String),
 });
 
-/** Fails unless the person confirmed the host of the employer's page at `address`. */
+/** Fails unless the person confirmed the host of the form's page at `address`. */
 const siteConfirmed = (application: number, address: string | null) =>
   Effect.gen(function* () {
     const host = address === null ? undefined : URL.parse(address)?.hostname;
@@ -121,8 +129,8 @@ const siteConfirmed = (application: number, address: string | null) =>
   });
 
 /**
- * Fails until `application` has a route, and on the employer's site until the person confirmed the
- * host of its address, so the card comes after the site question (PRD, Journey B steps 3 and 4).
+ * Fails until `application` has a route, and where the agent fills a form until the person confirmed
+ * the host of its address, so the card comes after the site question (PRD, Journey B steps 3 and 4).
  */
 const routeReady = (application: number) =>
   Effect.gen(function* () {
@@ -130,11 +138,13 @@ const routeReady = (application: number) =>
     const find = SqlSchema.findOne({
       Request: Schema.Int,
       Result: Routed,
-      execute: (key) => sql`SELECT route, apply_url AS address FROM applications WHERE id = ${key}`,
+      execute: (key) => sql`
+        SELECT ${storedRoute(sql)} AS route, apply_url AS address FROM applications WHERE id = ${key}
+      `,
     });
     const { route, address } = yield* find(application);
     if (route === null) yield* new NoRouteYet({ id: application });
-    else if (route === "employer_site") yield* siteConfirmed(application, address);
+    else if (fillsForm(route)) yield* siteConfirmed(application, address);
   });
 
 /** The last event of `application`'s fit card, a proposal or the person's answer, with its run. */
@@ -321,7 +331,7 @@ const routeOf = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const [row] = yield* sql<{ route: string | null }>`
-      SELECT route FROM applications WHERE id = ${application}
+      SELECT ${storedRoute(sql)} AS route FROM applications WHERE id = ${application}
     `;
     return row?.route ?? null;
   });
@@ -340,7 +350,7 @@ const postApproveDue = (
   const unread = latest !== null && (reader === undefined || latest > reader.startedAt);
   const kept = (kind: "pack" | "emailDraft") =>
     !unread && runs.some((run) => run.events.some((event) => event.kind === kind));
-  if (route === "employer_site") return fillDue(runs, latest);
+  if (fillsForm(route)) return fillDue(runs, latest);
   if (route === "board_only") return kept("pack") ? "none" : "pack";
   if (route === "email") return kept("emailDraft") ? "none" : "email";
   return "none";
@@ -377,9 +387,10 @@ const startedFromWords = (application: number) =>
 /**
  * The turn `application` is due, as Try again and the person's yes go on (PROGRESS, Questions 12):
  * the search turn while an application started from words has no link (ARCHITECTURE §5), then
- * the first turn until the job and its route are kept, and on the employer's site its host
+ * the first turn until the job and its route are kept, and where the agent fills a form its host
  * confirmed, then the fit turn, and after the person's Tailor and fill the tailoring turn, until
- * its changes are kept. After Approve CV, on the employer's site only, the fill turn (Questions 14).
+ * its changes are kept. After Approve CV the fill turn (Questions 14),
+ * or the pack or email of a route with no form the agent fills.
  * None is due while the person has a card to answer, once they moved the application out of work
  * (tracking.ts), or once its posting closed before they applied (postings.ts). When `heed` is
  * false, the person's messages make no turn due.

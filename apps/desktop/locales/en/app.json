@@ -252,12 +252,12 @@
       }
     },
     "sites": {
-      "title": "Confirmed employer sites",
-      "none": "No employer sites confirmed yet.",
+      "title": "Confirmed sites",
+      "none": "No sites confirmed yet.",
       "loadFailed": "Confirmed sites could not be read.",
       "revoke": "Remove",
       "revokeFailed": "Could not remove this site. Try again.",
-      "description": "Sites you confirmed as the employer's own, before your details were typed there."
+      "description": "Sites where you let the agent fill your application: the employer's own site or a job board."
     },
     "data": {
       "title": "Workspace data",
@@ -545,6 +545,7 @@
     "openedJob": "Opened the job page",
     "readJob": "Read the job description",
     "foundApplyPage": "Found the employer's application page",
+    "foundBoardForm": "Found the job board's own form",
     "readProfile": "Read your profile and CV",
     "comparedFit": "Compared the role with your experience",
     "wroteCv": "Wrote a CV for this role",
@@ -559,6 +560,7 @@
     "stoppedBeforeSubmit": "Stopped before Submit",
     "filling": "Filling the form",
     "postingClosed": "The posting closed, so the agent stopped. Nothing was sent.",
+    "signInSite": "Sign in only if you know this site:",
     "hiddenEvents": "This version of ApplyCalm can't show everything saved in this run. A newer version may have saved it. What it can't show is kept.",
     "downloaded": "Downloaded to this application's folder",
     "notDownloaded": "Download not saved",
@@ -585,7 +587,13 @@
     "confirm": "This is the employer's site",
     "reject": "Not this site",
     "confirmed": "Employer's site confirmed",
-    "refused": "Not the employer's site"
+    "refused": "Not the employer's site",
+    "boardQuestion": "Fill the form on this job board?",
+    "board": "Check that this is the address of the job board you know. Some job boards, LinkedIn and Indeed among them, do not allow automated tools and may limit your account. If you apply yourself, the agent prepares your CV and answers for you.",
+    "boardConfirm": "Fill the form here",
+    "boardReject": "I'll apply myself",
+    "boardConfirmed": "Job board confirmed",
+    "boardRefused": "You apply on this job board yourself"
   },
   "fit": {
     "title": "How you fit",
@@ -722,7 +730,7 @@
       "name": "A file name is longer than {{max}} characters",
       "count": "An application holds up to {{max}} attachments",
       "total": "Attachments for one application can total up to {{size}}",
-      "early": "You can attach files once you confirm the employer's site",
+      "early": "You can attach files once you confirm the site",
       "unopened": "No files added. Attach them again once the application opens.",
       "notReady": "The pasted picture has not finished copying. Paste again in a moment",
       "readFailed": "Couldn’t read “{{name}}”. Check that you can open it, then attach it again."
@@ -778,7 +786,7 @@
     "link": "Paste the job's link in the message box",
     "named": "Or write the company and the role",
     "browse": "Or open the job's page in the browser and press “Save this job”",
-    "next": "The agent then looks for the employer's own application page, and shows you its address before it types anything",
+    "next": "The agent then looks for the employer's own application page, or the job board's form if there is none, and shows you its address before it types anything",
     "askLink": "Paste a job link",
     "ask": "Paste a job link, or name a company and role"
   },
@@ -823,6 +831,7 @@
     "fit": "Fit to review",
     "question": "Question waiting",
     "cvChanges": "CV to review",
+    "page": "Site needs you",
     "form": "Form needs you",
     "readySince": "Ready since {{time}}"
   },

@@ -40,6 +40,15 @@ void test("a site's mark asks while the card asks, and says the answer once it h
   );
 });
 
+void test("a job board's mark asks about filling the form there, and says the answer", async () => {
+  const site = { kind: "site", at, address: "https://board.example/view/4", board: true } as const;
+  assert.deepEqual(await titlesOf([site, { ...site, answer: "yes" }, { ...site, answer: "no" }]), [
+    en.site.boardQuestion,
+    en.site.boardConfirmed,
+    en.site.boardRefused,
+  ]);
+});
+
 void test("a held form's mark says what became of the form, as its line in the feed does", async () => {
   const held = { kind: "held", at, site: "careers.example", form: "f1" } as const;
   assert.deepEqual(

@@ -7,7 +7,7 @@ import { lstat, open, realpath, rename, unlink } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { applicationFolder } from "./applications.ts";
+import { applicationFolder, storedRoute } from "./applications.ts";
 import { JobNotRecorded } from "./fit.ts";
 import { append, atWork, changeStatus, RunNotFound, runsOf } from "./runs.ts";
 
@@ -178,7 +178,7 @@ const runApplicationRoute = (runId: number) =>
       Request: Schema.Int,
       Result: RunRoute,
       execute: (key) => sql`
-        SELECT a.id AS application, a.route AS route
+        SELECT a.id AS application, ${storedRoute(sql)} AS route
         FROM agent_runs r JOIN applications a ON a.id = r.application_id WHERE r.id = ${key}
       `,
     });
