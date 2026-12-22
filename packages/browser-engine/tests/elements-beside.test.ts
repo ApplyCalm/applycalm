@@ -186,3 +186,60 @@ void test("a named field in a frame reads no words of the page around the frame"
   ];
   assert.equal(besideOf(tree, "f1e2"), undefined);
 });
+
+void test("a name that only tells how to answer does not name the field", () => {
+  const hints = [
+    "Type your response",
+    "Type here...",
+    "Your answer",
+    "Select...",
+    "Please select an option",
+    "DD/MM/YYYY",
+    "Required",
+    "*",
+    "اكتب هنا",
+    "اختر",
+    "يوم/شهر/سنة",
+  ];
+  for (const hint of hints) {
+    const tree = [
+      "- generic [ref=e1]: Passport number",
+      "- generic [ref=e2]:",
+      `  - textbox "${hint}" [ref=e3]`,
+      "- generic [ref=e4]: Email",
+      "- generic [ref=e5]:",
+      `  - textbox "${hint}" [ref=e6]`,
+      "- generic [ref=e7]: Date of birth",
+      `- generic [ref=e8]: ${JSON.stringify(hint)}`,
+      `- textbox "${hint}" [ref=e9]`,
+    ];
+    assert.equal(besideOf(tree, "e3"), "Passport number", hint);
+    assert.equal(besideOf(tree, "e6"), "Email", hint);
+    assert.match(besideOf(tree, "e9") ?? "", /^Date of birth/, hint);
+  }
+});
+
+void test("a text box inside a drawn list carries the words beside the list", () => {
+  const tree = [
+    "- generic [ref=e1]: Passport number",
+    "- combobox [ref=e2]:",
+    "  - textbox [ref=e3]",
+  ];
+  assert.equal(besideOf(tree, "e3"), "Passport number");
+});
+
+void test("a heading says its name and its text", () => {
+  const tree = ['- heading "Passport number" [level=3] [ref=e1]: Required', "- textbox [ref=e2]"];
+  assert.equal(besideOf(tree, "e2"), "Passport number Required");
+});
+
+void test("words in brackets alone say how to answer the question above them", () => {
+  const tree = [
+    '- heading "Passport number" [level=4] [ref=e1]',
+    "- list [ref=e2]:",
+    "  - text: (letters and digits)",
+    "  - generic [ref=e3]: ✱",
+    '  - textbox "Type your response" [ref=e4]',
+  ];
+  assert.equal(besideOf(tree, "e4"), "Passport number (letters and digits) ✱");
+});

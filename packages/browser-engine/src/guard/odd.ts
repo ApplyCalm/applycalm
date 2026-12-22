@@ -3,7 +3,7 @@
 // to a person and another to the guard. A word of two scripts, a phonetic letter and an odd mark
 // on an Arabic letter are odd too, as the owner chose for Questions 95 to 97.
 
-import { type FieldWords, isSensitive } from "./sensitive.ts";
+import { type FieldWords, isSensitive, isShortName } from "./sensitive.ts";
 
 // A combining mark, or one of the two characters NFKC turns wholly into one.
 const MARK = String.raw`[\p{M}\uFF9E\uFF9F]`;
@@ -138,10 +138,12 @@ const oddWords = ({ name, placeholder, groups = [], written = [] }: OddWords): b
 
 /**
  * Whether only the person fills `field`: its words hold an odd character, or the guard reads them,
- * or the words beside it in place of its name, as such a field's.
+ * or the words beside it in place of its name, or as a group's around a short one, as such a field's.
  */
 export function isPersonsField(field: OddWords): boolean {
   if (oddWords(field) || isSensitive(field)) return true;
-  const { beside } = field;
-  return beside !== undefined && (holdsOdd(beside) || isSensitive({ ...field, name: beside }));
+  const { beside, groups = [], name } = field;
+  if (beside === undefined) return false;
+  if (holdsOdd(beside) || isSensitive({ ...field, name: beside })) return true;
+  return isShortName(name) && isSensitive({ ...field, groups: [...groups, beside] });
 }
