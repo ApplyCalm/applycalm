@@ -65,7 +65,7 @@ async function* linesOf(child: ChildProcessWithoutNullStreams) {
 const withTool = <A>(
   provider: CliProvider,
   command: CliCommand,
-  work: (child: ChildProcessWithoutNullStreams) => Promise<A>,
+  work: (child: ChildProcessWithoutNullStreams, stopped: AbortSignal) => Promise<A>,
 ) =>
   Effect.scoped(
     Effect.acquireRelease(
@@ -77,7 +77,7 @@ const withTool = <A>(
     ).pipe(
       Effect.flatMap(({ child }) =>
         Effect.tryPromise({
-          try: () => work(child),
+          try: (stopped) => work(child, stopped),
           catch: (error) =>
             error instanceof CliFailure ? error : new CliFailure({ provider, step: "transport" }),
         }),
@@ -121,15 +121,20 @@ export const runLines = (
   turn: CliTurn,
   read: (line: string) => readonly Heard[],
 ) =>
-  withTool(provider, command, async (child) => {
+  withTool(provider, command, async (child, stopped) => {
     const hear = listener(turn);
+    let started = false;
     // The workspace can fail to keep the words, which is no failure of the tool.
     const heed = async (heard: Heard) => {
       if (heard.kind === "failed") throw new CliFailure({ provider, step: heard.step });
+      // The first line says which tools the turn has, so nothing counts before it.
+      started ||= heard.kind === "started";
+      if (!started) throw new CliFailure({ provider, step: "lockdown" });
       return hear(heard).catch((error: unknown) => ({ error }));
     };
     for await (const line of linesOf(child))
       for (const heard of read(line)) {
+        if (stopped.aborted) break;
         const end = await heed(heard);
         if (end !== undefined) return end;
       }

@@ -358,11 +358,11 @@ The stack holds 235 to 246.
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
 356. Lists whose options hold direction marks. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored (council of PR 393).
-358. Find why Antigravity fills slowly: Gemini Neon took 14 minutes on one form copy, Claude Sonnet 2 on another (2026-12-22).
+358. Find why Antigravity fills slowly: 14 minutes on one copy, Claude Code 2 on another.
 359. In the agent menu's All tab, start the number shortcuts once every list is in, so a late one cannot move them.
 360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro, and see where Kiro keeps sessions (council of PR 394).
 361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (council of PR 394).
-362. Council of PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, and the four command line tools get no proxy variables.
+362. Council of PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
 
 ## Questions
 

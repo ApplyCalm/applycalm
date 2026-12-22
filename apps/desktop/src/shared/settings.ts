@@ -77,7 +77,9 @@ export const CliModelId = SafeSingleLine(200).check(
   Schema.makeFilter((id) => cliModelOf(id) !== undefined),
 );
 export const isCliModelId = Schema.is(CliModelId);
-export const CliModels = Schema.Array(Schema.Struct({ id: CliModelId, name: SafeSingleLine(200) }));
+const CliModel = Schema.Struct({ id: CliModelId, name: SafeSingleLine(200) });
+export const isCliModel = Schema.is(CliModel);
+export const CliModels = Schema.Array(CliModel);
 /** What a provider's own tool answered when asked for its models. */
 export const CliCatalogSchema = Schema.Struct({
   state: Schema.Literals(["models", "missing", "signedOut", "failed"]),

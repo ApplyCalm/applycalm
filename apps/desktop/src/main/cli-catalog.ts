@@ -7,7 +7,7 @@ import {
   type CliSetup,
 } from "@applycalm/harness-bridge/cli/provider";
 import { Effect, Result } from "effect";
-import { type CliCatalog, type CliRead, cliOf, parseCliCatalog } from "../shared/settings.ts";
+import { type CliCatalog, type CliRead, cliOf, isCliModel } from "../shared/settings.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 
@@ -40,11 +40,9 @@ export function cliCatalog(now: () => number = Date.now) {
   const ask = async (provider: CliProvider, services: CliServices, signal: AbortSignal) => {
     const check = inspectCli(provider, cliSetup(provider, services), services.runsDir);
     const answer = await Effect.runPromise(Effect.result(check), { signal });
-    const catalog = parseCliCatalog(
-      Result.isFailure(answer)
-        ? { state: stateOf(answer.failure.step), models: [] }
-        : { state: "models", models: answer.success },
-    );
+    const failed = Result.isFailure(answer) ? stateOf(answer.failure.step) : "failed";
+    const models = Result.isSuccess(answer) ? answer.success.filter(isCliModel) : [];
+    const catalog: CliCatalog = { state: models.length > 0 ? "models" : failed, models };
     kept.set(provider, { at: now(), catalog });
     return catalog;
   };

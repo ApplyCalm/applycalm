@@ -35,12 +35,14 @@ const REFUSED = ["command", "write_file", "read_url", "execute_url"].map((tool) 
 const KEPT = new Set(["manage_task", "list_resources", "read_resource", "update_steps"]);
 const calls = Schema.decodeUnknownOption(
   Schema.Struct({
-    name: Schema.optionalKey(Schema.String),
+    name: Schema.optionalKey(Schema.NullOr(Schema.String)),
     rawInput: Schema.optionalKey(
-      Schema.Struct({
-        ServerName: Schema.optionalKey(Schema.String),
-        Path: Schema.optionalKey(Schema.String),
-      }),
+      Schema.NullOr(
+        Schema.Struct({
+          ServerName: Schema.optionalKey(Schema.String),
+          Path: Schema.optionalKey(Schema.String),
+        }),
+      ),
     ),
   }),
 );
@@ -50,7 +52,7 @@ const calls = Schema.decodeUnknownOption(
 const antigravityAllows = (results: string) => (update: unknown) => {
   const call = Option.getOrUndefined(calls(update));
   if (!call) return false;
-  if (call.name === undefined) return undefined;
+  if (!call.name) return undefined;
   if (KEPT.has(call.name) || call.name.startsWith(`mcp_${AGENT}_`)) return true;
   const path = call.rawInput?.Path;
   if (call.name === "read_file" && path !== undefined)
@@ -137,7 +139,7 @@ async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
   });
   return {
     program: setup.program,
-    args: ["acp", "--agent-engine=v3", "--auth-method=cli"],
+    args: ["acp", "--agent", AGENT, "--agent-engine=v3", "--auth-method=cli"],
     cwd,
     env: cliEnv(setup.env),
     session: sessionOf(turn),

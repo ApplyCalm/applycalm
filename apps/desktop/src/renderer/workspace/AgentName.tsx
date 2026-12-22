@@ -77,7 +77,7 @@ export function AgentName({ agent, modelName, picker = false, wrap = false }: Na
         : (agent.name ?? t("composer.ownCodex"));
   const drawn = picker && isFast(serviceTier);
   const parts: readonly (readonly [string, string | undefined, string])[] = [
-    ...(model === null ? [] : [["model", modelName, model] as const]),
+    ...(model === null ? [] : [["model", undefined, modelName ?? model] as const]),
     ...(effort === null ? [] : [["effort", wordOf(efforts, effort), effort] as const]),
     ...(serviceTier === null || serviceTier === STANDARD_SPEED || drawn
       ? []
