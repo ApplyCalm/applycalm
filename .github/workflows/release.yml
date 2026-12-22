@@ -1,0 +1,176 @@
+# Builds ApplyCalm's installers for each system and starts every one of them once.
+# A tag such as v0.1.0 also makes a draft release, which stays hidden until the owner publishes it.
+# Started by hand it makes no release. docs/RELEASING.md explains both.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build ${{ matrix.system }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - { system: mac, runner: macos-15 }
+          - { system: win, runner: windows-2025 }
+          - { system: linux, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    # The signing secrets live in this environment. An unset secret is empty and signs nothing.
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache here: another workflow could have written what a release would then ship.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+          no-cache: true
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check that the tag names the app's version
+        if: github.ref_type == 'tag'
+        run: bun apps/desktop/scripts/release-tag.ts "$GITHUB_REF_NAME"
+        shell: bash
+      - name: Build for macOS
+        if: matrix.system == 'mac'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bun run desktop:build --mac
+      - name: Build for Windows
+        if: matrix.system == 'win'
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          AZURE_SIGNING_PUBLISHER: ${{ secrets.AZURE_SIGNING_PUBLISHER }}
+        run: bun run desktop:build --win
+      - name: Build for Linux
+        if: matrix.system == 'linux'
+        run: bun run desktop:build --linux
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.system }}
+          # A wildcard in the folder's name would keep the folder inside the artifact.
+          path: |
+            apps/desktop/dist/pack-${{ matrix.system }}/ApplyCalm-*.dmg
+            apps/desktop/dist/pack-${{ matrix.system }}/ApplyCalm-*.zip
+            apps/desktop/dist/pack-${{ matrix.system }}/ApplyCalm-*.exe
+            apps/desktop/dist/pack-${{ matrix.system }}/ApplyCalm-*.deb
+            apps/desktop/dist/pack-${{ matrix.system }}/ApplyCalm-*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  start:
+    name: start on ${{ matrix.runner }}
+    needs: build
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: mac, runner: macos-15 }
+          - { system: mac, runner: macos-15-intel }
+          - { system: win, runner: windows-2025 }
+          - { system: linux, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+          no-cache: true
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installers-${{ matrix.system }}
+          path: installers
+      - name: Install the libraries the AppImage expects and a screen
+        if: matrix.system == 'linux'
+        run: sudo apt-get update && sudo apt-get install --yes libgtk-3-0t64 libnss3 libasound2t64 libgbm1 xvfb
+      - name: Install and start each package
+        if: matrix.system != 'linux'
+        run: bun apps/desktop/scripts/start-installer.ts installers
+      - name: Install and start each package on a virtual screen
+        if: matrix.system == 'linux'
+        run: xvfb-run -a bun apps/desktop/scripts/start-installer.ts installers
+
+  collect:
+    name: collect
+    needs: start
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+          no-cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: release
+      # The photo decoder's licence asks for its source beside every copy of the app.
+      - name: Add the photo decoder's source
+        run: bun apps/desktop/scripts/decoder-sources.ts release
+      - name: Write the checksums
+        working-directory: release
+        run: sha256sum -- * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  draft:
+    name: draft release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: collect
+    permissions:
+      # Making the draft release needs it. No other job may write.
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Make the draft
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --title "ApplyCalm $GITHUB_REF_NAME" -- *
