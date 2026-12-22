@@ -69,7 +69,9 @@ export async function pressAnswer(
       return { refused: "answer_not_kept" };
     await waitNodeSlice(POLL_MS, state.ended);
   }
-  while (Date.now() < deadline && !pressSettled(state.page, Date.now(), HEARD_MS))
+  while (Date.now() < deadline && !pressSettled(state.page, Date.now(), HEARD_MS)) {
+    if (personsNow(state)) break;
     await waitNodeSlice(POLL_MS, state.ended);
+  }
   return { acted: true };
 }

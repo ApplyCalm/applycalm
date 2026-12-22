@@ -4,16 +4,21 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
   agentPressed,
+  loadsIn,
   MOST_MS,
+  noteSocket,
+  pageGone,
+  pageLeft,
   personActs,
+  personLetsGo,
   pressCarried,
   pressedPages,
   pressOn,
-  pressRenewed,
   pressSettled,
   QUIET_MS,
   requestOver,
   type Sent,
+  talksBySocket,
   weighNobodys,
   weighSent,
 } from "../src/agent-press.ts";
@@ -31,6 +36,13 @@ const sent = (more: Partial<Sent> = {}): Sent => ({
   type: "xhr",
   ...more,
 });
+const talksTo = (url: string) => {
+  const page = {};
+  noteSocket(page, url);
+  return talksBySocket(page);
+};
+/** An opening of an address in the tab itself. */
+const opens = () => sent({ method: "GET", url: `${SITE}/apply?job=12`, type: "mainFrame" });
 /** A page the agent pressed a step's button of at 0. */
 const pressed = (kind?: Parameters<typeof agentPressed>[2]) => {
   const page = {};
@@ -77,17 +89,6 @@ void test("once the page tried to send, each new try is held until the person ac
   assert.equal(weighSent(page, sent(), 60 * 60_000), "pass");
 });
 
-void test("Hand back holds a page's next try for as long as after a press", () => {
-  const page = pressed();
-  weighSent(page, sent(), 10);
-  pressRenewed(page, 100_000);
-  assert.equal(pressOn(page, 100_000 + QUIET_MS), true);
-  assert.equal(weighSent(page, sent(), 100_000 + QUIET_MS + 1), "pass");
-  const untried = pressed();
-  pressRenewed(untried, 100_000);
-  assert.equal(pressOn(untried, 100_001), false);
-});
-
 void test("a page the press opened is held as the page that opened it", () => {
   const page = pressed();
   const opened = {};
@@ -115,13 +116,16 @@ void test("a visit report goes nowhere and asks nothing of the person", () => {
 });
 
 void test("a form that carries its fields in the address is held as one that posts them", () => {
-  const page = pressed({ submitsTo: `${SITE}/apply?job=12#top` });
+  const page = pressed({ fields: ["name", "phone"] });
   const goes = (url: string, type = "mainFrame") =>
     weighSent(page, sent({ method: "GET", url, type }), 10);
-  assert.equal(goes(`${SITE}/next?job=12`), "pass");
+  // A page that moves on by an address of its own, as a script's "step=2", sends no field.
+  assert.equal(goes(`${SITE}/apply?job=12`), "pass");
   assert.equal(goes(`${SITE}/apply`), "pass");
   assert.equal(goes(`${SITE}/apply?name=Mira`, "xhr"), "pass");
   assert.equal(goes(`${SITE}/apply?name=Mira`), "hold");
+  // The page can change where its form goes once the press reaches it.
+  assert.equal(goes("https://elsewhere.example/collect?job=12&phone=1", "subFrame"), "hold");
   assert.equal(weighSent(pressed(), sent({ method: "GET", type: "mainFrame" }), 10), "pass");
 });
 
@@ -196,7 +200,7 @@ void test("a try another page made stays that page's, and holds up no press in t
   agentPressed(opened, 0);
   weighSent(opened, sent(), 10);
   const page = {};
-  agentPressed(page, 1000, { submitsTo: `${SITE}/apply` }, [opened]);
+  agentPressed(page, 1000, { fields: ["name"] }, [opened]);
   assert.equal(pressSettled(page, 1010, 500), false);
   // The form this press sends into the other page is held there too.
   const form = { method: "GET", url: `${SITE}/apply?name=Mira`, type: "mainFrame" };
@@ -206,15 +210,14 @@ void test("a try another page made stays that page's, and holds up no press in t
   personActs(opened);
 });
 
-void test("a page the pressed one can reach is held too, but for what it saved by itself before", () => {
+void test("a page the pressed one can reach is held too, also where it saved by itself before", () => {
   const opener = {};
   const beats = `${SITE}/api/beat`;
   weighSent(opener, sent({ url: beats }), 0);
   const page = {};
   agentPressed(page, 100, {}, [opener]);
-  assert.equal(weighSent(opener, sent({ url: beats }), 110), "pass");
-  assert.equal(weighSent(opener, sent(), 120), "hold");
-  // The pressed page itself may send its form where it saved before.
+  // The press may send the opener's whole form to the address that saved each answer.
+  assert.equal(weighSent(opener, sent({ url: beats }), 110), "hold");
   assert.equal(weighSent(page, sent({ url: beats }), 130), "hold");
   personActs(opener);
   assert.equal(weighSent(opener, sent(), 140), "pass");
@@ -230,4 +233,108 @@ void test("an address the page was stopped from sending to is never one it saves
   assert.equal(weighSent(page, sent(), 20), "pass");
   agentPressed(page, 100, { answers: true });
   assert.equal(weighSent(page, sent(), 110), "hold");
+});
+
+void test("an address the page saved to is one no more once the page was stopped there", () => {
+  const page = {};
+  weighSent(page, sent(), 0);
+  agentPressed(page, 100);
+  assert.equal(weighSent(page, sent(), 110), "hold");
+  personActs(page);
+  agentPressed(page, 200, { answers: true });
+  assert.equal(weighSent(page, sent(), 210), "hold");
+});
+
+void test("what a page sends once the person let its request go is no save of its own", () => {
+  const page = {};
+  personLetsGo(page, 0);
+  assert.equal(weighSent(page, sent(), QUIET_MS), "pass");
+  agentPressed(page, QUIET_MS + 100, { answers: true });
+  assert.equal(weighSent(page, sent(), QUIET_MS + 110), "hold");
+});
+
+void test("a worker's send waits as long as any page's try does, not only the pressed page's", () => {
+  const opened = pressed();
+  weighSent(opened, sent(), 10);
+  const page = {};
+  agentPressed(page, 1000, {}, [opened]);
+  // This press is over, and the person has not answered what the other page tried.
+  assert.equal(pressOn(page, 60 * 60_000), false);
+  assert.equal(weighNobodys(sent(), 60 * 60_000), "hold");
+  personActs(opened);
+  assert.equal(weighNobodys(sent(), 60 * 60_000), "pass");
+});
+
+void test("a page that closes after the press ends no hold of its worker's", () => {
+  const closes = pressed();
+  pageGone(closes);
+  assert.equal(weighNobodys(sent({ method: "GET" }), 10), "pass");
+  // The person acts in another tab while the press still counts.
+  personActs({});
+  assert.equal(weighNobodys(sent(), 20), "hold");
+  assert.equal(weighNobodys(sent(), 60 * 60_000), "hold");
+  // No one can act in a page that is gone, so their next press in any tab answers its try.
+  personActs({});
+  assert.equal(weighNobodys(sent(), 60 * 60_000), "pass");
+});
+
+void test("a page that closes and whose worker tries nothing holds nothing for long", () => {
+  pageGone(pressed());
+  assert.equal(weighNobodys(sent(), QUIET_MS + 1), "pass");
+});
+
+void test("an address the person gives the tab starts with no hold, and one the agent opens keeps it", async () => {
+  const page = pressed();
+  weighSent(page, sent(), 10);
+  await loadsIn(page, false, async () => pageLeft(page));
+  assert.equal(weighSent(page, sent(), 60 * 60_000), "hold");
+  await loadsIn(page, true, async () => {
+    // The page still shown sends nothing more by itself while the next one is on its way.
+    assert.equal(weighSent(page, sent(), 60 * 60_000), "hold");
+    pageLeft(page);
+  });
+  assert.equal(weighSent(page, sent(), 60 * 60_000), "pass");
+});
+
+void test("a page that moves on by itself keeps its hold, also after a load that never came", async () => {
+  const page = pressed();
+  weighSent(page, sent(), 10);
+  await loadsIn(page, true, async () => undefined);
+  pageLeft(page);
+  assert.equal(weighSent(page, sent(), 60 * 60_000), "hold");
+});
+
+void test("an address ApplyCalm opens is no form, though it names a field of the page before", async () => {
+  const page = pressed({ fields: ["job"] });
+  await loadsIn(page, false, async () => {
+    assert.equal(weighSent(page, opens(), 10), "pass");
+    assert.equal(weighSent(page, { ...opens(), type: "subFrame" }, 10), "hold");
+  });
+  assert.equal(weighSent(page, opens(), 20), "hold");
+});
+
+void test("a worker's send counts for the pages that may use the worker, and stops for no other", () => {
+  const page = pressed();
+  assert.equal(
+    weighNobodys(sent(), 10, (each) => each !== page),
+    "pass",
+  );
+  assert.equal(pressOn(page, QUIET_MS + 1), false);
+  const uses = pressed();
+  assert.equal(
+    weighNobodys(sent(), 10, (each) => each === uses),
+    "hold",
+  );
+});
+
+void test("a page with a socket open to any site but a help desk's or a counter's talks by it", () => {
+  for (const url of ["wss://orchard-lane.example/live", "wss://forms.hosted.example/socket"])
+    assert.equal(talksTo(url), true, url);
+  for (const url of [
+    "wss://nexus-websocket-a.intercom.io/pubsub",
+    "wss://client.relay.crisp.chat/w/b1/",
+    "wss://ws.hotjar.com/api/v2/client/ws",
+  ])
+    assert.equal(talksTo(url), false, url);
+  assert.equal(talksTo("wss://intercom.io.orchard-lane.example/live"), true);
 });

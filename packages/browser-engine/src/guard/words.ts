@@ -13,12 +13,18 @@ export const wordsOf = (name: string): readonly string[] =>
     .replaceAll("ى", "ي")
     .match(/[\p{L}\p{N}]+/gu) ?? [];
 
-/** `word` without Arabic's "and" and "the", as in "ومتابعة" and "الإرسال". */
+/**
+ * `word` without the small words Arabic writes as one with it: "and", "to", "with" and "the", as in
+ * "ومتابعة", "لتقديم", "بحساب", "الإرسال" and "للدفع".
+ */
 const formsOf = (word: string): readonly string[] => {
   const lessAnd = word.startsWith("و") ? word.slice(1) : word;
-  return [word, lessAnd, lessAnd.startsWith("ال") ? lessAnd.slice(2) : lessAnd];
+  const lessTo = /^[لب]/.test(lessAnd) ? lessAnd.slice(1) : lessAnd;
+  // "To the" is written "لل", with the first letter of "the" left out.
+  const bare = [lessAnd, lessTo].map((one) => one.replace(/^(?:ال|لل)/, ""));
+  return [word, lessAnd, lessTo, ...bare];
 };
 
-/** Whether `word` is one of `of`, with or without Arabic's "and" and "the". */
+/** Whether `word` is one of `of`, with or without the small words Arabic writes as one with it. */
 export const isOne = (word: string, of: ReadonlySet<string>): boolean =>
   formsOf(word).some((one) => of.has(one));

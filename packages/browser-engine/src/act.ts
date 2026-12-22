@@ -18,13 +18,14 @@ import {
   decideAct,
   type Element as Control,
   type GuardPlaybook,
-  submitsForm,
+  pressedByBrowser,
 } from "./guard/act.ts";
 import { onConfirmedSite } from "./guard/site.ts";
 import { withElement } from "./links.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
+import { reachedFrom } from "./reach.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
 import { keyOf } from "./values.ts";
@@ -203,7 +204,7 @@ async function perform(
     stillAtWork(state.ended, state.mayDrive);
     await element.press(act.key, timeout);
   } else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
-  else if (!(await pressStep(element, submitsForm(control), state.page, working)))
+  else if (!(await pressStep(element, pressedByBrowser(control), state.page, working)))
     return { handoff: "button_needs_human" };
   return ACTED;
 }
@@ -288,7 +289,7 @@ async function actOnElement(
     confirmedSites: on.confirmedSites,
     playbook,
     applicationFolder: on.folder,
-    bySocket: talksBySocket(on.page),
+    bySocket: [on.page, ...reachedFrom(on.page)].some(talksBySocket),
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return handedOver(decision.reason, frame, on.confirmedSites);

@@ -36,6 +36,13 @@
           <button type="button" aria-pressed="false">January</button>
           <button type="button" aria-pressed="false">February</button>
         </div>
+        <p>Date of birth</p>
+        <div data-press="keeps">
+          <label for="spring">Spring</label>
+          <button type="button" aria-pressed="false" id="spring">Spring</button>
+          <label for="autumn">Autumn months</label>
+          <button type="button" aria-pressed="false" id="autumn" aria-label="Autumn">Autumn</button>
+        </div>
         <p>Do you hold a passport? <button type="button" aria-label="Help">?</button></p>
         <div data-press="keeps">
           <button type="button" aria-pressed="false">Yes, I do</button>
@@ -108,6 +115,10 @@
           <div role="group" aria-label="Can you drive?" data-press="keeps">
             <button type="button" aria-pressed="false">I drive</button>
             <button type="button" aria-pressed="false">I do not</button>
+          </div>
+          <div role="group" aria-labelledby="gone" aria-label="Can you cook?" data-press="keeps">
+            <button type="button" aria-pressed="false">I cook</button>
+            <button type="button" aria-pressed="false">I eat out</button>
           </div>
         </div>
       </form>

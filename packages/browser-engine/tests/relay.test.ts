@@ -113,6 +113,22 @@ void test("a worker Playwright lets go of runs on, as Chromium leaves it paused 
   ]);
 });
 
+void test("a worker that is gone, or cannot run on, is let go all the same", async () => {
+  const { tab, sent } = scriptedTab({
+    "Runtime.runIfWaitingForDebugger": () => Promise.reject(new Error("No such session")),
+  });
+  const { relay } = await relayOn(tab);
+  const params = { sessionId: "WORKER" };
+  relay.send({ id: 4, sessionId: PAGE, method: "Target.detachFromTarget", params });
+  await nextTurn();
+  await nextTurn();
+  assert.deepEqual(sent.at(-1), {
+    method: "Target.detachFromTarget",
+    params,
+    sessionId: undefined,
+  });
+});
+
 void test("the tab's events reach Playwright once the page is named, under the page's session", async () => {
   const scripted = scriptedTab();
   const { relay, received } = await relayOn(scripted.tab);

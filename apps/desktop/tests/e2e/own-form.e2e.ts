@@ -27,8 +27,9 @@ void test(
         held: ACTED,
         long: ACTED,
         grouped: ACTED,
+        unlabelled: ACTED,
       },
-      presses: ["Yes", "Two months", "Rarely", "", "Yes, I do", "", "I drive"],
+      presses: ["Yes", "Two months", "Rarely", "", "Yes, I do", "", "I drive", "I cook"],
       chosen: [
         "Yes",
         "Two months",
@@ -38,6 +39,7 @@ void test(
         "Yes, I do",
         "I have read the terms. I have r",
         "I drive",
+        "I cook",
       ].map((words) => words.slice(0, 30)),
       cleared: [ACTED, ["Yes"]],
       refused: {
@@ -48,6 +50,7 @@ void test(
         privatePastLabel: { refused: "sensitive_field" },
         // A label of the first button, whose words are its own, asks for both.
         privateLabel: { refused: "sensitive_field" },
+        privateLabelled: { refused: "sensitive_field" },
         // Another field stands between the question and the buttons, so what they ask is not known.
         pastField: { refused: "not_a_choice" },
         choicePastField: { refused: "sensitive_field" },

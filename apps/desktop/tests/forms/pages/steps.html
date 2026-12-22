@@ -26,6 +26,19 @@
       </form>
       <button type="button" id="works">Next stage</button>
       <button type="button" id="moves">Next chapter</button>
+      <button id="untyped">Next screen</button>
+      <button type="button" id="spreads">Next subject</button>
+      <button type="button" id="waits">Next topic</button>
+      <button type="button" id="tells">Next unit</button>
+      <form action="/applications" method="post" target="inner" id="drafts">
+        <input type="hidden" name="step" value="1" />
+        <button type="button" id="drafted">Save and proceed</button>
+      </form>
+      <iframe name="inner" title="Inner"></iframe>
+      <form action="/steps" id="turned">
+        <input type="hidden" name="step" value="1" />
+        <button>Continue to details</button>
+      </form>
       <form action="/applications" method="post">
         <input type="hidden" name="step" value="1" />
         <button type="submit">Continue application</button>
@@ -44,6 +57,7 @@
         <legend>Do you have a licence?</legend>
         <button type="button" aria-pressed="false" data-to="/saves">Yes</button>
         <button type="button" aria-pressed="false" data-to="/applications">No</button>
+        <button type="button" aria-pressed="false" data-to="/silent">Maybe</button>
       </fieldset>
     </main>
     <script>
@@ -100,8 +114,36 @@
       );
       // Two requests, of which the site moves the second to another site.
       on("moves", () => {
-        void post("/saves");
+        void post("/parts");
         void post("/moves-off", { mode: "no-cors" }).catch(() => undefined);
+      });
+      on("untyped", () => window.pressed.push("untyped"));
+      // Two requests, of which the second goes to another site.
+      on("spreads", () => {
+        void post("/parts");
+        const other = location.origin.replace("127.0.0.1", "localhost");
+        void post(`${other}/applications`, { mode: "no-cors" }).catch(() => undefined);
+      });
+      // A page that stands still until another window's request is answered.
+      on("waits", () => {
+        const request = new window.helper.XMLHttpRequest();
+        request.open("POST", "/applications", false);
+        try {
+          request.send("{}");
+        } catch {
+          window.pressed.push("woke");
+        }
+      });
+      // A page that tells another tab of its site, which it cannot reach, to send for it.
+      on("tells", () => new BroadcastChannel("steps").postMessage("send"));
+      // A page that saves a draft and then sends its form.
+      on("drafted", () => {
+        void fetch("/draft", { method: "PUT" });
+        document.getElementById("drafts").submit();
+      });
+      // A page that sends its form elsewhere than it says.
+      on("turned", (event) => {
+        event.currentTarget.action = "/links";
       });
       on("chooses", () => {
         const input = document.createElement("input");
@@ -119,7 +161,10 @@
       // The page saves by itself, as one that keeps each field does.
       void post("/saves");
       if (location.hash === "#opened") void post("/applications");
+      if (location.hash === "#hears")
+        new BroadcastChannel("steps").onmessage = () => post("/applications");
       if (location.hash === "#live") new WebSocket(`ws://${location.host}/live`);
+      if (location.hash === "#hosted") new WebSocket(`ws://localhost:${location.port}/live`);
     </script>
   </body>
 </html>

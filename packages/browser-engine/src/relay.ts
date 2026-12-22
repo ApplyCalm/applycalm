@@ -170,9 +170,14 @@ async function sendTo(tab: RelayTab, command: Command, sessionId?: string): Prom
   const params = command.params ?? {};
   const leaves =
     command.method === "Target.detachFromTarget" ? decodeSubSession(params) : Option.none();
-  if (Option.isSome(leaves))
+  if (Option.isNone(leaves)) return tab.send(command.method, params, sessionId);
+  try {
     await tab.send("Runtime.runIfWaitingForDebugger", {}, leaves.value.sessionId);
-  return tab.send(command.method, params, sessionId);
+  } finally {
+    // One that is gone, or that no one can resume, is let go all the same.
+    await tab.send(command.method, params, sessionId);
+  }
+  return {};
 }
 
 async function routeCommand(state: RelayState, command: Command): Promise<unknown> {

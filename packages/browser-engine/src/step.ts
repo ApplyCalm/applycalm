@@ -4,7 +4,7 @@ import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
 import { agentPressed, answerOver, pressSettled } from "./agent-press.ts";
-import { clickSubmitter, dispatchClick, submitsTo } from "./click.ts";
+import { clickSubmitter, dispatchClick, fieldNames } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { dropScriptOf } from "./held.ts";
 import { PersonsTab } from "./owner.ts";
@@ -59,25 +59,29 @@ export async function pressEnded<A>(page: WebContents, press: Promise<A>): Promi
   let stopped = 0;
   while (!(await Promise.race([ended, setTimeout(POLL_MS, false)]))) {
     if (pressSettled(page, Date.now())) stopped += POLL_MS;
-    if (stopped > FROZEN_MS) dropScriptOf(page);
+    // A page can wait so for what it sent through another tab's scripts too.
+    if (stopped > FROZEN_MS) for (const each of [page, ...reachedFrom(page)]) dropScriptOf(each);
   }
   return press;
 }
 
-/** Presses `element`, a button that sends its form when it `submits`, and waits for its page. */
+/**
+ * Presses `element` and waits for its page. A button that is not of the type "button" sends the
+ * form it is in, so its press is the `browsers` own, as it hears no other.
+ */
 export async function pressStep(
   element: ElementHandle,
-  submits: boolean,
+  browsers: boolean,
   page: WebContents,
   state: Working,
 ): Promise<boolean> {
-  const to = submits ? await element.evaluate(submitsTo) : undefined;
+  const fields = await element.evaluate(fieldNames);
   return withNoDialog(element, async () => {
     state.stillAtWork();
-    agentPressed(page, Date.now(), { submitsTo: to }, reachedFrom(page));
+    agentPressed(page, Date.now(), { fields }, reachedFrom(page));
     const pressed = await pressEnded(
       page,
-      submits ? element.evaluate(clickSubmitter) : element.evaluate(dispatchClick, null),
+      browsers ? element.evaluate(clickSubmitter) : element.evaluate(dispatchClick, null),
     );
     if (!pressed) return false;
     const deadline = Date.now() + MOST_SHOWN_MS;

@@ -2,7 +2,7 @@
 // without a playbook, as the owner chose on 2026-12-22 (ARCHITECTURE §4.4).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type ActContext, decideAct, type Element } from "../../src/guard/act.ts";
+import { type ActContext, decideAct, type Element, pressedByBrowser } from "../../src/guard/act.ts";
 
 const PAGE = "https://careers.orchard-lane.example/apply/12";
 const CONTEXT: ActContext = {
@@ -54,4 +54,23 @@ void test("a step's button in a list, in another control or among the person's f
 void test("no step's button is pressed off the site, or where the page talks to its site by socket", () => {
   assert.equal(verdictOf(NEXT, { ...CONTEXT, confirmedSites: [] }), "handoff:site_not_confirmed");
   assert.equal(verdictOf(NEXT, { ...CONTEXT, bySocket: true }), "handoff:button_needs_human");
+});
+
+void test("the browser itself presses a button that can send a form, typed or not", () => {
+  const { type: _, ...untyped } = NEXT;
+  for (const element of [
+    untyped,
+    { ...NEXT, type: "submit" },
+    { ...NEXT, type: "SUBMIT" },
+    { ...NEXT, tag: "input", type: "submit" },
+    { ...NEXT, tag: "input", type: "image" },
+  ])
+    assert.equal(pressedByBrowser(element), true, JSON.stringify(element));
+  for (const element of [
+    NEXT,
+    { ...NEXT, tag: "input" },
+    { ...untyped, tag: "div" },
+    { ...untyped, tag: "a" },
+  ])
+    assert.equal(pressedByBrowser(element), false, JSON.stringify(element));
 });

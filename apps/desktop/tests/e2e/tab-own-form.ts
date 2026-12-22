@@ -66,6 +66,8 @@ async function answerIn(reader: PageReader, page: WebContents, run: Run, forms: 
     long: await long(),
     // The group's own name asks, though a field stands before it.
     grouped: await tick("I drive"),
+    // The element that should name this group is not on the page, so its own label does.
+    unlabelled: await tick("I cook"),
   };
   const [presses, chosen] = [await pressedIn(page), await chosenIn(page)];
   const cleared = [await tick("Yes", false), await pressedIn(page)];
@@ -76,6 +78,8 @@ async function answerIn(reader: PageReader, page: WebContents, run: Run, forms: 
     privatePastHow: await tick("Later"),
     privatePastLabel: await tick("Sole"),
     privateLabel: await tick("August"),
+    // Each button has a label of its own, which says the answer again.
+    privateLabelled: await tick("Autumn"),
     pastField: await tick("June"),
     choicePastField: await tick("November"),
     unread: await tick("Paper"),
