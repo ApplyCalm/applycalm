@@ -25,7 +25,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-23 Read a job's view in a file of its own.
-- 2026-12-23 Move a sent application to Applied by itself on plain words of its page, read how a posting closed and count active minutes.
+- 2026-12-23 Move a sent application to Applied by itself on plain words of its page, read how a posting closed in words it shows and count active minutes.
 - 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
 - 2026-12-23 Read the parts of a request that name no field, and hold the tabs a page can reach for as long as the page after a CV.
 - 2026-12-23 Hold what follows a tick or a CV by the rule for presses, read the answers of every frame, and take a race out of the test of the person's own Submit.

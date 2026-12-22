@@ -1,0 +1,50 @@
+// The words a posting's page shows, read from its HTML with no browser, so a line the page only
+// keeps for later, such as "no longer open" in a template, closes no open posting.
+const plain = (words: string) => words.replaceAll(/\s+/g, " ").trim().toLowerCase();
+
+const RAW = new Set(["script", "style"]);
+const KEPT = new Set(["template", "noscript", ...RAW]);
+// Elements that hold nothing, so no closing tag ends them.
+const EMPTY = new Set(
+  "area base br col embed hr img input link meta param source track wbr".split(" "),
+);
+// A tag's name and the rest of it, where a quoted value may hold a ">".
+const TAG = /^([/!?]?[a-z][a-z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>?/i;
+const ATTRIBUTE = /([^\s=/"']+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"']+))?/g;
+const UNSEEN = /display\s*:\s*none|visibility\s*:\s*hidden/i;
+
+/** Whether the element `name` with `attributes` shows nothing of what it holds. */
+function hides(name: string, attributes: string): boolean {
+  if (KEPT.has(name)) return true;
+  if (EMPTY.has(name)) return false;
+  return [...attributes.matchAll(ATTRIBUTE)].some(([, attribute = "", value = ""]) => {
+    const of = attribute.toLowerCase();
+    return of === "hidden" || (of === "style" && UNSEEN.test(value));
+  });
+}
+
+/** The words `page` shows, in lower case, without its tags and what it keeps hidden. */
+function wordsShown(page: string): string {
+  const [first = "", ...parts] = page.replaceAll(/<!--[\s\S]*?(?:-->|$)/g, "").split("<");
+  const shown = [first];
+  // The hidden element being read, and how many of its name are open, itself among them.
+  let inside: { readonly name: string; open: number } | undefined;
+  for (const part of parts) {
+    const [tag = "", found = "", attributes = ""] = TAG.exec(part) ?? [];
+    const closes = found.startsWith("/");
+    const name = found.replace("/", "").toLowerCase();
+    // A paragraph ends the one before it.
+    if (inside?.name === "p" && found === "p") inside = undefined;
+    if (inside === undefined && !closes && hides(name, attributes)) inside = { name, open: 0 };
+    if (inside?.name === name && (closes || !RAW.has(name) || inside.open === 0))
+      inside.open += closes ? -1 : 1;
+    if (inside !== undefined && inside.open > 0) continue;
+    inside = undefined;
+    shown.push(part.slice(tag.length));
+  }
+  return plain(shown.join(""));
+}
+
+/** Whether `page` shows `words`, however it spaces or capitalises them. */
+export const showsWords = (page: string, words: string): boolean =>
+  wordsShown(page).includes(plain(words));
