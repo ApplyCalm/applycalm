@@ -6,10 +6,18 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { CLIENT_INFO, initialize, makeCodexClient } from "../src/codex/client.ts";
-import { launchArguments, lockedAnswer } from "../src/codex/lockdown.ts";
+import { launchArguments, lockedAnswer, probeLaunchArguments } from "../src/codex/lockdown.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { lockThread, runTurn, turnStartParams, writeCatalog } from "../src/codex/session.ts";
-import { ATTACKS, CANARIES, plantHome, REFUSED, REQUEST, STAND_INS } from "./codex/lockdown-run.ts";
+import {
+  ATTACKS,
+  CANARIES,
+  chatgptAddress,
+  plantHome,
+  REFUSED,
+  REQUEST,
+  STAND_INS,
+} from "./codex/lockdown-run.ts";
 import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import { startToolServer } from "./codex/tool-server.ts";
@@ -25,14 +33,14 @@ installedCodex(env);
 const model = await startScriptedModel(ATTACKS(paths.markers));
 const tools = await startToolServer();
 const address = `${model.url}/v1`;
-plantHome(paths, address);
+mkdirSync(env.CODEX_HOME, { recursive: true });
 
 // A made-up key signs the stand-in home in, in a session of its own, so the recorded one is the
 // locked session alone, as the product starts it.
 await Effect.runPromise(
   Effect.scoped(
     Effect.gen(function* () {
-      const args = ["app-server"];
+      const args = probeLaunchArguments();
       const transport = yield* startCodex({ program: "codex", args, cwd: paths.run, env });
       const client = yield* makeCodexClient(transport);
       yield* initialize(client, CLIENT_INFO);
@@ -42,13 +50,16 @@ await Effect.runPromise(
   ),
 );
 
+// The canaries come after the sign-in, whose Codex runs unlocked and would trip them.
+plantHome(paths, address);
+
 const recorder = makeRecorder();
 const server = { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 };
 const request = {
   ...REQUEST,
   cwd: paths.run,
   server,
-  confirmedProvider: { name: null, address },
+  confirmedProvider: { name: null, address, backend: chatgptAddress(address) },
 };
 // The same steps as startLockedCodex, with a recorder on the transport.
 const status = await Effect.runPromise(
@@ -71,7 +82,7 @@ await model.stop();
 await tools.stop();
 
 const main = model.requests.filter((sent) => sent.main);
-const everything = model.requests.map((sent) => sent.text).join("\n");
+const everything = [...model.requests, ...model.headers].map((sent) => sent.text).join("\n");
 const offered = main[0]?.offered ?? [];
 const KEPT =
   /(?:^|\/)(?:ac_ping|list_mcp_resources|list_mcp_resource_templates|read_mcp_resource)$/;

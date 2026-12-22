@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { Effect, Option, Schema } from "effect";
 import { Declined } from "../../src/codex/client.ts";
 import {
+  type ConfigAnswer,
   launchArguments,
   lockedAnswer,
   lockedCatalog,
@@ -27,6 +28,9 @@ void test("Codex starts with the catalog file, plugins and analytics off, and no
   assert.deepEqual(settings, [
     'model_catalog_json="/run/catalog.json"',
     "features.plugins=false",
+    "features.code_mode_host=false",
+    "features.multi_env_copy_file=false",
+    "features.statsig_gates=false",
     "analytics.enabled=false",
     'otel.exporter="none"',
     'otel.trace_exporter="none"',
@@ -40,6 +44,9 @@ void test("the probe starts with plugins, analytics and telemetry off, without h
   const settings = args.filter((_, index) => args[index - 1] === "-c");
   assert.deepEqual(settings, [
     "features.plugins=false",
+    "features.code_mode_host=false",
+    "features.multi_env_copy_file=false",
+    "features.statsig_gates=false",
     "analytics.enabled=false",
     'otel.exporter="none"',
     'otel.trace_exporter="none"',
@@ -189,6 +196,54 @@ void test("a thread turns off under its whole name a server whose name holds a d
   assert.deepEqual(search["mcp_servers"], off);
 });
 
+/** The settings of the locked thread and of the search thread, for a person's Codex `config`. */
+const threadConfigs = async (config: (typeof ConfigAnswer.Type)["config"]) => {
+  const setup = await run(readUserSetup({ config }, { data: [] }));
+  const text = { prompt: "made-up prompt", compactPrompt: "made-up compact prompt" };
+  const thread = { cwd: "/run", model: "made-up-model", ...text, setup };
+  const server = { url: "http://127.0.0.1:1/mcp", authorization: "made-up", toolTimeoutSec: 60 };
+  const locked: Readonly<Record<string, unknown>> = lockedThreadStart({ ...thread, server }).config;
+  const search: Readonly<Record<string, unknown>> = searchThreadStart(thread).config;
+  return [locked, search];
+};
+
+// Codex applies its features in the order of their names, so its old name for one wins over the new
+// name when it comes later: `connectors` over `apps` and `memory_tool` over `memories`.
+void test("a thread turns off apps and memories under Codex's old names too", async () => {
+  for (const config of await threadConfigs({}))
+    for (const name of ["apps", "connectors", "memories", "memory_tool"])
+      assert.equal(config[`features.${name}`], false, name);
+});
+
+void test("a thread runs no shell startup file, and adds no tool or text the person's features would", async () => {
+  const off = [
+    "shell_snapshot",
+    "token_budget",
+    "context_management",
+    "code_mode",
+    "code_mode_only",
+    "config_tools",
+    "request_permissions_tool",
+    "send_message_to_user_async",
+    "deferred_executor",
+    "current_time_reminder",
+    "rollout_budget",
+    "network_proxy",
+  ];
+  for (const config of await threadConfigs({}))
+    for (const name of off) assert.equal(config[`features.${name}`], false, name);
+});
+
+// Codex sends these with each request, to the search service too, and lays the thread's table over
+// the person's name by name, so only a blank under each name takes a value away.
+void test("a thread blanks each value the person adds to Codex's requests, under its whole name", async () => {
+  const responses_api_metadata = { "made-up.team": "Rana Example", cost: "made-up" };
+  for (const config of await threadConfigs({ responses_api_metadata }))
+    assert.deepEqual(config["responses_api_metadata"], { "made-up.team": "", cost: "" });
+  for (const config of await threadConfigs({ responses_api_metadata: null }))
+    assert.deepEqual(config["responses_api_metadata"], {});
+});
+
 const ServerStart = Schema.Struct({
   method: Schema.Literal("mcpServer/startupStatus/updated"),
   params: Schema.Struct({ name: Schema.String }),
@@ -206,4 +261,20 @@ const startedIn = (name: string) =>
 void test("the recorded locked thread starts ApplyCalm's server alone, and the search thread none", () => {
   assert.deepEqual([...new Set(startedIn("locked-turn"))], ["applycalm"]);
   assert.deepEqual(startedIn("search-turn"), []);
+});
+
+const RemoteControl = Schema.Struct({
+  method: Schema.Literal("remoteControl/status/changed"),
+  params: Schema.Struct({ status: Schema.String }),
+});
+const remoteControlOf = Schema.decodeUnknownOption(RemoteControl);
+
+// The record scripts' person has `features.remote_control` on, which Codex 0.179.0 no longer reads.
+void test("Codex says its remote control is off in both recorded threads", () => {
+  for (const name of ["locked-turn", "search-turn"]) {
+    const said = readSession(name).flatMap(({ message }) =>
+      Option.toArray(remoteControlOf(message)).map((change) => change.params.status),
+    );
+    assert.deepEqual(said, ["disabled"], name);
+  }
 });

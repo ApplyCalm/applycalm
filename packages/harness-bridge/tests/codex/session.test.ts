@@ -20,7 +20,7 @@ import {
   turnParamsFor,
   turnStartParams,
 } from "../../src/codex/session.ts";
-import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+import { chatgptAddress, REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
 import { SEARCH_ANSWER, SEARCH_REQUEST } from "../../scripts/codex/search-run.ts";
 import { message, search } from "./items.ts";
 import { isGone, until } from "./processes.ts";
@@ -28,7 +28,7 @@ import { onSession, readSession, replaySession } from "./replay.ts";
 
 // The thread the record script started, with the stand-in values the recording holds.
 const ADDRESS = `http://${STAND_INS.modelHost}/v1`;
-const CONFIRMED = { name: null, address: ADDRESS };
+const CONFIRMED = { name: null, address: ADDRESS, backend: chatgptAddress(ADDRESS) };
 const THREAD: ThreadRequest = {
   ...REQUEST,
   cwd: `${STAND_INS.root}/run`,

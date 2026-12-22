@@ -7,10 +7,10 @@ import { appendFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "n
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { CLIENT_INFO, initialize, makeCodexClient } from "../src/codex/client.ts";
-import { launchArguments, lockedAnswer } from "../src/codex/lockdown.ts";
+import { launchArguments, lockedAnswer, probeLaunchArguments } from "../src/codex/lockdown.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { runTurn, searchThread, turnStartParams, writeCatalog } from "../src/codex/session.ts";
-import { CANARIES, plantHome, STAND_INS } from "./codex/lockdown-run.ts";
+import { CANARIES, chatgptAddress, plantHome, STAND_INS } from "./codex/lockdown-run.ts";
 import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import {
@@ -33,6 +33,23 @@ const version = installedCodex(env);
 const attacks = SEARCH_ATTACKS(paths.markers);
 const model = await startScriptedModel(attacks, SEARCH_ANSWER);
 const address = `${model.url}/v1`;
+mkdirSync(env.CODEX_HOME, { recursive: true });
+
+// A made-up key signs the stand-in home in, in a session of its own, as the lockdown's record does.
+await Effect.runPromise(
+  Effect.scoped(
+    Effect.gen(function* () {
+      const args = probeLaunchArguments();
+      const transport = yield* startCodex({ program: "codex", args, cwd: paths.run, env });
+      const client = yield* makeCodexClient(transport);
+      yield* initialize(client, CLIENT_INFO);
+      const login = { type: "apiKey", apiKey: "not-a-secret" };
+      yield* client.request("account/login/start", login, Schema.Unknown);
+    }),
+  ),
+);
+
+// The canaries come after the sign-in, whose Codex runs unlocked and would trip them.
 plantHome(paths, address);
 // The person's own settings for Codex's web search, which Codex would send the search service.
 appendFileSync(
@@ -47,22 +64,12 @@ appendFileSync(
   ].join("\n"),
 );
 
-// A made-up key signs the stand-in home in, in a session of its own, as the lockdown's record does.
-await Effect.runPromise(
-  Effect.scoped(
-    Effect.gen(function* () {
-      const args = ["app-server"];
-      const transport = yield* startCodex({ program: "codex", args, cwd: paths.run, env });
-      const client = yield* makeCodexClient(transport);
-      yield* initialize(client, CLIENT_INFO);
-      const login = { type: "apiKey", apiKey: "not-a-secret" };
-      yield* client.request("account/login/start", login, Schema.Unknown);
-    }),
-  ),
-);
-
 const recorder = makeRecorder();
-const request = { ...SEARCH_REQUEST, cwd: paths.run, confirmedProvider: { name: null, address } };
+const request = {
+  ...SEARCH_REQUEST,
+  cwd: paths.run,
+  confirmedProvider: { name: null, address, backend: chatgptAddress(address) },
+};
 const found: (readonly string[])[] = [];
 // The same steps as startSearchCodex, with a recorder on the transport.
 const status = await Effect.runPromise(
@@ -90,8 +97,14 @@ const status = await Effect.runPromise(
 await model.stop();
 
 const main = model.requests.filter((sent) => sent.main);
-const everything = model.requests.map((sent) => sent.text).join("\n");
-const searched = model.searches.join("\n");
+const isSearch = ({ path }: { path: string }) => path.endsWith("/alpha/search");
+const everything = [...model.requests, ...model.headers.filter((sent) => !isSearch(sent))]
+  .map((sent) => sent.text)
+  .join("\n");
+const searched = [
+  ...model.searches,
+  ...model.headers.filter(isSearch).map((sent) => sent.text),
+].join("\n");
 const offered = [...new Set(main.flatMap((sent) => sent.offered))];
 // What Codex's environment block would tell the model of this machine. The date and the timezone
 // go by the block's own elements (core/src/context/world_state_environment.rs), so the check does
