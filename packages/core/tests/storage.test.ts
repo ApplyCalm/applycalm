@@ -111,6 +111,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 16, name: "opencode_model" },
       { migration_id: 17, name: "pi_model" },
       { migration_id: 18, name: "cli_model" },
+      { migration_id: 19, name: "board_form" },
     ]);
     assert.ok((await run(storageLayer(folder), columns("agent_choices"))).includes("pi_model"));
   }));
@@ -170,6 +171,7 @@ void test("the migrations make the applications table, with the columns of §6.2
       "created_at",
       "location",
       "updated_at",
+      "board_form",
     ]);
   }));
 
