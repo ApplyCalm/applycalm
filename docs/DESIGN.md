@@ -263,6 +263,8 @@ The CVs page lists the person's CVs beside the open one, as the Applications lis
 3. **Entries:** the profile entries it shows, in its order, each a link to the entry in My profile.
 4. **Preview:** the CV as it prints, on a sheet in the `paper` colour, in the CV's own language and direction. Since 2026-12-02, by the owner's choice, the sheet is a picture of the print template, so the person sees the CV they send.
 
+Edit, with the `Pencil` icon, sits at the end of the open CV's header and opens a form for that CV: Name, Title, Summary, Language, its entries and its skills, with Save CV at the foot. An entry's row and a skill's row carry a grip to drag and Move up and Move down, and an entry's row also has Remove. Add entry is a list with a search box over the entries the CV does not show yet, and an entry kept out of CVs is not offered. A skill comes from an entry, so the form orders skills and adds none. Muted lines say that jobs print before education and other entries, that the language sets the direction and the headings and translates no words, and that an application that already has its CV file keeps that file. Claude drew the form on 2026-12-23 and its pictures wait for the owner.
+
 With no CV yet, the page shows a short line on what a CV is here and Add CVs, as My profile's empty state does. The owner chose it on 2026-12-02 and approved its pictures the same day, with those of a CV not used yet and of the sheet as a picture.
 
 While the agent sorts the files on Add CVs, a quiet Stop, with the `Square` icon, sits at the end of the line that says so, as Add files sits beside the line before Read my CVs. Stop ends the run and goes back to the files with nothing kept, as the owner chose on 2026-12-07.

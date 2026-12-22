@@ -32,7 +32,7 @@ function tailoringOf(source: CvSource) {
     source.entries.filter((entry) => entry.id === id),
   );
   const citable = source.entries.filter((entry) => entry.useInCvs).map((entry) => entry.id);
-  return { tailorable: tailorableOf(source.cv.summary, shown), citable: new Set(citable) };
+  return { tailorable: tailorableOf(source.cv, shown), citable: new Set(citable) };
 }
 
 /** The changes of `patches` that fit the CV as it is now, each with its place in the list. */

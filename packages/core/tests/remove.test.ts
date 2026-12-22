@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { addCv, type Cv, listCvs } from "../src/cvs.ts";
+import { addCv, type Cv, listCvs, updateCv } from "../src/cvs.ts";
 import { addEntry, type Entry, EntryNotFound, listEntries } from "../src/profile.ts";
 import { removeEntry } from "../src/remove.ts";
 import { storageLayer } from "../src/storage.ts";
@@ -75,6 +75,18 @@ void test("removing a job removes the entries saved under it, from the profile a
       entries: ["BSc"],
       cvs: { Support: [ids.study], Study: [ids.study] },
     });
+  }));
+
+void test("removing an entry leaves the person's order of a CV's skills as it was", () =>
+  inFolder(async (folder) => {
+    const store = storageLayer(folder);
+    const ids = await run(store, profile);
+    const id = (await run(store, listCvs)).find((cv) => cv.name === "Support")?.id ?? 0;
+    const order = { ...cvOf("Support", [ids.role, ids.pages]), skillOrder: ["Zendesk", "SQL"] };
+    await run(store, updateCv(id, order));
+    await run(store, removeEntry(ids.pages));
+    const kept = (await run(store, listCvs)).find((cv) => cv.id === id);
+    assert.deepEqual([kept?.entryIds, kept?.skillOrder], [[ids.role], ["Zendesk", "SQL"]]);
   }));
 
 void test("removing the only entry a CV shows leaves the CV with none", () =>

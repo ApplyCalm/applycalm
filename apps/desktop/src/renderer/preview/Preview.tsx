@@ -6,6 +6,7 @@ import { SavedAnswers } from "../answers/SavedAnswers.tsx";
 import { Applications } from "../applications/Applications.tsx";
 import { ImportPage } from "../cv-import/ImportPage.tsx";
 import type { ImportView } from "../cv-import/view.ts";
+import { CvForm } from "../cvs/CvForm.tsx";
 import { Cvs } from "../cvs/Cvs.tsx";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
@@ -33,7 +34,7 @@ import {
 } from "./data/import.ts";
 import { SAVED_ANSWERS } from "./data/answers.ts";
 import { ERRORS } from "./data/errors.ts";
-import { previewCvsView } from "./data/cvs-view.ts";
+import { previewCvsView, previewCvToEdit } from "./data/cvs-view.ts";
 import { APPLICATIONS, NOW, PERSON, SETTLED, WORKING_ON } from "./data/index.ts";
 import { findKept } from "./data/others.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
@@ -119,12 +120,16 @@ function importView(part: string | undefined): ImportView {
 }
 
 /** The CVs page on Maya's CVs. The view stays the same object while the address does. */
-function PreviewCvs({ route, id, state }: PreviewProps & { readonly id: string | undefined }) {
+function PreviewCvs({ route, path, state }: MadeUpProps) {
   const { i18n } = useTranslation();
+  const [, id, part] = path;
   const view = useMemo(
     () => previewCvsView(id, (language) => i18n.getFixedT(language)),
     [id, i18n],
   );
+  const edited = part === "edit" ? previewCvToEdit(id) : undefined;
+  if (edited !== undefined)
+    return <CvForm key={route} route={route} cv={edited} state={state} save={undefined} />;
   return <Cvs route={route} view={view} now={NOW} state={state} />;
 }
 
@@ -236,7 +241,7 @@ function MadeUpPage({ route, path, state }: MadeUpProps) {
     return <PreviewApplications route={route} path={path} state={state} />;
   if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
   if (page === "answers") return <PreviewAnswers route={route} path={path} state={state} />;
-  if (page === "cv") return <PreviewCvs route={route} id={id} state={state} />;
+  if (page === "cv") return <PreviewCvs route={route} path={path} state={state} />;
   if (page === "settings") return <PreviewSettings route={route} state={state} first={false} />;
   return <NotDrawn route={route} current="workspace" state={state} />;
 }
@@ -246,7 +251,7 @@ function FirstRun({ route, state }: PreviewProps) {
   const id = route.split("/")[1];
   if (id === "settings") return <PreviewSettings route={route} state={state} first />;
   if (id === "profile") return <ProfilePage route={route} state={state} profile={EMPTY_PROFILE} />;
-  if (id === "cv") return <PreviewCvs route={route} id="empty" state={state} />;
+  if (id === "cv") return <PreviewCvs route={route} path={["cv", "empty"]} state={state} />;
   if (id === "applications")
     return (
       <Applications route={route} applications={[]} now={NOW} hrefOf={previewHref} state={state} />

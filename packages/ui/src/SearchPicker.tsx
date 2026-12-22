@@ -259,6 +259,8 @@ export function SearchPicker(props: SearchPickerProps) {
     modal: false,
     disabled: props.disabled,
     readOnly: props.readOnly,
+    // Base UI leaves its hidden field unnamed, so a form with two pickers would hold two alike.
+    inputRef: (field: HTMLInputElement | null) => field?.setAttribute("aria-label", props.label),
     isItemEqualToValue: (item: Item, value: Item) => item.key === value.key,
     itemToStringLabel: (item: Item) => item.label,
     // A name typed with a composed accent matches one stored with a separate mark (T3 Code).

@@ -2,10 +2,11 @@
 // and "cv/unused" opens a CV no application has used yet.
 import type { TFunction } from "i18next";
 import type { PrintableCv, PrintableEntry } from "@applycalm/resume-engine/print";
+import type { CvToEdit } from "../../../shared/cvs.ts";
 import type { CvItem, CvsView, OpenCv } from "../../cvs/view.ts";
 import type { Cv } from "../model.ts";
 import { CVS, PRINTED_NAME } from "./cvs.ts";
-import { findEntry } from "./profile.ts";
+import { findEntry, PROFILE } from "./profile.ts";
 import { EMAIL, PHONE } from "./time.ts";
 
 type MadeUpCv = Omit<Cv, "lastUsed">;
@@ -72,6 +73,26 @@ function openOf(cv: MadeUpCv, lastUsed: Date | undefined, t: TFunction): OpenCv 
     }),
   );
   return { ...itemOf(cv, lastUsed), entries, printable: printableOf(cv, t) };
+}
+
+/** The CV with this id as its form opens it, or undefined when the preview has none. */
+export function previewCvToEdit(id: string | undefined): CvToEdit | undefined {
+  const cv = CVS.find((found) => found.id === id);
+  if (cv === undefined) return undefined;
+  return {
+    id: cv.id,
+    name: cv.name,
+    language: cv.language,
+    title: cv.headline,
+    summary: cv.summary,
+    entries: cv.sections.flatMap((section) => section.lines.map((line) => line.entry)),
+    skillOrder: [],
+    choices: PROFILE.jobs.flatMap((job) =>
+      job.entries
+        .filter((entry) => entry.useInCvs)
+        .map(({ id: entry, name, skills }) => ({ id: entry, name, org: job.company, skills })),
+    ),
+  };
 }
 
 /** The page a preview address names: no CV, a CV not used yet, or the CV it names or used last. */

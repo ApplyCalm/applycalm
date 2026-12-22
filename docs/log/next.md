@@ -111,7 +111,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 107. On the review page, show a picture whose size is not its approved one's. The page lays both at one width, so `What changed` can be black while the line above it names the two sizes.
 108. Done.
 109. Decide whether typing waits for the fill step. An act reads the confirmed sites each time, so a turn still at work when the person confirms the site can type there before the CV is chosen.
-110. Add `skills_json` to `cvs` with the screen that lets a person order a CV's skills (owner, 2026-12-08).
+110. Done.
 111. Done.
 112. Done.
 113. Done.

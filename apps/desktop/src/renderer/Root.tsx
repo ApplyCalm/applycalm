@@ -4,6 +4,7 @@ import { directionOf, type Settings } from "../shared/settings.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
+import { CvFormScreen } from "./cvs/CvFormScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { CommandDismissed, CoveredContext, useCommandCover } from "./frame/covered.ts";
 import { FindRequest, findRequests } from "./frame/find-request.ts";
@@ -93,6 +94,9 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   if (route === "cv/import") return <ImportScreen route={route} state={state} />;
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;
+  const [page, id, part] = route.split("/");
+  if (page === "cv" && id !== undefined && part === "edit")
+    return <CvFormScreen key={route} route={route} id={id} state={state} />;
   if (route === "cv" || route.startsWith("cv/")) return <CvsScreen route={route} state={state} />;
   if (route === "answers" || route.startsWith("answers/"))
     return <AnswersScreen key={route} route={route} state={state} />;

@@ -116,6 +116,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 20, name: "application_language" },
       { migration_id: 21, name: "thread_basics" },
       { migration_id: 22, name: "active_time" },
+      { migration_id: 23, name: "cv_edits" },
     ]);
     assert.ok((await run(storageLayer(folder), columns("agent_choices"))).includes("pi_model"));
   }));
@@ -144,6 +145,7 @@ void test("the migrations make the cvs table, with the columns of §6.2", () =>
       "template",
       "last_used_at",
       "updated_at",
+      "skills_json",
     ]);
   }));
 

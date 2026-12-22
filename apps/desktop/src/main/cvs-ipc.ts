@@ -5,6 +5,8 @@ import type { i18n } from "i18next";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { PrintableCvSchema } from "../shared/cv-sheet.ts";
+import { CvEditInputSchema } from "../shared/cvs.ts";
+import { cvToEdit, saveCvEdit } from "./cv-edit.ts";
 import { listCvRows } from "./cvs-view.ts";
 import { handle } from "./ipc.ts";
 import { sheetPicture } from "./print-cv.ts";
@@ -22,6 +24,8 @@ export interface CvsSources {
 /** Serves the CVs page from the workspace's file (ARCHITECTURE §6). */
 export function serveCvs(window: BrowserWindow, { workspace, messages, faces }: CvsSources): void {
   handle(window, CHANNELS.listCvs, Schema.Undefined, () => workspace(listCvRows(messages)));
+  handle(window, CHANNELS.cvToEdit, CvEditInputSchema.fields.id, (id) => workspace(cvToEdit(id)));
+  handle(window, CHANNELS.saveCv, CvEditInputSchema, (input) => workspace(saveCvEdit(input)));
   handle(window, CHANNELS.cvSheet, PrintableCvSchema, async (cv) =>
     sheetPicture(cv, await faces()),
   );

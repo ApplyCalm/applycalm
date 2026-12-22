@@ -17,6 +17,7 @@ export const Cv = Schema.Struct({
 });
 export type Cv = typeof Cv.Type;
 
+/** What the agent's list of CVs is cut from, so what the agent has no use for stays out. */
 export const StoredCv = Schema.Struct({
   id: Schema.Int,
   ...Cv.fields,
@@ -24,11 +25,18 @@ export const StoredCv = Schema.Struct({
   lastUsedAt: Schema.NullOr(Schema.String),
   updatedAt: Schema.String,
 });
-export type StoredCv = typeof StoredCv.Type;
+
+/** The person's own order of a CV's skills, or empty while they follow its entries. */
+const SkillOrder = Schema.Array(Schema.String);
+interface Ordered {
+  readonly skillOrder: typeof SkillOrder.Type;
+}
+export type StoredCv = typeof StoredCv.Type & Ordered;
 
 const CvRow = Schema.Struct({
   ...StoredCv.fields,
   entryIds: Schema.fromJsonString(Cv.fields.entryIds),
+  skillOrder: Schema.fromJsonString(SkillOrder),
 });
 const SavedRow = CvRow.mapFields(({ id: _id, lastUsedAt: _used, ...fields }) => fields);
 
@@ -78,6 +86,7 @@ const columns = (row: typeof SavedRow.Encoded) => ({
   title: row.title,
   summary: row.summary,
   entry_ids_json: row.entryIds,
+  skills_json: row.skillOrder,
   template: row.template,
   updated_at: row.updatedAt,
 });
@@ -94,11 +103,11 @@ export const addCv = (cv: Cv) =>
       Result: Schema.Struct({ id: Schema.Int }),
       execute: (row) => sql`INSERT INTO cvs ${sql.insert(columns(row))} RETURNING id`,
     });
-    return (yield* add({ ...cv, updatedAt: yield* now })).id;
+    return (yield* add({ ...cv, skillOrder: [], updatedAt: yield* now })).id;
   });
 
 /** Changes the CV with this id in place, with the time, or fails when there is none. */
-export const updateCv = (id: number, cv: Cv) =>
+export const updateCv = (id: number, cv: Cv & Ordered) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* entriesFit(cv.entryIds);
@@ -120,8 +129,8 @@ export const listCvs = Effect.gen(function* () {
     Request: Schema.Void,
     Result: CvRow,
     execute: () => sql`
-      SELECT id, name, language, title, summary, entry_ids_json AS entryIds, template,
-        last_used_at AS lastUsedAt, updated_at AS updatedAt
+      SELECT id, name, language, title, summary, entry_ids_json AS entryIds,
+        skills_json AS skillOrder, template, last_used_at AS lastUsedAt, updated_at AS updatedAt
       FROM cvs
       ORDER BY last_used_at IS NULL, last_used_at DESC, updated_at DESC, id DESC
     `,

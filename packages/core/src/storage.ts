@@ -24,6 +24,7 @@ import boardForm from "./migrations/0019_board_form.ts";
 import applicationLanguage from "./migrations/0020_application_language.ts";
 import threadBasics from "./migrations/0021_thread_basics.ts";
 import activeTime from "./migrations/0022_active_time.ts";
+import cvEdits from "./migrations/0023_cv_edits.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -53,6 +54,7 @@ const MIGRATIONS = {
   "0020_application_language": applicationLanguage,
   "0021_thread_basics": threadBasics,
   "0022_active_time": activeTime,
+  "0023_cv_edits": cvEdits,
 };
 const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
 

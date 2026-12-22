@@ -14,7 +14,6 @@ import { endRun, proposeRoute, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import {
   approveTailoring,
-  cvSkills,
   keepTailoring,
   NoCvChosen,
   NoSuchChange,
@@ -156,10 +155,6 @@ const status = (folder: string) =>
       return plain(yield* sql`SELECT status FROM applications`);
     }),
   );
-
-void test("a CV prints its entries' skills, each once, in the CV's order", () => {
-  assert.deepEqual(cvSkills([ROLE, OTHER, KEPT_OUT]), ["TypeScript", "WebGL", "SQL", "Driving"]);
-});
 
 void test("once the person chose a CV, tailoring is due until its changes are kept", () =>
   inFolder(async (folder) => {

@@ -1,12 +1,13 @@
-import { FileText, Plus } from "lucide-react";
+import { FileText, Pencil, Plus } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
-import { count, dayMonth, sinceShort } from "../format.ts";
+import { count, dayMonth, isolated, sinceShort } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
+import { ActionLink } from "../profile/parts.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { Fact } from "../workspace/Facts.tsx";
 import { Sheet } from "./Sheet.tsx";
@@ -105,6 +106,7 @@ function CvRecord({ cv }: { readonly cv: OpenCv }) {
   const language = useLanguage();
   const locale = useLocale();
   const id = useId();
+  const { base } = useFrameData();
   const used = useLastUsed(cv, (date) => dayMonth(date, locale));
   return (
     <section
@@ -113,13 +115,22 @@ function CvRecord({ cv }: { readonly cv: OpenCv }) {
       className="min-h-0 min-w-0 flex-1 overflow-y-auto"
     >
       <header className="flex flex-col gap-3 border-b border-line px-6 pt-4 pb-4">
-        <div className="min-w-0">
-          <h2 id={id} className="text-title leading-snug font-medium">
-            <bdi>{cv.name}</bdi>
-          </h2>
-          <p className="text-small text-ink-muted">
-            <bdi>{cv.title}</bdi>
-          </p>
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 id={id} className="text-title leading-snug font-medium">
+              <bdi>{cv.name}</bdi>
+            </h2>
+            <p className="text-small text-ink-muted">
+              <bdi>{cv.title}</bdi>
+            </p>
+          </div>
+          <ActionLink
+            href={`${base}cv/${cv.id}/edit`}
+            icon={Pencil}
+            name={t("cvs.editNamed", { name: isolated(cv.name) })}
+          >
+            {t("profile.edit")}
+          </ActionLink>
         </div>
         <dl aria-label={t("cvs.facts")} className="flex flex-wrap gap-1.5">
           <Fact name={t("cvs.language")}>{nameOfLanguage(cv.language, language)}</Fact>

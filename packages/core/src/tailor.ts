@@ -3,6 +3,7 @@
 // Claude chose these shapes on 2026-12-03 while the owner was away (PROGRESS, Questions 13).
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { cvSkills } from "./cv-skills.ts";
 import { EntryKeptOut, listCvs } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
 import type { KeptPatch } from "./run-events.ts";
@@ -24,22 +25,17 @@ export class NoTailoringWaiting extends Data.TaggedError("NoTailoringWaiting")<{
 /** The person kept a change the tailoring does not hold, or one change twice. */
 export class NoSuchChange extends Data.TaggedError("NoSuchChange")<{ readonly index: number }> {}
 
-/** The skills a CV prints: its entries' skills, each once, in the CV's order. */
-export const cvSkills = (shown: readonly { readonly skills: readonly string[] }[]): string[] => [
-  ...new Set(shown.flatMap((entry) => entry.skills)),
-];
-
 /** A CV as tailoring changes it: its summary, the skills it prints and each entry's bullets. */
 export const tailorableOf = (
-  summary: string,
+  cv: { readonly summary: string; readonly skillOrder: readonly string[] },
   shown: readonly {
     readonly id: number;
     readonly bullets: readonly string[];
     readonly skills: readonly string[];
   }[],
 ) => ({
-  summary,
-  skills: cvSkills(shown),
+  summary: cv.summary,
+  skills: cvSkills(cv.skillOrder, shown),
   entries: shown.map((entry) => ({ id: entry.id, bullets: entry.bullets })),
 });
 
@@ -86,7 +82,7 @@ export const tailoringOf = (application: number) =>
     const shown = cv.entryIds.flatMap((entry) => entries.filter((held) => held.id === entry));
     return {
       cv: id,
-      tailorable: tailorableOf(cv.summary, shown),
+      tailorable: tailorableOf(cv, shown),
       citable: entries.filter((entry) => entry.useInCvs).map((entry) => entry.id),
     };
   });
