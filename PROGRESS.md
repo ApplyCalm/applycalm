@@ -2,14 +2,14 @@
 
 ## Now
 
-PR 1 (`perf/dev-loop-speed`) commit 3 (Rule 28): guard fast-path, `person-only.ts` test budget, Codex binary cache with Windows `Path`/`PATHEXT` lookup, single-server startup. Next: open PR 1, build PR 2.
+PR 381. The stylesheet test passed. Check the cache fixes and CI next.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
-2. Done.
+2. Make the release build fail if `NSAllowsArbitraryLoads` is true. The [packaging spike](./spikes/electron-package/README.md) only prints it.
 3. Done.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later, and `--ignore=GHSA-rfgr-cjwv-66j6` once it allows `semver` 7.8.6 or later (Question 103).
@@ -367,4 +367,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-21 Added guard fast-path short-circuit in `sensitive.ts`, explicit `forAgent` budget in `person-only.ts`, fingerprint-keyed Codex binary cache (with Windows `Path`/`PATHEXT` resolution and Settings refresh clearing), and single-server Codex startup (rule 28).
+- 2026-12-22 Recheck the page when a stylesheet changes state.
