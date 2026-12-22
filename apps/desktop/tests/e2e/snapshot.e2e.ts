@@ -18,6 +18,7 @@ after(async () => {
 
 const text = Schema.decodeUnknownSync(Schema.String);
 const ACTED = { acted: true };
+const firstNameInFrame = /textbox "First name \*" \[required\] \[ref=f\d+e\d+\]/;
 const Page = Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String });
 const treeOf = (read: unknown) =>
   Schema.decodeUnknownSync(Schema.Struct({ read: Page }))(read).read.tree;
@@ -54,14 +55,15 @@ void test(
     assert.equal(title, "Careers at Orchard Lane");
     assert.match(tree, /heading "Careers at Orchard Lane" \[level=1\] \[ref=e\d+\]/);
     // The board's form is in the frame, so its fields carry a frame's refs.
-    for (const field of ["First name", "Last name", "Email"])
-      assert.match(tree, new RegExp(`textbox "${field}.*" \\[ref=f\\d+e\\d+\\]`), field);
+    assert.match(tree, firstNameInFrame);
+    assert.match(tree, /textbox "Last name \*" \[required\] \[ref=f\d+e\d+\]/);
+    assert.match(tree, /textbox "Email \*" \[required\] \[ref=f\d+e\d+\]/);
     assert.match(tree, /button "Submit application" \[ref=f\d+e\d+\]/);
     // A frame from LinkedIn is read as any other frame, as the owner chose on 2026-12-07.
     const withWidget = result.widget.read.tree;
     assert.ok(forms.requests.some((request) => request.path === "/account"));
     assert.match(withWidget, /paragraph \[ref=f\d+e\d+\]: Signed out/);
-    assert.match(withWidget, /textbox "First name.*" \[ref=f\d+e\d+\]/);
+    assert.match(withWidget, firstNameInFrame);
     assert.deepEqual(
       forms.requests.filter((request) => request.submit),
       [],
@@ -110,7 +112,7 @@ void test(
     const page = Schema.decodeUnknownSync(Page)(tools.onEmployer.structuredContent);
     assert.equal(page.address, employer);
     assert.equal(page.title, "Careers at Orchard Lane");
-    assert.match(page.tree, /textbox "First name.*" \[ref=f\d+e\d+\]/);
+    assert.match(page.tree, firstNameInFrame);
     assert.match(page.tree, /paragraph \[ref=f\d+e\d+\]: Signed out/);
     assert.equal(tools.onLinkedIn.isError, false);
     const { tree, ...posting } = Schema.decodeUnknownSync(Page)(tools.onLinkedIn.structuredContent);
@@ -283,9 +285,9 @@ void test(
       noBody: { refused: "read_timed_out" },
       neverAnswers: { refused: "read_timed_out" },
     });
-    assert.match(treeOf(lateForms.late), /textbox "First name.*" \[ref=f\d+e\d+\]/);
+    assert.match(treeOf(lateForms.late), firstNameInFrame);
     assert.deepEqual(lateForms.never, { refused: "read_timed_out" });
-    assert.match(treeOf(lateForms.madeDuringLoad), /textbox "First name.*" \[ref=f\d+e\d+\]/);
+    assert.match(treeOf(lateForms.madeDuringLoad), firstNameInFrame);
     // A wait on a frame leaves Playwright detached when its reader closes, and throws nothing when
     // the renderer crashes (council on #110).
     assert.deepEqual([lateForms.attachedAfterClose, crashed], [false, { ended: true, thrown: [] }]);
