@@ -2,7 +2,7 @@
 // two inputs in the same application, and never a pause of more than a minute.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeTime } from "../../src/main/active-time.ts";
+import { activeTime, applicationAt } from "../../src/main/active-time.ts";
 
 const SECOND = 1000;
 
@@ -59,6 +59,39 @@ void test("each application counts its own time, and another page counts for non
     [7, 4 * SECOND],
     [8, 3 * SECOND],
   ]);
+});
+
+void test("what is counted so far is kept when asked for, and the count goes on", async () => {
+  const { kept, time, inputAt } = counting();
+  await inputAt(0, 7);
+  await inputAt(5, 7);
+  await time.kept();
+  assert.deepEqual(kept, [[7, 5 * SECOND]]);
+  await time.kept();
+  await inputAt(8, 7);
+  await time.leaves();
+  assert.deepEqual(kept.slice(1), [[7, 3 * SECOND]]);
+});
+
+void test("what is asked for waits for the time still being written", async () => {
+  const writing = Promise.withResolvers<void>();
+  const time = activeTime({ now: () => clock.now, keep: () => writing.promise });
+  const clock = { now: 0 };
+  await time.input(7);
+  clock.now = 5 * SECOND;
+  await time.input(7);
+  const leaving = time.leaves();
+  const first = Promise.race([time.kept().then(() => "kept"), writing.promise.then(() => "wrote")]);
+  writing.resolve();
+  assert.equal(await first, "wrote");
+  await leaving;
+});
+
+void test("only the Workspace of an application is one's, and a page with no address is none's", () => {
+  assert.equal(applicationAt("applycalm://app/index.html#workspace/7"), 7);
+  assert.equal(applicationAt("applycalm://app/index.html#applications/7"), undefined);
+  assert.equal(applicationAt("applycalm://app/index.html#workspace/7x"), undefined);
+  assert.equal(applicationAt(""), undefined);
 });
 
 void test("time away from the app does not count, however short", async () => {
