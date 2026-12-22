@@ -9,7 +9,12 @@ import {
   ProviderNotConfirmed,
   readUserSetup,
 } from "../../src/codex/lockdown.ts";
-import { type CodexStart, ConfigUnread, type Provider } from "../../src/codex/provider.ts";
+import {
+  type CodexStart,
+  ConfigUnread,
+  type Provider,
+  providerAt,
+} from "../../src/codex/provider.ts";
 import { lockThread, searchThread, startOwnSetupThread } from "../../src/codex/session.ts";
 import { REQUEST } from "../../scripts/codex/lockdown-run.ts";
 import { type Asked, stubClient } from "./stub-client.ts";
@@ -33,6 +38,11 @@ const SERVER = {
 };
 const HOUSE = "https://llm.made-up.example/v1";
 const MOVED = "https://moved.made-up.example/v1";
+// What ApplyCalm shows and keeps of the two.
+const HOUSE_ORIGIN = "https://llm.made-up.example";
+const MOVED_ORIGIN = "https://moved.made-up.example";
+/** A provider the person confirmed, by its whole address. */
+const confirmedAt = (to: Parameters<typeof providerAt>[0]) => run(providerAt(to));
 const named = (base_url: unknown) => ({
   model_provider: "house",
   model_providers: { house: { name: "House", base_url }, other: { base_url: MOVED } },
@@ -47,24 +57,23 @@ void test("OpenAI's own service needs no confirmation, and any other provider do
   await passes({ chatgpt_base_url: "https://chatgpt.com/backend-api" });
   const other = await asks({ openai_base_url: HOUSE });
   assert.ok(other instanceof ProviderNotConfirmed);
-  assert.equal(other.address, HOUSE);
+  assert.equal(other.address, HOUSE_ORIGIN);
 });
 
 void test("a named provider is asked about by its own address, not the one set for OpenAI", async () => {
-  assert.deepEqual(await providerOf({ ...named(HOUSE), openai_base_url: MOVED }), {
-    name: "house",
-    address: HOUSE,
-  });
+  const house = await providerOf({ ...named(HOUSE), openai_base_url: MOVED });
+  assert.deepEqual([house.name, house.address], ["house", HOUSE_ORIGIN]);
   // Codex sends a provider with no address of its own to OpenAI's.
-  assert.deepEqual(await providerOf(named(null)), { name: "house", address: null });
+  const unset = await providerOf(named(null));
+  assert.deepEqual([unset.name, unset.address], ["house", null]);
 });
 
 void test("a confirmation holds only for the very provider and address the person confirmed", async () => {
-  const confirmed = { name: "house", address: HOUSE };
+  const confirmed = await confirmedAt({ name: "house", address: HOUSE });
   await passes(named(HOUSE), confirmed);
   const moved = await asks(named(MOVED), confirmed);
   assert.ok(moved instanceof ProviderNotConfirmed);
-  assert.equal(moved.address, MOVED);
+  assert.equal(moved.address, MOVED_ORIGIN);
   assert.ok((await asks(named(null), confirmed)) instanceof ProviderNotConfirmed);
   assert.ok((await asks({ openai_base_url: HOUSE }, confirmed)) instanceof ProviderNotConfirmed);
 });
@@ -72,8 +81,53 @@ void test("a confirmation holds only for the very provider and address the perso
 void test("a confirmation kept before ApplyCalm held a named provider's address asks once more", async () => {
   const asked = await asks(named(HOUSE), { name: "house", address: null });
   assert.ok(asked instanceof ProviderNotConfirmed);
-  assert.equal(asked.address, HOUSE);
-  await passes(named(HOUSE), { name: asked.name, address: asked.address });
+  assert.equal(asked.address, HOUSE_ORIGIN);
+  await passes(named(HOUSE), await providerOf(named(HOUSE)));
+  // One kept with the whole address holds no hash, so it asks once more too.
+  const whole = { name: "house", address: HOUSE };
+  assert.ok((await asks(named(HOUSE), whole)) instanceof ProviderNotConfirmed);
+});
+
+// The run's note, the history and the exports keep what the question names, so a token in an address
+// must never leave the reader.
+void test("an address is held by its origin and a hash, and a changed path or token asks again", async () => {
+  const secret = "made-up-secret";
+  const addresses = [
+    `https://llm.made-up.example/${secret}/v1`,
+    `https://llm.made-up.example/v1?key=${secret}`,
+    `https://rana:${secret}@llm.made-up.example/v1`,
+    "https://llm.made-up.example/v1",
+  ];
+  const [first, ...rest] = await Promise.all(addresses.map((url) => providerOf(named(url))));
+  assert.ok(first);
+  for (const provider of [first, ...rest]) {
+    assert.equal(provider.address, "https://llm.made-up.example");
+    assert.equal(JSON.stringify(provider).includes(secret), false);
+  }
+  await passes(named(addresses[0]), first);
+  for (const url of addresses.slice(1))
+    assert.ok((await asks(named(url), first)) instanceof ProviderNotConfirmed, url);
+
+  const chatgpt_base_url = `https://chatgpt.made-up.example/${secret}/`;
+  const { backend } = await providerOf({ chatgpt_base_url });
+  assert.equal(backend, "https://chatgpt.made-up.example");
+});
+
+const titled = (name?: string) => ({
+  model_provider: "house",
+  model_providers: { house: name === undefined ? {} : { name } },
+});
+
+// Codex picks Amazon's or Google's service by the entry's own name, whatever the person calls the
+// provider (model-provider/src/provider.rs, create_model_provider).
+void test("a named provider with no address asks again when its entry names another service", async () => {
+  const before = await providerOf(titled("House"));
+  assert.equal(before.address, null);
+  await passes(titled("House"), before);
+  for (const name of ["Amazon Bedrock", "Google Cloud Vertex AI", "OpenAI", undefined])
+    assert.ok((await asks(titled(name), before)) instanceof ProviderNotConfirmed, name);
+  const google = await providerOf(titled("Google Cloud Vertex AI"));
+  assert.equal(google.address, "https://aiplatform.googleapis.com");
 });
 
 // With a ChatGPT sign-in, Codex asks this address which server its runs go to.
@@ -81,13 +135,14 @@ void test("a ChatGPT address other than ChatGPT's own is held in the confirmatio
   const chatgpt_base_url = "https://chatgpt.made-up.example/backend-api/";
   const asked = await asks({ chatgpt_base_url });
   assert.ok(asked instanceof ProviderNotConfirmed);
-  assert.equal(asked.backend, chatgpt_base_url);
-  const confirmed = { name: null, address: null, backend: chatgpt_base_url };
+  assert.equal(asked.backend, "https://chatgpt.made-up.example");
+  const confirmed = await confirmedAt({ name: null, address: null, backend: chatgpt_base_url });
   await passes({ chatgpt_base_url }, confirmed);
   const moved = { chatgpt_base_url: "https://moved.made-up.example/backend-api/" };
   assert.ok((await asks(moved, confirmed)) instanceof ProviderNotConfirmed);
   const both = { ...named(HOUSE), chatgpt_base_url };
-  assert.ok((await asks(both, { name: "house", address: HOUSE })) instanceof ProviderNotConfirmed);
+  const house = await confirmedAt({ name: "house", address: HOUSE });
+  assert.ok((await asks(both, house)) instanceof ProviderNotConfirmed);
 });
 
 // Codex asks `chatgpt_base_url` only for a ChatGPT sign-in, and only for a provider that takes
@@ -114,7 +169,7 @@ void test("a leftover ChatGPT address is asked about only for a sign-in that use
 void test("an address set for OpenAI's own provider entry is asked about", async () => {
   const asked = await asks({ model_providers: { openai: { base_url: HOUSE } } });
   assert.ok(asked instanceof ProviderNotConfirmed);
-  assert.equal(asked.address, HOUSE);
+  assert.equal(asked.address, HOUSE_ORIGIN);
 });
 
 const runtime = (region: string) => ({
@@ -126,13 +181,13 @@ const runtime = (region: string) => ({
 // (model-provider/src/amazon_bedrock/runtime.rs), so a region can name another host.
 void test("a Bedrock provider's region is part of its address, and names no other host", async () => {
   const east = await providerOf(runtime("us-east-1"));
-  assert.equal(east.address, "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1");
+  assert.equal(east.address, "https://bedrock-runtime.us-east-1.amazonaws.com");
   await passes(runtime("us-east-1"), east);
   assert.ok((await asks(runtime("eu-west-1"), east)) instanceof ProviderNotConfirmed);
 
   const mantle = { model_providers: { "amazon-bedrock": { aws: { region: "us-east-1" } } } };
   const { address } = await providerOf({ model_provider: "amazon-bedrock", ...mantle });
-  assert.equal(address, "https://bedrock-mantle.us-east-1.api.aws/openai/v1");
+  assert.equal(address, "https://bedrock-mantle.us-east-1.api.aws");
 
   // Codex picks the endpoint by the entry's own name, whatever the person calls the provider.
   const renamed = { name: "Amazon Bedrock Runtime", aws: { region: "made-up.example/" } };
@@ -151,18 +206,15 @@ void test("a Bedrock provider's region is part of its address, and names no othe
 // Codex takes these from its environment, which config/read does not tell (model-provider-info).
 void test("a local provider is asked about by the address Codex's environment gives it", async () => {
   const ollama = { model_provider: "ollama" };
-  assert.equal((await providerOf(ollama)).address, "http://localhost:11434/v1");
-  assert.equal(
-    (await providerOf({ model_provider: "lmstudio" })).address,
-    "http://localhost:1234/v1",
-  );
+  assert.equal((await providerOf(ollama)).address, "http://localhost:11434");
+  assert.equal((await providerOf({ model_provider: "lmstudio" })).address, "http://localhost:1234");
   assert.equal(
     (await providerOf(ollama, { env: { CODEX_OSS_PORT: "8080" } })).address,
-    "http://localhost:8080/v1",
+    "http://localhost:8080",
   );
   const env = { CODEX_OSS_BASE_URL: HOUSE, CODEX_OSS_PORT: "8080" };
-  assert.equal((await providerOf(ollama, { env })).address, HOUSE);
-  const local = { name: "ollama", address: "http://localhost:11434/v1" };
+  assert.equal((await providerOf(ollama, { env })).address, HOUSE_ORIGIN);
+  const local = await confirmedAt({ name: "ollama", address: "http://localhost:11434/v1" });
   assert.ok((await asks(ollama, local, { env })) instanceof ProviderNotConfirmed);
 });
 
@@ -172,9 +224,9 @@ const localAt = async (port: string) =>
 // Codex reads its port as a u16 and takes its own for anything else (model-provider-info).
 void test("a local port Codex cannot read counts as none", async () => {
   for (const port of ["made-up", "70000", " 8080", "-1", "80.5", "0x50", "+", ""])
-    assert.equal(await localAt(port), "http://localhost:11434/v1", port);
-  assert.equal(await localAt("65535"), "http://localhost:65535/v1");
-  assert.equal(await localAt("+08080"), "http://localhost:8080/v1");
+    assert.equal(await localAt(port), "http://localhost:11434", port);
+  assert.equal(await localAt("65535"), "http://localhost:65535");
+  assert.equal(await localAt("+08080"), "http://localhost:8080");
 });
 
 // Windows reads a variable whatever its case, and Node passes on the spelling that sorts first.
@@ -182,24 +234,31 @@ void test("on Windows a local address counts whatever the case of its variable",
   const ollama = { model_provider: "ollama" };
   const at = async (env: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
     (await providerOf(ollama, { env, platform })).address;
-  assert.equal(await at({ Codex_Oss_Base_Url: HOUSE }, "win32"), HOUSE);
-  assert.equal(await at({ codex_oss_port: "8080" }, "win32"), "http://localhost:8080/v1");
+  assert.equal(await at({ Codex_Oss_Base_Url: HOUSE }, "win32"), HOUSE_ORIGIN);
+  assert.equal(await at({ codex_oss_port: "8080" }, "win32"), "http://localhost:8080");
   const both = { codex_oss_base_url: MOVED, Codex_Oss_Base_Url: HOUSE };
-  assert.equal(await at(both, "win32"), HOUSE);
-  assert.equal(await at({ Codex_Oss_Base_Url: HOUSE }, "linux"), "http://localhost:11434/v1");
+  assert.equal(await at(both, "win32"), HOUSE_ORIGIN);
+  assert.equal(await at({ Codex_Oss_Base_Url: HOUSE }, "linux"), "http://localhost:11434");
   const region = { env: { Aws_Region: "made-up.example/" }, platform: "win32" } as const;
   const runtimeOnly = { config: { model_provider: "amazon-bedrock-runtime" } };
   const refused = await failure(readUserSetup(runtimeOnly, NO_SKILLS, region));
   assert.ok(refused instanceof ConfigUnread);
 });
 
-void test("a cloud provider Codex carries is asked about by name until the person gives it an address", async () => {
-  for (const name of ["amazon-bedrock", "amazon-bedrock-runtime", "gcp"]) {
-    assert.deepEqual(await providerOf({ model_provider: name }), { name, address: null });
+void test("a cloud provider Codex carries is asked about again once the person gives it an address", async () => {
+  const google = "https://aiplatform.googleapis.com";
+  const carried = [
+    ["amazon-bedrock", null],
+    ["amazon-bedrock-runtime", null],
+    ["gcp", google],
+  ] as const;
+  for (const [name, address] of carried) {
+    const own = await providerOf({ model_provider: name });
+    assert.deepEqual([own.name, own.address], [name, address]);
     const moved = { model_provider: name, model_providers: { [name]: { base_url: HOUSE } } };
-    const asked = await asks(moved, { name, address: null });
+    const asked = await asks(moved, own);
     assert.ok(asked instanceof ProviderNotConfirmed);
-    assert.equal(asked.address, HOUSE);
+    assert.equal(asked.address, HOUSE_ORIGIN);
   }
 });
 
@@ -210,6 +269,8 @@ void test("a provider whose address ApplyCalm cannot read starts nothing, even o
     { model_provider: "house", model_providers: { house: "made-up" } },
     named(7),
     named(" "),
+    named("llm.made-up.example/v1"),
+    named("file:///made-up"),
     { chatgpt_base_url: " " },
     { openai_base_url: " " },
     { model_providers: { openai: { base_url: 7 } } },
@@ -244,11 +305,11 @@ void test("no locked thread starts at a named or local provider's address the pe
   for (const config of settings)
     for (const open of [lockThread, searchThread]) {
       const asked: Asked[] = [];
-      const confirmedProvider = { name: config.model_provider, address: HOUSE };
+      const confirmedProvider = await confirmedAt({ name: config.model_provider, address: HOUSE });
       const request = { ...REQUEST, cwd: "/made-up/run", server: SERVER, env, confirmedProvider };
       const refused = await failure(open(stubClient(config, asked), request));
       assert.ok(refused instanceof ProviderNotConfirmed, String(refused));
-      assert.equal(refused.address, MOVED);
+      assert.equal(refused.address, MOVED_ORIGIN);
       assert.equal(
         asked.some(({ method }) => method === "thread/start"),
         false,

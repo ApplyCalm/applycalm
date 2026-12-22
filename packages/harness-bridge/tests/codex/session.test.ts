@@ -7,6 +7,7 @@ import { Cause, Effect, Exit, Fiber, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer, ProviderNotConfirmed } from "../../src/codex/lockdown.ts";
+import { providerAt } from "../../src/codex/provider.ts";
 import { PicturesUnsupported } from "../../src/codex/traits.ts";
 import {
   CatalogUnread,
@@ -28,7 +29,7 @@ import { onSession, readSession, replaySession } from "./replay.ts";
 
 // The thread the record script started, with the stand-in values the recording holds.
 const ADDRESS = `http://${STAND_INS.modelHost}/v1`;
-const CONFIRMED = { name: null, address: ADDRESS };
+const CONFIRMED = Effect.runSync(providerAt({ name: null, address: ADDRESS }));
 const THREAD: ThreadRequest = {
   ...REQUEST,
   cwd: `${STAND_INS.root}/run`,
@@ -83,11 +84,7 @@ void test("a turn says once that it starts, on a thread that started, before the
 });
 
 // The search thread the record script started: the locked thread without ApplyCalm's server.
-const SEARCH: SearchRequest = {
-  ...SEARCH_REQUEST,
-  cwd: THREAD.cwd,
-  confirmedProvider: CONFIRMED,
-};
+const SEARCH: SearchRequest = { ...SEARCH_REQUEST, cwd: THREAD.cwd, confirmedProvider: CONFIRMED };
 
 // scripts/record-search.ts wrote the recording only after Codex offered its own search and none of
 // ApplyCalm's tools, and after no canary but the global AGENTS.md reached the model or the search.
@@ -118,13 +115,13 @@ void test("no thread starts when the person's Codex sends runs to an address the
       Effect.gen(function* () {
         const replay = yield* replaySession(readSession("locked-turn"));
         const client = yield* makeCodexClient(replay.transport, lockedAnswer);
-        const confirmedProvider = { ...CONFIRMED, address: "elsewhere" };
+        const confirmedProvider = { ...CONFIRMED, hash: "of-another-address" };
         return yield* Effect.flip(lockThread(client, { ...THREAD, confirmedProvider }));
       }),
     ),
   );
   assert.ok(refused instanceof ProviderNotConfirmed, String(refused));
-  assert.equal(refused.address, ADDRESS);
+  assert.equal(refused.address, new URL(ADDRESS).origin);
 });
 
 /** The recording, cut off just after Codex answers `turn/start`, as when Codex exits mid-turn. */

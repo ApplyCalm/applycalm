@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { Cause, Effect, Exit, Option, Schema } from "effect";
 import { CodexGone, CodexRefused, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer } from "../../src/codex/lockdown.ts";
+import { providerAt } from "../../src/codex/provider.ts";
 import { lockThread, runTurn, turnStartParams } from "../../src/codex/session.ts";
 import { CodexTurnFailed } from "../../src/codex/turn-failure.ts";
 import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
@@ -21,7 +22,7 @@ const THREAD = {
     authorization: STAND_INS.authorization,
     toolTimeoutSec: 60,
   },
-  confirmedProvider: { name: null, address: ADDRESS },
+  confirmedProvider: Effect.runSync(providerAt({ name: null, address: ADDRESS })),
 };
 const COMPLETED = '"status":"completed","error":null';
 

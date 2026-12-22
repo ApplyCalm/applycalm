@@ -9,6 +9,7 @@ import { Effect, Schema } from "effect";
 import { CLIENT_INFO, initialize, makeCodexClient } from "../src/codex/client.ts";
 import { codexHarness } from "../src/codex/harness.ts";
 import { startCodex } from "../src/codex/process.ts";
+import { providerAt } from "../src/codex/provider.ts";
 import { importTurn } from "../src/tools/import-task.ts";
 import type { ImportProposal } from "../src/tools/import.ts";
 import { startImportTools } from "../src/tools/server.ts";
@@ -87,7 +88,8 @@ await Effect.runPromise(
 
 const received: ImportProposal[] = [];
 const tools = await startImportTools({ files: [FILE.name], propose: (p) => received.push(p) });
-const harness = codexHarness({ program: "codex", env, confirmedProvider: { name: null, address } });
+const confirmedProvider = Effect.runSync(providerAt({ name: null, address }));
+const harness = codexHarness({ program: "codex", env, confirmedProvider });
 const server = { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 };
 // The scripted model acts only on a request that carries this marker.
 const turn = importTurn([FILE]);

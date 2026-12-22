@@ -60,9 +60,10 @@ void test("the provider the person confirmed is read back as they confirmed it, 
   assert.equal(statSync(file).mode & 0o777, keptMode(0o600));
 });
 
-void test("a ChatGPT address the person confirmed is read back with it", async (t) => {
+void test("a ChatGPT address and the hash the person confirmed are read back with it", async (t) => {
   const file = fileIn(t);
-  const provider = { name: null, address: null, backend: "https://chatgpt.made-up.example/" };
+  const backend = "https://chatgpt.made-up.example";
+  const provider = { name: null, address: null, backend, hash: "made-up" };
   await providerStore(file).write(provider);
   assert.deepEqual(await providerStore(file).read(), provider);
 });

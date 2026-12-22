@@ -39,10 +39,16 @@ export type FindOutcome =
 export type ConfirmedProvider = Provider;
 
 /** The provider `asked` names, which the person may confirm. */
-export const providerAsked = ({ name, address, backend }: ProviderNotConfirmed): Provider => ({
+export const providerAsked = ({
+  name,
+  address,
+  backend,
+  hash,
+}: ProviderNotConfirmed): Provider => ({
   name,
   address,
   ...(backend === undefined ? {} : { backend }),
+  ...(hash === undefined ? {} : { hash }),
 });
 
 /**
