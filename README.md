@@ -46,9 +46,9 @@ There is nothing to download yet. The first builds will appear under this reposi
 
 **Windows 10 or later.** Run the `.exe` file. If a blue window says Windows protected your PC, press **More info**, then **Run anyway**. The installer needs no administrator.
 
-**Debian and Ubuntu.** In the folder of the download, run `sudo apt install ./ApplyCalm-<version>-linux-amd64.deb`. Choose this package over the AppImage where you can.
+**Debian and Ubuntu.** In the folder of the download, run `sudo apt install ./ApplyCalm-<version>-linux-amd64.deb`. Choose this package over the AppImage where you can, as it also sets up the sandbox.
 
-**Other Linux systems.** Make the AppImage executable with `chmod +x`, then open it. Some systems block the sandbox that Chromium uses to contain web pages. The AppImage then runs without it.
+**Other Linux systems.** Make the AppImage executable with `chmod +x`, then open it. Some systems, such as Ubuntu 24.04, block the sandbox that keeps web pages apart from your files. The AppImage then says so and closes. On Debian and Ubuntu, use the `.deb` instead.
 
 `SHA256SUMS.txt` on the same page lists each file's checksum. [PRIVACY.md](./docs/PRIVACY.md) says what ApplyCalm keeps on your computer and how to delete it.
 

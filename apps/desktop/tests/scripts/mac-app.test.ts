@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkTransport, macApps, tightenTransport } from "../../scripts/mac-app.ts";
+import { checkMacApp, checkTransport, macApps, tightenTransport } from "../../scripts/mac-app.ts";
 
 const plist = (loads: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
@@ -84,6 +84,26 @@ void test("the build finds the app of each processor it packed", () => {
     rmSync(join(output, "mac"), { recursive: true });
     rmSync(join(output, "mac-arm64"), { recursive: true });
     assert.throws(() => macApps(output), /no app/i);
+  } finally {
+    rmSync(output, { recursive: true });
+  }
+});
+
+void test("an app whose signature does not cover its files fails the build", () => {
+  const { output, app } = madeApp(plist(NONE));
+  try {
+    assert.throws(() => checkMacApp(app, { signed: false, forTests: false }), /codesign/);
+  } finally {
+    rmSync(output, { recursive: true });
+  }
+});
+
+void test("a test copy passes unsigned, as the next build replaces its files in place", () => {
+  const { output, app } = madeApp(plist(NONE));
+  try {
+    assert.doesNotThrow(() => checkMacApp(app, { signed: false, forTests: true }));
+    writeFileSync(join(app, "Contents", "Info.plist"), plist(ANY));
+    assert.throws(() => checkMacApp(app, { signed: false, forTests: true }), /ArbitraryLoads/);
   } finally {
     rmSync(output, { recursive: true });
   }

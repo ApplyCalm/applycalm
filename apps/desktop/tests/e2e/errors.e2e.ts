@@ -2,10 +2,11 @@
 // a log file, says so above every pane and goes on. One as the app starts quits it, in a test run
 // with no box. The test build fails on cue (test-run.ts).
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { ENCRYPTED_MARK } from "../../src/main/kept-sign-ins.ts";
 import {
   exitCodeOf,
   freshFolder,
@@ -134,6 +135,25 @@ void test(
     assert.ok(logged.includes(`The folder could not be made: ${workspace}`), logged);
     // The system's own error stays in the log, under the app's.
     assert.match(logged, /\[cause\]: Error: EEXIST/);
+    neverInFront();
+  },
+);
+
+void test(
+  "an unsigned build stops on the folder a signed one used, and leaves its sign-ins as they are",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("errors-unsigned");
+    // The tests' build is unsigned, as a developer release is. A signed one left these two files.
+    writeFileSync(join(userData, ENCRYPTED_MARK), "");
+    const profile = join(userData, "Partitions", "applycalm-profile-1");
+    mkdirSync(profile, { recursive: true });
+    const cookies = join(profile, "Cookies");
+    writeFileSync(cookies, "made-up encrypted sign-ins");
+    assert.equal(await exitCodeOf(userData), 1);
+    assert.match(readFileSync(logOf(userData), "utf8"), /A signed build encrypted the sign-ins/);
+    assert.equal(readFileSync(cookies, "utf8"), "made-up encrypted sign-ins");
+    assert.deepEqual(readdirSync(profile), ["Cookies"]);
     neverInFront();
   },
 );

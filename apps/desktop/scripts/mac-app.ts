@@ -30,10 +30,15 @@ export function checkTransport(app: string): void {
 
 /**
  * Fails unless the finished `app` would open on another Mac: its signature covers every file, and
- * a signed build has the ticket from Apple's check inside it and passes Gatekeeper.
+ * a signed build has the ticket from Apple's check inside it and passes Gatekeeper. A test build
+ * stays on this Mac, and its next build replaces files in it without signing again.
  */
-export function checkMacApp(app: string, signed: boolean): void {
+export function checkMacApp(
+  app: string,
+  { signed, forTests }: Readonly<{ signed: boolean; forTests: boolean }>,
+): void {
   checkTransport(app);
+  if (forTests) return;
   const run = (command: string, ...args: string[]) => {
     execFileSync(command, [...args, app], { stdio: "inherit" });
   };

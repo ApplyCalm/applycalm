@@ -58,7 +58,7 @@ async function afterPack({ appOutDir, electronPlatformName }: AfterPackContext):
  * key to the person's own account without asking. macOS gives it to whoever signed the app: an
  * unsigned app is known by its exact bytes, so each update would ask for the keychain password.
  */
-function encryptsCookies({ installer }: BuildTarget, { signed }: Signing): boolean {
+export function encryptsCookies({ installer }: BuildTarget, { signed }: Signing): boolean {
   return installer === "windows" || (installer === "mac" && signed);
 }
 
