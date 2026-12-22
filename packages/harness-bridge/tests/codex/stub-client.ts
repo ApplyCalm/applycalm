@@ -7,7 +7,12 @@ export interface Asked {
   readonly params: unknown;
 }
 
-export function stubClient(config: Readonly<Record<string, unknown>>, calls: Asked[]) {
+/** A Codex signed in with an OpenAI API key, unless `account` says otherwise. */
+export function stubClient(
+  config: Readonly<Record<string, unknown>>,
+  calls: Asked[],
+  account: unknown = { account: { type: "apiKey" }, requiresOpenaiAuth: true },
+) {
   const events = Effect.runSync(PubSub.unbounded<CodexEvent>());
   const client: CodexClient = {
     request: (method, params, schema) => {
@@ -21,6 +26,7 @@ export function stubClient(config: Readonly<Record<string, unknown>>, calls: Ask
         });
       }
       if (method === "config/read") return Schema.decodeUnknownEffect(schema)({ config });
+      if (method === "account/read") return Schema.decodeUnknownEffect(schema)(account);
       if (method === "skills/list") return Schema.decodeUnknownEffect(schema)({ data: [] });
       if (method === "thread/start")
         return Schema.decodeUnknownEffect(schema)({ thread: { id: "own-thread-1" } });

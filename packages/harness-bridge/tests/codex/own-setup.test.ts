@@ -123,6 +123,6 @@ void test("startOwnSetupThread enforces provider confirmation and server name ch
   assert.equal(threadId, "own-thread-1");
   assert.deepEqual(
     okCalls.map((call) => call.method),
-    ["initialize", "config/read", "thread/start"],
+    ["initialize", "config/read", "account/read", "thread/start"],
   );
 });

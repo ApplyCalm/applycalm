@@ -30,7 +30,7 @@ import {
   searchThreadStart,
   SkillsAnswer,
 } from "./lockdown.ts";
-import { ConfigUnread, type Provider } from "./provider.ts";
+import { AccountAnswer, ConfigUnread, type Provider } from "./provider.ts";
 import type { HarnessTurn, SearchTurn, TurnPicture } from "../harness.ts";
 import { startCodex } from "./process.ts";
 import { checkPictures, modelTraits, type TurnChoice } from "./traits.ts";
@@ -49,26 +49,31 @@ export type ThreadRequest = SearchRequest & Pick<LockedThread, "server">;
 
 const ThreadStarted = Schema.Struct({ thread: Schema.Struct({ id: Schema.String }) });
 
-// The person's own config, as T3 Code reads it. One ApplyCalm cannot read starts no thread.
-const readConfig = (client: CodexClient, cwd: string) =>
-  client
-    .request("config/read", { cwd, includeLayers: false }, ConfigAnswer)
-    .pipe(
-      Effect.catchTag("SchemaError", (error) =>
-        Effect.fail(new ConfigUnread({ message: String(error) })),
-      ),
+// The person's own config, as T3 Code reads it, and their sign-in, which together say where the
+// runs go. One ApplyCalm cannot read starts no thread.
+const readConfig = (client: CodexClient, { cwd, env }: SearchRequest) =>
+  Effect.gen(function* () {
+    const config = yield* client.request(
+      "config/read",
+      { cwd, includeLayers: false },
+      ConfigAnswer,
     );
-
-const startOf = ({ env }: SearchRequest) => (env === undefined ? {} : { env });
+    const account = yield* client.request("account/read", {}, AccountAnswer);
+    return { config, start: { account, ...(env === undefined ? {} : { env }) } };
+  }).pipe(
+    Effect.catchTag("SchemaError", (error) =>
+      Effect.fail(new ConfigUnread({ message: String(error) })),
+    ),
+  );
 
 // Makes the handshake and reads the person's setup, which every locked thread switches off.
 const readSetup = (client: CodexClient, request: SearchRequest) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     // As T3 Code does: read the person's MCP servers and skills, to switch each off by name.
-    const config = yield* readConfig(client, request.cwd);
+    const { config, start } = yield* readConfig(client, request);
     const skills = yield* client.request("skills/list", { cwds: [request.cwd] }, SkillsAnswer);
-    const setup = yield* readUserSetup(config, skills, startOf(request));
+    const setup = yield* readUserSetup(config, skills, start);
     yield* checkProvider(setup, request.confirmedProvider);
     yield* checkServers(setup);
     return setup;
@@ -155,8 +160,8 @@ export const writeCatalog = (codex: CatalogRequest) =>
 export const startOwnSetupThread = (client: CodexClient, request: ThreadRequest) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
-    const config = yield* readConfig(client, request.cwd);
-    const setup = yield* readUserSetup(config, { data: [] }, startOf(request));
+    const { config, start } = yield* readConfig(client, request);
+    const setup = yield* readUserSetup(config, { data: [] }, start);
     yield* checkProvider(setup, request.confirmedProvider);
     yield* checkServers(setup);
     const started = yield* client.request(

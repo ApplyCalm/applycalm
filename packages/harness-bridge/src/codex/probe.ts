@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Data, Effect, PubSub, Redacted, Schema } from "effect";
 import { CLIENT_INFO, type CodexClient, type CodexEvent, CodexGone, initialize } from "./client.ts";
+import { AccountAnswer } from "./provider.ts";
 import { checkPictures } from "./traits.ts";
 
 /** No Codex program ran from the PATH or path the run gives it. */
@@ -49,10 +50,6 @@ export const codexInstalled = (program: string, env: Readonly<Record<string, str
     Effect.map((printed) => parseCodexVersion(printed.stdout)),
   );
 
-const AccountAnswer = Schema.Struct({
-  account: Schema.NullOr(Schema.Struct({ type: Schema.String })),
-  requiresOpenaiAuth: Schema.Boolean,
-});
 const ModelConfig = Schema.Struct({
   config: Schema.Struct({
     model: Schema.optionalKey(Schema.NullOr(Schema.String)),

@@ -10,7 +10,7 @@ import {
   readUserSetup,
 } from "../../src/codex/lockdown.ts";
 import { type CodexStart, ConfigUnread, type Provider } from "../../src/codex/provider.ts";
-import { lockThread, searchThread } from "../../src/codex/session.ts";
+import { lockThread, searchThread, startOwnSetupThread } from "../../src/codex/session.ts";
 import { REQUEST } from "../../scripts/codex/lockdown-run.ts";
 import { type Asked, stubClient } from "./stub-client.ts";
 
@@ -23,9 +23,14 @@ const providerOf = (config: Settings, start?: CodexStart) =>
   run(readUserSetup({ config }, NO_SKILLS, start)).then((setup) => setup.provider);
 const asks = async (config: Settings, confirmed?: Provider, start?: CodexStart) =>
   failure(checkProvider(await run(readUserSetup({ config }, NO_SKILLS, start)), confirmed));
-const passes = async (config: Settings, confirmed?: Provider) =>
-  run(checkProvider(await run(readUserSetup({ config }, NO_SKILLS)), confirmed));
+const passes = async (config: Settings, confirmed?: Provider, start?: CodexStart) =>
+  run(checkProvider(await run(readUserSetup({ config }, NO_SKILLS, start)), confirmed));
 
+const SERVER = {
+  url: "http://127.0.0.1/mcp",
+  authorization: "Bearer made-up",
+  toolTimeoutSec: 60,
+};
 const HOUSE = "https://llm.made-up.example/v1";
 const MOVED = "https://moved.made-up.example/v1";
 const named = (base_url: unknown) => ({
@@ -83,6 +88,26 @@ void test("a ChatGPT address other than ChatGPT's own is held in the confirmatio
   assert.ok((await asks(moved, confirmed)) instanceof ProviderNotConfirmed);
   const both = { ...named(HOUSE), chatgpt_base_url };
   assert.ok((await asks(both, { name: "house", address: HOUSE })) instanceof ProviderNotConfirmed);
+});
+
+// Codex asks `chatgpt_base_url` only for a ChatGPT sign-in, and only for a provider that takes
+// OpenAI's (model-provider/src/provider.rs, route_responses_api_provider).
+const API_KEY = { account: { type: "apiKey" }, requiresOpenaiAuth: true };
+const CHATGPT = { account: { type: "chatgpt" }, requiresOpenaiAuth: true };
+
+void test("a leftover ChatGPT address is asked about only for a sign-in that uses it", async () => {
+  const leftover = { chatgpt_base_url: "https://chatgpt.made-up.example/backend-api/" };
+  await passes(leftover, undefined, { account: API_KEY });
+  const house = { ...named(HOUSE), ...leftover };
+  const own = { account: null, requiresOpenaiAuth: false };
+  assert.equal((await providerOf(house, { account: own })).backend, undefined);
+  // Codex names no account for one it could not renew, and a later version may name another kind.
+  const unknown = [
+    { account: null, requiresOpenaiAuth: true },
+    { account: { type: "made-up" }, requiresOpenaiAuth: true },
+  ];
+  for (const account of [CHATGPT, ...unknown])
+    assert.ok((await asks(leftover, undefined, { account })) instanceof ProviderNotConfirmed);
 });
 
 // Codex 0.179.0 refuses such a config before it answers. A later version may take it.
@@ -198,6 +223,16 @@ void test("a provider whose address ApplyCalm cannot read starts nothing, even o
     );
 });
 
+void test("each kind of thread reads the sign-in before it asks about a ChatGPT address", async () => {
+  const config = { chatgpt_base_url: "https://chatgpt.made-up.example/backend-api/" };
+  const request = { ...REQUEST, cwd: "/made-up/run", server: SERVER };
+  for (const open of [lockThread, searchThread, startOwnSetupThread]) {
+    assert.equal(await run(open(stubClient(config, [], API_KEY), request)), "own-thread-1");
+    const refused = await failure(open(stubClient(config, [], CHATGPT), request));
+    assert.ok(refused instanceof ProviderNotConfirmed, String(refused));
+  }
+});
+
 // The confirmed address of a named provider is in Codex's answer under its name, and of a local one
 // in the environment Codex starts with.
 void test("no locked thread starts at a named or local provider's address the person did not confirm", async () => {
@@ -206,16 +241,11 @@ void test("no locked thread starts at a named or local provider's address the pe
     { model_provider: "ollama" },
   ];
   const env = { CODEX_OSS_BASE_URL: MOVED };
-  const server = {
-    url: "http://127.0.0.1/mcp",
-    authorization: "Bearer made-up",
-    toolTimeoutSec: 60,
-  };
   for (const config of settings)
     for (const open of [lockThread, searchThread]) {
       const asked: Asked[] = [];
       const confirmedProvider = { name: config.model_provider, address: HOUSE };
-      const request = { ...REQUEST, cwd: "/made-up/run", server, env, confirmedProvider };
+      const request = { ...REQUEST, cwd: "/made-up/run", server: SERVER, env, confirmedProvider };
       const refused = await failure(open(stubClient(config, asked), request));
       assert.ok(refused instanceof ProviderNotConfirmed, String(refused));
       assert.equal(refused.address, MOVED);
