@@ -1,0 +1,91 @@
+// A turn on a stand-in for a provider's command line tool, in a temporary folder removed after.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Effect, Result } from "effect";
+import { cliHarness, inspectCli } from "../../src/cli/harness.ts";
+import type { CliProvider } from "../../src/cli/provider.ts";
+
+function plant(folder: string, tool: CliProvider) {
+  const program = join(folder, tool);
+  const words = [process.execPath, join(import.meta.dirname, "replay.ts"), folder, tool];
+  writeFileSync(
+    program,
+    `#!/bin/sh
+ELECTRON_RUN_AS_NODE=1 exec ${words.map((word) => JSON.stringify(word)).join(" ")} "$@"
+`,
+    { mode: 0o755 },
+  );
+  return program;
+}
+
+export async function withTool<A>(
+  provider: CliProvider,
+  work: (tool: Awaited<ReturnType<typeof toolIn>>) => Promise<A>,
+  signedOut = false,
+): Promise<A> {
+  const folder = await mkdtemp(join(tmpdir(), "cli-tool-"));
+  try {
+    if (signedOut) writeFileSync(join(folder, "signed-out"), "");
+    return await work(toolIn(folder, provider));
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+const parts = {
+  prompt: "Only fill the form.",
+  compactPrompt: "Keep the answers.",
+  task: "Fill it",
+};
+
+const ended = async (run: Effect.Effect<string, { readonly step: string }>) => {
+  const result = await Effect.runPromise(Effect.result(run));
+  return Result.isFailure(result) ? result.failure.step : result.success;
+};
+
+function toolIn(folder: string, provider: CliProvider) {
+  const env = { PATH: process.env["PATH"] ?? "", HOME: folder, OPENAI_API_KEY: "sample" };
+  const setup = { program: plant(folder, provider), env };
+  const cwd = join(folder, "run");
+  mkdirSync(cwd);
+  const said: string[] = [];
+  const found: string[] = [];
+  let starts = 0;
+  const base = {
+    ...parts,
+    cwd,
+    started: () => {
+      starts += 1;
+    },
+    said: async (words: string) => {
+      said.push(words);
+    },
+  };
+  const server = { url: "http://127.0.0.1:1/mcp", authorization: "Bearer sample-token" };
+  const turn = { ...base, server: { ...server, toolTimeoutSec: 60 } };
+  const search = {
+    ...base,
+    found: async (addresses: readonly string[]) => {
+      found.push(...addresses);
+    },
+  };
+  const harness = (model: string) => {
+    const made = cliHarness(() => setup, `${provider}/${model}`);
+    if (!made) throw new Error("No harness");
+    return made;
+  };
+  return {
+    cwd,
+    said,
+    found,
+    starts: () => starts,
+    turn: (model: string) => harness(model).runTurn(turn),
+    run: (model: string, pictures: { kind: "png"; bytes: Uint8Array }[] = []) =>
+      ended(harness(model).runTurn({ ...turn, pictures })),
+    search: (model: string) => ended(harness(model).runSearch(search)),
+    models: () => Effect.runPromise(Effect.result(inspectCli(provider, setup, folder))),
+    kept: (name: string) => readFile(join(folder, name), "utf8"),
+  };
+}
