@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { gitIn } from "../lib.ts";
-import { planTests, redCheck } from "../red-check.ts";
+import { planTests, redCheck, runFault } from "../red-check.ts";
 import { changesBetween, type PullRequest } from "../tests-changed.ts";
 
 const none: PullRequest = { labels: [], body: "" };
@@ -132,4 +132,78 @@ void test("each test goes to the program its suite runs on", () => {
     electron: ["packages/core/tests/runs.test.ts", "apps/desktop/tests/renderer/frame.test.ts"],
     e2e: 1,
   });
+});
+
+const settled = (front: string, text = "Text.") => `---\r\n${front}\r\n---\r\n${text}\r\n`;
+
+void test("a playbook's settings are read with Windows line ends, and ones that cannot be read are code", () => {
+  const path = "playbooks/planted.md";
+  const sameIn = (before: string, now: string) => {
+    gitIn(root, ["checkout", "--quiet", "--detach", base]);
+    const from = commit({ [path]: before });
+    return changesBetween(root, from, commit({ [path]: now })).map((one) => one.sameSettings);
+  };
+  const [apply, send] = [settled("buttons: [Apply]"), settled("buttons: [Apply, Send]")];
+  assert.deepEqual(sameIn(apply, send), [false]);
+  assert.deepEqual(sameIn(apply, settled("buttons: [Apply]", "New text.")), [true]);
+  assert.deepEqual(sameIn(apply, apply.replaceAll("\r\n", "\n")), [true]);
+  assert.deepEqual(sameIn("Text.\n", "Text, and no settings.\n"), [false]);
+});
+
+const result = (name: string, code: number, output: string) => ({ name, code, output, ms: 1 });
+
+void test("only a failed test counts as one, and any other failure is told with its cause", () => {
+  for (const output of [
+    " 3 pass\n 1 fail\n",
+    "\u001B[31m 1 fail\u001B[0m\n",
+    "ℹ pass 0\nℹ fail 2\nℹ cancelled 0\n",
+    "ℹ fail 0\nℹ cancelled 1\n",
+  ])
+    assert.equal(runFault([result("bun", 1, output)]), undefined, output);
+  assert.equal(runFault([result("bun", 0, " 1 pass\n 0 fail\n")]), undefined);
+  for (const broken of [
+    result("electron", 127, "Error: spawn electron ENOENT\n"),
+    result("bun", 1, 'error: preload not found: "./gone.ts"\n'),
+    result("bun", 137, " 3 pass\n 0 fail\n"),
+    result("temporary folder", 1, "Could not remove /tmp/x: EACCES\n"),
+  ]) {
+    const message = runFault([result("bun", 1, " 1 fail\n"), broken]) ?? "";
+    assert.ok(message.includes(`${broken.name} ended with ${String(broken.code)}`), message);
+    assert.ok(message.includes(broken.output.trim()), message);
+  }
+});
+
+void test("a runner that stops before its tests on the base is an error, not a failed test", async () => {
+  gitIn(root, ["checkout", "--quiet", "--detach", base]);
+  const from = commit({ "bunfig.toml": '[test]\npreload = ["./gone.ts"]\n' });
+  const head = commit({ "bunfig.toml": "", [SOURCE]: FIXED, [TEST]: testOf(4) });
+  const verdict = await redCheck({ root, base: from, head }, none);
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.message, /bun ended with 1.*preload not found/s);
+});
+
+const twice = (by: number) => `export const twice = (a: number) => a * ${String(by)};\n`;
+
+void test("a helper with a changed test of its own is the code under test", async () => {
+  const [helper, own] = ["packages/sum/tests/twice.ts", "packages/sum/tests/twice.test.ts"];
+  gitIn(root, ["checkout", "--quiet", "--detach", base]);
+  const from = commit({ [helper]: twice(3), [own]: "// None yet.\n" });
+  const head = commit({
+    [helper]: twice(2),
+    [own]:
+      'import { test, expect } from "bun:test";\nimport { twice } from "./twice.ts";\ntest("twice", () => expect(twice(2)).toBe(4));\n',
+  });
+  const verdict = await redCheck({ root, base: from, head }, none);
+  assert.equal(verdict.ok, true, verdict.message);
+});
+
+void test("a new helper with no test of its own reaches the base, so a test that proves nothing is refused", async () => {
+  const verdict = await verdictOn({
+    [SOURCE]: `${FIXED}// A note.\n`,
+    "packages/sum/tests/seed.ts": "export const seed = 1;\n",
+    [TEST]:
+      'import { test, expect } from "bun:test";\nimport { seed } from "./seed.ts";\ntest("one", () => expect(seed).toBe(1));\n',
+  });
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.message, /pass without the change/);
 });

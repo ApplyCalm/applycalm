@@ -111,8 +111,12 @@ function takenAnywhere(
       for (const name of names) used.add(`${own ?? entries.get(plain)}:${name}`);
     }
     // The build starts a file by its path, as "src/pi/prompt.ts", and takes all of it.
-    for (const { kind, text } of tokens)
-      if (kind === "string" && /[\w-]\.tsx?$/.test(text)) used.add(posix.basename(text));
+    // The address of an import says which names it takes, so it counts above alone.
+    for (const [at, { kind, text }] of tokens.entries()) {
+      const isImport = /^(?:from|import)$/.test(tokens[at - 1]?.text ?? "");
+      if (kind === "string" && !isImport && /[\w-]\.tsx?$/.test(text))
+        used.add(posix.basename(text));
+    }
   }
   return used;
 }

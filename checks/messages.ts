@@ -1,3 +1,4 @@
+import { tokenize, type Token } from "./lexer.ts";
 import { withoutComments, type Finding } from "./lib.ts";
 
 /** A file by its path in the repository, with its text. */
@@ -89,7 +90,18 @@ function readCatalog(file: TextFile, findings: Finding[]): Catalog | undefined {
 function compare(source: Catalog, other: Catalog): Finding[] {
   const missing = [...source.keys].filter((key) => !other.keys.has(key));
   const extra = [...other.keys].filter((key) => !source.keys.has(key));
+  const mixed = [...source.keys].filter(
+    (key) => other.keys.has(key) && source.plurals.has(key) !== other.plurals.has(key),
+  );
   return [
+    ...mixed.map((key) => {
+      const [here, there] = source.plurals.has(key) ? ["plain", "plural"] : ["plural", "plain"];
+      return fault(
+        other.path,
+        `The key "${key}" is ${there} in English and ${here} here.`,
+        "Give it plural forms in every language, or in none.",
+      );
+    }),
     ...missing.map((key) =>
       fault(other.path, `The key "${key}" is missing.`, "Add the key with its translation."),
     ),
@@ -123,15 +135,19 @@ function usedKeys(sources: readonly TextFile[], findings: Finding[]): Set<string
   return used;
 }
 
-/** The text of a call from `from`, just after its key, to the bracket that closes it. */
-function restOfCall(code: string, from: number): string {
-  let depth = 1;
-  let at = from;
-  for (; at < code.length && depth > 0; at += 1) {
-    if (code[at] === "(") depth += 1;
-    else if (code[at] === ")") depth -= 1;
+/** Whether the object literal that `tokens` starts with has `count` among its own properties. */
+function givesCount(tokens: readonly Token[]): boolean {
+  let depth = 0;
+  for (const [at, { kind, text }] of tokens.entries()) {
+    const [before, after] = [tokens[at - 1]?.text ?? "", tokens[at + 1]?.text ?? ""];
+    const isKey = ["{", ","].includes(before) && [":", ",", "}"].includes(after);
+    if (kind === "word" && text === "count" && depth === 1 && isKey) return true;
+    if (kind !== "punct") continue;
+    if ("{[(".includes(text)) depth += 1;
+    else if ("}])".includes(text)) depth -= 1;
+    if (depth === 0) return false;
   }
-  return code.slice(from, at);
+  return false;
 }
 
 /** A fault for each call of a plural message with no count, since i18next then shows its bare key. */
@@ -145,9 +161,13 @@ function countlessCalls(sources: readonly TextFile[], english: readonly Catalog[
       const key = call[2] ?? "";
       const name = key.includes(":") ? key : `${DEFAULT_NAMESPACE}:${key}`;
       // The match ends on the comma before the options, or on the bracket of a call with none.
-      const rest = call[0].endsWith(")") ? "" : restOfCall(code, call.index + call[0].length);
-      if (!plurals.has(name) || /\bcount\b/.test(rest)) return [];
-      const message = `The message "${key}" is plural, and a call of it gives no count.`;
+      if (!plurals.has(name)) return [];
+      const alone = call[0].endsWith(")");
+      const options = alone ? [] : tokenize(code.slice(call.index + call[0].length));
+      if (givesCount(options)) return [];
+      const why =
+        alone || options[0]?.text === "{" ? "gives no count" : "must pass { count } directly";
+      const message = `The message "${key}" is plural, and a call of it ${why}.`;
       return [fault(path, message, `Write \`t("${key}", { count })\`.`)];
     });
   });

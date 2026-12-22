@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { gitIn, withoutRepository } from "./lib.ts";
 import { ELECTRON_TESTS } from "./run-bun-unit.ts";
 import { runAll, runInOwnTemp, type Task, type TaskResult } from "./run-parallel.ts";
@@ -73,6 +74,19 @@ function tasksOf(plan: Plan, root: string, cwd: string): Task[] {
 
 const failed = (results: readonly TaskResult[]) => results.filter((result) => result.code !== 0);
 
+/** The count of failed tests Bun ends with, or Node, which counts one that ran too long by itself. */
+const FAILED_TESTS = /^(?: *[1-9]\d* fail|[ℹ#] (?:fail|cancelled) [1-9]\d*)$/m;
+
+/** What kept a runner from its tests' end, or undefined when each that failed names failed tests. */
+export function runFault(results: readonly TaskResult[]): string | undefined {
+  const broken = failed(results).filter(
+    ({ output }) => !FAILED_TESTS.test(stripVTControlCharacters(output)),
+  );
+  if (broken.length === 0) return undefined;
+  const causes = broken.map(({ name, code, output }) => `${name} ended with ${code}:\n${output}`);
+  return `[red-check] The changed tests did not run to their end.\n${causes.join("\n")}`;
+}
+
 /** Makes a copy of the base in `copy`, with its packages, and puts the change's test files in it. */
 async function copyBase(range: Range, copy: string, changes: readonly Change[]): Promise<void> {
   const { root, base, head } = range;
@@ -91,7 +105,17 @@ async function copyBase(range: Range, copy: string, changes: readonly Change[]):
   );
   if (install?.code !== 0)
     throw new Error(`The base's packages did not install:\n${install?.output}`);
-  const tests = changes.filter((change) => ["test", "support"].includes(kindOf(change)));
+  // A helper with a changed test of its own is the code under test, so the base keeps its own.
+  const tested = new Set(
+    changes
+      .filter((change) => kindOf(change) === "test" && change.adds)
+      .map(({ path }) => path.replace(/\.test\.tsx?$/, "")),
+  );
+  const tests = changes.filter(
+    (change) =>
+      ["test", "support"].includes(kindOf(change)) &&
+      !tested.has(change.path.replace(/\.tsx?$/, "")),
+  );
   for (const { path, removed } of tests) {
     if (removed) rmSync(join(copy, path), { force: true });
     else gitIn(copy, ["checkout", "--quiet", gitIn(root, ["rev-parse", head]).trim(), "--", path]);
@@ -112,7 +136,10 @@ export async function redCheck(range: Range, pull: PullRequest): Promise<Verdict
         : "no test gained a line";
     return { ok: true, message: `Nothing to run: ${why}.` };
   }
-  const now = failed(await runInOwnTemp(tasksOf(plan, range.root, range.root)));
+  const results = await runInOwnTemp(tasksOf(plan, range.root, range.root));
+  const fault = runFault(results);
+  if (fault !== undefined) return { ok: false, message: fault };
+  const now = failed(results);
   if (now.length > 0) {
     const output = now.map((result) => result.output).join("\n");
     return {
@@ -123,8 +150,10 @@ export async function redCheck(range: Range, pull: PullRequest): Promise<Verdict
   const copy = mkdtempSync(join(tmpdir(), "applycalm-red-check-"));
   try {
     await copyBase(range, copy, changes);
-    const before = failed(await runInOwnTemp(tasksOf(plan, range.root, copy)));
-    if (before.length > 0) {
+    const before = await runInOwnTemp(tasksOf(plan, range.root, copy));
+    const stopped = runFault(before);
+    if (stopped !== undefined) return { ok: false, message: `On the base: ${stopped}` };
+    if (failed(before).length > 0) {
       return {
         ok: true,
         message: `Changed test files: ${count}. One or more fails without the change, as the rule asks.`,

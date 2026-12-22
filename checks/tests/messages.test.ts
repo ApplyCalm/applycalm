@@ -163,3 +163,38 @@ void test("a message is plain or plural, not both", () => {
   const found = messagesOf([en(both)], [source('t("jobs");')]);
   assert.equal(found[0], 'The key "jobs" is a plain message and a plural one.');
 });
+
+void test("a message is plural in every language or in none", () => {
+  const plain = '{ "list": { "jobs": "x" } }';
+  const inArabic = messagesOf([en(plain), ar(plurals(ARABIC_FORMS))], [source('t("list.jobs");')]);
+  assert.deepEqual(inArabic, ['The key "list.jobs" is plain in English and plural here.']);
+  const inEnglish = messagesOf([en(plurals(ENGLISH_FORMS)), ar(plain)], [usesJobs]);
+  assert.deepEqual(inEnglish, ['The key "list.jobs" is plural in English and plain here.']);
+});
+
+void test("the count is a property of the options the call itself writes", () => {
+  const messages = [en(plurals(ENGLISH_FORMS)), ar(plurals(ARABIC_FORMS))];
+  const none = 'The message "list.jobs" is plural, and a call of it gives no count.';
+  for (const options of [
+    '{ context: "count" }',
+    "{ name: say({ count }) }",
+    "{ count2: 1 }",
+    "{ label: item.count }",
+    '{ label: "count" }',
+  ])
+    assert.deepEqual(
+      messagesOf(messages, [source(`t("list.jobs", ${options});`)]),
+      [none],
+      options,
+    );
+  for (const options of [
+    "{ count }",
+    '{ name: ")", count: f(1) }',
+    "{ ...rest, count: n }",
+    '{ label: "a)", count }',
+  ])
+    assert.deepEqual(messagesOf(messages, [source(`t("list.jobs", ${options});`)]), [], options);
+  assert.deepEqual(messagesOf(messages, [source('t("list.jobs", options);')]), [
+    'The message "list.jobs" is plural, and a call of it must pass { count } directly.',
+  ]);
+});

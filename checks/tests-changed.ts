@@ -139,7 +139,9 @@ export function findTestsChangedFaults(changes: readonly Change[], pull: PullReq
   ];
 }
 
-const settingsOf = (text: string): string => /^---\n[\s\S]*?\n---\n/.exec(text)?.[0] ?? "";
+/** The settings above a playbook's text, with the line ends the build reads, if it has any. */
+const settingsOf = (text: string): string | undefined =>
+  /^---\n[\s\S]*?\n---\n/.exec(text.replaceAll("\r\n", "\n"))?.[0];
 
 /** Every file `head` changes since it left `base`, in the repository at `root`. */
 export function changesBetween(root: string, base: string, head: string): Change[] {
@@ -158,8 +160,8 @@ export function changesBetween(root: string, base: string, head: string): Change
     const path = named[at + 1];
     if (at % 2 === 1 || path === undefined) return [];
     const settings = (commit: string) => settingsOf(gitIn(root, ["show", `${commit}:${path}`]));
-    const sameSettings =
-      status === "M" && path.startsWith("playbooks/") && settings(from) === settings(head);
+    const kept = status === "M" && path.startsWith("playbooks/") ? settings(from) : undefined;
+    const sameSettings = kept !== undefined && kept === settings(head);
     const adds = status === "A" || added.get(path) === true;
     return [{ path, removed: status === "D", adds, sameSettings }];
   });

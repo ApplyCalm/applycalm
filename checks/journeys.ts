@@ -2,7 +2,7 @@
 // Arabic. The screens come from the app's own source, and apps/desktop/tests/e2e/journeys.ts names
 // the test of each.
 import type { Journey } from "../apps/desktop/tests/e2e/journeys.ts";
-import { blankComments } from "./lexer.ts";
+import { blankComments, matchingToken, tokenize, type Token } from "./lexer.ts";
 import type { Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
@@ -68,31 +68,78 @@ export function screensIn(sources: readonly TextFile[]): Map<string, string> {
   return screens;
 }
 
-/** The statement of `text` around `offset`, from a line with no indent to the next such line. */
-function statementAt(text: string, offset: number): string {
-  const starts = [...text.matchAll(/^[^\s)}\]]/gm)].map(({ index }) => index);
-  const from = starts.findLast((start) => start <= offset) ?? 0;
-  return text.slice(from, starts.find((start) => start > offset) ?? text.length);
+/** The helpers of the end-to-end tests that start the app in the language they are given. */
+const STARTS = new Set(["startApp", "appWith", "startOnSettings"]);
+
+const isCode = (token: Token | undefined, text: string): boolean =>
+  token?.kind !== "string" && token?.text === text;
+
+const endOf = (tokens: readonly Token[], open: number): number =>
+  matchingToken(tokens, open, "(", ")");
+
+/** Where the statement at `at` ends: a block, another loop or a call. */
+function bodyEnd(tokens: readonly Token[], at: number): number {
+  if (isCode(tokens[at], "{")) return matchingToken(tokens, at, "{", "}");
+  if (isCode(tokens[at], "for")) return bodyEnd(tokens, endOf(tokens, at + 1) + 1);
+  const open = tokens.findIndex((token, i) => i >= at && isCode(token, "("));
+  return open === -1 ? tokens.length : endOf(tokens, open);
+}
+
+interface Loop {
+  /** The first name it gives each turn, as `language` in `[language, file]`. */
+  readonly name: string;
+  /** Every string of the list it runs over. */
+  readonly strings: readonly string[];
+  readonly from: number;
+  readonly to: number;
+}
+
+function loopsIn(tokens: readonly Token[]): Loop[] {
+  return tokens.flatMap((token, at) => {
+    if (!isCode(token, "for") || !isCode(tokens[at + 1], "(")) return [];
+    const end = endOf(tokens, at + 1);
+    const of = tokens.findIndex((one, i) => i > at && i < end && isCode(one, "of"));
+    const name = tokens.slice(at + 3, of).find(({ kind }) => kind === "word")?.text;
+    if (of === -1 || name === undefined) return [];
+    const named = tokens.findIndex(
+      (one, i) => isCode(one, "const") && tokens[i + 1]?.text === tokens[of + 1]?.text,
+    );
+    const isNamed = tokens[of + 1]?.kind === "word" && named !== -1;
+    const closes = tokens.findIndex((one, i) => i > named && isCode(one, ";"));
+    const list = isNamed ? tokens.slice(named, closes) : tokens.slice(of, end);
+    const strings = list.filter(({ kind }) => kind === "string").map(({ text }) => text);
+    return [{ name, strings, from: end, to: bodyEnd(tokens, end + 1) }];
+  });
 }
 
 interface Test {
-  readonly code: string;
-  /** What its loops run over, each list as the file writes it. */
-  readonly lists: readonly string[];
+  readonly opensPreview: boolean;
+  /** What the loops run over whose name the test starts the app with. */
+  readonly languages: readonly string[];
 }
 
-function testOf(text: string, title: string): Test | undefined {
-  const quoted = [`"${title}"`, `\`${title}\``].map((name) => text.indexOf(name));
-  const at = quoted.find((index) => index !== -1);
-  if (at === undefined) return undefined;
-  const code = statementAt(text, at);
-  const named = found(code, /\bof ([A-Z_]+)\)/g).map((name) => text.indexOf(`const ${name} = `));
+function testOf(tokens: readonly Token[], title: string): Test | undefined {
+  const at = tokens.findIndex(
+    ({ kind, text }, i) => kind === "string" && text === title && isCode(tokens[i - 2], "test"),
+  );
+  if (at === -1) return undefined;
+  const end = endOf(tokens, at - 1);
+  const calls = tokens.flatMap(({ kind, text }, i) =>
+    kind === "word" && i > at && i < end && isCode(tokens[i + 1], "(") ? [{ text, i }] : [],
+  );
+  const starts = calls.filter(({ text }) => STARTS.has(text));
+  // The name before a colon is a property's own, as in `{ language: "en" }`.
+  const takes = (from: number, name: string) =>
+    tokens
+      .slice(from, endOf(tokens, from + 1))
+      .some((one, i) => isCode(one, name) && !isCode(tokens[from + i + 1], ":"));
   return {
-    code,
-    lists: [
-      ...found(code, /\bof (\[[\s\S]*?\])(?: as const)?\)/g),
-      ...named.filter((index) => index !== -1).map((index) => statementAt(text, index)),
-    ],
+    opensPreview:
+      calls.some(({ text }) => text === "openScreen") ||
+      tokens.slice(at, end).some(({ kind, text }) => kind === "string" && /#preview\//.test(text)),
+    languages: loopsIn(tokens)
+      .filter(({ name, from, to }) => starts.some(({ i }) => i > from && i < to && takes(i, name)))
+      .flatMap(({ strings }) => strings),
   };
 }
 
@@ -108,21 +155,20 @@ const LANGUAGES = ["en", "ar"] as const;
 function journeyFaults(screen: string, journey: Journey, tests: readonly TextFile[]): Finding[] {
   const path = `${E2E}${journey.file}`;
   const file = tests.find((candidate) => candidate.path === path);
-  const test = file === undefined ? undefined : testOf(blankComments(file.text), journey.title);
+  const test = file === undefined ? undefined : testOf(tokenize(file.text), journey.title);
   if (test === undefined) {
     const message = `The journey of "${screen}" is not in ${journey.file}: ${journey.title}`;
     return [fault(MAP, message, "Name a test of that file by its title, as the file writes it.")];
   }
-  if (/\bopenScreen\(|#preview\//.test(test.code)) {
+  if (test.opensPreview) {
     const message = `The journey of "${screen}" opens a preview page: ${journey.title}`;
     return [fault(path, message, "Name a test that opens the app's own screen.")];
   }
-  const runsIn = (language: string) => test.lists.some((list) => list.includes(`"${language}"`));
-  return LANGUAGES.filter((language) => !runsIn(language)).map((language) =>
+  return LANGUAGES.filter((language) => !test.languages.includes(language)).map((language) =>
     fault(
       path,
       `The journey of "${screen}" does not run in "${language}": ${journey.title}`,
-      'Run it for each language of ["en", "ar"].',
+      `Loop over ["en", "ar"], and start the app in each with ${[...STARTS].join(", ")}.`,
     ),
   );
 }
