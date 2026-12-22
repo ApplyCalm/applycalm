@@ -12,12 +12,6 @@ export interface FillControl {
 export const currentWhile = (current: Current, still: () => boolean): Current =>
   Object.assign(() => still() && current(), { unsent: current.unsent });
 
-/** Whether the person pressed no Send it on the forms of `application` since this was asked. */
-export function unsentSince(runs: Pick<Runs, "sent">, application: number): () => boolean {
-  const sends = runs.sent.get(application);
-  return () => runs.sent.get(application) === sends;
-}
-
 // How many times the person moved the first tab from the browser bar, in each app's runs.
 const moves = new WeakMap<Pick<Runs, "driven">, number>();
 
@@ -25,14 +19,26 @@ const movesOf = (runs: Pick<Runs, "driven">): number => moves.get(runs) ?? 0;
 
 export const barMoved = (runs: Pick<Runs, "driven">) => moves.set(runs, movesOf(runs) + 1);
 
+// How many of those moves came before each request was made.
+const movesBefore = new WeakMap<() => boolean, number>();
+
+/** Whether the person pressed no Send it on the forms of `application` since this was asked. */
+export function unsentSince(runs: Pick<Runs, "sent" | "driven">, application: number) {
+  const sends = runs.sent.get(application);
+  const unsent = () => runs.sent.get(application) === sends;
+  movesBefore.set(unsent, movesOf(runs));
+  return unsent;
+}
+
 /**
- * `scope` as it is queued. A turn no request asked for counts the presses of Send it from here, and
- * a fill the person's moves of the tab it is about to take too (Next 103).
+ * `scope` as it is queued. A turn no request asked for counts the presses of Send it from here. A
+ * fill counts the person's moves of the tab it is about to take too, since it was asked (Next 103).
  */
 export function asQueued(runs: Runs, scope: AnyScope): AnyScope {
   const asked = { unsent: unsentSince(runs, scope.application), ...scope };
   if (!("fillSite" in asked)) return asked;
-  const [{ unsent }, before] = [asked, movesOf(runs)];
+  const { unsent } = asked;
+  const before = movesBefore.get(unsent) ?? movesOf(runs);
   return { ...asked, unsent: () => unsent() && movesOf(runs) === before };
 }
 
