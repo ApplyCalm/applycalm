@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { endTree, powershell, shimProgram } from "../../src/main/windows-tools.ts";
+
+const root = mkdtempSync(join(tmpdir(), "applycalm-windows-tools-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+void test("PowerShell starts by its full path, so no program of that name on the PATH runs", () => {
+  const path = "WindowsPowerShell\\v1.0\\powershell.exe";
+  assert.equal(powershell({ SystemRoot: "D:\\Windows" }), `D:\\Windows\\System32\\${path}`);
+  assert.equal(powershell({}), `C:\\Windows\\System32\\${path}`);
+  assert.equal(powershell({ SYSTEMROOT: "Windows" }), `C:\\Windows\\System32\\${path}`);
+});
+
+void test("the end of a script also names every program it started", () => {
+  assert.deepEqual(endTree({ SYSTEMROOT: "D:\\Windows" }, 4321), {
+    command: "D:\\Windows\\System32\\taskkill.exe",
+    args: ["/pid", "4321", "/t", "/f"],
+  });
+});
+
+const SHIM = [
+  "@ECHO off",
+  "GOTO start",
+  ":find_dp0",
+  "SET dp0=%~dp0",
+  "EXIT /b",
+  ":start",
+  "SETLOCAL",
+  "CALL :find_dp0",
+];
+
+/** Writes npm's command file for a program at `target`, whose last line is `run`. */
+function plantShim(name: string, run: string): string {
+  const folder = join(root, name);
+  mkdirSync(join(folder, "node_modules"), { recursive: true });
+  writeFileSync(join(folder, "node_modules", "madeup.exe"), "");
+  const shim = join(folder, "madeup.cmd");
+  writeFileSync(shim, [...SHIM, run, ""].join("\r\n"));
+  return shim;
+}
+
+void test("npm's command file that only starts a program gives that program", () => {
+  const shim = plantShim("native", '"%dp0%\\node_modules\\madeup.exe"   %*');
+  assert.equal(shimProgram(shim), join(root, "native", "node_modules", "madeup.exe"));
+});
+
+void test("a command file that does anything else gives no program", () => {
+  assert.equal(
+    shimProgram(plantShim("more", '"%dp0%\\node_modules\\madeup.exe" --all %*')),
+    undefined,
+  );
+  assert.equal(shimProgram(join(root, "none", "madeup.cmd")), undefined);
+});
+
+// A tool can be hundreds of megabytes, and reading it would freeze the window.
+void test("only a command file is read, never a program", () => {
+  const shim = plantShim("program", '"%dp0%\\node_modules\\madeup.exe"   %*');
+  const program = join(root, "program", "madeup.exe");
+  renameSync(shim, program);
+  assert.equal(shimProgram(program), undefined);
+});
+
+void test("a command file the system refuses to open gives no program", () => {
+  const shim = plantShim("refused", "madeup %*");
+  chmodSync(shim, 0o000);
+  assert.equal(shimProgram(shim), undefined);
+});

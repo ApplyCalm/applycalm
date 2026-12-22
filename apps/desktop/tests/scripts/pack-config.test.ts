@@ -1,15 +1,32 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+import type { Configuration } from "electron-builder";
 import { buildTarget } from "../../scripts/build-target.ts";
-import { packConfig } from "../../scripts/pack-config.ts";
+import { ABOUT, packConfig } from "../../scripts/pack-config.ts";
+import type { Signing } from "../../scripts/signing.ts";
 
-const configOf = (...args: string[]) =>
+const packed = (args: readonly string[], signing: Signing) =>
   packConfig(buildTarget(args), {
     output: "/tmp/example",
     electronVersion: "1.2.3",
     distribution: { electronDist: "/tmp/electron" },
+    signing,
+    legal: "/tmp/legal",
   });
+
+const configOf = (...args: string[]) => packed(args, { signed: false });
+
+const encrypts = (signed: boolean, ...args: string[]) =>
+  packed(args, { signed }).electronFuses.enableCookieEncryption;
+
+const AZURE = {
+  endpoint: "https://signing.example",
+  codeSigningAccountName: "example-account",
+  certificateProfileName: "example-profile",
+  publisherName: "Example Publisher",
+};
 
 void test("an app a person installs has its icon, its category and one archive", () => {
   const config = configOf("--mac");
@@ -20,8 +37,10 @@ void test("an app a person installs has its icon, its category and one archive",
 });
 
 void test("an unsigned Mac build picks no identity from the keychain of whoever builds it", () => {
-  assert.equal(configOf("--mac").mac.identity, null);
-  assert.equal(configOf().mac.identity, null);
+  for (const args of [["--mac"], []]) {
+    const { mac }: Configuration = configOf(...args);
+    assert.equal(mac?.identity, null);
+  }
 });
 
 void test("a test build keeps out of the Dock and has a bundle ID of its own", () => {
@@ -33,14 +52,77 @@ void test("a test build keeps out of the Dock and has a bundle ID of its own", (
 
 // An unsigned app's identity is its exact bytes, so after each update macOS would ask the person
 // for their keychain password before the app could read its own cookie key.
-void test("no unsigned Mac build keeps its cookies behind the keychain", () => {
-  for (const args of [[], ["--mac"], ["--test"]]) {
-    assert.equal(configOf(...args).electronFuses.enableCookieEncryption, false, args.join(" "));
+void test("only a build whose cookie key survives an update encrypts its cookies", () => {
+  for (const args of [[], ["--mac"], ["--test"], ["--linux"]]) {
+    assert.equal(encrypts(false, ...args), false, args.join(" "));
   }
+  assert.equal(encrypts(true, "--mac"), true);
+  // Windows ties the key to the person's own account and never asks.
+  assert.equal(encrypts(false, "--win"), true);
+});
+
+void test("a signed Mac build is hardened, notarized and fails without its certificate", () => {
+  const { mac } = packed(["--mac"], { signed: true });
+  assert.equal("identity" in mac, false);
+  assert.equal(mac.hardenedRuntime, true);
+  assert.equal(mac.notarize, true);
+  assert.equal(mac.forceCodeSigning, true);
+  assert.equal(mac.entitlements, mac.entitlementsInherit);
+  const granted = readFileSync(mac.entitlements, "utf8").match(/<key>.*<\/key>/g);
+  assert.deepEqual(granted, ["<key>com.apple.security.cs.allow-jit</key>"]);
+});
+
+void test("an unsigned Mac build is not sent to Apple", () => {
+  assert.equal(configOf("--mac").mac.notarize, false);
+  assert.equal(configOf("--mac").mac.hardenedRuntime, false);
+});
+
+void test("the Windows installer needs no administrator and is signed only with an account", () => {
+  const config = configOf("--win");
+  assert.equal(config.nsis.perMachine, false);
+  assert.equal("azureSignOptions" in config.win, false);
+  const signed = packed(["--win"], { signed: true, azure: AZURE });
+  assert.deepEqual(signed.win, {
+    ...signed.win,
+    azureSignOptions: AZURE,
+    forceCodeSigning: true,
+  });
+});
+
+void test("the Linux packages name the libraries the app needs", () => {
+  const { deb, linux } = configOf("--linux");
+  assert.ok(deb.depends.includes("libnss3"));
+  assert.ok(deb.depends.includes("libgtk-3-0t64 | libgtk-3-0"));
+  assert.equal(linux.executableName, "applycalm");
+});
+
+// Linux menus look in a folder for each size, and electron-builder does not shrink a single picture.
+void test("the Linux packages have the icon in each size a menu looks for", () => {
+  const folder = configOf("--linux").linux.icon;
+  const sizes = readdirSync(folder).map((name) => {
+    const picture = readFileSync(join(folder, name));
+    const width = picture.readUInt32BE(16);
+    assert.equal(picture.readUInt32BE(20), width, name);
+    assert.equal(name, `${width}x${width}.png`);
+    return width;
+  });
+  assert.deepEqual(
+    sizes.toSorted((a, b) => a - b),
+    [16, 24, 32, 48, 64, 128, 256, 512],
+  );
+});
+
+void test("the packages name ApplyCalm as their maker", () => {
+  assert.equal(ABOUT.author, "ApplyCalm");
+});
+
+void test("every build carries the licences of what it holds", () => {
+  for (const args of [[], ["--mac"], ["--win"], ["--linux"], ["--test"]])
+    assert.deepEqual(configOf(...args).extraResources, [{ from: "/tmp/legal", to: "legal" }]);
 });
 
 void test("every build refuses to run as plain Node or to open an inspector", () => {
-  for (const args of [[], ["--mac"], ["--test"]]) {
+  for (const args of [[], ["--mac"], ["--win"], ["--linux"], ["--test"]]) {
     const fuses = configOf(...args).electronFuses;
     assert.equal(fuses.runAsNode, false);
     assert.equal(fuses.enableNodeOptionsEnvironmentVariable, false);

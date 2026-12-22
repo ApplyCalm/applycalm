@@ -38,7 +38,7 @@ Ask every decision with your question tool (`AskUserQuestion` in Claude Code). N
 | `bun run test`               | Runs the unit tests alone                                                                                           |
 | `bun run test:speed`         | Runs the guard unit and speed tests directly                                                                        |
 | `bun run typecheck:spikes`   | Typechecks the archived Phase 0 spikes under `spikes/`                                                              |
-| `bun run desktop:build`      | Builds the desktop app into `apps/desktop/dist/pack`                                                                |
+| `bun run desktop:build`      | Builds the desktop app into `apps/desktop/dist/pack`. `--mac`, `--win` or `--linux` makes that system's installers  |
 | `bun run desktop:dev`        | Runs the desktop app for development: the page with hot reload, and the main process restarted on change            |
 | `bun run desktop:e2e`        | Builds a test copy of the desktop app and runs its functional end-to-end tests on Electron's Node in the background |
 | `bun run desktop:e2e:visual` | Builds a test copy of the desktop app and runs the `apps/desktop/tests/e2e/measured.e2e.ts` visual regression pass  |

@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import {
   accountEnv,
@@ -39,6 +39,7 @@ import {
 import { codexSignIns } from "../../src/main/codex-sign-ins.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { MAX_CODEX_ACCOUNTS, type Settings } from "../../src/shared/settings.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 // The real path, as a named home is kept as the folder its path leads to.
 const root = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-codex-accounts-")));
@@ -74,8 +75,7 @@ void test("Add account makes the account a Codex home in ApplyCalm's data folder
   assert.deepEqual(settings.codexAccounts, [{ id, name: "Work" }]);
   const home = join(data, "codex-accounts", id, "home");
   assert.equal(statSync(home).isDirectory(), true);
-  assert.equal(statSync(home).mode & 0o777, 0o700);
-  assert.equal(statSync(join(data, "codex-accounts", id)).mode & 0o777, 0o700);
+  for (const at of [home, dirname(home)]) assert.equal(statSync(at).mode & 0o777, keptMode(0o700));
   assert.equal(runAccount(data, settings).home, undefined);
 });
 

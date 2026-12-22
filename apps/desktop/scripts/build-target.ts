@@ -10,10 +10,15 @@ const INSTALLERS = {
     output: "pack-mac",
     targets: Platform.MAC.createTarget(["dmg", "zip"], Arch.arm64, Arch.x64),
   },
-  "--win-x64": {
+  "--win": {
     system: "windows",
-    output: "pack-win-x64",
-    targets: Platform.WINDOWS.createTarget("zip", Arch.x64),
+    output: "pack-win",
+    targets: Platform.WINDOWS.createTarget("nsis", Arch.x64),
+  },
+  "--linux": {
+    system: "linux",
+    output: "pack-linux",
+    targets: Platform.LINUX.createTarget(["AppImage", "deb"], Arch.x64),
   },
 } as const;
 

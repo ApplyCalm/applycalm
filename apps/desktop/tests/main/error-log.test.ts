@@ -16,6 +16,7 @@ import { Effect } from "effect";
 import { errorLog } from "../../src/main/error-log.ts";
 import { turnEnds, turnFailure } from "../../src/main/turn-ends.ts";
 import { failingServer } from "../failing-server.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-errors-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -258,13 +259,13 @@ void test("the log's folder and files are the person's own to read", () => {
   const file = freshFile();
   const log = errorLog(file);
   log.write(new Error("private"), "uncaughtException", AT);
-  assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(statSync(join(file, "..")).mode & 0o777, 0o700);
+  assert.equal(statSync(file).mode & 0o777, keptMode(0o600));
+  assert.equal(statSync(join(file, "..")).mode & 0o777, keptMode(0o700));
   log.write(new Error(`big ${"x".repeat(1_500_000)}`), "uncaughtException", LATER);
   log.write(new Error(`big ${"x".repeat(1_500_000)}`), "uncaughtException", LATER);
   log.write(new Error(`big ${"x".repeat(1_500_000)}`), "uncaughtException", LATER);
-  assert.equal(statSync(`${file}.1`).mode & 0o777, 0o600);
-  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(statSync(`${file}.1`).mode & 0o777, keptMode(0o600));
+  assert.equal(statSync(file).mode & 0o777, keptMode(0o600));
 });
 
 void test("an OpenCode deletion warning stays until dismissed, even after another error", () => {

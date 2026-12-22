@@ -1,5 +1,5 @@
 // Checks each provider's tool, and installs a missing one through its vendor's own script.
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +15,7 @@ import {
   readToolVersion,
   type SearchRoots,
 } from "./provider-find.ts";
+import { endTree, powershell } from "./windows-tools.ts";
 
 const INSTALL_TIMEOUT_MS = 5 * 60_000;
 
@@ -88,9 +89,15 @@ export async function checkProvider(
 }
 
 /** Ends a script and every program it started, which share its process group on a Mac and Linux. */
-function stopScript(child: ChildProcess, platform: NodeJS.Platform): void {
-  if (platform === "win32" || child.pid === undefined) {
+function stopScript(child: ChildProcess, { platform, env }: Script): void {
+  if (child.pid === undefined) {
     child.kill();
+    return;
+  }
+  if (platform === "win32") {
+    const { command, args } = endTree(env, child.pid);
+    // taskkill fails for a script that has just ended, and for one it may not end.
+    execFile(command, args, { env }, (error) => error !== null && child.kill());
     return;
   }
   try {
@@ -129,7 +136,7 @@ function runScript(script: Script, signal: AbortSignal): Promise<boolean> {
       stdio: "ignore",
       detached: script.platform !== "win32",
     });
-    const stop = () => stopScript(child, script.platform);
+    const stop = () => stopScript(child, script);
     limit.addEventListener("abort", stop, { once: true });
     const end = (ok: boolean) => {
       limit.removeEventListener("abort", stop);
@@ -156,7 +163,7 @@ export async function installProvider(
   const run =
     platform === "win32"
       ? {
-          command: "powershell.exe",
+          command: powershell(env),
           args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
         }
       : { command: "/bin/sh", args: ["-c", script] };

@@ -1,0 +1,2 @@
+# Windows would otherwise check files out with CRLF, and the playbooks go into the app as they are.
+* text=auto eol=lf

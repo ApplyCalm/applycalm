@@ -30,6 +30,7 @@ import {
   saveForTurn,
 } from "../../src/main/codex-provider.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const id = "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07";
 const confirmed = { name: "Work", address: "https://work.example.test/v1" };
@@ -56,7 +57,7 @@ void test("the provider the person confirmed is read back as they confirmed it, 
     process.umask(previous);
   }
   assert.deepEqual(await providerStore(file).read(), provider);
-  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(statSync(file).mode & 0o777, keptMode(0o600));
 });
 
 void test("a file that holds something else stops a turn as an invalid file, not a confirmed provider", async (t) => {

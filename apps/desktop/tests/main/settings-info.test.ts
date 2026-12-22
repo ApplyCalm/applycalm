@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { buildDiagnostics, readCodexStatus } from "../../src/main/settings-info.ts";
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 async function inFolder<A>(body: (folder: string) => Promise<A>): Promise<A> {
   // Resolve symlinks (e.g. macOS /var -> /private/var) so paths match exportWorkspace's realpath.
@@ -116,7 +117,7 @@ void test("exportWorkspace makes unique 0700 folders, snapshots DB first, and bl
     });
     assert.deepEqual(order, ["db"]);
     assert.ok(first.startsWith(dest));
-    assert.equal(statSync(first).mode & 0o777, 0o700);
+    assert.equal(statSync(first).mode & 0o777, keptMode(0o700));
     assert.equal(readFileSync(join(first, "applycalm.db"), "utf8"), "vacuumed-db");
     assert.equal(readFileSync(join(first, "applications", "001", "job.md"), "utf8"), "# Role\n");
 

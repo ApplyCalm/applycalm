@@ -674,7 +674,9 @@ The design goal: review, answer, take control and submit from a phone, using the
 - **Untrusted content.** Handled by §3.3 (harness lockdown) and §4.4 (action guard). A user who turns on **Run this AI with my own setup** (§3.3) gives up the lockdown for that harness and keeps the action guard. The design assumes a page can fully hijack the model, and limits what a hijacked model can do to filling fields on a confirmed site.
 - **Playbooks ship with the app.** They are reviewed in the repository and bundled with each release. The app does not fetch playbooks at run time.
 - **Distribution.**
-  - Developer releases: unsigned builds, with clear instructions.
+  - Developer releases: unsigned builds, with clear instructions. [RELEASING.md](./RELEASING.md) says how the installers are built, signed and released.
+  - The build turns `NSAllowsArbitraryLoads` off, which electron-builder turns on, and fails if a finished Mac app still has it on. Chromium's own network code opens plain http pages all the same.
+  - The browser's cookies are encrypted on Windows and in signed Mac builds. In an unsigned Mac build each update would lose the sign-ins or ask for the keychain password, so they stay as plain text there and on Linux.
   - Release for everyone: signed and notarized macOS builds, signed Windows installer, auto-update. Non-technical users will not get past an unsigned-app warning.
 
 ---

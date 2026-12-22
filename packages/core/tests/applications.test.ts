@@ -18,6 +18,7 @@ import {
 } from "../src/applications.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, plain, run } from "./folder.ts";
+import { keptMode } from "./kept-mode.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const KESTREL: NewApplication = {
@@ -132,7 +133,7 @@ void test("a recorded job keeps its company and role, no fit, and its descriptio
     const head = JSON.stringify({ company: JOB.company, role: JOB.role });
     const jobPath = join(folder, dir, "job.md");
     assert.equal(readFileSync(jobPath, "utf8"), `---\n${head}\n---\n\n${JOB.description}\n`);
-    assert.equal(statSync(jobPath).mode & 0o777, 0o600);
+    assert.equal(statSync(jobPath).mode & 0o777, keptMode(0o600));
   }));
 
 void test("a second record of the job replaces the first and keeps its folder", () =>

@@ -208,3 +208,43 @@ void test("Windows reads a custom OpenCode data folder regardless of variable ca
   assert.equal(dataHomeOf(env, "darwin"), undefined);
   assert.equal(dataHomeOf({ XDG_DATA_HOME: "/sample" }, "linux"), "/sample");
 });
+
+void test("findTool starts the program behind npm's command file on Windows, with no shell", () => {
+  const roots = { ...rootsIn("windows-npm"), platform: "win32" } as const;
+  const bin = roots.pathDirs[0] ?? "";
+  const program = plantTool(join(bin, "node_modules", "madeup.exe"), "madeup 1.0.0");
+  const start = ["@ECHO off", "GOTO start", ":find_dp0", "SET dp0=%~dp0", "EXIT /b", ":start"];
+  const run = ["SETLOCAL", "CALL :find_dp0", '"%dp0%\\node_modules\\madeup.exe"   %*', ""];
+  writeFileSync(join(bin, "madeup.cmd"), [...start, ...run].join("\r\n"));
+  assert.deepEqual(findTool(SPEC, roots, null), { path: program, foundIn: "path" });
+  // A command file whose program is gone is still the tool Settings reports as failing.
+  rmSync(program);
+  assert.deepEqual(findTool(SPEC, roots, null), { path: join(bin, "madeup.cmd"), foundIn: "path" });
+});
+
+void test("a path the person saved counts on Windows only when it names an .exe", () => {
+  const roots = { ...rootsIn("windows-saved"), platform: "win32" } as const;
+  const saved = plantTool(join(root, "saved", "codex.cmd"), "codex 1.0.0");
+  assert.equal(findTool(SPEC, roots, saved), null);
+  const program = plantTool(join(root, "saved", "codex.EXE"), "codex 1.0.0");
+  assert.deepEqual(findTool(SPEC, roots, program), { path: program, foundIn: "configured" });
+});
+
+void test("findTool looks in the folder a vendor's Windows script installs to", () => {
+  const base = rootsIn("windows-vendor");
+  const localAppData = join(base.home, "AppData", "Local");
+  const roots = { ...base, localAppData, platform: "win32" } as const;
+  const spec = { ...SPEC, windowsDirs: ["Programs/Madeup/bin"] };
+  const exe = plantTool(join(localAppData, "Programs/Madeup/bin/madeup.exe"), "madeup 1.0.0");
+  assert.deepEqual(findTool(spec, roots, null), { path: exe, foundIn: "vendor" });
+  assert.equal(findTool(spec, { ...roots, platform: "darwin" }, null), null);
+});
+
+void test("searchRoots reads Windows' folder for programs, and a test's own in a test", () => {
+  const input = { path: "", home: "C:\\Users\\maya", platform: "win32" } as const;
+  const localAppData = "C:\\Users\\maya\\AppData\\Local";
+  const own = searchRoots({ ...input, providerRoot: undefined, localAppData });
+  assert.equal(own.localAppData, localAppData);
+  const inTest = searchRoots({ ...input, providerRoot: "/example/root", localAppData });
+  assert.equal(inTest.localAppData, join("/example/root", "AppData", "Local"));
+});

@@ -42,6 +42,16 @@ void test("OpenCode and Kiro are found inside their desktop apps", () => {
   assert.equal(findTool(PROVIDERS.kiro, roots, null)?.path, kiro);
 });
 
+void test("Codex and Antigravity are found where their Windows scripts install them", () => {
+  const base = rootsIn("windows-scripts");
+  const localAppData = join(base.home, "AppData", "Local");
+  const roots = { ...base, localAppData, platform: "win32" } as const;
+  const codex = plant(join(localAppData, "Programs", "OpenAI", "Codex", "bin", "codex.exe"));
+  const agy = plant(join(localAppData, "agy", "bin", "agy.exe"));
+  assert.deepEqual(findTool(PROVIDERS.codex, roots, null), { path: codex, foundIn: "vendor" });
+  assert.deepEqual(findTool(PROVIDERS.antigravity, roots, null), { path: agy, foundIn: "vendor" });
+});
+
 void test("Antigravity is found where its IDE downloads agy", () => {
   const roots = rootsIn("antigravity");
   const agy = plant(join(roots.home, ".gemini", "bin", "agy"));
