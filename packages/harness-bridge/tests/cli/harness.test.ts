@@ -61,8 +61,11 @@ void test("Grok Build runs with its own tools refused, and fails when it still u
       assert.ok(calls.includes(`"--deny","${refused}"`), refused);
     assert.ok(!calls.includes("sample-token"));
     assert.ok(!(await tool.kept("run/.grok/config.toml")).includes("sample-token"));
-    // The person's rules, hooks and plugins for other agents are in the home folder.
-    assert.match(await tool.kept("env"), /"HOME":"[^"]*\/run\/home"/);
+    // The person's servers, hooks and plugins, for Grok and for other agents, are in these folders.
+    const env = await tool.kept("env");
+    assert.match(env, /"HOME":"[^"]*\/run\/home"/);
+    assert.match(env, /"GROK_HOME":"[^"]*\/run\/grok"/);
+    assert.match(env, /"GROK_AUTH_PATH":"[^"]*(?<!\/run)\/\.grok\/auth\.json"/);
   });
   for (const model of ["shell", "read", "server", "file"])
     await withTool("grok", async (tool) => assert.equal(await tool.run(model), "lockdown", model));
@@ -101,12 +104,14 @@ void test("Antigravity and Kiro take the model, the tools and the prompt over th
 });
 
 void test("a tool beyond ApplyCalm's ends a turn of Antigravity and of Kiro", async () => {
+  // The second one takes the id of a call that was allowed.
   for (const provider of ["antigravity", "kiro"] as const)
-    await withTool(provider, async (tool) => {
-      tool.stray();
-      assert.equal(await tool.run("two"), "lockdown", provider);
-      assert.deepEqual(tool.said, [], provider);
-    });
+    for (const id of ["foreign", "own"])
+      await withTool(provider, async (tool) => {
+        tool.stray("/sample.txt", id);
+        assert.equal(await tool.run("two"), "lockdown", provider);
+        assert.deepEqual(tool.said, [], provider);
+      });
 });
 
 const read = (path: string) =>

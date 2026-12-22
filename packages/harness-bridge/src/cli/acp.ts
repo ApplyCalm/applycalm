@@ -35,7 +35,7 @@ const REFUSED = ["command", "write_file", "read_url", "execute_url"].map((tool) 
 const KEPT = new Set(["manage_task", "list_resources", "read_resource", "update_steps"]);
 const calls = Schema.decodeUnknownOption(
   Schema.Struct({
-    name: Schema.String,
+    name: Schema.optionalKey(Schema.String),
     rawInput: Schema.optionalKey(
       Schema.Struct({
         ServerName: Schema.optionalKey(Schema.String),
@@ -50,6 +50,7 @@ const calls = Schema.decodeUnknownOption(
 const antigravityAllows = (results: string) => (update: unknown) => {
   const call = Option.getOrUndefined(calls(update));
   if (!call) return false;
+  if (call.name === undefined) return undefined;
   if (KEPT.has(call.name) || call.name.startsWith(`mcp_${AGENT}_`)) return true;
   const path = call.rawInput?.Path;
   if (call.name === "read_file" && path !== undefined)
@@ -119,7 +120,7 @@ const kiroOwn = Schema.is(
 );
 const kiroAllows = (update: unknown) =>
   kiroOwn(update) ||
-  (Option.getOrUndefined(kiroCalls(update))?.rawInput.tool_id.startsWith(`${AGENT}::`) ?? false);
+  Option.getOrUndefined(kiroCalls(update))?.rawInput.tool_id.startsWith(`${AGENT}::`);
 
 // An agent of the run's own names the one server it may use, so Kiro's built-in tools are left out.
 async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {

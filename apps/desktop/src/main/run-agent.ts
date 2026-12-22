@@ -164,6 +164,7 @@ export async function confirmAsk(
 export const stopFor = <T>(agent: Pick<RunAgent, "home" | "providerFile">, outcome: T) =>
   outcome instanceof CodexHomeChanged && homeOutside(agent) ? new AccountFolderChanged() : outcome;
 
+/** The Codex provider's file, or the model the page named for a search, null for Codex's. */
 export type Recipient = string | { readonly searchModel: string | null };
 
 export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | undefined) {
@@ -172,7 +173,7 @@ export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | unde
   if (typeof recipient === "string") return harness === "codex" && agent.providerFile === recipient;
   // Of the rest, only these can search the web for a job named in words.
   if (harness === "pi" || (isCliProvider(harness) && !cliSearches(harness))) return false;
-  return (agent.openCode?.model ?? null) === recipient.searchModel;
+  return (agent.openCode?.model ?? agent.cliModel ?? null) === recipient.searchModel;
 }
 
 /** What stops a Codex turn before it starts: its provider's failed save, or a read that fails now. */

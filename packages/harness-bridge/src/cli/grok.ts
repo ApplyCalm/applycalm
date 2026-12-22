@@ -26,16 +26,20 @@ const locks = [
   "--no-plan",
 ];
 
-// Grok also loads the rules, hooks and plugins of other agents from the home folder, so it gets an
-// empty one. Its own folder keeps the sign-in.
-const envOf = (setup: CliSetup, home: string) => ({
-  ...cliEnv(setup.env),
-  HOME: home,
-  USERPROFILE: home,
-  GROK_HOME:
-    setup.env["GROK_HOME"] ?? join(setup.env["HOME"] ?? setup.env["USERPROFILE"] ?? home, ".grok"),
-  GROK_DISABLE_AUTOUPDATER: "1",
-});
+// Grok loads servers, hooks and plugins from its own folder, and those of other agents from the home
+// folder, so both are the run's own. Only the file of the person's sign-in stays where it is.
+function envOf(setup: CliSetup, home: string, cwd: string) {
+  const { GROK_HOME, HOME, USERPROFILE } = setup.env;
+  const theirs = GROK_HOME ?? join(HOME ?? USERPROFILE ?? home, ".grok");
+  return {
+    ...cliEnv(setup.env),
+    HOME: home,
+    USERPROFILE: home,
+    GROK_HOME: join(cwd, "grok"),
+    GROK_AUTH_PATH: join(theirs, "auth.json"),
+    GROK_DISABLE_AUTOUPDATER: "1",
+  };
+}
 
 const quoted = (value: string) => JSON.stringify(value);
 
@@ -76,7 +80,7 @@ async function commandOf(setup: CliSetup, turn: HarnessTurn, model: string): Pro
       ...locks,
     ],
     cwd: turn.cwd,
-    env: { ...envOf(setup, home), APPLYCALM_MCP_AUTH: turn.server.authorization },
+    env: { ...envOf(setup, home, turn.cwd), APPLYCALM_MCP_AUTH: turn.server.authorization },
   };
 }
 
@@ -139,7 +143,12 @@ export function grokReader(line: string): readonly Heard[] {
 
 /** The models `grok models` lists, which also says when nobody is signed in. */
 export const grokModels = (setup: CliSetup, cwd: string) =>
-  readTool("grok", { program: setup.program, args: ["models"], cwd, env: envOf(setup, cwd) }).pipe(
+  readTool("grok", {
+    program: setup.program,
+    args: ["models"],
+    cwd,
+    env: envOf(setup, cwd, cwd),
+  }).pipe(
     Effect.flatMap((lines) => {
       if (lines.some((line) => /not authenticated|not signed in/iu.test(line)))
         return Effect.fail(fail("sign-in"));

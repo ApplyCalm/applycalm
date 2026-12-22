@@ -16,8 +16,11 @@ export interface AcpCommand {
   readonly session?: Pick<acp.NewSessionRequest, "mcpServers" | "_meta">;
   /** The options set on the new session and then checked, in place of the OpenCode agent's own. */
   readonly select?: readonly Selection[];
-  /** Whether a tool call the agent reports is one it may make. Any other ends the turn. */
-  readonly allows?: (call: acp.SessionUpdate) => boolean;
+  /**
+   * Whether a tool call the agent reports is one it may make, or undefined when the report does not
+   * say which tool it is. Any other call ends the turn.
+   */
+  readonly allows?: (call: acp.SessionUpdate) => boolean | undefined;
 }
 
 export type Selection = readonly [id: string, value: string];
@@ -281,8 +284,9 @@ function callsOf({ allows }: AcpCommand) {
     if (!allows) return true;
     if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update")
       return true;
-    if (allows(update)) known.add(update.toolCallId);
-    return known.has(update.toolCallId);
+    const verdict = allows(update);
+    if (verdict) known.add(update.toolCallId);
+    return verdict ?? known.has(update.toolCallId);
   };
 }
 

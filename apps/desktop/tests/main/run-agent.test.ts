@@ -348,6 +348,11 @@ void test("a provider with its own tool runs from Settings or a pick, and says w
   assert.deepEqual(setupOf(agent), { cliModel: "claude/opus" });
   const { cli, account, model } = agentUsed(agent);
   assert.deepEqual({ cli, account, model }, { cli: "claude", account: null, model: "claude/opus" });
+  // A page that still showed Codex, or another model, did not agree to send the search here.
+  const { acceptsConfirmation } = await import("../../src/main/run-agent.ts");
+  assert.equal(acceptsConfirmation(agent, { searchModel: null }), false);
+  assert.equal(acceptsConfirmation(agent, { searchModel: "claude/sonnet" }), false);
+  assert.equal(acceptsConfirmation(agent, { searchModel: "claude/opus" }), true);
   const picked = runAgent(data, current, { ...OWN, cliModel: "grok/grok-two" });
   assert.equal(agentUsed(picked).cli, "grok");
   assert.deepEqual(runAgent(data, current, OWN), runAgent(data, SETTINGS, OWN));
