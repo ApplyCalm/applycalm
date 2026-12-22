@@ -8,6 +8,8 @@ A check is a command that fails when a rule is broken. The action guard is a par
 
 The rules come from two places: [ENGINEERING.md](./ENGINEERING.md), and the `building-stack` skill, whose rules were written for products that agents build.
 
+The owner approved an exception for GHSA-rwwr-mcmf-whxp on 2026-12-22. The locked `plist` 3.1.0 package only parses XML. [The audit command](../checks/audit.ts) keeps the binary parser advisory active if the version or integrity changes or the lockfile includes another copy.
+
 ## States
 
 | State     | Meaning                                                                                         |
