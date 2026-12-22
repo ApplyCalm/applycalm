@@ -48,7 +48,7 @@ Work on a branch and open a pull request. The branch rules on `main` refuse a di
 ## Finish one feature before starting another
 
 1. Before starting a feature, fetch `origin/main` and check open pull requests. Fix failures, resolve conflicts and finish active reviews before branching off stale code. When a pull request is green and waiting only for the owner to merge it, non-overlapping feature work may proceed on a separate branch from `origin/main`.
-2. Once the [merge gates](./docs/ENGINEERING.md#6-merge-gates) pass, merge an ordinary pull request yourself. When it changes anything on the list in rule 31, tell the owner it is ready, what you verified and what to read, then stop. The owner merges those. The owner chose this split on 2026-12-22.
+2. Once the [merge gates](./docs/ENGINEERING.md#6-merge-gates) pass, merge an ordinary pull request yourself. When it changes anything listed in rule 31 or under guard-related changes in [ENGINEERING §4.5](./docs/ENGINEERING.md), such as a playbook's `allowed_buttons` or the CI configuration, tell the owner it is ready, what you verified and what to read, then stop. The owner merges those. The owner chose this split on 2026-12-22.
 3. Verify that each merged pull request works on updated `origin/main` and record anything dropped if the owner closed it without merging.
 4. Report work on a branch, work waiting for merge and work verified on `main` separately. Count only the last group as delivered. Say which build you tested and what remains unverified.
 

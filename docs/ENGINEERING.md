@@ -262,7 +262,7 @@ A pull request merges only when all of these hold:
 5. The guard release suite passes, if the change touches the guard.
 6. `bun audit`, secret scanning, CodeQL, the workflow check and the dependency review pass.
 7. Every council finding is confirmed and fixed, or dismissed in writing.
-8. The owner reads and merges a security-sensitive pull request ([AGENTS.md](../AGENTS.md), rule 31). An agent may merge any other once gates 1 to 7 pass, as the owner chose on 2026-12-22. A second person's approval becomes required for guard-related changes as soon as there is a second maintainer.
+8. The owner reads and merges a pull request that changes anything listed in [AGENTS.md](../AGENTS.md), rule 31, or under guard-related changes in §4.5. An agent may merge any other once gates 1 to 7 pass, as the owner chose on 2026-12-22. A second person's approval becomes required for guard-related changes as soon as there is a second maintainer.
 
 ---
 
