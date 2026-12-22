@@ -38,6 +38,7 @@ async function runHost(
     | "labelled"
     | "labelled-cases"
     | "covered"
+    | "file-covers"
     | "acts"
     | "takes"
     | "picks"
@@ -132,6 +133,10 @@ export const labelledCasesInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's ticks of the boxes a page draws something over, on `address`. */
 export const coveredInHost = (folder: string, address: string) =>
   runHost(folder, address, "covered");
+
+/** Runs tab-host.ts's uploads to the file fields a page draws a look for, on `address`. */
+export const fileCoversInHost = (folder: string, address: string) =>
+  runHost(folder, address, "file-covers");
 
 /** Runs tab-host.ts's acts of `steps` on `address`, each by its element's role and name. */
 export async function actsInHost(folder: string, address: string, steps: Steps) {

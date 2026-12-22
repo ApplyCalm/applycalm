@@ -51,6 +51,8 @@ export interface Element {
   readonly hidden?: boolean;
   /** The words a person sees on each part the page draws for it, or over a choice it shows. */
   readonly drawn?: readonly string[];
+  /** The words of what the page draws in the very place of a file field it shows. */
+  readonly drawnAt?: readonly string[];
 }
 
 /** The part of a playbook the guard reads (ATS_PLAYBOOKS.md). */
@@ -313,7 +315,8 @@ function fieldRefusal(
   if (act.kind === "upload") {
     const takes = tagOf(element) === "input" && typeOf(element) === "file";
     // The name of a hidden one starts with its question, which tells nothing of its button.
-    const sends = element.hidden === true && (element.drawn ?? [element.name]).some(alsoSends);
+    const named = element.hidden === true ? (element.drawn ?? [element.name]) : [];
+    const sends = [...named, ...(element.drawnAt ?? [])].some(alsoSends);
     return takes && !sends ? undefined : refuse("not_a_file_field");
   }
   const answers =

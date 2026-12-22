@@ -1,0 +1,43 @@
+// Which page sent a form that loads in a tab: a page can send its form into a window it named, and
+// the form leaves on that page's presses (ARCHITECTURE §4.4). A page not known gives none, so no
+// press counts for its form. A change here is the owner's to read line by line (rule 28).
+
+/** A navigation, or the request of one, with the frame it loads in when Electron names it. */
+interface Sent {
+  readonly url: string;
+  readonly frame?: { readonly frameTreeNodeId: number } | null | undefined;
+}
+
+export interface Senders<Page extends object> {
+  /** Notes that `from`, or a page not known, starts the navigation `sent` in `page`. */
+  readonly note: (page: Page, sent: Sent, from: Page | undefined) => void;
+  /** The page that sent the form of the request `sent` in `page`, once for each note. */
+  readonly of: (page: Page, sent: Sent) => Page | undefined;
+}
+
+/** An address without its fragment, which a request leaves out. */
+export const unhashed = (url: string): string => url.split("#", 1)[0] ?? url;
+
+export function sendersOf<Page extends object>(): Senders<Page> {
+  // By the frame's id, so another frame's navigation changes none.
+  const sentInto = new Map<number, { readonly url: string; readonly page: Page | undefined }>();
+  // The addresses that another page sent a frame of this one to, when Electron named no frame.
+  const unnamed = new WeakMap<Page, Set<string>>();
+  return {
+    note: (page, { url, frame }, from) => {
+      const id = frame?.frameTreeNodeId;
+      if (id !== undefined && from === page) sentInto.delete(id);
+      else if (id !== undefined) sentInto.set(id, { url: unhashed(url), page: from });
+      else if (from !== page)
+        unnamed.set(page, (unnamed.get(page) ?? new Set()).add(unhashed(url)));
+    },
+    of: (page, { url, frame }) => {
+      const id = frame?.frameTreeNodeId;
+      if (id === undefined || unnamed.get(page)?.delete(unhashed(url)) === true) return undefined;
+      const sent = sentInto.get(id);
+      if (sent === undefined) return page;
+      sentInto.delete(id);
+      return sent.url === unhashed(url) ? sent.page : undefined;
+    },
+  };
+}

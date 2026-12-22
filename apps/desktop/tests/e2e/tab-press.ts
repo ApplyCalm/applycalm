@@ -6,7 +6,7 @@ import { actTab, type ActScope } from "@applycalm/browser-engine/act";
 import { personActs } from "@applycalm/browser-engine/agent-press";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
-import { dropForms, type HeldForm } from "@applycalm/browser-engine/held";
+import { dropForms, type FormEnd, type HeldForm } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
@@ -26,6 +26,10 @@ export interface Tab {
   readonly controls: BrowserTab;
   readonly reader: PageReader;
   readonly held: HeldForm[];
+  /** How the forms on its line ended, in turn. */
+  readonly ends: FormEnd[];
+  /** What waits for the next line to end. */
+  readonly ending: (() => void)[];
   /** What waits for the next form the tab holds. */
   readonly waiting: (() => void)[];
   readonly run: Run;
@@ -131,6 +135,8 @@ export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>):
     webPreferences: { backgroundThrottling: false },
   });
   const held: HeldForm[] = [];
+  const ends: FormEnd[] = [];
+  const ending: (() => void)[] = [];
   const waiting: (() => void)[] = [];
   const controls = openTab(window, {
     onState: () => undefined,
@@ -144,7 +150,10 @@ export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>):
         held.push(form);
         for (const each of waiting.splice(0)) each();
       },
-      ended: () => undefined,
+      ended: (_form, end) => {
+        ends.push(end);
+        for (const each of ending.splice(0)) each();
+      },
     },
   });
   const { page } = controls;
@@ -154,7 +163,7 @@ export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>):
     await navigateTab(page, reader, run.page, { kind: "job-link" });
     writeFileSync(
       run.result,
-      JSON.stringify(await body({ page, controls, reader, held, waiting, run })),
+      JSON.stringify(await body({ page, controls, reader, held, ends, ending, waiting, run })),
     );
   } finally {
     await reader.close();

@@ -13,6 +13,7 @@ import { chooseCombobox, type FocusNode } from "./combobox.ts";
 import type { Offered } from "./combobox-probe.ts";
 import { pressAnswer } from "./answer.ts";
 import { drawnOver } from "./covered.ts";
+import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
 import { heldChange } from "./held-step.ts";
@@ -33,7 +34,7 @@ import { isOwnRef } from "./labelled-refs.ts";
 import { withElement } from "./links.ts";
 import { besideButton } from "./opens-list.ts";
 import { PersonsTab } from "./owner.ts";
-import { postsRefused } from "./posts.ts";
+import { postsRefused, workerStopped } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
@@ -410,6 +411,12 @@ async function actOnElement(
   const hidden = control.hidden === true;
   const checks = on.act.kind === "check" && !presses;
   if (checks) stillAtWork(on.ended, on.mayDrive);
+  if (on.act.kind === "upload" && !hidden) {
+    const drawnAt = await drawnAtFile(element);
+    if (drawnAt === "unread") return { refused: "not_a_file_field" };
+    const looks = notAllowed(on, { ...control, drawnAt }, frame);
+    if (looks !== undefined) return looks;
+  }
   const drawn = checks && !hidden ? await drawnOver(element, waitOf(on)) : undefined;
   // What is drawn over a box may read as a button that sends, as over one the page hides.
   const sends = drawn === undefined ? undefined : notAllowed(on, { ...control, drawn }, frame);
@@ -487,9 +494,11 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     // Chromium asks for a new window while the act's events run, so before the act ends (§4.5).
     const posted = postsRefused(page);
     const handed = (answer: ActResult): ActResult => {
-      if (postsRefused(page) === posted || "handoff" in answer) return answer;
+      if ("handoff" in answer) return answer;
       // Its reason tells the agent more. The form its page sent has a line in the feed.
       if ("refused" in answer && UNPICKED.has(answer.refused)) return answer;
+      const stopped = workerStopped(page);
+      if (postsRefused(page) === posted && !stopped) return answer;
       return "acted" in answer ? PAGE_POSTED : { ...PAGE_POSTED, kept: false };
     };
     if (act.kind === "scroll")

@@ -10,8 +10,15 @@ import {
   weighNobodys,
   weighSent,
 } from "./agent-press.ts";
-import { type Answer, cancelForm, type FormWatch, holdForm, loadsPage } from "./held.ts";
-import { refusePost } from "./posts.ts";
+import {
+  type Answer,
+  cancelForm,
+  type FormWatch,
+  holdForm,
+  loadsPage,
+  sentByPerson,
+} from "./held.ts";
+import { refusePost, refuseWorkers } from "./posts.ts";
 import { mayPost } from "./presses.ts";
 import { openPages, watchReach } from "./reach.ts";
 
@@ -49,7 +56,7 @@ function weighWorkers(sent: Sent, at: number, referrer: string): boolean {
   if (openPages().some((page) => of(page) && (mayPost(page, at) || letGoJust(page, at))))
     return true;
   const fate = weighNobodys(sent, at, of);
-  if (fate === "hold") for (const page of pressedPages(at).filter(of)) refusePost(page);
+  if (fate === "hold") for (const page of pressedPages(at).filter(of)) refuseWorkers(page);
   return fate === "pass";
 }
 
@@ -81,7 +88,9 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   // Electron tells of no socket a worker opens, so only a page's own are known.
   if (type === "webSocket" && page !== undefined) noteSocket(page, url);
   if (page === undefined) return answer({ cancel: !weighWorkers(sent, at, details.referrer) });
-  const fate = weighSent(page, { ...sent, pressed: mayPost(page, at) }, at);
+  const pressed = mayPost(page, at);
+  const fate = weighSent(page, { ...sent, pressed }, at);
+  if (fate === "pass" && pressed) sentByPerson(page, details);
   if (fate !== "hold") return answer({ cancel: fate === "drop" });
   refusePost(page);
   refuse(page, details, answer);

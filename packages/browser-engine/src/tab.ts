@@ -32,6 +32,7 @@ import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
 import { watchKeys } from "./keys.ts";
+import { sendersOf, unhashed } from "./senders.ts";
 import { refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { tabOwners } from "./tab-owners.ts";
 
@@ -141,44 +142,13 @@ export interface TabOptions {
 
 const locked = new WeakSet<Session>();
 
-// For each frame that a page of another tab sent somewhere, by the frame's id, that page and the
-// address: a page can send its form into a window it named, and the form leaves on that page's
-// presses (§4.4). No page when the frame that sent it was removed, so no press counts for it.
-// Each frame has its own note, so another frame's navigation changes none.
-const sentInto = new Map<
-  number,
-  { readonly url: string; readonly page: WebContents | undefined }
->();
+// The page each form comes from, which may be another tab's.
+const senders = sendersOf<WebContents>();
 
-/** An address without its fragment, which a request leaves out. */
-const unhashed = (url: string): string => url.split("#", 1)[0] ?? url;
-
-/**
- * Notes which tab's page starts the navigation of `details` in `page`, when it is not `page`:
- * another tab's, or none known once the frame that started it was removed.
- */
+/** Notes which tab's page starts the navigation of `details` in `page`, if its frame still stands. */
 function noteSender(page: WebContents, details: WebContentsWillFrameNavigateEventParams): void {
-  if (details.frame === null) return;
-  const id = details.frame.frameTreeNodeId;
   const from = details.initiator ? contents.fromFrame(details.initiator) : undefined;
-  if (from === page) sentInto.delete(id);
-  else sentInto.set(id, { url: unhashed(details.url), page: from });
-}
-
-/**
- * The page whose form `details` carries: the other tab's that sent its frame there, or its own.
- * None when that page is not known, or sent the frame to another address, so the form leaves on
- * no press.
- */
-function senderOf(
-  page: WebContents,
-  details: OnBeforeRequestListenerDetails,
-): WebContents | undefined {
-  const id = details.frame?.frameTreeNodeId;
-  const sent = id === undefined ? undefined : sentInto.get(id);
-  if (id === undefined || sent === undefined) return page;
-  sentInto.delete(id);
-  return sent.url === unhashed(details.url) ? sent.page : undefined;
+  senders.note(page, details, from);
 }
 
 // The address of the form each tab a page opened was to post, when the guard refused that form
@@ -208,7 +178,7 @@ function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const page = details.webContents;
   if (page === undefined) return answer({ cancel: true });
   // A form moved off counts no press, and leaves the notes kept for the page's next forms alone.
-  const sender = moved ? undefined : senderOf(page, details);
+  const sender = moved ? undefined : senders.of(page, details);
   const pressed = sender !== undefined && mayPost(sender, Date.now());
   if (!moved && !refusedOpening(page, details) && pressed) return answer({ cancel: false });
   refusePost(sender ?? page);

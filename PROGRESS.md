@@ -24,6 +24,11 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Refuse a file to a see-through field drawn over a button that sends (Next 367, the first part).
+- 2026-12-23 Open no file dialog for an answer the agent presses.
+- 2026-12-23 Tell of a worker's send stopped between acts, and of one of several that had no answer.
+- 2026-12-23 Send what a page tried again and again once.
+- 2026-12-23 Count no press for a form whose frame Electron does not name.
 - 2026-12-23 Keep a key held on Review the form out of the form.
 - 2026-12-23 Keep a deleted application's files gone, and leave the person their form after a restart.
 - 2026-12-23 Make the saved forms' test certificate with a curve's key, as a new RSA key took five seconds on a busy machine and failed the check.
@@ -49,8 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Compare the whole list of jobs in the workspace a restore sets aside.
 - 2026-12-23 Let a test quit while the read after a turn is held, now that a quit waits for it.
 - 2026-12-23 Say what a restore replaces, when the copy was made and how to go back, and dim the page behind every question.
-- 2026-12-23 Fix what the second review of kept data and restored backups found.
-- 2026-12-23 Fix what the first review of kept data and restored backups found.
-- 2026-12-23 Tick a drawn box whose hidden box has the same name but the star of a required field.
-- 2026-12-23 Count a tick held in another field's label as the agent's, so a box the page then opens is not the person's.
-- 2026-12-23 Cancel a read in the takes test only once it began.

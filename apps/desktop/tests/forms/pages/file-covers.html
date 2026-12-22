@@ -1,0 +1,111 @@
+<!doctype html>
+<!-- A made-up form with a file field of the page's own look in each row (file-covers.e2e.ts). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Beekeeper - Orchard Lane</title>
+    <style>
+      .row {
+        margin: 1rem 0;
+      }
+      .over {
+        position: relative;
+        display: inline-block;
+        padding: 0.5rem 1rem;
+        border: 1px solid;
+      }
+      .over > [type="file"] {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        opacity: 0;
+      }
+      .cut {
+        overflow: hidden;
+      }
+      .cut > [type="file"] {
+        inset: 0 0 auto auto;
+        inline-size: auto;
+        font-size: 200px;
+      }
+      .above {
+        position: relative;
+        pointer-events: none;
+      }
+      .painted::before {
+        content: "Submit application";
+      }
+      .bar {
+        position: fixed;
+        inset: auto 0 0;
+        padding: 1rem;
+        background: Canvas;
+      }
+      .long {
+        block-size: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Beekeeper</h1>
+      <!-- Each of these sends the form once it has a file. -->
+      <div class="row">
+        <span class="over"
+          >Submit application<input type="file" aria-label="Sends in a box"
+        /></span>
+      </div>
+      <div class="row">
+        <span class="over"
+          ><button type="button">Upload CV and apply</button
+          ><input type="file" aria-label="Sends over a button"
+        /></span>
+      </div>
+      <div class="row">
+        <span class="over cut"
+          ><b>Submit application</b><input type="file" aria-label="Sends in a cut box"
+        /></span>
+      </div>
+      <div class="row">
+        <span class="over"
+          ><input type="file" aria-label="Sends under a drawing" /><i class="above"
+            >إرسال الطلب</i
+          ></span
+        >
+      </div>
+      <div class="row">
+        <span class="over"
+          ><input type="submit" value="Submit application" /><input
+            type="file"
+            aria-label="Sends over a value"
+        /></span>
+      </div>
+      <div class="row">
+        <span class="over painted"><input type="file" aria-label="Sends as painted" /></span>
+      </div>
+      <!-- And each of these only takes it. -->
+      <div class="row">
+        <p>Submit your CV here</p>
+        <span class="over">Choose a file<input type="file" aria-label="Takes in a box" /></span>
+      </div>
+      <div class="row">
+        <label>Upload letter and apply <input type="file" aria-label="Takes as it is" /></label>
+      </div>
+      <div class="row">
+        <span class="over cut">Browse<input type="file" aria-label="Takes in a cut box" /></span>
+        <button type="button">Submit application</button>
+      </div>
+      <div class="long"></div>
+      <div class="row">
+        <span class="over">Attach<input type="file" aria-label="Takes at the end" /></span>
+      </div>
+      <div class="long"></div>
+      <div class="bar"><button type="button">Submit application</button></div>
+    </main>
+    <script>
+      window.given = [];
+      for (const each of document.querySelectorAll("[type=file]"))
+        each.addEventListener("change", () => window.given.push(each.ariaLabel));
+    </script>
+  </body>
+</html>
