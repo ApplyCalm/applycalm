@@ -13,6 +13,7 @@ import {
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
+import { LONG_RESULT } from "./long-result.ts";
 import type { Refusal } from "./person-only.ts";
 import { askRead, savedForAgent, stillSaved } from "./person-reader.ts";
 
@@ -35,7 +36,8 @@ const QaLookup = Tool.make("ac_qa_lookup", {
   }),
 })
   .annotate(Tool.Readonly, true)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Meta, LONG_RESULT);
 
 // It changes the application, so it is not read-only. The person answers on the card.
 const AskUser = Tool.make("ac_ask_user", {

@@ -53,7 +53,7 @@ const use = (name: string, input: object) => ({
   function: { name, arguments: JSON.stringify(input) },
 });
 
-function grok() {
+async function grok() {
   if (args[0] === "models") {
     const first = signedOut ? "You are not authenticated." : "Signed in.";
     const odd = join(folder, "models");
@@ -64,6 +64,10 @@ function grok() {
     return;
   }
   writeFileSync(join(folder, "env"), JSON.stringify(process.env));
+  process.once("SIGTERM", () => {
+    writeFileSync(join(folder, "wound-down"), "");
+    process.exit();
+  });
   print({ type: "system", subtype: "init", model });
   const calls: Record<string, object> = {
     shell: { shellToolCall: { args: {} } },
@@ -77,6 +81,7 @@ function grok() {
     use("use_tool", { tool_name: "applycalm__ac_ping", tool_input: {} }),
   ])
     print({ type: "tool_call", subtype: "started", call_id: "one", tool_call: call });
+  if (calls[model]) return new Promise<void>((done) => setTimeout(done, 60_000));
   say("Filled");
   print({ type: "result", subtype: "success", is_error: false });
 }
@@ -93,6 +98,7 @@ const option = (id: string, currentValue: string, values: readonly string[]) => 
 function agentCalls() {
   const strays = join(folder, "strays");
   const { path, id } = existsSync(strays) ? JSON.parse(readFileSync(strays, "utf8")) : {};
+  const unnamed = { title: "File", name: null, rawInput: null };
   const own =
     tool === "kiro"
       ? { title: "@applycalm/ac_ping", rawInput: { tool_id: "applycalm::ac_ping", arguments: {} } }
@@ -106,7 +112,8 @@ function agentCalls() {
       ? { title: "@applycalm/ac_ping", rawInput: { tool_id: "shell", path } }
       : { title: "File sample.txt", name: "read_file", rawInput: { Path: path } };
   const calls = [{ toolCallId: "own", status: "in_progress", ...own }];
-  return path ? [...calls, { toolCallId: id, status: "in_progress", ...foreign }] : calls;
+  const stray = path === "unnamed" ? unnamed : foreign;
+  return path ? [...calls, { toolCallId: id, status: "in_progress", ...stray }] : calls;
 }
 
 /** One session of an agent that speaks the Agent Client Protocol. */
@@ -115,6 +122,11 @@ async function agent() {
     print(signedOut ? { account: null } : { accountType: "Sample" });
     return;
   }
+  if (tool === "kiro" && args.includes("--agent")) {
+    process.stderr.write("--agent is not supported with --agent-engine=v3");
+    process.exit(2);
+  }
+  writeFileSync(join(folder, "pid"), String(process.pid));
   const chosen = new Map([
     ["model", "one"],
     ["mode", "default"],
@@ -144,6 +156,12 @@ async function agent() {
     if (method !== "session/prompt") continue;
     const tell = (update: object) =>
       print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
+    if (existsSync(join(folder, "strays")))
+      tell({
+        sessionUpdate: "agent_message_chunk",
+        messageId: "before",
+        content: { type: "text", text: "Reading" },
+      });
     for (const call of agentCalls()) tell({ sessionUpdate: "tool_call", ...call });
     // The protocol lets a later report leave both out as null.
     const nameless = { name: null, rawInput: null };
@@ -161,5 +179,5 @@ async function agent() {
 
 if (args[0] === "--version") process.stdout.write("1.2.3\n");
 else if (tool === "claude") await claude();
-else if (tool === "grok") grok();
+else if (tool === "grok") await grok();
 else await agent();

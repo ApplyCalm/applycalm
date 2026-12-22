@@ -139,10 +139,11 @@ async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
   });
   return {
     program: setup.program,
-    args: ["acp", "--agent", AGENT, "--agent-engine=v3", "--auth-method=cli"],
+    args: ["acp", "--agent-engine=v3", "--auth-method=cli"],
     cwd,
     env: cliEnv(setup.env),
-    session: sessionOf(turn),
+    // The v3 engine refuses `--agent` and takes the session's first agent here.
+    session: sessionOf(turn, { kiro: { modeId: AGENT } }),
     allows: kiroAllows,
   } satisfies AcpCommand;
 }

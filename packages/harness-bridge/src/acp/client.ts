@@ -68,7 +68,10 @@ function connect(
   return connection;
 }
 
-function start(command: AcpCommand, update: (notification: acp.SessionNotification) => void) {
+/** Hears one update. The answer is whether the agent is still within its lockdown. */
+type Hears = (notification: acp.SessionNotification) => boolean;
+
+function start(command: AcpCommand, hears: Hears) {
   const child = spawn(command.program, command.args, {
     env: command.env,
     cwd: command.cwd,
@@ -79,10 +82,12 @@ function start(command: AcpCommand, update: (notification: acp.SessionNotificati
     if (child.pid === undefined) done();
     else child.once("exit", () => done());
   });
-  const connection = connect(child, update);
+  // An agent past its lockdown gets no time to go on, whatever else the turn still waits for.
+  const connection = connect(child, (notification) => {
+    if (!hears(notification)) child.kill("SIGKILL");
+  });
   return {
     agent: connection.agent,
-    kill: () => child.kill("SIGKILL"),
     async stop() {
       connection.close();
       child.stdin.end();
@@ -189,14 +194,14 @@ interface Session {
 
 function withSession<A>(
   command: AcpCommand,
-  update: (event: acp.SessionNotification) => void,
+  hears: Hears,
   work: (session: Session) => Effect.Effect<A, AcpFailure>,
   deletionFailed?: () => void,
 ) {
   return Effect.scoped(
     Effect.gen(function* () {
-      const { agent, kill } = yield* Effect.acquireRelease(
-        Effect.sync(() => start(command, update)),
+      const { agent } = yield* Effect.acquireRelease(
+        Effect.sync(() => start(command, hears)),
         (process) => Effect.promise(() => process.stop()),
       );
       return yield* Effect.uninterruptibleMask((restore) =>
@@ -204,11 +209,9 @@ function withSession<A>(
           const { opened, remove } = yield* restore(open(agent, command));
           // Keep deletion failures in the typed error channel so an accepted CV survives cleanup.
           const result = yield* Effect.exit(restore(work({ agent, opened })));
-          // An agent past its lockdown gets no time to go on, not even to close its session.
-          if (Option.getOrUndefined(Exit.findErrorOption(result))?.step === LOCKDOWN) {
-            kill();
+          // That agent was killed, so nothing is left to close its session.
+          if (Option.getOrUndefined(Exit.findErrorOption(result))?.step === LOCKDOWN)
             return yield* result;
-          }
           const removed = yield* Effect.exit(
             call("cleanup", async () => {
               if (!remove) return;
@@ -233,7 +236,7 @@ function withSession<A>(
 export const acpModels = (command: AcpCommand, deletionFailed?: () => void) =>
   withSession(
     command,
-    () => undefined,
+    () => true,
     ({ opened }) =>
       Effect.gen(function* () {
         const model = opened.configOptions?.find((o) => o.id === "model");
@@ -285,7 +288,7 @@ export function replies(turn: HarnessTurn | SearchTurn) {
 
 const lockdown = () => new AcpFailure({ step: LOCKDOWN });
 
-// A later update of a call can leave out the tool's name, so an allowed call is known by its id.
+// Only a later update of a call can leave out the tool's name. An allowed call is known by its id.
 function callsOf({ allows }: AcpCommand) {
   const known = new Set<string>();
   return (update: acp.SessionUpdate): boolean => {
@@ -294,7 +297,7 @@ function callsOf({ allows }: AcpCommand) {
       return true;
     const verdict = allows(update);
     if (verdict) known.add(update.toolCallId);
-    return verdict ?? known.has(update.toolCallId);
+    return verdict ?? (update.sessionUpdate === "tool_call_update" && known.has(update.toolCallId));
   };
 }
 
@@ -310,9 +313,10 @@ export const runAcp = (
     const locked = new AbortController();
     const allowed = callsOf(command);
     const receive = ({ sessionId, update }: acp.SessionNotification) => {
-      if (sessionId !== active) return;
+      if (sessionId !== active || locked.signal.aborted) return true;
       if (allowed(update)) answers.receive(update);
       else locked.abort();
+      return !locked.signal.aborted;
     };
     return withSession(
       command,

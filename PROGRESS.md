@@ -2,7 +2,7 @@
 
 ## Now
 
-Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro, in the app and its docs. Next: the second council round on PR 394, then the merge. Grok Build and Kiro need the owner's sign-in.
+Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro, in the app and its docs. Next: merge PR 394, whose two council rounds are done. Grok Build and Kiro need the owner's sign-in.
 
 Then ten Ashby copies. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten Greenhouse copies and 69 of 73 on ten Lever copies. Nothing was sent.
 
@@ -360,9 +360,9 @@ The stack holds 235 to 246.
 357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored (council of PR 393).
 358. Find why Antigravity fills slowly: 14 minutes on one copy, Claude Code 2 on another.
 359. In the agent menu's All tab, start the number shortcuts once every list is in, so a late one cannot move them.
-360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro, and see where Kiro keeps sessions (council of PR 394).
-361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (council of PR 394).
-362. Council of PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
+360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro. See where Kiro keeps sessions and if its engine ends when it is killed (council of PR 394).
+361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (PR 394).
+362. PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
 
 ## Questions
 

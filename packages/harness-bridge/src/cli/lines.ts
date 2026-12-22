@@ -124,12 +124,17 @@ export const runLines = (
   withTool(provider, command, async (child, stopped) => {
     const hear = listener(turn);
     let started = false;
+    const fail = (step: string) => {
+      // A tool past its lockdown gets no time to wind down.
+      if (step === "lockdown") child.kill("SIGKILL");
+      return new CliFailure({ provider, step });
+    };
     // The workspace can fail to keep the words, which is no failure of the tool.
     const heed = async (heard: Heard) => {
-      if (heard.kind === "failed") throw new CliFailure({ provider, step: heard.step });
+      if (heard.kind === "failed") throw fail(heard.step);
       // The first line says which tools the turn has, so nothing counts before it.
       started ||= heard.kind === "started";
-      if (!started) throw new CliFailure({ provider, step: "lockdown" });
+      if (!started) throw fail("lockdown");
       return hear(heard).catch((error: unknown) => ({ error }));
     };
     for await (const line of linesOf(child))
