@@ -92,22 +92,28 @@ void test("forAgent reads the shortest saved questions first, stops at its CPU b
   );
 });
 
+const byQuestion = ([a = ""]: string[], [b = ""]: string[]) => a.localeCompare(b);
+
 void slowTest(
-  "ac_qa_lookup hands on safe saved answers including long questions while excluding sensitive ones",
+  "ac_qa_lookup includes the short answer immediately and all safe answers across budgeted reads",
   () =>
     withFill(async ({ server, folder, other }) => {
       const slow = ["4", "5", "6"].map(parted);
-      await saveMany(folder, other, [
-        ...slow.map((question): readonly [string, string] => [question, "Kept the books."]),
+      const notice: [string, string] = ["Notice period", "4 weeks"];
+      const safe = slow.map((question): [string, string] => [question, "Kept the books."]);
+      const entries: [string, string][] = [
+        ...safe,
         [`${parted("7")}\nPassport number`, "K0000000"],
-        ["Notice period", "4 weeks"],
-      ]);
-      const found = await looked(server, "");
-      assert.ok(found.every(([, answer]) => answer !== "K0000000"));
-      assert.deepEqual(
-        found.map((entry) => entry[0] ?? "").toSorted((a, b) => a.localeCompare(b)),
-        ["Notice period", ...slow].toSorted((a, b) => a.localeCompare(b)),
-      );
+        notice,
+      ];
+      await saveMany(folder, other, entries);
+      for (let call = 1; call <= entries.length; call += 1) {
+        const found = await looked(server, "");
+        assert.ok(found.some(([question]) => question === notice[0]));
+        assert.ok(found.every(([, answer]) => answer !== "K0000000"));
+        if (call === entries.length)
+          assert.deepEqual(found.toSorted(byQuestion), [...safe, notice].toSorted(byQuestion));
+      }
     }),
 );
 
