@@ -6,6 +6,8 @@ PRs 381 and 382. Verify final CI. The owner reviews the guard, tools and checks 
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
+Next, show the first Greenhouse flow.
+
 ## Next
 
 1. [Phase 0](./docs/ROADMAP.md) needs the owner’s written answers on employer SSO, the real Greenhouse submit request and Codex's cheapest model filling a real form.
@@ -354,7 +356,7 @@ The stack holds 235 to 246.
 353. Order late holds and ends with feed messages (PR 373).
 354. Check for site answers during window teardown (PR 373).
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
-356. PR 381. Check renderer cache deletion, timestamps, tsconfig, symlinks and concurrent builds, scroll and media changes, worker limits and paths, and Playwright clock rules. Align ENGINEERING with CI.
+356. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 
 ## Questions
 
@@ -368,7 +370,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Verify saved answers across budgeted calls (381).
 - 2026-12-22 Check click listeners and empty dropdown recovery on Electron (382).
 - 2026-12-22 Protect private field reads and refuse reused options (382). Restore the Codex sign-in probe and record the remaining cache checks (381).
 - 2026-12-22 Keep the audit active for patched plist copies.
