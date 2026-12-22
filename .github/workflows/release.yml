@@ -174,10 +174,22 @@ jobs:
       - name: Try to submit the forms
         env:
           APPLYCALM_E2E_JOBS: "1"
+          APPLYCALM_E2E_PICTURES: "1"
           PART: ${{ matrix.part }}
         run: |
           bun apps/desktop/scripts/guard-suite.ts "$PART" > "$RUNNER_TEMP/suite.txt"
           xargs bun apps/desktop/scripts/e2e.ts < "$RUNNER_TEMP/suite.txt"
+      # The data in every picture is made up (AGENTS.md, rule 8).
+      - name: Keep what the failed tests saw
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-tests-${{ strategy.job-index }}
+          path: |
+            apps/desktop/dist/e2e/**/*.png
+            apps/desktop/dist/e2e/run-*/**/logs/errors.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   collect:
     name: collect
