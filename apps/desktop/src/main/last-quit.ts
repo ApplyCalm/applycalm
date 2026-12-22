@@ -1,13 +1,15 @@
 // What the last quit, crash or lost power left half done in the workspace, settled as the app starts.
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
-import { type GoesOn, goesOn } from "@applycalm/core/resume";
-import { endWorkingRuns } from "@applycalm/core/runs";
+import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
 import { recoverApprovals } from "./cv-recover.ts";
 import { downloadingIn, keepWhole } from "./downloads.ts";
 import type { HeldJournal } from "./held-journal.ts";
+import { watchSettling } from "./settle-watch.ts";
+import type { Telling } from "./telling.ts";
 import { keepRestored } from "./workspace-restore.ts";
 import type { Workspace } from "./workspace.ts";
+import type { Settings } from "../shared/settings.ts";
 
 interface LastQuit {
   readonly workspace: Workspace;
@@ -37,5 +39,20 @@ export async function settleLastQuit({
   const going = await workspace(goesOn);
   // A workspace just restored works, as every step above ran on it.
   keepRestored(dirname(folder));
+  return going;
+}
+
+/**
+ * Settles what the last quit left, as `settleLastQuit` does. What waits on the person by then is
+ * told of by the page alone, and an application quiet for the days chosen settles from now on.
+ */
+export async function settleStart(
+  last: LastQuit,
+  tell: Pick<Telling, "seen" | "changed">,
+  settings: () => Settings,
+): Promise<readonly GoesOn[]> {
+  const going = await settleLastQuit(last);
+  await tell.seen().catch(last.failed);
+  watchSettling({ ...last, settings, changed: tell.changed });
   return going;
 }

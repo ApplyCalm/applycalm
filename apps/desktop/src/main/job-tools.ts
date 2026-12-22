@@ -21,7 +21,7 @@ import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
 import { agentTakes } from "./tab-driver.ts";
-import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
+import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 import { barMoved, type FillControl, fillOwner, formHeld } from "./fill-control.ts";
 
@@ -61,8 +61,7 @@ export interface Runs {
   /** How many times the person pressed Send it on each application's forms (Next 335). */
   readonly sent: Map<number, number>;
   readonly readers: ReaderManager;
-  /** Whether the app quits, and every turn and step not yet over, which a quit waits for. */
-  readonly quitting: { now: boolean; readonly turns: Set<Promise<unknown>> };
+  readonly quitting: Quitting;
 }
 
 export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs {
@@ -78,7 +77,12 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     control: new Map(),
     sent: new Map(),
     readers,
-    quitting: { now: false, turns: options.underWay ?? new Set() },
+    quitting: {
+      now: false,
+      turns: options.underWay ?? new Set(),
+      ofJob: new Map(),
+      deleted: new Set(),
+    },
   };
 }
 

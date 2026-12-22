@@ -88,7 +88,7 @@ export type StoredApplication = typeof StoredApplication.Type;
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/** Keeps a new application, last changed now, and answers with its id. */
+/** Keeps a new application, last changed now, and answers with its id, which none had before. */
 export const addApplication = (application: NewApplication) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -97,15 +97,13 @@ export const addApplication = (application: NewApplication) =>
       Request: NewApplication,
       Result: Schema.Struct({ id: Schema.Int }),
       execute: (row) => sql`
-        INSERT INTO applications ${sql.insert({
-          company: row.company,
-          role_title: row.roleTitle,
-          location: row.location,
-          source_url: row.sourceUrl,
-          status: row.status,
-          created_at: at,
-          updated_at: at,
-        })} RETURNING id
+        INSERT INTO applications
+          (id, company, role_title, location, source_url, status, created_at, updated_at)
+        SELECT 1 + MAX(last_id, (SELECT COALESCE(MAX(id), 0) FROM applications)),
+          ${row.company}, ${row.roleTitle}, ${row.location}, ${row.sourceUrl}, ${row.status},
+          ${at}, ${at}
+        FROM deleted_applications
+        RETURNING id
       `,
     });
     return (yield* add(application)).id;

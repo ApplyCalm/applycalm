@@ -1,7 +1,7 @@
 // The sidebar's Working on from the workspace's own applications (DESIGN.md, The frame).
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listedOf } from "../applications/live-record.ts";
+import { listedOf, settledIn } from "../applications/live-record.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import { applicationOf } from "../workspace/live-job.ts";
@@ -11,15 +11,16 @@ import { workingOnRows } from "./working-on.ts";
 type Words = Parameters<typeof applicationOf>[1];
 
 /** Each application of Working on as the Workspace draws it, so its row says what it waits on. */
-type Working = Pick<FrameData, "workingOn" | "now" | "threads">;
+type Working = Pick<FrameData, "workingOn" | "settled" | "now" | "threads">;
 
 async function readWorkingOn(words: Words): Promise<Working> {
   const [rows, threads] = await Promise.all([
     window.applycalm.listApplications(),
     window.applycalm.listThreadStates(),
   ]);
+  const { working, settled } = workingOnRows(rows, settledIn(threads));
   const views = await Promise.all(
-    workingOnRows(rows).map(async (row) => {
+    working.map(async (row) => {
       try {
         return await window.applycalm.getJob(row.id);
       } catch (error) {
@@ -36,7 +37,13 @@ async function readWorkingOn(words: Words): Promise<Working> {
   const workingOn = views.map((view) =>
     "application" in view ? applicationOf(view, words, now) : view,
   );
-  return { workingOn, now, threads };
+  // A settled row says no next step, so it needs only what the list holds.
+  return {
+    workingOn,
+    settled: settled.map((row) => listedOf(row, words.newApplication)),
+    now,
+    threads,
+  };
 }
 
 /**

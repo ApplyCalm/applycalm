@@ -349,7 +349,8 @@ void test("search filters applications and Pin / Snooze organize records", LIMIT
     await record.getByRole("button", { name: say("record.pin") }).click();
     await shown(app.page.getByRole("heading", { name: new RegExp(say("applications.pinned")) }));
 
-    await record.getByRole("button", { name: say("record.snooze") }).click();
+    await record.getByRole("combobox", { name: say("record.snooze") }).click();
+    await app.page.getByRole("option", { name: say("record.snoozeWeek") }).click();
     await shown(app.page.getByRole("heading", { name: new RegExp(say("applications.snoozed")) }));
   } finally {
     await app.close();

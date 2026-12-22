@@ -42,7 +42,7 @@ void test("Working on holds the applications the agent works on, in the list's o
     row("1", "interview"),
   ];
   assert.deepEqual(
-    workingOnRows(rows).map((job) => job.id),
+    workingOnRows(rows).working.map((job) => job.id),
     ["7", "5", "3"],
   );
 });
@@ -50,7 +50,22 @@ void test("Working on holds the applications the agent works on, in the list's o
 void test("an application whose posting closed before it was sent leaves Working on", () => {
   const rows = [row("2", "inProgress", "2026-12-02T09:00:00.000Z"), row("1", "needsYou")];
   assert.deepEqual(
-    workingOnRows(rows).map((job) => job.id),
+    workingOnRows(rows).working.map((job) => job.id),
     ["1"],
+  );
+});
+
+void test("Settled holds what was settled and what closed, and never one that was sent", () => {
+  const rows = [
+    row("5", "inProgress"),
+    row("4", "ready"),
+    row("3", "needsYou", "2026-12-02T09:00:00.000Z"),
+    row("2", "applied"),
+    row("1", "archived"),
+  ];
+  const { working, settled } = workingOnRows(rows, new Set(["4", "2", "1"]));
+  assert.deepEqual(
+    [working.map((job) => job.id), settled.map((job) => job.id)],
+    [["5"], ["4", "3"]],
   );
 });

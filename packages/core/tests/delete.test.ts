@@ -1,0 +1,159 @@
+// Deleting an application with everything kept of it (T3_FEATURES §2). Made-up data only
+// (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import {
+  addApplication,
+  applicationFolder,
+  ApplicationNotFound,
+  listApplications,
+} from "../src/applications.ts";
+import { chooseAgent } from "../src/agent-choices.ts";
+import { keepPictures } from "../src/attachments.ts";
+import { deleteApplication } from "../src/delete.ts";
+import { startHelperRun } from "../src/helpers.ts";
+import { startRun } from "../src/runs.ts";
+import { setPinned } from "../src/threads.ts";
+import { moveApplication } from "../src/tracking.ts";
+import { approved, atTime, failure, inStore, NOW } from "./filling.ts";
+import { inFolder } from "./folder.ts";
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const NO_PICK = { account: null, model: null, effort: null, serviceTier: null };
+
+/** An application with a row in every table that can name one, and files in both its folders. */
+async function full(folder: string): Promise<number> {
+  const id = await approved(folder);
+  const sent = [{ name: "form.png", bytes: PNG }];
+  await atTime(folder, NOW, keepPictures(folder, id, "The form asks this.", sent));
+  await atTime(folder, NOW, setPinned(id, true));
+  await atTime(folder, NOW, chooseAgent(id, NO_PICK));
+  const run = await atTime(folder, NOW, startRun(id, "codex"));
+  await atTime(folder, NOW, startHelperRun(run, { harness: "codex" }));
+  await atTime(folder, NOW, moveApplication(id, "applied"));
+  return id;
+}
+
+/** How many rows each table holds that names an application, by the database's own references. */
+const rowsKept = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const tables = yield* sql<{ name: string; parent: string }>`
+    SELECT DISTINCT m.name, f."table" AS parent
+    FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f
+    WHERE m.type = 'table'
+  `;
+  const named = new Set(["applications"]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const { name, parent } of tables)
+      if (named.has(parent) && !named.has(name)) {
+        named.add(name);
+        grew = true;
+      }
+  }
+  const kept: Record<string, number> = {};
+  for (const table of named) {
+    const [row] = yield* sql<{ rows: number }>`SELECT COUNT(*) AS rows FROM ${sql(table)}`;
+    kept[table] = row?.rows ?? 0;
+  }
+  return kept;
+});
+
+const filesOf = (folder: string) =>
+  readdirSync(folder, { recursive: true })
+    .map(String)
+    .toSorted((a, b) => a.localeCompare(b));
+
+const aside = (folder: string) => join(folder, "downloading", "deleted");
+
+void test("a deleted application leaves no row and no file, and every other one stays", () =>
+  inFolder(async (folder) => {
+    const id = await full(folder);
+    const before = await inStore(folder, rowsKept);
+    // A new table that names an application must get a row above, so its delete is tested too.
+    assert.deepEqual(
+      Object.entries(before).filter(([, rows]) => rows === 0),
+      [],
+    );
+    const dir = await inStore(folder, applicationFolder(id));
+    assert.ok(dir !== null && existsSync(join(folder, dir)));
+    const other = await atTime(folder, NOW, addApplication(OTHER));
+    await atTime(folder, NOW, startRun(other, "codex"));
+
+    await inStore(folder, deleteApplication(folder, id, aside(folder)));
+
+    const left = await inStore(folder, listApplications);
+    assert.deepEqual(
+      left.map((application) => application.id),
+      [other],
+    );
+    const after = await inStore(folder, rowsKept);
+    assert.deepEqual(after, {
+      ...Object.fromEntries(Object.keys(before).map((table) => [table, 0])),
+      applications: 1,
+      agent_runs: 1,
+    });
+    assert.deepEqual(readdirSync(join(folder, "applications")), []);
+    assert.deepEqual(readdirSync(join(folder, "attachments")), []);
+    // Its own folder and its attachments wait there for the caller to remove.
+    assert.equal(existsSync(join(aside(folder), "0", "job.md")), true);
+    assert.equal(readdirSync(join(aside(folder), "1")).length, 1);
+  }));
+
+const OTHER = {
+  company: "Orchard Lane",
+  roleTitle: "Garden Planner",
+  location: null,
+  sourceUrl: "https://orchard-lane.example/jobs/1",
+  status: "in_progress" as const,
+};
+
+void test("a new application never takes the number of a deleted one", () =>
+  inFolder(async (folder) => {
+    const first = await atTime(folder, NOW, addApplication(OTHER));
+    const last = await atTime(folder, NOW, addApplication(OTHER));
+    await inStore(folder, deleteApplication(folder, last, aside(folder)));
+    await inStore(folder, deleteApplication(folder, first, aside(folder)));
+    assert.equal(await atTime(folder, NOW, addApplication(OTHER)), last + 1);
+  }));
+
+void test("a delete the database refuses leaves the rows and the files as they were", () =>
+  inFolder(async (folder) => {
+    const id = await full(folder);
+    const before = await inStore(folder, rowsKept);
+    const files = filesOf(folder);
+    const refuse = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TRIGGER refuse BEFORE DELETE ON applications
+        BEGIN SELECT RAISE(ABORT, 'Refused'); END`;
+    });
+    await inStore(folder, refuse);
+    await failure(folder, deleteApplication(folder, id, aside(folder)));
+    assert.deepEqual(await inStore(folder, rowsKept), before);
+    assert.deepEqual(filesOf(folder), files);
+  }));
+
+void test("a folder that cannot be set aside keeps the application", () =>
+  inFolder(async (folder) => {
+    const id = await full(folder);
+    const before = await inStore(folder, rowsKept);
+    // A file where the folder goes stands in for a disk that refuses the move.
+    mkdirSync(join(folder, "downloading"));
+    writeFileSync(aside(folder), "");
+    await assert.rejects(inStore(folder, deleteApplication(folder, id, aside(folder))));
+    assert.deepEqual(await inStore(folder, rowsKept), before);
+    const dir = await inStore(folder, applicationFolder(id));
+    assert.ok(dir !== null && existsSync(join(folder, dir, "job.md")));
+    assert.equal(readdirSync(join(folder, "attachments", String(id))).length, 1);
+  }));
+
+void test("an application already gone answers that it is not there", () =>
+  inFolder(async (folder) => {
+    const error = await failure(folder, deleteApplication(folder, 7, aside(folder)));
+    assert.ok(error instanceof ApplicationNotFound);
+  }));

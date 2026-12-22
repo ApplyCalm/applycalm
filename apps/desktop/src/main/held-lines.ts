@@ -20,8 +20,10 @@ import {
   keepNote,
   type Notes,
   type NoteTarget,
+  retryInAWhile,
   tellFeed,
 } from "./held-note-queue.ts";
+import type { HeldJournal } from "./held-journal.ts";
 import type { JobRuns } from "./job-run.ts";
 import type { Runs } from "./job-tools.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -44,6 +46,18 @@ export function heldBy(current: () => JobRuns | undefined) {
     sends: (id: number) => current()?.sentByPerson(id),
   };
 }
+
+/** The forms held on the app's tab. `journal` keeps how one ended when the database will not. */
+export const appHeldLines = (
+  current: () => JobRuns | undefined,
+  given: Pick<HeldOptions, "workspace" | "changed" | "failed"> & { readonly journal: HeldJournal },
+): HeldLines =>
+  heldLines({
+    ...given,
+    ...heldBy(current),
+    journal: given.journal.write,
+    later: retryInAWhile,
+  });
 
 export interface HeldOptions {
   readonly workspace: Workspace;

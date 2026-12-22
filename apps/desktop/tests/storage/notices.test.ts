@@ -1,0 +1,164 @@
+// What the desktop notifications tell of, on a real workspace, with a banner the test keeps.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
+import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
+import { setSettled } from "@applycalm/core/settle";
+import { storageLayer } from "@applycalm/core/storage";
+import { listThreadStates, setSnoozed } from "@applycalm/core/threads";
+import { ManagedRuntime } from "effect";
+import { notices, type Told } from "../../src/main/notices.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+import type { NoticeMode } from "../../src/shared/settings.ts";
+import { testFolder } from "./folder.ts";
+import { answerCard } from "../../../../packages/core/tests/site-card.ts";
+
+const folder = testFolder("notices");
+
+// Made-up data only (AGENTS.md, rule 8).
+const job = (slug: string) =>
+  addApplication({
+    company: null,
+    roleTitle: null,
+    location: null,
+    sourceUrl: `https://orchard-lane.example/jobs/${slug}`,
+    status: "in_progress",
+  });
+const HOST = "apply.orchard-lane.example";
+
+async function desk(name: string, body: (at: ReturnType<typeof deskOf>) => Promise<void>) {
+  const at = join(folder, name);
+  mkdirSync(at);
+  const runtime = ManagedRuntime.make(storageLayer(at));
+  try {
+    await body(deskOf((effect) => runtime.runPromise(effect)));
+  } finally {
+    await runtime.dispose();
+  }
+}
+
+function deskOf(workspace: Workspace) {
+  const state = {
+    mode: "banner" as NoticeMode,
+    inFront: false,
+    beeps: 0,
+    told: [] as Told[],
+    closed: [] as number[],
+    opened: [] as number[],
+    woken: [] as number[],
+    failures: [] as unknown[],
+  };
+  const presses = new Map<number, () => void>();
+  const kept = notices({
+    workspace,
+    mode: () => state.mode,
+    inFront: () => state.inFront,
+    banner: (told, press) => {
+      state.told.push(told);
+      presses.set(told.application, press);
+      return { close: () => state.closed.push(told.application) };
+    },
+    beep: () => {
+      state.beeps += 1;
+    },
+    open: (application) => state.opened.push(application),
+    woke: (application) => state.woken.push(application),
+    failed: (error) => state.failures.push(error),
+  });
+  return { state, kept, workspace, press: (id: number) => presses.get(id)?.() };
+}
+
+/** An application whose site card waits on the person. */
+async function asksSite({ workspace }: ReturnType<typeof deskOf>, slug: string) {
+  const application = await workspace(job(slug));
+  const run = await workspace(startRun(application, "codex"));
+  const url = `https://${HOST}/${slug}`;
+  await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: "Its careers page." }));
+  await workspace(askSite(run, HOST));
+  return { application, run };
+}
+
+void test("a card is told of once, its press opens the application, and its answer closes it", () =>
+  desk("once", async (at) => {
+    const { application } = await asksSite(at, "one");
+    await at.kept.changed(application);
+    await at.kept.changed(application);
+    assert.deepEqual(at.state.told, [
+      { application, kind: "site", sound: false, role: null, company: null },
+    ]);
+    at.press(application);
+    assert.deepEqual(at.state.opened, [application]);
+    const second = await asksSite(at, "two");
+    await at.kept.changed(second.application);
+    at.state.closed.length = 0;
+    const answer = { domain: HOST, confirmed: true };
+    await at.workspace(answerCard(second.application, answer));
+    await at.kept.changed(second.application);
+    assert.deepEqual(at.state.closed, [second.application]);
+    assert.equal(at.state.told.length, 2);
+    assert.deepEqual(at.state.failures, []);
+  }));
+
+void test("what waited as the app started is not told of, and what fails later is", () =>
+  desk("start", async (at) => {
+    const { application, run } = await asksSite(at, "one");
+    await at.kept.prime([application]);
+    await at.kept.changed(application);
+    assert.deepEqual(at.state.told, []);
+    await at.workspace(answerCard(application, { domain: HOST, confirmed: true }));
+    await at.workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+    await at.kept.changed(application);
+    assert.deepEqual(
+      at.state.told.map(({ kind }) => kind),
+      ["failed"],
+    );
+  }));
+
+const REST = {
+  asleep: (id: number) => setSnoozed(id, "2100-01-01T09:00:00.000Z"),
+  settled: (id: number) => setSettled(id, true),
+} as const;
+for (const [name, rest] of Object.entries(REST))
+  void test(`an application ${name} comes back for a new card, and stays for the one it had`, () =>
+    desk(`wakes-${name}`, async (at) => {
+      // Notifications off and the app in front change nothing: the sidebar still shows it.
+      Object.assign(at.state, { mode: "off", inFront: true });
+      const { application, run } = await asksSite(at, "one");
+      await at.kept.changed(application);
+      await at.workspace(rest(application));
+      await at.kept.changed(application);
+      assert.deepEqual(at.state.woken, []);
+      await at.workspace(answerCard(application, { domain: HOST, confirmed: true }));
+      await at.workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+      await at.kept.changed(application);
+      assert.deepEqual(at.state.woken, [application]);
+      const [state] = await at.workspace(listThreadStates);
+      assert.equal(state?.snoozedUntil, null);
+      assert.equal(state?.settledAt, null);
+      assert.deepEqual(at.state.failures, []);
+    }));
+
+const MODES: readonly (readonly [NoticeMode, boolean, number, readonly boolean[]])[] = [
+  ["off", false, 0, []],
+  ["banner", false, 0, [false]],
+  ["sound", false, 1, []],
+  ["both", false, 0, [true]],
+  ["off", true, 0, []],
+  ["banner", true, 0, []],
+  ["sound", true, 1, []],
+  ["both", true, 1, []],
+];
+for (const [mode, inFront, beeps, sounds] of MODES)
+  void test(`with ${mode} chosen and the window ${inFront ? "in front" : "behind"}`, () =>
+    desk(`${mode}-${String(inFront)}`, async (at) => {
+      Object.assign(at.state, { mode, inFront });
+      const { application } = await asksSite(at, "one");
+      await at.kept.changed(application);
+      assert.equal(at.state.beeps, beeps);
+      assert.deepEqual(
+        at.state.told.map(({ sound }) => sound),
+        sounds,
+      );
+    }));

@@ -82,6 +82,24 @@ export function dayMonth(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date);
 }
 
+/** A day by its name and date, such as Friday, December 25. */
+export function longDay(date: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(date);
+}
+
+/** A number of days in words, such as "7 days". */
+export function daysLong(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: "day",
+    unitDisplay: "long",
+  }).format(value);
+}
+
 export function clock(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
 }

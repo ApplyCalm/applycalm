@@ -1,4 +1,4 @@
-// Shared schemas for thread organization (pin, snooze) and cross-application search.
+// Shared schemas for thread organization (pin, snooze, settle) and cross-application search.
 import { Schema } from "effect";
 import { ApplicationIdSchema } from "./job.ts";
 
@@ -6,6 +6,7 @@ export const ThreadStateSchema = Schema.Struct({
   applicationId: Schema.String,
   pinned: Schema.Boolean,
   snoozedUntil: Schema.NullOr(Schema.String),
+  settledAt: Schema.NullOr(Schema.String),
 });
 export type ThreadState = typeof ThreadStateSchema.Type;
 export const parseThreadStates = Schema.decodeUnknownSync(Schema.Array(ThreadStateSchema));
@@ -19,6 +20,12 @@ export const PinInputSchema = Schema.Struct({
   pinned: Schema.Boolean,
 });
 export type PinInput = typeof PinInputSchema.Type;
+
+export const SettleInputSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  settled: Schema.Boolean,
+});
+export type SettleInput = typeof SettleInputSchema.Type;
 
 const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const IsoTimestampSchema = Schema.String.check(Schema.isPattern(ISO_UTC_TIMESTAMP)).check(

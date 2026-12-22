@@ -130,10 +130,30 @@ const pickerProviders = {
   directInPicker: Schema.optionalKey(Schema.Boolean),
 };
 
+/** How the app tells of an application that needs the person: T3 Code's four choices. */
+export const NoticeModeSchema = Schema.Literals(["off", "banner", "sound", "both"]);
+export type NoticeMode = typeof NoticeModeSchema.Type;
+/** What the person chose for the time the agent works. */
+const whileWorking = {
+  /** Omitted, a banner with no sound. */
+  notices: Schema.optionalKey(NoticeModeSchema),
+  /** Whether the computer stays awake while a turn works. Omitted, it does. */
+  keepAwake: Schema.optionalKey(Schema.Boolean),
+};
+
+/** The days without activity an application may settle after, with 0 for never. */
+export const SETTLE_DAYS = [0, 7, 14, 30] as const;
+export const SettleDaysSchema = Schema.Literals(SETTLE_DAYS);
+export type SettleDays = typeof SettleDaysSchema.Type;
+/** Omitted, an application settles after T3 Code's 7 days. */
+const settling = { settleAfterDays: Schema.optionalKey(SettleDaysSchema) };
+
 export const SettingsSchema = Schema.Struct({
   ...pickerProviders,
   /** The providers the person took out of the agent menu. */
   offMenu: Schema.optionalKey(Schema.Array(MenuProviderSchema)),
+  ...whileWorking,
+  ...settling,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
@@ -187,6 +207,8 @@ export const SettingsChangeSchema = Schema.Struct({
   ...pickerProviders,
   menu: Schema.optionalKey(Schema.Struct({ provider: MenuProviderSchema, shown: Schema.Boolean })),
   setup: Schema.optionalKey(Schema.Literals([...SETUP_STEPS, "done"])),
+  ...whileWorking,
+  ...settling,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
@@ -213,6 +235,13 @@ export type CodexAccountRef = typeof CodexAccountRefSchema.Type;
 export type SettingsChange = typeof SettingsChangeSchema.Type;
 export type LoadedSettings = typeof LoadedSettingsSchema.Type;
 export type Direction = "ltr" | "rtl";
+
+/** How the app tells of what waits, as chosen or by default. */
+export const noticesOf = (settings: Settings): NoticeMode => settings.notices ?? "banner";
+/** Whether a turn keeps the computer awake, as chosen or by default. */
+export const keepsAwake = (settings: Settings): boolean => settings.keepAwake ?? true;
+/** The days without activity an application settles after, as chosen or by default. */
+export const settleDaysOf = (settings: Settings): SettleDays => settings.settleAfterDays ?? 7;
 
 /** Throws when the value is not a whole, known set of settings. */
 export const parseSettings = Schema.decodeUnknownSync(SettingsSchema);

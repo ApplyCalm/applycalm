@@ -1,6 +1,7 @@
-// IPC handlers for the Applications page: listing, search, and thread pin/snooze state (rule 26).
+// IPC handlers for the Applications page: listing, search, and thread state (rule 26).
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
+import { setSettled } from "@applycalm/core/settle";
 import {
   listThreadStates,
   searchApplications,
@@ -8,7 +9,12 @@ import {
   setSnoozed,
 } from "@applycalm/core/threads";
 import { CHANNELS } from "../shared/bridge.ts";
-import { PinInputSchema, SearchQuerySchema, SnoozeInputSchema } from "../shared/threads.ts";
+import {
+  PinInputSchema,
+  SearchQuerySchema,
+  SettleInputSchema,
+  SnoozeInputSchema,
+} from "../shared/threads.ts";
 import { listListedApplications } from "./applications-view.ts";
 import { handle } from "./ipc.ts";
 import type { Workspace } from "./workspace.ts";
@@ -32,6 +38,7 @@ export function serveApplications(
       applicationId: String(state.applicationId),
       pinned: state.pinned,
       snoozedUntil: state.snoozedUntil,
+      settledAt: state.settledAt,
     }));
   });
   handle(window, CHANNELS.setPinned, PinInputSchema, async ({ application, pinned }) => {
@@ -40,6 +47,10 @@ export function serveApplications(
   });
   handle(window, CHANNELS.setSnoozed, SnoozeInputSchema, async ({ application, until }) => {
     await workspace(setSnoozed(Number(application), until));
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
+  });
+  handle(window, CHANNELS.setSettled, SettleInputSchema, async ({ application, settled }) => {
+    await workspace(setSettled(Number(application), settled));
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
   });
 }

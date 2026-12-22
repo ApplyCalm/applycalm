@@ -15,6 +15,7 @@
     "./applications": "./src/applications.ts",
     "./runs": "./src/runs.ts",
     "./resume": "./src/resume.ts",
+    "./attention": "./src/attention.ts",
     "./record-job": "./src/record-job.ts",
     "./run-events": "./src/run-events.ts",
     "./tailor": "./src/tailor.ts",
@@ -33,6 +34,8 @@
     "./held-forms": "./src/held-forms.ts",
     "./private-file": "./src/private-file.ts",
     "./threads": "./src/threads.ts",
+    "./settle": "./src/settle.ts",
+    "./delete": "./src/delete.ts",
     "./pack": "./src/pack.ts",
     "./helpers": "./src/helpers.ts",
     "./agent-choices": "./src/agent-choices.ts"

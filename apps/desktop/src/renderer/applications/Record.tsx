@@ -6,6 +6,7 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
 import { BlankSheet, Sheet } from "../cvs/Sheet.tsx";
 import { dayMonth } from "../format.ts";
+import { AskJob, type NamedJob } from "../frame/job-changes.tsx";
 import { useLocale } from "../i18n.ts";
 import type { Kept, RecordEvent, Status } from "../preview/model.ts";
 import { Button, ContentText, Dot, Icon } from "@applycalm/ui";
@@ -15,6 +16,7 @@ import { statusWord } from "../workspace/words.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
+import { SnoozePicker } from "./SnoozePicker.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
   if (event.kind === "saved") return t("record.saved");
@@ -265,8 +267,52 @@ function Activity({ kept }: { readonly kept: Kept }) {
 export interface ThreadActions {
   readonly pinned: boolean;
   readonly snoozed: boolean;
+  /** Whether the application is settled, or undefined for one that is not at work. */
+  readonly settled: boolean | undefined;
   readonly onTogglePin: () => void;
-  readonly onToggleSnooze: () => void;
+  /** Snoozes until this moment, or ends the snooze with null. */
+  readonly onSnooze: (until: string | null) => void;
+  readonly onSettle: (settled: boolean) => void;
+}
+
+/** Asks before it deletes the application, whose record then closes. */
+function DeleteButton({ job }: { readonly job: NamedJob }) {
+  const { t } = useTranslation();
+  const [asked, setAsked] = useState(false);
+  return (
+    <>
+      <Button kind="plain" size="small" aria-haspopup="dialog" onClick={() => setAsked(true)}>
+        {t("commands.delete")}
+      </Button>
+      {asked ? <AskJob job={job} kind="delete" onClose={() => setAsked(false)} /> : null}
+    </>
+  );
+}
+
+/** Pin, Settle, Snooze and Delete, as the sidebar's row menu offers them. */
+function Organize({ job, actions }: { readonly job: NamedJob; readonly actions: ThreadActions }) {
+  const { t } = useTranslation();
+  const { pinned, snoozed, settled, onTogglePin, onSnooze, onSettle } = actions;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button kind="plain" size="small" onClick={onTogglePin}>
+        {pinned ? t("record.unpin") : t("record.pin")}
+      </Button>
+      {settled === undefined ? null : (
+        <Button kind="plain" size="small" onClick={() => onSettle(!settled)}>
+          {settled ? t("record.unsettle") : t("record.settle")}
+        </Button>
+      )}
+      {settled === true ? null : snoozed ? (
+        <Button kind="plain" size="small" onClick={() => onSnooze(null)}>
+          {t("record.unsnooze")}
+        </Button>
+      ) : (
+        <SnoozePicker onSnooze={onSnooze} />
+      )}
+      <DeleteButton job={job} />
+    </div>
+  );
 }
 
 /**
@@ -284,10 +330,9 @@ export function ApplicationRecord({
   readonly onMove?: ((status: Status) => void) | undefined;
   /** Where the record reads the CV it sent, which it shows when the person asks. */
   readonly savedCv?: SavedCv | undefined;
-  /** Live-only Pin and Snooze controls for this application. */
+  /** Live-only Pin, Settle, Snooze and Delete controls for this application. */
   readonly threadActions?: ThreadActions | undefined;
 }) {
-  const { t } = useTranslation();
   const id = useId();
   return (
     <section
@@ -314,16 +359,7 @@ export function ApplicationRecord({
         <div className="flex flex-wrap items-center gap-3">
           <StatusMenu status={kept.status} onMove={onMove} />
           {closedBeforeApplying(kept) ? <PostingMark /> : null}
-          {threadActions === undefined ? null : (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button kind="plain" size="small" onClick={threadActions.onTogglePin}>
-                {threadActions.pinned ? t("record.unpin") : t("record.pin")}
-              </Button>
-              <Button kind="plain" size="small" onClick={threadActions.onToggleSnooze}>
-                {threadActions.snoozed ? t("record.unsnooze") : t("record.snooze")}
-              </Button>
-            </div>
-          )}
+          {threadActions === undefined ? null : <Organize job={kept} actions={threadActions} />}
         </div>
         <Facts application={kept} />
       </header>

@@ -27,6 +27,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     CHANNELS.sendJobPictures,
     CHANNELS.saveContact,
     CHANNELS.saveSetupFacts,
+    CHANNELS.deleteApplication,
   ])
     assert.equal(workOf(channel), pageWork);
   for (const channel of [CHANNELS.getJob, CHANNELS.chooseCvFiles, CHANNELS.sendHeldForm])

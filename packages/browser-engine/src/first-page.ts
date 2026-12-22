@@ -74,6 +74,28 @@ export async function openAddress(
   page.loadURL(address.href).catch(() => reportFailure());
 }
 
+const leave = (event: Electron.Event) => event.preventDefault();
+
+/**
+ * Puts `page` back as it was before its first page, with no history to go back to, as its
+ * application was deleted. A page that asks to stay has no say in that.
+ */
+export async function emptyPage(page: WebContents): Promise<void> {
+  // Marked as it commits: the tab reports while it loads, and a page still there is not blank.
+  const commit = () => {
+    blank.add(page);
+    page.navigationHistory.clear();
+  };
+  page.on("will-prevent-unload", leave);
+  page.prependOnceListener("did-navigate", commit);
+  try {
+    await page.loadURL(EMPTY);
+  } finally {
+    page.off("will-prevent-unload", leave);
+    page.off("did-navigate", commit);
+  }
+}
+
 // A download leaves the empty document in place. Restarting a crashed renderer can add another.
 // Wait for the first site to commit before removing those entries.
 export function pageName(page: WebContents) {

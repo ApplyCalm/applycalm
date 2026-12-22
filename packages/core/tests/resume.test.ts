@@ -5,17 +5,17 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { addApplication, type NewApplication } from "../src/applications.ts";
 import { handOff } from "../src/fill.ts";
-import { chooseCv, proposeCv } from "../src/fit.ts";
+import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { keepMessage } from "../src/messages.ts";
 import { askQuestion } from "../src/questions.ts";
-import { goesOn, leftOver, waitForContinue } from "../src/resume.ts";
+import { endWorkingRuns, goesOn, leftOver, waitForContinue } from "../src/resume.ts";
 import {
   answerSite,
   askSite,
   endRun,
-  endWorkingRuns,
   keepFound,
   proposeRoute,
+  runsOf,
   startRun,
 } from "../src/runs.ts";
 import { setSnoozed } from "../src/threads.ts";
@@ -45,6 +45,15 @@ void test("a first turn the app left at work goes on at the next start, with its
     const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
     await atTime(folder, NOW, startRun(application, "codex"));
     assert.deepEqual(await goingOn(folder), [{ application, link: LINK }]);
+  }));
+
+void test("a search the app closed on waits for a press, which names who gets the words", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(WORDS));
+    await atTime(folder, NOW, keepMessage(application, "Kestrel Maps, Frontend Engineer"));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    assert.deepEqual(await goingOn(folder), []);
+    assert.equal(await inStore(folder, dueTurn(application)), "search");
   }));
 
 void test("a run that ended, or that the person stopped, goes on only by their press", () =>
@@ -206,4 +215,25 @@ void test("a run of a backup to be restored waits for Continue, and one cut off 
     assert.deepEqual(await goingOn(folder), []);
     await atTime(folder, LATER, startRun(application, "codex"));
     assert.deepEqual(await goingOn(folder, LATER + MINUTE), [{ application, link: LINK }]);
+  }));
+
+void test("at start, a run the app left at work ends as cut off, and a run that ended stays", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    const runId = await atTime(folder, NOW, startRun(application, "codex"));
+    const done = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, endRun(done, "ended"));
+    await atTime(folder, NOW + 2 * MINUTE, endWorkingRuns);
+    const [left, ended] = await inStore(folder, runsOf(application));
+    assert.deepEqual(
+      [left?.id, left?.state, left?.endedAt],
+      [runId, "failed", iso(NOW + 2 * MINUTE)],
+    );
+    assert.deepEqual(left?.events, [
+      { kind: "ended", reason: "stopped", cutOff: "agent", at: iso(NOW + 2 * MINUTE) },
+    ]);
+    assert.deepEqual(
+      [ended?.state, ended?.endedAt, ended?.events],
+      ["ended", iso(NOW + MINUTE), []],
+    );
   }));

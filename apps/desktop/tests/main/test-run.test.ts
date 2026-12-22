@@ -8,6 +8,7 @@ import {
   boxesByFile,
   folderByFile,
   hideSystem,
+  noticesByFile,
   signInLimit,
   testRun,
 } from "../../src/main/test-run.ts";
@@ -148,6 +149,39 @@ void test("a hidden run writes down the pages it would open, and fails to open o
     writeFileSync(join(data, "chosen-folder"), "/chosen");
     const picked = await parts.dialog.showOpenDialog();
     assert.deepEqual(picked, { canceled: false, filePaths: ["/chosen"] });
+  } finally {
+    rmSync(data, { recursive: true, force: true });
+  }
+});
+
+const about = (application: number) => ({
+  title: "A question",
+  body: "Kestrel Maps",
+  application,
+});
+
+void test("a hidden run writes what a notification says, and presses the one the test names", async () => {
+  const data = mkdtempSync(join(tmpdir(), "applycalm-notices-"));
+  const draw = noticesByFile(data);
+  try {
+    const pressed = new Promise<number>((resolve) => {
+      draw(about(1), false, () => resolve(1)).close();
+      const second = draw(about(2), true, () => {
+        second.close();
+        resolve(2);
+      });
+    });
+    const lines = readFileSync(join(data, "notices.jsonl"), "utf8").trim().split("\n");
+    const said = { title: "A question", body: "Kestrel Maps" };
+    assert.deepEqual(
+      lines.map((line): unknown => JSON.parse(line)),
+      [
+        { ...said, sound: false },
+        { ...said, sound: true },
+      ],
+    );
+    writeFileSync(join(data, "notice-press"), "2");
+    assert.equal(await pressed, 2);
   } finally {
     rmSync(data, { recursive: true, force: true });
   }
