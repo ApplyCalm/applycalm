@@ -18,6 +18,8 @@ const ResultSchema = Schema.Struct({
   pending: Schema.Struct({
     results: Schema.Unknown,
     reused: Schema.Unknown,
+    stable: Schema.Unknown,
+    miss: Schema.Unknown,
     snapshot: Schema.String,
   }),
   incomplete: Schema.Unknown,
@@ -255,31 +257,46 @@ const EXPECTED_VALUES = {
   resume: "cv.pdf",
 };
 
+function assertPendingActions(outcome: typeof ResultSchema.Type) {
+  const { pending } = outcome;
+  assert.deepEqual(pending.results, [
+    { answer: { refused: "persons_tab" }, events: {} },
+    { answer: "ended", events: {} },
+    { answer: { handoff: "button_needs_human" }, events: {} },
+    { answer: { acted: true }, events: { clicked: "yes" } },
+    { answer: { refused: "acts_elsewhere" }, events: {} },
+  ]);
+  assert.deepEqual(outcome.keyDuringPoll, { refused: "persons_tab" });
+  assert.deepEqual(outcome.incomplete, { refused: "field_changed" });
+  assert.deepEqual(pending.stable, {
+    answer: { acted: true },
+    shown: "Paris",
+    value: "Paris",
+    taken: false,
+  });
+  assert.deepEqual(pending.miss, {
+    answer: { refused: "no_such_option" },
+    shown: "Paris",
+    value: "",
+    taken: false,
+  });
+  assert.deepEqual(pending.reused, {
+    answer: { refused: "drawn_list" },
+    shown: "Lyon",
+    value: "",
+    taken: false,
+  });
+  assert.match(pending.snapshot, /Reference/);
+  assert.doesNotMatch(pending.snapshot, /made-up-private-value/);
+}
+
 void test(
   "agent reveals a tested-playbook ATS form, fills searchable, ARIA, and shadow comboboxes, refuses traps and sensitive lists, and never submits",
   LIMIT,
   async () => {
     const raw = await atsInHost(freshFolder("ats-fill"), forms.pageUrl("greenhouse-custom"));
     const outcome = Schema.decodeUnknownSync(ResultSchema)(raw);
-    assert.deepEqual(
-      [outcome.pending.results, outcome.keyDuringPoll, outcome.incomplete],
-      [
-        [
-          { answer: { refused: "persons_tab" }, events: {} },
-          { answer: "ended", events: {} },
-          { answer: { handoff: "button_needs_human" }, events: {} },
-          { answer: { refused: "acts_elsewhere" }, events: {} },
-        ],
-        { refused: "persons_tab" },
-        { refused: "field_changed" },
-      ],
-    );
-
-    assert.match(outcome.pending.snapshot, /Reference/);
-    assert.deepEqual(
-      [outcome.pending.snapshot.includes("made-up-private-value"), outcome.pending.reused],
-      [false, { answer: { refused: "drawn_list" }, shown: "Lyon", value: "" }],
-    );
+    assertPendingActions(outcome);
     assert.deepEqual(outcome.draftReveal, { handoff: "button_needs_human" });
     assert.deepEqual(outcome.unconfirmedReveal, { handoff: "site_not_confirmed" });
     assert.deepEqual(outcome.testedReveal, { acted: true });

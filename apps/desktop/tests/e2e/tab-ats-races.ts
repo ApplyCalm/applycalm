@@ -6,7 +6,7 @@ import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import type { WebContents } from "electron";
 import type { Page } from "playwright-core";
 
-type Scenario = "take" | "abort" | "submit" | "shadow";
+type Scenario = "take" | "abort" | "submit" | "shadow" | "listener";
 const book: GuardPlaybook = {
   status: "tested",
   allowedButtons: ["Reveal details"],
@@ -27,7 +27,9 @@ function mount(shadow: boolean) {
   button.setAttribute("aria-label", "Reveal details");
   button.setAttribute("type", "button");
   button.textContent = "Reveal details";
-  button.addEventListener("click", () => {
+  button.addEventListener("click", (event) => {
+    button.setAttribute("type", "submit");
+    if (event.defaultPrevented) return;
     form.dataset["clicked"] = "yes";
   });
   if (shadow) {
@@ -125,7 +127,7 @@ async function privateValue(reader: PageReader, page: Page) {
   return read.read.tree;
 }
 
-function mountPicker() {
+function mountPicker(recycle: boolean) {
   const field = document.createElement("input");
   field.setAttribute("role", "combobox");
   field.setAttribute("aria-label", "Office");
@@ -138,12 +140,14 @@ function mountPicker() {
   const option = document.createElement("div");
   option.setAttribute("role", "option");
   option.textContent = "Paris";
-  option.addEventListener("click", () => {
+  option.addEventListener("click", (event) => {
+    if (event.defaultPrevented) return;
     field.value = option.textContent ?? "";
   });
   list.append(option);
   document.body.replaceChildren(field, list);
   window.scrollTo(0, 0);
+  if (!recycle) return;
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry?.isIntersecting) return;
     observer.disconnect();
@@ -152,35 +156,49 @@ function mountPicker() {
   observer.observe(option);
 }
 
-async function reusedOption(reader: PageReader, page: Page) {
-  await page.evaluate(mountPicker);
+async function pickOffice(
+  reader: PageReader,
+  tab: WebContents,
+  page: Page,
+  scenario: "reused" | "stable" | "miss",
+) {
+  await page.evaluate(mountPicker, scenario === "reused");
   const read = await reader.snapshot();
   const tree = "read" in read ? read.read.tree : "";
   const ref = [...elementsOf(tree)].find(([, seen]) => seen.name === "Office")?.[0];
   if (!ref) throw new Error("Missing fixture combobox");
-  const answer = await actTab(
-    reader,
-    {
+  const owner = agentDrives(tab, () => undefined);
+  try {
+    const scope = {
       ended: new AbortController().signal,
       folder: "",
       confirmedSites: [page.url()],
       playbookFor: () => book,
-    },
-    { kind: "select", ref, option: "Paris" },
-  );
-  return {
-    answer,
-    shown: await page.getByRole("option").textContent(),
-    value: await page.getByRole("combobox").inputValue(),
-  };
+      mayDrive: owner.agentMay,
+    };
+    const option = scenario === "miss" ? "Rome" : "Paris";
+    const answer = await owner.agentActs(() =>
+      actTab(reader, scope, { kind: "select", ref, option }),
+    );
+    return {
+      answer,
+      taken: owner.isPersons(),
+      shown: await page.getByRole("option").textContent(),
+      value: await page.getByRole("combobox").inputValue(),
+    };
+  } finally {
+    owner.stop();
+  }
 }
 
 export async function pendingClicks(reader: PageReader, tab: WebContents) {
   const page = await reader.inRead(async (current) => current);
   if (!page) throw new Error("Missing form page");
-  const reused = await reusedOption(reader, page);
+  const reused = await pickOffice(reader, tab, page, "reused");
+  const stable = await pickOffice(reader, tab, page, "stable");
+  const miss = await pickOffice(reader, tab, page, "miss");
   const results: unknown[] = [];
-  const scenarios: Scenario[] = ["take", "abort", "submit", "shadow"];
+  const scenarios: Scenario[] = ["take", "abort", "submit", "listener", "shadow"];
   for (const scenario of scenarios) results.push(await pendingClick(reader, tab, page, scenario));
-  return { results, reused, snapshot: await privateValue(reader, page) };
+  return { results, reused, stable, miss, snapshot: await privateValue(reader, page) };
 }
