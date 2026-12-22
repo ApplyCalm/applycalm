@@ -7,7 +7,9 @@ import { tightenTransport } from "./mac-app.ts";
 import type { Signing } from "./signing.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const ICON = join(here, "../../../assets/brand/applycalm-icon.png");
+// assets/brand/applycalm-icon.png in each system's own format, made with electron-builder's icon tool.
+const MAC_ICON = join(here, "../packaging/icon.icns");
+const WINDOWS_ICON = join(here, "../packaging/icon.ico");
 // The same icon at the sizes Linux menus look for, made from it with `sips -z`.
 const LINUX_ICONS = join(here, "../packaging/icons");
 const ENTITLEMENTS = join(here, "../packaging/entitlements.plist");
@@ -74,7 +76,7 @@ const unsignedMac = { identity: null, hardenedRuntime: false, notarize: false } 
 
 function macConfig(forTests: boolean, signed: boolean) {
   return {
-    icon: ICON,
+    icon: MAC_ICON,
     category: "public.app-category.productivity",
     artifactName: "ApplyCalm-${version}-mac-${arch}.${ext}",
     ...(signed ? signedMac : unsignedMac),
@@ -122,7 +124,7 @@ export function packConfig(target: BuildTarget, parts: PackParts) {
     dmg: { writeUpdateInfo: false },
     mac: macConfig(forTests, signed),
     win: {
-      icon: ICON,
+      icon: WINDOWS_ICON,
       artifactName: "ApplyCalm-${version}-windows-${arch}.${ext}",
       ...(azure === undefined
         ? { signExecutable: false }
