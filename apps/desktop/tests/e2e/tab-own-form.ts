@@ -125,6 +125,8 @@ export async function ownFormOfTab(run: Run): Promise<void> {
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: { takes: () => true, held: () => (forms.held += 1), ended: () => undefined },
   });
   place({ x: 0, y: 0, ...SIZE });

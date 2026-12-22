@@ -91,6 +91,8 @@ const PAGES = {
   picks: { action: "/applications" },
   "pick-ends": { action: "/applications" },
   "pick-xml": { action: "/applications", xml: true },
+  boxes: { action: "/applications" },
+  "box-values": {},
   "own-form": { action: "/applications" },
   steps: { action: "/applications" },
   holds: { action: "/applications" },

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { activityCheck, testRun } from "../../src/main/test-run.ts";
+import { activityCheck, boxesByFile, testRun } from "../../src/main/test-run.ts";
 
 const set = { APPLYCALM_BACKGROUND: "1", APPLYCALM_USER_DATA: "/tmp/applycalm-test" };
 const LOCAL = " http://127.0.0.1:4173  http://localhost:4173 ";
@@ -95,4 +95,25 @@ void test("a test build lets the agent open the sites of its own form servers, e
     "http://127.0.0.1:4173",
     "http://localhost:4173",
   ]);
+});
+
+void test("a hidden run writes what a box says, and answers it as the test does", async () => {
+  const data = mkdtempSync(join(tmpdir(), "applycalm-boxes-"));
+  const draw = boxesByFile(data);
+  const asked = { message: "Send your application?", buttons: ["OK", "Cancel"], cancelId: 1 };
+  try {
+    const first = draw(asked);
+    assert.equal(readFileSync(join(data, "box-asked"), "utf8"), asked.message);
+    writeFileSync(join(data, "box-answer"), "0");
+    assert.deepEqual(await first, { response: 0, checkboxChecked: false });
+    // The next box waits for an answer of its own, and one whose page went takes Cancel.
+    const gone = new AbortController();
+    const second = draw({ ...asked, checkboxLabel: "No more of these", signal: gone.signal });
+    const offered = `${asked.message}\nNo more of these`;
+    assert.equal(readFileSync(join(data, "box-asked"), "utf8"), offered);
+    gone.abort();
+    assert.deepEqual(await second, { response: 1, checkboxChecked: false });
+  } finally {
+    rmSync(data, { recursive: true, force: true });
+  }
 });

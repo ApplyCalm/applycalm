@@ -1,6 +1,8 @@
 // Moves the application's tab to a target the agent names (ARCHITECTURE §4.4): the guard decides
 // from the reader's last read, and ApplyCalm loads the address it allows. A link is never clicked.
 import type { WebContents } from "electron";
+import { agentUses, byAgent } from "./box-owner.ts";
+import { boxWaits } from "./boxes.ts";
 import { beforeFirstPage } from "./first-page.ts";
 import {
   decideNavigate,
@@ -20,6 +22,7 @@ export type NavigateResult =
   /**
    * `download`: the address answered with a file, which the tab saves where it places it (§4.5).
    * `page_asks_to_stay`: the page asked to stay from `beforeunload`, and the tab stays on it.
+   * `page_box`: a box the person has yet to answer holds the page, so nothing opened.
    * `persons_tab`: the tab is the person's, so nothing opened (ARCHITECTURE §4.3).
    * `not_public`: the address, or the page it led to, is on this computer or the person's own
    * network, off the public web, or a host whose lookup failed answered on the way, which ApplyCalm
@@ -30,6 +33,7 @@ export type NavigateResult =
         | NavigateRefusal
         | "download"
         | "page_asks_to_stay"
+        | "page_box"
         | "persons_tab"
         | "not_public";
     }
@@ -416,14 +420,19 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       scope?.mayMove();
       const decision = decide();
       if (decision.verdict === "refuse") return { refused: decision.reason };
+      // A page held by a box cannot leave, and would be lost with the load stopped at its limit.
+      if (boxWaits(page)) return { refused: "page_box" };
       const sent = sentOn(page, first.address);
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.
       // The link of another job than the tab's last is one the person just gave.
       const job = target.kind === "job-link";
       const persons = job && filling === undefined && jobIn.get(page) !== jobLink;
       const to = { url: first.address, persons };
-      const opens = () => loadsIn(page, to, () => load(page, first.address, limit));
-      const ended = await agentMoves(opens).finally(sent.stop);
+      const opens = () => {
+        agentUses(page);
+        return loadsIn(page, to, () => load(page, first.address, limit));
+      };
+      const ended = await agentMoves(() => byAgent(page, opens)).finally(sent.stop);
       if (job && "parsed" in ended) jobIn.set(page, jobLink);
       // The address may send the tab on to a page off the public web, which the person sees alone,
       // and the agent hears nothing of how the load there ended. It hears of the page judged, and

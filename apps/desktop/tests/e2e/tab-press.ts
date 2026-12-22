@@ -136,6 +136,8 @@ export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>):
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: {
       takes: () => true,
       held: (form) => {

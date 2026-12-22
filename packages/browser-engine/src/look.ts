@@ -6,6 +6,7 @@
 import { once } from "node:events";
 import { Schema } from "effect";
 import type { Debugger, WebContents } from "electron";
+import { afterBoxes } from "./boxes.ts";
 import { paramsToTab } from "./scheme.ts";
 
 const MEDIA = "Emulation.setEmulatedMedia";
@@ -32,6 +33,8 @@ const asked = new WeakMap<Holding, unknown>();
 const shots = new WeakMap<Holding, number>();
 // Holdings whose session Chromium ended itself, as it does when the tab closes.
 const ended = new WeakSet<Holding>();
+// Holdings the relay let go of while a box of the page's kept their debugger attached.
+const leaving = new WeakSet<Holding>();
 // A command with no effect, which a page that lives answers and one that is closing refuses.
 const ANSWERS = "Page.getLayoutMetrics";
 
@@ -138,11 +141,12 @@ export async function setLook(page: WebContents, look: Look): Promise<void> {
 
 /**
  * The relay takes the tab's debugger. One the look holds goes to the relay as it is, still
- * attached, so the page keeps its scheme with no gap and no attach can fail half-way.
+ * attached, so the page keeps its scheme with no gap and no attach can fail half-way. So does one
+ * the last relay has yet to let go of, which then stays with this one.
  */
 export function relayTakes(page: WebContents): void {
   const held = holdings.get(page);
-  if (held !== undefined && !held.relay) {
+  if (held !== undefined && (!held.relay || leaving.has(held))) {
     holdings.set(page, { relay: true, debuggee: held.debuggee });
     return;
   }
@@ -153,16 +157,24 @@ export function relayTakes(page: WebContents): void {
 /** Whether the relay holds the tab's debugger now. */
 export function relayHolds(page: WebContents): boolean {
   const holding = holdings.get(page);
-  return holding !== undefined && holding.relay && holding.debuggee.isAttached();
+  if (holding === undefined || leaving.has(holding)) return false;
+  return holding.relay && holding.debuggee.isAttached();
 }
 
-/** The relay lets the tab's debugger go, and the look takes it back at once when one is chosen. */
+/**
+ * The relay lets the tab's debugger go, once the page's boxes have gone (afterBoxes), unless
+ * another holder took it by then. The look takes it back at once when one is chosen.
+ */
 export function relayLeaves(page: WebContents): void {
   const holding = holdings.get(page);
   if (holding === undefined || !holding.relay) return;
-  holdings.delete(page);
-  detachQuietly(page, holding.debuggee);
-  void keep(page);
+  leaving.add(holding);
+  afterBoxes(page, () => {
+    if (holdings.get(page) !== holding) return;
+    holdings.delete(page);
+    detachQuietly(page, holding.debuggee);
+    void keep(page);
+  });
 }
 
 const readShot = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.String }));

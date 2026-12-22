@@ -28,6 +28,14 @@ const LOOK_MS = 100;
 export const framesOf = (page: WebContents): WebFrameMain[] =>
   page.isDestroyed() || page.mainFrame.isDestroyed() ? [] : page.mainFrame.framesInSubtree;
 
+/**
+ * The id of the frame of `page` that runs as `routingId` in the process `processId`, which stays the
+ * frame's own whatever document it shows, or nothing once it has gone.
+ */
+export const frameIdOf = (page: WebContents, processId: number, routingId: number) =>
+  framesOf(page).find((each) => each.processId === processId && each.routingId === routingId)
+    ?.frameTreeNodeId;
+
 /** Lets go of each frame in `coming` that has left the page. */
 function forgetRemoved(page: WebContents, coming: Set<number>): void {
   const frames = framesOf(page);
@@ -52,10 +60,8 @@ function followFrames(page: WebContents): FrameWatch {
   };
   // A frame's document commits, or fails to, in the frame's own process.
   const ended = (isMainFrame: boolean, processId: number, routingId: number) => {
-    const frame = isMainFrame
-      ? undefined
-      : framesOf(page).find((each) => each.processId === processId && each.routingId === routingId);
-    if (frame !== undefined) coming.delete(frame.frameTreeNodeId);
+    const frame = isMainFrame ? undefined : frameIdOf(page, processId, routingId);
+    if (frame !== undefined) coming.delete(frame);
     settle();
   };
   page.on("did-start-navigation", ({ isMainFrame, isSameDocument, frame }: Start) => {

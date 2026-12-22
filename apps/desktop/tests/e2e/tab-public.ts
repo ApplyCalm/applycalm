@@ -164,6 +164,8 @@ export async function publicOfTab({
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   opened.place({ x: 0, y: 0, ...SIZE });

@@ -3,6 +3,7 @@
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
 import { agentPressed, pressSettled } from "./agent-press.ts";
+import { agentUses } from "./box-owner.ts";
 import { dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import type { Seen } from "./elements.ts";
@@ -58,6 +59,7 @@ export async function pressAnswer(
   const shows = async () => (await element.getAttribute(answerAttribute(role))) === String(checked);
   if (await shows()) return { acted: true };
   state.stillAtWork();
+  agentUses(state.page);
   agentPressed(state.page, Date.now(), { answers: true }, reachedFrom(state.page));
   if (!(await pressEnded(state.page, element.evaluate(dispatchClick, null))))
     return { refused: "answer_not_kept" };

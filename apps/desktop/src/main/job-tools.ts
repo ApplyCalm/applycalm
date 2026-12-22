@@ -19,6 +19,7 @@ import type { Current, JobRunOptions, JobRuns } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
+import { agentTakes } from "./tab-driver.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 import { currentWhile, type FillControl, fillOwner, formHeld } from "./fill-control.ts";
@@ -476,6 +477,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
     // A Send it as a job link's harness started stops the turn, and its form stays for the press.
     const keeps = made.owner?.owner.isPersons() === true || stoppedBySend(runs, scope, made.fiber);
     if (!keeps) made.took = true;
+    if (!keeps && made.onTab) agentTakes(runs, application);
     runs.readers.startEnded(application, made.onTab === true && !keeps);
   };
   return started(

@@ -383,6 +383,8 @@ export async function atsOfTab({ page, result }: Run): Promise<void> {
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   opened.place({ x: 0, y: 0, ...SIZE });

@@ -5,6 +5,7 @@
 import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
 import type { ConnectOverCDPTransport } from "playwright-core";
+import { answersBoxes } from "./boxes.ts";
 import { relayHolds, relayLeaves, relayTakes, toPage } from "./look.ts";
 import { paramsToTab } from "./scheme.ts";
 
@@ -54,8 +55,11 @@ export function relayTabOf(page: WebContents): RelayTab {
       return debuggee.sendCommand(method, sent, sessionId);
     },
     onMessage: (listener) => {
-      const heard = (_event: unknown, method: string, params: unknown, sessionId: string) =>
+      const heard = (_event: unknown, method: string, params: unknown, sessionId: string) => {
+        // Playwright answers every box it hears of with Cancel, and this one has its answer (§4.3).
+        if (method === "Page.javascriptDialogOpening" && answersBoxes(page)) return;
         listener(method, params, sessionId);
+      };
       debuggee.on("message", heard);
       return () => debuggee.off("message", heard);
     },

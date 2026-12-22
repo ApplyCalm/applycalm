@@ -1,15 +1,18 @@
 // What the agent reads of a tab: its page as an accessibility tree, each element with a ref
 // (ARCHITECTURE §4.2). Playwright connects through the relay at the first read.
 import type { WebContents } from "electron";
-import type { Browser, Page } from "playwright-core";
+import type { Page } from "playwright-core";
+import { asksPerson } from "./asks-person.ts";
+import { byAgent } from "./box-owner.ts";
+import { type BoxesRead, type BoxesTold, boxWaits, onceFree, readsBoxes } from "./boxes.ts";
+import { childPagesOf } from "./child-tabs.ts";
 import type { Seen } from "./elements.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { readLabelled } from "./labelled.ts";
 import { linksOf } from "./links.ts";
-import { childrenOf } from "./child-tabs.ts";
-import { openRelay, relayTabOf } from "./relay.ts";
+import { connectionTo } from "./connection.ts";
 import { resolverOf } from "./resolver.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 import { type Found, hideValues } from "./values-page.ts";
@@ -22,13 +25,15 @@ export interface Snapshot {
 }
 
 export type SnapshotResult =
-  | { readonly read: Snapshot }
+  /** `boxes`: what the page's boxes told since the last read, when it opened any (§4.3). */
+  | { readonly read: Snapshot; readonly boxes?: BoxesTold }
   /**
    * `page_changed`: a frame moved or went while the page was read, so nothing of it is given.
    * `read_timed_out`: the page gave no read within the reader's limit, as one still loading does.
    * `persons_tab`: the tab is the person's, so the agent reads it no more (ARCHITECTURE §4.3).
    * `not_public`: the page or a frame is off the public web, or the reader could not check
    * its host before the deadline (§4.4).
+   * `page_box`: the read ran out of time while a box the person has yet to answer holds the page.
    * `host_not_found`: Chromium still shows its error page because the host name did not resolve
    * when the tab tried to load it, even if a later lookup succeeds (Question 77).
    */
@@ -39,6 +44,7 @@ export type SnapshotResult =
         | "read_timed_out"
         | "persons_tab"
         | "not_public"
+        | "page_box"
         | "host_not_found";
     };
 
@@ -54,8 +60,8 @@ export interface PageReader {
   /**
    * Runs `use` on the tab with the elements its latest read showed, by ref, the tab's page and the
    * refs the guard found the person's in the document, each with its role and name, once every
-   * read and act before it has ended. Gives nothing when the tab's page has not been
-   * read since it came, so no ref names an element of it. It never connects Playwright.
+   * read and act before it has ended. Gives nothing when the tab's page has not been read since it
+   * came, so no ref names an element of it, and while a box holds it. It never connects Playwright.
    */
   readonly inRead: <A>(
     use: (
@@ -65,6 +71,8 @@ export interface PageReader {
       guarded: ReadonlyMap<string, string>,
     ) => Promise<A>,
   ) => Promise<A | undefined>;
+  /** Whether a box that waits for the person holds the reads and the acts of the tab. */
+  readonly boxWaits: () => boolean;
   /**
    * Runs `step` once every read and act before it has ended, and holds each after it until it
    * ends, as a move between pages does, so no act runs on a page the tab is leaving.
@@ -81,10 +89,12 @@ const ABORTED = -3;
  * Follows whether the tab's document is there to read: from a new page's start until its document
  * is parsed, its load fails or the tab stops loading. Playwright that connects while a document
  * commits waits on a world the page discarded, as T3 Code found. A page whose picture never
- * answers never stops loading, so the wait ends at its document. `onCommit` runs once a new
- * document is in, which a download or an empty answer never brings. Returns the wait and its end.
+ * answers never stops loading, so the wait ends at its document. `state` forgets what was the
+ * person's once a new document is in, which a download or an empty answer never brings. Returns
+ * the wait and its end.
  */
-function followDocument(page: WebContents, onNewDocument: () => void, onCommit: () => void) {
+function followDocument(page: WebContents, state: ReaderState) {
+  const onCommit = () => forgetFound(state.found);
   // A page whose main response is in has committed its document, or does so at once.
   let ready = !page.isLoading() || !page.isWaitingForResponse();
   const waiting: (() => void)[] = [];
@@ -95,7 +105,7 @@ function followDocument(page: WebContents, onNewDocument: () => void, onCommit: 
   const started = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
     if (!details.isMainFrame || details.isSameDocument) return;
     ready = false;
-    onNewDocument();
+    leaveDocument(state);
   };
   const failed = (...failure: [unknown, number, string, string, boolean]) => {
     const [, code, , , isMainFrame] = failure;
@@ -119,60 +129,6 @@ function followDocument(page: WebContents, onNewDocument: () => void, onCommit: 
     there();
   };
   return { wait, stop };
-}
-
-interface Connection {
-  readonly browser: Browser;
-  readonly tab: Page;
-}
-
-async function connect(
-  page: WebContents,
-  limit: number,
-  application?: number,
-): Promise<Connection> {
-  const { chromium } = await import("playwright-core");
-  const browser = await chromium.connectOverCDP(
-    await openRelay(relayTabOf(page), childrenOf(page, application)),
-    { timeout: limit },
-  );
-  const tab = browser.contexts()[0]?.pages()[0];
-  if (tab === undefined) {
-    await browser.close();
-    throw new Error("Playwright saw no page through the relay");
-  }
-  return { browser, tab };
-}
-
-/** Playwright's connection to `page` through the relay, made within `limit` when first needed. */
-function connectionTo(page: WebContents, limit: number, application?: number) {
-  let connection: Promise<Connection> | undefined;
-  const forget = () => {
-    connection = undefined;
-  };
-  return {
-    /** The connection, made now when there is none, or again after it ended. */
-    open: () => {
-      if (connection !== undefined) return connection;
-      const made = connect(page, limit, application);
-      connection = made;
-      void made.then(({ browser }) => browser.on("disconnected", forget), forget);
-      return made;
-    },
-    /** The connection there is, without making one. */
-    current: () => connection,
-    end: async () => {
-      const ending = connection;
-      connection = undefined;
-      // A connection that never opened has nothing to close. Its failure went to the read that
-      // asked for it, or came after that read's time was up and it gave read_timed_out.
-      const opened = await ending?.then(
-        (made) => made,
-        () => undefined,
-      );
-      await opened?.browser.close();
-    },
-  };
 }
 
 // A host's name, without the dot a fully written name ends with, as the guard reads it.
@@ -258,7 +214,7 @@ const framesOf = (tab: Page) =>
 /**
  * What a read judges the page's frames by: where their hosts lead, the documents they commit, and
  * the tab's own address, which is where its load failed while Chromium shows its page for that,
- * and how that load failed.
+ * and how that load failed. `boxes` begins what the read tells of the page's boxes.
  */
 interface Watching {
   readonly time: ReadTime;
@@ -266,6 +222,7 @@ interface Watching {
   readonly commits: () => number;
   readonly address: () => string;
   readonly failure: () => string | undefined;
+  readonly boxes: () => BoxesRead | undefined;
 }
 
 const watchingOf = (page: WebContents, frames: FrameWatch) => ({
@@ -273,6 +230,7 @@ const watchingOf = (page: WebContents, frames: FrameWatch) => ({
   commits: frames.commits,
   address: () => page.getURL(),
   failure: failedLoadOf(page),
+  boxes: () => readsBoxes(page),
 });
 
 /** The site an address is on, which a move within its page keeps, as a page's script may move. */
@@ -317,6 +275,7 @@ async function readOnce(
   );
   if (off === "retry") return undefined;
   if (off !== undefined) return { result: { refused: off }, links: new Map() };
+  const boxes = watching.boxes();
   // A lookup in a frame that went fails, and then the page is read again.
   const moved = (cause: unknown) => {
     if (changed()) return undefined;
@@ -325,8 +284,12 @@ async function readOnce(
   const shown = await readLabelled(tab, state.seen).catch(moved);
   if (shown === undefined || changed()) return undefined;
   // What the person put in a field only they fill is hidden before anything uses the read.
-  const tree = await hideValues(tab, shown, state.found).catch(moved);
-  if (tree === undefined) return undefined;
+  const [tree, asks] = await Promise.all([
+    hideValues(tab, shown, state.found).catch(moved),
+    asksPerson(tab, shown.tree).catch(moved),
+  ]);
+  if (asks === true || state.found.theirs.size > 0) boxes?.asksPerson();
+  if (tree === undefined || asks === undefined) return undefined;
   const links = await linksOf(tab, tree).catch(moved);
   // The tab may have left its page while it was read.
   const address = tab.url();
@@ -336,7 +299,7 @@ async function readOnce(
   // The title is read before the frames are checked, so it is the title of the page read.
   const title = await tab.title().catch(moved);
   if (title === undefined || changed()) return undefined;
-  return { result: { read: { address, title, tree } }, links, seen: shown.seen };
+  return { result: { read: { address, title, tree } }, links, seen: shown.seen, boxes };
 }
 
 interface Read {
@@ -344,6 +307,7 @@ interface Read {
   readonly links: ReadonlyMap<string, string>;
   /** Each element of a read by its ref, with its name as the page gave it, for the guard. */
   readonly seen?: ReadonlyMap<string, Seen>;
+  readonly boxes?: BoxesRead | undefined;
 }
 
 /** Reads until the frames hold still, at most this many times. */
@@ -431,7 +395,7 @@ interface ReaderState {
   readonly found: Found;
 }
 
-/** Forgets the refs found the person's, as a new document comes. */
+/** Forgets what was found the person's, as a new document comes. */
 function forgetFound(found: Found): void {
   found.theirs.clear();
   found.guarded.clear();
@@ -448,6 +412,12 @@ function resetSnapshot(state: ReaderState): void {
   state.seen = undefined;
 }
 
+/** Forgets what the last read showed, as the tab starts to load another document. */
+function leaveDocument(state: ReaderState): void {
+  state.documents += 1;
+  resetSnapshot(state);
+}
+
 function applyRead(
   state: ReaderState,
   named: Set<string>,
@@ -457,7 +427,28 @@ function applyRead(
   state.links = kept ? found.links : new Map();
   state.seen = kept ? found.seen : undefined;
   collectHosts(named, state.links);
-  return found.result;
+  const { result, boxes } = found;
+  const told = "read" in result ? boxes?.take() : undefined;
+  return told === undefined ? result : { ...result, boxes: told };
+}
+
+/** `result` of a read, or the box as its reason when it waited for one in vain, as `held` says. */
+function unlessBox(held: () => boolean, result: SnapshotResult): SnapshotResult {
+  const late = "refused" in result && result.refused === "read_timed_out";
+  return late && held() ? { refused: "page_box" } : result;
+}
+
+/** Whether a box that waits for the person holds a read of `page`, and what waits until none does. */
+function boxesOn(
+  page: WebContents,
+  playwright: ReturnType<typeof connectionTo>,
+  application: number | undefined,
+) {
+  // Playwright that connects meets every tab the page opened, and a box in one holds it.
+  const held = () =>
+    boxWaits(page) ||
+    (playwright.current() === undefined && childPagesOf(page, application).some(boxWaits));
+  return { held, free: () => new Promise<void>((gone) => onceFree(held, gone)) };
 }
 
 /**
@@ -475,37 +466,32 @@ export function pageReaderFor(
   const frames = frameWatchOf(page);
   // How a load failed is noted before the read the failure wakes goes on.
   const watching = watchingOf(page, frames);
-  const document = followDocument(
-    page,
-    () => {
-      state.documents += 1;
-      resetSnapshot(state);
-    },
-    () => forgetFound(state.found),
-  );
+  const document = followDocument(page, state);
   const closing = new AbortController();
   const closed = () => closing.signal.aborted;
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
+  const { held, free } = boxesOn(page, playwright, application);
   const read = async (late: ReadTime): Promise<SnapshotResult | undefined> => {
     await document.wait();
-    await frames.wait(limit, closing.signal);
+    await Promise.all([frames.wait(limit, closing.signal), free()]);
     if (late.over || closed()) return undefined;
     const before = refusalAt(page.getURL());
     if (before !== undefined) return { refused: before };
-    const { tab } = await playwright.open();
-    if (late.over || closed()) return undefined;
+    const open = await playwright.open();
+    if (open === undefined || late.over || closed()) return undefined;
     const reading = state.documents;
-    const found = await readStill(tab, state, { ...watching, time: late }, READS);
+    const found = await readStill(open.tab, state, { ...watching, time: late }, READS);
     if (late.over) return undefined;
     return applyRead(state, named, state.documents === reading, found);
   };
   const readInTime = async (): Promise<SnapshotResult> => {
     if (closed()) throw new Error("The page reader is closed");
-    return readWithin(limit, read, async () => {
+    const result = await readWithin(limit, read, async () => {
       resetSnapshot(state);
       await playwright.end();
     });
+    return unlessBox(held, result);
   };
   return {
     snapshot: () => inTurn(readInTime),
@@ -513,9 +499,11 @@ export function pageReaderFor(
     inRead: (use) =>
       inTurn(async () => {
         const [open, shown] = [playwright.current(), state.seen];
-        if (closed() || open === undefined || shown === undefined) return undefined;
-        return use((await open).tab, shown, page, state.found.guarded);
+        if (closed() || held() || open === undefined || shown === undefined) return undefined;
+        const { tab } = await open;
+        return byAgent(page, () => use(tab, shown, page, state.found.guarded));
       }),
+    boxWaits: held,
     links: () => state.links,
     namedHosts: () => [...named],
     close: async () => {

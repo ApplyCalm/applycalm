@@ -57,7 +57,7 @@ import { dataHomeOf, findTool, pathOf, piInstallation, searchRoots } from "./pro
 import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
-import { activityCheck, testRun } from "./test-run.ts";
+import { activityCheck, boxesByFile, testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { windowPlace } from "./window-keep.ts";
 import { SMALLEST } from "./window-place.ts";
@@ -99,6 +99,8 @@ const {
 allowLocalSites(localSites);
 if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
+// Electron draws a page's alert() and confirm() with this call, over whatever the owner does.
+if (inBackground) dialog.showMessageBox = boxesByFile(app.getPath("userData"));
 // A dev build keeps its data apart from a person's build, and trusts its own dev server only.
 const devPage = devOrigin(process.env, APPLYCALM_DEV_BUILD);
 if (devPage !== undefined) {
@@ -353,13 +355,15 @@ function serveSettings(
 }
 
 /**
- * What the browser asks of the settings, and of the runs, which are served after it: until then
- * no turn drives the tab.
+ * What the browser asks of the settings, the messages and the runs, which are served after it:
+ * until then no turn drives the tab.
  */
 const askedByBrowser = (
   settings: ReturnType<typeof settingsKeeper>,
+  text: i18n,
   runs: () => JobRuns | undefined,
 ) => ({
+  noMoreBoxes: () => text.t("browser.noMoreBoxes"),
   look: () => settings.current().browserLook ?? "system",
   personDrives: () => runs()?.personDrives() ?? true,
   personMoves: async () => runs()?.takeControl().catch(caught.takeFailed),
@@ -396,11 +400,8 @@ async function start(): Promise<void> {
     failed: caught.actionFailed,
     later: (retry) => setTimeout(retry, HELD_NOTE_RETRY_MS),
   });
-  const browser = serveBrowser(window, workspace, {
-    downloads,
-    forms: held.watch,
-    ...askedByBrowser(settings, () => runs),
-  });
+  const asked = { downloads, forms: held.watch, ...askedByBrowser(settings, text, () => runs) };
+  const browser = serveBrowser(window, workspace, asked);
   serveSettings(window, loaded, settings, { text, browser });
   serveProfile(window, workspace);
   const setup = { ...(await runSetup(playbooks, settings)), ...browser, held };

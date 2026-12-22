@@ -99,6 +99,8 @@ async function firstPage(window: BrowserWindow, address: string) {
     },
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   let readyAtStart = false;
@@ -151,6 +153,8 @@ async function interruptedStart(window: BrowserWindow, address: string) {
       return undefined;
     },
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   const reader = pageReaderFor(tab.page);
@@ -196,6 +200,8 @@ async function afterCrash(address: string) {
       return undefined;
     },
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   void setLook(tab.page, "light");
@@ -229,6 +235,8 @@ async function detachedDuringStart(address: string) {
       return undefined;
     },
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   // A download leaves the initial document ready, so only the colour needs confirmation.
@@ -267,6 +275,8 @@ async function searchResult(address: string, action: "open" | "close" | "reload"
     },
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   await tab.page.loadURL(address);
@@ -318,6 +328,8 @@ async function reloadFailed() {
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   const started: string[] = [];
@@ -349,6 +361,8 @@ export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
     },
     downloads: () => undefined,
     personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
     forms: NO_LINE,
   });
   const place = { x: 0, y: 0, ...SIZE };

@@ -1,5 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import type { BaseWindow, MessageBoxOptions, MessageBoxReturnValue } from "electron";
 
 // Activity is held in memory, so a broken workspace cannot interrupt this read.
 export function activityCheck(userData: string | undefined) {
@@ -7,6 +9,39 @@ export function activityCheck(userData: string | undefined) {
   const marker = join(userData, "workspace", "fail-browser-activity");
   return () => {
     if (existsSync(marker)) throw new Error("Browser activity unavailable");
+  };
+}
+
+// How often a hidden run looks for the test's answer to a box.
+const ANSWER_LOOK_MS = 20;
+
+/**
+ * Stands in for the system's message boxes in a hidden run, which draws none (AGENTS.md, rule 1).
+ * `folder` gets box-asked, what a box says and on a line of its own what its checkbox offers, and
+ * the test writes box-answer, the place of the button it presses.
+ */
+export function boxesByFile(folder: string) {
+  const asked = join(folder, "box-asked");
+  const answer = join(folder, "box-answer");
+  const pressed = async (options: MessageBoxOptions): Promise<number> => {
+    if (options.signal?.aborted === true) return options.cancelId ?? 0;
+    if (!existsSync(answer)) {
+      await setTimeout(ANSWER_LOOK_MS);
+      return pressed(options);
+    }
+    const response = Number(readFileSync(answer, "utf8"));
+    rmSync(answer);
+    return response;
+  };
+  return async (
+    ...box: readonly [MessageBoxOptions] | readonly [BaseWindow, MessageBoxOptions]
+  ): Promise<MessageBoxReturnValue> => {
+    const options = box.length === 1 ? box[0] : box[1];
+    const offers = options.checkboxLabel ? `\n${options.checkboxLabel}` : "";
+    writeFileSync(asked, `${options.message}${offers}`);
+    const response = await pressed(options);
+    rmSync(asked);
+    return { response, checkboxChecked: false };
   };
 }
 

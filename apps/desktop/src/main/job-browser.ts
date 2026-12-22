@@ -3,6 +3,7 @@
 // records nothing after the end.
 import { join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
+import { forgetBoxes } from "@applycalm/browser-engine/boxes";
 import {
   LOAD_LIMIT_MS,
   type NavigateResult,
@@ -158,6 +159,8 @@ export function browserRun(
   // whose tab is the person's goes on, so its agent hears that, not that its turn ended.
   const keptOnWeb = <Result extends SnapshotResult | NavigateResult>(result: Result) =>
     "refused" in result && result.refused === "not_public" && !turn.offWeb() ? PERSONS_TAB : result;
+  // What a page said to an earlier turn, maybe of another application, is not this one's to hear.
+  forgetBoxes(options.tab());
   return {
     // The run a job link starts has no handoff, so the tab stays with its agent.
     handsOver: false,

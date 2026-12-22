@@ -38,7 +38,10 @@ async function runHost(
     | "labelled-cases"
     | "covered"
     | "acts"
-    | "picks",
+    | "picks"
+    | "boxes"
+    | "box-owners"
+    | "box-words",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -131,3 +134,13 @@ export async function actsInHost(folder: string, address: string, steps: Steps) 
 
 /** Runs tab-host.ts's picks in each kind of list, on a form no playbook knows, on `address`. */
 export const picksInHost = (folder: string, address: string) => runHost(folder, address, "picks");
+
+/**
+ * Runs tab-host.ts's boxes a page puts on the screen, as confirm() does, on `address`: `run` says
+ * whether as they come, whose they are while a turn works, or what the agent hears of them.
+ */
+export const boxesInHost = (
+  folder: string,
+  address: string,
+  run: "boxes" | "box-owners" | "box-words" = "boxes",
+) => runHost(folder, address, run);

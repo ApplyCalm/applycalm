@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shift lead - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Shift lead</h1>
+      <form id="apply" action="/applications" method="post">
+        <label>Full name <input name="name" /></label>
+        <label
+          >Shift
+          <select name="shift">
+            <option>Day</option>
+            <option>Night</option>
+          </select></label
+        >
+        <button type="button" id="clear">Clear the form</button>
+        <button type="button" id="next">Next</button>
+        <button type="submit">Submit application</button>
+      </form>
+      <p>Answer: <output>none</output></p>
+    </main>
+    <script>
+      const { body } = document;
+      const asked = new URLSearchParams(location.search);
+      const answered = document.querySelector("output");
+      const ask = (words) => {
+        answered.textContent = confirm(words) ? "OK" : "Cancel";
+      };
+      // A box while the page is still parsed.
+      if (asked.has("welcome")) alert("Welcome. This form closes on Friday.");
+      // One box after another, so some are open whenever a reader connects.
+      let left = asked.has("often") ? 300 : 0;
+      const all = Promise.withResolvers();
+      const again = () => {
+        if (left === 0) return all.resolve();
+        left -= 1;
+        alert(`Reminder ${left}. ${"Read the notes on each shift. ".repeat(20)}`);
+        setTimeout(again);
+      };
+      setTimeout(again);
+      if (asked.has("framed")) {
+        const frame = document.createElement("iframe");
+        frame.src = `{{board}}/boxes?${asked.get("framed")}`;
+        body.append(frame);
+      }
+      const tab = { board: "{{board}}/boxes" }[asked.get("opens")] ?? "/boxes?welcome";
+      if (asked.has("opens")) open(tab);
+      document
+        .querySelector("input")
+        .addEventListener(
+          "input",
+          ({ target }) => alert(`Thank you, ${target.value}. Write 10-2000 characters.`),
+          { once: true },
+        );
+      document.querySelector("#clear").addEventListener("click", () => ask("Clear the form?"));
+      document
+        .querySelector("#next")
+        .addEventListener("click", () => ask("Go on without a phone number?"));
+      document.querySelector("#apply").addEventListener("submit", (event) => {
+        if (confirm("Send your application to Orchard Lane?")) return;
+        event.preventDefault();
+        document.title = "Not sent";
+      });
+    </script>
+  </body>
+</html>
