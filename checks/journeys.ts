@@ -35,6 +35,12 @@ const partsIn = (code: string, base: string): string[] => [
   ...found(code, /\b(?:more|path\[1\]) === "([^"]+)"/g).map((name) => `${base}/<id>/${name}`),
 ];
 
+/** The steps of the set-up, whose first one is the page itself. */
+const stepsIn = (code: string): string[] =>
+  found(code, /\bstep === "([^"]+)"/g).map((name) =>
+    name === "welcome" ? "setup" : `setup/${name}`,
+  );
+
 /** Where each source file names screens, and the address its names come under. */
 const SOURCES: readonly {
   readonly path: string;
@@ -52,7 +58,9 @@ const SOURCES: readonly {
     read: (code) => partsIn(code, "applications"),
     none: true,
   },
-  // These two hand the parts on to the files above, and a provider's address shows Providers.
+  { path: `${RENDERER}setup/SetupScreen.tsx`, read: stepsIn },
+  // These hand the parts on to the files above, and a provider's address shows Providers.
+  { path: `${RENDERER}setup/steps.ts`, read: () => [], none: true },
   { path: `${RENDERER}profile/ProfileScreen.tsx`, read: () => [], none: true },
   { path: `${RENDERER}answers/AnswersScreen.tsx`, read: () => [], none: true },
   { path: `${RENDERER}settings/providers/provider-route.ts`, read: () => [], none: true },
@@ -69,7 +77,7 @@ export function screensIn(sources: readonly TextFile[]): Map<string, string> {
 }
 
 /** The helpers of the end-to-end tests that start the app in the language they are given. */
-const STARTS = new Set(["startApp", "appWith", "startOnSettings"]);
+const STARTS = new Set(["startApp", "appWith", "startOnSettings", "startNewPerson"]);
 
 const isCode = (token: Token | undefined, text: string): boolean =>
   token?.kind !== "string" && token?.text === text;

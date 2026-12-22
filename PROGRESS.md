@@ -44,6 +44,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the pictures and error logs of a failed guard suite in the Release workflow.
 - 2026-12-23 Wait for the feed's first move to its end before the thread tests scroll it, which failed the Release run on GitHub's Mac.
 - 2026-12-23 Test that no try of the agent to submit a filled Lever-style or Ashby-style form reaches the site.
+- 2026-12-23 Fix what the first review of the set-up found, in its Codex account, its saves and its sign-ins.
+- 2026-12-23 First run with an AI's install and sign-in, and its buttons in Settings.
 - 2026-12-23 Give the packer ready-made Mac and Windows icons, since its own converter hung on GitHub's machines.
 - 2026-12-23 Take one yes from each question about a Codex provider, however often its button is pressed, and tell the turn it starts of the person's Hand back.
 - 2026-12-23 Tell a Google Vertex AI address the person set from the one Codex makes of a project and a location, and ask again when either changes.
@@ -54,3 +56,23 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Close the app when a test's last picture cannot be kept, and tie known breaks to their pages.
 - 2026-12-23 The red check says one or more tests fail, which is what it found.
 - 2026-12-23 Check test coverage, journeys, unused code and plural forms, and test on macOS.
+- 2026-12-23 Test every screen in both languages, and open each with longer words.
+- 2026-12-23 Let each system's build finish in the Release workflow when another one fails.
+- 2026-12-23 Rename a spike's file that Windows cannot hold, which stopped the first Release run on GitHub.
+- 2026-12-23 Run the turn tests that drive a real tab in the guard release suite too.
+- 2026-12-23 Say in the release workflow which forms its guard suite tries.
+- 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
+- 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
+- 2026-12-23 Upgrade hono in the lockfile for a new advisory, which only an archived spike uses.
+- 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
+- 2026-12-23 Refuse an unsigned Mac build that would delete a signed one's sign-ins, and an AppImage started without its sandbox. A release's tag now has to be on main with a lockdown probe recorded.
+- 2026-12-23 Start no turn on a message while a sign-in page still waits for Hand back.
+- 2026-12-23 Keep Hand back after a sign-in turn is stopped, and Try again once a later turn went on.
+- 2026-12-23 Wait for the made-up Codex to refuse a send, which failed commits on a busy Mac.
+- 2026-12-23 Ask for a yes to a job board of its own, and fix what the first review of its form found.
+- 2026-12-23 Preferences, Arabic digits, languages, CV line directions and saved answers' language.
+- 2026-12-23 Build installers for Windows and Linux, sign them once the secrets are set, and find AI tools on Windows by their full paths.
+- 2026-12-23 Add a workflow that builds and starts the installers and drafts a release. It has not run on GitHub yet.
+- 2026-12-22 Ask for a test that fails without the change.
+- 2026-12-22 Fill a job board's own form after the person's yes.
+- 2026-12-22 Mark a saved application that goes by a job board's form.
