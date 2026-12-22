@@ -6,6 +6,12 @@ const integrity =
 
 export function plistException(lock: unknown): string[] {
   if (!lock || typeof lock !== "object" || !("packages" in lock)) return [];
+  if ("patchedDependencies" in lock) {
+    const patches = lock.patchedDependencies;
+    if (!patches || typeof patches !== "object" || Array.isArray(patches)) return [];
+    if (Object.keys(patches).some((name) => name === "plist" || name.startsWith("plist@")))
+      return [];
+  }
   const entries = lock.packages;
   if (!entries || typeof entries !== "object" || Array.isArray(entries)) return [];
   let found = false;
@@ -26,7 +32,9 @@ export function plistException(lock: unknown): string[] {
 }
 
 if (import.meta.main) {
-  const lock: unknown = Bun.JSONC.parse(await Bun.file("bun.lock").text());
+  const lock: unknown = Bun.JSONC.parse(
+    await Bun.file(new URL("../bun.lock", import.meta.url)).text(),
+  );
   const args = ["audit", ...process.argv.slice(2), ...plistException(lock)];
   const result = spawnSync(process.execPath, args, { stdio: "inherit" });
   if (result.error) throw result.error;

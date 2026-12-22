@@ -2,9 +2,11 @@
 
 ## Now
 
-PR 381. Codex sign-in tests passed. Check the plist exception for patched copies.
+PR 382. Verify CI and the guard review.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
+
+PR 381. Verify CI and review after restoring Codex sign-in. Both PRs await the owner's merge.
 
 ## Next
 
@@ -368,4 +370,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Restore the Codex account probe before model selection and plugin startup.
+- 2026-12-22 Keep the audit active for patched plist copies.
