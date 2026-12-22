@@ -357,8 +357,8 @@ const tellingIn = (
     draw: inBackground ? noticesByFile(app.getPath("userData")) : undefined,
   });
 
-async function start(): Promise<void> {
-  if (fail === "start") throw new Error("A made-up failure as the app starts");
+/** The saved settings, once this system and this build may open the data folder. */
+async function readAtStart() {
   const { platform } = process;
   // Beside the workspace, the data folder holds the settings, the tab's sign-ins and the runs.
   keepPrivate(app.getPath("userData"));
@@ -368,7 +368,12 @@ async function start(): Promise<void> {
   startLanguage = loaded.settings.language;
   needSandbox({ platform, switchedOff: app.commandLine.hasSwitch("no-sandbox") });
   keepSignIns(app.getPath("userData"), { platform, encrypts: APPLYCALM_ENCRYPTS_COOKIES });
-  const settings = settingsKeeper(file, loaded.settings);
+  return { loaded, settings: settingsKeeper(file, loaded.settings) };
+}
+
+async function start(): Promise<void> {
+  if (fail === "start") throw new Error("A made-up failure as the app starts");
+  const { loaded, settings } = await readAtStart();
   nativeTheme.themeSource = settings.current().appearance;
   const text = await startMainI18n(settings.current().language);
   showMenu(text);
