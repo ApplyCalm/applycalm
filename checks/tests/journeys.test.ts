@@ -76,6 +76,18 @@ void test("a journey in one language only is refused, also when another test has
   assert.equal(found[0], 'The journey of "cv" does not run in "ar": in ${language}, it works');
 });
 
+void test("a list the loop narrows first proves no language", () => {
+  const onlyEnglish = '.filter((one) => one === "en")';
+  const named = `const LANGUAGES = ["en", "ar"] as const;\n${loop(`LANGUAGES${onlyEnglish}`)}`;
+  const constant = `const LANGUAGES = ["en", "ar"]${onlyEnglish};\n${loop("LANGUAGES")}`;
+  for (const text of [loop(`["en", "ar"]${onlyEnglish}`), named, constant])
+    assert.match(
+      messages(SOURCES, testFile(text), JOURNEYS)[1] ?? "",
+      /does not run in "ar"/,
+      text,
+    );
+});
+
 void test("a language the test's own body names is not one it runs in", () => {
   const english = loop(
     '["en"] as const',

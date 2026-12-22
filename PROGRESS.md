@@ -31,6 +31,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say in the release workflow which forms its guard suite tries.
 - 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
 - 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
+- 2026-12-23 Fix what the second review of the new checks found: a helper's own test, a division in a template, a narrowed list of languages, a quoted count and an error outside a test.
 - 2026-12-23 Close the holes the council found in the new checks.
 - 2026-12-23 Close the app when a test's last picture cannot be kept, and tie known breaks to their pages.
 - 2026-12-23 The red check says one or more tests fail, which is what it found.

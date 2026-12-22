@@ -182,6 +182,19 @@ void test("a runner that stops before its tests on the base is an error, not a f
   assert.match(verdict.message, /bun ended with 1.*preload not found/s);
 });
 
+void test("an error the base throws outside its tests is a failure without the change", async () => {
+  const source = "packages/sum/src/first.ts";
+  gitIn(root, ["checkout", "--quiet", "--detach", base]);
+  const from = commit({ [source]: 'export const first = Promise.reject(new Error("none"));\n' });
+  const head = commit({
+    [source]: "export const first = Promise.resolve(1);\n",
+    [TEST]:
+      'import { test, expect } from "bun:test";\nimport { first } from "../src/first.ts";\ntest("first", () => expect(first).toBeInstanceOf(Promise));\n',
+  });
+  const verdict = await redCheck({ root, base: from, head }, none);
+  assert.equal(verdict.ok, true, verdict.message);
+});
+
 const twice = (by: number) => `export const twice = (a: number) => a * ${String(by)};\n`;
 
 void test("a helper with a changed test of its own is the code under test", async () => {
@@ -195,6 +208,19 @@ void test("a helper with a changed test of its own is the code under test", asyn
   });
   const verdict = await redCheck({ root, base: from, head }, none);
   assert.equal(verdict.ok, true, verdict.message);
+});
+
+const testOfTwice = (by: number) =>
+  `import { test, expect } from "bun:test";\nimport { twice } from "./twice.ts";\ntest("twice", () => expect(twice(2)).toBe(${String(2 * by)}));\n`;
+
+void test("a helper with a test of its own proves nothing about other code that changed", async () => {
+  const [helper, own] = ["packages/sum/tests/twice.ts", "packages/sum/tests/twice.test.ts"];
+  gitIn(root, ["checkout", "--quiet", "--detach", base]);
+  const from = commit({ [helper]: twice(3), [own]: testOfTwice(3) });
+  const head = commit({ [SOURCE]: FIXED, [helper]: twice(2), [own]: testOfTwice(2) });
+  const verdict = await redCheck({ root, base: from, head }, none);
+  assert.equal(verdict.ok, false, verdict.message);
+  assert.match(verdict.message, /pass without the change/);
 });
 
 void test("a new helper with no test of its own reaches the base, so a test that proves nothing is refused", async () => {

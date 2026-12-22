@@ -141,7 +141,7 @@ function givesCount(tokens: readonly Token[]): boolean {
   for (const [at, { kind, text }] of tokens.entries()) {
     const [before, after] = [tokens[at - 1]?.text ?? "", tokens[at + 1]?.text ?? ""];
     const isKey = ["{", ","].includes(before) && [":", ",", "}"].includes(after);
-    if (kind === "word" && text === "count" && depth === 1 && isKey) return true;
+    if (kind !== "punct" && text === "count" && depth === 1 && isKey) return true;
     if (kind !== "punct") continue;
     if ("{[(".includes(text)) depth += 1;
     else if ("}])".includes(text)) depth -= 1;

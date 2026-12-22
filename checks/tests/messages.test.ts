@@ -192,6 +192,7 @@ void test("the count is a property of the options the call itself writes", () =>
     '{ name: ")", count: f(1) }',
     "{ ...rest, count: n }",
     '{ label: "a)", count }',
+    '{ "count": 2 }',
   ])
     assert.deepEqual(messagesOf(messages, [source(`t("list.jobs", ${options});`)]), [], options);
   assert.deepEqual(messagesOf(messages, [source('t("list.jobs", options);')]), [

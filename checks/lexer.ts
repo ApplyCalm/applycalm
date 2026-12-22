@@ -40,8 +40,11 @@ const BEFORE_PATTERN = /^(?:[=(,:;!&|?{[+\-*%~^>]|return|typeof|case|of|in|await
 const PATTERN = /\/(?![*/])(?:[^\\/[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/y;
 
 /** The pattern that starts at `i`, or undefined when the slash there is no pattern's. */
-function patternAt(source: string, i: number, before: Token | undefined): string | undefined {
+function patternAt(source: string, i: number, tokens: readonly Token[]): string | undefined {
+  const before = tokens.at(-1);
   if (source[i] !== "/" || before?.kind === "string") return undefined;
+  // After `n++` or `n--` it divides.
+  if (/[+-]/.test(before?.text ?? "") && tokens.at(-2)?.text === before?.text) return undefined;
   if (before !== undefined && !BEFORE_PATTERN.test(before.text)) return undefined;
   PATTERN.lastIndex = i;
   return PATTERN.exec(source)?.[0];
@@ -87,7 +90,7 @@ function read(source: string, { start = 0, inHole = false, onComment }: Reading 
       i = afterComment;
       continue;
     }
-    const pattern = patternAt(source, i, tokens.at(-1));
+    const pattern = patternAt(source, i, tokens);
     if (pattern !== undefined) {
       tokens.push({ kind: "pattern", text: pattern });
       i += pattern.length;
