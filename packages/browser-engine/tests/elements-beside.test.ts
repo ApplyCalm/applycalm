@@ -146,6 +146,7 @@ void test("each part of a date asks what the words over the date ask", () => {
     ["Day", "Month", "Year"],
     ["يوم", "الشهر", "السنة"],
     ["اليَوم", "الشَّهر", "السَّنة"],
+    ["اليوم", "الشهر", "السنه"],
     ["DD", "MM", "YYYY"],
   ];
   for (const parts of names)
@@ -202,6 +203,9 @@ void test("a name that only tells how to answer does not name the field", () => 
     "اكتب إجابتك هنا",
     "اختر خيارًا",
     "يرجى الاختيار",
+    "الرجاء الاختيار",
+    "إجابتك",
+    "اختياري",
     "اختر",
     "يوم/شهر/سنة",
   ];
@@ -296,4 +300,35 @@ void test("a hint between the question and the field is no part of the question"
   }
   const hinted = ["- text: Required", '- textbox "Email" [ref=e1]'];
   assert.equal(besideOf(hinted, "e1"), undefined);
+});
+
+void test("a date or an expiry says only which part of the words beside it goes in the field", () => {
+  for (const [group, name] of [
+    ["Card", "Expiry"],
+    ["Birth", "Date"],
+    ["الميلاد", "التاريخ"],
+  ] as const) {
+    const tree = [`- text: ${group}`, `- text: ${name}`, `- textbox "${name}" [ref=e1]`];
+    assert.equal(besideOf(tree, "e1"), `${group} ${name}`);
+  }
+});
+
+void test("a part's own words stay beside the question it takes from the field before", () => {
+  const tree = [
+    "- text: Passport",
+    '- combobox "Country" [ref=e1]',
+    "- text: Number",
+    "- textbox [ref=e2]",
+  ];
+  assert.equal(besideOf(tree, "e2"), "Passport Number");
+});
+
+void test("a button's words are no question, also when it shows others than its name", () => {
+  const tree = [
+    "- generic [ref=e1]: Passport number",
+    "- generic [ref=e2]:",
+    '  - button "What is this?" [ref=e3]: "?"',
+    "  - textbox [ref=e4]",
+  ];
+  assert.equal(besideOf(tree, "e4"), "Passport number");
 });

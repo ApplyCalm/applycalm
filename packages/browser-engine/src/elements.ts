@@ -145,10 +145,11 @@ export interface ElementLine {
 const ASKS = new Set(["combobox", "listbox", "searchbox", "slider", "spinbutton", "textbox"]);
 const ANSWERS = new Set(["checkbox", "option", "radio", "switch"]);
 // Words that say only which part of an answer goes in a field, as "Day" and "Number" do.
-const PART = /^(?:day|month|year|dd|mm|yy(?:yy)?|number|num|no|(?:ال)?(?:يوم|شهر|سنة|عام|رقم))$/i;
+const PART =
+  /^(?:day|month|year|date|expiry|dd|mm|yy(?:yy)?|number|num|no|(?:ال)?(?:يوم|شهر|سن[ةه]|عام|رقم|تاريخ|انتهاء))$/i;
 // Words that say only how to answer, as "Type your response" and "Select..." do.
 const HOW =
-  /^(?:(?:please )?(?:select|choose|pick)(?: (?:one|an? (?:option|answer)))?|(?:please )?(?:type|enter|write)(?: (?:your|an) (?:response|answer))?(?: here)?|your (?:response|answer)|required|optional|مطلوب|(?:اكتب|[اأ]دخل)(?: [اإ]جابتك)?(?: هنا)?|اختر(?: خيارا)?|يرجى الاختيار)$/i;
+  /^(?:(?:please )?(?:select|choose|pick)(?: (?:one|an? (?:option|answer)))?|(?:please )?(?:type|enter|write)(?: (?:your|an) (?:response|answer))?(?: here)?|your (?:response|answer)|required|optional|مطلوب|اختياري|[اإ]جابتك|(?:اكتب|[اأ]دخل)(?: [اإ]جابتك)?(?: هنا)?|اختر(?: خيارا)?|(?:يرجى|الرجاء) الاختيار)$/i;
 
 /** `text` without the marks a page puts at a required question, or Arabic vowel marks. */
 const unmarked = (text: string) => text.replaceAll(/\p{Mn}|[*✱ـ]/gu, "").trim();
@@ -171,7 +172,7 @@ function wordsIn(line: string): string {
   if (parts === undefined || parts.key.startsWith("/")) return "";
   const text = parts.tail.startsWith(": ") ? textOf(parts.tail.slice(2)) : "";
   const { role, name } = elementOf(line)?.seen ?? { role: "", name: "" };
-  return role === "button" && text === "" ? "" : `${name} ${text}`.trim();
+  return role === "button" ? "" : `${name} ${text}`.trim();
 }
 
 const squashed = (text: string) => unmarked(text).replaceAll(/\s/g, "");
@@ -274,9 +275,10 @@ function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, Ask
   const { name, groups = [] } = field.seen;
   const nameless = asksNothing(name);
   if (nameless && words.every(asksNothing)) {
-    // Words in brackets may be the question when none stands above them.
-    const said = [inherited(asked.get(after), groups), ...words.filter(bracketed)].join(" ").trim();
-    return said === "" ? undefined : said;
+    // Words in brackets may be the question, and "Number" the part it asks for.
+    const own = words.filter((said) => unmarked(said) !== "" && !tellsHow(said));
+    const said = [inherited(asked.get(after), groups), ...own].join(" ").trim();
+    return asksNothing(said) && !own.some(bracketed) ? undefined : said;
   }
   const beside = words.filter((said) => !tellsHow(said)).join(" ");
   if (beside === "" || groups.includes(beside)) return undefined;
