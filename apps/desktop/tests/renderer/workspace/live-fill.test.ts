@@ -304,6 +304,40 @@ void test("an earlier failed run offers no Try again while the page waits for Ha
   assert.equal(retryOffFor(view([failed, run([handed]), failed], { fillDue: false })), false);
 });
 
+void test("a sign-in turn that stopped or failed after it asked still waits for Hand back", () => {
+  const asked = {
+    kind: "handoff",
+    reason: "login_required",
+    message: "Sign in on this job board, then press Hand back.",
+    at: at(30),
+  } as const;
+  for (const reason of ["byPerson", "otherApplication", "codexError"] as const) {
+    const stopped = view([run([asked, { kind: "ended", reason, at: at(31) }])], { fillDue: false });
+    const shown = applicationOf(stopped, WORDS, NOW);
+    assert.deepEqual([shown.waiting, shown.handBack], ["page", true], reason);
+    assert.equal(retryOffFor(stopped), true, reason);
+  }
+});
+
+void test("a sign-in holds back no Try again once a later turn found no CV or asks about a provider", () => {
+  const asked = {
+    kind: "handoff",
+    reason: "login_required",
+    message: "Sign in on this job board, then press Hand back.",
+    at: at(30),
+  } as const;
+  const later: readonly FeedEvent[] = [
+    { kind: "noCv", at: at(50) },
+    { kind: "provider", provider: "Kestrel gateway", at: at(50) },
+  ];
+  for (const event of later) {
+    const wentOn = view([run([asked]), run([event])], { fillDue: false });
+    const shown = applicationOf(wentOn, WORDS, NOW);
+    assert.deepEqual([shown.waiting, shown.handBack], [undefined, undefined], event.kind);
+    assert.equal(retryOffFor(wentOn), false, event.kind);
+  }
+});
+
 void test("the person's Take control ends the turn with its note, and Hand back goes on", () => {
   const took: FeedEvent = { kind: "ended", reason: "tookControl", at: at(15) };
   const shown = applicationOf(view([run([filled("First name", 3), took])]), WORDS, NOW);
