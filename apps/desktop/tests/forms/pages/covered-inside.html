@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>One more question</title>
+    <style>
+      label {
+        position: relative;
+        display: block;
+      }
+      input {
+        opacity: 0;
+      }
+      span {
+        position: absolute;
+        inset: 0;
+        background: silver;
+      }
+    </style>
+  </head>
+  <body>
+    <label><input type="checkbox" id="part" aria-label="Part one" /><span></span>Part one</label>
+    <script>
+      const name = { "?terms": "All terms", "?two": "Part two" }[location.search];
+      if (name) document.getElementById("part").setAttribute("aria-label", name);
+    </script>
+  </body>
+</html>

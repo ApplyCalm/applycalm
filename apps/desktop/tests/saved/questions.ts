@@ -3,6 +3,7 @@
 import type { ActResult } from "@applycalm/browser-engine/act";
 import { type ElementLine, partsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
+import { withElement } from "@applycalm/browser-engine/links";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { holds, optionFor } from "./answers.ts";
 import { actOf, type FieldScore, type FillScope, showsCv, treeOf } from "./fill.ts";
@@ -48,16 +49,21 @@ export async function shownBy(
   const shown: string[] = [];
   for (const { ref, seen } of controls) {
     const one = await reader.inRead((tab) =>
-      tab.locator(`aria-ref=${ref}`).evaluate((node) => {
-        if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.textContent ?? "";
-        if (node instanceof HTMLTextAreaElement) return node.value;
-        if (node.getAttribute("aria-pressed") === "true") return true;
-        if (!(node instanceof HTMLInputElement)) return "";
-        return node.type === "radio" || node.type === "checkbox" ? node.checked : node.value;
-      }),
+      withElement(tab, ref, (element) =>
+        element.evaluate((node) => {
+          if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.textContent ?? "";
+          if (node instanceof HTMLTextAreaElement) return node.value;
+          if (!(node instanceof HTMLInputElement))
+            return node instanceof Element && node.getAttribute("aria-pressed") === "true"
+              ? true
+              : "";
+          return node.type === "radio" || node.type === "checkbox" ? node.checked : node.value;
+        }),
+      ),
     );
-    if (one === true) shown.push(seen.name);
-    if (typeof one === "string" && one.trim() !== "") shown.push(one.trim());
+    const shows = one === undefined || one.gone ? "" : one.value;
+    if (shows === true) shown.push(seen.name);
+    if (typeof shows === "string" && shows.trim() !== "") shown.push(shows.trim());
   }
   return shown.join(", ");
 }

@@ -108,7 +108,7 @@ function elementOf(line: string): { readonly ref?: string; readonly seen: Seen }
 // role a form groups its fields in, named by its author alone. A row, a cell or a list's item takes
 // its name from what it holds, and a landmark, an article or a menu groups a page, so none counts.
 // A line's depth is the spaces before its dash.
-const GROUP_ROLES = new Set([
+export const GROUP_ROLES: ReadonlySet<string> = new Set([
   "alertdialog",
   "combobox",
   "dialog",

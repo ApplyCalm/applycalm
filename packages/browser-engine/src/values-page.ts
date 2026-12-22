@@ -3,8 +3,9 @@
 // line by line (AGENTS.md, rule 28).
 import { Schema } from "effect";
 import type { ElementHandle, Page } from "playwright-core";
-import { controlOf } from "./control.ts";
-import { isPersonsField } from "./guard/odd.ts";
+import { onlyTheirs } from "./guard/act.ts";
+import type { Labelled } from "./labelled.ts";
+import { controlOfRef } from "./labelled-control.ts";
 import { BATCH, withElement } from "./links.ts";
 import {
   type Field,
@@ -73,12 +74,13 @@ export interface Found {
 
 /**
  * Whether `field` is one only the person fills, `guard` when the guard says so of its element, or
- * nothing when its element went while it was read.
+ * nothing when its element went while it was read. `shown` is what the guard reads of each element.
  */
 async function isPersons(
   tab: Page,
   field: Field,
   found: ReadonlyMap<string, string>,
+  shown: Labelled["seen"],
 ): Promise<boolean | "guard" | undefined> {
   // A field the read may show named by its value is one only while its element holds a value.
   if (field.named === true && field.ref !== undefined) {
@@ -88,10 +90,12 @@ async function isPersons(
   const read = fromRead(field, found);
   if (typeof read === "boolean") return read;
   const theirs = read.theirs ?? false;
-  const lookup = await withElement(tab, read.ask, (element) => controlOf(element, field.seen));
+  const lookup = await withElement(tab, read.ask, (element) =>
+    controlOfRef(tab, read.ask, element, shown.get(read.ask) ?? field.seen),
+  );
   if (lookup.gone) return theirs || undefined;
   if (field.asInput === true && !INPUTS.has(lookup.value.tag.toUpperCase())) return theirs;
-  return isPersonsField(lookup.value) ? "guard" : theirs;
+  return onlyTheirs(lookup.value) ? "guard" : theirs;
 }
 
 /** What a frame shows of an input or a text area. */
@@ -203,7 +207,7 @@ async function unchosenOf(
  */
 export async function hideValues(
   tab: Page,
-  tree: string,
+  { tree, seen: shown }: Labelled,
   found: Found,
 ): Promise<string | undefined> {
   const page = await pageFieldsOf(tab);
@@ -216,7 +220,9 @@ export async function hideValues(
   const guarded: Field[] = [];
   for (let start = 0; start < fields.length; start += BATCH) {
     const batch = fields.slice(start, start + BATCH);
-    const persons = await Promise.all(batch.map((field) => isPersons(tab, field, found.theirs)));
+    const persons = await Promise.all(
+      batch.map((field) => isPersons(tab, field, found.theirs, shown)),
+    );
     if (persons.includes(undefined)) return undefined;
     marked.push(
       ...batch.filter((_, index) => persons[index] === true || persons[index] === "guard"),

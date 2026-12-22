@@ -1,6 +1,7 @@
 // Layers 1, 2 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
+import { alsoSends } from "./files.ts";
 import { isPersonsField } from "./odd.ts";
 import { namesSending } from "./sends.ts";
 import { onConfirmedSite } from "./site.ts";
@@ -36,6 +37,13 @@ export interface Element {
   readonly written?: readonly string[] | "unread";
   /** The words beside a field whose own name they do not hold, or before an answer's button. */
   readonly beside?: string;
+  /**
+   * Whether the page hides it and draws it on a label or an opener (labelled.ts), which gives it
+   * its name. Everything else here is read of the hidden control itself.
+   */
+  readonly hidden?: boolean;
+  /** The words a person sees on what the page draws for it, or over a choice it shows. */
+  readonly drawn?: string;
 }
 
 /** The part of a playbook the guard reads (ATS_PLAYBOOKS.md). */
@@ -262,6 +270,14 @@ function insideFolder(path: string, folder: string): boolean {
   return inside !== "" && !isAbsolute(inside) && inside.split(sep)[0] !== "..";
 }
 
+/**
+ * Whether what a person sees for a choice the page hides or draws over says that it sends, as a
+ * button to them does. One the page shows as it is has a box beside such words.
+ */
+const looksSending = ({ role, name, hidden, drawn }: Element): boolean =>
+  (hidden === true || drawn !== undefined) &&
+  [name, drawn ?? ""].some((words) => namesSending(words, role));
+
 const NOT_CONFIRMED: ActDecision = { verdict: "handoff", reason: "site_not_confirmed" };
 
 /** Layer 1 for an act that changes a field, before layer 6 asks where its data goes. */
@@ -275,17 +291,32 @@ function fieldRefusal(
       ? refuse("line_break_in_field")
       : undefined;
   }
-  if (act.kind === "upload")
-    return tagOf(element) === "input" && typeOf(element) === "file"
-      ? undefined
-      : refuse("not_a_file_field");
+  if (act.kind === "upload") {
+    const takes = tagOf(element) === "input" && typeOf(element) === "file";
+    // The name of a hidden one starts with its question, which tells nothing of its button.
+    const sends = element.hidden === true && alsoSends(element.drawn ?? element.name);
+    return takes && !sends ? undefined : refuse("not_a_file_field");
+  }
   const answers = act.kind === "check" && answerButton(element);
   if (!answers && (!CHOICE_ROLES.has(element.role) || pressable(element)))
     return refuse("not_a_choice");
+  if (looksSending(element)) return refuse("not_a_choice");
   if (act.kind === "select" && tagOf(element) !== "select" && LINE_BREAK.test(act.option))
     return refuse("line_break_in_field");
   // A tick is a click, so one in a list the page draws chooses in it.
   return act.kind === "check" && inAList(element) ? refuse("drawn_list") : undefined;
+}
+
+/**
+ * Whether only the person fills `element`, for an act and for a read alike. A hidden one goes by the
+ * words of what the page draws for it, so the words the page gave the control itself are read as
+ * its name too.
+ */
+export function onlyTheirs(element: Element): boolean {
+  if (element.persons === true || isPersonsField(element)) return true;
+  const { hidden, written } = element;
+  if (hidden !== true || written === undefined || written === "unread") return false;
+  return written.some((name) => isPersonsField({ ...element, name }));
 }
 
 function decideOnElement(
@@ -294,15 +325,17 @@ function decideOnElement(
   context: ActContext,
 ): ActDecision {
   if (act.kind === "click") return decideClick(element, context);
+  const holdsKeys = KEY_TAGS.has(tagOf(element)) && element.hidden !== true;
   const refused =
     act.kind === "press"
-      ? (decideKey(act.key) ?? (KEY_TAGS.has(tagOf(element)) ? undefined : refuse("not_focusable")))
+      ? (decideKey(act.key) ?? (holdsKeys ? undefined : refuse("not_focusable")))
       : fieldRefusal(act, element);
   if (refused !== undefined) return refused;
   // Refused, not handed over, so the agent fills the rest first and then hands over once. An
-  // upload sends a file of the folder and writes none of the agent's words, so its rules suffice.
-  if (act.kind !== "upload" && (element.persons === true || isPersonsField(element)))
-    return refuse("sensitive_field");
+  // upload sends a file of the folder and writes none of the agent's words, so its rules suffice,
+  // but for a hidden file field, which had no act at all before a read showed it.
+  const judged = act.kind !== "upload" || element.hidden === true;
+  if (judged && onlyTheirs(element)) return refuse("sensitive_field");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
   // A file a page saved there came from the site, not from the person (§4.5).

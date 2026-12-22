@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Volunteer - Orchard Lane</title>
+    <style>
+      .none {
+        display: none;
+      }
+      .flat {
+        block-size: 0;
+        margin-block-end: 60px;
+      }
+      .away {
+        position: absolute;
+        inset-inline-start: -9999px;
+      }
+      .wide {
+        display: flex;
+        justify-content: space-between;
+        inline-size: 1900px;
+        block-size: 2000px;
+      }
+      .scrolls {
+        overflow-x: auto;
+        inline-size: 300px;
+      }
+      .scrolls > div {
+        display: flex;
+        justify-content: space-between;
+        inline-size: 1500px;
+      }
+      .stuck {
+        position: fixed;
+        inset-inline-end: 10px;
+        inset-block-start: 10px;
+      }
+      .closed {
+        position: fixed;
+        inset-block-start: -80px;
+      }
+      .under {
+        position: fixed;
+        inset-block-start: 3000px;
+      }
+      .zero {
+        position: absolute;
+        width: 0;
+        height: 0;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <template id="private">
+      <label
+        ><input
+          class="none"
+          type="radio"
+          name="born"
+          aria-label="Date of birth: January"
+          checked
+        />January</label
+      >
+      <label
+        ><input
+          class="none"
+          type="radio"
+          name="born"
+          aria-label="Date of birth: February"
+        />February</label
+      >
+    </template>
+
+    <template id="groups">
+      <div class="flat" role="group" aria-label="Your age">
+        <input type="text" aria-label="Notes" />
+        <input id="year" class="none" type="checkbox" /><label for="year">Year</label>
+      </div>
+      <div class="flat" role="group" aria-labelledby="papers">
+        <b id="papers">Passport</b>
+        <input id="number" class="none" type="checkbox" /><label for="number">Number</label>
+        <input type="text" aria-label="Street" />
+      </div>
+      <div class="flat" role="group" aria-label="Your week">
+        <input type="text" aria-label="Hours" />
+        <input id="mornings" class="none" type="checkbox" /><label for="mornings">Mornings</label>
+      </div>
+      <input id="drives" class="none" type="checkbox" /><label for="drives">I can drive</label>
+      <input type="text" aria-label="City" />
+      <fieldset>
+        <legend>National ID</legend>
+        <input id="apart" class="none" type="checkbox" />
+      </fieldset>
+      <label for="apart">No.</label>
+    </template>
+
+    <template id="frame">
+      <iframe
+        src="/labelled-inside"
+        title="Not in use"
+        style="pointer-events: none"
+        width="600"
+        height="120"
+      ></iframe>
+      <iframe src="/labelled-inside" title="Not seen" width="0" height="0" frameborder="0"></iframe>
+      <label><input class="none" type="checkbox" />I can drive</label>
+      <p>Thank you</p>
+    </template>
+
+    <template id="bare"
+      ><label aria-hidden="true"><input class="none" type="checkbox" />I can drive</label></template
+    >
+
+    <template id="sides">
+      <div class="wide">
+        <label><input class="none" type="checkbox" /><span data-ar="أول">First</span></label>
+        <label><input class="none" type="checkbox" /><span data-ar="وسط">Middle</span></label>
+        <div class="scrolls">
+          <div>
+            <label><input class="none" type="checkbox" /><span data-ar="قريب">Near</span></label>
+            <label><input class="none" type="checkbox" /><span data-ar="بعيد">Far</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="stuck">
+        <label><input class="none" type="checkbox" /><span data-ar="ثابت">Stuck</span></label>
+      </div>
+      <div class="closed">
+        <label><input class="none" type="checkbox" /><span data-ar="فخ">Trap above</span></label>
+      </div>
+      <div class="away">
+        <label><input class="none" type="checkbox" /><span data-ar="فخ">Trap beside</span></label>
+      </div>
+      <div class="under">
+        <label><input class="none" type="checkbox" /><span data-ar="فخ">Trap below</span></label>
+      </div>
+    </template>
+
+    <template id="parted">
+      <div>
+        <p>Social Security Number</p>
+        <label><input class="none" type="checkbox" />I have none</label>
+        <input type="text" id="number" value="000-00-0000" />
+      </div>
+      <div>
+        <p>Bank account number</p>
+        <label
+          ><input class="none" type="checkbox" aria-label="Bank account number" />Not yet</label
+        >
+        <input type="text" id="account" value="0000 0000" />
+      </div>
+    </template>
+
+    <template id="broken">
+      <label><input class="none" type="checkbox" />I can drive</label>
+      <iframe src="/labelled-cases?case=throws" title="Throws"></iframe>
+      <iframe src="/labelled-cases?case=no-body" title="No body"></iframe>
+      <iframe src="/labelled-cases?case=no-look" title="No look"></iframe>
+      <iframe src="/labelled-cases?case=no-order" title="No order"></iframe>
+      <iframe src="/labelled-cases?case=no-words" title="No words"></iframe>
+      <iframe src="/labelled-cases?case=kept-back" title="Whole"></iframe>
+    </template>
+    <template id="no-body">
+      <label><input class="none" type="checkbox" />I can swim</label>
+    </template>
+    <template id="no-look">
+      <label><input class="none" type="checkbox" />I can swim</label>
+    </template>
+    <template id="no-order">
+      <label><input class="none" type="checkbox" />I can swim</label>
+      <p>Thank you</p>
+    </template>
+    <template id="no-words">
+      <label><input class="none" type="checkbox" />I can swim</label>
+    </template>
+
+    <template id="left-out">
+      <div>
+        <input id="morning" class="zero" type="checkbox" aria-hidden="true" />
+        <input id="evening" class="zero" type="checkbox" />
+        <label for="morning">Morning</label>
+        <label for="evening">Evening</label>
+      </div>
+      <input type="text" aria-label="City" />
+      <div>
+        <input id="weekends" class="zero" type="checkbox" role="none" disabled />
+        <input id="holidays" class="zero" type="checkbox" role="none" />
+        <label for="weekends">Weekends</label>
+        <label for="holidays">Holidays</label>
+      </div>
+      <input type="text" aria-label="Street" />
+      <div>
+        <input id="nights" class="zero" type="checkbox" aria-hidden="true" />
+        <div role="checkbox" aria-label="Rules" style="pointer-events: none">
+          <a href="#">Read</a> them
+        </div>
+        <label for="nights">Nights</label>
+      </div>
+    </template>
+
+    <template id="own-control">
+      <label role="checkbox" aria-checked="false" tabindex="0"
+        ><input class="none" type="checkbox" />I agree</label
+      >
+    </template>
+
+    <template id="moves">
+      <iframe src="/labelled-cases?case=kept-back" title="More"></iframe>
+    </template>
+
+    <template id="kept-back">
+      <label><input class="none" type="checkbox" />I can drive</label>
+      <p>Thank you</p>
+    </template>
+
+    <template id="files">
+      <div><a href="#">Upload resume</a><input id="profilePhoto" type="file" class="none" /></div>
+      <input type="text" aria-label="City" />
+      <div>
+        <button type="button">Attach CV</button
+        ><input id="second" type="file" accept="image/*" class="none" />
+      </div>
+      <input type="text" aria-label="Street" />
+      <div>
+        <button type="button">Upload resume here</button
+        ><input id="resume_file" type="file" accept=".pdf, image/*" class="none" />
+      </div>
+      <input type="text" aria-label="Phone" />
+      <div dir="rtl" lang="ar">
+        <a href="#">تحميل نموذج السيرة</a>
+        <a href="#">إرفاق السيرة الذاتية</a>
+        <input id="fourth" type="file" class="none" />
+      </div>
+    </template>
+
+    <template id="sending-files">
+      <div>
+        <p>Resume</p>
+        <label><input type="file" class="none" />Upload CV and apply</label>
+      </div>
+      <input type="text" aria-label="City" />
+      <label><input type="file" class="none" />إرفاق السيرة وتقديم الطلب</label>
+      <input type="text" aria-label="Street" />
+      <label><input type="file" class="none" />Upload your CV to apply</label>
+      <input type="text" aria-label="Phone" />
+      <div>
+        <p>Apply for Driver</p>
+        <label><input type="file" class="none" />ارفع سيرتك الذاتية للتقديم</label>
+      </div>
+    </template>
+
+    <template id="handles">
+      <input type="file" class="none" />
+      <p>Nothing opens the file field above</p>
+      <iframe src="/labelled-cases?case=kept-back" title="More" width="600" height="120"></iframe>
+      <iframe src="/labelled-cases?case=throws" title="Broken" width="600" height="120"></iframe>
+    </template>
+
+    <template id="throws">
+      <label><input class="none" type="checkbox" />I can swim</label>
+    </template>
+
+    <template id="many"><main></main></template>
+
+    <template id="takes">
+      <label><input id="slow" class="none" type="checkbox" />I can drive</label>
+      <label><input class="none" type="checkbox" />I can swim</label>
+    </template>
+
+    <template id="chooser">
+      <label><input id="asks" class="none" type="checkbox" />I have a certificate</label>
+      <input id="certificate" type="file" class="none" />
+    </template>
+
+    <script>
+      const asked = new URLSearchParams(location.search);
+      const name = asked.get("case");
+      const content = document.getElementById(name).content;
+      for (const each of document.querySelectorAll("template")) each.remove();
+      document.body.prepend(content);
+      if (asked.get("lang") === "ar") {
+        document.documentElement.lang = "ar";
+        document.documentElement.dir = "rtl";
+        for (const each of document.querySelectorAll("[data-ar]"))
+          each.textContent = each.dataset.ar;
+      }
+      const by = document.documentElement.dir === "rtl" ? -1 : 1;
+      if (name === "sides") {
+        document.querySelector(".scrolls").scrollLeft = by * 1200;
+        scrollTo(by * 1400, 500);
+      }
+      if (name === "many")
+        document.querySelector("main").innerHTML = Array.from(
+          { length: 60 },
+          (_, at) =>
+            `<fieldset><legend>Question ${at + 1}</legend><div><div>${[
+              "One",
+              "Two",
+              "Three",
+              "Four",
+              "Five",
+            ]
+              .map(
+                (each) =>
+                  `<label style="cursor: pointer"><input class="none" type="radio" name="q${at}" /><span>${each}</span></label>`,
+              )
+              .join("")}</div></div></fieldset>`,
+        ).join("");
+      document.getElementById("slow")?.addEventListener("change", () => {
+        void fetch("/never").catch(() => undefined);
+        document.title = "Ticked";
+      });
+      document
+        .getElementById("asks")
+        ?.addEventListener("change", () => document.getElementById("certificate").click());
+      if (name === "no-body") {
+        document.documentElement.append(...document.body.childNodes);
+        document.body.remove();
+      }
+      if (name === "no-look") delete Element.prototype.checkVisibility;
+      if (name === "no-order") delete Node.prototype.compareDocumentPosition;
+      // The guard asks for the words a style sheet writes, and the search for hidden controls does not.
+      if (name === "no-words") {
+        const styleOf = window.getComputedStyle;
+        window.getComputedStyle = (element, pseudo) => {
+          if (pseudo) throw new Error("Not today");
+          return styleOf(element);
+        };
+      }
+      if (name === "throws")
+        Object.defineProperty(window, "innerWidth", {
+          get: () => {
+            throw new Error("Not today");
+          },
+        });
+    </script>
+  </body>
+</html>

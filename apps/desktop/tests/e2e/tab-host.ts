@@ -61,6 +61,12 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-slow-lists.ts")).slowListsOfTab({ page, result });
       if (run === "settles")
         return (await import("./tab-settles.ts")).settlesOfTab({ page, result });
+      if (run === "labelled")
+        return (await import("./tab-labelled.ts")).labelledOfTab({ page, result });
+      if (run === "labelled-cases")
+        return (await import("./tab-labelled-cases.ts")).labelledCasesOfTab({ page, result });
+      if (run === "covered")
+        return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
       return (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN });
     })
     .then(() => app.exit(0), fail);

@@ -32,7 +32,10 @@ async function runHost(
     | "own-form"
     | "holds"
     | "steps"
-    | "settles",
+    | "settles"
+    | "labelled"
+    | "labelled-cases"
+    | "covered",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -104,3 +107,15 @@ export const stepsInHost = (folder: string, address: string) => runHost(folder, 
 /** Runs tab-host.ts's reads of a page that takes no press for a moment, on `address`. */
 export const settlesInHost = (folder: string, address: string) =>
   runHost(folder, address, "settles");
+
+/** Runs tab-host.ts's answers on a form that hides its choices and file fields, on `address`. */
+export const labelledInHost = (folder: string, address: string) =>
+  runHost(folder, address, "labelled");
+
+/** Runs tab-host.ts's reads of the small pages of labelled-cases.html, on `address`. */
+export const labelledCasesInHost = (folder: string, address: string) =>
+  runHost(folder, address, "labelled-cases");
+
+/** Runs tab-host.ts's ticks of the boxes a page draws something over, on `address`. */
+export const coveredInHost = (folder: string, address: string) =>
+  runHost(folder, address, "covered");

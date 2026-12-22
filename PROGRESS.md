@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). The [score](./docs/ENGINEERING.md) on twenty forms without one is 233 of 263. Next action: fix the misses.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). The [score](./docs/ENGINEERING.md) on twenty forms without one is 256 of 263. Next action: merge the fixes for page boxes and drawn lists.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -27,7 +27,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 15. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page.
 17. Show a failed save of the language or appearance in the frame, not only on Settings.
-18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on PR 37.
+18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app.
 19. Done.
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
@@ -38,10 +38,10 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
 27. Done.
 28. Ask the owner whether the logical-layout check may pass Word's `w:pgMar`, which has only `w:left` and `w:right` (rule 20). Until then the DOCX has Word's default margins, not the PDF's.
-29. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02, once keeping both sides of PROGRESS.md (item 24) and once dropping dev mode's lines from `main.ts`.
+29. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02.
 30. Record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
-32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
+32. Keep references to a Next item right when the formatter renumbers this list.
 33. Done.
 34. Done.
 35. Done.
@@ -367,6 +367,7 @@ The stack holds 235 to 246.
 364. PR 398: tell of a worker's send stopped between acts, and of one of several sent together that failed. Send a held request's retries once and none after their own press. Open no file dialog for an answer.
 365. Find why a send to a closed input passed once in `codex/process.test.ts` (2026-12-22).
 366. Site card: wrap the address between words.
+367. Hidden controls: leave out robot traps out of view with `tabindex="-1"`, refuse a file to a see-through field drawn as a button that sends, and read a page with a very long label.
 
 ## Questions
 
@@ -380,4 +381,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Leave a birth date asked as an age to the person.
+- 2026-12-22 Show and fill the choices and CV fields a page hides.

@@ -31,11 +31,16 @@ export interface Tab {
   readonly run: Run;
 }
 
-export type Named = { readonly kind: "click" | "check" | "type"; readonly name: string };
+export interface Named {
+  readonly kind: "click" | "check" | "type";
+  readonly name: string;
+  /** What a check asks for, which is on when it says nothing. */
+  readonly checked?: boolean;
+}
 
 export async function actOn(
   { reader, run }: Tab,
-  { kind, name }: Named,
+  { kind, name, checked = true }: Named,
   more: Partial<ActScope> = {},
 ) {
   const read = await reader.snapshot();
@@ -45,7 +50,7 @@ export async function actOn(
   const scope = { folder: dirname(run.result), confirmedSites: [run.page], ended, ...more };
   const act: Act =
     kind === "check"
-      ? { kind, ref, checked: true }
+      ? { kind, ref, checked }
       : kind === "type"
         ? { kind, ref, text: "Mira Haddad" }
         : { kind, ref };
