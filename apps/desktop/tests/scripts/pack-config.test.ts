@@ -96,6 +96,19 @@ void test("the Linux packages name the libraries the app needs", () => {
   assert.equal(linux.executableName, "applycalm");
 });
 
+// Given a picture, electron-builder converts it with a tool that never ended on GitHub's machines.
+void test("the Mac and Windows packages have an icon file that needs no conversion", () => {
+  const icns = readFileSync(configOf("--mac").mac.icon);
+  assert.equal(icns.toString("latin1", 0, 4), "icns");
+  // ic10 is the picture of 1024 pixels.
+  assert.ok(icns.includes("ic10"));
+  const ico = readFileSync(configOf("--win").win.icon);
+  assert.equal(ico.readUInt32LE(0), 0x1_00_00);
+  // A width of 0 is 256 pixels, the largest an entry can name.
+  const widths = Array.from({ length: ico.readUInt16LE(4) }, (_, at) => ico[6 + at * 16]);
+  for (const width of [0, 16, 32]) assert.ok(widths.includes(width), String(width));
+});
+
 // Linux menus look in a folder for each size, and electron-builder does not shrink a single picture.
 void test("the Linux packages have the icon in each size a menu looks for", () => {
   const folder = configOf("--linux").linux.icon;
