@@ -31,7 +31,7 @@ export function checkBoard(board: Board, forms: FormServer): void {
   checkSites(board, employer);
   assert.match(
     text(board["afterNotConfirmed"]),
-    /textbox "First name \*"(?: \[[a-z]+\])* \[ref=f\d+e\d+\]$/m,
+    /textbox "First name \*"(?: \[active\])? \[required\] \[ref=f\d+e\d+\]$/m,
   );
   for (const done of ["firstName", "lastName", "email", "why", "authorized", "moveOn", "upload"])
     assert.deepEqual(board[done], ACTED, done);
@@ -39,13 +39,19 @@ export function checkBoard(board: Board, forms: FormServer): void {
   // An act whose turn ended found the field and changed nothing: the first name stays Rana.
   assert.equal(board["late"], "The turn has ended.");
   const tree = text(board["tree"]);
-  assert.match(tree, /textbox "First name \*" \[ref=f\d+e\d+\]: Rana$/m);
+  assert.match(tree, /textbox "First name \*" \[required\] \[ref=f\d+e\d+\]: Rana$/m);
   // The line break was refused, so the last name is the one typed before it.
-  assert.match(tree, /textbox "Last name \*"(?: \[[a-z]+\])* \[ref=f\d+e\d+\]: Haddad$/m);
-  assert.match(tree, /textbox "Email \*" \[ref=f\d+e\d+\]: rana\.haddad@example\.com$/m);
   assert.match(
     tree,
-    /textbox "Why do you want to work at Orchard Lane\? \*" \[ref=f\d+e\d+\]: Line one/,
+    /textbox "Last name \*"(?: \[active\])? \[required\] \[ref=f\d+e\d+\]: Haddad$/m,
+  );
+  assert.match(
+    tree,
+    /textbox "Email \*" \[required\] \[ref=f\d+e\d+\]: rana\.haddad@example\.com$/m,
+  );
+  assert.match(
+    tree,
+    /textbox "Why do you want to work at Orchard Lane\? \*" \[required\] \[ref=f\d+e\d+\]: Line one/,
   );
   assert.match(tree, /option "Yes" \[selected\]/);
   assert.equal(board["uploaded"], "cv.pdf");
