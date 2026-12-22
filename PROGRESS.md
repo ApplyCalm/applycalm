@@ -2,15 +2,13 @@
 
 ## Now
 
-PR 382. Verify CI and the guard review.
+PRs 381 and 382. Verify final CI. The owner reviews the guard, tools and checks before merging.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
-PR 381. Verify CI and review after restoring Codex sign-in. Both PRs await the owner's merge.
-
 ## Next
 
-1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
+1. [Phase 0](./docs/ROADMAP.md) needs the owner’s written answers on employer SSO, the real Greenhouse submit request and Codex's cheapest model filling a real form.
 2. Make the release build fail if `NSAllowsArbitraryLoads` is true. The [packaging spike](./spikes/electron-package/README.md) only prints it.
 3. Finish `tests-changed`, `red-check`, package coverage floors and the remaining [first app checks](./docs/CHECKS.md#checks-to-build-with-the-first-app-code).
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
@@ -32,7 +30,7 @@ PR 381. Verify CI and review after restoring Codex sign-in. Both PRs await the o
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
-23. Add layer 3's network hold to the browser tools, in child tabs too, once a playbook records a submitting request. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
+23. Add layer 3's network hold to browser tools and child tabs once a playbook records a submitting request (rule 28). A Submit the hold sees moves the application to Applied (PRD, Journey B step 9). Before promotion, check ref reuse, trusted clicks, selection recovery, Escape, multi-select and dropdown handoff (PR 382).
 24. Done.
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of PR 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
@@ -356,7 +354,7 @@ The stack holds 235 to 246.
 353. Order late holds and ends with feed messages (PR 373).
 354. Check for site answers during window teardown (PR 373).
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
-356. PR 381. Test renderer cache invalidation on deletion, tsconfig and timestamp changes, and design checks during media, scroll and state changes. Check worker limits, the five-second saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
+356. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 
 ## Questions
 
@@ -370,4 +368,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-22 Check click listeners and empty dropdown recovery on Electron (382).
+- 2026-12-22 Protect private field reads and refuse reused options (382). Restore the Codex sign-in probe and record the remaining cache checks (381).
 - 2026-12-22 Keep the audit active for patched plist copies.
