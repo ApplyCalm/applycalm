@@ -142,7 +142,7 @@ void test("guardPlaybookOf converts a playbook's guard fields for the action gua
     submitRequests: [],
     multiStep: false,
   });
-  // Layer 3 request hold is not built yet (PROGRESS Next 23), so submitRequests stays empty.
+  // Layer 3 holds what follows any press, so submitRequests stays empty.
   assert.deepEqual(guardPlaybookOf(STEPS), {
     status: "tested",
     allowedButtons: ["Next"],

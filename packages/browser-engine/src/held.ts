@@ -3,6 +3,7 @@
 // change here is the owner's to read line by line (rule 28).
 import { randomUUID } from "node:crypto";
 import type { OnBeforeRequestListenerDetails, Session, WebContents } from "electron";
+import { personActs, requestOver } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { siteOf as webSiteOf } from "./guard/site.ts";
 
@@ -50,7 +51,22 @@ interface Holding {
   readonly frame: number | undefined;
   readonly answer: Answer;
   readonly watch: FormWatch;
+  /** Whether a script of the page sent it, so no page load waits on it. */
+  readonly script: boolean;
+  /** The other requests the same press of the agent's led to, which go or stop with it. */
+  readonly also: Answer[];
 }
+
+// Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
+// whose frame's navigations Chromium names "object".
+const FORM_PLACES: readonly string[] = ["mainFrame", "subFrame", "object"];
+
+/** Whether `details` loads a page or a frame, as a form does that no script sends. */
+export const loadsPage = ({ resourceType }: OnBeforeRequestListenerDetails): boolean =>
+  FORM_PLACES.includes(resourceType);
+
+// A page that sends again and again while one is held gets no more held with it than this.
+const MOST_TOGETHER = 20;
 
 // Each held form by its id, and by the id of its request.
 const held = new Map<string, Holding>();
@@ -121,7 +137,8 @@ const showsNothing = (page: WebContents): boolean => !page.isDestroyed() && page
  * would, so it keeps showing the form rather than an error page. A tab that shows no page closes,
  * and its request goes with it.
  */
-export function cancelForm(page: WebContents, answer: Answer): void {
+export function cancelForm(page: WebContents, answer: Answer, script = false): void {
+  if (script) return answer({ cancel: true });
   if (showsNothing(page)) return page.close();
   if (!page.isDestroyed()) page.stop();
   answer({ cancel: true });
@@ -140,9 +157,15 @@ function forget(holding: Holding): void {
  */
 function stopIn(holding: Holding): void {
   const cancel = () => holding.answer({ cancel: true });
+  if (holding.script) return cancel();
   const frame = framesOf(holding.page).find((each) => each.frameTreeNodeId === holding.frame);
   if (frame === undefined) return cancel();
   void frame.executeJavaScript("window.stop(); null").then(cancel, cancel);
+}
+
+/** Stops the requests held with `holding`. */
+function stopOthers(holding: Holding): void {
+  for (const answer of holding.also.splice(0)) answer({ cancel: true });
 }
 
 /**
@@ -153,6 +176,7 @@ function replace(page: WebContents, frame: number | undefined): string | undefin
   const prior = heldIn.get(page.id);
   if (prior === undefined) return undefined;
   forget(prior);
+  stopOthers(prior);
   // A newer form from the same frame has already ended the older one's navigation.
   if (prior.frame === frame) prior.answer({ cancel: true });
   else stopIn(prior);
@@ -166,17 +190,28 @@ function lapsedIn(page: WebContents): string | undefined {
   return form;
 }
 
-/** Holds the request of `details`, a form `page` sent, in place of any its tab held. */
+/**
+ * Holds the request of `details`, a form `page` sent, in place of any its tab held. One a script
+ * sends joins what its tab holds, as a page may send several for one press.
+ */
 export function holdForm(
   page: WebContents,
   details: OnBeforeRequestListenerDetails,
   answer: Answer,
   watch: FormWatch,
 ): void {
+  const script = !loadsPage(details);
+  const prior = script ? heldIn.get(page.id) : undefined;
+  if (prior !== undefined) {
+    if (prior.also.length >= MOST_TOGETHER) return answer({ cancel: true });
+    prior.also.push(answer);
+    return;
+  }
   const frame = details.frame?.frameTreeNodeId;
   const replaced = replace(page, frame) ?? lapsedIn(page);
   const form = { id: randomUUID(), tab: page.id, site: siteOf(details.url) };
-  const holding = { form, page, request: details.id, url: details.url, frame, answer, watch };
+  const sent = { form, page, request: details.id, url: details.url, frame, answer, watch };
+  const holding = { ...sent, script, also: [] };
   held.set(form.id, holding);
   heldRequests.set(details.id, holding);
   heldIn.set(page.id, holding);
@@ -190,7 +225,10 @@ export function sendForm(id: string): boolean {
   forget(holding);
   released.add(holding.request);
   sending.set(holding.request, holding);
+  // What the page sends next goes on the person's press too, as after their press of its button.
+  personActs(holding.page);
   holding.answer({ cancel: false });
+  for (const answer of holding.also.splice(0)) answer({ cancel: false });
   return true;
 }
 
@@ -204,9 +242,16 @@ export function dropForms(forms?: ReadonlySet<string>): void {
     if (forms !== undefined && !forms.has(holding.form.id)) continue;
     forget(holding);
     if (!showsNothing(holding.page)) lapsed.set(holding.page, holding.form.id);
-    cancelForm(holding.page, holding.answer);
+    stopOthers(holding);
+    cancelForm(holding.page, holding.answer, holding.script);
     holding.watch.ended(holding.form, "unsent");
   }
+}
+
+/** Drops what a script of `page` sent and its tab holds, for a page that stands still until then. */
+export function dropScriptOf(page: WebContents): void {
+  const holding = heldIn.get(page.id);
+  if (holding?.script === true) dropForms(new Set([holding.form.id]));
 }
 
 /** The request `request` reached its site, so a form Send it let go was sent. */
@@ -242,7 +287,10 @@ function failed(request: number, error: string): void {
   const holding = heldRequests.get(request) ?? sending.get(request);
   if (holding === undefined) return;
   const wasHeld = heldRequests.has(request);
-  if (wasHeld) lapsed.set(holding.page, holding.form.id);
+  if (wasHeld) {
+    lapsed.set(holding.page, holding.form.id);
+    stopOthers(holding);
+  }
   forget(holding);
   sending.delete(request);
   const unsent = wasHeld || (!wasMoved && neverLeft(error));
@@ -261,8 +309,12 @@ export function followForms(tabs: Session): void {
   });
   tabs.webRequest.onResponseStarted((details) => reached(details.id));
   tabs.webRequest.onCompleted((details) => {
+    requestOver(details.id, Date.now());
     released.delete(details.id);
     movedOn.delete(details.id);
   });
-  tabs.webRequest.onErrorOccurred((details) => failed(details.id, details.error));
+  tabs.webRequest.onErrorOccurred((details) => {
+    requestOver(details.id, Date.now());
+    failed(details.id, details.error);
+  });
 }

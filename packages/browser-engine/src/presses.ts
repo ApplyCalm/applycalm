@@ -2,6 +2,7 @@
 // form a page sends leaves only on the person's own press (ARCHITECTURE §4.4), as the owner chose
 // on 2026-12-03. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
+import { personActs, pressRenewed } from "./agent-press.ts";
 
 /** How long a press counts for what the page then sends, as Chromium counts a press. */
 export const PRESS_COUNTS_MS = 5000;
@@ -63,6 +64,7 @@ export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Prom
 export function agentDrivesPresses(page: WebContents, by: object): void {
   driven.set(page, by);
   pressed.delete(page);
+  pressRenewed(page, Date.now());
 }
 
 /**
@@ -71,6 +73,7 @@ export function agentDrivesPresses(page: WebContents, by: object): void {
  */
 export function personHandsBack(page: WebContents): void {
   pressed.delete(page);
+  pressRenewed(page, Date.now());
 }
 
 /**
@@ -91,6 +94,7 @@ export function watchPresses(page: WebContents, now: () => number): void {
   const input = (_event: unknown, seen: { readonly type: string }) => {
     if (!presses(seen.type) || agentActing() || driven.has(page) || taking.has(seen)) return;
     pressed.set(page, { at: now(), acts: started });
+    personActs(page);
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);

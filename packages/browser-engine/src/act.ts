@@ -5,7 +5,7 @@ import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 import type { WebContents } from "electron";
 import type { ElementHandle, Frame, Page } from "playwright-core";
-import { dispatchClick } from "./click.ts";
+import { talksBySocket } from "./agent-press.ts";
 import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
 import type { Offered } from "./combobox-probe.ts";
 import { pressAnswer } from "./answer.ts";
@@ -18,6 +18,7 @@ import {
   decideAct,
   type Element as Control,
   type GuardPlaybook,
+  submitsForm,
 } from "./guard/act.ts";
 import { onConfirmedSite } from "./guard/site.ts";
 import { withElement } from "./links.ts";
@@ -25,6 +26,7 @@ import { PersonsTab } from "./owner.ts";
 import { postsRefused } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
+import { pressOver, pressStep } from "./step.ts";
 import { keyOf } from "./values.ts";
 
 /** What one application allows its acts. */
@@ -184,12 +186,13 @@ async function perform(
   state: PerformState,
 ): Promise<ActResult> {
   const timeout = { timeout: ACT_MS };
+  const working = {
+    ended: state.ended,
+    stillAtWork: () => stillAtWork(state.ended, state.mayDrive),
+  };
   if (act.kind === "select") return choose(element, control, act.option, state);
   if (act.kind === "check" && answerButton(control))
-    return pressAnswer(element, control.role, act.checked, {
-      ended: state.ended,
-      stillAtWork: () => stillAtWork(state.ended, state.mayDrive),
-    });
+    return pressAnswer(element, control.role, act.checked, { ...working, page: state.page });
   if (act.kind === "type") await element.fill(act.text, timeout);
   else if (act.kind === "check") await element.setChecked(act.checked, timeout);
   else if (act.kind === "press") {
@@ -200,7 +203,8 @@ async function perform(
     stillAtWork(state.ended, state.mayDrive);
     await element.press(act.key, timeout);
   } else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
-  else if (!(await element.evaluate(dispatchClick, null))) return { handoff: "button_needs_human" };
+  else if (!(await pressStep(element, submitsForm(control), state.page, working)))
+    return { handoff: "button_needs_human" };
   return ACTED;
 }
 
@@ -276,7 +280,7 @@ async function actOnElement(
   if (frame === null) return { refused: "unknown_element" };
   const control = { ...(await controlOf(element, on.seen)), persons: on.persons };
   const matched = on.playbookFor?.(frame.url());
-  // Layer 3 request hold is not built yet (PROGRESS Next 23), so submit-type clicks stay held.
+  // Layer 3 holds what follows any press, so no request a playbook names lets another submit through.
   const playbook = matched === undefined ? undefined : { ...matched, submitRequests: [] };
   // Layer 6 reads the site of the frame that holds the element, not the tab's (§4.5).
   const decision = decideAct(on.act, control, {
@@ -284,6 +288,7 @@ async function actOnElement(
     confirmedSites: on.confirmedSites,
     playbook,
     applicationFolder: on.folder,
+    bySocket: talksBySocket(on.page),
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return handedOver(decision.reason, frame, on.confirmedSites);
@@ -329,12 +334,21 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
 /** What an act whose page tried to send a form answers: the form is the person's (§4.4). */
 const PAGE_POSTED = { handoff: "button_needs_human", pagePosted: true } as const;
 
+/** Waits for the end of the agent's last press on `page`, or says why no act may follow it. */
+const afterPress = (page: WebContents, { ended, mayDrive }: ActScope) =>
+  pressOver(page, { ended, stillAtWork: () => stillAtWork(ended, mayDrive) }).then(
+    () => undefined,
+    (cause: unknown) => failedAct(cause, ""),
+  );
+
 /**
  * Takes `act` on the tab `reader` reads. A ref names an element only when the latest read showed
  * it, so the agent's text never reaches a locator (§4.5). An upload reads the file's real path.
  */
 export async function actTab(reader: PageReader, scope: ActScope, asked: Act): Promise<ActResult> {
   const done = await reader.inRead(async (tab, seen, page, guarded) => {
+    const waited = await afterPress(page, scope);
+    if (waited !== undefined) return waited;
     // The file is resolved in the act's own turn, so little time passes before Chromium opens it.
     const resolved = await resolve(asked, scope.folder);
     if ("refused" in resolved) return resolved;

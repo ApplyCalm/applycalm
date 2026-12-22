@@ -16,6 +16,7 @@ import {
   type WindowOpenHandlerResponse,
   webContents as contents,
 } from "electron";
+import { pageLeft, pressCarried, pressTried } from "./agent-press.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
@@ -24,17 +25,10 @@ import { openAddress, pageName, preparing } from "./first-page.ts";
 import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
-import {
-  type Answer,
-  cancelForm,
-  type FormWatch,
-  followForms,
-  holdForm,
-  movedOff,
-  passes,
-} from "./held.ts";
-import { refusePost } from "./posts.ts";
+import { type Answer, type FormWatch, followForms, loadsPage, movedOff, passes } from "./held.ts";
+import { countsFor, refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
+import { refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { tabOwners } from "./tab-owners.ts";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
@@ -131,7 +125,6 @@ export interface TabOptions {
 
 const locked = new WeakSet<Session>();
 const placing = new WeakMap<WebContents, PlaceDownload>();
-const watching = new WeakMap<WebContents, FormWatch>();
 
 /**
  * Saves the download `item` of `from` where its tab places it (ARCHITECTURE §4.5). Any other
@@ -225,18 +218,14 @@ function refusedOpening(page: WebContents, details: OnBeforeRequestListenerDetai
   return url === unhashed(details.url) && details.resourceType === "mainFrame";
 }
 
-// Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
-// whose frame's navigations Chromium names "object".
-const FORM_PLACES: readonly string[] = ["mainFrame", "subFrame", "object"];
-
 /**
  * Lets the form of `details`, sent in a page's own window or a frame of it, go only on the person's
  * own press (ARCHITECTURE §4.4). A refused form is held for Send it when a line can show it, and
  * cancelled otherwise. A form sent to a new window is weighed where it opens, then held there.
  */
 function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
-  const form = details.method === "POST" && FORM_PLACES.includes(details.resourceType);
-  if (!form || passes(details.id, details.url)) return answer({ cancel: false });
+  if (passes(details.id, details.url)) return answer({ cancel: false });
+  if (details.method !== "POST" || !loadsPage(details)) return weighOther(details, answer);
   // A form Send it let go that its site moves to another site goes there only on a Send it for it.
   const moved = movedOff(details.id);
   const page = details.webContents;
@@ -246,9 +235,8 @@ function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const pressed = sender !== undefined && mayPost(sender, Date.now());
   if (!moved && !refusedOpening(page, details) && pressed) return answer({ cancel: false });
   refusePost(sender ?? page);
-  const watch = watching.get(page);
-  if (watch?.takes(page.id) === true) holdForm(page, details, answer, watch);
-  else cancelForm(page, answer);
+  pressTried(sender ?? page, Date.now());
+  refuse(page, details, answer);
 }
 
 // A site gets no permission, and its downloads go where its tab places them (ARCHITECTURE §4.5).
@@ -349,7 +337,10 @@ function follow(tabs: Tabs, page: WebContents): void {
     if (isMainFrame && code !== ABORTED) tabs.failed.set(page, { reason: description });
     changed();
   });
-  page.on("did-navigate", changed);
+  page.on("did-navigate", () => {
+    pageLeft(page);
+    changed();
+  });
   page.on("did-navigate-in-page", changed);
   page.on("page-title-updated", tabs.titled);
   page.on("did-start-loading", changed);
@@ -394,6 +385,7 @@ function adopt(
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
   if (carries && typeof opener !== "number") carryPress(opener, page);
+  if (typeof opener !== "number" && pressCarried(opener, page)) countsFor(opener, page);
   page.once("destroyed", () => {
     unregisterChild?.();
     tabOwners.forget(page.id);
@@ -443,7 +435,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
   // A post is counted before the tab limit, so an act whose post the limit refused hears of it too.
   if (refused) refusePost(page);
   // A form no line can show held opens nothing.
-  if (refused && watching.get(page)?.takes(page.id) !== true) return { action: "deny" };
+  if (refused && watchedBy(page) === undefined) return { action: "deny" };
   if (tabs.views.length >= MOST_TABS) return { action: "deny" };
   // A tab stays when the page that opened it moves to another site, as in a browser.
   return {
@@ -460,7 +452,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
 /** What every tab's page gets: its downloads' place, its new windows, the schemes it may open. */
 function lockPage(tabs: Tabs, page: WebContents): void {
   placing.set(page, tabs.options.downloads);
-  watching.set(page, tabs.options.forms);
+  watchSent(page, tabs.options.forms);
   watchPresses(page, Date.now);
   page.setWindowOpenHandler((details) => opened(tabs, page, details));
   page.on("will-frame-navigate", (details) => {

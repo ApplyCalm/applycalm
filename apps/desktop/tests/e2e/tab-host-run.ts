@@ -29,7 +29,8 @@ async function runHost(
     | "turn"
     | "ats"
     | "slow-lists"
-    | "own-form",
+    | "own-form"
+    | "steps",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -91,3 +92,6 @@ export const slowListsInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's answers on an employer's own form, which no playbook knows, on `address`. */
 export const ownFormInHost = (folder: string, address: string) =>
   runHost(folder, address, "own-form");
+
+/** Runs tab-host.ts's presses of a form's step buttons, which no playbook knows, on `address`. */
+export const stepsInHost = (folder: string, address: string) => runHost(folder, address, "steps");

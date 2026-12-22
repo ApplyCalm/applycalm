@@ -80,6 +80,7 @@ const PAGES = {
   "drawn-list": { action: "/applications" },
   "slow-lists": {},
   "own-form": { action: "/applications" },
+  steps: { action: "/applications" },
   "person-fields": { action: "/applications" },
   "person-fields-frame": {},
   "odd-fields": { action: "/applications" },

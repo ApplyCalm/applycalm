@@ -7,6 +7,7 @@
   "exports": {
     "./act": "./src/act.ts",
     "./address": "./src/address.ts",
+    "./agent-press": "./src/agent-press.ts",
     "./elements": "./src/elements.ts",
     "./held": "./src/held.ts",
     "./look": "./src/look.ts",

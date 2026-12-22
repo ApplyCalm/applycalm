@@ -88,14 +88,14 @@ void test("a question in plain text before the buttons is read as its group's na
 });
 
 void test("a button named for sending is no answer, whatever the page says of it", () => {
-  for (const name of ["Submit application", "Next", "تقديم الطلب"]) {
+  const click = { kind: "click", ref: "e4" } as const;
+  for (const name of ["Submit application", "تقديم الطلب"]) {
     assert.equal(verdictOf(TICK, { ...YES, name }), "refuse:not_a_choice", name);
-    assert.equal(
-      verdictOf({ kind: "click", ref: "e4" }, { ...YES, name }),
-      "handoff:button_needs_human",
-      name,
-    );
+    assert.equal(verdictOf(click, { ...YES, name }), "handoff:button_needs_human", name);
   }
+  // Next goes a step on whatever the page says of it, so it is clicked and never ticked (steps.ts).
+  assert.equal(verdictOf(TICK, { ...YES, name: "Next" }), "refuse:not_a_choice");
+  assert.equal(verdictOf(click, { ...YES, name: "Next" }), "allow");
   for (const role of ["checkbox", "radio", "switch"])
     assert.equal(
       verdictOf(TICK, { ...YES, role, name: "Submit application" }),

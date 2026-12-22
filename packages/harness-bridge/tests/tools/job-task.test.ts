@@ -211,7 +211,7 @@ void test("the fill prompt reads the profile, fills, attaches the CV and ends th
   assert.doesNotMatch(prompt, /ac_site_confirm|ac_job_record|ac_route_propose|ac_resume/);
 });
 
-void test("the fill prompt never guesses an answer, presses no button and leaves Submit to the person", () => {
+void test("the fill prompt never guesses an answer, presses only a step's buttons and leaves Submit to the person", () => {
   const { prompt } = fillTurn({
     job: JOB,
     form: FORM,
@@ -220,7 +220,12 @@ void test("the fill prompt never guesses an answer, presses no button and leaves
     ...NOTHING,
   });
   assert.match(prompt, /Never guess/);
-  assert.match(prompt, /Never click a button/);
+  assert.match(prompt, /Click only a button that adds a part .* or one that goes to the form's/);
+  assert.match(prompt, /only when no required field of this page is empty/);
+  assert.match(prompt, /Never click the button that would send the application/);
+  // What a page tries to send after a click waits for the person, who hands the next step back.
+  assert.match(prompt, /once they hand it back, read the page and go on from the step it shows/);
+  assert.match(prompt, /nor a later step of that form, open it with ac_browser_navigate/);
   assert.match(prompt, /A button that answers a question takes check/);
   assert.match(prompt, /button_needs_human/);
   assert.match(prompt, /presses Submit themselves/);
@@ -264,13 +269,9 @@ void test("the fill prompt fills the other fields and asks its questions before 
   assert.ok((handedOver[0] ?? -1) > prompt.indexOf("8. When every field you can fill is filled"));
   assert.match(prompt, /7\. When a required field other than the person's own is still empty, ask/);
   assert.match(prompt, /and the CV is attached where the form takes one, call ac_handoff/);
-  // A page with a person's field and a Next button is handed over once, for both, and a page with
-  // a Next button alone is not ready to submit.
-  assert.match(prompt, /a button such as Next, hand over as step 8 says once this page is done\./);
-  assert.match(
-    prompt,
-    /Else, when the form goes on only after a button such as Next, give button_needs_human/,
-  );
+  // A page with a person's field and a Next button is handed over once, for both, and a page whose
+  // Next button ApplyCalm refuses is not ready to submit.
+  assert.match(prompt, /ApplyCalm refused, or one that led nowhere twice, give button_needs/);
   assert.match(prompt, /naming those fields and any button such as Next they press after them/);
 });
 
