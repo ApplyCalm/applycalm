@@ -369,7 +369,7 @@ void slowTest(
 );
 
 void slowTest(
-  "packTurn hands on short and long safe saved answers while excluding a long sensitive one",
+  "packTurn includes the short answer immediately and all safe answers across budgeted reads",
   async () => {
     const start = { question: "Earliest start date", answer: "From 1 March" };
     const slow = ["p0", "p1", "p2"].map((mark) => ({
@@ -377,17 +377,16 @@ void slowTest(
       answer: "Kept the books.",
     }));
     const sensitive = { question: `${parted("p3")}\nPassport number`, answer: "K0000000" };
-    const { task } = await packTurn({
-      job: JOB,
-      cv: "resume.pdf",
-      kept: null,
-      savedAnswers: [...slow, sensitive, start],
-      ...WROTE_NOTHING,
-    });
-    const handed = savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers;
-    assert.ok(handed.some(({ question }) => question === start.question));
-    assert.ok(handed.every(({ answer }) => answer !== "K0000000"));
-    assert.equal(handed.length, slow.length + 1);
+    const savedAnswers = [...slow, sensitive, start];
+    const pack = { job: JOB, cv: "resume.pdf", kept: null, savedAnswers, ...WROTE_NOTHING };
+    // Each call can finish one more question, including the longest, sensitive one.
+    for (let call = 1; call <= savedAnswers.length; call += 1) {
+      const { task } = await packTurn(pack);
+      const handed = savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers;
+      assert.ok(handed.some(({ question }) => question === start.question));
+      assert.ok(handed.every(({ answer }) => answer !== sensitive.answer));
+      if (call === savedAnswers.length) assert.deepEqual(handed, [...slow, start]);
+    }
   },
 );
 
