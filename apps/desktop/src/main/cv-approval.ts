@@ -3,6 +3,7 @@ import {
   type BigIntStats,
   closeSync,
   fstatSync,
+  fsyncSync,
   lstatSync,
   openSync,
   realpathSync,
@@ -106,7 +107,8 @@ function sameFile(file: string, opened: BigIntStats) {
   return now?.isFile() && now.dev === opened.dev && now.ino === opened.ino;
 }
 
-function applicationPaths(folder: string) {
+/** Tells whether a file is in an application's own folder in `folder`, with no link on the way. */
+export function applicationPaths(folder: string) {
   const root = realpathSync(folder);
   return (file: string) => {
     const dir = dirname(resolve(file));
@@ -119,6 +121,17 @@ function applicationPaths(folder: string) {
       throw error;
     }
   };
+}
+
+/** Keeps the names in `dir` over a lost power. Windows opens no folder and keeps them by itself. */
+function syncFolder(dir: string) {
+  if (process.platform === "win32") return;
+  const fd = openSync(dir, "r");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 interface Previous {
@@ -148,6 +161,8 @@ export function approvalFiles(folder: string) {
       // Opening a new file can follow a folder link installed after the first check.
       if (opened.nlink !== 1n || !ours(temp, opened)) throw new Error("The CV file moved.");
       writeFileSync(fd, bytes);
+      // The database keeps the approval on the disk itself, so the file must be there before it.
+      fsyncSync(fd);
       if (!ours(temp, opened)) throw new Error("The CV file moved.");
       if (old) {
         if (!ours(file, old)) throw new Error("The previous CV file moved.");
@@ -203,6 +218,7 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
       savePdf(pdf);
       if (saveDocx && docx) saveDocx(docx);
       saveRecord(record);
+      syncFolder(at);
     });
     // A second connection in this process cannot wait for a writer that yielded to it.
     yield* sql.withTransaction(saving.pipe(Effect.onError(() => undo))).pipe(

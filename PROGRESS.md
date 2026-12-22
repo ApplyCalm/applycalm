@@ -54,3 +54,17 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
 - 2026-12-23 Refuse an unsigned Mac build that would delete a signed one's sign-ins, and an AppImage started without its sandbox. A release's tag now has to be on main with a lockdown probe recorded.
 - 2026-12-23 Start no turn on a message while a sign-in page still waits for Hand back.
+- 2026-12-23 Keep Hand back after a sign-in turn is stopped, and Try again once a later turn went on.
+- 2026-12-23 Wait for the made-up Codex to refuse a send, which failed commits on a busy Mac.
+- 2026-12-23 Ask for a yes to a job board of its own, and fix what the first review of its form found.
+- 2026-12-23 Preferences, Arabic digits, languages, CV line directions and saved answers' language.
+- 2026-12-23 Build installers for Windows and Linux, sign them once the secrets are set, and find AI tools on Windows by their full paths.
+- 2026-12-23 Add a workflow that builds and starts the installers and drafts a release. It has not run on GitHub yet.
+- 2026-12-22 Ask for a test that fails without the change.
+- 2026-12-22 Fill a job board's own form after the person's yes.
+- 2026-12-22 Mark a saved application that goes by a job board's form.
+- 2026-12-22 Start the work that finishes the roadmap, in ten branches.
+- 2026-12-22 Keep the language an application goes out in.
+- 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
+- 2026-12-22 Build a dmg and a zip for each kind of Mac, and refuse one that lets macOS load any http address.
+- 2026-12-22 Bring back a CV's files when the power goes while they are saved.
