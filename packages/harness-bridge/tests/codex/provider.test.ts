@@ -127,7 +127,7 @@ void test("a named provider with no address asks again when its entry names anot
   for (const name of ["Amazon Bedrock", "Google Cloud Vertex AI", "OpenAI", undefined])
     assert.ok((await asks(titled(name), before)) instanceof ProviderNotConfirmed, name);
   const google = await providerOf(titled("Google Cloud Vertex AI"));
-  assert.equal(google.address, "https://aiplatform.googleapis.com");
+  assert.deepEqual([google.address, google.service], [null, "Google Cloud Vertex AI"]);
 });
 
 // With a ChatGPT sign-in, Codex asks this address which server its runs go to.
@@ -231,6 +231,50 @@ void test("a Bedrock region ApplyCalm cannot tell is asked about by Amazon's nam
   assert.deepEqual([known.address, known.service], [HOUSE_ORIGIN, undefined]);
 });
 
+const VERTEX = "https://aiplatform.googleapis.com";
+const vertex = (entry: Readonly<Record<string, string>>) => ({
+  model_provider: "gcp",
+  model_providers: { gcp: entry },
+});
+
+// Codex sends to an address the person set as it is. Without one it makes the address from a project
+// and a location (model-provider/src/gcp/mod.rs, vertex_base_url), under the same host.
+void test("a Vertex address the person set and one Codex makes are two places", async () => {
+  const made = { project_id: "made-up-project", location: "global" };
+  const set = await providerOf(vertex({ ...made, base_url: VERTEX }));
+  await passes(vertex({ ...made, base_url: VERTEX }), set);
+  const removed = await asks(vertex(made), set);
+  assert.ok(removed instanceof ProviderNotConfirmed);
+  assert.equal(removed.address, VERTEX);
+
+  const own = await providerOf(vertex(made));
+  assert.deepEqual([own.address, own.service], [VERTEX, undefined]);
+  await passes(vertex(made), own);
+  await passes(vertex({ project_id: " made-up-project ", location: "global" }), own);
+  for (const other of [{ project_id: "other-project" }, { location: "europe-west4" }])
+    assert.ok((await asks(vertex({ ...made, ...other }), own)) instanceof ProviderNotConfirmed);
+});
+
+// Its own .env file wins over the environment ApplyCalm gives Codex, for the project and the location.
+void test("a Vertex project or location ApplyCalm cannot tell is asked about by Google's name", async () => {
+  const env = { GOOGLE_CLOUD_PROJECT: "made-up-project", GOOGLE_CLOUD_LOCATION: "global" };
+  const cases = [{ model_provider: "gcp" }, vertex({ project_id: "made-up-project" })];
+  for (const config of [...cases, vertex({ location: "global" })])
+    for (const start of [{}, { env }]) {
+      const asked = await asks(config, undefined, start);
+      assert.ok(asked instanceof ProviderNotConfirmed);
+      assert.deepEqual([asked.address, asked.service], [null, "Google Cloud Vertex AI"]);
+    }
+});
+
+void test("a Vertex project or location Codex refuses starts nothing", async () => {
+  const made = { project_id: "made-up-project", location: "global" };
+  for (const entry of [{ project_id: "a/../b" }, { project_id: " " }, { location: "eu.west" }]) {
+    const config = vertex({ ...made, ...entry });
+    assert.ok((await failure(readUserSetup({ config }, NO_SKILLS))) instanceof ConfigUnread);
+  }
+});
+
 // Codex takes these from its environment, which config/read does not tell (model-provider-info).
 void test("a local provider is asked about by the address Codex's environment gives it", async () => {
   const ollama = { model_provider: "ollama" };
@@ -274,15 +318,9 @@ void test("on Windows a local address counts whatever the case of its variable",
 });
 
 void test("a cloud provider Codex carries is asked about again once the person gives it an address", async () => {
-  const google = "https://aiplatform.googleapis.com";
-  const carried = [
-    ["amazon-bedrock", null],
-    ["amazon-bedrock-runtime", null],
-    ["gcp", google],
-  ] as const;
-  for (const [name, address] of carried) {
+  for (const name of ["amazon-bedrock", "amazon-bedrock-runtime", "gcp"]) {
     const own = await providerOf({ model_provider: name });
-    assert.deepEqual([own.name, own.address], [name, address]);
+    assert.deepEqual([own.name, own.address], [name, null]);
     const moved = { model_provider: name, model_providers: { [name]: { base_url: HOUSE } } };
     const asked = await asks(moved, own);
     assert.ok(asked instanceof ProviderNotConfirmed);

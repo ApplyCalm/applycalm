@@ -45,18 +45,21 @@ export const ProviderSettings = {
 const Settings = Schema.Struct(ProviderSettings);
 const text = Schema.optionalKey(Schema.NullOr(Schema.String));
 const aws = Schema.optionalKey(Schema.NullOr(Schema.Struct({ region: text })));
-const readEntry = Schema.decodeUnknownOption(Schema.Struct({ name: text, base_url: text, aws }));
+const readEntry = Schema.decodeUnknownOption(
+  Schema.Struct({ name: text, base_url: text, aws, project_id: text, location: text }),
+);
 
 /** The person's Codex settings do not say where its runs go in a way ApplyCalm can read. */
 export class ConfigUnread extends Data.TaggedError("ConfigUnread")<{
   readonly message: string;
 }> {}
 
-// Codex always sends this one to one host of Google's (model-provider/src/gcp).
+// Codex makes Google's address from a project and a location (model-provider/src/gcp).
 const GOOGLE = {
   id: "gcp",
   name: "Google Cloud Vertex AI",
-  address: "https://aiplatform.googleapis.com",
+  address: (project: string, location: string) =>
+    `https://aiplatform.googleapis.com/v1/projects/${project}/locations/${location}/publishers/openai/v1`,
 };
 // Codex makes Amazon's addresses from a region. It picks Amazon and Google by the entry's own name
 // for a provider the person adds. It does not check the region of the second (model-provider/src/amazon_bedrock).
@@ -142,6 +145,24 @@ const amazonAddress = (
   );
 };
 
+/**
+ * The address Google's service has for the project and the location of the person's `entry`. When
+ * it lacks one, Codex's own `.env` file can replace the environment's, so only the service is certain.
+ */
+const googleAddress = (entry: {
+  readonly project_id?: string | null;
+  readonly location?: string | null;
+}) => {
+  const [project, location] = [entry.project_id?.trim(), entry.location?.trim()];
+  if ([project, location].some((part) => part !== undefined && !/^[A-Za-z0-9-]+$/.test(part)))
+    return unread(`project or location for ${GOOGLE.name}`);
+  return Effect.succeed(
+    project === undefined || location === undefined
+      ? { address: null, service: GOOGLE.name }
+      : { address: GOOGLE.address(project, location) },
+  );
+};
+
 /** Where the runs go, whole, with the `title` a person's entry with no address gives itself. */
 interface Destination {
   readonly name: string | null;
@@ -203,7 +224,8 @@ const destinationOf = (settings: typeof Settings.Type, name: string, start: Code
     const amazon = AMAZON.find((one) => one.id === name || one.name === entry.name);
     if (amazon !== undefined)
       return { name, ...(yield* amazonAddress(amazon, entry.aws?.region, start)) };
-    if (name === GOOGLE.id || entry.name === GOOGLE.name) return { name, address: GOOGLE.address };
+    if (name === GOOGLE.id || entry.name === GOOGLE.name)
+      return { name, ...(yield* googleAddress(entry)) };
     // Codex sends a listed provider with no address to OpenAI's, unless its title names a service.
     return listed
       ? { name, address: null, title: entry.name }
