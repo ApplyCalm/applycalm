@@ -60,6 +60,21 @@ void test("the provider the person confirmed is read back as they confirmed it, 
   assert.equal(statSync(file).mode & 0o777, keptMode(0o600));
 });
 
+void test("a ChatGPT address the person confirmed is read back with it", async (t) => {
+  const file = fileIn(t);
+  const provider = { name: null, address: null, backend: "https://chatgpt.made-up.example/" };
+  await providerStore(file).write(provider);
+  assert.deepEqual(await providerStore(file).read(), provider);
+});
+
+// ApplyCalm kept a named provider without its address before it read addresses from Codex. The
+// lockdown compares the two and asks once more, so such a file must not stop the turn.
+void test("a confirmation kept without an address is read, and stops no turn", async (t) => {
+  const file = fileIn(t);
+  writeFileSync(file, '{"name":"corp","address":null}\n');
+  assert.deepEqual(await providerForTurn(file), { name: "corp", address: null });
+});
+
 void test("a file that holds something else stops a turn as an invalid file, not a confirmed provider", async (t) => {
   const file = fileIn(t);
   for (const text of ['{"address": 42}', "{}", "not a provider"]) {

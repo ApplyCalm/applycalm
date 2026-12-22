@@ -28,6 +28,7 @@ import { onSession, readSession, replaySession } from "./replay.ts";
 
 // The thread the record script started, with the stand-in values the recording holds.
 const ADDRESS = `http://${STAND_INS.modelHost}/v1`;
+const CONFIRMED = { name: null, address: ADDRESS };
 const THREAD: ThreadRequest = {
   ...REQUEST,
   cwd: `${STAND_INS.root}/run`,
@@ -36,7 +37,7 @@ const THREAD: ThreadRequest = {
     authorization: STAND_INS.authorization,
     toolTimeoutSec: 60,
   },
-  confirmedProvider: { name: null, address: ADDRESS },
+  confirmedProvider: CONFIRMED,
 };
 
 // The recording was written only after the record script found every canary out of the model's
@@ -85,7 +86,7 @@ void test("a turn says once that it starts, on a thread that started, before the
 const SEARCH: SearchRequest = {
   ...SEARCH_REQUEST,
   cwd: THREAD.cwd,
-  confirmedProvider: { name: null, address: ADDRESS },
+  confirmedProvider: CONFIRMED,
 };
 
 // scripts/record-search.ts wrote the recording only after Codex offered its own search and none of
@@ -117,8 +118,8 @@ void test("no thread starts when the person's Codex sends runs to an address the
       Effect.gen(function* () {
         const replay = yield* replaySession(readSession("locked-turn"));
         const client = yield* makeCodexClient(replay.transport, lockedAnswer);
-        const unconfirmed = { ...THREAD, confirmedProvider: { name: null, address: "elsewhere" } };
-        return yield* Effect.flip(lockThread(client, unconfirmed));
+        const confirmedProvider = { ...CONFIRMED, address: "elsewhere" };
+        return yield* Effect.flip(lockThread(client, { ...THREAD, confirmedProvider }));
       }),
     ),
   );

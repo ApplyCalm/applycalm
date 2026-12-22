@@ -4,6 +4,7 @@
 // The owner reads every change to this file line by line (AGENTS.md, rule 28).
 import { Data, Effect, Schema } from "effect";
 import { type Answerer, Declined } from "./client.ts";
+import { type ConfigUnread, type Provider, ProviderSettings, readProvider } from "./provider.ts";
 
 /** ApplyCalm's MCP server, as the thread declares it to Codex. */
 export interface ApplyCalmServer {
@@ -113,8 +114,7 @@ export const lockedCatalog = (bundled: typeof Catalog.Type, model: string) => {
 /** The parts of `config/read`'s answer the lockdown reads. */
 export const ConfigAnswer = Schema.Struct({
   config: Schema.Struct({
-    model_provider: Schema.optionalKey(Schema.NullOr(Schema.String)),
-    openai_base_url: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    ...ProviderSettings,
     mcp_servers: Schema.optionalKey(Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown))),
   }),
 });
@@ -129,44 +129,34 @@ export const SkillsAnswer = Schema.Struct({
 export interface UserSetup {
   readonly servers: readonly string[];
   readonly skills: readonly string[];
-  /** Where the person's Codex sends its runs, when it is not OpenAI's own service. */
-  readonly provider: { readonly name: string | null; readonly address: string | null };
+  readonly provider: Provider;
 }
 
-/** Reads the answers of `config/read` and `skills/list`. */
+/** Reads the answers of `config/read` and `skills/list`, for a Codex started with `env`. */
 export const readUserSetup = (
-  config: typeof ConfigAnswer.Type,
+  { config }: typeof ConfigAnswer.Type,
   skills: typeof SkillsAnswer.Type,
-): UserSetup => {
-  const settings = config.config;
-  const name = settings.model_provider ?? null;
-  return {
-    servers: Object.keys(settings.mcp_servers ?? {}),
+  env?: Readonly<Record<string, string>>,
+): Effect.Effect<UserSetup, ConfigUnread> =>
+  Effect.map(readProvider(config, env), (provider) => ({
+    servers: Object.keys(config.mcp_servers ?? {}),
     skills: skills.data.flatMap((entry) => entry.skills.map((skill) => skill.name)),
-    provider: {
-      name: name === "openai" ? null : name,
-      address: settings.openai_base_url ?? null,
-    },
-  };
-};
+    provider,
+  }));
 
 /** The person's Codex sends its runs elsewhere, and the person has not confirmed it. */
-export class ProviderNotConfirmed extends Data.TaggedError("ProviderNotConfirmed")<{
-  readonly name: string | null;
-  readonly address: string | null;
-}> {}
+export class ProviderNotConfirmed extends Data.TaggedError("ProviderNotConfirmed")<Provider> {}
 
 /** Fails unless the provider is OpenAI's, or the very one the person confirmed (owner, 2026-12-02). */
 export const checkProvider = (
   setup: UserSetup,
-  confirmed: UserSetup["provider"] | undefined,
+  confirmed: Provider | undefined,
 ): Effect.Effect<void, ProviderNotConfirmed> => {
-  const { name, address } = setup.provider;
-  const elsewhere = name !== null || address !== null;
-  const same = confirmed?.name === name && confirmed.address === address;
-  return elsewhere && !same
-    ? Effect.fail(new ProviderNotConfirmed({ name, address }))
-    : Effect.void;
+  const { name, address, backend } = setup.provider;
+  const elsewhere = name !== null || address !== null || backend !== undefined;
+  const same =
+    confirmed?.name === name && confirmed.address === address && confirmed.backend === backend;
+  return elsewhere && !same ? Effect.fail(new ProviderNotConfirmed(setup.provider)) : Effect.void;
 };
 
 /** The person has an MCP server of their own named `applycalm`, which ApplyCalm's answers trust. */

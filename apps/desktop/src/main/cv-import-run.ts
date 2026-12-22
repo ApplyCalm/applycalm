@@ -7,8 +7,8 @@ import {
   ModelNotInCatalog,
   ProviderNotConfirmed,
   ServerNameTaken,
-  type UserSetup,
 } from "@applycalm/harness-bridge/codex/lockdown";
+import { ConfigUnread, type Provider } from "@applycalm/harness-bridge/codex/provider";
 import { CliFailure } from "@applycalm/harness-bridge/cli/provider";
 import { PiFailure } from "@applycalm/harness-bridge/pi/harness";
 import { AcpFailure } from "@applycalm/harness-bridge/opencode/harness";
@@ -36,7 +36,23 @@ export type FindOutcome =
   | { readonly kind: "cancelled" };
 
 /** Where a person's Codex sends its runs, as the lockdown reads it from their settings. */
-export type ConfirmedProvider = UserSetup["provider"];
+export type ConfirmedProvider = Provider;
+
+/** The provider `asked` names, which the person may confirm. */
+export const providerAsked = ({ name, address, backend }: ProviderNotConfirmed): Provider => ({
+  name,
+  address,
+  ...(backend === undefined ? {} : { backend }),
+});
+
+/**
+ * What the person reads of a provider: its address, or its name when it has none, and the ChatGPT
+ * address their settings name. The lockdown asks only when one of the three is set.
+ */
+export const providerLabel = ({ name, address, backend }: Provider) => {
+  const parts = [address ?? name, backend].filter((part) => typeof part === "string");
+  return [...new Set(parts)].join(", ");
+};
 
 const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReason])[] = [
   [AcpFailure, "openCodeFailed"],
@@ -50,6 +66,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [CodexHomeChanged, "homeChanged"],
   [AccountFolderChanged, "accountFolderChanged"],
   [InvalidProviderFile, "stopped"],
+  [ConfigUnread, "stopped"],
   [UnusableHome, "folderUnusable"],
   [CodexGone, "stopped"],
   [CodexRefused, "stopped"],
@@ -146,7 +163,7 @@ export async function findEntries<E>(
     if (Result.isFailure(ended)) {
       const { failure } = ended;
       if (failure instanceof ProviderNotConfirmed) {
-        return { kind: "provider", provider: { name: failure.name, address: failure.address } };
+        return { kind: "provider", provider: providerAsked(failure) };
       }
       return { kind: "refused", reason: reasonOf(failure) };
     }

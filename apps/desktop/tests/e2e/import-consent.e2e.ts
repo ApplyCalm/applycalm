@@ -29,6 +29,8 @@ async function switchTo(page: Page, say: Say, id: string) {
   await shown(page.getByText("lina.pdf", { exact: true }));
 }
 
+const picture = (name: string) => join(import.meta.dirname, "../../dist/oc-consent", `${name}.png`);
+
 for (const language of ["en", "ar"] as const) {
   for (const appearance of ["light", "dark"] as const) {
     void test(
@@ -61,6 +63,7 @@ for (const language of ["en", "ar"] as const) {
           const confirm = page.getByRole("button", { name: say("import.providerYes") });
           await find.click();
           await shown(confirm);
+          await page.screenshot({ path: picture(`${language}-${appearance}-question`) });
           await switchTo(page, say, side.id);
           await shown(find);
           assert.equal(await confirm.count(), 0);
@@ -70,13 +73,7 @@ for (const language of ["en", "ar"] as const) {
           ]) {
             await setPageSize(page, size);
             await shown(find);
-            await page.screenshot({
-              path: join(
-                import.meta.dirname,
-                "../../dist/oc-consent",
-                `${language}-${appearance}-${size.width}.png`,
-              ),
-            });
+            await page.screenshot({ path: picture(`${language}-${appearance}-${size.width}`) });
           }
           await switchTo(page, say, work.id);
           await shown(find);

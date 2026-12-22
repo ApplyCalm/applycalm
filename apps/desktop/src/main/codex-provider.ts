@@ -18,6 +18,7 @@ import { isFolder, isLoop, isMissing, isNotFolder, isRefused } from "./file-erro
 const ProviderSchema = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   address: Schema.NullOr(Schema.String),
+  backend: Schema.optionalKey(Schema.String),
 });
 const parseProvider = Schema.decodeUnknownOption(Schema.fromJsonString(ProviderSchema));
 

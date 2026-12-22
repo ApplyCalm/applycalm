@@ -29,8 +29,8 @@ import {
   type SearchThread,
   searchThreadStart,
   SkillsAnswer,
-  type UserSetup,
 } from "./lockdown.ts";
+import { ConfigUnread, type Provider } from "./provider.ts";
 import type { HarnessTurn, SearchTurn, TurnPicture } from "../harness.ts";
 import { startCodex } from "./process.ts";
 import { checkPictures, modelTraits, type TurnChoice } from "./traits.ts";
@@ -39,7 +39,9 @@ import { CodexTurnFailed, type LastError, lastError, whyFailed } from "./turn-fa
 /** A thread that only searches, before ApplyCalm has read the person's own Codex setup. */
 export interface SearchRequest extends Omit<SearchThread, "setup"> {
   /** The provider and address the person confirmed, when their Codex sends runs elsewhere. */
-  readonly confirmedProvider?: UserSetup["provider"];
+  readonly confirmedProvider?: Provider;
+  /** The whole environment Codex gets, which can name a local provider's address. */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 /** A locked thread, before ApplyCalm has read the person's own Codex setup. */
@@ -47,18 +49,24 @@ export type ThreadRequest = SearchRequest & Pick<LockedThread, "server">;
 
 const ThreadStarted = Schema.Struct({ thread: Schema.Struct({ id: Schema.String }) });
 
+// The person's own config, as T3 Code reads it. One ApplyCalm cannot read starts no thread.
+const readConfig = (client: CodexClient, cwd: string) =>
+  client
+    .request("config/read", { cwd, includeLayers: false }, ConfigAnswer)
+    .pipe(
+      Effect.catchTag("SchemaError", (error) =>
+        Effect.fail(new ConfigUnread({ message: String(error) })),
+      ),
+    );
+
 // Makes the handshake and reads the person's setup, which every locked thread switches off.
 const readSetup = (client: CodexClient, request: SearchRequest) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     // As T3 Code does: read the person's MCP servers and skills, to switch each off by name.
-    const config = yield* client.request(
-      "config/read",
-      { cwd: request.cwd, includeLayers: false },
-      ConfigAnswer,
-    );
+    const config = yield* readConfig(client, request.cwd);
     const skills = yield* client.request("skills/list", { cwds: [request.cwd] }, SkillsAnswer);
-    const setup = readUserSetup(config, skills);
+    const setup = yield* readUserSetup(config, skills, request.env);
     yield* checkProvider(setup, request.confirmedProvider);
     yield* checkServers(setup);
     return setup;
@@ -145,12 +153,8 @@ export const writeCatalog = (codex: CatalogRequest) =>
 export const startOwnSetupThread = (client: CodexClient, request: ThreadRequest) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
-    const config = yield* client.request(
-      "config/read",
-      { cwd: request.cwd, includeLayers: false },
-      ConfigAnswer,
-    );
-    const setup = readUserSetup(config, { data: [] });
+    const config = yield* readConfig(client, request.cwd);
+    const setup = yield* readUserSetup(config, { data: [] }, request.env);
     yield* checkProvider(setup, request.confirmedProvider);
     yield* checkServers(setup);
     const started = yield* client.request(
