@@ -1,0 +1,108 @@
+// Reads one sentence of a page for the outcome of a form the person sent (outcome.ts): whether it
+// says plainly that an application arrived, or denies it, in English and Arabic.
+import { setOf, wordsOf } from "./guard/words.ts";
+
+/** A sentence a page shows. */
+export interface Sentence {
+  /** Its words in the plain letters `wordsOf` gives, "haven't" written as "have not". */
+  readonly words: string;
+  /** Its words that begin with a capital letter, which may be a name. */
+  readonly names: ReadonlySet<string>;
+  /** Whether it asks, so it tells nothing. */
+  readonly asks: boolean;
+}
+
+const YOURS = "(?:your|the|this) (?:job )?application";
+const SAYS: readonly RegExp[] = [
+  /\bthank(?:s| you)(?: (?:so|very) much)? for (?:applying|your (?:job )?application|(?:submitting|sending|completing) your (?:job )?application)\b/,
+  new RegExp(
+    `\\b${YOURS} (?:has been|have been|was|is|has)(?: now)?(?: successfully)?(?: been)? (?:submitted|received|sent)\\b`,
+  ),
+  new RegExp(`\\b(?:received|submitted|sent) ${YOURS}\\b`),
+  /\bsuccessfully applied\b/,
+  /^(?:job )?application(?: successfully)? (?:submitted|received|sent)(?: successfully)?$/,
+  /(?:^| )(?:تم|لقد تم)(?: بنجاح)? (?:استلام|تسلم|ارسال|تقديم) (?:طلبك|طلبكم|طلب التوظيف|طلب التقديم)(?: |$)/,
+  /(?:^| )(?:استلمنا|تلقينا|وصلنا|تسلمنا) (?:طلبك|طلبكم)(?: |$)/,
+  /(?:^| )تم (?:التقديم|ارسال الطلب|استلام الطلب|تقديم الطلب) بنجاح(?: |$)/,
+  /(?:^| )شكرا(?: لك| لكم| جزيلا)?(?: علي)? (?:لتقديمك|لتقديمكم|لتقدمك|لتقدمكم|تقديمك|تقديمكم|تقدمك|للتقديم|التقديم|تقديم طلبك|لتقديم طلبك|لارسال طلبك|ارسال طلبك)(?: |$)/,
+];
+
+// The only words that may stand before what a page says, with names. Any other may turn it round.
+const PLAIN = setOf(
+  "we ve have has you just now also successfully and great good news congratulations congrats success hi hello hey dear many thanks thank it is all done the our team hiring company at for interest in your so well yes ok okay نحن لقد قد وقد مرحبا اهلا تهانينا مبروك عزيزي عزيزتي شكرا لك لكم نشكرك نشكركم بنجاح",
+);
+const TELLS =
+  /^(?:this is to |we (?:can |are (?:happy|pleased|glad|delighted) to ))confirm(?: that)? /;
+// A name too may be one of these at the start of a sentence. They make it a condition, a denial, an
+// order or a word about someone else.
+const TURNS = setOf(
+  "once after when if until before unless whether not never no nobody none nothing neither nor cannot unable failed someone anyone everyone another already will would could should must may might please yet check confirm ensure verify make see",
+);
+const NOT_AFTER = setOf(
+  "not never nobody none unable failed neither nor without hardly yet ما لم لن لا ليس ليست غير تعذر فشل بدون دون ولم ولن ولا وما وليس وغير",
+);
+// Right after it, these make it a condition.
+const DEPENDS = setOf(
+  "when once if after only by before until unless without as عند عندما اذا بعد قبل بمجرد",
+);
+// After what the page says, these make it a word of another day, another job or a copy. So does
+// any number, as in a date.
+const ELSEWHERE =
+  /\p{N}|\b(?:previously|before|already|another|other|different|back|incorrectly|ago|draft|to your (?:email|inbox))\b|(?:^| )(?:سابقا|مسبقا|من قبل|ك?مسوده|اخري|اخر|الي بريدك)(?: |$)/u;
+
+const WRONG =
+  /\b(?:went wrong|try again|an error|errors|failed|unsuccessful|(?:not|never|nobody|none)(?: \w+){0,4} (?:submitted|received|sent)|(?:unable|not (?:been )?able) to (?:submit|send|process|receive|save|complete|accept|find|upload)|please (?:correct|fix|complete))\b|(?:^| )(?:حدث خطا|حاول مره|حاول مجددا|فشل|تعذر|يرجي تصحيح|يرجي اكمال|(?:لم|ما|لن) (?:يتم|تتم|نستلم|نتلق|يصلنا|تصلنا|يصل|تصل|استلمنا|تلقينا|وصلنا|وصل|يرسل|ترسل|تقدم))(?: |$)/;
+
+// A list of the steps of hiring, or of what the person sent another day, names its steps alone.
+const STAGE =
+  /^(?:withdraw(?: application)?|(?:phone |first |final )?interviews?|(?:job )?offer|assessment|screening|المقابله|عرض العمل)$/;
+const LIST =
+  /^(?:(?:my|your|all|submitted|active|current|past|previous|recent) (?:job )?applications(?: \p{N}+)?|طلباتي|طلباتك|طلباتكم|(?:جميع )?الطلبات(?: السابقه)?|طلبات التوظيف)$/u;
+
+// The page still asks something of the person, or the job is gone, whatever else it thanks for.
+const NOT_OVER =
+  /\b(?:not (?:yet )?complete|incomplete|almost (?:done|there|finished)|to (?:finish|complete)|(?:verify|confirm|activate) your|more questions|draft|expired|no longer|closed|enter the code|(?:could|was) not)\b|(?:^| )(?:غير مكتمل|لاكمال|لانهاء|اكمل|(?:تحقق|التحقق) من|(?:تاكيد|اكد) (?:عنوان )?بريدك|مسوده|ادخل الرمز|انتهت|مغلق|لم يعد)(?: |$)/;
+const NUMBER = "(?:\\p{N}+|one|two|three|four|five|six|seven|eight|nine|ten)";
+const STEP = new RegExp(
+  `\\b(?:step|page|part|section|stage) ${NUMBER} (?:(?:out )?of )?${NUMBER}\\b|\\bstep \\p{N}+ of |^(?:step )?${NUMBER} of ${NUMBER}$|^step ${NUMBER}$|(?:^| )(?:ال)?(?:خطوه|صفحه|مرحله) [\\p{L}\\p{N}]+ (?:من|\\p{N}+)(?: |$)|^(?:ال)?خطوه \\p{N}+$|^\\p{N}+ من \\p{N}+$`,
+  "u",
+);
+
+// A page writes "haven't" with one of many marks, or with none.
+const SHORT_NOT =
+  /\b(have|has|had|is|was|were|are|do|does|did|could|would|should|must|need)n ?t\b/g;
+const FIRST_ASKS = setOf("have has had did do does is was are were can هل");
+
+/** The sentences of `text`. A line ends one too, as a heading has no full stop. */
+export const sentencesOf = (text: string): readonly Sentence[] =>
+  [...text.matchAll(/([^\n.!?؟:;؛]+)([\n.!?؟:;؛]*)/g)].flatMap(([, raw = "", mark = ""]) => {
+    const said = wordsOf(raw.replaceAll("ʼ", "'"));
+    const words = said
+      .join(" ")
+      .replaceAll(SHORT_NOT, "$1 not")
+      .replaceAll(/\bcan ?t\b|\bcannot\b/g, "can not")
+      .replaceAll(/\bwon ?t\b/g, "will not");
+    if (words === "") return [];
+    const names = new Set((raw.match(/\p{Lu}[\p{L}\p{N}\p{Mn}]*/gu) ?? []).flatMap(wordsOf));
+    return [{ words, names, asks: /[?؟]/.test(mark) || FIRST_ASKS.has(said[0] ?? "") }];
+  });
+
+/** Whether `sentence` says plainly that an application arrived. */
+export function saysArrived({ words, names, asks }: Sentence): boolean {
+  if (asks) return false;
+  const said = words.replace(TELLS, "");
+  return SAYS.some((says) => {
+    const found = says.exec(said);
+    if (found === null) return false;
+    const before = said.slice(0, found.index).split(" ").filter(Boolean);
+    const rest = said.slice(found.index + found[0].length).trim();
+    const after = rest.split(" ");
+    const plain = before.every((word) => !TURNS.has(word) && (PLAIN.has(word) || names.has(word)));
+    const turned = DEPENDS.has(after[0] ?? "") || after.some((word) => NOT_AFTER.has(word));
+    return plain && !turned && !ELSEWHERE.test(rest);
+  });
+}
+
+/** Whether `sentence` says that nothing arrived, that the form goes on, or lists other forms. */
+export const deniesIt = ({ words }: Sentence): boolean =>
+  [WRONG, STAGE, LIST, NOT_OVER, STEP].some((denies) => denies.test(words));
