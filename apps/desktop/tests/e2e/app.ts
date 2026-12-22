@@ -288,20 +288,30 @@ function exitedWithin(child: ChildProcess, ms: number): Promise<boolean> {
 const endingOf = (child: ChildProcess): string =>
   child.exitCode === 0 ? "quit" : `ended with ${String(child.signalCode ?? child.exitCode)}`;
 
-/** Stops the app, and answers how it ended, as `endingOf` says, unless it was killed after 10 s. */
-async function stop(
-  child: ChildProcess,
-  browser: Browser | undefined,
-  userData: string,
-): Promise<string> {
-  // Asked for in CI alone (.github/workflows/macos.yml), since each picture takes a moment.
-  if (env["APPLYCALM_E2E_PICTURES"] === "1") await keepPictures(browser, userData);
+/** Closes the app, and answers how it ended, as `endingOf` says, unless it was killed after 10 s. */
+async function closed(child: ChildProcess, browser: Browser | undefined): Promise<string> {
   await browser?.close();
   if (child.exitCode !== null || child.signalCode !== null) return endingOf(child);
   child.kill("SIGTERM");
   if (await exitedWithin(child, 10_000)) return endingOf(child);
   child.kill("SIGKILL");
   return "was still running 10 s after SIGTERM, and was killed";
+}
+
+/** Stops the app and answers how it ended, after a picture of it when the run keeps them. */
+async function stop(
+  child: ChildProcess,
+  browser: Browser | undefined,
+  userData: string,
+): Promise<string> {
+  let ending = "";
+  try {
+    // Asked for in CI alone (.github/workflows/macos.yml), since each picture takes a moment.
+    if (env["APPLYCALM_E2E_PICTURES"] === "1") await keepPictures(browser, userData);
+  } finally {
+    ending = await closed(child, browser);
+  }
+  return ending;
 }
 
 /**

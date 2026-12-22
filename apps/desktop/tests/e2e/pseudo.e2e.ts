@@ -39,9 +39,9 @@ async function faultsOf(page: Page): Promise<string[]> {
 }
 
 /** The faults KNOWN does not list. A listed one marks its place as still broken. */
-const notListed = (faults: readonly string[]): string[] =>
+const notListed = (screen: string, faults: readonly string[]): string[] =>
   faults.filter((fault) => {
-    const known = knownBreak(fault);
+    const known = knownBreak(screen, fault);
     if (known !== undefined) broken.add(known.place);
     return known === undefined;
   });
@@ -55,7 +55,7 @@ for (const size of SIZES)
       const faults: string[] = [];
       for (const screen of SCREENS) {
         await openScreen(app.page, screen);
-        const found = notListed(await faultsOf(app.page));
+        const found = notListed(screen, await faultsOf(app.page));
         faults.push(...found.map((fault) => `${screen}: ${fault}`));
       }
       assert.deepEqual(faults, []);

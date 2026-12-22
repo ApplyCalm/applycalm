@@ -6,6 +6,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 2. Done.
 3. Finish `tests-changed`, `red-check`, package coverage floors and the remaining [first app checks](../CHECKS.md#checks-to-build-with-the-first-app-code).
 3. Finish package coverage floors and the remaining [first app checks](../CHECKS.md#checks-to-build-with-the-first-app-code).
+2. Make the release build fail if `NSAllowsArbitraryLoads` is true. The [packaging spike](../../spikes/electron-package/README.md) only prints it.
 3. Done.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. Remove audit exceptions as electron-builder upgrades (Q103). GHSA-g3hv-75wg-m249 needs minimatch 11.0.1, GHSA-c859-jr93-m5j4 minimatch 11.0.8, GHSA-c6wh-w8c3-cv3g glob 15.0.0 and GHSA-rfgr-cjwv-66j6 semver 7.8.6. Retire GHSA-rwwr-mcmf-whxp when plist changes.
@@ -345,7 +346,6 @@ The stack holds 235 to 246.
 346. Done.
 347. Done.
 348. Done.
-348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has.
 349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
 350. Done.
 351. Investigate the ten-second timeout in Pi's turn start test on PR 373.
@@ -380,3 +380,4 @@ The stack holds 235 to 246.
 380. In the dark look, an open list with a search box barely stands apart from a card behind it, as both use `raised` with a faint line between. Every list of its kind shares the edge, so change them together (screen check of the application's language).
 381. Have the scripted agent try to submit the Lever and Ashby pages of the local form server in an end-to-end test. Both have a submit address, and no test opens either, so the guard release suite misses them (council on the installers).
 372. Give longer words room at the nine places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows and the browser's toolbar, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
+381. Give longer words room at the nine places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows and the browser's toolbar, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
