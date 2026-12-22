@@ -1,8 +1,9 @@
 // What tab-host.ts runs for takes.e2e.ts: the person takes the tab, or the turn ends, while an act
 // of the agent's waits for its field, while a page it opens still loads, and while it reads one.
-import { once } from "node:events";
+import { getEventListeners, once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
@@ -158,6 +159,8 @@ async function readWaitsFrame({ page, reader, form }: Host) {
   await starts;
   const turn = new AbortController();
   const reading = reader.snapshot(turn.signal);
+  // A read listens for the cancel from its start.
+  while (getEventListeners(turn.signal, "abort").length === 0) await setImmediate();
   turn.abort();
   const next = await reader.inTurn(async () => "next");
   return { read: await reading, next };
