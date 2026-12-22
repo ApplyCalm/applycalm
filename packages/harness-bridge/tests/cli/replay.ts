@@ -128,7 +128,9 @@ async function agent() {
       if (params.value !== "stuck") chosen.set(params.configId, params.value);
       answer({ configOptions: options() });
     }
-    if (method === "session/close") answer({});
+    if (method === "session/close" && existsSync(join(folder, "stuck-close")))
+      print({ jsonrpc: "2.0", id, error: { code: -32603, message: "Not closed" } });
+    else if (method === "session/close") answer({});
     if (method !== "session/prompt") continue;
     const tell = (update: object) =>
       print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });

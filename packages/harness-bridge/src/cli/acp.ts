@@ -198,7 +198,6 @@ export const runAcpCli = (
       ...(provider === "kiro" ? [["mode", AGENT] as const, ["autopilot", "off"] as const] : []),
       ["model", model] as const,
     ];
-    // The answer is kept even when closing the session fails, which leaves only the tool's history.
     const end = yield* runAcp({ ...command, select }, turn, model);
     if (end !== "completed")
       return yield* Effect.fail(new CliFailure({ provider, step: "prompt" }));

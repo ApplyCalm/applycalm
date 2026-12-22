@@ -114,6 +114,15 @@ void test("a tool beyond ApplyCalm's ends a turn of Antigravity and of Kiro", as
       });
 });
 
+void test("a turn of Antigravity or of Kiro that ended stays ended when its session does not close", async () => {
+  for (const provider of ["antigravity", "kiro"] as const)
+    await withTool(provider, async (tool) => {
+      tool.failClose();
+      assert.equal(await tool.run("two"), "completed", provider);
+      assert.deepEqual(tool.said, ["Filled"], provider);
+    });
+});
+
 const read = (path: string) =>
   withTool("antigravity", async (tool) => {
     tool.stray(path.replace("<run>", tool.cwd));

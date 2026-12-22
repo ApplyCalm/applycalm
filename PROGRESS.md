@@ -2,7 +2,7 @@
 
 ## Now
 
-Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro, in the app and its docs. Its pull request is open. Next: the council (rule 31) and the merge. Grok Build and Kiro need the owner's sign-in for a real run.
+Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro, in the app and its docs. Next: the second council round on PR 394, then the merge. Grok Build and Kiro need the owner's sign-in.
 
 Then ten Ashby copies. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten Greenhouse copies and 69 of 73 on ten Lever copies. Nothing was sent.
 
@@ -358,8 +358,11 @@ The stack holds 235 to 246.
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
 356. Lists whose options hold direction marks. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
 357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored (council of PR 393).
-358. Find why Antigravity needs far longer than Claude Code to fill a form (Gemini Neon took 14 minutes on the Vercel copy on 2026-12-22, Claude Sonnet 2 on the GitLab copy).
-359. In the agent menu's All tab, wait for every provider's list before the number shortcuts work, so a late list cannot move them (design review, 2026-12-22).
+358. Find why Antigravity fills slowly: Gemini Neon took 14 minutes on one form copy, Claude Sonnet 2 on another (2026-12-22).
+359. In the agent menu's All tab, start the number shortcuts once every list is in, so a late one cannot move them.
+360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro, and see where Kiro keeps sessions (council of PR 394).
+361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (council of PR 394).
+362. Council of PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, and the four command line tools get no proxy variables.
 
 ## Questions
 
@@ -373,7 +376,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Mark the Greenhouse playbook tested, with no button.
-- 2026-12-22 Show a form question's options as buttons.
-- 2026-12-22 Run turns on Claude Code, Antigravity, Grok Build and Kiro through their own tools.
 - 2026-12-22 Pick Claude Code, Antigravity, Grok Build or Kiro in the agent menu and Settings.

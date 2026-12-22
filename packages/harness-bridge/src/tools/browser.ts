@@ -7,6 +7,7 @@ import type { Target } from "@applycalm/browser-engine/guard/navigate";
 import type { SnapshotResult } from "@applycalm/browser-engine/snapshot";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
+import { LONG_RESULT } from "./long-result.ts";
 
 /** Why the tool could not read the page, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
@@ -19,6 +20,7 @@ const BrowserSnapshot = Tool.make("ac_browser_snapshot", {
   failure: ToolFailure,
   failureMode: "return",
 })
+  .annotate(Tool.Meta, LONG_RESULT)
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 

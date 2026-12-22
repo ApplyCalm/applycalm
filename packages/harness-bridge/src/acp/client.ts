@@ -214,7 +214,8 @@ function withSession<A>(
           );
           if (Exit.isFailure(removed)) deletionFailed?.();
           if (Exit.isFailure(result)) return yield* result;
-          yield* removed;
+          // OpenCode keeps a session it did not delete. The others end theirs with their process.
+          if (!command.session) yield* removed;
           return result.value;
         }),
       );
