@@ -1,5 +1,6 @@
-// Builds the desktop app for macOS or as a private Windows x64 zip.
+// Builds the desktop app, or the installers of one system.
 //   bun apps/desktop/scripts/build.ts          a build for a person, in apps/desktop/dist/pack
+//   bun run desktop:build --mac                a dmg and a zip for each processor, in apps/desktop/dist/pack-mac
 //   bun run desktop:build --win-x64            an unsigned zip in apps/desktop/dist/pack-win-x64
 //   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon
 //                                              and a bundle ID of its own, in apps/desktop/dist/pack-test,
@@ -22,14 +23,16 @@ import {
   stampOf,
   syncTestApp,
 } from "./build-cache.ts";
-import { buildTarget, windowsElectron } from "./build-target.ts";
+import { buildTarget, pinnedElectron } from "./build-target.ts";
 import { copyCvFonts } from "./cv-fonts.ts";
+import { checkTransport, macApps } from "./mac-app.ts";
+import { packConfig } from "./pack-config.ts";
 import { writePlaybooks } from "./playbooks.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = buildTarget(process.argv.slice(2));
-const { forTests, windows } = target;
-const stage = join(desktop, "dist", windows ? "app-win-x64" : "app");
+const { forTests, installer } = target;
+const stage = join(desktop, "dist", installer === undefined ? "app" : `app-${installer}`);
 const clean = process.argv.includes("--clean");
 // A test build never replaces a person's build, which keeps its Dock icon.
 const output = join(desktop, "dist", target.output);
@@ -47,6 +50,11 @@ function stringField(manifest: Record<string, unknown>, key: string): string {
   const value = manifest[key];
   if (typeof value !== "string") throw new Error(`The manifest names no ${key}`);
   return value;
+}
+
+function checksums(): Record<string, string> {
+  const listed = manifestOf(join(electronDir, "checksums.json"));
+  return Object.fromEntries(Object.keys(listed).map((name) => [name, stringField(listed, name)]));
 }
 
 const src = (file: string) => join(desktop, "src", file);
@@ -116,23 +124,18 @@ mkdirSync(stage, { recursive: true });
 
 // bun install can relink electron without its binary. Reading its path puts the binary back.
 const desktopRequire = createRequire(join(desktop, "package.json"));
-if (!windows) {
+if (installer === undefined) {
   const electronBinary: unknown = desktopRequire("electron");
   if (typeof electronBinary !== "string") throw new Error("electron gave no path to its binary");
 }
 const electronDir = join(desktop, "node_modules", "electron");
 const electron = manifestOf(join(electronDir, "package.json"));
 const electronVersion = stringField(electron, "version");
-const distribution = windows
-  ? await windowsElectron(
-      process.env["electron_config_cache"],
-      electronVersion,
-      stringField(
-        manifestOf(join(electronDir, "checksums.json")),
-        `electron-v${electronVersion}-win32-x64.zip`,
-      ),
-    )
-  : { electronDist: join(electronDir, "dist") };
+// An installer's Electron is for another processor or system than this one, so it is downloaded.
+const distribution =
+  installer === undefined
+    ? { electronDist: join(electronDir, "dist") }
+    : await pinnedElectron(process.env["electron_config_cache"], electronVersion, checksums());
 const builderVersion = stringField(
   manifestOf(desktopRequire.resolve("electron-builder/package.json")),
   "version",
@@ -159,14 +162,14 @@ async function buildRenderer(stageRenderer: string): Promise<void> {
   const cacheFiles = join(cacheRoot, "files");
   const stampFile = join(cacheRoot, ".renderer-stamp");
   const depsFile = join(cacheRoot, ".renderer-deps.json");
-  if (forTests && !clean && !windows) {
+  if (forTests && !clean) {
     const cachedDeps = readCachedDeps(depsFile);
     if (cachedDeps !== undefined) {
       const expected = inputsHash([...baseInputs, ...cachedDeps]);
       if (reuseCachedDir(stampFile, expected, cacheFiles, stageRenderer)) return;
     }
   }
-  const preBase = forTests && !windows ? inputsHash(baseInputs) : "";
+  const preBase = forTests ? inputsHash(baseInputs) : "";
   const buildStartedMs = Date.now();
   const built = await buildPage({
     configFile: join(desktop, "vite.config.ts"),
@@ -174,7 +177,7 @@ async function buildRenderer(stageRenderer: string): Promise<void> {
     build: { outDir: stageRenderer },
     logLevel: "warn",
   });
-  if (forTests && !windows) {
+  if (forTests) {
     mkdirSync(cacheRoot, { recursive: true });
     rmSync(stampFile, { force: true });
     const deps = collectWorkspaceDeps(built, repo);
@@ -200,37 +203,12 @@ if (forTests) {
 }
 writeFileSync(join(stage, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
 
-const packConfig = {
-  // The tests watch which app is in front by bundle ID, so a person's own copy must not share it.
-  appId: forTests ? "com.applycalm.desktop.test" : "com.applycalm.desktop",
-  productName: "ApplyCalm",
-  // Test builds unpack resources/app so unchanged Electron binaries can be updated in place.
-  asar: !forTests,
-  directories: { output },
-  files: ["**/*"],
-  electronVersion,
-  ...distribution,
-  ...(target.win ? { win: target.win } : {}),
-  npmRebuild: false,
-  nodeGypRebuild: false,
-  // As a shipped build: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect.
-  electronFuses: {
-    runAsNode: false,
-    enableNodeOptionsEnvironmentVariable: false,
-    enableNodeCliInspectArguments: false,
-    resetAdHocDarwinSignature: true,
-  },
-  mac: {
-    identity: null,
-    // A test build has no Dock icon. A person's build keeps it (spikes/electron-package).
-    ...(forTests ? { extendInfo: { LSUIElement: true } } : {}),
-  },
-};
+const config = packConfig(target, { output, electronVersion, distribution });
 
 const macDir = process.arch === "arm64" ? "mac-arm64" : "mac";
 const resourcesApp = join(output, macDir, "ApplyCalm.app", "Contents", "Resources", "app");
 const stampFile = join(output, ".electron-stamp");
-const stamp = stampOf({ packConfig, version, arch: process.arch, builderVersion });
+const stamp = stampOf({ packConfig: config, version, arch: process.arch, builderVersion });
 
 if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
   syncTestApp(stage, resourcesApp, stampFile, stamp);
@@ -241,10 +219,11 @@ if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
     projectDir: stage,
     targets: target.targets,
     publish: "never",
-    config: packConfig,
+    config,
   });
   if (forTests) writeFileSync(stampFile, `${stamp}\n`);
   console.log(
     `Packed ApplyCalm ${version} with Electron ${electronVersion}${forTests ? " for tests" : ""}.`,
   );
 }
+if (installer !== "windows") for (const app of macApps(output)) checkTransport(app);
