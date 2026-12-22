@@ -213,7 +213,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 209. Let mod+B and mod+N work while the tab's page has the focus.
 210. 105, for the search field's placeholder too.
 211. Keep Settings inert behind a nested dialog. Try لا on a closed picker on a real Arabic keyboard. Escape now releases the page before the next frame.
-212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
+212. Done.
 213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back; keep no pack or draft with no file (PR 211).
 214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
 215. Done.
@@ -265,7 +265,7 @@ The stack holds 235 to 246.
 270. Check which colour a popup’s first script sees when Chromium opens it. Search results use a different path (Claude, Next 269).
 271. Check how tabs report debugger attachment and colour command failures, including retries while a renderer is still down (Codex and Gemini, PR 289).
 272. Check whether `sentInto` keeps references to closed tabs after cross-tab navigation (Gemini, PR 289).
-273. Check how the action guard attributes a cross-tab POST when Electron omits the frame. Any guard change needs its own review (Gemini, PR 289).
+273. Done.
 274. Done.
 275. Done.
 276. Done.
@@ -356,10 +356,10 @@ The stack holds 235 to 246.
 361. Done.
 362. PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
 363. PR 397: read a native radio's plain-text question, refuse a tick once its node serves another question, and press an answer its own label wraps.
-364. PR 398: tell of a worker's send stopped between acts, and of one of several sent together that failed. Send a held request's retries once and none after their own press. Open no file dialog for an answer.
+364. Done.
 365. Find why a send to a closed input passed once in `codex/process.test.ts` (2026-12-22).
 366. Site card: wrap the address between words.
-367. Hidden controls: leave out robot traps out of view with `tabindex="-1"`, refuse a file to a see-through field drawn as a button that sends, read a page with a very long label, judge a label past 900 letters, and tell a clipped label, a dialog inside a label and a scaled frame.
+367. Hidden controls: leave out robot traps out of view with `tabindex="-1"`, read a page with a very long label, judge a label past 900 letters, and tell a clipped label, a dialog inside a label and a scaled frame.
 368. Drawn lists: pick in one that listens only to `mousedown`, know a pick a field shows only as a count, and never take the error "Required" for an option's short form. Hide the answer on a person's list button from the read, and let "Do you hold a passport number?" on one take Yes or No.
 369. Ask the owner if the agent may pick in a list while its page has a socket open, which no hold covers.
 370. End `pressAnswer` (`answer.ts`) when its press leads to a held page load.
@@ -388,3 +388,11 @@ Other tasks hold 384 to 390.
 392. Done. ApplyCalm asks about Amazon Bedrock before every run when it cannot tell the region Codex will use, and names no address.
 393. Name the question in the person's yes to a Codex provider, for example by its run. Today the press names only the application. When the page cannot read a job again, an old card stays, and a late press on it counts as the yes to a newer question about another address (review of the provider question).
 394. Keep a Hand back past the provider question when the app restarts, or when the person sends a message while the question shows. The turn after the yes is not told of it then, so the agent can hand over the same sign-in once more. The runs in the workspace can tell it (review of the provider question).
+
+The numbers from 395 to 410 are left for other branches.
+
+411. A frame navigation by GET that names no frame leaves a note in `senders.ts`, as its request never reaches `senders.of`. The next form to that address is then nobody's and waits for Send it (council on `hold-gaps`).
+412. Send it sends every try of an application that carries a file, since Electron does not tell what the file holds (`askOf` in `repeats.ts`).
+413. A page of scripts alone that shows its thank-you page before one of several requests ends still gets "No answer from the site" (`together` in `held.ts`).
+414. A form sent in a code, a file or a stream after an upload or a tick is not known as the form, and neither is one sent by a script as the agent types in a field (`carries` in `given.ts`, and the `fill` in `perform` of `act.ts`). Holding what follows typing would stop a page that saves all its answers as they are typed.
+415. The first save of a whole form right after an upload or a tick waits for the person when the page never saved to that address before (`sendsForm` in `given.ts`).

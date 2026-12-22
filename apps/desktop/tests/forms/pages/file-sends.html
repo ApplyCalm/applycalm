@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- A made-up form whose file fields each send something once they have a file (file-sends.e2e.ts). -->
+<!-- A made-up form whose fields each send something once they have an answer (file-sends.e2e.ts). -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -55,6 +55,21 @@
         <p><input type="file" name="cv" aria-label="Keeps the file" data-sends="file" /></p>
         <p><input type="file" aria-label="Asks where to keep it" data-sends="asks" /></p>
         <p><input type="file" aria-label="Keeps the bytes" data-sends="bytes" /></p>
+        <!-- These send the form once they are ticked or picked, though none of them is a button. -->
+        <p><input type="checkbox" aria-label="Sends once ticked" data-sends="form" /></p>
+        <p><input type="radio" aria-label="Sends once chosen" data-sends="json" /></p>
+        <p>
+          <select aria-label="Sends once picked" data-sends="form">
+            <option></option>
+            <option>Dawn shift</option>
+          </select>
+        </p>
+        <!-- And these save what was answered, as a form that keeps each answer does. -->
+        <p><input type="checkbox" name="terms" aria-label="Saves its answer" data-sends="one" /></p>
+        <p>
+          <textarea name="note" aria-label="Saves the form as typed" data-sends="all"></textarea>
+        </p>
+        <p><input type="checkbox" aria-label="Saves the form again" data-sends="all" /></p>
         <div class="long"></div>
         <p><input type="file" aria-label="Far down" /></p>
         <div class="long"></div>
@@ -87,16 +102,20 @@
         },
         asks: () => JSON.stringify({ name: "Mira Haddad.pdf", type: "application/pdf" }),
         bytes: ([file]) => file,
+        one: () => JSON.stringify({ terms: true }),
+        all: () => new FormData(form),
       };
       window.answered = [];
-      form.addEventListener("change", ({ target }) => {
+      const answers = ({ type, target }) => {
         const { sends: kind } = target.dataset;
-        if (kind === undefined) return;
+        // Text is heard as it is typed, and any other answer once it is given.
+        if (kind === undefined || (type === "input") !== target.matches("textarea")) return;
         void fetch(`/file/${kind}`, { method: "POST", body: sends[kind](target.files) }).then(
           () => window.answered.push(kind),
           () => undefined,
         );
-      });
+      };
+      for (const type of ["input", "change"]) form.addEventListener(type, answers);
     </script>
   </body>
 </html>

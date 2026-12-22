@@ -250,7 +250,7 @@ async function pressKey(
   return ACTED;
 }
 
-/** Runs `give`, which gives `field` a file, and waits for what its page then sends. */
+/** Runs `give`, which gives `field` a file or a tick, and waits for what its page then sends. */
 async function giveAnswer(field: ElementHandle, state: PerformState, give: () => Promise<void>) {
   const working = workingOf(state);
   await answerGiven(state.page, field);
@@ -287,13 +287,15 @@ async function perform(
   }
   if (act.kind === "upload")
     return giveAnswer(element, state, () => element.setInputFiles(act.path, timeout));
+  // The page hears a click on that label too, and may send its form for it.
+  if (act.kind === "check" && control.inOthersLabel !== true)
+    return giveAnswer(element, state, () => element.setChecked(act.checked, timeout));
   const change = async () => {
     if (act.kind === "type") await element.fill(act.text, timeout);
     else await element.setChecked(act.checked, timeout);
     agentUses(state.page);
   };
-  // The page hears a click on that label too, and may send its form for it.
-  if (control.inOthersLabel === true) await heldChange(element, working, change);
+  if (act.kind === "check") await heldChange(element, working, change);
   else await asAgent(state.page, change);
   return ACTED;
 }
