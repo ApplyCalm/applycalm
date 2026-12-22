@@ -17,35 +17,39 @@
       const asked = new URLSearchParams(location.search);
       const form = document.querySelector("form");
       // The one field only the person fills, when the page has one.
-      const fields = {
-        password: '<label id="theirs">Password <input type="password" /></label>',
-        hidden: '<label id="theirs" hidden><input type="password" /></label>',
-        birth: '<label id="theirs">When <input autocomplete="bday" /></label>',
-        passport: '<label id="theirs">Passport number <input /></label>',
-      };
-      form.insertAdjacentHTML("afterbegin", fields[asked.get("field")] ?? "");
+      const fields = new Map(
+        Object.entries({
+          password: '<label id="theirs">Password <input type="password" /></label>',
+          hidden: '<label id="theirs" hidden><input type="password" /></label>',
+          birth: '<label id="theirs">When <input autocomplete="bday" /></label>',
+          passport: '<label id="theirs">Passport number <input /></label>',
+        }),
+      );
+      form.insertAdjacentHTML("afterbegin", fields.get(asked.get("field")) ?? "");
       const field = document.querySelector("#theirs input");
       const arabic = (digits) => digits.replaceAll(/\d/g, (one) => "٠١٢٣٤٥٦٧٨٩"[one]);
       // What Next says, and what the page does around it.
-      const says = {
-        digits: () => alert(`Your code is ${arabic(field.value)}`),
-        letters: () => alert(`Your code is ${field.value.toUpperCase()}`),
-        // The site puts back what it kept from another visit, says it and takes it away.
-        kept: () => {
-          field.value = "Gate-27 plum";
-          alert(`Welcome back, ${field.value}`);
-          field.value = "";
-        },
-        gone: () => {
-          document.querySelector("#theirs").remove();
-          alert("Your number is QK7 RTX");
-        },
-        leaves: () => {
-          alert("Your number is QK7 RTX");
-          location.assign("/boxes");
-        },
-      };
-      const next = says[asked.get("says")] ?? (() => alert("Write 10-2000 characters."));
+      const says = new Map(
+        Object.entries({
+          digits: () => alert(`Your code is ${arabic(field.value)}`),
+          letters: () => alert(`Your code is ${field.value.toUpperCase()}`),
+          // The site puts back what it kept from another visit, says it and takes it away.
+          kept: () => {
+            field.value = "Gate-27 plum";
+            alert(`Welcome back, ${field.value}`);
+            field.value = "";
+          },
+          gone: () => {
+            document.querySelector("#theirs").remove();
+            alert("Your number is QK7 RTX");
+          },
+          leaves: () => {
+            alert("Your number is QK7 RTX");
+            location.assign("/boxes");
+          },
+        }),
+      );
+      const next = says.get(asked.get("says")) ?? (() => alert("Write 10-2000 characters."));
       document.querySelector("#next").addEventListener("click", next);
       if (asked.has("now")) next();
       if (asked.has("frame")) {
