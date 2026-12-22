@@ -34,6 +34,7 @@ const JOB = {
   company: "Orchard Lane",
   role: "Support Engineer",
   description: "# Support Engineer\n\nAnswer questions from community gardeners.",
+  language: "en",
 };
 const KEPT = [["Orchard Lane", "Support Engineer"]];
 

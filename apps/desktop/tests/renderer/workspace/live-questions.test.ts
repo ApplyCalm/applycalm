@@ -161,3 +161,10 @@ void test("a question asked after the form was ready leaves the ready card witho
   const card = shown.feed.find((item) => item.kind === "ready");
   assert.equal(card?.kind === "ready" && card.waits, undefined);
 });
+
+void test("a draft that translates a saved answer shows that answer with its language", () => {
+  const original = { text: "من أول مارس", language: "ar" };
+  const shown = applicationOf(view([run([{ ...asked(1, START, 20), original }])]), WORDS, NOW);
+  const card = shown.feed.at(-1);
+  assert.deepEqual(card?.kind === "question" ? card.original : undefined, original);
+});

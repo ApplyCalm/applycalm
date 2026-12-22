@@ -39,6 +39,7 @@ const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
+  language: "en",
 };
 const FIT = { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] };
 const ROLE: Entry = {

@@ -52,7 +52,12 @@ const confirmApplicationSite = (sourceUrl: string, domain: string, applyUrl: str
 
 void test("a route's employer page is read only on the employer's site, with the cards on hosts still held (Question 104)", () =>
   inFolder(async (folder) => {
-    const job = { company: "Orchard Lane", role: "Product Designer", description: "Design." };
+    const job = {
+      company: "Orchard Lane",
+      role: "Product Designer",
+      description: "Design.",
+      language: "en",
+    };
     const onSite = await run(
       storageLayer(folder),
       Effect.gen(function* () {
@@ -120,6 +125,7 @@ void test("listConfirmedSites lists in-work confirmed domains and protects appli
           company: "Orchard Lane",
           role: "Product Designer",
           description: "Design product workflows.",
+          language: "en",
         });
         const appliedId = yield* confirmApplicationSite(
           "https://cedar.example/jobs/2",

@@ -186,7 +186,7 @@ void test("the person's choice sets the application's CV, marks it used, and the
   inFolder(async (folder) => {
     const { application, runId, maps, support } = await recorded(folder);
     await atTime(folder, NOW, proposeCv(runId, { cv: support, reasons: REASONS, fit: FIT }));
-    await atTime(folder, NOW + MINUTE, chooseCv(application, maps));
+    await atTime(folder, NOW + MINUTE, chooseCv(application, maps, "en"));
     const [kept] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(kept?.events.at(-1), { kind: "cvChoice", cv: maps, at: iso(NOW + MINUTE) });
     assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: maps }]);
@@ -205,21 +205,21 @@ void test("a choice after the person moved the application out of work sets its 
     const { application, runId, maps } = await recorded(folder);
     await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
     await atTime(folder, NOW, moveApplication(application, "archived"));
-    await atTime(folder, NOW + MINUTE, chooseCv(application, maps));
+    await atTime(folder, NOW + MINUTE, chooseCv(application, maps, "en"));
     assert.deepEqual(await columns(folder), [{ status: "archived", cv: maps }]);
   }));
 
 void test("a choice with no fit card waiting, or of a CV that is not there, changes nothing", () =>
   inFolder(async (folder) => {
     const { application, runId, maps } = await recorded(folder);
-    const none = await failure(folder, chooseCv(application, maps));
+    const none = await failure(folder, chooseCv(application, maps, "en"));
     assert.ok(none instanceof NoFitProposed);
     await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
-    const gone = await failure(folder, chooseCv(application, maps + 100));
+    const gone = await failure(folder, chooseCv(application, maps + 100, "en"));
     assert.ok(gone instanceof CvNotFound);
     const twice = await failure(
       folder,
-      Effect.andThen(chooseCv(application, maps), chooseCv(application, maps)),
+      Effect.andThen(chooseCv(application, maps, "en"), chooseCv(application, maps, "en")),
     );
     assert.ok(twice instanceof NoFitProposed);
     assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: maps }]);
@@ -287,7 +287,7 @@ void test("once a CV is proposed no fit turn is due again: none while its card w
     assert.equal(await dueOf(folder, application), "fit");
     await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
     assert.equal(await dueOf(folder, application), "none");
-    await atTime(folder, NOW, chooseCv(application, maps));
+    await atTime(folder, NOW, chooseCv(application, maps, "en"));
     assert.equal(await dueOf(folder, application), "tailor");
   }));
 
@@ -303,7 +303,7 @@ void test("Skip closes the fit card and archives the application, so a choice af
     // Skip is the person's move to Archived, which the record's Activity lists (Questions 16).
     const { moves } = await run(storageLayer(folder), keptRecord(folder, application));
     assert.deepEqual(moves, [{ status: "archived", at: iso(NOW + MINUTE) }]);
-    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    assert.ok((await failure(folder, chooseCv(application, maps, "en"))) instanceof NoFitProposed);
     assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
     assert.equal(await dueOf(folder, application), "none");
   }));
@@ -316,7 +316,7 @@ void test("a fit card skipped, then moved back into work, waits on the person ag
     await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
     // The card waits, so no turn is due until the person answers it again.
     assert.equal(await dueOf(folder, application), "none");
-    await atTime(folder, NOW + 3 * MINUTE, chooseCv(application, maps));
+    await atTime(folder, NOW + 3 * MINUTE, chooseCv(application, maps, "en"));
     assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: maps }]);
     assert.equal(await dueOf(folder, application), "tailor");
   }));
@@ -328,7 +328,7 @@ void test("a fit card skipped stays skipped when moved back after its posting cl
     await atTime(folder, NOW + MINUTE, skipFit(application));
     await atTime(folder, NOW + 2 * MINUTE, keepPostingAnswer(application, "closed"));
     await atTime(folder, NOW + 3 * MINUTE, moveApplication(application, "in_progress"));
-    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    assert.ok((await failure(folder, chooseCv(application, maps, "en"))) instanceof NoFitProposed);
     assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
     assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: null }]);
   }));
@@ -338,7 +338,7 @@ void test("an unanswered fit card closes once its posting closed before applying
     const { application, runId, maps } = await recorded(folder);
     await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
     await atTime(folder, NOW + MINUTE, keepPostingAnswer(application, "closed"));
-    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    assert.ok((await failure(folder, chooseCv(application, maps, "en"))) instanceof NoFitProposed);
     assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
     assert.deepEqual(await columns(folder), [{ status: "needs_you", cv: null }]);
   }));
@@ -351,10 +351,10 @@ void test("a fit card skipped again after the move back archives the application
     await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
     await atTime(folder, NOW + 3 * MINUTE, skipFit(application));
     assert.deepEqual(await columns(folder), [{ status: "archived", cv: null }]);
-    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    assert.ok((await failure(folder, chooseCv(application, maps, "en"))) instanceof NoFitProposed);
     // A move to another status that is not at work leaves the card closed.
     await atTime(folder, NOW + 4 * MINUTE, moveApplication(application, "interview"));
-    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    assert.ok((await failure(folder, chooseCv(application, maps, "en"))) instanceof NoFitProposed);
   }));
 
 void test("once the person chose a CV or skipped, the run proposes no other, and nothing changes", () =>
@@ -372,7 +372,7 @@ void test("once the person chose a CV or skipped, the run proposes no other, and
 
     const other = await recorded(folder);
     await atTime(folder, NOW, proposeCv(other.runId, { cv: support, reasons: REASONS, fit: FIT }));
-    await atTime(folder, NOW, chooseCv(other.application, maps));
+    await atTime(folder, NOW, chooseCv(other.application, maps, "en"));
     const chosen = await failure(
       folder,
       proposeCv(other.runId, { cv: support, reasons: REASONS, fit: FIT }),

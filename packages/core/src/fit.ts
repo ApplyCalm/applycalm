@@ -7,6 +7,7 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import {
   applicationFolder,
+  applicationLanguage,
   AT_WORK,
   fillsForm,
   JobFit,
@@ -15,6 +16,7 @@ import {
   storedRoute,
 } from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
+import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { listEntries } from "./profile.ts";
 import {
@@ -227,9 +229,10 @@ export const proposeCv = (id: number, { cv, reasons, fit }: CvProposal) =>
 
 /**
  * Keeps the person's choice on the waiting fit card of `application`: the CV the agent proposed
- * or another of theirs. The application uses that CV from now on, and the agent works on.
+ * or another of theirs, and the language the application goes out in, the posting's or another.
+ * The application uses both from now on, and the agent works on.
  */
-export const chooseCv = (application: number, cv: number) =>
+export const chooseCv = (application: number, cv: number, language: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
@@ -237,7 +240,7 @@ export const chooseCv = (application: number, cv: number) =>
       const run = yield* cardShown(application);
       yield* cvExists(cv);
       yield* append(run, [{ kind: "cvChoice", cv, at: happened }]);
-      yield* changeApplication(application, { cv_id: cv });
+      yield* changeApplication(application, { cv_id: cv, language: canonicalCode(language) });
       yield* changeStatus(application, "in_progress");
       yield* sql`UPDATE cvs SET last_used_at = ${happened} WHERE id = ${cv}`;
     });
@@ -435,11 +438,14 @@ export const dueByAnswers = (application: number) => dueOf(application, false);
 
 /** job.md's first lines: the job as data (applications.ts). */
 const JobHead = Schema.fromJsonString(
-  JobRecord.mapFields(({ description: _description, ...fields }) => fields),
+  JobRecord.mapFields(({ description: _description, language: _language, ...fields }) => fields),
 );
 const decodeHead = Schema.decodeUnknownEffect(JobHead);
 
-/** The job of `application` as the agent recorded it, read from job.md in `workspace`. */
+/**
+ * The job of `application` as the agent recorded it, read from job.md in `workspace`, in the
+ * language the application goes out in. A job an earlier build recorded takes its text's.
+ */
 export const recordedJob = (workspace: string, application: number) =>
   Effect.gen(function* () {
     const dir = yield* applicationFolder(application);
@@ -447,7 +453,8 @@ export const recordedJob = (workspace: string, application: number) =>
     const file = yield* Effect.promise(() => readFile(join(workspace, dir, "job.md"), "utf8"));
     // The head is one line of JSON, so the posting's own text cannot end it.
     const [, head = "", description = ""] = /^---\n(.*)\n---\n\n([\s\S]*)\n$/.exec(file) ?? [];
-    return { ...(yield* decodeHead(head)), description };
+    const language = (yield* applicationLanguage(application)) ?? languageOf(description);
+    return { ...(yield* decodeHead(head)), description, language };
   });
 
 const FitJson = Schema.NullOr(Schema.fromJsonString(JobFit));

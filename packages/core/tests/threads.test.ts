@@ -24,6 +24,7 @@ const seedSearchApps = (folder: string, secretFile: string) =>
       company: "Orchard Lane",
       role: "Systems Designer",
       description: "Build resilient design tokens and accessible Arabic forms.",
+      language: "en",
     });
     writeFileSync(
       join(folder, dirA, "answers.json"),
@@ -42,6 +43,7 @@ const seedSearchApps = (folder: string, secretFile: string) =>
       company: "أحمد للبرمجيات",
       role: "مهندسة برمجيات",
       description: "تطوير واجهات مستخدم عربية.",
+      language: "ar",
     });
     symlinkSync(secretFile, join(folder, dirB, "answers.json"));
     return { a, b };

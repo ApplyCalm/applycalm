@@ -335,6 +335,7 @@ void test(
       await page.evaluate((choice) => window.applycalm.chooseCv(choice), {
         application: shownId(page),
         cv: "2",
+        language: "en",
       });
       assert.deepEqual(await endings(page), ["ended", "working"]);
       writeFileSync(cue, "");

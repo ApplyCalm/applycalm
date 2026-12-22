@@ -19,7 +19,12 @@ const LIMITS: DownloadLimits = {
 };
 
 // Made-up data only (AGENTS.md, rule 8).
-const JOB = { company: "Orchard Lane", role: "Support Engineer", description: "A posting." };
+const JOB = {
+  company: "Orchard Lane",
+  role: "Support Engineer",
+  description: "A posting.",
+  language: "en",
+};
 const APPLICATION: NewApplication = {
   company: null,
   roleTitle: null,

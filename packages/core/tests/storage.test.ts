@@ -112,6 +112,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 17, name: "pi_model" },
       { migration_id: 18, name: "cli_model" },
       { migration_id: 19, name: "board_form" },
+      { migration_id: 20, name: "application_language" },
     ]);
     assert.ok((await run(storageLayer(folder), columns("agent_choices"))).includes("pi_model"));
   }));
@@ -172,6 +173,7 @@ void test("the migrations make the applications table, with the columns of §6.2
       "location",
       "updated_at",
       "board_form",
+      "language",
     ]);
   }));
 
@@ -209,6 +211,7 @@ void test("the migrations make the qa_memory table, with the columns of §6.2 an
       "auto_fill",
       "language",
       "updated_at",
+      "language_code",
     ]);
   }));
 

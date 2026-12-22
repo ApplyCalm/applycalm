@@ -23,6 +23,7 @@
     "./tracking": "./src/tracking.ts",
     "./postings": "./src/postings.ts",
     "./saved-answers": "./src/saved-answers.ts",
+    "./languages": "./src/languages.ts",
     "./messages": "./src/messages.ts",
     "./attachments": "./src/attachments.ts",
     "./picture-kind": "./src/picture-kind.ts",

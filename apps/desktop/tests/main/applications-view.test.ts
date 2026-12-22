@@ -12,6 +12,7 @@ const KESTREL: StoredApplication = {
   sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
   status: "needs_you",
   route: "employer_site",
+  language: "en",
   postingState: "open",
   postingClosedAt: null,
   createdAt: "2026-12-02T09:30:00.000Z",

@@ -33,6 +33,7 @@ const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
+  language: "en",
 };
 const ROLE: Entry = {
   type: "role",

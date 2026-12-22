@@ -132,9 +132,14 @@ void test("a read moved to a new reader fails when its caller stops it there, so
 
 void test("packTurn reads its saved questions in a thread of its own, so the app takes its next turn meanwhile", async () => {
   const reading = packTurn({
-    job: { company: "Cedar Loom", role: "Frontend Engineer", description: "Apply on the board." },
+    job: {
+      company: "Cedar Loom",
+      role: "Frontend Engineer",
+      description: "Apply on the board.",
+      language: "en",
+    },
     cv: "resume.pdf",
-    savedAnswers: [{ question: parted("o"), answer: "Kept the books." }],
+    savedAnswers: [{ question: parted("o"), answer: "Kept the books.", language: "en" }],
     kept: null,
     messages: [],
     newMessages: [],

@@ -13,6 +13,7 @@ const JOB = {
   company: "Orchard Lane",
   role: "Support Engineer",
   description: "Orchard Lane answers the questions of the growers who use its planting app.",
+  language: "en",
 };
 const ENTRY = {
   type: "role" as const,
@@ -53,7 +54,7 @@ async function approve(workspace: Workspace, application: number) {
   await workspace(
     proposeCv(run, { cv, reasons: ["It shows support"], fit: { strengths: [], gaps: [] } }),
   );
-  await workspace(chooseCv(application, cv));
+  await workspace(chooseCv(application, cv, "en"));
   await workspace(keepTailoring(run, []));
   await workspace(approveTailoring(application, [], "resume.pdf"));
   await workspace(endRun(run, "ended"));

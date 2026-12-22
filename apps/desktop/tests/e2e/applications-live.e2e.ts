@@ -109,6 +109,7 @@ async function brokenCvs(folder: string) {
       company: "Orchard Lane",
       role: "Garden Planner",
       description: "Plan gardens.",
+      language: "en",
     });
     const approved = yield* startRun(damaged, "codex");
     yield* sql.withTransaction(

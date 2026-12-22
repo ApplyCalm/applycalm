@@ -1,5 +1,6 @@
 // The run a job link starts, as the page shows it, and what the page sends about it (ARCHITECTURE
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
+import { LanguageCode } from "@applycalm/core/languages";
 import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
@@ -97,10 +98,11 @@ export const AgentMessageSchema = Schema.Struct({
 });
 export type AgentMessage = typeof AgentMessageSchema.Type;
 
-/** The CV the person chose on the fit card, by its id. */
+/** The CV the person chose on the fit card, by its id, and the language to apply in. */
 export const CvChoiceSchema = Schema.Struct({
   application: ApplicationIdSchema,
   cv: Schema.String.check(Schema.isPattern(/^\d{1,9}$/)),
+  language: LanguageCode,
 });
 export type CvChoice = typeof CvChoiceSchema.Type;
 
@@ -290,6 +292,8 @@ export const FeedEventSchema = Schema.Union([
     saveable: Schema.Boolean,
     /** A held question, which the person answers with Yes or No alone (Question 79). */
     yesNo: Schema.optionalKey(Schema.Literal(true)),
+    /** The saved answer the draft translates, as the person saved it. */
+    original: Schema.optionalKey(Schema.Struct({ text: Schema.String, language: Schema.String })),
     /** The form's own options for the field, which the person may pick one of. */
     options: Schema.optionalKey(Schema.Array(Schema.String)),
     ...at,
@@ -427,6 +431,8 @@ export const JobViewSchema = Schema.Struct({
   fit: Schema.NullOr(
     Schema.Struct({ strengths: Schema.Array(Schema.String), gaps: Schema.Array(Schema.String) }),
   ),
+  /** The language the application goes out in, or null for a job an earlier build recorded. */
+  language: Schema.NullOr(Schema.String),
   /** The person's CVs, which the fit card offers, the one used last first. */
   cvs: Schema.Array(
     Schema.Struct({

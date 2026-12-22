@@ -40,6 +40,7 @@ const JOB = {
   company: "Cedar Loom",
   role: "Frontend Engineer",
   description: "Apply on the regional board or email careers@cedarloom.example.",
+  language: "en",
 };
 
 function applicationFolder(userData: string): string {

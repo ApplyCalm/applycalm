@@ -32,6 +32,7 @@ const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
+  language: "en",
 };
 const ROLE: Entry = {
   type: "role",
@@ -75,8 +76,11 @@ export const inStore = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlCli
 export const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   run(storageLayer(folder), Effect.flip(effect));
 
-/** An application on `route`, its site confirmed if it has one, whose tailored CV is approved. */
-export const approved = async (folder: string, route: RouteProposal = ON_SITE) => {
+/**
+ * An application on `route`, its site confirmed if it has one, whose tailored CV is approved, and
+ * which goes out in `language`.
+ */
+export const approved = async (folder: string, route: RouteProposal = ON_SITE, language = "en") => {
   const application = await atTime(folder, NOW, addApplication(KESTREL));
   await atTime(folder, NOW, recordJob(folder, application, JOB));
   const first = await atTime(folder, NOW, startRun(application, "codex"));
@@ -109,7 +113,7 @@ export const approved = async (folder: string, route: RouteProposal = ON_SITE) =
       fit: { strengths: ["Five years of map front ends"], gaps: [] },
     }),
   );
-  await atTime(folder, NOW, chooseCv(application, cv));
+  await atTime(folder, NOW, chooseCv(application, cv, language));
   const tailoring = await atTime(folder, NOW, startRun(application, "codex"));
   await atTime(folder, NOW, keepTailoring(tailoring, []));
   assert.equal(await inStore(folder, dueTurn(application)), "none");

@@ -14,6 +14,7 @@ export const JOB = {
   company: "Orchard Lane",
   role: "Garden Planner Engineer",
   description: "We make planning software for community gardens.",
+  language: "en",
 };
 
 /** The first turn: open and read the job, keep it, propose the form at `form`, and ask about it. */

@@ -14,7 +14,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -22,6 +22,7 @@ import type { FeedItem, Local } from "../preview/model.ts";
 import { directionOf } from "../../shared/settings.ts";
 import { Button, CutText, Dot, FOCUS, Icon } from "@applycalm/ui";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
+import { ChosenLanguage, LanguagePick } from "./ApplicationLanguage.tsx";
 import { FormPicture } from "./FormPicture.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
@@ -143,6 +144,19 @@ function Reasons({ reasons }: { readonly reasons: readonly Local[] }) {
   );
 }
 
+/** What the person settles with "Tailor and fill": a CV, and the language to apply in. */
+interface FitChoice {
+  readonly cv: string;
+  /** Absent on a card drawn in the preview, which offers no language. */
+  readonly language?: string | undefined;
+}
+
+interface FitChoiceProps {
+  readonly item: Item<"fit">;
+  readonly chosen: FitChoice;
+  readonly choose: (choice: FitChoice) => void;
+}
+
 interface CvChoiceProps {
   readonly item: Item<"fit">;
   readonly chosen: string;
@@ -239,24 +253,48 @@ function FitReopened() {
   );
 }
 
-/** The CV part of the card: the choice while the card waits, the chosen CV, or none after Skip or closing. */
-function FitCv(props: CvChoiceProps) {
-  if (props.item.skipped === true) return null;
-  if (props.item.chosen) return <ChosenCv item={props.item} />;
-  return props.item.closed === true ? null : <CvChoice {...props} />;
+/**
+ * The card's choices while it waits, the CV and the language to apply in, what the person chose
+ * once it is settled, or none after Skip or closing.
+ */
+function FitChoices({ item, chosen, choose }: FitChoiceProps) {
+  const known = useMemo(() => item.cvs.map((cv) => cv.language), [item.cvs]);
+  if (item.skipped === true) return null;
+  if (item.chosen)
+    return (
+      <>
+        <ChosenCv item={item} />
+        {item.language === undefined ? null : <ChosenLanguage code={item.language} />}
+      </>
+    );
+  if (item.closed === true) return null;
+  return (
+    <>
+      <CvChoice item={item} chosen={chosen.cv} choose={(cv) => choose({ ...chosen, cv })} />
+      {item.language === undefined || chosen.language === undefined ? null : (
+        <LanguagePick
+          heading={SUBHEADING}
+          posting={item.language}
+          known={known}
+          chosen={chosen.language}
+          choose={(language) => choose({ ...chosen, language })}
+        />
+      )}
+    </>
+  );
 }
 
-/** Tailor and fill, with the CV the person kept, and Skip. */
-function FitButtons({ chosen }: { readonly chosen: string }) {
+/** Tailor and fill, with the CV and the language the person kept, and Skip. */
+function FitButtons({ chosen: { cv, language } }: { readonly chosen: FitChoice }) {
   const { t } = useTranslation();
   const actions = useRunActions();
+  const tailor =
+    actions === undefined || language === undefined
+      ? undefined
+      : () => actions.chooseCv(cv, language);
   return (
     <div className="mt-4 flex flex-wrap gap-2">
-      <Button
-        kind="main"
-        icon={FilePen}
-        onClick={actions === undefined ? undefined : () => actions.chooseCv(chosen)}
-      >
+      <Button kind="main" icon={FilePen} onClick={tailor}>
         {t("fit.tailor")}
       </Button>
       <Button onClick={actions?.skip}>{t("fit.skip")}</Button>
@@ -271,11 +309,11 @@ function FitButtons({ chosen }: { readonly chosen: string }) {
 export function FitCard({ item }: { readonly item: Item<"fit"> }) {
   const { t } = useTranslation();
   const skipped = item.skipped === true;
-  const [chosen, choose] = useState(item.cv);
+  const [chosen, choose] = useState<FitChoice>({ cv: item.cv, language: item.language });
   return (
     <article className={CARD}>
       <h2 className={HEADING}>{t("fit.title")}</h2>
-      <FitCv item={item} chosen={chosen} choose={choose} />
+      <FitChoices item={item} chosen={chosen} choose={choose} />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.strengths")}</h3>
       <Points points={item.strengths} good />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.gaps")}</h3>

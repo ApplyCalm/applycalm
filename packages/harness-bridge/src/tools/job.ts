@@ -9,7 +9,7 @@ import { SqlClient } from "effect/sql";
 // It changes the application, so it is not read-only. Codex asks, and ApplyCalm allows its own server.
 const JobRecordTool = Tool.make("ac_job_record", {
   description:
-    "Keep the job this application is for, once you have read its posting: the company, the role and the posting's text as you read it. Call it again when you learn more about the job: each call replaces the one before.",
+    "Keep the job this application is for, once you have read its posting: the company, the role, the posting's text as you read it, and the language that text is in, as its code, such as en, ar or pt-BR. Call it again when you learn more about the job: each call replaces the one before.",
   parameters: JobRecord,
   success: Schema.Struct({ saved: Schema.Literal(true) }),
 })

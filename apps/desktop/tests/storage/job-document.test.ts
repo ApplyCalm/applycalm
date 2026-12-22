@@ -27,6 +27,7 @@ async function saved(name: string) {
       company: "Kestrel Maps",
       role: "Engineer",
       description: "Work on delivery maps.",
+      language: "en",
     }),
   );
   const run = await workspace(startRun(id, "codex"));

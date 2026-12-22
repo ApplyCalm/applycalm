@@ -31,7 +31,10 @@ const JOB = {
   company: "Cedar Loom",
   role: "Frontend Engineer",
   description: "Apply by email to careers@cedarloom.example or via the job board.",
+  language: "en",
 };
+/** A saved answer in English. */
+const savedIn = (question: string, answer: string) => ({ question, answer, language: "en" });
 const ENTRY = {
   type: "role" as const,
   org: "Harbor Grid",
@@ -86,7 +89,7 @@ async function setupFolder(kind: "board_only" | "email", approved = true) {
       fit: { strengths: ["Matches TypeScript work"], gaps: [] },
     }),
   );
-  await store(folder, chooseCv(application, cv));
+  await store(folder, chooseCv(application, cv, "en"));
   await store(folder, keepTailoring(firstRun, []));
   if (approved) await store(folder, approveTailoring(application, [], "resume.pdf"));
   await store(folder, endRun(firstRun, "ended"));
@@ -280,7 +283,7 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
     job: JOB,
     cv: "resume.pdf",
     kept: null,
-    savedAnswers: [{ question: "Notice period", answer: "4 weeks" }],
+    savedAnswers: [savedIn("Notice period", "4 weeks")],
     ...WROTE_NOTHING,
   });
   assert.match(pack.prompt, /ac_pack_prepare/);
@@ -299,21 +302,23 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
 const savedOf = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
-      savedAnswers: Schema.Array(Schema.Struct({ question: Schema.String, answer: Schema.String })),
+      savedAnswers: Schema.Array(
+        Schema.Struct({ question: Schema.String, answer: Schema.String, language: Schema.String }),
+      ),
     }),
   ),
 );
 
 void test("packTurn hands on no saved answer whose question asks for a field only the person fills, as one saved before ac_ask_user refused it", async () => {
-  const notice = { question: "Notice period", answer: "4 weeks" };
+  const notice = savedIn("Notice period", "4 weeks");
   const { task } = await packTurn({
     job: JOB,
     cv: "resume.pdf",
     kept: null,
     savedAnswers: [
-      { question: "What is your passport number?", answer: "K0000000" },
+      savedIn("What is your passport number?", "K0000000"),
       notice,
-      { question: "Passport details: Number", answer: "K0000000" },
+      savedIn("Passport details: Number", "K0000000"),
     ],
     ...WROTE_NOTHING,
   });
@@ -321,9 +326,9 @@ void test("packTurn hands on no saved answer whose question asks for a field onl
 });
 
 void test("packTurn reads the saved answers again after its read, and tells only those it read that are still saved as read", async () => {
-  const passport = { question: "What is your passport number?", answer: "K0000000" };
-  const notice = { question: "Notice period", answer: "4 weeks" };
-  const start = { question: "Earliest start date", answer: "From 1 March" };
+  const passport = savedIn("What is your passport number?", "K0000000");
+  const notice = savedIn("Notice period", "4 weeks");
+  const start = savedIn("Earliest start date", "From 1 March");
   let reads = 0;
   const { task } = await packTurn(
     {
@@ -337,7 +342,7 @@ void test("packTurn reads the saved answers again after its read, and tells only
     () => {
       reads += 1;
       // The notice was removed meanwhile, and an answer the reader never read was saved.
-      return Promise.resolve([passport, start, { question: "Visa status", answer: "Citizen" }]);
+      return Promise.resolve([passport, start, savedIn("Visa status", "Citizen")]);
     },
   );
   assert.equal(reads, 1);
@@ -354,10 +359,7 @@ void slowTest(
         job: JOB,
         cv: "resume.pdf",
         kept: null,
-        savedAnswers: ["a", "b", "c"].map((mark) => ({
-          question: parted(mark),
-          answer: "Kept the books.",
-        })),
+        savedAnswers: ["a", "b", "c"].map((mark) => savedIn(parted(mark), "Kept the books.")),
         ...WROTE_NOTHING,
       },
       stop.signal,
@@ -371,12 +373,13 @@ void slowTest(
 void slowTest(
   "packTurn includes the short answer immediately and all safe answers across budgeted reads",
   async () => {
-    const start = { question: "Earliest start date", answer: "From 1 March" };
-    const slow = ["p0", "p1", "p2"].map((mark) => ({
-      question: parted(mark),
-      answer: "Kept the books.",
-    }));
-    const sensitive = { question: `${parted("p3")}\nPassport number`, answer: "K0000000" };
+    const start = savedIn("Earliest start date", "From 1 March");
+    const slow = ["p0", "p1", "p2"].map((mark) => savedIn(parted(mark), "Kept the books."));
+    const sensitive = {
+      question: `${parted("p3")}\nPassport number`,
+      answer: "K0000000",
+      language: "en",
+    };
     const savedAnswers = [...slow, sensitive, start];
     const pack = { job: JOB, cv: "resume.pdf", kept: null, savedAnswers, ...WROTE_NOTHING };
     // Each call can finish one more question, including the longest, sensitive one.

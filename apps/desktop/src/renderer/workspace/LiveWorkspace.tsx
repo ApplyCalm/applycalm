@@ -190,8 +190,8 @@ const actionsFor = (
   sendToProvider: () => {
     void window.applycalm.confirmJobProvider(application);
   },
-  chooseCv: (cv) => {
-    void window.applycalm.chooseCv({ application, cv });
+  chooseCv: (cv, language) => {
+    void window.applycalm.chooseCv({ application, cv, language });
   },
   skip: () => {
     void window.applycalm.skipJob(application);

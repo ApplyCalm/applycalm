@@ -138,6 +138,7 @@ void test("the record keeps the job's paragraphs, in Arabic when the posting is"
       company: "رمال للبرمجيات",
       role: "مهندسة واجهات أمامية",
       description: "تبني رمال أنظمة الحجز.\n\n  ستعملين على واجهة الحجز.  \n\n\n",
+      language: "ar",
     };
     await atTime(folder, NOW, recordJob(folder, application, job));
     assert.deepEqual((await inStore(folder, keptRecord(folder, application))).job, {

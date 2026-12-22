@@ -257,6 +257,8 @@ export const NewRunEvent = Schema.Union([
     draft: Schema.String,
     saveable: Schema.Boolean,
     yesNo: Schema.optionalKey(Schema.Literal(true)),
+    /** The saved answer `draft` puts in the form's language, as the person saved it. */
+    original: Schema.optionalKey(Schema.Struct({ text: Schema.String, language: Schema.String })),
     /** The form's own options for the field, which the person may pick one of. */
     options: Schema.optionalKey(Schema.Array(Schema.String)),
     /** The tab changed hands without a handoff or an early end in the feed. */

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { removeFilesSync, writePrivateFileSync } from "./private-file.ts";
 import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { canonicalCode, LanguageCode } from "./languages.ts";
 
 /** Where an application stands, as the PRD's Applications screen names the statuses. */
 export const ApplicationStatus = Schema.Literals([
@@ -75,6 +76,8 @@ export const StoredApplication = Schema.Struct({
   ...NewApplication.fields,
   /** Empty until the agent finds the way to apply. */
   route: Schema.NullOr(ApplicationRoute),
+  /** The language it goes out in, empty until the agent records the job. */
+  language: Schema.NullOr(Schema.String),
   postingState: Schema.Literals(["open", "closed", "unchecked"]),
   postingClosedAt: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
@@ -137,7 +140,8 @@ export const listApplications = Effect.gen(function* () {
     Result: StoredApplication,
     execute: () => sql`
       SELECT id, company, role_title AS roleTitle, location, source_url AS sourceUrl, status,
-        ${storedRoute(sql)} AS route, posting_state AS postingState, posting_closed_at AS postingClosedAt,
+        ${storedRoute(sql)} AS route, language,
+        posting_state AS postingState, posting_closed_at AS postingClosedAt,
         created_at AS createdAt, updated_at AS updatedAt
       FROM applications
       ORDER BY updated_at DESC, id DESC
@@ -159,6 +163,8 @@ export const JobRecord = Schema.Struct({
   role: line(200),
   /** The posting's text, as the agent read it. */
   description: line(100_000),
+  /** The language the posting is written in, which the application goes out in (§12.5). */
+  language: LanguageCode,
 });
 export type JobRecord = typeof JobRecord.Type;
 
@@ -258,6 +264,7 @@ const keepJob = (sql: SqlClient.SqlClient, workspace: string, id: number, job: J
     const columns = {
       company: job.company,
       role_title: job.role,
+      language: canonicalCode(job.language),
       workspace_dir: dir,
       updated_at: yield* now,
     };
@@ -292,6 +299,16 @@ export const applicationFolder = (id: number) =>
     const found = yield* find(id);
     if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
     return found.value.workspaceDir;
+  });
+
+/** The language application `id` goes out in, or null before its job is recorded. */
+export const applicationLanguage = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ language: string | null }>`
+      SELECT language FROM applications WHERE id = ${id}
+    `;
+    return rows[0]?.language ?? null;
   });
 
 /** The status of application `id`. */

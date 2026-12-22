@@ -142,6 +142,8 @@ export type FeedItem =
       readonly cv: string;
       /** The person's CVs, which the card offers. */
       readonly cvs: readonly FitCv[];
+      /** The language the application goes out in: the posting's, or the one the person chose. */
+      readonly language?: string;
       /** Why the agent proposes that CV. */
       readonly reasons: readonly Local[];
       readonly strengths: readonly Local[];
@@ -179,6 +181,8 @@ export type FeedItem =
       readonly saveable?: false;
       /** A held question, which the person answers with Yes or No alone (Question 79). */
       readonly yesNo?: true;
+      /** The saved answer the draft translates, as the person saved it. */
+      readonly original?: { readonly text: string; readonly language: string };
       /** The form's own options for the field, which the person may pick one of. */
       readonly options?: readonly string[];
     }
