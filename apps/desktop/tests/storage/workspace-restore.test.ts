@@ -195,7 +195,10 @@ void test("of two copies chosen before one start the last is used, and the perso
     "https://jobs.example.com/later",
   ]);
   const aside = await links(openWorkspace(asideOf(data, later)));
-  assert.ok(aside.includes("https://jobs.example.com/since"));
+  assert.deepEqual(aside.map(String).toSorted(), [
+    "https://jobs.example.com/first",
+    "https://jobs.example.com/since",
+  ]);
   assert.deepEqual(readdirSync(data).toSorted(), ["workspace", marker]);
 });
 
