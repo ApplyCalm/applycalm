@@ -33,6 +33,7 @@ const EXPECTED = {
       'checkbox "Closed" [disabled]',
       'checkbox "Mornings"',
       'checkbox "Afternoons"',
+      'checkbox "Evenings submit"',
       'checkbox "Under a notice"',
       'checkbox "Drawn as a button"',
       'checkbox "Tells its site"',
@@ -125,7 +126,7 @@ const EXPECTED = {
     unpicked: { refused: "answer_not_kept" },
     unconfirmed: [{ handoff: "site_not_confirmed" }, { handoff: "site_not_confirmed" }],
   },
-  changed: [{ refused: "unknown_element" }, { refused: "unknown_element" }],
+  changed: Array.from({ length: 3 }, () => ({ refused: "unknown_element" })),
   // What the page's script sends for the press waits for the person, as after any press.
   tells: { handoff: "button_needs_human", pagePosted: true },
   posts: { handoff: "button_needs_human", pagePosted: true },

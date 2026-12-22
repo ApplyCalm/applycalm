@@ -106,6 +106,21 @@ async function refusedIn(reader: PageReader, run: Run) {
   };
 }
 
+/** Ticks by a read from before the page changed what each label says. */
+async function changedIn(reader: PageReader, page: WebContents, run: Run) {
+  const stale = await actsOf(reader, run);
+  await inPage(
+    page,
+    `document.getElementById("renamed").nextSibling.data = "Send"; document.getElementById("gone").closest("label").style.display = "none"; const two = document.getElementById("split-label").cloneNode(); two.textContent = "submit"; document.getElementById("split-label").firstChild.data = "Evenings"; document.getElementById("split-label").after(two); undefined`,
+  );
+  return [
+    await stale.tick("Mornings"),
+    await stale.tick("Afternoons"),
+    // Its words are the same, now over two labels, one of which says that it sends.
+    await stale.tick("Evenings submit"),
+  ];
+}
+
 async function labelledIn(
   reader: PageReader,
   page: WebContents,
@@ -154,12 +169,7 @@ async function labelledIn(
     keepsRef: (await actsOf(reader, run)).refOf("Yes, in March") === before && before !== "",
   };
   const refused = await refusedIn(reader, run);
-  const stale = await actsOf(reader, run);
-  await inPage(
-    page,
-    `document.getElementById("renamed").nextSibling.data = "Send"; document.getElementById("gone").closest("label").style.display = "none"; undefined`,
-  );
-  const changed = [await stale.tick("Mornings"), await stale.tick("Afternoons")];
+  const changed = await changedIn(reader, page, run);
   const tells = await (await actsOf(reader, run)).tick("Tells its site");
   const heldBefore = forms.held;
   // A form the tab stopped is the person's to send, so a fill turn gives them the tab at once.

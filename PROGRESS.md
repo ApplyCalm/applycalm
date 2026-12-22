@@ -79,17 +79,17 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 67. Done.
 68. Done.
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
-70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
+70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep.
 71. Done.
-72. If the owner wants checks across Codex versions (council on 149): verify the `sandbox` and `approvalPolicy` that `thread/start` returns, or make `lockedCatalog` an allow-list.
+72. If the owner wants checks across Codex versions: verify the `sandbox` and `approvalPolicy` that `thread/start` returns, or make `lockedCatalog` an allow-list.
 73. Done.
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
-75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
+75. For Windows builds: a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
 76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) exceeded 20 s under `bun run check` on 2026-12-06 and again on 2026-12-19 (Next 294). It took 300 ms alone.
-77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
+77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it.
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
 79. Done.
-80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog (council on 152).
+80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog.
 81. Show the agent's words when a CV import ends with no proposal, as 2 of 21 did on 2026-12-07 (151).
 82. Done.
 83. Fix the eight findings #153's council made outside it (Dismissed in its text). The tool's words among them are rule 28.
@@ -113,19 +113,19 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 101. Done.
 102. Done.
 103. Close the races the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar, in files the owner reads (rule 28; listed in owner-read).
-104. Look at the box of a failed start in Arabic on each system, which no test shows since a box takes the focus. If a folder's line reads from the wrong end, mark each path as left to right (council of `data-folder-says-why`).
+104. Look at the box of a failed start in Arabic on each system, which no test shows since a box takes the focus. If a folder's line reads from the wrong end, mark each path as left to right.
 105. Start the message box's empty hint at the start edge in Arabic. The field reads its direction from what is typed, so while it is empty the Arabic hint sits at the left, the far edge (seen in the pictures of `message-box-note`; older than it).
 106. Measure text under a see-through layer. axe answers `bgOverlap` for text with any part above it in its stack, even one that hides nothing, and the measured pass leaves every `bgOverlap` out (probed 2026-12-07). The council of `message-box-note` named three layouts the app lacks where the pass weighs a shown empty field itself: a field cut by a scrolling parent under a menu, a field taking no clicks above a menu, and a see-through menu. The pass sees no mask, nor a painted part behind a field that is not its ancestor.
-107. On the review page, show a picture whose size is not its approved one's. The page lays both at one width, so `What changed` can be black while the line above it names the two sizes (council of `review-page`).
+107. On the review page, show a picture whose size is not its approved one's. The page lays both at one width, so `What changed` can be black while the line above it names the two sizes.
 108. Done.
-109. Decide whether typing waits for the fill step. An act reads the confirmed sites each time, so a turn still at work when the person confirms the site can type there before the CV is chosen (council of `no-site-block`; older than it).
+109. Decide whether typing waits for the fill step. An act reads the confirmed sites each time, so a turn still at work when the person confirms the site can type there before the CV is chosen.
 110. Add `skills_json` to `cvs` with the screen that lets a person order a CV's skills (owner, 2026-12-08).
 111. Done.
 112. Done.
 113. Done.
 114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
-116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
+116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it.
 117. Investigate exit timeouts during concurrent checks. Three composer suites on Next 278, fill-posted on Next 123 and fill and held-line on PR 373 passed separately.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Hold a provider's address in the confirmation ApplyCalm asks for, on every locked thread. Today the check reads `model_provider` and `openai_base_url` alone: a `[model_providers.<name>]` whose `base_url` changes keeps its name and so its confirmation, and `chatgpt_base_url` and a changed `[model_providers.openai]` are not read at all. Read Codex's source for each first. A lockdown change, and its own task (rule 28; council of `search-turn`).
@@ -140,7 +140,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 128. Ask the owner how a skills field keeps a skill with a comma once another skill is edited. Left as shown the skills stay whole. When one is edited, added or removed, the field is split on commas again, in the entry's form and the job's (council of Next 88).
 129. Draw the CV import's review as My profile draws an entry. Its lines run together in one paragraph, a skill with a comma shows as two chips, and an edit of the name or the text alone saves it as two (`FoundRow.tsx`, `cv-import/live.ts`; council of Next 88, older than it).
 130. Fix what the security scan of 2026-12-08 found, before Next 121 and in the order the owner chose (Questions 59). The list is kept in private, outside this repository. Each fix to the guard, a tool definition, the lockdown, an Electron security setting or a check is a task of its own that the owner reads.
-131. Break a word that is longer than its row on My profile, such as a long address, which today runs past the row's edge (council of Next 88, older than it).
+131. Break a word that is longer than its row on My profile, such as a long address, which today runs past the row's edge.
 132. Done.
 133. Done.
 134. Done.
@@ -150,22 +150,22 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 138. Done on main at 9142e4d4. See [Phase 1](./docs/t3/README.md#phase-1-sorted).
 139. Ask the owner for a phase for the 598 rows of docs/t3 marked `Build` that are not built, and a yes or no for the 211 marked `Ask`, an area at a time as its turn comes.
 140. Done.
-141. In the mirror measure (`measure.ts`, a judge path), pair the parts of one name by their order, so that a name's second part meets its second in Arabic, and read a part's edges in the page's direction, not its own (council of `mirror-edge`).
-142. While the agent reads, Playwright tells each page no reduced motion, forced colours or contrast preference, over the person's settings. Send those empty too, or connect with Playwright's `noDefaults`, which also ends the focus emulation the agent's typing may need (council of `relay-scheme`).
-143. End a hung tab host's run at one limit in `tab-host-run.ts`: each test of its file waits out its own, twelve times 120 s for `tab-look` (council on `tab-look`).
+141. In the mirror measure (`measure.ts`, a judge path), pair the parts of one name by their order, so that a name's second part meets its second in Arabic, and read a part's edges in the page's direction, not its own.
+142. While the agent reads, Playwright tells each page no reduced motion, forced colours or contrast preference, over the person's settings. Send those empty too, or connect with Playwright's `noDefaults`, which also ends the focus emulation the agent's typing may need.
+143. End a hung tab host's run at one limit in `tab-host-run.ts`: each test of its file waits out its own, twelve times 120 s for `tab-look`.
 144. The first tab's page can close itself, and the browser stays empty until a restart. An address typed as the tab on show closes opens in the first tab, not taken by the person (`tab.ts`; council on `tab-default-look`).
-145. The sidebar shown over the panes is no dialog, so find opens behind it (council on `t3-find`).
+145. The sidebar shown over the panes is no dialog, so find opens behind it.
 146. Done with 163.
 147. Done.
 148. Ask the owner whether the agent may put an attached file into a form's upload field (rule 28).
 149. Done.
 150. Ask the owner whether a picture loses what its camera wrote in it, such as the place, before the provider gets it.
-151. Ask the owner what taking a site's yes back in Settings does to an application past its fit. Today no turn stops and none asks for the site again, so the fill ends at `site_not_confirmed` and no picture is kept or sent (council on `t3-attach-deliver`).
+151. Ask the owner what taking a site's yes back in Settings does to an application past its fit. Today no turn stops and none asks for the site again, so the fill ends at `site_not_confirmed` and no picture is kept or sent.
 152. Drafts done. Sent pictures wait for Phase 2.
 153. Ask the owner whether a picture may go with no words, as in T3 Code.
 154. Ask the owner whether the design review may let pictures stand inside the box, as T3 Code's do.
 155. Done.
-156. Log the page's failed promises: they reach its console alone (council on 134).
+156. Log the page's failed promises: they reach its console alone.
 157. Keep step details and job search links only. Open links in separate ApplyCalm tabs.
 158. Start the time on a run's line at its column's start, as every other line's. A button centres it.
 159. Done.
@@ -201,20 +201,20 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 189. Bound the tabs' state a page can make the app send: cut each address and title to what the app's page shows, and merge the states of in-page moves and of titles over a short time (`page-titles`).
 190. Done.
 191. Let `checks/main.ts` and `checks/run-commit.ts` set the exit code as the runner does, the leaf test scripts print a start error, and the runner keep a task's error output off its other output's last line (the runner's councils).
-192. Count a download's copy still to come against the disk's room, read `owed` with the disk, keep a Cancel pressed while a named Codex folder is checked, keep a staged download over a quit, and tell its outcome to its own run (CodeRabbit on PR 195).
+192. Count a download's copy still to come against the disk's room, read `owed` with the disk, keep a Cancel pressed while a named Codex folder is checked, keep a staged download over a quit, and tell its outcome to its own run.
 193. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
 194. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
-195. Bind a site card's Yes or No to the ask it showed (rule 28; CodeRabbit on PR 195).
-196. Let Hand back go on from a later step of the confirmed form at another address (CodeRabbit on PR 195).
+195. Bind a site card's Yes or No to the ask it showed (rule 28).
+196. Let Hand back go on from a later step of the confirmed form at another address.
 197. 125, raised again by the worker's third council.
 198. End only the stopped read in the question reader's queue: today the worker ends, and every other read starts again on a new one (rule 28; PR 196).
 199. Hold the question reader in the tests of a changed answer by a wait in the worker, not by a read's time: shipped code (rule 28), as rule 19 gives the reader no stand-in (PR 196).
 200. Done.
-201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28; CodeRabbit on PR 196).
-202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (rule 28; CodeRabbit on PR 196).
-203. Test the guard's judge of IANA's registries apart from this computer's interfaces, so the public-address tests pass on a computer with an interface on a public network (rule 28; CodeRabbit on PR 197).
+201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28).
+202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (rule 28).
+203. Test the guard's judge of IANA's registries apart from this computer's interfaces, so the public-address tests pass on a computer with an interface on a public network (rule 28).
 204. Done with 163.
-205. Check that the versions in `docs/decisions/0001-stack.md` match `bun.lock` (CodeRabbit on PR 176).
+205. Check that the versions in `docs/decisions/0001-stack.md` match `bun.lock`.
 206. Give Settings T3 Code's search, restore of the defaults and reset of one row, and draw dialogs over a faded, blurred app (Question 81).
 207. Place the browser's view again when the page reloads (PR 202).
 208. Done. Settings keeps sign-in and install progress.
@@ -348,7 +348,7 @@ The stack holds 235 to 246.
 345. Done.
 346. Done.
 347. Done.
-348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has (council on PR 370).
+348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has.
 349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
 350. Done.
 351. Investigate the ten-second timeout in Pi's turn start test on PR 373.
@@ -357,17 +357,17 @@ The stack holds 235 to 246.
 354. Check for site answers during window teardown (PR 373).
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
 356. Lists whose options hold direction marks. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
-357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored (council of PR 393).
+357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored.
 358. Find why Antigravity fills slowly: 14 minutes on one copy, Claude Code 2 on another.
 359. Start the number shortcuts of the agent menu's All tab once every list is in.
-360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro. See where Kiro keeps sessions and if its engine ends when it is killed (council of PR 394).
+360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro. See where Kiro keeps sessions and if its engine ends when it is killed.
 361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (PR 394).
 362. PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
 363. PR 397: read a native radio's plain-text question, refuse a tick once its node serves another question, and press an answer its own label wraps.
 364. PR 398: tell of a worker's send stopped between acts, and of one of several sent together that failed. Send a held request's retries once and none after their own press. Open no file dialog for an answer.
 365. Find why a send to a closed input passed once in `codex/process.test.ts` (2026-12-22).
 366. Site card: wrap the address between words.
-367. Hidden controls: leave out robot traps out of view with `tabindex="-1"`, refuse a file to a see-through field drawn as a button that sends, and read a page with a very long label.
+367. Hidden controls: leave out robot traps out of view with `tabindex="-1"`, refuse a file to a see-through field drawn as a button that sends, read a page with a very long label, judge a label's end past 900 letters, and tell a label its box clips away, a dialog inside a label and a frame drawn scaled.
 
 ## Questions
 
@@ -381,4 +381,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Read each label of a hidden control by itself.
+- 2026-12-22 Read each part of a file button's words by itself.
