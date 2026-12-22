@@ -10,6 +10,7 @@ import { linksOf } from "./links.ts";
 import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 import { resolverOf } from "./resolver.ts";
+import { readSettled } from "./settled.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 import { type Found, hideValues } from "./values-page.ts";
 
@@ -290,11 +291,12 @@ function framesGoing(tab: Page) {
 /**
  * One read of `tab`, or nothing when a frame moved, went or came while it ran. Playwright meets
  * each frame of a page it has just connected to during its first read, so that read changes the
- * frames it knows. `found` holds the refs of the fields found the person's in the document.
+ * frames it knows. `state` holds the refs of the fields found the person's in the document, and
+ * what its last read showed.
  */
 async function readOnce(
   tab: Page,
-  found: Found,
+  state: ReaderState,
   watching: Watching,
   went: () => boolean,
 ): Promise<Read | undefined> {
@@ -315,7 +317,7 @@ async function readOnce(
   );
   if (off === "retry") return undefined;
   if (off !== undefined) return { result: { refused: off }, links: new Map() };
-  const shown = await tab.ariaSnapshot({ mode: "ai" });
+  const shown = await readSettled(() => tab.ariaSnapshot({ mode: "ai" }), state.seen);
   if (changed()) return undefined;
   // A lookup in a frame that went fails, and then the page is read again.
   const moved = (cause: unknown) => {
@@ -323,7 +325,7 @@ async function readOnce(
     throw cause;
   };
   // What the person put in a field only they fill is hidden before anything uses the read.
-  const tree = await hideValues(tab, shown, found).catch(moved);
+  const tree = await hideValues(tab, shown, state.found).catch(moved);
   if (tree === undefined) return undefined;
   const links = await linksOf(tab, tree).catch(moved);
   // The tab may have left its page while it was read.
@@ -347,11 +349,16 @@ interface Read {
 /** Reads until the frames hold still, at most this many times. */
 const READS = 3;
 
-async function readStill(tab: Page, found: Found, watching: Watching, left: number): Promise<Read> {
+async function readStill(
+  tab: Page,
+  state: ReaderState,
+  watching: Watching,
+  left: number,
+): Promise<Read> {
   if (left === 0) return { result: { refused: "page_changed" }, links: new Map() };
   const going = framesGoing(tab);
-  const read = await readOnce(tab, found, watching, going.went).finally(going.stop);
-  return read ?? readStill(tab, found, watching, left - 1);
+  const read = await readOnce(tab, state, watching, going.went).finally(going.stop);
+  return read ?? readStill(tab, state, watching, left - 1);
 }
 
 /** How long a read waits for the page, as T3 Code's snapshot waits 10 s (Questions 29). */
@@ -489,7 +496,7 @@ export function pageReaderFor(
     const { tab } = await playwright.open();
     if (late.over || closed()) return undefined;
     const reading = state.documents;
-    const found = await readStill(tab, state.found, { ...watching, time: late }, READS);
+    const found = await readStill(tab, state, { ...watching, time: late }, READS);
     if (late.over) return undefined;
     return applyRead(state, named, state.documents === reading, found);
   };
