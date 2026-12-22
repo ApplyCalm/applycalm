@@ -368,3 +368,4 @@ The stack holds 235 to 246.
 373. Dim the line that names the site to sign in to, and drop its words to press Hand back, once a later run exists, and add a made-up job board to the preview's confirmed sites (screen review of #407).
 374. A job link's turn, first or resumed, reads the tab with no watch for the person's click or key, so it can move a page they started to use. Only a fill gives way (council on #407).
 375. Read the host for the sign-in line after a page load in flight ends, as a redirect to a sign-in site can leave the line naming the host before it (council on #407).
+376. Take no attachment while a job board's card is unanswered on a site the person said yes to as an employer's: `readyForCv` looks at the site, not at the open card (council on #407).
