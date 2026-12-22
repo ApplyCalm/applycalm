@@ -18,7 +18,8 @@ import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
-import { confirmedFor, type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
+import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
+import type { ProviderQuestion } from "./provider-answer.ts";
 import { agentTakes } from "./tab-driver.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
@@ -47,8 +48,8 @@ export interface Runs {
   readonly latestRun: Map<number, { run: number; over: AbortSignal }>;
   /** A retry must wait until the previous tailoring proposal reaches the workspace. */
   readonly tailoring: Set<number>;
-  /** The provider each application's last turn asked about, and where its account keeps one. */
-  readonly asked: Map<number, ProviderAsk>;
+  /** The question about its provider each application's last turn ended with. */
+  readonly asked: Map<number, ProviderQuestion>;
   /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
   readonly stoppedBy: WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>;
   /** Each turn's end for its tools, which every stop of a turn goes through. */

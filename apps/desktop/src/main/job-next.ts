@@ -322,6 +322,6 @@ async function dueFrom(
     const parsed = addressToOpen(link.trim());
     if (parsed === undefined) return;
     const turn = jobTurnOf(next, application, parsed.href, handedBack);
-    await turnThenFit(next, { application, link: parsed.href, turn });
+    await turnThenFit(next, { application, link: parsed.href, turn, handedBack });
   } else await fitAfter(next, application, link, next.runTurn);
 }
