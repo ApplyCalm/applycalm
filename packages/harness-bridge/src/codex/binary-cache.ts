@@ -2,7 +2,7 @@
 // executable fingerprint so repeated turns skip redundant spawns without serving stale versions.
 import { execFile } from "node:child_process";
 import { accessSync, constants, realpathSync, statSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { promisify } from "node:util";
 import { Data, Effect, Schema } from "effect";
 import { Catalog } from "./lockdown.ts";
@@ -75,7 +75,7 @@ function resolveExecutable(
   const sep = platform === "win32" ? ";" : ":";
   for (const dir of pathValue.split(sep)) {
     if (dir === "") continue;
-    const found = statCandidate(join(dir, program), env, platform);
+    const found = statCandidate(resolve(cwd ?? process.cwd(), dir, program), env, platform);
     if (found !== undefined) return found;
   }
   return undefined;
