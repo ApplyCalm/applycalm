@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Keep the page in view when a CV goes from a small zoom to Fit width on a screen that rounds its place down.
 - 2026-12-23 Research where Arabic-speaking job seekers apply, and propose a route for each board.
 - 2026-12-23 Ask about the AI service in the person's Codex settings in plain words, with each address on its own line and what to do instead.
 - 2026-12-23 Compare the whole list of jobs in the workspace a restore sets aside.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 The red check says one or more tests fail, which is what it found.
 - 2026-12-23 Check test coverage, journeys, unused code and plural forms, and test on macOS.
 - 2026-12-23 Test every screen in both languages, and open each with longer words.
-- 2026-12-23 Let each system's build finish in the Release workflow when another one fails.

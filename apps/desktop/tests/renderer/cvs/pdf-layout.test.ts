@@ -63,3 +63,13 @@ void test("a new page width keeps the place in view on the page it was on", () =
   // And 50 px down it at 306 wide, whose top is at 102.
   assert.equal(pdfResizedScrollTop(ratios, { top: 172 - 16 + 100, width: 612 }, 306), 136);
 });
+
+void test("a page whose top the screen rounded down stays the page in view at a wider width", () => {
+  // At 151 wide the third page tops at 261.95. A screen of one pixel per point stops at 261, and
+  // a view four times as wide would make the missing part of a pixel four.
+  const small = pdfPageOffsets(ratios, 151);
+  const top = pdfPageScrollTop(small, 2);
+  assert.notEqual(top, Math.floor(top));
+  const wide = pdfResizedScrollTop(ratios, { top: Math.floor(top), width: 151 }, 612);
+  assert.equal(currentPdfPage(offsets, 3, wide), 2);
+});

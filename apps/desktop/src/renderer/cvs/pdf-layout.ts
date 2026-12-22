@@ -65,7 +65,8 @@ export function pdfResizedScrollTop(
 ) {
   const before = pdfPageOffsets(ratios, from.width);
   const page = currentPdfPage(before, ratios.length, from.top);
-  const down = from.top - pdfPageScrollTop(before, page);
+  // A screen can round a page's top down, which leaves the view a part of a pixel above it.
+  const down = Math.max(0, from.top - pdfPageScrollTop(before, page));
   const after = pdfPageOffsets(ratios, width);
   // The place stays on its page, which may be shorter than it was if the width shrank.
   const height = width * (ratios[page] ?? 0);
