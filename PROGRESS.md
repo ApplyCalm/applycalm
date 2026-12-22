@@ -26,7 +26,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 14. Done.
 15. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page.
-17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on PR 30.
+17. Show a failed save of the language or appearance in the frame, not only on Settings.
 18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on PR 37.
 19. Done.
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
@@ -380,4 +380,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Read a page again once it takes presses.
+- 2026-12-22 Leave a birth date asked as an age to the person.

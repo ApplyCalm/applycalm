@@ -354,3 +354,42 @@ void test("a number's name and a document's group are those the guard reads toge
   for (const group of ["Card", "Employee ID card", "Account", "رخصة العمل", "Number"])
     assert.equal(namesADocument(group), false, group);
 });
+
+void test("an age asked by a day, a month and a year is a date of birth, in English and Arabic", () => {
+  assert.deepEqual(
+    agents([
+      named("Age Day"),
+      named("Age* Month"),
+      named("Year", { groups: ["Your age"] }),
+      named("العمر Day", { groups: ["العمر"] }),
+      named("العمر Date", { groups: ["العمر"], placeholder: "DD/MM/YYYY" }),
+      named("اليوم", { groups: ["العمر"] }),
+      named("السنة", { groups: ["عمرك"] }),
+    ]),
+    [],
+  );
+});
+
+void test("an age in years, an age group taught and a word that ends in age stay the agent's", () => {
+  assert.deepEqual(
+    persons([
+      named("Age"),
+      named("Age (years)"),
+      named("Are you 18 years of age or older?"),
+      named("Age / Year group you can teach"),
+      named("Day", { groups: ["Language"] }),
+      named("Date", { groups: ["This role is for people over 18 years of age"] }),
+      named("العمر"),
+      named("العمر (بالسنوات)"),
+      named("العمر سنة"),
+    ]),
+    [],
+  );
+});
+
+void test("a password's autocomplete keeps a field the person's, whatever its name or its tag", () => {
+  assert.deepEqual(
+    agents([named("Email*", { tag: "textarea", autocomplete: "new-password" })]),
+    [],
+  );
+});
