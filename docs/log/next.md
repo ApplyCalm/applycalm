@@ -340,7 +340,7 @@ The stack holds 235 to 246.
 345. Done.
 346. Done.
 347. Done.
-348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has.
+348. Done.
 349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
 350. Done.
 351. Investigate the ten-second timeout in Pi's turn start test on PR 373.
@@ -369,3 +369,7 @@ The stack holds 235 to 246.
 374. A job link's turn, first or resumed, reads the tab with no watch for the person's click or key, so it can move a page they started to use. Only a fill gives way (council on #407).
 375. Read the host for the sign-in line after a page load in flight ends, as a redirect to a sign-in site can leave the line naming the host before it (council on #407).
 376. Take no attachment while a job board's card is unanswered on a site the person said yes to as an employer's: `readyForCv` looks at the site, not at the open card (council on #407).
+377. Save a draft sent unchanged with no known language when its field asked for another language than the application's, such as an English answer on a German form. Today it is saved as German, and a later German form can take it without a card (council on the application's language).
+378. A job an earlier build recorded in a third language, such as German, goes out in English until the person picks German on the fit card, and has no control for it after that card (council on the application's language).
+379. Two saved answers get the wrong language: an unchanged draft on an earlier build's English job is saved as unknown, and a signed amount such as ¥60,000 takes the form's language (council on the application's language).
+380. In the dark look, an open list with a search box barely stands apart from a card behind it, as both use `raised` with a faint line between. Every list of its kind shares the edge, so change them together (screen check of the application's language).

@@ -47,7 +47,7 @@ export function StatusMenu({ status, onMove }: StatusMenuProps) {
       side="bottom"
       align="start"
       // In line with the header's words, so that its rows stand clear of the turn rail.
-      popupClass="ms-2 mt-1 min-w-48"
+      popupClass="ms-2 min-w-48"
     />
   );
 }

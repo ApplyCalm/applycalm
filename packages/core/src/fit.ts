@@ -457,11 +457,14 @@ export const recordedJob = (workspace: string, application: number) =>
     return { ...(yield* decodeHead(head)), description, language };
   });
 
-/** The language `application` goes out in, as recordedJob gives it, or null before the job is recorded. */
+/**
+ * The language `application` goes out in, as recordedJob gives it, or null when it gives none. The
+ * page still opens with job.md gone, and the turn that needs the file says so.
+ */
 export const languageGoingOut = (workspace: string, application: number) =>
   recordedJob(workspace, application).pipe(
     Effect.map(({ language }): string | null => language),
-    Effect.catchTags({ JobNotRecorded: () => Effect.succeed(null) }),
+    Effect.catchCause(() => Effect.succeed(null)),
   );
 
 const FitJson = Schema.NullOr(Schema.fromJsonString(JobFit));

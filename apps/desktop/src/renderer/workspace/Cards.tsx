@@ -318,8 +318,12 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
       <FitChoices item={item} chosen={chosen} choose={choose} />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.strengths")}</h3>
       <Points points={item.strengths} good />
-      <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.gaps")}</h3>
-      <Points points={item.gaps} good={false} />
+      {item.gaps.length === 0 ? null : (
+        <>
+          <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.gaps")}</h3>
+          <Points points={item.gaps} good={false} />
+        </>
+      )}
       {item.reopened === true ? <FitReopened /> : null}
       {item.chosen || skipped ? (
         <FitAnswer skipped={skipped} />
@@ -356,7 +360,10 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
             {facts.map((fact) => (
               <Fragment key={fact.key}>
                 <dt className="text-ink-muted">{fact.name}</dt>
-                <dd className="text-end tabular-nums">{fact.value}</dd>
+                {/* Digits run left to right in Arabic too, so units stand under units. */}
+                <dd dir="ltr" className="text-end tabular-nums">
+                  {fact.value}
+                </dd>
               </Fragment>
             ))}
           </dl>

@@ -1,10 +1,12 @@
 // The language an application goes out in (ARCHITECTURE §12.5): the posting's, or the one the person
 // picks on the fit card.
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { addApplication, recordJob } from "../src/applications.ts";
+import { addApplication, applicationFolder, recordJob } from "../src/applications.ts";
 import { chooseCv, languageGoingOut, proposeCv, recordedJob } from "../src/fit.ts";
 import { storageLayer } from "../src/storage.ts";
 import { atTime, FIT, JOB, NOW, REASONS, recorded } from "./fit-job.ts";
@@ -40,6 +42,20 @@ void test("a job an earlier build recorded goes out in the language of its text"
     assert.equal(job.language, "ar");
     // The fit card shows the language the turns work in.
     assert.equal(await run(storageLayer(folder), languageGoingOut(folder, application)), "ar");
+  }));
+
+void test("an earlier build's job with its posting's file gone shows no language, and still opens", () =>
+  inFolder(async (folder) => {
+    const { application } = await recorded(folder);
+    const forget = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE applications SET language = NULL`;
+    });
+    await run(storageLayer(folder), forget);
+    const dir = await run(storageLayer(folder), applicationFolder(application));
+    assert.ok(dir !== null);
+    rmSync(join(folder, dir, "job.md"));
+    assert.equal(await run(storageLayer(folder), languageGoingOut(folder, application)), null);
   }));
 
 void test("an application whose job is not recorded has no language yet", () =>

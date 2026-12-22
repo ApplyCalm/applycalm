@@ -117,7 +117,7 @@ export function MoreMenu({ look, more, onTrouble }: MoreMenuProps) {
       words={pickerWords(t)}
       side="bottom"
       align="end"
-      popupClass="mt-1 min-w-48"
+      popupClass="min-w-48"
     />
   );
 }

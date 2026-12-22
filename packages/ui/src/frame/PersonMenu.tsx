@@ -34,7 +34,7 @@ export function PersonMenu({ initial, name, groups, words }: PersonMenuProps) {
       words={words}
       side="top"
       align="start"
-      popupClass="mb-1 w-(--anchor-width)"
+      popupClass="w-(--anchor-width)"
     />
   );
 }

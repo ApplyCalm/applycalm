@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { canonicalCode, LanguageCode, languageIn, UNKNOWN_LANGUAGE } from "../src/languages.ts";
+import {
+  canonicalCode,
+  LanguageCode,
+  languageIn,
+  mayBeIn,
+  UNKNOWN_LANGUAGE,
+} from "../src/languages.ts";
 
 const isCode = Schema.is(LanguageCode);
 
@@ -37,4 +43,11 @@ void test("a text many languages could have written has no known language", () =
     ["60000", null],
   ] as const)
     assert.equal(languageIn(text, expected), UNKNOWN_LANGUAGE, `${text} in ${expected}`);
+});
+
+void test("Arabic digits do not make a text Arabic", () => {
+  assert.equal(languageIn("٣ weeks", "en"), "en");
+  assert.equal(languageIn("٣ Wochen", "de"), UNKNOWN_LANGUAGE);
+  assert.ok(mayBeIn("٣ weeks", "en"));
+  assert.equal(languageIn("٣ أسابيع", "ar"), "ar");
 });

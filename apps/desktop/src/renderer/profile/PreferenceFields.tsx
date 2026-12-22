@@ -63,7 +63,7 @@ function Currency({ before, error: missing, children }: CurrencyProps) {
             words={pickerWords(t)}
             side="bottom"
             align="start"
-            popupClass="mt-1 w-(--anchor-width)"
+            popupClass="w-(--anchor-width)"
           />
         </div>
         {children}
@@ -84,6 +84,10 @@ function SalaryFields({ preferences, problems }: FieldsProps) {
   const problem = useProblemText();
   const salary = preferences?.salary;
   const [per, setPer] = useState(salary?.per ?? "year");
+  // The problems of a Save, once an amount changed since: each compares both amounts.
+  const [changedSince, setChangedSince] = useState<FieldsProps["problems"]>();
+  const amountProblem = (field: "salaryLow" | "salaryHigh") =>
+    changedSince === problems ? undefined : problem(problems[field]);
   const amount = (value: number | undefined) => (value === undefined ? "" : count(value, locale));
   return (
     <fieldset className="flex flex-col gap-3">
@@ -94,16 +98,21 @@ function SalaryFields({ preferences, problems }: FieldsProps) {
           name="salaryLow"
           label={t("preferences.low")}
           defaultValue={amount(salary?.low)}
-          error={problem(problems.salaryLow)}
+          error={amountProblem("salaryLow")}
+          onChange={() => setChangedSince(problems)}
         />
         <TextField
           name="salaryHigh"
           label={t("preferences.high")}
           defaultValue={amount(salary?.high)}
-          error={problem(problems.salaryHigh)}
+          error={amountProblem("salaryHigh")}
+          onChange={() => setChangedSince(problems)}
         />
         <Currency before={salary?.currency ?? ""} error={problem(problems.currency)}>
-          <div>
+          <div className="flex flex-col gap-1">
+            <span aria-hidden="true" className="text-small font-medium">
+              {t("preferences.per")}
+            </span>
             <input type="hidden" name="salaryPer" value={per} />
             <ChoiceGroup
               label={t("preferences.per")}

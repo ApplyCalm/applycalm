@@ -37,12 +37,13 @@ async function openProfile(page: Page): Promise<void> {
   await shown(profileOf(page), { timeout: STEP_MS });
 }
 
-/** The year or month choice stands level with the currency while an error shows below it. */
+/** The year or month choice is level with the currency at both edges, with an error below it. */
 async function sameFoot(page: Page): Promise<void> {
   const currency = await page.locator("[data-part=currency]").boundingBox();
   const per = await page.getByRole("radiogroup").boundingBox();
   assert.ok(currency !== null && per !== null);
   assert.ok(Math.abs(currency.y + currency.height - per.y - per.height) <= 1);
+  assert.ok(Math.abs(currency.height - per.height) <= 1);
 }
 
 /** Fills the form, first with a salary that lacks its currency and has its ends turned round. */
@@ -57,9 +58,11 @@ async function give(page: Page, say: Say, shot: string): Promise<void> {
   await page.locator('input[name="salaryHigh"]').fill("٣٠٠٠٠");
   await save.click();
   await shown(page.getByText(say("preferences.tooLow")));
+  await shown(page.getByText(say("preferences.currencyMissing")));
   await sameFoot(page);
   await attachmentShot(page, join(shots, `${shot}-problems.png`));
   await page.locator('input[name="salaryHigh"]').fill("٥٠٬٠٠٠");
+  assert.equal(await page.getByText(say("preferences.tooLow")).count(), 0);
   await page.locator("[data-part=currency]").click();
   await (await searchOf(page, say)).fill("EGP");
   await attachmentShot(page, join(shots, `${shot}-currency.png`));
@@ -99,6 +102,7 @@ for (const language of ["en", "ar"] as const)
           });
           await openProfile(page);
           await shown(page.getByText(say("preferences.none")));
+          await attachmentShot(page, join(shots, `${language}-${appearance}-none.png`));
           await give(page, say, `${language}-${appearance}`);
         } finally {
           await first.close();

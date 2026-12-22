@@ -72,7 +72,7 @@ export function ChoicePicker({
       words={pickerWords(t)}
       side="bottom"
       align="end"
-      popupClass="mt-1 min-w-56"
+      popupClass="min-w-56"
     />
   );
 }
