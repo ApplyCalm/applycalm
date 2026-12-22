@@ -379,3 +379,4 @@ The stack holds 235 to 246.
 384. `boxes.e2e.ts` fails now and then, on main too. A lead, not proven: an answered box stays in `waiting` until `setImmediate` (`over` in boxes.ts), so a move that asks `boxWaits` in that gap is refused with `page_box` (council on the field guard).
 
 384. Keep the brighter colours of an Ultra HDR photo. The app drops its gain map with the camera's notes, so the photo is saved as the plain JPEG in it (council on kept data).
+385. Two rare ends of a lost power or a full disk. On a disk without links, a power cut as a copied download gets its name leaves an empty file of that name, and the next start keeps the download as "name (1)". When the disk is too full to note which workspace a restore sets aside, each start tries the restore again and the box says only that the app could not start (council on kept data).

@@ -1,0 +1,195 @@
+// Which copies of a workspace are refused, and what each is called, on real folders and SQLite.
+import assert from "node:assert/strict";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { test } from "node:test";
+import { append, startRun } from "@applycalm/core/runs";
+import { DATABASE_FILE } from "@applycalm/core/storage";
+import {
+  BackupRefused,
+  readBackup,
+  stageBackup,
+  workspaceFolder,
+} from "../../src/main/workspace-restore.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { AT, exported, inDatabase, links, root, TIME } from "./restore-setup.ts";
+
+const refusal = async (data: string, folder: string) => {
+  try {
+    await readBackup(data, folder);
+  } catch (error) {
+    if (error instanceof BackupRefused) return error.reason;
+    throw error;
+  }
+  return "read";
+};
+
+void test("a folder that is no whole workspace of this build is refused, and says why", async () => {
+  const { data, folder, copy } = await exported();
+  const empty = mkdtempSync(join(root, "empty-"));
+  assert.equal(await refusal(data, empty), "notWorkspace");
+  writeFileSync(join(empty, DATABASE_FILE), "These words are no database, whatever the name says.");
+  assert.equal(await refusal(data, empty), "damaged");
+  rmSync(join(empty, DATABASE_FILE));
+  inDatabase(empty, "CREATE TABLE notes (words TEXT)");
+  assert.equal(await refusal(data, empty), "notWorkspace");
+  assert.equal(await refusal(data, folder), "inUse");
+  const variant = (name: string) => {
+    const to = join(mkdtempSync(join(root, "variant-")), name);
+    cpSync(copy, to, { recursive: true });
+    return to;
+  };
+  const newer = variant("newer");
+  inDatabase(
+    newer,
+    "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9999, 'later')",
+  );
+  assert.equal(await refusal(data, newer), "otherVersion");
+  const cut = variant("cut");
+  const whole = readFileSync(join(cut, DATABASE_FILE));
+  writeFileSync(join(cut, DATABASE_FILE), whole.subarray(0, whole.length / 2));
+  assert.equal(await refusal(data, cut), "damaged");
+  const outside = variant("outside");
+  // The agent may upload what is in an application's folder, so it is never the workspace itself.
+  for (const dir of [
+    "../elsewhere",
+    ".",
+    "",
+    "attachments/3",
+    "attachments/3/4.png",
+    "applications/..",
+    "applications",
+  ]) {
+    inDatabase(outside, `UPDATE applications SET workspace_dir = '${dir}'`);
+    assert.equal(await refusal(data, outside), "damaged", dir);
+    // A folder changed after it was read is refused as it is copied too.
+    await assert.rejects(stageBackup(data, outside, TIME), BackupRefused);
+  }
+  assert.deepEqual(readdirSync(data), ["workspace"]);
+});
+
+void test("a copy whose database lacks a table or a column is refused as it is read and as it is copied", async () => {
+  const { data, folder, copy } = await exported();
+  for (const change of [
+    "DROP TABLE agent_runs",
+    "ALTER TABLE agent_choices DROP COLUMN pi_model",
+  ]) {
+    const lacking = join(mkdtempSync(join(root, "lacking-")), "copy");
+    cpSync(copy, lacking, { recursive: true });
+    inDatabase(lacking, change);
+    assert.equal(await refusal(data, lacking), "damaged", change);
+    await assert.rejects(stageBackup(data, lacking, TIME), BackupRefused);
+  }
+  assert.deepEqual(readdirSync(data), ["workspace"]);
+  assert.equal((await links(openWorkspace(folder))).length, 2);
+});
+
+void test("a copy whose rows or migrations cannot be read is damaged, whatever reads them", async () => {
+  const { data, copy } = await exported();
+  await openWorkspace(copy)(startRun(1, "codex"));
+  for (const change of [
+    // The database's own columns take these values, and this build cannot use them.
+    "UPDATE applications SET workspace_dir = x'00ff'",
+    "UPDATE applications SET source_url = x'00ff'",
+    "UPDATE agent_runs SET events_json = 'cut off'",
+    // The column is there already, so its migration cannot run again.
+    "DELETE FROM effect_sql_migrations WHERE name = 'application_language'",
+  ]) {
+    const odd = join(mkdtempSync(join(root, "odd-")), "copy");
+    cpSync(copy, odd, { recursive: true });
+    inDatabase(odd, change);
+    assert.equal(await refusal(data, odd), "damaged", change);
+    await assert.rejects(stageBackup(data, odd, TIME), { reason: "damaged" });
+  }
+  assert.deepEqual(readdirSync(data), ["workspace"]);
+});
+
+void test("a disk too full to open the copy does not call it damaged", async () => {
+  const { data, copy } = await exported();
+  const full = Object.assign(new Error("database or disk is full"), {
+    code: "ERR_SQLITE_ERROR",
+    errcode: 13,
+  });
+  const calls: { prepare: (this: DatabaseSync, sql: string) => StatementSync } =
+    DatabaseSync.prototype;
+  const { prepare } = calls;
+  // The app's own look at the copy, then the start's.
+  for (const query of ["quick_check", "journal_mode"]) {
+    const met: string[] = [];
+    calls.prepare = function (sql) {
+      if (!sql.includes(query)) return prepare.call(this, sql);
+      met.push(sql);
+      throw full;
+    };
+    try {
+      await assert.rejects(readBackup(data, copy), (error) => !(error instanceof BackupRefused));
+    } finally {
+      calls.prepare = prepare;
+    }
+    assert.equal(met.length, 1, query);
+  }
+});
+
+void test("a link or a folder in place of a database file is refused, and nothing is read through it", async () => {
+  const { data, copy } = await exported();
+  const outside = join(mkdtempSync(join(root, "outside-")), "notes");
+  writeFileSync(outside, "A file of the person's.");
+  for (const name of [DATABASE_FILE, `${DATABASE_FILE}-wal`]) {
+    for (const put of [(at: string) => symlinkSync(outside, at), (at: string) => mkdirSync(at)]) {
+      const odd = join(mkdtempSync(join(root, "odd-")), "copy");
+      cpSync(copy, odd, { recursive: true });
+      rmSync(join(odd, name), { force: true });
+      put(join(odd, name));
+      assert.equal(await refusal(data, odd), "notWorkspace", name);
+      await assert.rejects(stageBackup(data, odd, TIME), { reason: "notWorkspace" });
+    }
+  }
+  assert.deepEqual(readdirSync(data), ["workspace"]);
+});
+
+void test("the files of an approved CV count as missing when the copy lacks them", async () => {
+  const { data, copy, dir } = await exported();
+  const approval = { kind: "tailorApproved", kept: [], file: "resume.pdf", at: AT } as const;
+  const approved = openWorkspace(copy);
+  await approved(append(await approved(startRun(1, "codex")), [approval]));
+  assert.equal((await readBackup(data, copy)).missing, 2);
+  writeFileSync(join(copy, dir, "resume.pdf"), "%PDF-1.4");
+  assert.equal((await readBackup(data, copy)).missing, 1);
+  writeFileSync(join(copy, dir, "resume.json"), "{}");
+  assert.equal((await readBackup(data, copy)).missing, 0);
+});
+
+void test("a copy with a file missing says how many, and one with a link is not used", async () => {
+  const { data, folder, copy, dir } = await exported();
+  rmSync(join(copy, dir), { recursive: true });
+  assert.equal((await readBackup(data, copy)).missing, 1);
+  symlinkSync(root, join(copy, "linked"));
+  await assert.rejects(stageBackup(data, copy, TIME), BackupRefused);
+  assert.deepEqual(readdirSync(data), ["workspace"]);
+  assert.equal((await links(openWorkspace(folder))).length, 2);
+});
+
+void test("a copy of an earlier build's workspace opens with this build's migrations run", async () => {
+  const { data, folder, copy } = await exported();
+  inDatabase(
+    copy,
+    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language');
+     ALTER TABLE agent_choices DROP COLUMN cli_model;
+     ALTER TABLE applications DROP COLUMN board_form;
+     ALTER TABLE applications DROP COLUMN language;
+     ALTER TABLE qa_memory DROP COLUMN language_code;`,
+  );
+  await stageBackup(data, (await readBackup(data, copy)).folder, TIME);
+  await workspaceFolder(data);
+  assert.deepEqual(await links(openWorkspace(folder)), ["https://jobs.example.com/first"]);
+});

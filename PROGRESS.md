@@ -36,6 +36,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Wait for the feed's first move to its end before the thread tests scroll it, which failed the Release run on GitHub's Mac.
 - 2026-12-23 Test that no try of the agent to submit a filled Lever-style or Ashby-style form reaches the site.
 - 2026-12-23 Give the packer ready-made Mac and Windows icons, since its own converter hung on GitHub's machines.
+- 2026-12-23 Fix what the second review of kept data and restored backups found.
+- 2026-12-23 Fix what the first review of kept data and restored backups found.
 - 2026-12-23 Close a gap in how the checks read code, and count a reason in a pull request only where GitHub shows it.
 - 2026-12-23 Refuse a file name that Windows cannot hold.
 - 2026-12-23 Fix what the second review of the new checks found: a helper's own test, a division in a template, a narrowed list of languages, a quoted count and an error outside a test.
@@ -50,7 +52,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say in the release workflow which forms its guard suite tries.
 - 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
 - 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
-- 2026-12-23 Fix what the first review of kept data and restored backups found.
 - 2026-12-23 Upgrade hono in the lockfile for a new advisory, which only an archived spike uses.
 - 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
 - 2026-12-23 Refuse an unsigned Mac build that would delete a signed one's sign-ins, and an AppImage started without its sandbox. A release's tag now has to be on main with a lockdown probe recorded.
@@ -63,9 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Add a workflow that builds and starts the installers and drafts a release. It has not run on GitHub yet.
 - 2026-12-22 Ask for a test that fails without the change.
 - 2026-12-22 Fill a job board's own form after the person's yes.
-- 2026-12-22 Mark a saved application that goes by a job board's form.
-- 2026-12-22 Start the work that finishes the roadmap, in ten branches.
-- 2026-12-22 Keep the language an application goes out in.
-- 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
-- 2026-12-22 Build a dmg and a zip for each kind of Mac, and refuse one that lets macOS load any http address.
-- 2026-12-22 Bring back a CV's files when the power goes while they are saved.

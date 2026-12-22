@@ -4,9 +4,9 @@
 // Limits keep what a page's downloads take of the disk bounded: each file's bytes, how many come
 // at once, and how many an application's pages start in one launch, and its folder's room.
 import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, statfsSync } from "node:fs";
+import { mkdirSync, renameSync, rmdirSync, statfsSync } from "node:fs";
 import { lstat, readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/tab";
 import { applicationFolder } from "@applycalm/core/applications";
 import {
@@ -23,7 +23,7 @@ import {
   DOWNLOADS_A_LAUNCH,
   DOWNLOADS_AT_ONCE,
 } from "../shared/download-limits.ts";
-import { isMissing } from "./file-errors.ts";
+import { isFileError, isMissing } from "./file-errors.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -90,6 +90,19 @@ function setWhole(folder: string, application: number, path: string, name: strin
   }
 }
 
+/**
+ * Removes each folder the file at `path` waited in, up to the `downloading` folder of the workspace
+ * in `folder`. It keeps the thread, so no other file can come between.
+ */
+function clearWait(folder: string, path: string): void {
+  try {
+    for (let at = dirname(path); at !== downloadingIn(folder); at = dirname(at)) rmdirSync(at);
+  } catch (error) {
+    // Another file waits in the folder. An empty one the system holds goes at the next start.
+    if (!isFileError(error)) throw error;
+  }
+}
+
 interface Came {
   readonly application: number;
   /** Where the tab saved it while it came. */
@@ -143,6 +156,7 @@ async function keep(options: Keeping, came: Came, owed: () => number): Promise<v
     download = await kept(options, came, owed);
   } finally {
     await rm(came.path, { force: true });
+    clearWait(options.folder, came.path);
   }
   await note(options, came.application, download);
 }

@@ -3,6 +3,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmdirSync,
   writeFileSync,
@@ -176,6 +177,39 @@ void test("a file that cannot be read stops no start and is left as it is", asyn
   writeFileSync(file, "not a list");
   assert.equal((await startAgain(folder)).length, 1);
   assert.equal(readFileSync(file, "utf8"), "not a list");
+});
+
+void test("a record that cannot be read costs none of the others, and its file is set aside", async () => {
+  const { folder, application, notes, file } = await released();
+  const at = "2026-12-22T10:00:00.000Z";
+  const ended = { kind: "ended", application, note: { form: "4f0c", sent: true, at } };
+  const text = JSON.stringify([{ kind: "from another build" }, ended]);
+  writeFileSync(file, text);
+  assert.equal((await startAgain(folder)).length, 1);
+  assert.deepEqual((await notes()).at(-1), sent);
+  assert.equal(existsSync(file), false);
+  assert.equal(readFileSync(join(folder, "held-notes-unread-1.json"), "utf8"), text);
+  assert.deepEqual(await startAgain(folder), []);
+});
+
+void test("a file that cannot be read is set aside, never written over, once there is a new note", async () => {
+  const { folder, application, file } = await released();
+  const at = "2026-12-22T10:00:00.000Z";
+  const record = { kind: "ended", application, note: { form: "4f0c", sent: true, at } } as const;
+  for (const text of ["not a list", "nor this"]) {
+    writeFileSync(file, text);
+    const journal = heldJournal(folder);
+    await journal.replay(openWorkspace(folder), () => undefined);
+    journal.write([record]);
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), [record]);
+    journal.write([]);
+    assert.equal(existsSync(file), false);
+  }
+  const aside = readdirSync(folder).filter((name) => name.startsWith("held-notes-unread"));
+  assert.deepEqual(
+    aside.toSorted().map((name) => readFileSync(join(folder, name), "utf8")),
+    ["not a list", "nor this"],
+  );
 });
 
 void test("a journal that cannot be written is reported, and the note is still kept", async () => {

@@ -1,6 +1,6 @@
 // The files a page in the person's tab downloads, which go into the application's `downloads`
 // folder and which the feed names (ARCHITECTURE §4.5). Uploads never read from that folder.
-import { constants, lstatSync, renameSync } from "node:fs";
+import { closeSync, constants, openSync, renameSync, rmSync } from "node:fs";
 import { copyFile, link, lstat, mkdir, open, readdir, rm, stat, statfs } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
@@ -9,10 +9,16 @@ import { PRIVATE_FILE_MODE } from "./private-file.ts";
 import type { DownloadWhy } from "./run-events.ts";
 import { append, runsOf } from "./runs.ts";
 
-/** The name a page gave a file, as a name in the downloads folder: its last part only. */
+// What keepCopy calls a copy until it is whole, after the folder its file came in.
+const HALF_COPIED = /^\.(?:downloading|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.part$/;
+
+/**
+ * The name a page gave a file, as a name in the downloads folder: its last part only, and never
+ * one of a copy still being made, which a crash leaves to be removed.
+ */
 export function downloadName(name: string): string {
   const last = basename(name.replaceAll("\\", "/"));
-  return last === "" || last === "." || last === ".." ? "download" : last;
+  return ["", ".", ".."].includes(last) || HALF_COPIED.test(last) ? "download" : last;
 }
 
 const taken = (cause: unknown) =>
@@ -21,12 +27,16 @@ const taken = (cause: unknown) =>
 // A site that sends one file a hundred times is not given a hundred and first name.
 const MOST_NAMES = 100;
 
-/** Waits until the disk holds `staged`, which only the person may open. A link is refused. */
+/**
+ * Waits until the disk holds `staged`, which only the person may open. A symbolic link is refused.
+ * A file with a second name keeps its mode: the name may be the person's own, outside the
+ * workspace, or the one this app gave it before a crash, with the mode already set.
+ */
 async function settle(staged: string): Promise<void> {
   // Windows flushes a file only through a handle that may write it.
   const file = await open(staged, constants.O_RDWR | (constants.O_NOFOLLOW ?? 0));
   try {
-    await file.chmod(PRIVATE_FILE_MODE);
+    if ((await file.stat()).nlink === 1) await file.chmod(PRIVATE_FILE_MODE);
     await file.sync();
   } finally {
     await file.close();
@@ -66,6 +76,26 @@ async function linked(staged: string, to: string): Promise<boolean> {
 }
 
 /**
+ * Moves `copy` to `to`. False when a file has that name. A rename writes over a file, so an empty
+ * one of this app's own takes the name first, which the system gives to one program alone.
+ */
+function moved(copy: string, to: string): boolean {
+  try {
+    closeSync(openSync(to, "wx", PRIVATE_FILE_MODE));
+  } catch (cause) {
+    if (taken(cause)) return false;
+    throw cause;
+  }
+  try {
+    renameSync(copy, to);
+    return true;
+  } catch (cause) {
+    rmSync(to, { force: true });
+    throw cause;
+  }
+}
+
+/**
  * Copies `staged` into the folder `into`, for a disk that has no links. The copy gets a free name
  * once it is whole. One a crash cut off keeps its own hidden name, which the next try takes over.
  */
@@ -75,12 +105,7 @@ export async function keepCopy(staged: string, into: string, name: string): Prom
     await rm(copy, { force: true });
     await copyFile(staged, copy, constants.COPYFILE_EXCL);
     await settle(copy);
-    return await freeName(name, (file) => {
-      // A rename writes over a file, so nothing of this app may run between the look and it.
-      if (lstatSync(join(into, file), { throwIfNoEntry: false }) !== undefined) return false;
-      renameSync(copy, join(into, file));
-      return true;
-    });
+    return await freeName(name, (file) => moved(copy, join(into, file)));
   } finally {
     await rm(copy, { force: true });
   }
@@ -112,14 +137,20 @@ export interface Room {
   readonly free: number;
 }
 
-/** How many files the `downloads` folder `into` holds and their bytes, none when it is missing. */
+/**
+ * How many files the `downloads` folder `into` holds and their bytes, none when it is missing. A
+ * copy a crash cut off goes first. Files are kept one at a time, so none is still being made.
+ */
 async function heldIn(into: string): Promise<{ readonly files: number; readonly bytes: number }> {
   const names = await readdir(into).catch((cause: unknown) => {
     if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") return [];
     throw cause;
   });
-  const sizes = await Promise.all(names.map(async (name) => (await lstat(join(into, name))).size));
-  return { files: names.length, bytes: sizes.reduce((sum, size) => sum + size, 0) };
+  const cutOff = names.filter((name) => HALF_COPIED.test(name));
+  for (const name of cutOff) await rm(join(into, name), { force: true });
+  const whole = names.filter((name) => !HALF_COPIED.test(name));
+  const sizes = await Promise.all(whole.map(async (name) => (await lstat(join(into, name))).size));
+  return { files: whole.length, bytes: sizes.reduce((sum, size) => sum + size, 0) };
 }
 
 /**
