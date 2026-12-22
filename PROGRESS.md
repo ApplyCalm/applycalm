@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 First run with an AI's install and sign-in, and its buttons in Settings.
 - 2026-12-23 Take two races out of the end-to-end tests that failed on GitHub's slower Macs.
 - 2026-12-23 Keep the page in view when a CV goes from a small zoom to Fit width on a screen that rounds its place down.
+- 2026-12-23 Keep pictures of the job menu, snooze, Settled, the delete question and the notification settings.
 - 2026-12-23 Research where Arabic-speaking job seekers apply, and propose a route for each board.
 - 2026-12-23 Ask about the AI service in the person's Codex settings in plain words, with each address on its own line and what to do instead.
 - 2026-12-23 Compare the whole list of jobs in the workspace a restore sets aside.
