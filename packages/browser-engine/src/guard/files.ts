@@ -57,9 +57,14 @@ const isDone = (words: readonly string[], at: number): boolean =>
 
 const saidIn = (words: string) => wordsOf(words.replaceAll(/[&+]/g, " and "));
 
+// What parts two things a control does, as in "Upload CV / Submit application".
+const PARTS = /[;؛/|]/;
+
 /** Whether a control that says `words` sends the application, whatever else it does. */
 export const alsoSends = (words: string): boolean =>
-  saidIn(words).some((word, at, each) => isOne(word, SENDS) && isDone(each, at));
+  words
+    .split(PARTS)
+    .some((part) => saidIn(part).some((word, at, each) => isOne(word, SENDS) && isDone(each, at)));
 
 /** Whether a control that says `words` takes a file of this computer, and does nothing else. */
 export function takesFile(words: string): boolean {

@@ -70,11 +70,21 @@ void test("what a button says it does besides taking a file is told from what th
   for (const name of [
     "Upload CV and apply",
     "Upload, then submit",
+    "Upload CV; submit application",
+    "Upload CV / Submit application",
+    "إرفاق السيرة؛ إرسال الطلب",
     "إرفاق السيرة وتقديم الطلب",
     "Send",
   ])
     assert.equal(alsoSends(name), true, name);
-  for (const name of ["Upload your CV to apply", "ارفع سيرتك الذاتية للتقديم", "Upload CV", ""])
+  for (const name of [
+    "Upload your CV to apply",
+    "To apply, upload your CV",
+    "Upload a CV/letter to apply",
+    "ارفع سيرتك الذاتية للتقديم",
+    "Upload CV",
+    "",
+  ])
     assert.equal(alsoSends(name), false, name);
 });
 

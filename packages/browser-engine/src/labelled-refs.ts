@@ -53,11 +53,12 @@ export const ownOf = (tab: Page, ref: string): Own | undefined => own.get(tab)?.
 const placesIn = (now: Pair[], before: Pair[]): number[] =>
   now.map(({ input }) => before.findIndex((each) => each.input === input));
 
-/** Whether `found` still holds the control `own`, with the same role and name. */
+/** Whether `found` still holds the control `own`, with the same role, name and drawn labels. */
 export async function sameIn({ pairs, at, said }: Own, found: InFrame): Promise<boolean> {
   const places = await found.pairs.evaluate(placesIn, pairs);
   const now = found.said[places.indexOf(at)];
-  return now?.role === said.role && now.name === said.name;
+  const drawn = JSON.stringify(said.drawn);
+  return now?.role === said.role && now.name === said.name && JSON.stringify(now.drawn) === drawn;
 }
 
 /** The refs the last read gave those of `found` that it showed too, each by its place. */
