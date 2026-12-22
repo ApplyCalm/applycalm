@@ -42,6 +42,47 @@
       "detailed": "Detailed",
       "description": "How much of the agent's work you see. Detailed adds everything it did in ApplyCalm and whether it worked. It never shows what the agent typed."
     },
+    "textSize": {
+      "label": "Text size",
+      "description": "How large the words on ApplyCalm's screens are. Pages in the browser keep their own size.",
+      "standard": "Standard",
+      "large": "Large",
+      "larger": "Larger"
+    },
+    "contrast": {
+      "label": "Contrast",
+      "description": "More contrast makes words and lines stand out from what is behind them.",
+      "standard": "Standard",
+      "more": "More"
+    },
+    "motion": {
+      "label": "Motion",
+      "description": "With less motion, nothing spins or slides, and lists jump to their place.",
+      "system": "Follow the system",
+      "less": "Less motion"
+    },
+    "timeFormat": {
+      "label": "Time",
+      "description": "How ApplyCalm writes the time of day.",
+      "language": "The language's",
+      "h12": "12-hour",
+      "h24": "24-hour"
+    },
+    "sendKey": {
+      "label": "Send a message with",
+      "description": "Shift + Enter always starts a new line.",
+      "mod": "{{mod}} + Enter",
+      "enter": "Enter",
+      "forLines": "{{keys}} for several lines"
+    },
+    "askBefore": {
+      "archive": "Before archiving an application",
+      "archiveNote": "Archiving stops a run. You can reopen the application from its record.",
+      "forget": "Before removing a saved answer",
+      "forgetNote": "A removed answer can't be brought back.",
+      "ask": "Ask me",
+      "dont": "Don't ask"
+    },
     "browserLook": {
       "label": "Pages in the browser",
       "description": "A site that has a light and a dark look shows the one you pick."
@@ -393,7 +434,10 @@
     "close": "Close",
     "general": {
       "title": "General",
-      "section": "Language and appearance"
+      "section": "Language and appearance",
+      "messages": "Messages",
+      "asks": "Ask first",
+      "asksNote": "ApplyCalm always asks before your details go to a new site, before an entry leaves your profile, before an application is deleted and before you sign out."
     },
     "browser": {
       "title": "Browser",

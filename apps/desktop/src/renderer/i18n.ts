@@ -5,6 +5,7 @@ import { initReactI18next, useTranslation } from "react-i18next";
 import type en from "../../locales/en/app.json";
 import { messageResources, SOURCE_LANGUAGE } from "../shared/languages.ts";
 import { type Digits, directionOf, type Language, LanguageSchema } from "../shared/settings.ts";
+import { ChoicesContext } from "./choices.ts";
 import { type Locale, localeOf } from "./format.ts";
 
 declare module "i18next" {
@@ -49,7 +50,7 @@ export function useLanguage(): Language {
 /** The digits the person chose. */
 export const DigitsContext = createContext<Digits>("latn");
 
-/** The page's language with the person's digits, for every date, time and number drawn in it. */
+/** The page's language with the person's digits and clock, for every date, time and number in it. */
 export function useLocale(): Locale {
-  return localeOf(useLanguage(), use(DigitsContext));
+  return localeOf(useLanguage(), use(DigitsContext), use(ChoicesContext).timeFormat);
 }

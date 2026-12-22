@@ -369,3 +369,37 @@ void test("the look of the person's own Codex stays through a change of somethin
   await keeper.change({ appearance: "dark" });
   assert.deepEqual((await readSettings(file, ["en"])).settings.ownCodex, ownCodex);
 });
+
+// The settings of docs/T3_FEATURES.md's row on font size, contrast, motion, time format, send key
+// and confirmations. A settings file that has none of them reads as the app was before them.
+const INTERFACE = {
+  textSize: "larger",
+  contrast: "more",
+  motion: "less",
+  timeFormat: "24",
+  sendKey: "modEnter",
+  askBeforeArchive: false,
+  askBeforeForget: false,
+} as const;
+
+void test("each interface choice is kept beside the ones before it, and read back", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  for (const [name, value] of Object.entries(INTERFACE))
+    await keeper.change(Schema.decodeUnknownSync(SettingsChangeSchema)({ [name]: value }));
+  await keeper.change({ language: "ar" });
+  const kept = { language: "ar", appearance: "system", ...INTERFACE };
+  assert.deepEqual(keeper.current(), kept);
+  assert.deepEqual(await readSettings(file, ["en"]), { settings: kept });
+});
+
+void test("an interface choice the app does not offer is refused", () => {
+  const isChange = Schema.is(SettingsChangeSchema);
+  assert.equal(isChange({ textSize: "large" }), true);
+  assert.equal(isChange({ textSize: "huge" }), false);
+  assert.equal(isChange({ contrast: 200 }), false);
+  assert.equal(isChange({ motion: "none" }), false);
+  assert.equal(isChange({ timeFormat: "h23" }), false);
+  assert.equal(isChange({ sendKey: "shiftEnter" }), false);
+  assert.equal(isChange({ askBeforeArchive: "no" }), false);
+});

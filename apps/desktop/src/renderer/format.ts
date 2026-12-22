@@ -1,14 +1,23 @@
 // Dates, times, durations and money in the language's own form (DESIGN.md, Type).
+import type { Choices } from "../shared/choices.ts";
 import { type Digits, directionOf, type Language } from "../shared/settings.ts";
 
-/** A language, and the digits its numbers are written in when it has a choice of them. */
-export type Locale = Language | `${Language}-u-nu-${Digits}`;
+/** A language, with the clock the person chose and the digits, when it has a choice of them. */
+export type Locale = Language | `${Language}-u-${string}`;
+
+const CLOCKS = { language: [], "12": ["hc-h12"], "24": ["hc-h23"] } as const;
 
 /** Whether the person may choose the digits: Arabic is written with 0123 and with ٠١٢٣. */
 export const offersDigits = (language: Language): boolean => language === "ar";
 
-export const localeOf = (language: Language, digits: Digits): Locale =>
-  offersDigits(language) ? `${language}-u-nu-${digits}` : language;
+export function localeOf(
+  language: Language,
+  digits: Digits,
+  timeFormat: Choices["timeFormat"] = "language",
+): Locale {
+  const asked = [...CLOCKS[timeFormat], ...(offersDigits(language) ? [`nu-${digits}`] : [])];
+  return asked.length === 0 ? language : `${language}-u-${asked.join("-")}`;
+}
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

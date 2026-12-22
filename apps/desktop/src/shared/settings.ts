@@ -3,6 +3,7 @@ import { type CliProvider, cliModelOf, cliProviders } from "@applycalm/harness-b
 import { piLevels } from "@applycalm/harness-bridge/pi/model-options";
 import { Schema } from "effect";
 import { LookSchema } from "./browser.ts";
+import { choiceFields } from "./choices.ts";
 import { type Language, LANGUAGES, languageOfTag, SOURCE_LANGUAGE } from "./languages.ts";
 
 export const LanguageSchema = Schema.Literals(LANGUAGES);
@@ -182,6 +183,7 @@ export const SettingsSchema = Schema.Struct({
   offMenu: Schema.optionalKey(Schema.Array(MenuProviderSchema)),
   ...whileWorking,
   ...settling,
+  ...choiceFields,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
@@ -241,6 +243,7 @@ export const SettingsChangeSchema = Schema.Struct({
   setup: Schema.optionalKey(Schema.Literals([...SETUP_STEPS, "done"])),
   ...whileWorking,
   ...settling,
+  ...choiceFields,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),

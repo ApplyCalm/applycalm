@@ -60,7 +60,7 @@ function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: 
     <a
       href={`${base}settings/${place}`}
       aria-current={selected ? "true" : undefined}
-      className={`flex h-14 items-center gap-3 px-4 hover:bg-sunken aria-[current=true]:bg-line ${RING}`}
+      className={`flex h-14 items-center gap-3 px-4 hover:bg-sunken aria-[current=true]:bg-lit ${RING}`}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">

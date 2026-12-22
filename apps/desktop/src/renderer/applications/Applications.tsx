@@ -132,7 +132,7 @@ function Row({ application, href, now, selected, narrow }: RowProps) {
       ref={row}
       href={href}
       aria-current={selected ? "true" : undefined}
-      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-line ${FOCUS}`}
+      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-lit ${FOCUS}`}
     >
       <Initial company={application.company} />
       <span className="flex min-w-0 flex-1 flex-col">

@@ -21,6 +21,7 @@
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-line: var(--line);
+  --color-lit: var(--lit);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
@@ -44,22 +45,35 @@
   --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif;
   /* The brief's five sizes: counts and times, second lines, body, headings, the role. */
   --text-*: initial;
-  --text-meta: 12px;
-  --text-small: 13px;
-  --text-body: 14px;
-  --text-heading: 16px;
-  --text-title: 20px;
+  /* A larger Text size in Settings sets its own five on the root (data-text-size, below). */
+  --text-meta: var(--size-meta, 12px);
+  --text-small: var(--size-small, 13px);
+  --text-body: var(--size-body, 14px);
+  --text-heading: var(--size-heading, 16px);
+  --text-title: var(--size-title, 20px);
   /* The sidebar's width where nobody drags it: the Settings window and the overlay (DESIGN.md, Panes). */
   --spacing-sidebar: 248px;
   /* The list beside an open record, as wide as the agent pane's starting width beside the browser. */
   --spacing-list: 400px;
   --spacing-list-narrow: 360px;
+  /* The time beside each step of the feed, on one line at every text size. */
+  --spacing-time: var(--size-time, 64px);
   /* Under this width the sidebar hides, and its button shows it over the panes. */
   --breakpoint-*: initial;
   --breakpoint-wide: 1200px;
   --shadow-*: initial;
   --shadow-sheet: 0 1px 2px var(--shade), 0 4px 12px var(--shade);
   --shadow-menu: 0 4px 16px var(--shade);
+}
+
+/* Less motion, chosen in the person's system or in ApplyCalm's Settings. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  :root[data-motion="less"] & {
+    @slot;
+  }
 }
 
 /* Find marks its matches without changing the feed's words (find-marks.ts). A bare ::highlight
@@ -88,6 +102,7 @@
   --ink: #1d1c1a;
   --ink-muted: #5c5952;
   --line: #dedad1;
+  --lit: #dedad1;
   --line-strong: #8c877c;
   --accent: #2b4a78;
   --accent-soft: #e4e9f1;
@@ -106,6 +121,20 @@
   --shade: rgb(29 28 26 / 0.12);
 }
 
+/* More contrast, chosen in Settings: the same grounds, with text at 7 to 1 and lines at 3 to 1. A
+   site's page and a CV's sheet keep their own colours. */
+:root[data-contrast="more"] {
+  --ink: #000000;
+  --ink-muted: #3f3c37;
+  --line: #8c877c;
+  --line-strong: #5c5952;
+  --accent: #1f3a63;
+  --accent-ink: #14263f;
+  --attention: #623c00;
+  --success: #1c4a2e;
+  --danger: #841d14;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
@@ -116,6 +145,7 @@
     --ink: #ededeb;
     --ink-muted: #a6a49f;
     --line: #2e2e2e;
+    --lit: #2e2e2e;
     --line-strong: #6e6e6e;
     --accent: #93b2e0;
     --accent-soft: #1f2733;
@@ -133,10 +163,42 @@
     --account-purple: #bda0ee;
     --shade: rgb(0 0 0 / 0.5);
   }
+
+  :root[data-contrast="more"] {
+    --ink: #ffffff;
+    --ink-muted: #cfccc6;
+    --line: #6e6e6e;
+    --line-strong: #a6a49f;
+    --accent: #b5ccee;
+    --accent-ink: #e6effc;
+    --attention: #f0cc80;
+    --success: #a3deb8;
+    --danger: #f5b3a7;
+  }
 }
 
 html {
   background: var(--surface);
+}
+
+/* Text size, chosen in Settings. T3 Code raises the root's size instead, and with it every space.
+   Here the spaces stay on their steps and only the words grow. */
+:root[data-text-size="large"] {
+  --size-meta: 14px;
+  --size-small: 15px;
+  --size-body: 16px;
+  --size-heading: 18px;
+  --size-title: 22px;
+  --size-time: 76px;
+}
+
+:root[data-text-size="larger"] {
+  --size-meta: 15px;
+  --size-small: 16px;
+  --size-body: 18px;
+  --size-heading: 20px;
+  --size-title: 24px;
+  --size-time: 80px;
 }
 
 /* The root stays at 16 px, so each of Tailwind's spacing steps is 4 px. Text starts at 14 px. */

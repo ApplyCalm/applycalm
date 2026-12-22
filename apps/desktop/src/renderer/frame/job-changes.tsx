@@ -26,7 +26,7 @@ export function useSaveJob() {
   };
 }
 
-async function archive(id: string, address: PageAddress) {
+export async function archive(id: string, address: PageAddress) {
   const kept = await window.applycalm.moveApplication({
     application: id,
     status: "archived",

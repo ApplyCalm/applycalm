@@ -114,6 +114,19 @@ void test("English has one form of digits, whatever was chosen for Arabic", () =
   assert.equal(count(12_345, localeOf("en", "arab")), "12,345");
 });
 
+void test("a time follows the form of the clock the person chose, in each language", () => {
+  const evening = new Date(2026, 11, 1, 21, 5);
+  assert.equal(clock(evening, localeOf("en", "latn", "language")), "9:05 PM");
+  assert.equal(clock(evening, localeOf("en", "latn", "12")), "9:05 PM");
+  assert.equal(clock(evening, localeOf("en", "latn", "24")), "21:05");
+  assert.equal(clock(evening, localeOf("ar", "latn", "12")), "9:05 م");
+  assert.equal(clock(evening, localeOf("ar", "latn", "24")), "21:05");
+  assert.equal(clock(evening, localeOf("ar", "arab", "24")), "٢١:٠٥");
+  // Midnight is 0 on the 24-hour clock, and the digits and the numbers stay as they were.
+  assert.equal(clock(new Date(2026, 11, 1, 0, 7), localeOf("en", "latn", "24")), "00:07");
+  assert.equal(count(12_345, localeOf("ar", "arab", "24")), "١٢٬٣٤٥");
+});
+
 void test("a person's own words set in the app's line keep their own direction, isolated", () => {
   // A CV named in Arabic and Latin letters, inside an English line, as the CV's chip shows it.
   assert.equal(isolated("CV دعم Support"), "⁨CV دعم Support⁩");

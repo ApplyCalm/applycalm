@@ -1,0 +1,114 @@
+// The colour tokens of every look a person can pick, read from the sheet itself: text on each
+// ground keeps WCAG's ratio, and the stronger contrast keeps the higher one (DESIGN.md, Colour).
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+const css = readFileSync(join(import.meta.dirname, "..", "src", "styles.css"), "utf8");
+const DARK = "@media (prefers-color-scheme: dark) {";
+
+type Tokens = Readonly<Record<string, string>>;
+
+/** The colours a rule sets, by name, from the first rule of `sheet` whose selectors hold `selector`. */
+function rule(sheet: string, selector: string): Tokens {
+  const at = sheet.indexOf(selector);
+  assert.notEqual(at, -1, `no rule for ${selector}`);
+  const body = sheet.slice(sheet.indexOf("{", at), sheet.indexOf("}", at));
+  return Object.fromEntries(
+    [...body.matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)].map(([, name = "", value = ""]) => [
+      name,
+      value,
+    ]),
+  );
+}
+
+const dark = css.slice(css.indexOf(DARK));
+const light = css.slice(css.indexOf("\n:root,"), css.indexOf(DARK));
+const LOOKS = [
+  ["light", light, "\n:root,"],
+  ["dark", dark, ":root {"],
+] as const;
+
+function luminance(hex: string): number {
+  const channel = (start: number) => {
+    const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+function ratio(one: string, other: string): number {
+  const [low = 0, high = 0] = [luminance(one), luminance(other)].toSorted((a, b) => a - b);
+  return (high + 0.05) / (low + 0.05);
+}
+
+const GROUNDS = ["surface", "sunken", "raised", "paper"] as const;
+const TEXTS = ["ink", "ink-muted", "accent", "attention", "success", "danger"] as const;
+
+/** The pairs of `tokens` that stay under `least`, each with its ratio. */
+function tooClose(tokens: Tokens, texts: readonly string[], least: number): string[] {
+  const pairs = [
+    ...texts.flatMap((text) => GROUNDS.map((ground) => [text, ground] as const)),
+    ...(least >= 4.5
+      ? ([
+          ["accent-ink", "accent-soft"],
+          ["on-accent", "accent"],
+        ] as const)
+      : []),
+  ];
+  return pairs.flatMap(([text, ground]) => {
+    const found = ratio(tokens[text] ?? "", tokens[ground] ?? "");
+    return found >= least ? [] : [`${text} on ${ground}: ${found.toFixed(2)}`];
+  });
+}
+
+for (const [name, sheet, base] of LOOKS) {
+  void test(`text and edges can be told from every ground (${name})`, () => {
+    const tokens = rule(sheet, base);
+    assert.deepEqual(tooClose(tokens, TEXTS, 4.5), []);
+    assert.deepEqual(tooClose(tokens, ["line-strong"], 3), []);
+  });
+
+  void test(`More contrast keeps 7 to 1 for text and 3 to 1 for every line (${name})`, () => {
+    const tokens = { ...rule(sheet, base), ...rule(sheet, ':root[data-contrast="more"]') };
+    assert.deepEqual(tooClose(tokens, TEXTS, 7), []);
+    assert.deepEqual(tooClose(tokens, ["line-strong"], 4.5), []);
+    assert.deepEqual(tooClose(tokens, ["line"], 3), []);
+    // A chosen or hovered row keeps its light fill, so its words stay as clear as they were.
+    const onLit = TEXTS.map((text) => ratio(tokens[text] ?? "", tokens["lit"] ?? ""));
+    assert.ok(
+      onLit.every((found) => found >= 4.5),
+      onLit.join(),
+    );
+  });
+}
+
+void test("each larger text size raises all five sizes, and keeps their order", () => {
+  const SIZES = ["meta", "small", "body", "heading", "title"];
+  const sizesIn = (sheet: string) =>
+    SIZES.map((name) =>
+      Number(new RegExp(`--(?:text|size)-${name}: \\D*(\\d+)px`).exec(sheet)?.[1]),
+    );
+  const after = (selector: string) => css.slice(css.indexOf(selector));
+  const steps = [
+    css,
+    after(':root[data-text-size="large"]'),
+    after(':root[data-text-size="larger"]'),
+  ];
+  const [standard = [], large = [], larger = []] = steps.map(sizesIn);
+  assert.deepEqual(standard, [12, 13, 14, 16, 20]);
+  for (const sizes of [standard, large, larger])
+    assert.deepEqual(
+      sizes,
+      sizes.toSorted((a, b) => a - b),
+    );
+  assert.ok(
+    large.every((size, at) => size > (standard[at] ?? Infinity)),
+    large.join(),
+  );
+  assert.ok(
+    larger.every((size, at) => size > (large[at] ?? Infinity)),
+    larger.join(),
+  );
+});

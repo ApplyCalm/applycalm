@@ -1,6 +1,8 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { choicesOf } from "../shared/choices.ts";
 import { directionOf, type Settings } from "../shared/settings.ts";
+import { ChoicesContext } from "./choices.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { searchOfNew } from "./applications/search-route.ts";
@@ -165,6 +167,18 @@ function useBehind() {
   return { behind, keep, address };
 }
 
+/** What the person chose in Settings, for every part of the page that follows it. */
+function Chosen({ settings, children }: { settings: Settings; readonly children: ReactNode }) {
+  const choices = useMemo(() => choicesOf(settings), [settings]);
+  return (
+    <DirectionProvider direction={directionOf(settings.language)}>
+      <DigitsContext value={settings.digits ?? "latn"}>
+        <ChoicesContext value={choices}>{children}</ChoicesContext>
+      </DigitsContext>
+    </DirectionProvider>
+  );
+}
+
 /**
  * The app's page for the address, or a preview page of the design when the address starts with
  * #preview/ (DESIGN.md step 4).
@@ -192,27 +206,25 @@ export function Root({ initial, setAside }: RootProps) {
   useSetupLeft(page, state);
   const preview = `#${route}`.startsWith(PREVIEW);
   return (
-    <DirectionProvider direction={directionOf(state.settings.language)}>
-      <DigitsContext value={state.settings.digits ?? "latn"}>
-        <FindRequest value={find}>
-          {preview ? (
-            <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
-          ) : (
-            <LiveFrame>
-              <CommandDismissed value={cover.dismissed}>
-                <CoveredContext value={settings || cover.held}>
-                  <PageAddressContext value={address}>
-                    <AppPage route={page} state={state} />
-                  </PageAddressContext>
-                </CoveredContext>
-              </CommandDismissed>
-              {settings ? (
-                <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
-              ) : null}
-            </LiveFrame>
-          )}
-        </FindRequest>
-      </DigitsContext>
-    </DirectionProvider>
+    <Chosen settings={state.settings}>
+      <FindRequest value={find}>
+        {preview ? (
+          <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
+        ) : (
+          <LiveFrame>
+            <CommandDismissed value={cover.dismissed}>
+              <CoveredContext value={settings || cover.held}>
+                <PageAddressContext value={address}>
+                  <AppPage route={page} state={state} />
+                </PageAddressContext>
+              </CoveredContext>
+            </CommandDismissed>
+            {settings ? (
+              <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
+            ) : null}
+          </LiveFrame>
+        )}
+      </FindRequest>
+    </Chosen>
   );
 }

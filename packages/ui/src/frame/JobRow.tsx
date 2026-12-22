@@ -43,7 +43,7 @@ export function JobRow({ row, menu, onPick, compact, drop, children, ...link }: 
         href={row.href}
         onClick={onPick}
         aria-haspopup={menu ? "dialog" : undefined}
-        className={`${ITEM} ${compact ? "h-8" : "h-11"} group-hover:bg-line aria-[current=page]:bg-accent-soft data-over:bg-line data-over:ring-1 data-over:ring-accent`}
+        className={`${ITEM} ${compact ? "min-h-8" : "min-h-11"} group-hover:bg-lit aria-[current=page]:bg-accent-soft data-over:bg-lit data-over:ring-1 data-over:ring-accent`}
       >
         {children}
       </a>

@@ -107,6 +107,8 @@ const ENTER = {
   key: "Enter",
   shiftKey: false,
   altKey: false,
+  metaKey: false,
+  ctrlKey: false,
   repeat: false,
   isComposing: false,
   keyCode: 13,
@@ -115,23 +117,45 @@ const ENTER = {
 // T3 Code's rule (composer-logic.ts, composerSubmissionIntentForKey), which the council asked for.
 // The rule reads no Ctrl and no Cmd, so Enter with either sends, as it does in T3 Code.
 void test("Enter sends, and any other key is left to the field", () => {
-  assert.equal(enterDoes(ENTER), "send");
-  assert.equal(enterDoes({ ...ENTER, key: "a", keyCode: 65 }), "leave");
+  assert.equal(enterDoes(ENTER, "enter", LINE), "send");
+  assert.equal(enterDoes({ ...ENTER, key: "a", keyCode: 65 }, "enter", LINE), "leave");
 });
 
 void test("Enter with Shift or Alt is left to the field", () => {
-  assert.equal(enterDoes({ ...ENTER, shiftKey: true }), "leave");
-  assert.equal(enterDoes({ ...ENTER, altKey: true }), "leave");
+  assert.equal(enterDoes({ ...ENTER, shiftKey: true }, "enter", LINE), "leave");
+  assert.equal(enterDoes({ ...ENTER, altKey: true }, "enter", LINE), "leave");
 });
 
 void test("an Enter that belongs to an input method is left to it", () => {
-  assert.equal(enterDoes({ ...ENTER, isComposing: true }), "leave");
+  assert.equal(enterDoes({ ...ENTER, isComposing: true }, "enter", LINE), "leave");
   // Chromium reports the Enter that picks a candidate with key code 229 and isComposing false.
-  assert.equal(enterDoes({ ...ENTER, keyCode: 229 }), "leave");
+  assert.equal(enterDoes({ ...ENTER, keyCode: 229 }, "enter", LINE), "leave");
 });
 
 void test("a held Enter sends once and writes no line after it", () => {
-  assert.equal(enterDoes({ ...ENTER, repeat: true }), "nothing");
+  assert.equal(enterDoes({ ...ENTER, repeat: true }, "enter", LINE), "nothing");
+});
+
+// T3 Code's Send messages with (settings.ts, sendShortcut; composerRequiresModifier).
+const WITH_MOD = { ...ENTER, metaKey: true };
+
+void test("where Cmd or Ctrl sends always, Enter alone writes a line", () => {
+  assert.equal(enterDoes(ENTER, "modEnter", "One line"), "leave");
+  assert.equal(enterDoes({ ...ENTER, repeat: true }, "modEnter", "One line"), "leave");
+  assert.equal(enterDoes(WITH_MOD, "modEnter", "One line"), "send");
+  assert.equal(enterDoes({ ...ENTER, ctrlKey: true }, "modEnter", "One line"), "send");
+  assert.equal(enterDoes({ ...WITH_MOD, repeat: true }, "modEnter", "One line"), "nothing");
+  assert.equal(enterDoes({ ...WITH_MOD, isComposing: true }, "modEnter", "One line"), "leave");
+});
+
+void test("where it sends messages of several lines, Enter still sends a message of one", () => {
+  assert.equal(enterDoes(ENTER, "modEnterForLines", "One line"), "send");
+  assert.equal(enterDoes(ENTER, "modEnterForLines", "One line\nand another"), "leave");
+  assert.equal(enterDoes(WITH_MOD, "modEnterForLines", "One line\nand another"), "send");
+});
+
+void test("Enter with Cmd or Ctrl sends whatever was chosen, as before", () => {
+  assert.equal(enterDoes(WITH_MOD, "enter", "One line\nand another"), "send");
 });
 
 void test("the second press of a double press that began on the send or queue button is no Stop", () => {

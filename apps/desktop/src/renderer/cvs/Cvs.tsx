@@ -35,7 +35,7 @@ function CvRow({ cv, selected, now }: CvRowProps) {
     <a
       href={`${base}cv/${cv.id}`}
       aria-current={selected ? "true" : undefined}
-      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-line ${FOCUS}`}
+      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-lit ${FOCUS}`}
     >
       <span
         aria-hidden="true"

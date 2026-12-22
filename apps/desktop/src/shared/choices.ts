@@ -1,0 +1,43 @@
+// How the app reads, moves and asks on this computer, as the person chose it in Settings: T3
+// Code's font size, contrast, motion, time format, send key and confirmations. A choice nobody
+// made is absent from settings.json, and the app is then as it was before the choices.
+import { Schema } from "effect";
+
+export const TEXT_SIZES = ["standard", "large", "larger"] as const;
+export const CONTRASTS = ["standard", "more"] as const;
+export const MOTIONS = ["system", "less"] as const;
+export const TIME_FORMATS = ["language", "12", "24"] as const;
+export const SEND_KEYS = ["enter", "modEnterForLines", "modEnter"] as const;
+
+export const choiceFields = {
+  textSize: Schema.optionalKey(Schema.Literals(TEXT_SIZES)),
+  contrast: Schema.optionalKey(Schema.Literals(CONTRASTS)),
+  motion: Schema.optionalKey(Schema.Literals(MOTIONS)),
+  timeFormat: Schema.optionalKey(Schema.Literals(TIME_FORMATS)),
+  sendKey: Schema.optionalKey(Schema.Literals(SEND_KEYS)),
+  askBeforeArchive: Schema.optionalKey(Schema.Boolean),
+  askBeforeForget: Schema.optionalKey(Schema.Boolean),
+};
+
+const Made = Schema.Struct(choiceFields);
+type MadeChoices = typeof Made.Type;
+/** Each choice, with its default where the person made none. */
+export type Choices = Required<MadeChoices>;
+
+export const DEFAULT_CHOICES: Choices = {
+  textSize: "standard",
+  contrast: "standard",
+  motion: "system",
+  timeFormat: "language",
+  sendKey: "enter",
+  askBeforeArchive: true,
+  askBeforeForget: true,
+};
+
+/** The choices among `settings`, and nothing else of them. */
+export const madeChoices: (settings: unknown) => MadeChoices = Schema.decodeUnknownSync(Made);
+
+export const choicesOf = (settings: unknown): Choices => ({
+  ...DEFAULT_CHOICES,
+  ...madeChoices(settings),
+});

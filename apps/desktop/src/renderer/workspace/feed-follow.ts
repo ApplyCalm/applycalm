@@ -1,6 +1,7 @@
 // How the feed keeps its place: on its newest entry until the person reads back, still while
 // find holds it, and at the entry a mark of the rail goes to.
 import { createContext, type RefObject } from "react";
+import { lessMotion } from "../choices.ts";
 import { roomAbove } from "./rail-view.ts";
 
 // Within this distance of the end the feed follows its newest entry, as T3 Code's timeline does.
@@ -49,8 +50,7 @@ function endOf(feed: HTMLElement): number {
   return Math.max(0, Math.floor(end));
 }
 
-const moves = (): ScrollBehavior =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+const moves = (): ScrollBehavior => (lessMotion() ? "auto" : "smooth");
 
 /** The feed's place: whether it follows its end, is held by find, or is on its way to an entry. */
 function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {

@@ -1,7 +1,9 @@
-import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, use, useRef } from "react";
 import { inputDirection } from "@applycalm/ui";
 import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
+import type { Choices } from "../../shared/choices.ts";
+import { ChoicesContext } from "../choices.ts";
 import { type BoxDraft, boxes, waiting } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import {
@@ -60,10 +62,11 @@ interface ComposerProps {
 
 // Enter sends, and with Shift it starts a new line, as in T3 Code. A held Enter writes no line
 // into the box the first press emptied.
-function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
-  const { key, shiftKey, altKey, repeat, keyCode } = event;
+function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, sendKey: Choices["sendKey"]): void {
+  const { key, shiftKey, altKey, metaKey, ctrlKey, repeat, keyCode } = event;
   const { isComposing } = event.nativeEvent;
-  const does = enterDoes({ key, shiftKey, altKey, repeat, isComposing, keyCode });
+  const press = { key, shiftKey, altKey, metaKey, ctrlKey, repeat, isComposing, keyCode };
+  const does = enterDoes(press, sendKey, event.currentTarget.value);
   if (does === "leave") return;
   event.preventDefault();
   if (does === "send") event.currentTarget.form?.requestSubmit();
@@ -216,6 +219,7 @@ function DraftFiles({
 export function Composer(props: ComposerProps) {
   const { working, placeholder, onSend, onStop, tools, run, max } = props;
   const { t } = useTranslation();
+  const { sendKey } = use(ChoicesContext);
   const key = useDraftKey();
   const [{ text, unsent, sending: busy = false }, change] = useKept(boxes, key);
   const files = usePictures(props, key);
@@ -252,7 +256,7 @@ export function Composer(props: ComposerProps) {
           placeholder={files.asks ?? placeholder ?? t("composer.placeholder")}
           value={text}
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
-          onKeyDown={sendOnEnter}
+          onKeyDown={(event) => sendOnEnter(event, sendKey)}
           onPaste={files.onPaste}
           className={`${FIELD} ${height}`}
         />

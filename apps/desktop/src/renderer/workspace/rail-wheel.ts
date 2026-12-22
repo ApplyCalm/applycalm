@@ -1,5 +1,6 @@
 // The wheel over the rail scrolls the feed under it, as T3 Code's timelineMinimapWheel.ts: at once
 // for a trackpad and under reduced motion, and in a short glide for a mouse wheel's notch.
+import { lessMotion } from "../choices.ts";
 const GLIDE_MS = 150;
 // A trackpad's wheelDeltaY is its deltaY once or three times over. A mouse wheel's is not.
 const PRECISE_RATIOS = [1, 3];
@@ -84,7 +85,7 @@ export function wheelToFeed(event: WheelEvent, feed: HTMLElement): void {
   if (event.defaultPrevented || event.ctrlKey || event.deltaY === 0 || sideways) return;
   event.preventDefault();
   const distance = pixelsOf(event, feed);
-  if (precise(event) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (precise(event) || lessMotion()) {
     stopGlide(feed);
     feed.scrollBy({ top: distance });
     return;

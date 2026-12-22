@@ -1,3 +1,4 @@
+import type { Choices } from "../../shared/choices.ts";
 import type { StopPhase } from "./stop-phase.ts";
 
 /** The id of the message box's field, which takes the focus back from a control that leaves. */
@@ -100,6 +101,8 @@ export interface KeyPress {
   readonly key: string;
   readonly shiftKey: boolean;
   readonly altKey: boolean;
+  readonly metaKey: boolean;
+  readonly ctrlKey: boolean;
   readonly repeat: boolean;
   readonly isComposing: boolean;
   readonly keyCode: number;
@@ -108,10 +111,19 @@ export interface KeyPress {
 /**
  * What a key press in the field does, by T3 Code's rule (`composerSubmissionIntentForKey`). Enter
  * sends. With Shift or Alt, or while an input method has it, the field keeps the key. Chromium
- * gives the Enter that picks a candidate key code 229. A held Enter does nothing more.
+ * gives the Enter that picks a candidate key code 229. A held Enter does nothing more. Where the
+ * person chose that Cmd or Ctrl sends, always or for a `text` of several lines, Enter alone
+ * writes a line.
  */
-export function enterDoes(press: KeyPress): "send" | "leave" | "nothing" {
+export function enterDoes(
+  press: KeyPress,
+  sendKey: Choices["sendKey"],
+  text: string,
+): "send" | "leave" | "nothing" {
   const { key, shiftKey, altKey, repeat, isComposing, keyCode } = press;
   if (key !== "Enter" || shiftKey || altKey || isComposing || keyCode === 229) return "leave";
+  const needsMod =
+    sendKey === "modEnter" || (sendKey === "modEnterForLines" && text.includes("\n"));
+  if (needsMod && !press.metaKey && !press.ctrlKey) return "leave";
   return repeat ? "nothing" : "send";
 }
