@@ -23,6 +23,25 @@ void test("a search result and its popups never own work, even after the posting
   }
 });
 
+void test("an application that comes back to work has the tabs no other one took since", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(10, 1);
+  owners.inheritChild(10, 11);
+  owners.inheritChild(10, 12);
+  owners.forgetOwner(1);
+  assert.equal(owners.ownerOf(11), undefined);
+  owners.bindPrimary(10, 2);
+  owners.forget(12);
+  assert.equal(owners.returnOwner(1), false, "another application has the first tab");
+  assert.deepEqual([10, 11, 12].map(owners.ownerOf), [2, 1, undefined]);
+  owners.forgetOwner(2);
+  assert.equal(owners.returnOwner(2), true);
+  // Asked again, as at the person's next move, it takes nothing more.
+  owners.bindPrimary(11, 2);
+  owners.returnOwner(1);
+  assert.equal(owners.ownerOf(11), 2);
+});
+
 void test("child tabs inherit their opener's application and keep it after the primary tab switches", () => {
   const owners = createTabOwners();
   owners.bindPrimary(10, 1);

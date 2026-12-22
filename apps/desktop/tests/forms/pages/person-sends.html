@@ -36,27 +36,101 @@
         <label>Email <input name="email" autocomplete="off" /></label>
         <button>Save and continue</button>
       </form>
+      <form id="exit" action="/sent/mine" method="post">
+        <label>Full name <input name="name" autocomplete="off" /></label>
+        <label>Email <input name="email" autocomplete="off" /></label>
+        <button>Save and exit</button>
+        <button>Submit application</button>
+      </form>
+      <form id="review" action="/sent/thanks" method="post">
+        <p>Read your answers before you send them.</p>
+        <label>Full name <input name="name" autocomplete="off" /></label>
+        <label>Email <input name="email" autocomplete="off" /></label>
+        <button type="button">Back</button>
+        <input type="submit" value="Submit application" />
+      </form>
+      <button id="goes" hidden>Continue</button>
+      <button id="note" hidden>Add a note</button>
+      <iframe id="inside" title="Application form" width="600" height="400" hidden></iframe>
       <p id="said" role="status"></p>
     </main>
     <script>
-      const [kind, action] = location.hash.slice(1).split("=");
+      // The kind of form, where it goes, and where a tick in it saves itself.
+      const [kind, to, saves = "/sent/json"] = location.hash.slice(1).split("=");
+      // An address where nothing listens has no name a test can know.
+      const action = to === "nowhere" ? "{{nowhere}}" : to;
       for (const form of document.forms) form.hidden = form.id !== kind;
       const said = document.getElementById("said");
       const post = (path) => fetch(path, { method: "POST" });
       if (action !== undefined && kind === "loads") document.forms.loads.action = action;
 
+      const inside = document.getElementById("inside");
+      const framed = (address) => {
+        inside.hidden = false;
+        inside.src = address;
+      };
+      // The form is in a frame, of another posting or of this one, or one the page writes itself.
+      if (kind === "frame") framed(`/person-sends${action}#loads`);
+      if (kind === "frame-tells") framed("/person-sends#script=/sent/json");
+      if (kind === "written") {
+        inside.hidden = false;
+        inside.srcdoc = document.forms.review.outerHTML.replace("hidden", "");
+      }
+      // The page around the form counts the press before the form in the frame leaves.
+      addEventListener("message", async ({ data, source }) => {
+        if (data !== "pressed") return;
+        await post("/sent/json");
+        source.postMessage("counted", "*");
+      });
+      const counted = () =>
+        new Promise((done) => {
+          if (parent === window) return done();
+          addEventListener("message", done, { once: true });
+          parent.postMessage("pressed", "*");
+        });
+
+      // What the agent types makes the page send its form by itself to a new tab.
+      if (kind === "typed-tab") {
+        const form = document.forms.loads;
+        form.hidden = false;
+        form.target = "_blank";
+        form.addEventListener("input", () => form.requestSubmit(), { once: true });
+      }
+      // The last step's button sends the form, though its name says only that it goes on.
+      const goes = document.getElementById("goes");
+      goes.hidden = kind !== "continues";
+      if (kind === "continues") document.forms.script.hidden = false;
+      goes.addEventListener("click", () => document.forms.script.requestSubmit());
+
+      // The person can do something else while their form still waits for its answer.
+      const note = document.getElementById("note");
+      note.hidden = action !== "/silent";
+      note.addEventListener("click", async () => {
+        await post("/sent/json");
+        said.textContent = "Your note is saved.";
+      });
+
       const script = document.forms.script;
       script.addEventListener("submit", async (event) => {
         event.preventDefault();
+        // A second request of the same press refuses what the page already gave thanks for.
+        if (action === "/sent/late-refusal") {
+          void post("/sent/json");
+          void post(action);
+          script.remove();
+          said.textContent = "Thank you! Your application has been submitted.";
+          return;
+        }
         said.textContent = "Sending your application";
-        const { ok } = await post(action);
+        await counted();
+        const { ok } = await post(action).catch(() => ({ ok: false }));
         if (ok) script.remove();
         said.textContent = ok
           ? "Thank you! Your application has been submitted."
           : "Something went wrong. Your application was not submitted. Please try again.";
       });
       // A page may save each answer as it is given.
-      script.elements.remote.addEventListener("change", () => post("/sent/json"));
+      script.elements.remote.addEventListener("change", () => post(saves));
 
       const steps = document.forms.steps;
       steps.addEventListener("submit", async (event) => {

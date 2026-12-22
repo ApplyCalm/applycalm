@@ -20,6 +20,8 @@ export interface ReaderManager {
   readonly giveBack: (application: number) => void;
   /** Names `application` the tab's last user no more, nor gives the tab back to it, as it left work. */
   readonly forget: (application: number) => void;
+  /** Gives `application`, back at work, the tabs it left with that no other used since. */
+  readonly returns: (application: number) => void;
   /** Keeps the tab lent to `application` its own after its turn, as a form on its line came from it. */
   readonly keep: (application: number) => void;
   /**
@@ -108,6 +110,7 @@ export function readerManager(
       if (lent?.from === application) lent = undefined;
       if (user === application) user = undefined;
     },
+    returns: (application) => (tabOwners.returnOwner(application) ? bind(application) : undefined),
     keep: (application) => {
       if (lent?.to === application) lent = undefined;
     },
@@ -121,3 +124,22 @@ export function readerManager(
     },
   };
 }
+
+/** Which application has a tab, as the runs tell the rest of the app. */
+export interface TabUsers {
+  /** The application owning `tabId` (child tab or primary), or undefined when none did since start. */
+  readonly tabUser: (tabId?: number) => number | undefined;
+  /** The application whose Send it may send a form held on `tabId` now. */
+  readonly sendsOn: (tabId: number) => number | undefined;
+  /**
+   * Gives `application`, moved back to work, the tabs it left with, as its form may still be there,
+   * unless another application used them since.
+   */
+  readonly returnToWork: (application: number) => void;
+}
+
+export const tabUsers = ({ userOf, sendsOn, returns }: ReaderManager): TabUsers => ({
+  tabUser: userOf,
+  sendsOn,
+  returnToWork: returns,
+});

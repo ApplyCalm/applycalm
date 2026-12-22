@@ -7,7 +7,7 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { click, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -30,8 +30,12 @@ interface OnForm {
 }
 
 /** Runs `body` once the agent handed a form over and the tab shows the form `form` names. */
-async function onForm(name: string, form: string, body: (on: OnForm) => Promise<void>) {
-  const filled = `${PAGE}#loads`;
+async function onForm(
+  name: string,
+  form: string,
+  body: (on: OnForm) => Promise<void>,
+  filled = `${PAGE}#loads`,
+) {
   const app = await appWith(`sends-${name}`, "en", turnsIn("en", filled, [FILL]));
   try {
     const { page } = app;
@@ -47,16 +51,18 @@ async function onForm(name: string, form: string, body: (on: OnForm) => Promise<
   }
 }
 
-const submit = (tab: Page) => tab.getByRole("button", { name: "Submit application" }).click();
+// A person holds the button for a moment, while a page may change as soon as it is let go.
+const submit = (tab: Page) =>
+  tab.getByRole("button", { name: "Submit application" }).click({ delay: 80 });
 const line = (page: Page) => page.locator('[data-part="sent-form"]');
 
 /** Ends once the feed says how the form ended, and gives what the feed and the status say. */
 async function ending(page: Page) {
-  await shown(line(page), { timeout: STEP_MS });
+  await shown(line(page).last(), { timeout: STEP_MS });
   const status = await page.evaluate(
     async () => (await window.applycalm.listApplications())[0]?.status,
   );
-  const words = await line(page).getByText(SITE).innerText();
+  const words = await line(page).last().getByText(SITE).innerText();
   return { status, words };
 }
 
@@ -73,6 +79,8 @@ for (const [name, form, end] of [
   ["a search's results", "search", ASKED],
   // Its next page lists an application of another day.
   ["a sign-in", "sign-in", ASKED],
+  ["thanks before the site refused it", "script=/sent/late-refusal", ASKED],
+  ["thanks after a review with a Back button", "review", APPLIED],
 ] as const)
   void test(`a form that ends with ${name} is ${end.status}`, LIMIT, () =>
     onForm(name.replaceAll(" ", "-"), form, async ({ page, tab }) => {
@@ -106,6 +114,119 @@ void test(
       await submit(tab);
       assert.deepEqual(await ending(page), APPLIED);
       assert.equal(await line(page).count(), 1, "the saved answer has no line");
+    }),
+);
+
+void test("a form only saved, on a page of older applications, moves nothing", LIMIT, () =>
+  onForm("exit", "exit", async ({ page, tab }) => {
+    await tab.getByRole("button", { name: "Save and exit" }).click();
+    assert.deepEqual(await ending(page), ASKED);
+  }),
+);
+
+void test("the thanks of another application the person opens after moves nothing", LIMIT, () =>
+  onForm("later-page", "loads=/sent/saved", async ({ page, tab }) => {
+    await submit(tab);
+    await tab.getByRole("link", { name: "Baker, sent in May" }).click();
+    assert.deepEqual(await ending(page), ASKED);
+  }),
+);
+
+void test("a second click of a double click is the same press", LIMIT, () =>
+  onForm("double", "loads=/sent/redirect", async ({ page, tab }) => {
+    await tab.getByRole("button", { name: "Submit application" }).dblclick();
+    assert.deepEqual(await ending(page), APPLIED);
+  }),
+);
+
+void test("a form that never left this computer has no line", LIMIT, () =>
+  onForm("nowhere", "script=nowhere", async ({ page, tab }) => {
+    await submit(tab);
+    await shown(tab.getByText("Your application was not submitted."), { timeout: STEP_MS });
+    // The feed has had the time of another form's whole way by then.
+    await tab.getByRole("checkbox", { name: "I can work from home" }).check();
+    await tab.waitForLoadState("networkidle");
+    assert.equal(await line(page).count(), 0);
+  }),
+);
+
+void test("a tick that the page fails to save has no line", LIMIT, () =>
+  onForm("tick", "script=/sent/json=/sent/broken", async ({ page, tab }) => {
+    const saved = tab.waitForResponse((response) => response.url().endsWith("/sent/broken"));
+    await tab.getByRole("checkbox", { name: "I can work from home" }).check();
+    await saved;
+    await tab.waitForLoadState("networkidle");
+    assert.equal(await line(page).count(), 0);
+  }),
+);
+
+void test("a form still without an answer as the person does something else asks", LIMIT, () =>
+  onForm("goes-on", "script=/silent", async ({ page, tab }) => {
+    await submit(tab);
+    await tab.getByRole("button", { name: "Add a note" }).click();
+    assert.deepEqual(await ending(page), ASKED);
+  }),
+);
+
+for (const [name, form, end] of [
+  ["for another posting", "frame=?7654321", ASKED],
+  ["whose page counts the press first", "frame-tells", APPLIED],
+  ["the page wrote itself", "written", APPLIED],
+] as const)
+  void test(`a form in a frame ${name} is ${end.status}`, LIMIT, () =>
+    onForm(
+      name.replaceAll(" ", "-"),
+      form,
+      async ({ page, tab }) => {
+        const inside = tab.frameLocator("#inside");
+        await inside.getByRole("button", { name: "Submit application" }).click();
+        assert.deepEqual(await ending(page), end);
+      },
+      `${PAGE}?job=4567890#loads`,
+    ),
+  );
+
+for (const [name, form, act, end] of [
+  // Its button says only that the form goes on, so the person confirms what the page says.
+  [
+    "a Continue button sends, after the person read on",
+    "continues=/sent/json",
+    click("Continue"),
+    ASKED,
+  ],
+  ["opens a new tab", "typed-tab=/sent/thanks", type("Full name", "Rana Example"), APPLIED],
+] as const)
+  void test(`Send it on a held form that ${name} is ${end.status}`, LIMIT, async () => {
+    const held = `${PAGE}#${form}`;
+    const fill = { calls: [read, act, handoff("ready_to_submit", DONE)] };
+    const app = await appWith(`sends-${form.split("=")[0]}`, "en", turnsIn("en", held, [fill]));
+    try {
+      const { page } = app;
+      await toFill(page, say, held, "handoff");
+      const sendIt = page.getByRole("button", { name: say("feed.sendIt") });
+      await shown(sendIt, { timeout: STEP_MS });
+      if (end === ASKED) await tabPage(app, held).keyboard.press("PageDown");
+      await sendIt.click();
+      assert.deepEqual(await ending(page), end);
+    } finally {
+      await app.close();
+    }
+  });
+
+void test(
+  "an application moved back from Applied moves again once its form is sent again",
+  LIMIT,
+  () =>
+    onForm("again", "script=/sent/json", async ({ page, tab }) => {
+      await submit(tab);
+      assert.deepEqual(await ending(page), APPLIED);
+      const back = say("feed.moveBack", { status: say("status.ready") });
+      await line(page).getByRole("button", { name: back }).click();
+      await shown(line(page).getByRole("button"), { state: "detached", timeout: STEP_MS });
+      await tab.reload();
+      await submit(tab);
+      await shown(line(page).nth(1), { timeout: STEP_MS });
+      assert.deepEqual(await ending(page), APPLIED);
     }),
 );
 

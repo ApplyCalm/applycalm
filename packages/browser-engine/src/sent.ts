@@ -23,7 +23,8 @@ import {
 import { refusePost, refuseWorkers } from "./posts.ts";
 import { mayPost } from "./presses.ts";
 import { openPages, watchReach } from "./reach.ts";
-import { lookBefore, sendLeft, type SendWatch, watchSends } from "./send-watch.ts";
+import { lookHeld } from "./send-looks.ts";
+import { type Left, sendLeft, type SendWatch, watchSends } from "./send-watch.ts";
 
 const watching = new WeakMap<WebContents, FormWatch>();
 // The origins the frames of each tab have shown, whose workers may still send for it.
@@ -78,6 +79,15 @@ export function watchedBy(page: WebContents): FormWatch | undefined {
   return watch?.takes(page.id) === true ? watch : undefined;
 }
 
+/** What the watch of sent forms needs of `details`. */
+const leftOf = (details: OnBeforeRequestListenerDetails): Left => ({
+  id: details.id,
+  url: details.url,
+  method: details.method,
+  frame: details.frame?.frameTreeNodeId,
+  type: details.resourceType,
+});
+
 /** Holds a request of `page` for Send it when a line can show it, and stops it otherwise. */
 export function refuse(
   page: WebContents,
@@ -87,7 +97,7 @@ export function refuse(
   const watch = watchedBy(page);
   if (watch === undefined) cancelForm(page, answer, !loadsPage(details));
   else {
-    lookBefore(page, "key");
+    lookHeld(page, details.id);
     holdForm(page, details, answer, watch);
   }
 }
@@ -106,7 +116,7 @@ export function letFormGo(
   answer: Answer,
   sender: WebContents,
 ): void {
-  sendLeft(page, details, true, sender);
+  sendLeft(page, leftOf(details), { loads: true, pressed: true, sender });
   letGo(sender, details, answer);
 }
 
@@ -124,10 +134,10 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   const pressed = mayPost(page, at);
   const another = sends(sent) && forAnother(page, url);
   const fate = another ? "hold" : weighSent(page, { ...sent, pressed }, at);
-  if (fate === "pass" && pressed) {
-    sendLeft(page, details, false);
-    return letGo(page, details, answer);
-  }
+  // What the page sends just after Send it is the person's too.
+  const theirs = pressed || letGoJust(page, at);
+  if (fate === "pass") sendLeft(page, leftOf(details), { loads: false, pressed: theirs });
+  if (fate === "pass" && pressed) return letGo(page, details, answer);
   if (fate !== "hold") return answer({ cancel: fate === "drop" });
   refusePost(page);
   refuse(page, details, answer);

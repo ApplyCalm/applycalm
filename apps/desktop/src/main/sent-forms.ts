@@ -5,14 +5,14 @@ import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import type { SendEnd, SendWatch } from "@applycalm/browser-engine/send-watch";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { confirmedSite } from "@applycalm/core/runs";
-import { appliedByItself, noteMaybeSent } from "@applycalm/core/sent-forms";
+import { appliedByItself, lastMoveOf, noteMaybeSent } from "@applycalm/core/sent-forms";
 import type { JobRuns } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface SentOptions {
   readonly workspace: Workspace;
   /** The runs, once they are served. */
-  readonly runs: () => Pick<JobRuns, "tabUser" | "leaveWork"> | undefined;
+  readonly runs: () => Pick<JobRuns, "tabUser" | "leaveWork" | "returnToWork"> | undefined;
   readonly changed: (application: number) => void;
   /** Reports a move that could not be kept, as the error log and the page's notice do. */
   readonly failed: (error: unknown) => void;
@@ -29,16 +29,37 @@ const idsIn = (addresses: readonly string[]): readonly string[] =>
   });
 
 /**
- * Whether the pages at `sent` name another posting than the confirmed ones do, as when the person
- * applied for a second job of the same employer in this application's tab.
+ * Whether a page or a frame at `sent` names another posting than the confirmed ones do, as when
+ * the person applied for a second job of the same employer in this application's tab.
  */
 export function otherPosting(sent: readonly string[], confirmed: readonly string[]): boolean {
   const known = idsIn(confirmed);
-  const named = idsIn(sent);
-  return known.length > 0 && named.length > 0 && !named.some((id) => known.includes(id));
+  if (known.length === 0) return false;
+  return sent.some((address) => {
+    const named = idsIn([address]);
+    return named.length > 0 && !named.some((id) => known.includes(id));
+  });
 }
 
-async function settle(options: SentOptions, application: number, end: SendEnd): Promise<void> {
+/** Moves `application` to Applied, unless it moved since its last move `since` as the form left. */
+async function moves(options: SentOptions, application: number, site: string, since: number) {
+  const kept: { noted?: "applied" | "maybeSent" } = {};
+  const move = async () => {
+    const noted = await options.workspace(appliedByItself(application, site, since));
+    if (noted !== undefined) kept.noted = noted;
+  };
+  await options.runs()?.leaveWork(application, move, () => true);
+  // It stays at work, so its tab does too.
+  if (kept.noted === "maybeSent") options.runs()?.returnToWork(application);
+}
+
+/** Settles how the form of `application` ended, whose last move as it left was `since`. */
+async function settle(
+  options: SentOptions,
+  application: number,
+  end: SendEnd,
+  since: number | undefined,
+): Promise<void> {
   const { workspace } = options;
   if (!AT_WORK.includes(await workspace(statusOf(application)))) return;
   const { sites } = await workspace(confirmedSite(application));
@@ -46,12 +67,9 @@ async function settle(options: SentOptions, application: number, end: SendEnd): 
   const arrived = end.outcome === "applied";
   // A form on some other site, with no word that an application arrived, is not worth a line.
   if (!onSite && !arrived) return;
-  if (arrived && onSite && !otherPosting(end.from, sites))
-    await options.runs()?.leaveWork(
-      application,
-      () => workspace(appliedByItself(application, end.site)),
-      () => true,
-    );
+  const own = onSite && !otherPosting([...end.from, ...end.shownAt], sites);
+  const stands = since !== undefined && (await workspace(lastMoveOf(application))) === since;
+  if (arrived && own && stands) await moves(options, application, end.site, since);
   else await workspace(noteMaybeSent(application, end.site));
   options.changed(application);
 }
@@ -61,8 +79,13 @@ export const sentForms = (options: SentOptions): SendWatch => ({
   begins: (tabId) => {
     const application = options.runs()?.tabUser(tabId);
     if (application === undefined) return undefined;
+    // Without it no one can tell a status the person chose meanwhile, so the form's line asks.
+    const since = options.workspace(lastMoveOf(application)).catch((error: unknown) => {
+      options.failed(error);
+      return undefined;
+    });
     return (end) => {
-      settle(options, application, end).catch(options.failed);
+      since.then((last) => settle(options, application, end, last)).catch(options.failed);
     };
   },
 });

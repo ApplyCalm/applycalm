@@ -22,6 +22,21 @@ export interface TabOwners {
   readonly forget: (tabId: number) => void;
   /** Removes all tab ownership bindings for an application that left work or closed. */
   readonly forgetOwner: (application: number) => void;
+  /**
+   * Binds `application`, back at work, to the tabs it had that no other application took since, and
+   * gives whether the primary tab is among them.
+   */
+  readonly returnOwner: (application: number) => boolean;
+}
+
+/** Moves each tab of `application` from one list to the other, and gives those moved. */
+function handOver(application: number, from: Map<number, number>, to: Map<number, number>) {
+  const tabs = [...from].flatMap(([tabId, owner]) => (owner === application ? [tabId] : []));
+  for (const tabId of tabs) {
+    from.delete(tabId);
+    to.set(tabId, application);
+  }
+  return tabs;
 }
 
 /** Creates an isolated tab-ownership registry. */
@@ -29,9 +44,12 @@ export function createTabOwners(): TabOwners {
   const owners = new Map<number, number>();
   const sources = new Map<number, number>();
   const children = new Set<number>();
+  // The tabs of each application that left work, until another has them.
+  const left = new Map<number, number>();
   return {
     bindPrimary: (tabId, application) => {
       children.delete(tabId);
+      left.delete(tabId);
       owners.set(tabId, application);
     },
     bindSource: (tabId, application) => {
@@ -65,12 +83,11 @@ export function createTabOwners(): TabOwners {
       owners.delete(tabId);
       sources.delete(tabId);
       children.delete(tabId);
+      left.delete(tabId);
     },
-    forgetOwner: (application) => {
-      for (const [tabId, owner] of owners) {
-        if (owner === application) owners.delete(tabId);
-      }
-    },
+    forgetOwner: (application) => void handOver(application, owners, left),
+    returnOwner: (application) =>
+      handOver(application, left, owners).some((tabId) => !children.has(tabId)),
   };
 }
 

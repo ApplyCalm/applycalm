@@ -1,7 +1,7 @@
 // What an application keeps of a form its person sent themselves: Applied by itself once the page
 // said the application arrived, or a line that asks while that is not plain (PRD, Journey B step 9).
 import { Clock, Effect, Schema } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, SqlSchema } from "effect/sql";
 import { statusOf } from "./applications.ts";
 import { type NewRunEvent, WorkStatus } from "./run-events.ts";
 import { append, changeApplication, keepMove, rewriteEvents, runsOf } from "./runs.ts";
@@ -25,22 +25,41 @@ const note = (application: number, event: NewRunEvent) =>
     }
   });
 
+/** The last move kept of `application`, by its number, or 0 before the first. */
+export const lastMoveOf = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOne({
+      Request: Schema.Int,
+      Result: Schema.Struct({ last: Schema.Int }),
+      execute: (key) =>
+        sql`SELECT COALESCE(MAX(id), 0) AS last FROM status_moves WHERE application_id = ${key}`,
+    });
+    return (yield* find(application)).last;
+  });
+
 /**
  * Moves `application` to Applied, as `site` said it arrived, and keeps the day and the status it
- * had, for the way back. One the person moved out of work meanwhile keeps the status they chose.
+ * had, for the way back. `since` was its last move as the form left. A status the person chose
+ * after it stays, and while that is one at work, the line asks. Gives what was noted, if anything.
  */
-export const appliedByItself = (application: number, site: string) =>
+export const appliedByItself = (application: number, site: string, since: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = yield* now;
     const moving = Effect.gen(function* () {
       const from = yield* statusOf(application);
-      if (!isWork(from)) return;
+      if (!isWork(from)) return undefined;
+      if ((yield* lastMoveOf(application)) !== since) {
+        yield* note(application, { kind: "maybeSent", site, at });
+        return "maybeSent" as const;
+      }
       yield* keepMove(application, "applied", at);
       yield* changeApplication(application, { status: "applied", applied_at: at });
       yield* note(application, { kind: "applied", site, from, at });
+      return "applied" as const;
     });
-    yield* sql.withTransaction(moving);
+    return yield* sql.withTransaction(moving);
   });
 
 /**

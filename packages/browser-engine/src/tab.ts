@@ -351,9 +351,9 @@ function adopt(
   const parent = typeof opener === "number" ? first : opener;
   if (parent && lookOf(parent) !== "system") void setLook(page, lookOf(parent));
   lockPage(tabs, page);
-  // The form the person sent to a new window is posted by the new page, on the press that opened it.
-  if (carries && typeof opener !== "number") carrySend(opener, page);
   if (typeof opener !== "number") {
+    // The form the person sent to a new window is posted by the new page, on their press.
+    carrySend(opener, page, carries);
     pressCarried(opener, page);
     inheritHands(opener, page);
     inheritPage(opener, page);

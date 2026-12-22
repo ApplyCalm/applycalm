@@ -52,8 +52,10 @@ export async function moved(
   moves.set(id, mine);
   const move = () => services.workspace(moveApplication(id, to));
   let kept = true;
-  if (AT_WORK.includes(to)) await move();
-  else kept = await services.runs.leaveWork(id, move, () => moves.get(id) === mine);
+  if (AT_WORK.includes(to)) {
+    await move();
+    services.runs.returnToWork(id);
+  } else kept = await services.runs.leaveWork(id, move, () => moves.get(id) === mine);
   // The row menu should name a failed save only when the move itself failed.
   try {
     services.changed(id);

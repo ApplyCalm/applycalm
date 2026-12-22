@@ -2,10 +2,16 @@
 // fields it still asks for and its buttons. It runs in the page and reads no value of any field.
 import type { Kit } from "./written.ts";
 
-/** How the person pressed, which tells where to look for the button. */
-export type PressedBy = "pointer" | "key";
+/**
+ * How the person pressed, which tells where to look for the button: under the pointer, or at the
+ * focus. The focus of a page whose form the guard held may stand in the field that made it send.
+ */
+export type PressedBy = "pointer" | "enter" | "space" | "held";
 
-const CONTROL = "button, input, a, summary, [role=button]";
+const CONTROL =
+  "button, input[type=submit], input[type=button], input[type=image], input[type=reset], a, summary, [role=button]";
+// The buttons that send their form, as Enter in a field of it presses the first of them.
+const SENDS = "button:not([type=button], [type=reset]), input[type=submit], input[type=image]";
 const FIELDS =
   "input, select, textarea, [role=combobox], [role=textbox], [contenteditable=''], [contenteditable=true]";
 const BUTTONS = "button, input[type=submit], input[type=button], [role=button]";
@@ -14,7 +20,13 @@ const OTHER = "hidden search submit button reset image checkbox file password co
   " ",
 );
 
-export const SELECTORS = { control: CONTROL, fields: FIELDS, buttons: BUTTONS, other: OTHER };
+export const SELECTORS = {
+  control: CONTROL,
+  sends: SENDS,
+  fields: FIELDS,
+  buttons: BUTTONS,
+  other: OTHER,
+};
 
 type Kind = "Document" | "DocumentFragment";
 
@@ -67,7 +79,13 @@ export function saidOnPage(
 ): unknown {
   const { call, listOf, state } = kit;
   const kindOf = (of: unknown) => said(of, "type").toLowerCase();
-  const nameOf = (of: unknown) => said(of, "aria-label") || words(of).trim() || said(of, "value");
+  const nameOf = (of: unknown) =>
+    said(of, "aria-label") ||
+    words(of).trim() ||
+    said(of, "value") ||
+    said(of, "alt") ||
+    // The name a browser gives such a button that has none.
+    (kindOf(of) === "submit" ? "Submit" : "");
   const tops = roots.flatMap(({ root, kind }) =>
     kind === "Document"
       ? (call("Document", "body", root) ?? [])
@@ -91,13 +109,19 @@ export function saidOnPage(
       : (call(kind === "Document" ? "Document" : "ShadowRoot", "activeElement", root) ?? []),
   );
   const at = under.at(-1);
-  const control = at === undefined ? null : call("Element", "closest", at, selectors.control);
-  const takes = asks.includes(control);
-  const form = takes ? call("Element", "closest", control, "form") : null;
-  // Enter in a field presses the form's own button.
+  const near = (of: unknown, selector: string) =>
+    of === undefined || of === null ? null : call("Element", "closest", of, selector);
+  const control = near(at, selectors.control);
+  // Enter in a box of one line presses the form's own button, wherever the page puts it.
+  const lines = { pointer: "", space: "", enter: "input", held: selectors.fields }[by];
+  const form = control === null && lines !== "" ? near(near(at, lines), "form") : null;
+  const id = form === null ? "" : said(form, "id");
   const own =
-    form === null ? null : call("Element", "querySelector", form, "button, [type=submit]");
-  const pressed = takes ? own : control;
+    form === null
+      ? null
+      : (call("Element", "querySelector", form, selectors.sends) ??
+        found(selectors.sends).find((each) => id !== "" && said(each, "form") === id));
+  const pressed = control ?? own;
   const result = {
     text: tops.map(words).join("\n"),
     fields: [...new Set(names.filter((name) => name !== "")), ...names.filter((name) => !name)],
