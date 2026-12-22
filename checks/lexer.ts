@@ -43,9 +43,10 @@ const PATTERN = /\/(?![*/])(?:[^\\/[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/y;
 function patternAt(source: string, i: number, tokens: readonly Token[]): string | undefined {
   const before = tokens.at(-1);
   if (source[i] !== "/" || before?.kind === "string") return undefined;
-  // After `n++` or `n--` it divides.
-  if (/[+-]/.test(before?.text ?? "") && tokens.at(-2)?.text === before?.text) return undefined;
   if (before !== undefined && !BEFORE_PATTERN.test(before.text)) return undefined;
+  // After `n++` or `n--` it divides.
+  if (/^[+-]$/.test(before?.text ?? "") && /\+\+|--/.test(source.slice(0, i).trimEnd().slice(-2)))
+    return undefined;
   PATTERN.lastIndex = i;
   return PATTERN.exec(source)?.[0];
 }

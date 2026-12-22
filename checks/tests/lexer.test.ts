@@ -22,6 +22,10 @@ void test("a division and a closing tag open no pattern", () => {
   assert.deepEqual(texts("(a) / 2"), ["(", "a", ")", "/", "2"]);
   assert.deepEqual(texts("`${n++ / total} / second`; next").slice(1), [";", "next"]);
   assert.deepEqual(texts("n-- / a / b").slice(-4), ["/", "a", "/", "b"]);
+  // Two signs that stand apart, or one in a string, are no `++`.
+  assert.deepEqual(texts("1 + +/'/.source; next").slice(-2), [";", "next"]);
+  assert.deepEqual(texts("1 - -/'/.source; next").slice(-2), [";", "next"]);
+  assert.deepEqual(texts('"+" + /\'/.source; next').slice(-2), [";", "next"]);
   assert.deepEqual(texts("a + /'/.source").slice(0, 3), ["a", "+", "/'/"]);
   assert.deepEqual(texts('<p a={b} /></p> "x"').slice(-5), ["<", "/", "p", ">", "x"]);
 });

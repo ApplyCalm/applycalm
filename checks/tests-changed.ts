@@ -60,9 +60,15 @@ export function readPullRequest(event: string): PullRequest {
 export const exemptionsOf = (pull: PullRequest): Exemption[] =>
   EXEMPTIONS.filter((name) => pull.labels.includes(name));
 
+/** The text GitHub shows: a comment ends at its first `-->`, and one nobody closed hides the rest. */
+const shownOf = (body: string): string =>
+  body
+    .split("<!--")
+    .map((part, at) => (at === 0 ? part : part.split("-->").slice(1).join("-->")))
+    .join("");
+
 /** Whether the text gives a reason. The template's own example sits in a comment and counts for none. */
-const givesReason = (body: string): boolean =>
-  /^Exemption:[ \t]*\S/m.test(body.replaceAll(/<!--[\s\S]*?-->/g, ""));
+const givesReason = (body: string): boolean => /^Exemption:[ \t]*\S/m.test(shownOf(body));
 
 const fault = (file: string, message: string, fix: string): Finding => ({
   check: "tests-changed",
