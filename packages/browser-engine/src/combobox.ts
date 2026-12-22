@@ -112,7 +112,7 @@ async function revealOption(
       probe = next;
     }
     // A list that takes no words may still be loading the options it opened with.
-    if (!state.fillable && ["no_listbox", "no_options"].includes(String(probe.status))) {
+    if (probe.element === null && !state.fillable) {
       const next = await waitAndReprobe(element, before, option, state);
       await probe.dispose();
       probe = next;
@@ -131,7 +131,7 @@ async function revealOption(
         };
       }
       // The words typed next can filter every option away, so the open list is read first.
-      offered = await offeredIn(element, before, state.control);
+      offered = await offeredIn(element, before, state);
       state.stillAtWork();
       filled = true;
       await element.fill(option.trim(), { timeout: state.timeout });
@@ -207,7 +207,9 @@ async function finishChoice(
       probe.status === "sensitive" ||
       (missed && (await openTargetIsSensitive(element, state.before, control)));
     const found =
-      missed && !sensitive ? await offeredIn(element, state.before, control) : NOTHING_OFFERED;
+      missed && !sensitive
+        ? await offeredIn(element, state.before, { ...state, control })
+        : NOTHING_OFFERED;
     const restored = await cleanupCombobox(element, {
       ...state,
       closeList: probe.status !== "no_listbox",

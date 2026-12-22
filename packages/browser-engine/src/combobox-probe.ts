@@ -138,6 +138,9 @@ export async function waitAndReprobe(
   }
 }
 
+const wordsOf = (read: ReturnType<typeof readShownOptions>) =>
+  read.options.map((option) => option.words);
+
 /**
  * The words of the options `element`'s open list shows, so a refusal can name them. One the guard
  * would not click, as a value only the person gives or one switched off, is left out.
@@ -145,23 +148,27 @@ export async function waitAndReprobe(
 export async function offeredIn(
   element: ElementHandle,
   before: JSHandle<unknown[]>,
-  control: Control,
+  { control, stillAtWork }: { readonly control: Control } & Pick<WaitState, "stillAtWork">,
 ): Promise<Offered> {
   const boxes = await resolveCandidateBoxes(element, before);
   const shown = await boxes.evaluateHandle(readShownOptions);
   try {
-    const { words, more } = await shown.evaluate((read) => ({
-      words: read.options.map((option) => option.words),
-      more: read.more,
-    }));
+    const words = await shown.evaluate(wordsOf);
+    const more = await shown.evaluate((read) => read.more);
     const safe = new Set<string>();
     for (const [index, said] of words.entries()) {
+      // The person may take the tab during a long list, and their own press waits on no read.
+      stillAtWork();
       const option = await shown.evaluateHandle((read, i) => read.options[i]?.element, index);
       const target = option.asElement();
       if (target !== null && (await optionRefusal(target, control)) === undefined) safe.add(said);
       await option.dispose();
     }
-    return { options: [...safe], more };
+    // The page may have reused an option for other words since they were read.
+    const now = await boxes.evaluateHandle(readShownOptions);
+    const still = await now.evaluate(wordsOf);
+    await now.dispose();
+    return { options: [...safe].filter((said) => still.includes(said)), more };
   } finally {
     await Promise.all([shown.dispose(), boxes.dispose()]);
   }

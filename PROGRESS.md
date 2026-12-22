@@ -4,7 +4,7 @@
 
 Make the fill work on real Greenhouse forms. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten local copies. Nothing was sent.
 
-Next, round 2 of the council on `slow-lists`, then Codex on the copies.
+Next, merge `slow-lists`, then Codex on all ten copies.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 

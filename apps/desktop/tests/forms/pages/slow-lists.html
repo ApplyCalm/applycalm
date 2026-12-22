@@ -42,9 +42,9 @@
     </main>
     <script>
       // Each list answers after `wait` ms, as one that asks its site for the options does. While
-      // it waits, `loading` shows an open list with no option in it, `keeps` the options it had,
-      // and else no list at all. One that `hides` closes when it finds nothing.
-      function list(id, { wait, loading, keeps, hides, answers }) {
+      // it waits, `loading` shows an open list with no option in it, `row` one switched-off option,
+      // `keeps` the options it had, and else no list at all. One that `hides` closes when it finds nothing.
+      function list(id, { wait, loading, row, keeps, hides, answers }) {
         const field = document.getElementById(id);
         const box = document.getElementById(`${id}-list`);
         let latest = 0;
@@ -80,7 +80,8 @@
           const typed = (field.value ?? "").trim().toLowerCase();
           const found = answers(typed);
           if (wait === 0 || (keeps && typed === "")) return draw(found);
-          if (!keeps) {
+          if (row) draw([{ text: "Loading...", off: true }]);
+          else if (!keeps) {
             box.textContent = "Loading...";
             box.hidden = !loading;
           }
@@ -117,7 +118,11 @@
         { text: "Georgia, United States", value: "Georgia" },
         { text: "Georgia", value: "GE" },
       ];
-      const COUNTRIES = Array.from({ length: 70 }, (_, at) => `Country ${at + 1}`);
+      // A list may show an option twice, which takes no second place in what a refusal names.
+      const COUNTRIES = [
+        "Country 1",
+        ...Array.from({ length: 70 }, (_, at) => `Country ${at + 1}`),
+      ];
       list("school", { wait: 1500, loading: true, answers: holding(SCHOOLS) });
       list("city", { wait: 1500, loading: false, answers: holding(CITIES) });
       list("source", { wait: 0, loading: false, answers: holding(SOURCES) });
@@ -129,7 +134,7 @@
         answers: (typed) => (typed === "" ? OFFICES.slice(0, 2) : holding(OFFICES)(typed)),
       });
       list("state", { wait: 0, answers: holding(STATES) });
-      list("notice", { wait: 1500, loading: true, answers: holding(["One month", "Two months"]) });
+      list("notice", { wait: 1500, row: true, answers: holding(["One month", "Two months"]) });
     </script>
   </body>
 </html>
