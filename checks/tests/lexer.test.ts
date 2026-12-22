@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { blankComments, tokenize } from "../lexer.ts";
+
+const texts = (source: string) => tokenize(source).map(({ text }) => text);
+
+void test("a quote inside a pattern opens no string", () => {
+  for (const pattern of [String.raw`/^[a-z'*+\-]+$/u`, '/"/', "/`/g", String.raw`/[/'"]\/'/`])
+    assert.deepEqual(texts(`const p = ${pattern}; next`), [
+      "const",
+      "p",
+      "=",
+      pattern,
+      ";",
+      "next",
+    ]);
+  assert.deepEqual(texts("return /'/.test(a)").slice(0, 2), ["return", "/'/"]);
+});
+
+void test("a division and a closing tag open no pattern", () => {
+  assert.deepEqual(texts("a / b / c"), ["a", "/", "b", "/", "c"]);
+  assert.deepEqual(texts("(a) / 2"), ["(", "a", ")", "/", "2"]);
+  assert.deepEqual(texts('<p a={b} /></p> "x"').slice(-5), ["<", "/", "p", ">", "x"]);
+});
+
+void test("a template inside a template ends where it ends", () => {
+  assert.deepEqual(texts("`a ${b ? `c}` : '}'} d`; next"), ["a ${b ? `c}` : '}'} d", ";", "next"]);
+});
+
+void test("comments become blanks, and a comment's marks inside a string stay", () => {
+  assert.equal(blankComments('a = "*/*"; // b\n/* c\nd */ e'), 'a = "*/*";     \n    \n     e');
+  assert.equal(
+    blankComments('"https://a.example" /** Doc. */ + b'),
+    '"https://a.example"             + b',
+  );
+});

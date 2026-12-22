@@ -43,7 +43,7 @@ Built in three steps, each usable on its own.
 
 ### Step 1: Fill and stop
 
-- [ ] Repository set up with Bun workspaces and one pinned Effect 4 version. Done on 2026-11-30: the formatter, the linter, the type check, the repository rules, the commit hooks and the security jobs ([CHECKS.md](./CHECKS.md)). Still to build with the first app code: the merge gates from [ENGINEERING §6](./ENGINEERING.md) that need app code to judge, which are `tests-changed`, `red-check` and coverage.
+- [ ] Repository set up with Bun workspaces and one pinned Effect 4 version. Done on 2026-11-30: the formatter, the linter, the type check, the repository rules, the commit hooks and the security jobs ([CHECKS.md](./CHECKS.md)). The merge gates of [ENGINEERING §6](./ENGINEERING.md) that need app code, `tests-changed`, `red-check` and `coverage`, were built on 2026-12-22.
 - [ ] The design, before any screen is built: references, the design brief, one design on preview pages, the measured pass, and the owner's yes from screenshots ([DESIGN.md](./DESIGN.md)). Light, dark and follow-the-system are in from the first screen.
 - [ ] The checks that need app code, one at a time, each seen to fail on a planted violation: message files, tokens, entry points, the measured pass and a journey for every screen ([CHECKS.md](./CHECKS.md)).
 - [ ] A fake harness and a local server of made-up forms, so end-to-end tests need no AI and no live site.

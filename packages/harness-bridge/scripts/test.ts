@@ -16,8 +16,13 @@ const files = readdirSync(folder, { recursive: true, encoding: "utf8" })
   .map((name) => join(folder, name));
 if (files.length === 0) throw new Error(`No Codex client tests in ${folder}`);
 // A replay that waits for a message the client never sends fails here, and does not hang.
-const result = spawnSync(electron, ["--test", "--test-timeout=10000", ...files], {
-  stdio: "inherit",
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-});
+// checks/coverage.ts passes the flags that measure coverage.
+const result = spawnSync(
+  electron,
+  ["--test", "--test-timeout=10000", ...process.argv.slice(2), ...files],
+  {
+    stdio: "inherit",
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+  },
+);
 process.exit(result.status ?? 1);

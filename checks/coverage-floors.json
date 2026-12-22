@@ -1,0 +1,8 @@
+{
+  "apps/desktop": 70,
+  "packages/browser-engine": 45,
+  "packages/core": 98,
+  "packages/harness-bridge": 95,
+  "packages/resume-engine": 93,
+  "packages/ui": 0
+}

@@ -11,6 +11,7 @@ import {
 const changed = (path: string, more: Partial<Change> = {}): Change => ({
   path,
   removed: false,
+  adds: true,
   sameSettings: false,
   ...more,
 });
@@ -35,9 +36,27 @@ void test("a change to source with no test is a fault, and with one it passes", 
 });
 
 void test("a test the pull request only removes does not count, nor does a test's helper", () => {
-  const removed = { ...TEST, removed: true };
+  const removed = { ...TEST, removed: true, adds: false };
   assert.equal(messagesOf([SOURCE, removed]).length, 1);
   assert.equal(messagesOf([SOURCE, changed("apps/desktop/tests/e2e/app.ts")]).length, 1);
+  assert.equal(messagesOf([SOURCE, { ...TEST, adds: false }]).length, 1);
+});
+
+void test("code that is gone takes its tests with it under the refactor label", () => {
+  const gone = { removed: true, adds: false };
+  const pull = labelled("refactor", "Exemption: nothing used it.");
+  assert.deepEqual(
+    messagesOf(
+      [
+        { ...SOURCE, ...gone },
+        { ...TEST, ...gone },
+      ],
+      pull,
+    ),
+    [],
+  );
+  assert.deepEqual(messagesOf([SOURCE, { ...TEST, adds: false }], pull), []);
+  assert.deepEqual(messagesOf([{ ...TEST, ...gone }], pull), [refused(TEST.path, "refactor")]);
 });
 
 void test("documents, lists and workflow files ask for no test", () => {

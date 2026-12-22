@@ -16,8 +16,13 @@ const files = ["renderer", "storage"].flatMap((part) => {
     .filter((name) => name.endsWith(".test.ts"))
     .map((name) => join(folder, name));
 });
-const result = spawnSync(electron, ["--test", "--test-isolation=none", ...files], {
-  stdio: "inherit",
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-});
+// checks/coverage.ts passes the flags that measure coverage.
+const result = spawnSync(
+  electron,
+  ["--test", "--test-isolation=none", ...process.argv.slice(2), ...files],
+  {
+    stdio: "inherit",
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+  },
+);
 process.exit(result.status ?? 1);

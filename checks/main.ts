@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
+import { JOURNEYS } from "../apps/desktop/tests/e2e/journeys.ts";
 import { findAgentsFileFaults } from "./agents-file.ts";
 import { findGuardCoverageFaults, GUARD, guardLcov } from "./guard-coverage.ts";
+import { findJourneyFaults } from "./journeys.ts";
 import { findLayerFaults, isLayerSource, readPackageExports } from "./layers.ts";
 import { printFindings, readList, repositoryFiles, type Finding } from "./lib.ts";
 import { findLayoutFaults, isAppCode } from "./logical-layout.ts";
@@ -14,6 +16,7 @@ import { findThemeTokenFaults, THEME_STYLESHEET } from "./theme-tokens.ts";
 import { findTokenFaults, isTokenCode } from "./tokens.ts";
 import { findToolSchemaFaults, HARNESS_SRC } from "./tool-schemas.ts";
 import { findProgressFaults } from "./progress.ts";
+import { entriesOf, findUnusedDependencies, findUnusedExports, installedPeers } from "./unused.ts";
 
 const read = (path: string): string => readFileSync(path, "utf8");
 
@@ -56,6 +59,11 @@ const findings: Finding[] = [
   ...findLayoutFaults(files.filter(isAppCode).map((path) => ({ path, text: read(path) }))),
   ...findTokenFaults(files.filter(isTokenCode).map((path) => ({ path, text: read(path) }))),
   ...findSteadyTestFaults(files.filter(isAppTest).map((path) => ({ path, text: read(path) }))),
+  ...findJourneyFaults(
+    files.filter(isScreenCode).map((path) => ({ path, text: read(path) })),
+    files.filter((file) => file.endsWith(".e2e.ts")).map((path) => ({ path, text: read(path) })),
+    JOURNEYS,
+  ),
   ...findAgentsFileFaults(read("AGENTS.md"), files, scriptNames()),
   ...findMigrationFaults(
     files.filter((file) => file.startsWith(MIGRATIONS)).map((path) => ({ path, text: read(path) })),
@@ -77,6 +85,20 @@ const findings: Finding[] = [
         .filter((file) => file.endsWith("package.json"))
         .map((path) => ({ path, text: read(path) })),
     ),
+  ),
+  ...findUnusedExports(
+    files.filter((file) => /\.tsx?$/.test(file)).map((path) => ({ path, text: read(path) })),
+    entriesOf(
+      files
+        .filter((file) => file.endsWith("package.json"))
+        .map((path) => ({ path, text: read(path) })),
+    ),
+  ),
+  ...findUnusedDependencies(
+    files
+      .filter((file) => /\.(?:tsx?|json|css)$/.test(file))
+      .map((path) => ({ path, text: read(path) })),
+    installedPeers,
   ),
   ...(existsSync(THEME_STYLESHEET)
     ? findThemeTokenFaults(THEME_STYLESHEET, read(THEME_STYLESHEET))

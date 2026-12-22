@@ -116,3 +116,50 @@ void test("a call written t?.( or t ( is still a call", () => {
     "A key is built at run time. Name each key whole, in quotes.",
   ]);
 });
+
+const plurals = (forms: readonly string[]): string =>
+  JSON.stringify({ list: Object.fromEntries(forms.map((form) => [`jobs_${form}`, "{{count}}"])) });
+const ENGLISH_FORMS = ["one", "other"];
+const ARABIC_FORMS = ["zero", "one", "two", "few", "many", "other"];
+const usesJobs = source('t("list.jobs", { count })');
+
+void test("a message with a count has each language's own plural forms, and the code names it once", () => {
+  const messages = [en(plurals(ENGLISH_FORMS)), ar(plurals(ARABIC_FORMS))];
+  assert.deepEqual(messagesOf(messages, [usesJobs]), []);
+});
+
+void test("a call that names a plural message gives its count", () => {
+  const messages = [en(plurals(ENGLISH_FORMS)), ar(plurals(ARABIC_FORMS))];
+  const fault = 'The message "list.jobs" is plural, and a call of it gives no count.';
+  assert.deepEqual(messagesOf(messages, [source('t("list.jobs");')]), [fault]);
+  const other = source('t("list.jobs", { name: f(a) }); t("list.jobs", { count: 1 });');
+  assert.deepEqual(messagesOf(messages, [other]), [fault]);
+  const long = source('t("list.jobs", { name: f(a), count: rows.length })');
+  assert.deepEqual(messagesOf(messages, [long]), []);
+});
+
+void test("a plural form a language lacks, or has no use for, is a fault", () => {
+  const few = [en(plurals(ENGLISH_FORMS)), ar(plurals(ENGLISH_FORMS))];
+  assert.deepEqual(messagesOf(few, [usesJobs]), [
+    'The message "list.jobs" lacks the plural forms zero, two, few, many.',
+  ]);
+  const many = [en(plurals(["one", "two", "other"])), ar(plurals(ARABIC_FORMS))];
+  assert.deepEqual(messagesOf(many, [usesJobs]), [
+    'The message "list.jobs" has the plural form two, which "en" does not use.',
+  ]);
+});
+
+void test("a plural message a language lacks, or no code uses, is one fault", () => {
+  const messages = [en(plurals(ENGLISH_FORMS)), ar('{ "other": "x" }')];
+  assert.deepEqual(messagesOf(messages, []), [
+    'The key "list.jobs" is missing.',
+    'The key "other" is not in the English file.',
+    'No code uses the key "list.jobs".',
+  ]);
+});
+
+void test("a message is plain or plural, not both", () => {
+  const both = '{ "jobs": "Jobs", "jobs_one": "{{count}} job", "jobs_other": "{{count}} jobs" }';
+  const found = messagesOf([en(both)], [source('t("jobs");')]);
+  assert.equal(found[0], 'The key "jobs" is a plain message and a plural one.');
+});

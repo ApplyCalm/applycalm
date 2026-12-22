@@ -52,3 +52,36 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: bun checks/run-commit.ts --range "$BASE..$HEAD"
+
+  # ENGINEERING §3.2: the share of each package's lines its unit tests run keeps to its floor in
+  # checks/coverage-floors.json, and no floor falls below the one on main.
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The floors of main are read from origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Cache Bun packages and Electron download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/electron
+          key: ${{ runner.os }}-bun-electron-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-electron-
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Download Electron for the tests on its Node
+        run: |
+          mkdir -p "$HOME/.cache/electron"
+          electron_config_cache="$HOME/.cache/electron" bun apps/desktop/node_modules/electron/install.js
+      - name: The unit tests with coverage, against each package's floor
+        run: bun checks/coverage.ts

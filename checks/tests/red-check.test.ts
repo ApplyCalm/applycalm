@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { gitIn } from "../lib.ts";
 import { planTests, redCheck } from "../red-check.ts";
-import type { PullRequest } from "../tests-changed.ts";
+import { changesBetween, type PullRequest } from "../tests-changed.ts";
 
 const none: PullRequest = { labels: [], body: "" };
 const SOURCE = "packages/sum/src/sum.ts";
@@ -72,12 +72,32 @@ void test("a test that fails with the change too proves nothing", async () => {
 
 void test("a pull request that changes no test it can run is left to the other job", async () => {
   const noTest = await verdictOn({ [SOURCE]: FIXED });
-  assert.equal(noTest.message, "Nothing to run: no test changed.");
+  assert.equal(noTest.message, "Nothing to run: no test gained a line.");
   const e2e = await verdictOn({ "apps/desktop/tests/e2e/fill.e2e.ts": "export {};\n" });
   assert.equal(
     e2e.message,
     "Nothing to run: only end-to-end tests changed, which this job does not run.",
   );
+});
+
+void test("a unit test that passes on the base beside an end-to-end one is left to that one", async () => {
+  const verdict = await verdictOn({
+    [SOURCE]: `${FIXED}// A note.\n`,
+    [TEST]: 'import { test, expect } from "bun:test";\ntest("one", () => expect(1).toBe(1));\n',
+    "apps/desktop/tests/e2e/fill.e2e.ts": "export {};\n",
+  });
+  assert.equal(verdict.ok, true);
+  assert.match(verdict.message, /1 changed end-to-end tests, which this job does not run/);
+});
+
+void test("a test that only loses lines has nothing to fail, and a name in Arabic is read", async () => {
+  const [name, arabic] = ["packages/sum/tests/two.test.ts", "packages/sum/tests/جمع.test.ts"];
+  gitIn(root, ["checkout", "--quiet", "--detach", base]);
+  const from = commit({ [name]: "// One.\n// Two.\n" });
+  const lost = commit({ [name]: "// One.\n" });
+  assert.deepEqual(planTests(changesBetween(root, from, lost)).bun, []);
+  const added = commit({ [arabic]: "// One.\n" });
+  assert.deepEqual(planTests(changesBetween(root, lost, added)).bun, [arabic]);
 });
 
 void test("each test goes to the program its suite runs on", () => {
@@ -88,7 +108,12 @@ void test("each test goes to the program its suite runs on", () => {
     "apps/desktop/tests/e2e/fill.e2e.ts",
     "packages/core/tests/seed.ts",
   ];
-  const changes = paths.map((path) => ({ path, removed: false, sameSettings: false }));
+  const changes = paths.map((path) => ({
+    path,
+    removed: false,
+    adds: true,
+    sameSettings: false,
+  }));
   assert.deepEqual(planTests(changes), {
     bun: ["checks/tests/pins.test.ts"],
     electron: ["packages/core/tests/runs.test.ts", "apps/desktop/tests/renderer/frame.test.ts"],

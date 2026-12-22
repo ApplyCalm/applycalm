@@ -33,7 +33,7 @@ const onElectron = (path: string): boolean =>
 /** The changed tests, by the program that runs them. An end-to-end test needs a built app. */
 export function planTests(changes: readonly Change[]) {
   const tests = changes
-    .filter((change) => kindOf(change) === "test" && !change.removed)
+    .filter((change) => kindOf(change) === "test" && change.adds)
     .map((change) => change.path);
   const units = tests.filter((path) => !/\.e2e\.tsx?$/.test(path));
   return {
@@ -109,7 +109,7 @@ export async function redCheck(range: Range, pull: PullRequest): Promise<Verdict
     const why =
       plan.e2e > 0
         ? "only end-to-end tests changed, which this job does not run"
-        : "no test changed";
+        : "no test gained a line";
     return { ok: true, message: `Nothing to run: ${why}.` };
   }
   const now = failed(await runInOwnTemp(tasksOf(plan, range.root, range.root)));
@@ -133,9 +133,13 @@ export async function redCheck(range: Range, pull: PullRequest): Promise<Verdict
   } finally {
     rmSync(copy, { recursive: true, force: true, maxRetries: 3 });
   }
+  if (plan.e2e > 0) {
+    const message = `The changed unit tests pass without the change. That leaves the proof to the ${plan.e2e} changed end-to-end tests, which this job does not run.`;
+    return { ok: true, message };
+  }
   return {
     ok: false,
-    message: `[red-check] The ${count} changed test files pass without the change: ${[...plan.bun, ...plan.electron].join(", ")}\n  Fix: Make a test fail without the change, or ask a maintainer for the label "tests-only" or "refactor".`,
+    message: `[red-check] The ${count} changed test files pass without the change: ${[...plan.bun, ...plan.electron].join(", ")}\n  Fix: Make a test fail without the change. When no source changes, ask a maintainer for the label "tests-only".`,
   };
 }
 
