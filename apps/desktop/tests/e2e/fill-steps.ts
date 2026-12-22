@@ -37,7 +37,7 @@ export const click = (name: string, role = "button") =>
 export const press = (name: string, key: string) =>
   act({ kind: "press", ref: named("textbox", name), key });
 /** Chooses `option` in the list the latest read names `name`. */
-export const choose = (name: string, option: string) =>
+export const choose = (name: string, option: unknown) =>
   act({ kind: "select", ref: named("combobox", name), option });
 /** Sends `first` and `second` at the same time, as an agent that calls two tools at once. */
 export const together = (first: object, second: { name: string; arguments: unknown }) => ({

@@ -40,7 +40,7 @@ const QaLookup = Tool.make("ac_qa_lookup", {
 // It changes the application, so it is not read-only. The person answers on the card.
 const AskUser = Tool.make("ac_ask_user", {
   description:
-    "Ask the person a question of the form that neither their profile nor their saved answers answer, in the form's own words. Give a draft answer in the form's language when the profile and experience hold what it needs, inventing nothing, or give none. Set saveable to false for a question about this job or employer only, such as why the person wants to work there, so its answer is not saved for other applications. Never ask for a government ID, a date of birth, bank details or a password, and write none of their words in a question or a draft, even in passing, as 'a bank' or 'card' and 'number' far apart: those fields are the person's, and you name them in ac_handoff with sensitive_field once no question is left. A question only whether the person holds a thing whose words name none of them, such as 'Do you have a passport?', is asked: the person answers it with Yes or No alone, and sees no draft. ApplyCalm shows the person a card and answers at once. Ask every question the form needs in this turn, then end your turn without ac_handoff: the person's answers start your next turn. Fails on a question the application already has, and gives the person's answer once they gave one: type that answer.",
+    "Ask the person a question of the form that neither their profile nor their saved answers answer, in the form's own words. Give a draft answer in the form's language when the profile and experience hold what it needs, inventing nothing, or give none. When the field takes one option of a list of at most 12, give all of them as options, in the form's own words, so the person presses one; they can still type other words. Give no options for a longer list or a field that takes several. Set saveable to false for a question about this job or employer only, such as why the person wants to work there, so its answer is not saved for other applications. Never ask for a government ID, a date of birth, bank details or a password, and write none of their words in a question or a draft, even in passing, as 'a bank' or 'card' and 'number' far apart: those fields are the person's, and you name them in ac_handoff with sensitive_field once no question is left. A question only whether the person holds a thing whose words name none of them, such as 'Do you have a passport?', is asked: the person answers it with Yes or No alone, and sees no draft. ApplyCalm shows the person a card and answers at once. Ask every question the form needs in this turn, then end your turn without ac_handoff: the person's answers start your next turn. Fails on a question the application already has, and gives the person's answer once they gave one: type that answer.",
   parameters: QuestionAsk,
   success: Schema.Struct({ asked: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -57,6 +57,8 @@ const PERSON_ONLY =
   "ApplyCalm asks no question whose words name a government ID, a date of birth, bank details or a password, even in passing or whether the person holds one: only the person fills those fields. Ask a question that needs none of them again in other words that name none and still ask what the form asks, and leave one that only such words ask to the person. Go on with the form's other fields. Ask every question still to ask, and end your turn when you asked any this turn. When you asked none, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
 const DRAFT_ONLY =
   "ApplyCalm shows no draft whose words name a government ID, a date of birth, bank details or a password, even in passing: only the person fills those fields. Ask this question again with a draft that leaves out those words, or with no draft. Ask every question still to ask, and end your turn when you asked any this turn.";
+const OPTIONS_ONLY =
+  "ApplyCalm shows no option whose words name a government ID, a date of birth, bank details or a password, that holds a character no reader sees, or that is too long to read. Ask this question again with no options. Ask every question still to ask, and end your turn when you asked any this turn.";
 const TOO_LONG =
   "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.";
 const ODD =
@@ -64,6 +66,7 @@ const ODD =
 const REFUSALS: Record<Refusal, string> = {
   question: PERSON_ONLY,
   draft: DRAFT_ONLY,
+  options: OPTIONS_ONLY,
   odd: ODD,
   long: TOO_LONG,
 };

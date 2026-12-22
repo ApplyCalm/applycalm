@@ -2,9 +2,9 @@
 
 ## Now
 
-Make the fill work on real Greenhouse forms. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten Greenhouse copies and 69 of 73 on ten Lever copies. Nothing was sent.
+Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro.
 
-Now `greenhouse-tested` marks the Greenhouse playbook tested. Next, a form's options as buttons on the question card, then ten Ashby copies.
+Then ten Ashby copies. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten Greenhouse copies and 69 of 73 on ten Lever copies. Nothing was sent.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
@@ -16,7 +16,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. Remove audit exceptions as electron-builder upgrades (Q103). GHSA-g3hv-75wg-m249 needs minimatch 11.0.1, GHSA-c859-jr93-m5j4 minimatch 11.0.8, GHSA-c6wh-w8c3-cv3g glob 15.0.0 and GHSA-rfgr-cjwv-66j6 semver 7.8.6. Retire GHSA-rwwr-mcmf-whxp when plist changes.
 6. Done.
-7. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
+7. Done.
 8. For Phase 2 Codex sign-in, use T3 Code’s `CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts`. Settle eligibility, token storage, Codex home and button branding with the owner ([roadmap](./docs/ROADMAP.md)).
 9. Before the browser or the guard ships, look again at two settings of a person's build: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
 10. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them.
@@ -372,3 +372,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-22 Mark the Greenhouse playbook tested, with no button.
+- 2026-12-22 Show a form question's options as buttons.

@@ -229,6 +229,30 @@ void test("an answer to a question that is not there, or answered already, is re
     assert.ok((await failure(folder, twice)) instanceof QuestionAnswered);
   }));
 
+void test("a question keeps the options its form offers, each once, and takes one of them or other words", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const HEARD = "How did you hear about us?";
+    const options = ["LinkedIn", "A friend", "LinkedIn", "Other"];
+    await atTime(folder, NOW, askQuestion(fill, { question: HEARD, options }));
+    await atTime(folder, NOW, askQuestion(fill, { question: BANK, options: ["Yes", "No"] }, true));
+    await atTime(folder, NOW, askQuestion(fill, { question: START, options: [] }));
+    const asked = { kind: "question", draft: "", saveable: true, at: iso(NOW) };
+    assert.deepEqual(await lastEvents(folder, application, 3), [
+      { ...asked, number: 1, question: HEARD, options: ["LinkedIn", "A friend", "Other"] },
+      // A held question takes Yes or No in ApplyCalm's own words, never the form's.
+      { ...asked, number: 2, question: BANK, yesNo: true },
+      { ...asked, number: 3, question: START },
+    ]);
+    await reply(folder, application, 1, "A friend");
+    await reply(folder, application, 3, "In March");
+    assert.deepEqual(await inStore(folder, givenAnswers(application)), [
+      { question: HEARD, answer: "A friend" },
+      { question: START, answer: "In March" },
+    ]);
+  }));
+
 void test("a question that takes only Yes or No keeps no draft, refuses words, and keeps a choice in the question's language", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);

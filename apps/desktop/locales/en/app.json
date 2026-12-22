@@ -600,6 +600,7 @@
     "fold": "Collapse question",
     "expand": "Expand question",
     "answer": "Your answer",
+    "other": "Or type your own answer",
     "send": "Send answer",
     "save": "Save for later applications",
     "sentAt": "Sent at {{time}}",

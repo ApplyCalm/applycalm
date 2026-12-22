@@ -37,6 +37,19 @@ void test("a held question's event keeps its yesNo on the way to the page", () =
   assert.deepEqual(event(held), held);
 });
 
+void test("a question's options reach the page", () => {
+  const asked = {
+    kind: "question",
+    number: 1,
+    question: "How did you hear about us?",
+    draft: "",
+    saveable: true,
+    options: ["LinkedIn", "A friend"],
+    at: "2026-12-22T09:00:00.000Z",
+  };
+  assert.deepEqual(event(asked), asked);
+});
+
 void test("a run's count of the events this build can't show reaches the page", () => {
   const run = {
     id: 4,

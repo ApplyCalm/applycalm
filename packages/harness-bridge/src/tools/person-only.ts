@@ -13,8 +13,8 @@ import type { QuestionAsk } from "@applycalm/core/questions";
 import { heldOnly, holdsField, type Reader } from "./person-held.ts";
 import { cleanLines, listless } from "./person-lines.ts";
 
-/** Why a question is refused: its words name such a field, its draft's do, either holds an odd character, or it is too long to read. */
-export type Refusal = "question" | "draft" | "odd" | "long";
+/** Why a question is refused: its words name such a field, its draft's do, either holds an odd character, or it is too long to read. Any of these in an option refuses the options alone. */
+export type Refusal = "question" | "draft" | "options" | "odd" | "long";
 
 // How many words a name of such a field has at most, as the guard's longest, "name as it appears
 // printed on the credit card", has nine; and how many a short name and the words read with it
@@ -236,17 +236,21 @@ const refused = (refusal: Refusal): AskVerdict => ({ refusal, yesNo: false });
 // A draft is read with its question, as "Number: " answers "Passport details". A question whether
 // the person holds a thing whose words name no such field, as "Do you have a passport?", takes
 // only Yes or No, so no words of an answer give the field's number (Questions 79 and 83).
-export function askVerdict({ question, draft = "" }: QuestionAsk, ms = READ_MS): AskVerdict {
+export function askVerdict(ask: QuestionAsk, ms = READ_MS): AskVerdict {
+  const { question, draft = "", options = [] } = ask;
+  const offered = options.join("\n");
   // Words that read one way to a person and another to the guard are refused, whatever they say,
   // as "NABI" after an override shows "IBAN" (Question 93), and before they are read, so no odd
   // character takes the reader's time (Question 99).
   if (holdsOdd(question) || holdsOdd(draft)) return refused("odd");
+  if (options.some(holdsOdd) || grown(offered, DRAFT_MOST)) return refused("options");
   if (grown(question, QUESTION_MOST) || grown(draft, DRAFT_MOST)) return refused("long");
   const reads = readerOf(ms);
   const names = (text: string): boolean => namesField(wordsOf(text, reads.short), reads);
   if (names(question)) return refused(reads.over() ? "long" : "question");
   if (draft !== "" && names(`${question}\n${draft}`))
     return refused(reads.over() ? "long" : "draft");
+  if (offered !== "" && names(`${question}\n${offered}`)) return refused("options");
   const yesNo =
     oneLine(question, (line) => heldOnly(line, reads.holds)) &&
     oneLine(question, (line) => holdsField(line, reads.holds));

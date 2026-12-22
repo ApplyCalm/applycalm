@@ -164,6 +164,8 @@ export type FeedItem =
       readonly saveable?: false;
       /** A held question, which the person answers with Yes or No alone (Question 79). */
       readonly yesNo?: true;
+      /** The form's own options for the field, which the person may pick one of. */
+      readonly options?: readonly string[];
     }
   | {
       readonly kind: "ready";

@@ -16,6 +16,7 @@ export const questionCard = (event: Asked): FeedItem => ({
   saved: false,
   ...(event.saveable ? {} : { saveable: false as const }),
   ...(event.yesNo === true ? { yesNo: true as const } : {}),
+  ...(event.options === undefined ? {} : { options: event.options }),
 });
 
 /** The person's answer settles its card: their words, when they sent them, and whether saved. */
