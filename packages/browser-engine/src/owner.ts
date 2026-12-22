@@ -2,7 +2,7 @@
 // person's in the tab gives it to them at once, as Take control and the agent's handoff do, and
 // the agent acts on it no more. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
-import { agentActsOn, agentDrivesPresses, agentMoves, personTakes, presses } from "./presses.ts";
+import { agentDrivesPresses, agentMoves, agentPresses, personTakes, presses } from "./presses.ts";
 
 /** What an act or a move of the agent's throws once the tab is the person's. */
 export class PersonsTab extends Error {
@@ -21,7 +21,8 @@ export interface TabOwner {
   readonly agentMay: () => void;
   /**
    * Gives the tab to the person, as Take control and the agent's handoff do. An act under way whose
-   * page sent a form that is now `held` still ends by itself, and tells of what it filled.
+   * page sent a form that is now `held` still ends by itself, and tells of what it filled, unless
+   * the person then uses the tab.
    */
   readonly toPerson: (form?: "held") => void;
   /** Aborted once the tab is the person's, so an act that waits for its element changes nothing. */
@@ -48,8 +49,8 @@ export const personsFromStart = (): TabOwner => ({
 
 /**
  * The agent drives `page` from now, and a press the person made before counts for no form. Their
- * first click or key outside the agent's acts gives them the tab and calls `onTaken`, once, and
- * counts for no form either; input after the tab is theirs calls nothing.
+ * first click or key that no act of the agent's sent gives them the tab and calls `onTaken`, once,
+ * and counts for no form either; input after the tab is theirs calls nothing.
  */
 export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   let persons = false;
@@ -57,7 +58,12 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   const watch = {};
   agentDrivesPresses(page, watch);
   const input = (_event: unknown, seen: { readonly type: string }) => {
-    if (persons || agentActsOn(page) || !presses(seen.type)) return;
+    if (agentPresses(page) || !presses(seen.type)) return;
+    // A tab theirs since a form was held may still have an act, a load or a read of the agent's.
+    if (persons) {
+      taken.abort();
+      return;
+    }
     persons = true;
     taken.abort();
     personTakes(page, watch, seen);

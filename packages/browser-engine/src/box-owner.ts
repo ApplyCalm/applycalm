@@ -2,7 +2,7 @@
 // Cancel (ARCHITECTURE §4.3). A box that is drawn loses nothing, so in doubt it is the person's.
 // The presses a form may leave on are the guard's, and presses.ts counts them apart from these.
 import type { WebContents } from "electron";
-import { agentActsOn, presses } from "./presses.ts";
+import { agentActsOn, agentPresses, presses } from "./presses.ts";
 
 /** Whose hands a page was in. */
 interface Hands {
@@ -34,7 +34,7 @@ export function byPerson(page: WebContents): void {
 /** Hears the person's presses in `page` from now on, also those that count for no form. */
 export function followHands(page: WebContents): void {
   const input = (_event: unknown, { type }: { readonly type: string }) => {
-    if (presses(type) && !agentActsOn(page)) byPerson(page);
+    if (presses(type) && !agentPresses(page)) byPerson(page);
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);

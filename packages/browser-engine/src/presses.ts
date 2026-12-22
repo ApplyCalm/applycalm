@@ -32,8 +32,28 @@ export const presses = (type: string): boolean => type === "mouseDown" || type =
 /** Whether an act of the agent's runs now, on any tab. */
 export const agentActing = (): boolean => running > 0;
 
-/** Whether an act of the agent's runs on `page` now, so input to `page` is the act's own. */
+/** Whether an act of the agent's runs on `page` now. */
 export const agentActsOn = (page: WebContents): boolean => (actingOn.get(page) ?? 0) > 0;
+
+// How many inputs the relay sends to each page now, for Playwright.
+const sending = new WeakMap<WebContents, number>();
+
+/** Sends `page` an input for Playwright, which Chromium has heard once `send` ends. */
+export async function sendsInput<A>(page: WebContents, send: () => Promise<A>): Promise<A> {
+  sending.set(page, (sending.get(page) ?? 0) + 1);
+  try {
+    return await send();
+  } finally {
+    sending.set(page, (sending.get(page) ?? 1) - 1);
+  }
+}
+
+/**
+ * Whether a press `page` hears now is one an act of the agent's sends. An act that only waits for
+ * its element sends none, so a press then is the person's.
+ */
+export const agentPresses = (page: WebContents): boolean =>
+  agentActsOn(page) && (sending.get(page) ?? 0) > 0;
 
 /**
  * Runs `move`, a step of the agent's such as opening a page, which sends no input. A press before
@@ -49,7 +69,7 @@ export async function agentMoves<A>(move: () => Promise<A>): Promise<A> {
   }
 }
 
-/** Runs `act` as the agent's on `page`, as `agentMoves` does, and input to `page` is the act's. */
+/** Runs `act` as the agent's on `page`, as `agentMoves` does, and the input it sends is the act's. */
 export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Promise<A> {
   actingOn.set(page, (actingOn.get(page) ?? 0) + 1);
   try {
