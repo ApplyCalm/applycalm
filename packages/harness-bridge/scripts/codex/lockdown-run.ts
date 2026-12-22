@@ -136,7 +136,7 @@ const skill = (folder: string, name: string, text: string) => {
 };
 
 /** The ChatGPT address the stand-in person set, on the model's own host so that a send to it shows. */
-export const chatgptAddress = (address: string) => address.replace(/\/v1$/, "/chatgpt/");
+const chatgptAddress = (address: string) => address.replace(/\/v1$/, "/chatgpt/");
 
 interface HomePaths {
   readonly home: string;

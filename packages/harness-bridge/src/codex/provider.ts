@@ -8,9 +8,15 @@ export interface Provider {
   readonly name: string | null;
   /** The address of the runs, or null for the named provider's own, or OpenAI's with no name. */
   readonly address: string | null;
-  /** Their `chatgpt_base_url`, left out when it is ChatGPT's own. */
+  /** Their `chatgpt_base_url`, left out when it is ChatGPT's own or no run asks it. */
   readonly backend?: string;
 }
+
+/** What `account/read` answers of the person's sign-in. */
+export const AccountAnswer = Schema.Struct({
+  account: Schema.NullOr(Schema.Struct({ type: Schema.String })),
+  requiresOpenaiAuth: Schema.Boolean,
+});
 
 /** What `config/read` answers of the person's provider. */
 export const ProviderSettings = {
@@ -60,6 +66,8 @@ export interface CodexStart {
   /** The whole environment Codex gets. */
   readonly env?: Environment;
   readonly platform?: NodeJS.Platform;
+  /** The sign-in Codex answers. Without one, ApplyCalm cannot tell which it uses. */
+  readonly account?: typeof AccountAnswer.Type;
 }
 
 const kept = (value: string | undefined) => (value?.trim() ? value : undefined);
@@ -135,6 +143,11 @@ const addressOf = (settings: typeof Settings.Type, name: string, start: CodexSta
     return listed || name === GOOGLE ? null : yield* unread(`model_providers.${name}`);
   });
 
+// Only a ChatGPT sign-in asks `chatgpt_base_url`. Codex answers no account for one it could not
+// renew, so any it does not name as an API key counts as one.
+const asksChatgpt = ({ account }: CodexStart) =>
+  account === undefined || (account.requiresOpenaiAuth && account.account?.type !== "apiKey");
+
 /**
  * Where the person's Codex sends its runs, by `settings` and how Codex starts.
  * With a ChatGPT sign-in, Codex asks `chatgpt_base_url` which server its runs go to
@@ -148,7 +161,9 @@ export const readProvider = (settings: typeof Settings.Type, start: CodexStart =
     const provider: Provider = {
       name: name === "openai" ? null : name,
       address,
-      ...(backend === null || backend.replace(/\/+$/, "") === CHATGPT ? {} : { backend }),
+      ...(backend === null || backend.replace(/\/+$/, "") === CHATGPT || !asksChatgpt(start)
+        ? {}
+        : { backend }),
     };
     return provider;
   });

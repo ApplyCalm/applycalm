@@ -8,7 +8,7 @@ import { CodexGone, CodexRefused, makeCodexClient } from "../../src/codex/client
 import { lockedAnswer } from "../../src/codex/lockdown.ts";
 import { lockThread, runTurn, turnStartParams } from "../../src/codex/session.ts";
 import { CodexTurnFailed } from "../../src/codex/turn-failure.ts";
-import { chatgptAddress, REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
 import { codexError } from "./items.ts";
 import { readSession, replaySession } from "./replay.ts";
 
@@ -21,7 +21,7 @@ const THREAD = {
     authorization: STAND_INS.authorization,
     toolTimeoutSec: 60,
   },
-  confirmedProvider: { name: null, address: ADDRESS, backend: chatgptAddress(ADDRESS) },
+  confirmedProvider: { name: null, address: ADDRESS },
 };
 const COMPLETED = '"status":"completed","error":null';
 

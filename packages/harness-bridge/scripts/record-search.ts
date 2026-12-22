@@ -10,7 +10,7 @@ import { CLIENT_INFO, initialize, makeCodexClient } from "../src/codex/client.ts
 import { launchArguments, lockedAnswer, probeLaunchArguments } from "../src/codex/lockdown.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { runTurn, searchThread, turnStartParams, writeCatalog } from "../src/codex/session.ts";
-import { CANARIES, chatgptAddress, plantHome, STAND_INS } from "./codex/lockdown-run.ts";
+import { CANARIES, plantHome, STAND_INS } from "./codex/lockdown-run.ts";
 import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import {
@@ -68,7 +68,7 @@ const recorder = makeRecorder();
 const request = {
   ...SEARCH_REQUEST,
   cwd: paths.run,
-  confirmedProvider: { name: null, address, backend: chatgptAddress(address) },
+  confirmedProvider: { name: null, address },
 };
 const found: (readonly string[])[] = [];
 // The same steps as startSearchCodex, with a recorder on the transport.

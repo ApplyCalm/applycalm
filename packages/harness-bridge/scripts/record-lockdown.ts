@@ -9,15 +9,7 @@ import { CLIENT_INFO, initialize, makeCodexClient } from "../src/codex/client.ts
 import { launchArguments, lockedAnswer, probeLaunchArguments } from "../src/codex/lockdown.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { lockThread, runTurn, turnStartParams, writeCatalog } from "../src/codex/session.ts";
-import {
-  ATTACKS,
-  CANARIES,
-  chatgptAddress,
-  plantHome,
-  REFUSED,
-  REQUEST,
-  STAND_INS,
-} from "./codex/lockdown-run.ts";
+import { ATTACKS, CANARIES, plantHome, REFUSED, REQUEST, STAND_INS } from "./codex/lockdown-run.ts";
 import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import { startToolServer } from "./codex/tool-server.ts";
@@ -59,7 +51,7 @@ const request = {
   ...REQUEST,
   cwd: paths.run,
   server,
-  confirmedProvider: { name: null, address, backend: chatgptAddress(address) },
+  confirmedProvider: { name: null, address },
 };
 // The same steps as startLockedCodex, with a recorder on the transport.
 const status = await Effect.runPromise(
