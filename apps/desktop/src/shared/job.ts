@@ -7,6 +7,7 @@ import { SENT_MAX } from "./sent-job.ts";
 import {
   CliProviderSchema,
   CodexAccountIdSchema,
+  CliModelId,
   OpenCodeModelId,
   SafeSingleLine,
 } from "./settings.ts";
@@ -40,7 +41,7 @@ export const parseBrowserActivity = Schema.decodeUnknownSync(BrowserActivitySche
 
 export const RetrySchema = Schema.Struct({
   application: ApplicationIdSchema,
-  searchModel: Schema.NullOr(OpenCodeModelId),
+  searchModel: Schema.NullOr(Schema.Union([OpenCodeModelId, CliModelId])),
 });
 
 // Each UTF-16 unit of a listed address can expand to three percent-encoded UTF-8 bytes.

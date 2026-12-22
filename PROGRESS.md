@@ -2,7 +2,7 @@
 
 ## Now
 
-Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro, in the app and its docs. Next: its pull request, the council (rule 31) and the merge. Grok Build and Kiro need the owner's sign-in for a real run.
+Make all seven providers run applications, as the owner ordered on 2026-12-22. `all-providers` adds Claude Code, Antigravity, Grok Build and Kiro, in the app and its docs. Its pull request is open. Next: the council (rule 31) and the merge. Grok Build and Kiro need the owner's sign-in for a real run.
 
 Then ten Ashby copies. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten Greenhouse copies and 69 of 73 on ten Lever copies. Nothing was sent.
 

@@ -331,7 +331,9 @@ function useLiveApplication(view: JobView | undefined, stale: boolean, readAt: D
 function useRunActionsFor(id: string, view: JobView | undefined, handBack: boolean) {
   const address = useContext(PageAddressContext);
   const searchModel =
-    view?.application.sourceUrl === null && view.agent.openCode ? view.agent.model : null;
+    view?.application.sourceUrl === null && (view.agent.openCode || view.agent.cli)
+      ? view.agent.model
+      : null;
   const retryOff = view !== undefined && retryOffFor(view);
   return useMemo(
     () => ({ ...actionsFor(id, address, searchModel), retryOff, handBackOff: !handBack }),

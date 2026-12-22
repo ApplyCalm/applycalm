@@ -87,7 +87,8 @@ function toolIn(folder: string, provider: CliProvider) {
       ended(harness(model).runTurn({ ...turn, pictures })),
     search: (model: string) => ended(harness(model).runSearch(search)),
     models: () => Effect.runPromise(Effect.result(inspectCli(provider, setup, folder))),
-    stray: (path = "/sample.txt") => writeFileSync(join(folder, "strays"), path),
+    stray: (path = "/sample.txt", id = "foreign") =>
+      writeFileSync(join(folder, "strays"), JSON.stringify({ path, id })),
     kept: (name: string) => readFile(join(folder, name), "utf8"),
   };
 }

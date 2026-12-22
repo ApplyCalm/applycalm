@@ -79,10 +79,10 @@ const option = (id: string, currentValue: string, values: readonly string[]) => 
   options: values.map((value) => ({ value, name: value })),
 });
 
-/** The calls a turn reports, in each tool's own shape. A file named "strays" adds one reading the path it holds. */
+/** The calls a turn reports, in each tool's own shape. A file named "strays" adds one reading a path. */
 function agentCalls() {
   const strays = join(folder, "strays");
-  const path = existsSync(strays) ? readFileSync(strays, "utf8") : undefined;
+  const { path, id } = existsSync(strays) ? JSON.parse(readFileSync(strays, "utf8")) : {};
   const own =
     tool === "kiro"
       ? { title: "@applycalm/ac_ping", rawInput: { tool_id: "applycalm::ac_ping", arguments: {} } }
@@ -93,10 +93,10 @@ function agentCalls() {
         };
   const foreign =
     tool === "kiro"
-      ? { title: "@applycalm/ac_ping", rawInput: { path } }
+      ? { title: "@applycalm/ac_ping", rawInput: { tool_id: "shell", path } }
       : { title: "File sample.txt", name: "read_file", rawInput: { Path: path } };
   const calls = [{ toolCallId: "own", status: "in_progress", ...own }];
-  return path ? [...calls, { toolCallId: "foreign", status: "in_progress", ...foreign }] : calls;
+  return path ? [...calls, { toolCallId: id, status: "in_progress", ...foreign }] : calls;
 }
 
 /** One session of an agent that speaks the Agent Client Protocol. */

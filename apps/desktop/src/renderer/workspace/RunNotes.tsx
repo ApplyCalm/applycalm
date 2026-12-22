@@ -1,6 +1,7 @@
 import { Ban, CircleAlert, CirclePause, Globe, Hand, RotateCcw, Send, Square } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { isCliModelId } from "../../shared/settings.ts";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, ContentText, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
@@ -172,7 +173,7 @@ function Retry() {
   const actions = useRunActions();
   return (
     <>
-      {actions?.searchModel ? (
+      {actions?.searchModel && !isCliModelId(actions.searchModel) ? (
         <p className="text-small text-ink-muted wrap-anywhere">
           {t("run.searchRetry", { model: actions.searchModel })}
         </p>
