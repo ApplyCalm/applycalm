@@ -24,6 +24,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Say what a restore replaces, when the copy was made and how to go back, and dim the page behind every question.
+- 2026-12-23 Fix what the second review of kept data and restored backups found.
+- 2026-12-23 Fix what the first review of kept data and restored backups found.
 - 2026-12-23 Tick a drawn box whose hidden box has the same name but the star of a required field.
 - 2026-12-23 Count a tick held in another field's label as the agent's, so a box the page then opens is not the person's.
 - 2026-12-23 Cancel a read in the takes test only once it began.
@@ -32,9 +35,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Stop the agent in a held tab the person moves or sends from, and count a move made right after an answer.
 - 2026-12-23 Take a press during the agent's wait as the person's, and stop only a page the agent opened.
 - 2026-12-23 Leave another application's turn at work when the person cancels a queued one.
-- 2026-12-23 Say what a restore replaces, when the copy was made and how to go back, and dim the page behind every question.
-- 2026-12-23 Fix what the second review of kept data and restored backups found.
-- 2026-12-23 Fix what the first review of kept data and restored backups found.
 - 2026-12-23 Keep the pictures and error logs of a failed guard suite in the Release workflow.
 - 2026-12-23 Wait for the feed's first move to its end before the thread tests scroll it, which failed the Release run on GitHub's Mac.
 - 2026-12-23 Test that no try of the agent to submit a filled Lever-style or Ashby-style form reaches the site.
@@ -54,11 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
 - 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
 - 2026-12-23 Upgrade hono in the lockfile for a new advisory, which only an archived spike uses.
-- 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
-- 2026-12-23 Refuse an unsigned Mac build that would delete a signed one's sign-ins, and an AppImage started without its sandbox. A release's tag now has to be on main with a lockdown probe recorded.
-- 2026-12-23 Start no turn on a message while a sign-in page still waits for Hand back.
-- 2026-12-23 Keep Hand back after a sign-in turn is stopped, and Try again once a later turn went on.
-- 2026-12-23 Wait for the made-up Codex to refuse a send, which failed commits on a busy Mac.
-- 2026-12-23 Ask for a yes to a job board of its own, and fix what the first review of its form found.
-- 2026-12-23 Preferences, Arabic digits, languages, CV line directions and saved answers' language.
-- 2026-12-23 Build installers for Windows and Linux, sign them once the secrets are set, and find AI tools on Windows by their full paths.
