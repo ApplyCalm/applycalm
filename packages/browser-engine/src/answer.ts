@@ -25,7 +25,7 @@ export async function answerOf(
   element: ElementHandle,
   seen: Seen,
 ): Promise<Pick<Element, "showsAnswer" | "beside" | "written">> {
-  const { role, groups = [] } = seen;
+  const { role } = seen;
   if (!ANSWER_ROLES.has(role)) return { showsAnswer: false };
   const state = await element.getAttribute(answerAttribute(role));
   if (state !== "true" && state !== "false") return { showsAnswer: false };
@@ -33,7 +33,9 @@ export async function answerOf(
   // Only the person answers a question the guard cannot read.
   if (around === "unread") return { showsAnswer: false, written: "unread" };
   const { words, asks, paired } = around;
-  if (role === "button" && !(paired && (asks || groups.length > 0))) return { showsAnswer: false };
+  if (role === "button" && !(paired && asks)) return { showsAnswer: false };
+  // A box says itself what it is for. A choice of several with no question may ask anything.
+  if (role === "radio" && !asks) return { showsAnswer: false, written: "unread" };
   return { showsAnswer: true, ...(words === "" ? {} : { beside: words }) };
 }
 

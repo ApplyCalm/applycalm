@@ -64,6 +64,8 @@ async function answerIn(reader: PageReader, page: WebContents, run: Run, forms: 
     box: await tick("I agree to the privacy notice"),
     held: await tick("Yes, I do"),
     long: await long(),
+    // The group's own name asks, though a field stands before it.
+    grouped: await tick("I drive"),
   };
   const [presses, chosen] = [await pressedIn(page), await chosenIn(page)];
   const cleared = [await tick("Yes", false), await pressedIn(page)];
@@ -73,6 +75,9 @@ async function answerIn(reader: PageReader, page: WebContents, run: Run, forms: 
     privateBeside: await tick("January"),
     privatePastHow: await tick("Later"),
     privatePastLabel: await tick("Sole"),
+    privateLabel: await tick("August"),
+    pastField: await tick("June"),
+    choicePastField: await tick("November"),
     unread: await tick("Paper"),
     alone: await tick("Keep me posted"),
     sends: await tick("Submit application"),

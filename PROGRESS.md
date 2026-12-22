@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). In order: lists and answer buttons (PR 397, ready to merge); a hold on what a page sends on an agent's click, then Next and Add another; a score on employers' own sites.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Lists and answer buttons are on `main`. On `hold-agent-presses`: hold what a page sends after an agent's press, then press Next, Continue and Add another. Then score employers' own sites.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -377,4 +377,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Tell the agent again when the page draws a list itself.
+- 2026-12-22 Read a question's label, and the field before a group's name.
