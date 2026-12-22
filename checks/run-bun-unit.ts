@@ -6,7 +6,8 @@ import { join, relative, sep } from "node:path";
 
 const ROOTS = ["apps", "checks", "packages"] as const;
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git"]);
-const EXCLUDED_PREFIXES = [
+/** The tests that run on Electron's Node, each through its own package's script. */
+export const ELECTRON_TESTS = [
   "apps/desktop/tests/renderer/",
   "apps/desktop/tests/storage/",
   "packages/core/",
@@ -45,7 +46,7 @@ export function findBunUnitFiles(root: string, skipGuard: boolean): string[] {
   for (const folder of ROOTS) walkTests(root, join(root, folder), found);
   return found
     .filter((file) => {
-      if (EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix))) return false;
+      if (ELECTRON_TESTS.some((prefix) => file.startsWith(prefix))) return false;
       return !(skipGuard && file.startsWith(GUARD_PREFIX));
     })
     .toSorted();

@@ -3,6 +3,7 @@
 ## Now
 
 Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `hold-gaps`, `field-guard`, `keep-data`, `applied-by-itself`, `ci-gates`, `packages`, `first-run` and `thread-basics`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `board-form`, `hold-gaps`, `field-guard`, `keep-data`, `application-language`, `applied-by-itself`, `ci-gates`, `packages`, `first-run` and `thread-basics`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 258 of 263.
 
@@ -46,3 +47,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-22 Keep the language an application goes out in.
 - 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
 - 2026-12-22 Build a dmg and a zip for each kind of Mac, and refuse one that lets macOS load any http address.
+- 2026-12-22 Ask for a test that fails without the change.
+- 2026-12-22 Start the work that finishes the roadmap, in ten branches.

@@ -2,12 +2,14 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { withoutRepository } from "./lib.ts";
 
 export interface Task {
   readonly name: string;
   readonly command: string;
   readonly args: readonly string[];
   readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly cwd?: string;
 }
 
 export interface TaskResult {
@@ -81,6 +83,7 @@ async function runOne(task: Task, env?: Record<string, string | undefined>): Pro
       stdout: "pipe",
       stderr: "pipe",
       ...(mergedEnv === undefined ? {} : { env: mergedEnv }),
+      ...(task.cwd === undefined ? {} : { cwd: task.cwd }),
     });
   } catch (error) {
     // A command that cannot start fails as a shell would fail it, and the others still end first.
@@ -119,14 +122,17 @@ export async function runAll(
 
 /**
  * Runs `tasks` as `runAll` does, with a temporary folder of their own, which goes once they end
- * with whatever they left in it. A test that forgot its folder had left 15 GB by 2026-12-07.
+ * with whatever they left in it. A test that forgot its folder had left 15 GB by 2026-12-07. They
+ * run without the hook's git variables, so a test that uses git cannot reach this repository.
  */
 export async function runInOwnTemp(tasks: readonly Task[]): Promise<TaskResult[]> {
   const temp = mkdtempSync(join(tmpdir(), "applycalm-tests-"));
-  const results = await runAll(tasks, { ...process.env, TMPDIR: temp }).catch((error: unknown) => {
-    removed(temp);
-    throw error;
-  });
+  const results = await runAll(tasks, { ...withoutRepository(), TMPDIR: temp }).catch(
+    (error: unknown) => {
+      removed(temp);
+      throw error;
+    },
+  );
   return [...results, ...removed(temp)];
 }
 

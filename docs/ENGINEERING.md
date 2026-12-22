@@ -151,7 +151,7 @@ No tool can prove the order in which code was typed. The checks below prove what
 | Agents and people write the test first   | **Convention.** Written in the rules for coding agents (§7) and checked by the reviewer and the council                                                                                                                                                                                                                                                                                                    |
 | Quick feedback before a commit           | Two git hooks in `.githooks/`. The pre-commit hook runs `bun run check`. The commit-msg hook runs the commit rules of §5.1. A hook can be skipped, so CI runs the same commands and is the real gate                                                                                                                                                                                                       |
 
-**Exemptions**, each set by a maintainer's label with a written reason:
+**Exemptions**, each set by a maintainer's label (`refactor`, `tests-only`, `text-only` or `spike`) with a written reason, which is a line of the pull request's text that starts with `Exemption:`. A label that does not fit the changed files fails `tests-changed`:
 
 - **Refactor:** source changes with no test changes. The existing tests must pass untouched, and `red-check` is skipped.
 - **Tests only:** tests added for behaviour that already exists. They pass on the base branch, so `red-check` is skipped.
