@@ -158,8 +158,11 @@ export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type)
   // Counted though no turn drives the tab yet, so a fill about to start takes no tab after it.
   if (fill === undefined) barMoved(runs);
   const turns = [...runs.driven].filter(([id, { owner, turnId }]) => {
-    if (owner.isPersons()) return false;
-    return fill === undefined || (id === Number(fill.application) && turnId === fill.turnId);
+    if (fill && (id !== Number(fill.application) || turnId !== fill.turnId)) return false;
+    if (!owner.isPersons()) return true;
+    // Theirs since a form was held: the turn goes on, and what its agent began in the tab stops.
+    owner.toPerson();
+    return false;
   });
   await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));
 }
@@ -300,7 +303,9 @@ export function sentByPerson(runs: Runs, application: number): void {
   // Counted first, so a turn asked before the press takes no tab once it starts (Next 335).
   runs.sent.set(application, (runs.sent.get(application) ?? 0) + 1);
   const driven = runs.driven.get(application);
-  if (driven === undefined || driven.owner.isPersons() || driven.run === "saving") return;
+  if (driven === undefined || driven.run === "saving") return;
+  // Theirs since the form was held, so what the agent still does in the tab stops.
+  if (driven.owner.isPersons()) return driven.owner.toPerson();
   // A fill whose harness hasn't started ends as Take control ends it, before it has the task.
   const unstarted = typeof driven.run === "number" && !runs.working.has(application);
   if (driven.run === "starting" || unstarted) {

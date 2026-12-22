@@ -2,14 +2,10 @@
 // ends it, before its harness has the task, so the person hands back. A job link's turn ends as
 // stopped and reads nothing of the page they drive, such as the employer's reply (Next 335).
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { join } from "node:path";
 import { type HeldForm, holdForm, sendForm } from "@applycalm/browser-engine/held";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
-import { mayPost, watchPresses } from "@applycalm/browser-engine/presses";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
-import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { runsOf } from "@applycalm/core/runs";
 import { fakeHarness, type FakeReply } from "@applycalm/harness-bridge/fake-harness";
 import { Effect, Fiber } from "effect";
 import type { WebContents } from "electron";
@@ -17,61 +13,21 @@ import { answeredAtWork } from "../../src/main/fill-control.ts";
 import { stoppedBySend } from "../../src/main/job-browser.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { jobTurnOf } from "../../src/main/job-next.ts";
-import { nextTurnsOf } from "../../src/main/job-run.ts";
-import {
-  type Driven,
-  type Runs,
-  sentByPerson,
-  takeControl,
-  watchFill,
-} from "../../src/main/job-tools.ts";
-import { oneAtATime } from "../../src/main/one-at-a-time.ts";
-import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
-import { approvedFill, LINK, ORCHARD } from "../storage/approved-fill.ts";
-import { MOVE, outcomeOf, READ, REPLY, replyPage, runsOnTab } from "./tab-read-after.ts";
+import { type Runs, sentByPerson } from "../../src/main/job-tools.ts";
+import { LINK } from "../storage/approved-fill.ts";
+import { dueOnTab, movedAfterAsking } from "./tab-moved-asked.ts";
+import { MOVE, outcomeOf, READ, REPLY, replyPage } from "./tab-read-after.ts";
 
 /** The cases of a Send it after a turn was asked for, each in its own folder. */
 export async function sentAfterAsking(page: WebContents, folder: string, local: readonly string[]) {
   await fillAskedBefore(page, join(folder, "fill"));
-  await fillQueuedBefore(page, join(folder, "fill-moved"));
-  await cancelledLeavesOthers(page, join(folder, "others"));
+  await movedAfterAsking(page, folder);
   await answerAskedBefore(page, join(folder, "answer"));
   await linkAskedBefore(page, join(folder, "link"));
   await sentDuringLinkTurn(page, join(folder, "link-work"), local);
   await sentAsLinkStarts(page, join(folder, "link-start"));
   await staleCallStopsNoNewer(page, join(folder, "link-stale"));
   await sentAsLinkWaits(page, join(folder, "link-waits"), local);
-}
-
-/** How the last run of `application` ended, if it did: "sentForm" where Send it stopped it. */
-async function lastEnd(workspace: Workspace, application: number) {
-  const run = (await workspace(runsOf(application))).at(-1);
-  const end = run?.events.find((event) => event.kind === "ended");
-  return end?.sentForm === true ? "sentForm" : end?.reason;
-}
-
-/** A new application whose fill is due, and its runs on the host's tab, whose harness counts. */
-async function dueOnTab(
-  page: WebContents,
-  folder: string,
-  harness: () => ReturnType<typeof fakeHarness>,
-  wrap?: (reader: PageReader) => PageReader,
-) {
-  const workspace = openWorkspace(folder);
-  const application = await approvedFill(workspace, folder, [ORCHARD]);
-  const count = { started: 0 };
-  const made = () => {
-    count.started += 1;
-    return harness();
-  };
-  const { runs, readers } = runsOnTab(page, folder, made, wrap);
-  const turns = nextTurnsOf(runs, oneAtATime());
-  const done = async () => {
-    await (await readers.readerFor(application)).close();
-    tabOwners.forgetOwner(application);
-    return { started: count.started, end: await lastEnd(workspace, application) };
-  };
-  return { application, runs, turns, done };
 }
 
 /**
@@ -90,73 +46,6 @@ async function fillAskedBefore(page: WebContents, folder: string) {
     const ran = { ...(await due.done()), control: runs.control.get(application)?.owner };
     assert.deepEqual(ran, { started: 0, end: "tookControl", control: "person" }, way);
   }
-}
-
-/**
- * A fill still queued as the person moves the tab from the browser bar ends as Take control ends
- * it: no turn drove the tab yet, and the page is the one they went to (Next 103).
- */
-async function fillQueuedBefore(page: WebContents, folder: string) {
-  const due = await dueOnTab(page, folder, () => fakeHarness([READ]));
-  const { application, runs, turns } = due;
-  const queued = turns.next.runTurn(await fillingTurn(turns.next, application, LINK));
-  await takeControl(runs);
-  await queued;
-  const ran = { ...(await due.done()), control: runs.control.get(application)?.owner };
-  assert.deepEqual(ran, { started: 0, end: "tookControl", control: "person" });
-}
-
-/** A turn the person cancelled while it was queued stops nothing of another application at work. */
-async function cancelledLeavesOthers(page: WebContents, folder: string) {
-  watchPresses(page, Date.now);
-  const link = { started: 0, end: "sentForm", control: undefined };
-  const fill = { started: 0, end: "tookControl", control: "person" };
-  const ways = [
-    { cancels: "move", asks: "fill", drives: false, ran: fill },
-    { cancels: "send", asks: "fill", drives: true, ran: fill },
-    { cancels: "send", asks: "link", drives: true, ran: link },
-  ] as const;
-  for (const { cancels, asks, drives, ran } of ways) {
-    const name = `${cancels}-${asks}`;
-    const due = await dueOnTab(page, join(folder, name), () => fakeHarness([READ]));
-    const { application, runs, turns } = due;
-    const other = application + 1;
-    const atWork = Effect.runFork(Effect.never);
-    runs.working.set(other, atWork);
-    const driven = drives ? watchFill(runs, other) : undefined;
-    const current = turns.stillCurrent(other);
-    const queued = turns.next.runTurn(
-      asks === "fill"
-        ? await fillingTurn(turns.next, application, LINK)
-        : { application, link: LINK, turn: jobTurnOf(turns.next, application, LINK) },
-    );
-    if (cancels === "move") await takeControl(runs);
-    else sentByPerson(runs, application);
-    await queued;
-    const left = {
-      stopped: runs.stoppedBy.has(atWork) || atWork.pollUnsafe() !== undefined,
-      persons: driven?.owner.isPersons() ?? false,
-      current: current(),
-    };
-    assert.deepEqual(left, { stopped: false, persons: false, current: true }, name);
-    if (driven !== undefined) await takesByPress(page, driven, name);
-    runs.working.delete(other);
-    await Effect.runPromise(Fiber.interrupt(atWork));
-    assert.deepEqual(
-      { ...(await due.done()), control: runs.control.get(application)?.owner },
-      ran,
-      name,
-    );
-  }
-}
-
-/** The press that takes the tab from the turn that has `driven` still counts for no form. */
-async function takesByPress(page: WebContents, driven: Driven, name: string) {
-  const taken = once(driven.owner.taken, "abort");
-  page.sendInputEvent({ type: "mouseDown", x: 1, y: 1, button: "left", clickCount: 1 });
-  await taken;
-  assert.equal(mayPost(page, Date.now()), false, name);
-  driven.owner.stop();
 }
 
 /** An answer given while a form is held can no longer release it once the person sends that form. */
