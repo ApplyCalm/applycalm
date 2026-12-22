@@ -223,6 +223,8 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("site"),
     address: Schema.String,
     domain: Schema.String,
+    /** The form is on Ashby, which saves each answer before Submit. */
+    ashby: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),

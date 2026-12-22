@@ -23,3 +23,21 @@ void test("a site ask shows all of its address but the scheme, as the form opens
     "apply.workable.example/kestrel-maps/j/frontend-maps?gh_jid=4012&src=board#apply",
   );
 });
+
+/** The site card the feed ends on once `event` came. */
+const cardOf = (event: FeedEvent) => {
+  const card = applicationOf(view([run([event])]), WORDS, NOW).feed.at(-1);
+  return card?.kind === "site" ? card : undefined;
+};
+
+void test("a site ask about an Ashby form says so on its card, and any other says nothing", () => {
+  const ask = {
+    kind: "site",
+    address: FORM,
+    domain: "apply.workable.example",
+    at: at(20),
+  } as const;
+  assert.equal(cardOf({ ...ask, ashby: true })?.ashby, true);
+  assert.ok(cardOf(ask) !== undefined);
+  assert.equal(cardOf(ask)?.ashby, undefined);
+});

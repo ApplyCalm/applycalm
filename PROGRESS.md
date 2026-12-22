@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Next, Continue and Add another, with what the page then sends held, are in PR 398. Next action: score employers' own sites.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Step buttons and the hold after them are on `main` (PR 398). Next action: score employers' own sites.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -366,6 +366,7 @@ The stack holds 235 to 246.
 363. PR 397: read a native radio's plain-text question, refuse a tick once its node serves another question, and press an answer its own label wraps.
 364. PR 398: tell of a worker's send stopped between acts, and of one of several sent together that failed. Send a held request's retries once and none after their own press. Open no file dialog for an answer.
 365. Find why a send to a closed input passed once in `codex/process.test.ts` (2026-12-22).
+366. Site card: wrap the address between words.
 
 ## Questions
 
@@ -379,4 +380,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Test that a button's own label asks nothing.
+- 2026-12-22 The site card says Ashby saves each answer.

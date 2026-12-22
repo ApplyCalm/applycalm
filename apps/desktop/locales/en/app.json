@@ -581,6 +581,7 @@
   "site": {
     "question": "Is this the employer's site?",
     "address": "The whole address",
+    "ashby": "Ashby, a service employers use for job forms, saves each answer on its server as it is filled in, before you press Submit.",
     "confirm": "This is the employer's site",
     "reject": "Not this site",
     "confirmed": "Employer's site confirmed",

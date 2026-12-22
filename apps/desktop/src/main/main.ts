@@ -311,10 +311,11 @@ function serveJobRuns(
   });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
-  const { agentOf, settings, tab, currentTab, held } = setup;
+  const { agentOf, settings, tab, currentTab, held, playbooks } = setup;
   const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
   serveJobs(window, {
     ...served,
+    playbooks,
     directModels: setup.providers.directModels,
     piLevels: setup.providers.piCatalog.levels,
     cliListed: setup.providers.cliCatalog.listed,
