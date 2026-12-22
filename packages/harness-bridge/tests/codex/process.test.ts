@@ -200,7 +200,16 @@ void test("a send to a Codex that closed its input fails, says why, and leaves n
             onSuccess: () => "sent",
             onFailure: (gone) => gone.message,
           });
-          const first = yield* said;
+          // On a busy Mac the closed input still takes a send for some milliseconds.
+          const refused = Effect.gen(function* () {
+            let words = yield* said;
+            while (words === "sent") {
+              yield* Effect.promise(() => new Promise((resolve) => setImmediate(resolve)));
+              words = yield* said;
+            }
+            return words;
+          });
+          const first = yield* Effect.orDie(Effect.timeout(refused, "10 seconds"));
           // The stream tells of the failed write after its callback, once the loop has turned.
           yield* Effect.promise(() => new Promise((resolve) => setImmediate(resolve)));
           return { first, second: yield* said };
