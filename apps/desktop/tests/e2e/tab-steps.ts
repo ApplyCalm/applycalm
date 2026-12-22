@@ -10,7 +10,7 @@ import {
   HOUR_MS,
   inPage,
   openApart,
-  personClicks,
+  personSubmits,
   pressedIn,
   pressesOf,
   pressHeld,
@@ -233,7 +233,7 @@ async function person(tab: Tab) {
     tab.page,
     "window.answered = new Promise((done) => { const real = fetch; window.fetch = (...all) => real(...all).then((one) => (done(one.status), one)); }); null",
   );
-  await personClicks(tab.page, ".sends");
+  await personSubmits(tab.page);
   await inPage(tab.page, "window.answered");
   return { held: tab.held.length };
 }

@@ -379,4 +379,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Keep the hold until the page the person opens shows.
+- 2026-12-22 Test that a button's own label asks nothing.

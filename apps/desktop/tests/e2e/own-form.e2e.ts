@@ -25,6 +25,8 @@ const REFUSED = {
   privateByInput: { refused: "sensitive_field" },
   // Another field stands between the question and the buttons, so what they ask is not known.
   pastField: { refused: "not_a_choice" },
+  // Only labels that say each button's value again stand by them, and those ask nothing.
+  unasked: { refused: "not_a_choice" },
   choicePastField: { refused: "sensitive_field" },
   // The page holds more words than the guard reads, so what it asks is not known.
   unread: { refused: "sensitive_field" },

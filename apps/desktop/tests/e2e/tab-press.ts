@@ -74,14 +74,15 @@ export async function stays(tab: Tab, name: string) {
   return { ...held, stays: tab.page.getURL() === tab.run.page };
 }
 
-/** The person's own click on what `selector` finds in `page`. */
-export async function personClicks(page: WebContents, selector: string): Promise<void> {
-  const at = await inPage(
-    page,
-    `(() => { const { x, y } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [Math.round(x) + 5, Math.round(y) + 5]; })()`,
-  );
+// Where a page shows its own Submit.
+const SUBMIT_AT =
+  '(() => { const { x, y } = [...document.querySelectorAll("button")].find((one) => one.textContent === "Submit application").getBoundingClientRect(); return [Math.round(x) + 5, Math.round(y) + 5]; })()';
+
+/** The person's own click on the Submit of `page`. */
+export async function personSubmits(page: WebContents): Promise<void> {
+  const at = await inPage(page, SUBMIT_AT);
   const [x, y] = Array.isArray(at) ? at.map(Number) : [];
-  if (x === undefined || y === undefined) throw new Error(`The page shows no ${selector}`);
+  if (x === undefined || y === undefined) throw new Error("The page shows no Submit");
   const click = { x, y, button: "left", clickCount: 1 } as const;
   page.sendInputEvent({ type: "mouseDown", ...click });
   page.sendInputEvent({ type: "mouseUp", ...click });

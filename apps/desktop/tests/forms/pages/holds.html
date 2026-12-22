@@ -104,8 +104,10 @@
         });
       }
       if (location.hash === "#frames") {
+        const other = new URL("/holds#framed", location.href);
+        other.hostname = "localhost";
         const frame = document.createElement("iframe");
-        frame.src = `http://localhost:${location.port}/holds#framed`;
+        frame.src = other.href;
         document.body.append(frame);
       }
     </script>
