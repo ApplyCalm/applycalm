@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Compare the whole list of jobs in the workspace a restore sets aside.
 - 2026-12-23 Let a test quit while the read after a turn is held, now that a quit waits for it.
 - 2026-12-23 Say what a restore replaces, when the copy was made and how to go back, and dim the page behind every question.
 - 2026-12-23 Fix what the second review of kept data and restored backups found.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Run the turn tests that drive a real tab in the guard release suite too.
 - 2026-12-23 Say in the release workflow which forms its guard suite tries.
 - 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
-- 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
