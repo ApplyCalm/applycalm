@@ -128,11 +128,20 @@ export interface OddWords extends FieldWords {
    * characters, or `unread` when the page kept them from the guard.
    */
   readonly written?: readonly string[] | "unread";
+  /** The words the read shows beside a field whose own name they do not hold. */
+  readonly beside?: string;
 }
 
 /** Whether a name, the placeholder, a group's name or the words the page wrote for `field` hold an odd character, or the page kept those words from the guard. */
 const oddWords = ({ name, placeholder, groups = [], written = [] }: OddWords): boolean =>
   written === "unread" || [name, placeholder ?? "", ...groups, ...written].some(holdsOdd);
 
-/** Whether only the person fills `field`: its words hold an odd character, or the guard reads them as such a field's. */
-export const isPersonsField = (field: OddWords): boolean => oddWords(field) || isSensitive(field);
+/**
+ * Whether only the person fills `field`: its words hold an odd character, or the guard reads them,
+ * or the words beside it in place of its name, as such a field's.
+ */
+export function isPersonsField(field: OddWords): boolean {
+  if (oddWords(field) || isSensitive(field)) return true;
+  const { beside } = field;
+  return beside !== undefined && (holdsOdd(beside) || isSensitive({ ...field, name: beside }));
+}

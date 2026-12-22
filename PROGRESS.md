@@ -4,7 +4,7 @@
 
 Make the fill work on real Greenhouse forms. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten local copies. Nothing was sent.
 
-Next, merge PR 390, then Codex on all ten copies.
+Next, merge words beside a field, then Codex on all ten copies, then ten Lever forms.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
@@ -370,4 +370,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Wait for slow drawn lists, and name what they offer.
+- 2026-12-22 Know a field by the words beside it (Lever).

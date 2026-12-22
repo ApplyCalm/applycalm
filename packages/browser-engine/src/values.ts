@@ -9,6 +9,7 @@ import {
   type LineParts,
   partsOf,
   type Seen,
+  textOf,
 } from "./elements.ts";
 import { isPersonsField } from "./guard/odd.ts";
 
@@ -190,32 +191,6 @@ function lineOf(parts: LineParts, key: KeyParts, name: string | undefined, tail:
   const written = name === undefined ? key.written : JSON.stringify(name);
   const shown = `${key.role}${written === undefined ? "" : ` ${written}`}${key.attributes}`;
   return `${parts.lead}${parts.quoted ? `'${shown.replaceAll("'", "''")}'` : shown}${tail}`;
-}
-
-// Playwright writes a text that needs it in double quotes, with these escapes (Playwright 1.65).
-const ESCAPES = new Map([
-  ["\\", "\\"],
-  ['"', '"'],
-  ["b", "\b"],
-  ["f", "\f"],
-  ["n", "\n"],
-  ["r", "\r"],
-  ["t", "\t"],
-]);
-
-/** The text Playwright wrote as `written`, with its spaces run together as a name's are. */
-function textOf(written: string): string {
-  const quoted = written.length > 1 && written.startsWith('"') && written.endsWith('"');
-  const text = quoted
-    ? written
-        .slice(1, -1)
-        .replaceAll(/\\(x[0-9a-f]{2}|.)/g, (_, code: string) =>
-          code.length === 3
-            ? String.fromCodePoint(Number.parseInt(code.slice(1), 16))
-            : (ESCAPES.get(code) ?? code),
-        )
-    : written;
-  return text.replaceAll(/\s+/g, " ").trim();
 }
 
 /**

@@ -30,6 +30,8 @@ export interface Element {
   readonly actsElsewhere?: boolean;
   /** The words the page wrote for it and its groups, or `unread` when the page kept them back. */
   readonly written?: readonly string[] | "unread";
+  /** The words the read shows beside a field whose own name they do not hold. */
+  readonly beside?: string;
 }
 
 /** The part of a playbook the guard reads (ATS_PLAYBOOKS.md). */
