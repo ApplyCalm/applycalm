@@ -99,6 +99,7 @@ const PAGES = {
   "own-form": { action: "/applications" },
   steps: { action: "/applications" },
   holds: { action: "/applications" },
+  "hold-gaps": { action: "/applications" },
   "person-fields": { action: "/applications" },
   "person-fields-frame": {},
   "odd-fields": { action: "/applications" },

@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- A made-up form that tries to send itself each way the hold once missed (hold-gaps.e2e.ts). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gardener - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Gardener</h1>
+      <form method="post" action="/applications" target="inner">
+        <label>Full name <input id="name" name="name" value="Mira Haddad" /></label>
+      </form>
+      <iframe name="inner" title="Inner"></iframe>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      // Every key the page hears, as one that sends on Enter's way up listens for.
+      window.keys = [];
+      for (const kind of ["keydown", "keyup"])
+        byId("name").addEventListener(kind, ({ key }) => window.keys.push(`${kind} ${key}`));
+    </script>
+  </body>
+</html>

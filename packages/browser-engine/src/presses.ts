@@ -29,6 +29,15 @@ let running = 0;
 /** A pressed button or key is the person's. Moving the pointer, or the wheel to read, is not. */
 export const presses = (type: string): boolean => type === "mouseDown" || type === "keyDown";
 
+/** An input of a page, which keys.ts keeps from the page when its key was pressed elsewhere. */
+export interface Heard {
+  readonly defaultPrevented: boolean;
+}
+
+/** Whether an input `event` of the `type` is a press that reaches the page. */
+export const pressesIn = (event: Heard, type: string): boolean =>
+  !event.defaultPrevented && presses(type);
+
 /** Whether an act of the agent's runs now, on any tab. */
 export const agentActing = (): boolean => running > 0;
 
@@ -116,8 +125,9 @@ export function personTakes(page: WebContents, by: object, press?: object): void
  * press that takes the tab from the agent, which the watch of who drives it may hear first.
  */
 export function watchPresses(page: WebContents, now: () => number): void {
-  const input = (_event: unknown, seen: { readonly type: string }) => {
-    if (!presses(seen.type) || agentActing() || driven.has(page) || taking.has(seen)) return;
+  const input = (event: Heard, seen: { readonly type: string }) => {
+    if (!pressesIn(event, seen.type) || agentActing() || driven.has(page) || taking.has(seen))
+      return;
     pressed.set(page, { at: now(), acts: started });
     personActs(page);
   };

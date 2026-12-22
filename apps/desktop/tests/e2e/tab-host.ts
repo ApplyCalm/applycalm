@@ -57,6 +57,8 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "own-form")
         return (await import("./tab-own-form.ts")).ownFormOfTab({ page, result });
       if (run === "holds") return (await import("./tab-holds.ts")).holdsOfTab({ page, result });
+      if (run === "hold-gaps")
+        return (await import("./tab-hold-gaps.ts")).gapsOfTab({ page, result });
       if (run === "steps") return (await import("./tab-steps.ts")).stepsOfTab({ page, result });
       if (run === "slow-lists")
         return (await import("./tab-slow-lists.ts")).slowListsOfTab({ page, result });
