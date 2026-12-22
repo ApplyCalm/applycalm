@@ -2,20 +2,16 @@
 id: greenhouse
 name: Greenhouse
 version: 1
-status: draft
+status: tested
 url_patterns:
   - "boards.greenhouse.io/*"
   - "job-boards.greenhouse.io/*"
-  - "*?gh_jid=*"
 tier: primary
 requires_login: false
 form_shape: single_page
-allowed_buttons:
-  - "Apply for this job"
+allowed_buttons: []
 submit_request_patterns: []
 ---
-
-> **Draft.** Written before any testing on live forms. Every statement below, including the URL patterns and button names, must be checked against real Greenhouse postings in Phase 1. `submit_request_patterns` is empty until the submitting request has been recorded from a real application. Before promoting this playbook to `tested`, narrow `url_patterns` so `*?gh_jid=*` does not grant Greenhouse button permissions on an employer's surrounding host page.
 
 ## Overview
 
@@ -24,14 +20,16 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 ## Reading the job description
 
 - The description usually sits above the form on the same page.
-- If the form is hidden behind an **Apply for this job** button, read the full description first, then hand over with `ac_handoff` using `button_needs_human` while this playbook is still a draft.
+- The form is usually on the page already, under the heading **Apply for this job**. If a button hides it, read the full description first, then hand over with `ac_handoff(reason: "button_needs_human")`. ApplyCalm lets you press no button on Greenhouse.
 - If the form is embedded in a frame on the employer's site, make sure `ac_browser_snapshot` includes the frame's content.
 
 ## Form quirks
 
 - **CV upload.** Upload the approved `resume.pdf` from this application's folder. Wait until the file name appears before continuing. If an "autofill from resume" feature runs, check every field again afterwards, because it can overwrite tailored values.
-- **Location.** Often a searchable ARIA combobox or custom suggestion list. Use `type` on a plain text box and `select` on a native `<select>`. While this playbook is still a draft, ApplyCalm refuses custom ARIA comboboxes (`drawn_list`); leave them for the person and name them in your handoff summary. Once this playbook is promoted to `tested`, `select` also handles standard ARIA comboboxes.
-- **Searchable dropdowns.** Use `select` on native `<select>` elements (and on standard ARIA comboboxes once this playbook is promoted to `tested`). While `draft`, custom dropdowns return `drawn_list`; fill the remaining fields and list any skipped dropdowns when you call `ac_handoff` so the person picks them before submitting.
+- **Lists.** Greenhouse draws most of its lists itself, and `select` works on them as it does on a native `<select>`. Name the option in the form's own words. When the list has no such option, the field stays as it was and the refusal names what the list offers. Selecting again replaces the choice, except in a list that takes several, where each `select` adds one.
+- **Location.** A list that searches as you type. Use `select` with the city, then read the page again to check what it kept.
+- **After a choice.** Greenhouse can redraw a list once it holds a choice, so its ref stops working. Read the page again before you act on that list a second time.
+- **Lists ApplyCalm refuses.** A list that still returns `drawn_list` is the person's. Fill the remaining fields and name the list in your handoff summary.
 - **School, degree, discipline.** If the user's exact entry is not offered, do not pick a near match on your own. Ask the user with `ac_ask_user`.
 - **Screening questions.** Call `ac_qa_lookup` first. For any question without a saved answer, call `ac_ask_user` with a draft grounded in the profile. Do not guess.
 - **Voluntary demographic questions.** Never guess. Use the user's saved choice if one exists. Otherwise ask.

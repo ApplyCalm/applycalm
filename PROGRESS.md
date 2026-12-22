@@ -4,7 +4,7 @@
 
 Make the fill work on real Greenhouse forms. The [score](./docs/ENGINEERING.md) is 151 of 151 required fields on ten Greenhouse copies and 69 of 73 on ten Lever copies. Nothing was sent.
 
-Next, Codex on all ten copies, then the owner's answer on both playbooks.
+Now `greenhouse-tested` marks the Greenhouse playbook tested. Next, a form's options as buttons on the question card, then ten Ashby copies.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
@@ -32,7 +32,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
-23. Add layer 3's network hold to browser tools and child tabs once a playbook records a submitting request (rule 28). A Submit the hold sees moves the application to Applied (PRD, Journey B step 9). Before promotion, check ref reuse, trusted clicks, selection recovery, Escape, multi-select and dropdown handoff (PR 382).
+23. Add layer 3's network hold to browser tools and child tabs once a playbook records a submitting request (rule 28). A Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
 24. Done.
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of PR 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
@@ -117,7 +117,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 105. Start the message box's empty hint at the start edge in Arabic. The field reads its direction from what is typed, so while it is empty the Arabic hint sits at the left, the far edge (seen in the pictures of `message-box-note`; older than it).
 106. Measure text under a see-through layer. axe answers `bgOverlap` for text with any part above it in its stack, even one that hides nothing, and the measured pass leaves every `bgOverlap` out (probed 2026-12-07). The council of `message-box-note` named three layouts the app lacks where the pass weighs a shown empty field itself: a field cut by a scrolling parent under a menu, a field taking no clicks above a menu, and a see-through menu. The pass sees no mask, nor a painted part behind a field that is not its ancestor.
 107. On the review page, show a picture whose size is not its approved one's. The page lays both at one width, so `What changed` can be black while the line above it names the two sizes (council of `review-page`).
-108. When a tested playbook reaches an act's context, judge a click in a frame by the frame's own site. `decideClick` judges a button in another site's frame by the page's playbook, which is harmless while every playbook is a draft (council of `no-site-block`).
+108. Done.
 109. Decide whether typing waits for the fill step. An act reads the confirmed sites each time, so a turn still at work when the person confirms the site can type there before the CV is chosen (council of `no-site-block`; older than it).
 110. Add `skills_json` to `cvs` with the screen that lets a person order a CV's skills (owner, 2026-12-08).
 111. Done.
@@ -370,4 +370,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Score ten Lever forms, and tell the agent how they behave.
+- 2026-12-22 Mark the Greenhouse playbook tested, with no button.

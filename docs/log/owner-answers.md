@@ -18,6 +18,12 @@ Later on 2026-12-22 the owner read Claude's comparison of the project with the p
 - Screens. One critique by a fresh reviewer and one round of fixes before the owner sees a screen.
 - Updates. A short plan at the start, a line at each major change and a final report.
 
+The same day the owner answered three more questions, each with the recommended choice.
+
+- Greenhouse playbook. Mark it `tested` now, on the ten local copies. That opens drop-down lists on Greenhouse's own addresses and allows no button. The owner's first real application checks it live.
+- Question card. Show the options of a form's question as buttons. The person can still type an answer, and a long list keeps the text box.
+- Ashby. One visit to each of ten public forms to copy it. The copies stay on this computer and out of the repository, and every test after that is offline.
+
 On PR 381, the owner kept the five-second saved-answer budget. The pack and lookup tests now check that the first call includes the short answer, all four safe answers arrive within five calls, and no call includes the sensitive answer. All 26 pack and lookup tests passed locally.
 
 On 2026-12-17 the owner chose manual merges. Finish and verify each feature on main before starting another. For the open backlog only, the owner asked to combine the changes, verify them, merge the integration pull request and close superseded requests after checking main.

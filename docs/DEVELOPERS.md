@@ -42,7 +42,7 @@ Each vendor sets its own rules for apps that drive its harness. ApplyCalm enable
 | [Architecture](./ARCHITECTURE.md)                 | Harness bridge, tool contract, browser engine, action guard, data model        |
 | [T3 Code feature map](./T3_FEATURES.md)           | Every T3 Code feature, and whether ApplyCalm copies, adapts or skips it        |
 | [Playbooks spec](./ATS_PLAYBOOKS.md)              | How Markdown playbooks guide the agent through each application system         |
-| [Greenhouse playbook](../playbooks/greenhouse.md) | First playbook (draft, not yet tested on live forms)                           |
+| [Greenhouse playbook](../playbooks/greenhouse.md) | First playbook, checked on copies of ten public forms                          |
 | [Engineering](./ENGINEERING.md)                   | Bun and Effect toolchain, test-first rule, end-to-end tests, AI council review |
 | [Roadmap](./ROADMAP.md)                           | Phases, exit tests, open decisions                                             |
 | [Design](./DESIGN.md)                             | How screens are designed, checked and approved before they are built           |
