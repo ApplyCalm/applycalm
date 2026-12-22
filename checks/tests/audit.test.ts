@@ -14,6 +14,13 @@ void test("only the verified XML parser gets the binary parser exception", () =>
   assert.deepEqual(plistException({ packages: { plist: xml } }), ["--ignore=GHSA-rwwr-mcmf-whxp"]);
   assert.deepEqual(plistException({ packages: { plist: changed } }), []);
   assert.deepEqual(plistException({ packages: { plist: xml.with(3, "other") } }), []);
+  assert.deepEqual(
+    plistException({
+      packages: { plist: xml },
+      patchedDependencies: { "plist@3.1.0": "patches/plist.patch" },
+    }),
+    [],
+  );
   assert.deepEqual(plistException({ packages: {} }), []);
   assert.deepEqual(plistException(null), []);
 });
