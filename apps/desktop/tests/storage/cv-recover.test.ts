@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdir, readdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { waitingTailoring } from "@applycalm/core/tailor";
+import { saveApproval, toApprove } from "../../src/main/cv-approval.ts";
+import { recoverApprovals } from "../../src/main/cv-recover.ts";
+import { folderOf } from "../../src/main/cv-saved.ts";
+import { shared, waiting } from "./approval-setup.ts";
+import { testFolder } from "./folder.ts";
+
+const killed = fileURLToPath(new URL("./approval-killed.ts", import.meta.url));
+const FILES = ["resume.docx", "resume.json", "resume.pdf"];
+
+/** An application with older CV files, whose approval lost power at `step`. */
+async function cutOff(step: string) {
+  const made = await waiting("ar");
+  const at = await made.workspace(folderOf(made.folder, made.application));
+  for (const name of FILES) await writeFile(join(at, name), `previous ${name}`);
+  const { signal } = spawnSync(
+    process.execPath,
+    [killed, made.folder, String(made.application), step],
+    { stdio: "inherit" },
+  );
+  assert.equal(signal, "SIGKILL");
+  return { ...made, at };
+}
+
+const texts = async (at: string) =>
+  Promise.all(FILES.map(async (name) => readFile(join(at, name), "utf8")));
+
+for (const step of ["between files", "before the approval"]) {
+  void test(`power lost ${step} brings back the files the person had`, async () => {
+    const { folder, workspace, application, messages, at } = await cutOff(step);
+    assert.ok((await readdir(at)).some((name) => name.endsWith(".previous")));
+    assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+    assert.deepEqual(
+      await texts(at),
+      FILES.map((name) => `previous ${name}`),
+    );
+    assert.deepEqual((await readdir(at)).toSorted(), ["job.md", ...FILES]);
+    assert.ok(await workspace(waitingTailoring(application)));
+    const approval = await workspace(toApprove(application, [], messages));
+    await workspace(saveApproval(folder, messages, approval, Buffer.from("next PDF")));
+    assert.equal(await readFile(join(at, "resume.pdf"), "utf8"), "next PDF");
+  });
+}
+
+void test("power lost after the approval keeps the approved files and clears the old ones", async () => {
+  const { folder, workspace, application, at } = await cutOff("after the approval");
+  assert.ok((await readdir(at)).some((name) => name.endsWith(".previous")));
+  assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+  assert.deepEqual((await readdir(at)).toSorted(), ["job.md", ...FILES]);
+  assert.equal(await readFile(join(at, "resume.pdf"), "utf8"), "new PDF");
+  assert.ok((await readFile(join(at, "resume.json"), "utf8")).includes(shared));
+  assert.equal(await workspace(waitingTailoring(application)), undefined);
+});
+
+void test("a start with nothing cut off leaves every file as it is", async () => {
+  const { folder, workspace, application } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  await writeFile(join(at, "resume.pdf"), "a PDF");
+  await writeFile(join(at, "resume.pdf.notes.tmp"), "a person's own file");
+  assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+  assert.deepEqual((await readdir(at)).toSorted(), [
+    "job.md",
+    "resume.pdf",
+    "resume.pdf.notes.tmp",
+  ]);
+});
+
+void test("an application folder that is gone or a link is left alone", async () => {
+  const { folder, workspace, application } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  const left = "resume.pdf.0b4c9a52-5d0f-4a51-9d9e-0f5b7f0a7a11.tmp.previous";
+  const elsewhere = testFolder("linked");
+  await writeFile(join(elsewhere, left), "another folder's file");
+  await rename(at, join(folder, "original"));
+  assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+  await symlink(elsewhere, at, "junction");
+  assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+  assert.deepEqual(await readdir(elsewhere), [left]);
+});
+
+void test("a file that cannot come back is reported and stays beside the others", async () => {
+  const { folder, workspace, application } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  const uuid = "0b4c9a52-5d0f-4a51-9d9e-0f5b7f0a7a11";
+  await writeFile(join(at, `resume.pdf.${uuid}.tmp.previous`), "previous PDF");
+  await mkdir(join(at, "resume.pdf"));
+  await writeFile(join(at, `resume.json.${uuid}.tmp.previous`), "previous record");
+  assert.equal((await workspace(recoverApprovals(folder))).length, 1);
+  assert.equal(await readFile(join(at, "resume.json"), "utf8"), "previous record");
+  assert.equal(await readFile(join(at, `resume.pdf.${uuid}.tmp.previous`), "utf8"), "previous PDF");
+});
+
+void test("an application folder that cannot be read is reported and stops no start", async () => {
+  const { folder, workspace, application } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  await rename(at, join(folder, "original"));
+  await writeFile(at, "a file in place of the folder");
+  assert.equal((await workspace(recoverApprovals(folder))).length, 1);
+});

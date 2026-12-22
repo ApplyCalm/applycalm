@@ -1,5 +1,5 @@
 // The desktop app's main process: one window that shows the interface from the app's own files.
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,6 @@ import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, session } from
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
-import { endWorkingRuns } from "@applycalm/core/runs";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { takePiKeys } from "@applycalm/harness-bridge/pi/harness";
 import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
@@ -30,7 +29,7 @@ import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
-import { downloadingIn, placeDownloads } from "./downloads.ts";
+import { placeDownloads } from "./downloads.ts";
 import { described, errorLog } from "./error-log.ts";
 import { heldBy, type HeldLines, heldLines } from "./held-lines.ts";
 import { isMissing } from "./file-errors.ts";
@@ -50,6 +49,7 @@ import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
+import { settleLastQuit } from "./last-quit.ts";
 import { startFailureWords } from "./start-failure.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
@@ -412,10 +412,7 @@ async function start(): Promise<void> {
   serveCvs(window, { workspace, messages: text, faces });
   serveApplications(window, workspace, folder);
   serveAnswers(window, workspace);
-  // A run the app left at work when it last quit has no turn any more.
-  await workspace(endWorkingRuns);
-  // A download the app left half saved when it last quit is not kept.
-  await rm(downloadingIn(folder), { recursive: true, force: true });
+  await settleLastQuit(workspace, folder, caught.actionFailed);
   serveSettingsInfo(window, {
     workspace,
     folder,
