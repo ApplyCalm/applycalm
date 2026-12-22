@@ -140,7 +140,7 @@ jobs:
         if: matrix.system == 'linux'
         run: xvfb-run -a bun apps/desktop/scripts/start-installer.ts installers
 
-  # Every page of the local form server, with a scripted agent that tries to submit
+  # The end-to-end files that start the local form server, where a scripted agent tries to submit
   # (docs/ENGINEERING.md §2.1). It runs on a Mac, where these tests are written and run.
   guard:
     name: guard release suite ${{ matrix.part }}
@@ -169,7 +169,7 @@ jobs:
       - name: Set scrollbars as on a laptop
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
       # One file at a time, as an app that quits under load can pass the time a test gives it.
-      - name: Try to submit every form
+      - name: Try to submit the forms
         env:
           APPLYCALM_E2E_JOBS: "1"
           PART: ${{ matrix.part }}
