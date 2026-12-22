@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { parseSavedAnswers } from "../shared/answers.ts";
 import { parseListedApplications } from "../shared/applications.ts";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
-import { parsePicture, parseTabState } from "../shared/browser.ts";
+import { parsePageFindEvent, parsePicture, parseTabState } from "../shared/browser.ts";
 import { parsePrintableCv, parseSavedPdf, parseSheetPicture } from "../shared/cv-sheet.ts";
 import { parseCvRows, parseCvToEdit } from "../shared/cvs.ts";
 import { parseErrorsSeen } from "../shared/errors.ts";
@@ -80,6 +80,13 @@ const bridge: ApplyCalmBridge = {
   setTabLook: (look) => done(CHANNELS.setTabLook, look),
   pictureTab: async () => parsePicture(await ipcRenderer.invoke(CHANNELS.pictureTab)) ?? undefined,
   reviewForm: (application) => answeredTrue(CHANNELS.reviewForm, application),
+  findOnPage: (ask) => done(CHANNELS.findOnPage, ask),
+  stopFind: () => answeredTrue(CHANNELS.stopFind),
+  onPageFind: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parsePageFindEvent(raw));
+    ipcRenderer.on(CHANNELS.pageFind, receive);
+    return () => ipcRenderer.off(CHANNELS.pageFind, receive);
+  },
   onTabState: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseTabState(raw));
     ipcRenderer.on(CHANNELS.tabState, receive);

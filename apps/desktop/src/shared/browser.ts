@@ -46,12 +46,37 @@ export const TabStateSchema = Schema.Struct({
   look: LookSchema,
 });
 
+/** The longest phrase a find bar takes, as T3 Code's. */
+export const LONGEST_PHRASE = 200;
+
+/** What the find bar asks of the page on show: words to look for, or a step to another match. */
+export const PageAskSchema = Schema.Struct({
+  text: Schema.String.check(Schema.isMaxLength(LONGEST_PHRASE)),
+  forward: Schema.Boolean,
+  /** The words are new, so the search starts again. */
+  fresh: Schema.Boolean,
+});
+
+const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+/** What the find bar hears: the shortcut pressed in the page, a search's outcome, or its end. */
+export const PageFindEventSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("asked") }),
+  Schema.Struct({ kind: Schema.Literal("found"), at: Count, of: Count }),
+  Schema.Struct({ kind: Schema.Literal("closed") }),
+]);
+
+export type PageAsk = typeof PageAskSchema.Type;
+export type PageFindEvent = typeof PageFindEventSchema.Type;
 export type Bounds = typeof BoundsSchema.Type;
 export type TabState = typeof TabStateSchema.Type;
 export type Look = typeof LookSchema.Type;
 
 /** Throws when the value is not a whole tab state. */
 export const parseTabState = Schema.decodeUnknownSync(TabStateSchema);
+
+/** Throws when the value is nothing the find bar hears. */
+export const parsePageFindEvent = Schema.decodeUnknownSync(PageFindEventSchema);
 
 /** A picture of the page on show, a PNG in base64, or null when the tab has none to give. */
 export const parsePicture = Schema.decodeUnknownSync(Schema.NullOr(Schema.String));

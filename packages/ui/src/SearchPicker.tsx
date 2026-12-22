@@ -41,6 +41,8 @@ interface SearchPickerProps {
   /** Whether the list is open, when its caller opens it, as once a picture it lies over is ready. */
   readonly open?: boolean | undefined;
   readonly onOpenChange?: OpenChange | undefined;
+  /** Called as the list closes. True leaves the focus to what the pick opened, not the trigger. */
+  readonly takesFocus?: (() => boolean) | undefined;
   readonly disabled?: boolean | undefined;
   /** Keep keyboard focus while the choices are being checked. */
   readonly readOnly?: boolean | undefined;
@@ -159,7 +161,7 @@ function Popup({ props, search }: PopupProps) {
           // Runs on every close, before the focus goes back to the trigger, as the dialogs do.
           finalFocus={() => {
             release();
-            return true;
+            return props.takesFocus?.() !== true;
           }}
           className={`${props.popupClass} flex max-h-96 flex-col rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none`}
         >

@@ -388,6 +388,7 @@ Other tasks hold 384 to 390.
 392. Done. ApplyCalm asks about Amazon Bedrock before every run when it cannot tell the region Codex will use, and names no address.
 393. Name the question in the person's yes to a Codex provider, for example by its run. Today the press names only the application. When the page cannot read a job again, an old card stays, and a late press on it counts as the yes to a newer question about another address (review of the provider question).
 394. Keep a Hand back past the provider question when the app restarts, or when the person sends a message while the question shows. The turn after the yes is not told of it then, so the agent can hand over the same sign-in once more. The runs in the workspace can tell it (review of the provider question).
+395. Leave a modifier key pressed alone out of what takes the tab from the agent. The first key of Cmd+F or Ctrl+F, pressed in the page while the agent works, counts as the person's act today, as any key there does. Opening Find on page from the toolbar takes nothing. It is a change to the action guard, so a task of its own (find on page).
 
 The numbers from 395 to 400 are left for other branches.
 

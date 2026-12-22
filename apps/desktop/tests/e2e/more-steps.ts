@@ -63,13 +63,17 @@ export const still = (app: RunningApp): Locator =>
 export const moreOf = (app: RunningApp, words: Words): Locator =>
   app.page.getByRole("combobox", { name: words.more, exact: true });
 
+/** The menu's looks, under Appearance. Find on page stands over them, in no named group. */
+export const looksOf = (app: RunningApp, words: Words): Locator =>
+  menuOf(app).getByRole("group", { name: words.appearance, exact: true }).getByRole("option");
+
 export const menuOf = (app: RunningApp): Locator => app.page.locator("[data-part=picker]");
 
 /** Opens More, whose search box takes the keys, and gives its looks in the menu's order. */
 export async function openLooks(app: RunningApp, words: Words): Promise<Locator> {
   await moreOf(app, words).click();
   await searchOf(app.page, words.say);
-  const looks = menuOf(app).getByRole("option");
+  const looks = looksOf(app, words);
   await shown(looks.first());
   return looks;
 }

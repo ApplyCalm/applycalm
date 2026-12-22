@@ -2,7 +2,7 @@
 import type { CvAsk, CvSwitches } from "./cv-ask.ts";
 import type { AnswerEdit, SavedAnswer } from "./answers.ts";
 import type { ListedApplication } from "./applications.ts";
-import type { Bounds, Look, TabState } from "./browser.ts";
+import type { Bounds, Look, PageAsk, PageFindEvent, TabState } from "./browser.ts";
 import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvEditInput, CvRow, CvToEdit } from "./cvs.ts";
@@ -134,6 +134,9 @@ export const CHANNELS = {
   setTabLook: "browser:set-look",
   pictureTab: "browser:picture",
   reviewForm: "browser:review-form",
+  findOnPage: "browser:find",
+  stopFind: "browser:stop-find",
+  pageFind: "browser:find-event",
   tabState: "browser:state",
   getTabState: "browser:get-state",
   getProfile: "profile:get",
@@ -238,6 +241,15 @@ export interface ApplyCalmBridge {
    * page. Gives false, and shows nothing, when that tab holds no page of `application` now.
    */
   readonly reviewForm: (application: string) => Promise<boolean>;
+  /** Looks for words on the page on show, or takes the marks off it when it is given none. */
+  readonly findOnPage: (ask: PageAsk) => Promise<void>;
+  /**
+   * Ends find on page. Gives true when the page has the keys again, as the shortcut that opened
+   * the bar was pressed there.
+   */
+  readonly stopFind: () => Promise<boolean>;
+  /** Calls `listener` with what the find bar hears, and returns the way to stop. */
+  readonly onPageFind: (listener: (event: PageFindEvent) => void) => () => void;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */
   readonly onTabState: (listener: (state: TabState) => void) => () => void;
   /** The tab's state now, or undefined before its first page. */

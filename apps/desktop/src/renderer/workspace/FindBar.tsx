@@ -1,22 +1,16 @@
-import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { FOCUS, IconButton } from "@applycalm/ui";
-import { findIn, type Finder, type Found } from "./find-marks.ts";
-import { year } from "../format.ts";
-import { useLocale } from "../i18n.ts";
+import { findIn, type Finder } from "./find-marks.ts";
+import { FindField, useOutcome } from "./FindField.tsx";
 import { onMac, popupOpen } from "../shortcuts.ts";
 import { asksFind } from "./thread-find.ts";
 
-const NONE: Found = { at: 0, of: 0, asked: "nothing" };
-// The longest phrase the field takes, as T3 Code's.
-const LONGEST = 200;
-// A phrase's outcome is said once the person has stopped typing this long, and not per letter.
-const SETTLE_MS = 400;
-
-/** Whether a key press asks for find: the shortcut, pressed with no menu and no dialog open. */
+/**
+ * Whether a key press asks for find: the shortcut, pressed with no menu and no dialog open. The
+ * browser pane takes the one pressed in it, for the page it shows.
+ */
 function asks(event: globalThis.KeyboardEvent): boolean {
-  return asksFind(event, onMac()) && !popupOpen();
+  return !event.defaultPrevented && asksFind(event, onMac()) && !popupOpen();
 }
 
 /**
@@ -64,119 +58,27 @@ interface FindBarProps {
   readonly onClose: () => void;
 }
 
-/** The field has the focus from the bar's start, and each press of the shortcut selects its phrase. */
-function useAsked(field: RefObject<HTMLInputElement | null>, asked: number): void {
-  useEffect(() => {
-    if (asked === 0) return;
-    field.current?.focus({ preventScroll: true });
-    field.current?.select();
-  }, [field, asked]);
-}
-
-/** What a screen reader hears of find: an outcome, or nothing while a phrase is being typed. */
-interface Said {
-  readonly found: Found | undefined;
-  /** Counts what was said, so an outcome equal to the last one is said anew. */
-  readonly turn: number;
-}
-
-/**
- * The feed's finder, what it found last, and what is said of it: a step's outcome at once, and a
- * phrase's once the typing has settled, with the count the feed has by then.
- */
+/** The feed's finder, what it found last, and what is said of it. */
 function useFinder(feed: RefObject<HTMLElement | null>) {
   const finder = useRef<Finder>(undefined);
-  const [found, setFound] = useState(NONE);
-  const [said, setSaid] = useState<Said>({ found: undefined, turn: 0 });
+  const [outcome, keep] = useOutcome();
   useEffect(() => {
     if (feed.current === null) return undefined;
-    let last = NONE;
-    let settle: ReturnType<typeof setTimeout> | undefined;
-    const say = (): void => setSaid(({ turn }) => ({ found: last, turn: turn + 1 }));
-    const now = findIn(feed.current, (next) => {
-      last = next;
-      setFound(next);
-      if (next.asked === "nothing") return;
-      clearTimeout(settle);
-      settle = undefined;
-      if (next.asked === "step") return say();
-      setSaid(({ turn }) => ({ found: undefined, turn }));
-      settle = setTimeout(say, SETTLE_MS);
-    });
+    const now = findIn(feed.current, keep);
     finder.current = now;
-    return () => {
-      clearTimeout(settle);
-      now.stop();
-    };
-  }, [feed]);
-  return { finder, found, said };
-}
-
-interface StepsProps {
-  /** Whether the field holds a phrase. */
-  readonly has: boolean;
-  readonly found: Found;
-  readonly said: Said;
-  readonly onStep: (by: 1 | -1) => void;
-  readonly onClose: () => void;
-}
-
-/** The match in hand of how many, a step each way and Close, over the end of the field. */
-function Steps({ has, found, said, onStep, onClose }: StepsProps) {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  const place = ({ at, of }: Found) => ({ at: year(at, locale), of: year(of, locale) });
-  const heard = ({ found: outcome }: Said) => {
-    if (!has || outcome === undefined) return "";
-    return outcome.of === 0 ? t("find.saidNone") : t("find.said", place(outcome));
-  };
-  return (
-    <div className="absolute end-1 flex items-center gap-1">
-      <span aria-live="polite" className="sr-only">
-        {/* A new element each time, so a screen reader says a count equal to the last one. */}
-        <span key={said.turn}>{heard(said)}</span>
-      </span>
-      <bdi
-        aria-hidden="true"
-        data-part="find-count"
-        className={`min-w-10 shrink-0 text-center text-small tabular-nums ${has && found.of === 0 ? "text-danger" : "text-ink-muted"}`}
-      >
-        {has ? t("find.count", place(found)) : ""}
-      </bdi>
-      <IconButton
-        icon={ChevronUp}
-        name={t("find.previous")}
-        disabled={found.of === 0}
-        onClick={() => onStep(-1)}
-      />
-      <IconButton
-        icon={ChevronDown}
-        name={t("find.next")}
-        disabled={found.of === 0}
-        onClick={() => onStep(1)}
-      />
-      <IconButton icon={X} name={t("find.close")} onClick={onClose} />
-    </div>
-  );
+    return now.stop;
+  }, [feed, keep]);
+  return { finder, outcome };
 }
 
 /**
- * T3 Code's find bar (ThreadFindBar.tsx), over the top of the feed: a field, the match in hand
- * of how many, a step each way and Close. A screen reader hears the outcome of each search and
- * step the person makes, and nothing when the feed's words change by themselves.
+ * T3 Code's find bar (ThreadFindBar.tsx), over the top of the feed. A screen reader hears the
+ * outcome of each search and step the person makes, and nothing when the feed's words change by
+ * themselves.
  */
 export function FindBar({ feed, asked, onClose }: FindBarProps) {
   const { t } = useTranslation();
-  const field = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
-  const { finder, found, said } = useFinder(feed);
-  useAsked(field, asked);
-  // Enter goes to the next match and with Shift to the one before. An input method keeps its own.
-  const step = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
-    event.preventDefault();
-    finder.current?.step(event.shiftKey ? -1 : 1);
-  };
+  const { finder, outcome } = useFinder(feed);
   return (
     <div
       role="search"
@@ -184,31 +86,14 @@ export function FindBar({ feed, asked, onClose }: FindBarProps) {
       data-part="find"
       className="absolute inset-x-4 top-3 flex items-center"
     >
-      {/* The phrase takes its direction from its own words, and the room kept for the count and
-          the buttons stays at the page's end. */}
-      <input
-        ref={field}
-        type="text"
-        role="searchbox"
-        aria-label={t("find.label")}
-        placeholder={t("find.label")}
-        maxLength={LONGEST}
-        spellCheck={false}
-        autoComplete="off"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.currentTarget.value);
-          finder.current?.search(event.currentTarget.value);
-        }}
-        onKeyDown={step}
-        className={`h-10 w-full rounded-control border border-line-strong bg-raised ps-3 pe-48 text-body shadow-menu [unicode-bidi:plaintext] placeholder:text-ink-muted ${FOCUS}`}
-      />
-      <Steps
-        has={query.trim() !== ""}
-        found={found}
-        said={said}
+      <FindField
+        label={t("find.label")}
+        asked={asked}
+        outcome={outcome}
+        onQuery={(query) => finder.current?.search(query)}
         onStep={(by) => finder.current?.step(by)}
         onClose={onClose}
+        fieldClass="h-10 bg-raised shadow-menu"
       />
     </div>
   );
