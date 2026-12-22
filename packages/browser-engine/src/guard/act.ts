@@ -2,6 +2,7 @@
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
 import { isPersonsField } from "./odd.ts";
+import { namesSending } from "./sends.ts";
 import { onConfirmedSite } from "./site.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
@@ -23,7 +24,7 @@ export interface Element {
   readonly persons?: boolean;
   /** Whether the read shows it under a list box, a combobox or an option. */
   readonly inList?: boolean;
-  /** Whether the page says of it that it is on or off, as `aria-pressed` does of a button. */
+  /** Whether it shows an answer that is on or off, as Yes beside No does (answer.ts). */
   readonly showsAnswer?: boolean;
   /**
    * Whether Playwright puts a fill, a choice, a tick or an upload on it into another element, as a
@@ -32,7 +33,7 @@ export interface Element {
   readonly actsElsewhere?: boolean;
   /** The words the page wrote for it and its groups, or `unread` when the page kept them back. */
   readonly written?: readonly string[] | "unread";
-  /** The words the read shows beside a field whose own name they do not hold. */
+  /** The words beside a field whose own name they do not hold, or before an answer's button. */
   readonly beside?: string;
 }
 
@@ -176,11 +177,13 @@ const ANSWER_ROLES = new Set(["button", "checkbox", "radio", "switch"]);
 
 /**
  * Whether `element` is a button that answers a question, as Yes and No do: the page says it is on
- * or off, and a press sends no form and follows no link. It needs no playbook, as a box needs none.
+ * or off, its name says nothing of sending, and a press sends no form and follows no link. It needs
+ * no playbook, as a box needs none.
  */
 export function answerButton(element: Element): boolean {
   const tag = tagOf(element);
   if (element.showsAnswer !== true || !ANSWER_ROLES.has(element.role)) return false;
+  if (element.role === "button" && namesSending(element.name)) return false;
   if (tag === "button" || tag === "input") return typeOf(element) === "button";
   return element.role === "button" && !BLOCKED_CLICK_TAGS.has(tag);
 }

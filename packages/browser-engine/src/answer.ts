@@ -3,14 +3,47 @@
 import type { ElementHandle } from "playwright-core";
 import { dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
+import type { Seen } from "./elements.ts";
+import type { Element } from "./guard/act.ts";
+import { PersonsTab } from "./owner.ts";
+import { aroundOf } from "./question.ts";
 
 // How long the page may take to show an answer, as one that saves it to its site first does.
 const KEEP_MS = 3000;
 const POLL_MS = 50;
 
 /** The attribute by which a button of `role` says that it is on or off. */
-export const answerAttribute = (role: string) =>
-  role === "button" ? "aria-pressed" : "aria-checked";
+const answerAttribute = (role: string) => (role === "button" ? "aria-pressed" : "aria-checked");
+
+/**
+ * Whether `element` shows an answer, with the words of its question. Any button may say that it is
+ * on or off, as one that saves a job does, so a plain one must stand under a question beside
+ * another answer. A radio button's, a box's or a switch's role says already that it is a choice.
+ */
+export async function answerOf(
+  element: ElementHandle,
+  { role, groups = [] }: Seen,
+): Promise<Pick<Element, "showsAnswer" | "beside">> {
+  const state = await element.getAttribute(answerAttribute(role));
+  if (state !== "true" && state !== "false") return { showsAnswer: false };
+  const around = await aroundOf(element, role);
+  if (around === null) return { showsAnswer: false };
+  const { words, paired } = around;
+  if (role === "button" && !(paired && (words !== "" || groups.length > 0)))
+    return { showsAnswer: false };
+  return { showsAnswer: true, ...(words === "" ? {} : { beside: words }) };
+}
+
+/** Whether the person has the tab, as they do once the press made the page send its form. */
+function personsNow({ stillAtWork }: Pick<WaitState, "stillAtWork">): boolean {
+  try {
+    stillAtWork();
+    return false;
+  } catch (cause) {
+    if (cause instanceof PersonsTab) return true;
+    throw cause;
+  }
+}
 
 /**
  * Presses `element` once unless it already shows `checked`, since a second press can clear the
@@ -26,12 +59,13 @@ export async function pressAnswer(
   if (await shows()) return { acted: true };
   state.stillAtWork();
   if (!(await element.evaluate(dispatchClick, null))) return { refused: "answer_not_kept" };
+  // The press may take the page away, and the button with it, so no answer shows any more.
+  const showsStill = () => shows().catch(() => "gone" as const);
   const deadline = Date.now() + KEEP_MS;
-  while (!(await shows())) {
-    if (Date.now() >= deadline) return { refused: "answer_not_kept" };
-    state.stillAtWork();
+  for (let now = await showsStill(); now !== true; now = await showsStill()) {
+    if (now === "gone" || Date.now() >= deadline || personsNow(state))
+      return { refused: "answer_not_kept" };
     await waitNodeSlice(POLL_MS, state.ended);
-    state.stillAtWork();
   }
   return { acted: true };
 }

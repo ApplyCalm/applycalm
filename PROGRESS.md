@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). In order: drawn lists and answer buttons on every site (`any-site`, needs the council); a hold on what a page sends as the agent clicks, then Next and Add another; a score on employers' own sites. With no playbook, the thirty copies went from 218 to 323 of 328.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). In order: lists and answer buttons (`fill-any-site`, council round 2); a hold on what a page sends on an agent's click, then Next and Add another; a score on employers' own sites.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -363,6 +363,7 @@ The stack holds 235 to 246.
 360. Before a release, run the lockdown probe on signed-in Grok Build and Kiro. See where Kiro keeps sessions and if its engine ends when it is killed (council of PR 394).
 361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (PR 394).
 362. PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
+363. Read a native radio's plain-text question too, and refuse a tick once its node serves another question (PR 396).
 
 ## Questions
 
@@ -376,4 +377,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Choose in drawn lists and press answer buttons on any site, with no playbook.
+- 2026-12-22 Press only one answer of several, and none named for sending.

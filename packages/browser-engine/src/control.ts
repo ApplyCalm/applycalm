@@ -3,7 +3,7 @@
 import type { ElementHandle } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
-import { answerAttribute } from "./answer.ts";
+import { answerOf } from "./answer.ts";
 import { writtenOf } from "./written.ts";
 
 interface TagAndForm {
@@ -288,19 +288,20 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
   // File inputs report ARIA role "button" in Chromium, but setInputFiles writes directly without
   // clicking enclosing dropzones; click on <input type="file"> is rejected in decideClick.
   const isFileInput = tag.toLowerCase() === "input" && type?.toLowerCase() === "file";
-  const checkClickTree =
-    !baseElsewhere && !isFileInput && (seen.role === "button" || tag.toLowerCase() === "button");
+  // A button of a choice's role is pressed as any other, an input too.
+  const isButton =
+    seen.role === "button" || tag.toLowerCase() === "button" || type?.toLowerCase() === "button";
+  const checkClickTree = !baseElsewhere && !isFileInput && isButton;
   const clickInterferes =
     checkClickTree &&
     ((await element.evaluate(hasInteractiveAncestor)) ||
       (await element.evaluate(hasInteractiveDescendant)));
   const listed = await element.evaluate(listedOnPage);
-  const answer = await element.getAttribute(answerAttribute(seen.role));
   const written = await writtenOf(element, seen.role);
   return {
     ...seen,
     ...(listed ? { inList: true } : {}),
-    showsAnswer: answer === "true" || answer === "false",
+    ...(await answerOf(element, seen)),
     tag,
     inForm,
     actsElsewhere: baseElsewhere || clickInterferes,

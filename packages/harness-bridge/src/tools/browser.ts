@@ -136,7 +136,7 @@ const ACT_REFUSALS = {
   answer_button:
     "That button answers a question, and a click could clear an answer it already shows. Use check on it, with checked true to choose it.",
   answer_not_kept:
-    "The page does not show that button as you asked, though ApplyCalm tried it. Read the page again. When it shows the answer, go on. Otherwise leave the question to the person, and name it when you hand over or end your turn.",
+    "The page does not show that button as you asked: it is off, or the press did not hold. Read the page again. When it shows the answer, go on. Otherwise leave the question to the person, and name it when you hand over or end your turn.",
   not_a_file_field: "That element is not a file field. Upload only to a file field of the form.",
   outside_application_folder:
     "That file is outside the application's folder. Name a file by its path in the folder, such as cv.pdf.",
@@ -189,6 +189,9 @@ const FRAME_NOT_CONFIRMED_HANDED_OVER =
 
 const PAGE_POSTED =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with your task.";
+// Said before the words above when the page does not show the answer the act was to give.
+const NOT_KEPT =
+  "The page does not show the answer you ticked, so leave that question to the person too.";
 
 // A fill turn's words once the tab went to the person on a refused button or form (§4.4).
 const HANDED_OVER =
@@ -229,8 +232,10 @@ function acted(result: ActResult, handsOver: boolean) {
   if ("options" in result)
     return Effect.fail({ message: offeredRefusal(result.options, result.more) });
   if ("refused" in result) return Effect.fail({ message: actRefusal(result.refused, handsOver) });
-  if ("pagePosted" in result)
-    return Effect.fail({ message: handsOver ? POSTED_HANDED_OVER : PAGE_POSTED });
+  if ("pagePosted" in result) {
+    const message = handsOver ? POSTED_HANDED_OVER : PAGE_POSTED;
+    return Effect.fail({ message: result.kept === false ? `${NOT_KEPT} ${message}` : message });
+  }
   if ("pageConfirmed" in result) return Effect.fail({ message: frameHandoff(handsOver) });
   if ("handoff" in result) return Effect.fail({ message: actHandoff(result.handoff, handsOver) });
   return Effect.fail({ message: `The act did not happen: ${result.failed}` });
