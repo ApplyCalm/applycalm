@@ -8,6 +8,16 @@ On 2026-12-22 the owner chose one complete Greenhouse application flow first. Sh
 
 Run focused tests while editing and one final verification pass. Keep the required hooks, CI and security review. After “finish and stop”, reopen work only for a failed required check or a confirmed serious bug.
 
+Later on 2026-12-22 the owner read Claude's comparison of the project with the post [Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/) and made seven choices.
+
+- Merging. The agent merges ordinary pull requests on green CI. The owner merges the security-sensitive ones listed in AGENTS.md, rule 31. This replaces the answers of 2026-12-17 and 2026-12-20.
+- Real forms. After the walkthrough, score ApplyCalm on local copies of 10 public Greenhouse forms with made-up data. Count the required fields filled correctly, with zero submissions. The owner's own applications follow.
+- Council. Two rounds at most for a security-sensitive pull request.
+- Backlog. Freeze the items under Next until the Greenhouse flow works on real forms, except one that blocks it or risks an unwanted submission, data loss or a privacy leak.
+- Effort. Keep Claude at high effort for all work.
+- Screens. One critique by a fresh reviewer and one round of fixes before the owner sees a screen.
+- Updates. A short plan at the start, a line at each major change and a final report.
+
 On PR 381, the owner kept the five-second saved-answer budget. The pack and lookup tests now check that the first call includes the short answer, all four safe answers arrive within five calls, and no call includes the sensitive answer. All 26 pack and lookup tests passed locally.
 
 On 2026-12-17 the owner chose manual merges. Finish and verify each feature on main before starting another. For the open backlog only, the owner asked to combine the changes, verify them, merge the integration pull request and close superseded requests after checking main.

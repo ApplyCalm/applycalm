@@ -2,11 +2,11 @@
 
 ## Now
 
-PR 379. 38 desktop tests passed. Check CI.
+Record the owner's working rules of 2026-12-22 (`working-rules`).
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
-Next, show the first Greenhouse flow.
+Next, show the first Greenhouse flow, then score it on 10 local form copies. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
 ## Next
 
@@ -370,8 +370,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-22 Record who merges, the council's two rounds, the frozen backlog and the Greenhouse score.
 - 2026-12-22 Check required fields in Playwright 1.66 (379).
 - 2026-12-22 Group CodeQL updates and pin both steps to 4.39.7.
-- 2026-12-22 Test clicks and dropdown recovery (382).
-- 2026-12-22 Protect private reads and reject reused options (382). Restore the Codex sign-in probe (381).
-- 2026-12-22 Keep the audit active for patched plist copies.
