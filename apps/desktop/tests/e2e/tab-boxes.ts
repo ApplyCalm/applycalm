@@ -49,7 +49,14 @@ async function agentsBoxes(tab: Tab) {
   const { page, boxes } = tab;
   await opens(tab, "?welcome");
   const welcome = [await reads(tab), await reads(tab)];
-  const acting = { ...tab, held: [], ends: [], ending: [], waiting: [] };
+  const acting = {
+    ...tab,
+    held: [],
+    ends: [],
+    letGo: { count: 0, noted: Promise.resolve() },
+    ending: [],
+    waiting: [],
+  };
   const named = await actOn(acting, { kind: "type", name: "Full name" });
   const typed = [named, await reads(tab)];
   const next = await actOn(acting, { kind: "click", name: "Next" });

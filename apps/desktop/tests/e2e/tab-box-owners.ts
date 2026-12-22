@@ -27,7 +27,14 @@ import { crashesLoading } from "./tab-crash.ts";
 import { frameWatchOf } from "../../../../packages/browser-engine/src/frames.ts";
 import { actOn, inPage, type Run } from "./tab-press.ts";
 
-const acting = (tab: Tab) => ({ ...tab, held: [], ends: [], ending: [], waiting: [] });
+const acting = (tab: Tab) => ({
+  ...tab,
+  held: [],
+  ends: [],
+  letGo: { count: 0, noted: Promise.resolve() },
+  ending: [],
+  waiting: [],
+});
 const scopeOf = ({ run }: Tab) => ({
   folder: dirname(run.result),
   confirmedSites: [run.page],

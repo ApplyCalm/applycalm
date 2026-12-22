@@ -28,6 +28,8 @@ export interface Tab {
   readonly held: HeldForm[];
   /** How the forms on its line ended, in turn. */
   readonly ends: FormEnd[];
+  /** The forms the person's own press let go, each of which leaves once `noted` settles. */
+  readonly letGo: { count: number; noted: Promise<void> };
   /** What waits for the next line to end. */
   readonly ending: (() => void)[];
   /** What waits for the next form the tab holds. */
@@ -136,6 +138,7 @@ export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>):
   });
   const held: HeldForm[] = [];
   const ends: FormEnd[] = [];
+  const letGo = { count: 0, noted: Promise.resolve() };
   const ending: (() => void)[] = [];
   const waiting: (() => void)[] = [];
   const controls = openTab(window, {
@@ -150,6 +153,10 @@ export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>):
         held.push(form);
         for (const each of waiting.splice(0)) each();
       },
+      letGo: () => {
+        letGo.count += 1;
+        return letGo.noted;
+      },
       ended: (_form, end) => {
         ends.push(end);
         for (const each of ending.splice(0)) each();
@@ -163,7 +170,9 @@ export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>):
     await navigateTab(page, reader, run.page, { kind: "job-link" });
     writeFileSync(
       run.result,
-      JSON.stringify(await body({ page, controls, reader, held, ends, ending, waiting, run })),
+      JSON.stringify(
+        await body({ page, controls, reader, held, ends, letGo, ending, waiting, run }),
+      ),
     );
   } finally {
     await reader.close();

@@ -90,7 +90,8 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   if (page === undefined) return answer({ cancel: !weighWorkers(sent, at, details.referrer) });
   const pressed = mayPost(page, at);
   const fate = weighSent(page, { ...sent, pressed }, at);
-  if (fate === "pass" && pressed) sentByPerson(page, details);
+  const noted = fate === "pass" && pressed ? sentByPerson(page, details) : undefined;
+  if (noted !== undefined) return void noted.finally(() => answer({ cancel: false }));
   if (fate !== "hold") return answer({ cancel: fate === "drop" });
   refusePost(page);
   refuse(page, details, answer);

@@ -43,3 +43,18 @@ void test("a navigation that names no frame makes its form nobody's, unless the 
   senders.note(HERE, { url: FORM, frame: null }, HERE);
   assert.equal(senders.of(HERE, { url: FORM, frame }), HERE);
 });
+
+void test("the note of a navigation that names no frame ends with its request, and none counts twice", () => {
+  const senders = sendersOf<object>();
+  const sends = () => senders.note(HERE, { url: FORM, frame: null }, OTHER);
+  sends();
+  // The request names no frame either, so the page's own next form there is its own.
+  assert.equal(senders.of(HERE, { url: FORM }), undefined);
+  assert.equal(senders.of(HERE, { url: FORM, frame }), HERE);
+  // Two forms sent before either request comes are two.
+  sends();
+  sends();
+  assert.equal(senders.of(HERE, { url: FORM }), undefined);
+  assert.equal(senders.of(HERE, { url: FORM, frame }), undefined);
+  assert.equal(senders.of(HERE, { url: FORM, frame }), HERE);
+});

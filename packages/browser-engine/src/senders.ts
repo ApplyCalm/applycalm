@@ -21,19 +21,31 @@ export const unhashed = (url: string): string => url.split("#", 1)[0] ?? url;
 export function sendersOf<Page extends object>(): Senders<Page> {
   // By the frame's id, so another frame's navigation changes none.
   const sentInto = new Map<number, { readonly url: string; readonly page: Page | undefined }>();
-  // The addresses that another page sent a frame of this one to, when Electron named no frame.
-  const unnamed = new WeakMap<Page, Set<string>>();
+  // The addresses that another page sent a frame of this one to, when Electron named no frame, each
+  // with how often.
+  const unnamed = new WeakMap<Page, Map<string, number>>();
+  /** Whether such a note is left for `address` in `page`, which this takes. */
+  const takesUnnamed = (page: Page, address: string): boolean => {
+    const notes = unnamed.get(page);
+    const count = notes?.get(address) ?? 0;
+    if (count > 1) notes?.set(address, count - 1);
+    else notes?.delete(address);
+    return count > 0;
+  };
   return {
     note: (page, { url, frame }, from) => {
       const id = frame?.frameTreeNodeId;
       if (id !== undefined && from === page) sentInto.delete(id);
       else if (id !== undefined) sentInto.set(id, { url: unhashed(url), page: from });
-      else if (from !== page)
-        unnamed.set(page, (unnamed.get(page) ?? new Set()).add(unhashed(url)));
+      else if (from !== page) {
+        const notes = unnamed.get(page) ?? new Map<string, number>();
+        unnamed.set(page, notes.set(unhashed(url), (notes.get(unhashed(url)) ?? 0) + 1));
+      }
     },
     of: (page, { url, frame }) => {
       const id = frame?.frameTreeNodeId;
-      if (id === undefined || unnamed.get(page)?.delete(unhashed(url)) === true) return undefined;
+      // Taken first, so the note of a request that names no frame either ends with it.
+      if (takesUnnamed(page, unhashed(url)) || id === undefined) return undefined;
       const sent = sentInto.get(id);
       if (sent === undefined) return page;
       sentInto.delete(id);

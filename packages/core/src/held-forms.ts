@@ -161,6 +161,9 @@ const Ended = Schema.Struct({
   noAnswer: Schema.optionalKey(Schema.Literal(true)),
 });
 
+/** A press that let a form go: its application, its form and when it came. */
+const Pressed = { application: Schema.Int, form: Schema.String, pressed: Schema.String };
+
 /** A note the database has not kept, as a file beside it holds it until the next start. */
 export const HeldRecord = Schema.Union([
   Schema.Struct({
@@ -170,16 +173,18 @@ export const HeldRecord = Schema.Union([
     replaced: Schema.optionalKey(Schema.UndefinedOr(Schema.String)),
   }),
   Schema.Struct({ kind: Schema.Literal("ended"), application: Schema.Int, note: Ended }),
-  Schema.Struct({
-    kind: Schema.Literal("backTaken"),
-    application: Schema.Int,
-    form: Schema.String,
-    pressed: Schema.String,
-  }),
+  Schema.Struct({ kind: Schema.Literal("letGo"), ...Pressed }),
+  Schema.Struct({ kind: Schema.Literal("backTaken"), ...Pressed }),
 ]);
 export type HeldRecord = typeof HeldRecord.Type;
 
-const EVENT = { held: "held", ended: "heldEnded" } as const;
+/** Whether an event is the note `record` keeps. */
+function noteOf(record: Exclude<HeldRecord, { kind: "backTaken" }>): (event: RunEvent) => boolean {
+  if (record.kind === "letGo") return letGoOf(record.form, record.pressed);
+  const { form, at } = record.note;
+  const kind = record.kind === "held" ? "held" : "heldEnded";
+  return (event) => event.kind === kind && event.form === form && event.at === at;
+}
 
 /**
  * Keeps `record` after a restart, when its form is gone from the tab. The database may have kept
@@ -196,12 +201,10 @@ export const keepRecord = (record: HeldRecord) =>
         yield* takeBackLetGo(record.application, record.form, record.pressed);
         return;
       }
-      const { form, at } = record.note;
-      const kind = EVENT[record.kind];
-      const has = (event: RunEvent) =>
-        event.kind === kind && event.form === form && event.at === at;
-      if (runs.some((run) => run.events.some(has))) return;
-      if (record.kind === "ended") yield* noteHeldEnded(record.application, record.note);
+      if (runs.some((run) => run.events.some(noteOf(record)))) return;
+      if (record.kind === "letGo")
+        yield* noteLetGo(record.application, record.form, record.pressed);
+      else if (record.kind === "ended") yield* noteHeldEnded(record.application, record.note);
       else yield* noteHeld(record.application, record.note, record.replaced, false);
     });
     yield* sql.withTransaction(keeping);

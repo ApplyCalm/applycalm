@@ -27,6 +27,12 @@ export interface FormWatch {
    */
   readonly held: (form: HeldForm, replaced: string | undefined) => void;
   /**
+   * The person's own press in the page sends what `form` holds. Settles, and never fails, once a
+   * note of it was tried, before which it does not leave: Send it notes its own first too. A watch
+   * that keeps no notes has none.
+   */
+  readonly letGo?: (form: HeldForm) => Promise<void>;
+  /**
    * `form`, matched by its id, ended. A form the person sent can end after a newer one took its
    * tab's line.
    */
@@ -69,20 +75,23 @@ interface Also {
 /**
  * What hears how each of `all` requests that go together ended, for the one line of them all. It
  * says that no answer came once one had none, or once one never left this computer and another did.
+ * An answer to `form`, the request of the form itself when no script sent it, says sent alone: the
+ * page it brings ends what the page before still asked.
  */
-function together(watch: FormWatch, all: number): FormWatch {
+function together(watch: FormWatch, all: number, form?: number): (request: number) => FormWatch {
   const ends: FormEnd[] = [];
   let told = false;
-  return {
-    ...watch,
-    ended: (form, end) => {
-      ends.push(end);
-      const unanswered = end === "noAnswer" || new Set(ends).size > 1;
-      if (told || (!unanswered && ends.length < all)) return;
-      told = true;
-      watch.ended(form, unanswered ? "noAnswer" : end);
-    },
+  let waits = form !== undefined;
+  const ended = (request: number, line: HeldForm, end: FormEnd) => {
+    ends.push(end);
+    if (request === form) waits = false;
+    const answered = request === form && end === "sent";
+    const unanswered = !answered && (ends.includes("noAnswer") || new Set(ends).size > 1);
+    if (told || waits || (!answered && !unanswered && ends.length < all)) return;
+    told = true;
+    watch.ended(line, unanswered ? "noAnswer" : end);
   };
+  return (request) => ({ ...watch, ended: (line, end) => ended(request, line, end) });
 }
 
 // Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
@@ -234,7 +243,8 @@ export function holdForm(
   const prior = heldIn.get(page.id);
   const one = {
     request: details.id,
-    ask: askOf(details),
+    // A load the browser waits on is none a script can take the place of, so it goes too.
+    ask: script ? askOf(details) : undefined,
     url: details.url,
     answer,
     at: Date.now(),
@@ -259,31 +269,39 @@ function show(sent: Omit<Holding, "form">, replaced?: string): void {
   sent.watch.held(form, replaced);
 }
 
-/** Holds `others` again, which go to sites that the line of `sent`, just let go, did not name. */
-function waitAgain(sent: Holding, others: readonly Also[]): void {
+/** Puts `others`, held with `sent`, which just went, on a line of their own, if one can show them. */
+function waitAgain(sent: Holding, others: readonly Also[]): boolean {
   const [first, ...also] = others;
-  if (first === undefined) return;
-  if (!sent.page.isDestroyed() && sent.watch.takes(sent.form.tab)) {
-    waitsStill(sent.page, Date.now(), sent.url);
-    return show({ ...sent, ...first, script: true, also });
-  }
-  for (const { answer } of others) answer({ cancel: true });
+  if (first === undefined) return false;
+  const shows = !sent.page.isDestroyed() && sent.watch.takes(sent.form.tab);
+  if (shows) show({ ...sent, ...first, script: true, also });
+  else for (const { answer } of others) answer({ cancel: true });
+  return shows;
 }
 
 /**
  * The person's own press in `page` sends the request of `details`. One its tab holds that asks the
  * same goes no more, and gets no answer, as `onceEach` says. The line of such a one tells how the
- * person's own ended, and what was held with it waits on.
+ * person's own ended, and what was held with it waits on. Gives what the request must wait for
+ * before it leaves, if anything: the note that such a line's form goes.
  */
-export function sentByPerson(page: WebContents, details: OnBeforeRequestListenerDetails): void {
+export function sentByPerson(
+  page: WebContents,
+  details: OnBeforeRequestListenerDetails,
+): Promise<void> | undefined {
   const holding = heldIn.get(page.id);
   const ask = askOf(details);
-  if (holding === undefined || ask === undefined) return;
+  if (holding === undefined || ask === undefined) return undefined;
   const others = holding.also.splice(0).filter((one) => one.ask !== ask);
-  if (!holding.script || holding.ask !== ask) return void holding.also.push(...others);
+  if (!holding.script || holding.ask !== ask) {
+    holding.also.push(...others);
+    return undefined;
+  }
   forget(holding);
   sending.set(details.id, holding);
-  queueMicrotask(() => waitAgain(holding, others));
+  // What the page sends next goes on the person's own press, whatever still waits.
+  queueMicrotask(() => void waitAgain(holding, others));
+  return holding.watch.letGo?.(holding.form);
 }
 
 /**
@@ -301,16 +319,20 @@ export function sendForm(id: string): boolean {
   const elsewhere = all.filter(({ url }) => !sameSite(holding.url, url));
   // In the order the page sent them, as a site may need a draft before the form it is for.
   const going = onceEach([holding, ...others]);
-  const watch = together(holding.watch, going.length);
+  const form = holding.script ? undefined : holding.request;
+  const watchOf = together(holding.watch, going.length, form);
   for (const each of going) {
     released.add(each.request);
-    sending.set(each.request, { ...each, watch });
+    sending.set(each.request, { ...each, watch: watchOf(each.request) });
   }
   // What the page sends next goes on the person's press too, as after their press of its button.
   personLetsGo(holding.page, Date.now());
   for (const { answer } of going) answer({ cancel: false });
   // Their line opens once whoever called has noted that this one went.
-  queueMicrotask(() => waitAgain(holding, elsewhere));
+  queueMicrotask(() => {
+    // They go to sites that line did not name, so what the page sends there waits too.
+    if (waitAgain(holding, elsewhere)) waitsStill(holding.page, Date.now(), holding.url);
+  });
   return true;
 }
 

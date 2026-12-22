@@ -13,7 +13,10 @@
       </form>
       <iframe name="inner" title="Inner"></iframe>
       <button type="button" id="retries">Next section</button>
+      <button type="button" id="files">Next part</button>
       <button type="button" id="both">Next unit</button>
+      <button type="button" id="form">Next chapter</button>
+      <button type="button" id="twice">Next topic</button>
       <button type="button" id="waits">Next stage</button>
       <div role="radiogroup" aria-label="Do you have a certificate?">
         <button type="button" role="radio" aria-checked="false" id="yes">Yes</button>
@@ -28,21 +31,55 @@
       // The application as a page sends it, with a boundary of its own each time.
       const applies = () => {
         const body = new FormData(document.querySelector("form"));
-        body.append("cv", new File(["Mira Haddad"], "cv.txt"));
         void fetch("/applications?by=script", { method: "POST", body }).catch(() => undefined);
       };
-      // A page that hears no answer, and so sends the same again beside a draft.
+      // Two files of one name in one field, as a page that uploads each by itself may send.
+      const attaches = (words) => {
+        const body = new FormData();
+        body.append("file", new File([words], "scan.txt"));
+        void fetch("/applications?by=file", { method: "POST", body }).catch(() => undefined);
+      };
+      on("files", () => {
+        attaches("A made-up letter");
+        window.tried = new Promise((done) => {
+          setTimeout(() => done(attaches("A made-up certificate")), 1000);
+        });
+      });
+      const drafts = () =>
+        void fetch("/draft", { method: "POST", body: "{}" }).catch(() => undefined);
+      // A page that hears no answer, and so sends the same again, and then a draft.
       on("retries", () => {
         applies();
-        void fetch("/draft", { method: "POST", body: "{}" }).catch(() => undefined);
         window.tried = new Promise((done) => {
           setTimeout(applies, 1000);
-          setTimeout(() => done(applies()), 2000);
+          setTimeout(() => {
+            applies();
+            done(drafts());
+          }, 2000);
         });
       });
       on("both", () => {
         applies();
         void fetch("/unanswered", { method: "POST", body: "{}" }).catch(() => undefined);
+      });
+      // A draft that gets no answer, and then the form itself, which gets one.
+      on("form", () => {
+        void fetch("/unanswered", { method: "POST", body: "{}" }).catch(() => undefined);
+        document.querySelector("form").requestSubmit();
+      });
+      // The form itself, and then a script's try of the same.
+      on("twice", () => {
+        const form = document.querySelector("form");
+        form.requestSubmit();
+        window.tried = new Promise((done) => {
+          setTimeout(() => {
+            void fetch(form.action, {
+              method: "POST",
+              body: new URLSearchParams(new FormData(form)),
+            });
+            done();
+          }, 1000);
+        });
       });
       // An answer whose page asks for a file at once.
       on("yes", ({ currentTarget }) => {

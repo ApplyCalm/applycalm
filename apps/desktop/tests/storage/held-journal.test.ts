@@ -78,6 +78,22 @@ void test("a crash keeps an answer the database refused, with no Quit", async ()
   assert.deepEqual((await notes()).at(-1), { ...sent, sent: false, noAnswer: true });
 });
 
+void test("a crash keeps the note of the person's own press, which the database refused", async () => {
+  const { folder, held, refusing, notes, untilTold } = await lines((id) => id);
+  const file = join(folder, HELD_JOURNAL);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  refusing.writes = 1;
+  await held.watch.letGo(form("4f0c"));
+  const kept = readFileSync(file);
+  assert.deepEqual(await startAgain(folder), []);
+  assert.deepEqual(await notes(), [heldNote("4f0c"), letGo]);
+  // The app may end after the database has the note and before the file goes.
+  writeFileSync(file, kept);
+  assert.deepEqual(await startAgain(folder), []);
+  assert.deepEqual(await notes(), [heldNote("4f0c"), letGo]);
+});
+
 void test("a hold and its end the database refused come back in their order, on their run", async () => {
   const { folder, held, refusing, notes, untilTold } = await lines((id) => id);
   held.watch.held(form("9a1b"), undefined);
