@@ -144,6 +144,15 @@ export interface ElementLine {
 // The roles of a field that asks for a value, and of a choice, whose name is an answer.
 const ASKS = new Set(["combobox", "listbox", "searchbox", "slider", "spinbutton", "textbox"]);
 const ANSWERS = new Set(["checkbox", "option", "radio", "switch"]);
+// A name that says only which part of an answer goes in a field, as "Day" and "Number" do.
+const PART =
+  /^(?:day|month|year|dd|mm|yy(?:yy)?|number|num|no\.?|(?:ال)?(?:يوم|شهر|سنة|عام|رقم))$/i;
+
+/** Whether the words around a field of this name ask for what goes in it. */
+const namesNothing = (name: string) => name === "" || PART.test(unmarked(name));
+
+/** `text` without the marks a page puts at a required question. */
+const unmarked = (text: string) => text.replaceAll(/[*✱]/g, "").trim();
 
 /** The words `line` shows itself: its text, or its name. A button's tell what it does. */
 function wordsIn(line: string): string {
@@ -154,7 +163,10 @@ function wordsIn(line: string): string {
   return role === "button" ? "" : name.trim();
 }
 
-const squashed = (text: string) => text.replaceAll(/\s/g, "");
+/** Whether `words` ask for something: a mark alone does not, nor does a part of an answer. */
+const tells = (words: string) => /[\p{L}\p{N}]/u.test(words) && !PART.test(unmarked(words));
+
+const squashed = (text: string) => unmarked(text).replaceAll(/\s/g, "");
 
 /** Whether `said` shows `name` as one of its parts or as parts that follow each other. */
 function shows(said: readonly string[], name: string): boolean {
@@ -189,53 +201,74 @@ function reachOf({ lines, seenAt }: Read, { index, depth }: ElementLine): number
   return -1;
 }
 
-/** The words before the field, up to the field before it, in the nearest block that has any. */
-function saidBefore(read: Read, field: ElementLine): string[] {
+interface Said {
+  /** The words before a field, up to the field before it, in the nearest block that has any. */
+  readonly words: readonly string[];
+  /** The place of the field the search ended at. */
+  readonly after?: number;
+}
+
+function saidBefore(read: Read, field: ElementLine): Said {
   // The lines before the field, the nearest first.
   const lined: { readonly depth: number; readonly words: string }[] = [];
   // A named field reads no words out of a block that holds another field, as they may name that one.
-  const reach = field.seen.name === "" ? -1 : reachOf(read, field);
+  const named = !namesNothing(field.seen.name);
+  const reach = named ? reachOf(read, field) : -1;
+  let after: number | undefined;
   let [block, told] = [field.depth, false];
   for (let at = field.index - 1; at >= 0; at -= 1) {
     const line = read.lines[at] ?? "";
     const before = depthOf(line);
     if (before === -1) continue;
     const role = read.seenAt.get(at)?.seen.role ?? "";
+    // An option is its list's, which comes before it.
+    if (role === "option") continue;
     if (ASKS.has(role) || ANSWERS.has(role)) {
       // The lines under that field are its own, as its value is, and so are those of its block.
       const own = before > block ? before : before + 1;
       while ((lined.at(-1)?.depth ?? -1) >= own) lined.pop();
+      if (ASKS.has(role)) after = at;
       break;
     }
     if (before < block) {
       // A line around the field ends its block, and says nothing beside it.
-      if (told || reach >= before) break;
+      if (told || reach >= before || (named && role === "iframe")) break;
       block = before;
       continue;
     }
     const words = wordsIn(line);
-    told ||= words !== "";
+    told ||= named ? /[\p{L}\p{N}]/u.test(words) : tells(words);
     lined.push({ depth: before, words });
   }
-  return lined.flatMap(({ words }) => (words === "" ? [] : [words])).toReversed();
+  const words = lined.flatMap((line) => (line.words === "" ? [] : [line.words])).toReversed();
+  return after === undefined ? { words } : { words, after };
 }
 
-/** The words beside `field` that its name does not show. Lever writes a question so, unlabelled. */
-function besideOf(read: Read, field: ElementLine): string | undefined {
-  const said = saidBefore(read, field);
-  const beside = said.join(" ");
+/**
+ * The words beside `field` that its name does not show. Lever writes a question so, unlabelled. A
+ * field that nothing names, right after another, asks what the words beside that one do (`asked`).
+ */
+function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, string>) {
+  const { words, after = -1 } = saidBefore(read, field);
   const { name, groups } = field.seen;
-  const known = said.length === 0 || shows(said, name) || groups?.includes(beside);
-  return known === true ? undefined : beside;
+  const nameless = namesNothing(name);
+  if (nameless && !words.some(tells)) return asked.get(after);
+  const beside = words.join(" ");
+  if (groups?.includes(beside) === true) return undefined;
+  return !nameless && (words.length === 0 || shows(words, name)) ? undefined : beside;
 }
 
 /** `found` with the words beside each field that its own name does not show. */
 function withBeside(lines: readonly string[], found: readonly ElementLine[]): ElementLine[] {
   const read = { lines, seenAt: new Map(found.map((element) => [element.index, element])) };
+  // The words beside each field so far, by its place.
+  const asked = new Map<number, string>();
   return found.map((element) => {
     if (!ASKS.has(element.seen.role)) return element;
-    const beside = besideOf(read, element);
-    return beside === undefined ? element : { ...element, seen: { ...element.seen, beside } };
+    const beside = besideOf(read, element, asked);
+    if (beside === undefined) return element;
+    asked.set(element.index, beside);
+    return { ...element, seen: { ...element.seen, beside } };
   });
 }
 

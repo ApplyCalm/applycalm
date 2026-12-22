@@ -51,7 +51,7 @@ void test("a field whose name shows in the words before it carries none, nor doe
   assert.equal(besideOf(["- textbox [ref=e3]"], "e3"), undefined);
 });
 
-void test("the words before another field, its value and its options are that field's own", () => {
+void test("another field's value and options are its own, and a field with no words between asks what it asks", () => {
   const tree = [
     "- generic [ref=e1]:",
     "  - text: Passport number",
@@ -67,10 +67,10 @@ void test("the words before another field, its value and its options are that fi
     "  - textbox [ref=e5]",
   ];
   assert.equal(besideOf(tree, "e2"), "Passport number");
-  assert.equal(besideOf(tree, "e3"), undefined);
-  assert.equal(besideOf(tree, "e7"), undefined);
+  assert.equal(besideOf(tree, "e3"), "Passport number");
+  assert.equal(besideOf(tree, "e7"), "Passport number");
   assert.equal(besideOf(tree, "e4"), "Team");
-  assert.equal(besideOf(tree, "e5"), undefined);
+  assert.equal(besideOf(tree, "e5"), "Team");
 });
 
 void test("a heading, a table's cell and a button between the words and the field are read past", () => {
@@ -125,4 +125,64 @@ void test("words after the field before, in a block of its own, are that field's
   ];
   assert.equal(besideOf(tree, "e4"), undefined);
   assert.equal(besideOf(tree, "e5"), "Bank account");
+});
+
+/** Three lists for one date under `asks`, each named by its part of the date, or by nothing. */
+const dated = (asks: string, parts: readonly string[], wrapped: boolean) => [
+  "- generic [ref=e1]:",
+  `  - generic [ref=e2]: ${asks}`,
+  "  - generic [ref=e3]:",
+  ...parts.flatMap((part, at) => {
+    const list = `- combobox ${part === "" ? "" : `"${part}" `}[ref=d${at}]`;
+    return wrapped
+      ? [`    - generic [ref=g${at}]:`, `      - text: ${part}`, `      ${list}`]
+      : [`    ${list}`];
+  }),
+];
+
+void test("each part of a date asks what the words over the date ask", () => {
+  const names = [
+    ["", "", ""],
+    ["Day", "Month", "Year"],
+    ["يوم", "الشهر", "السنة"],
+    ["DD", "MM", "YYYY"],
+  ];
+  for (const parts of names)
+    for (const wrapped of parts[0] === "" ? [false] : [false, true]) {
+      const tree = dated("Date of birth ✱", parts, wrapped);
+      for (const ref of ["d0", "d1", "d2"])
+        assert.match(besideOf(tree, ref) ?? "", /^Date of birth ✱/, `${parts.join()} ${ref}`);
+    }
+});
+
+void test("a name that is only a part of the words beside it does not hide them", () => {
+  const tree = ["- text: Passport", "- text: Number", '- textbox "Number" [ref=e1]'];
+  assert.equal(besideOf(tree, "e1"), "Passport Number");
+  assert.equal(besideOf(["- text: Number", '- textbox "Number" [ref=e1]'], "e1"), undefined);
+});
+
+void test("a required mark is no word, neither alone in a block nor after a name", () => {
+  const alone = [
+    "- generic [ref=e1]: Passport number",
+    "- generic [ref=e2]:",
+    '  - generic [ref=e3]: "*"',
+    "  - textbox [ref=e4]",
+  ];
+  assert.match(besideOf(alone, "e4") ?? "", /^Passport number/);
+  const marked = [
+    "- text: Never send a password.",
+    "- text: Email ✱",
+    '- textbox "Email" [ref=e1]',
+  ];
+  assert.equal(besideOf(marked, "e1"), undefined);
+});
+
+void test("a named field in a frame reads no words of the page around the frame", () => {
+  const tree = [
+    "- text: Passport number",
+    "- iframe [ref=e1]:",
+    "  - generic [ref=f1e1]:",
+    '    - textbox "Email" [ref=f1e2]',
+  ];
+  assert.equal(besideOf(tree, "f1e2"), undefined);
 });

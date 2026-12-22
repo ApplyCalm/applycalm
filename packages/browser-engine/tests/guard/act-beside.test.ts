@@ -32,6 +32,9 @@ void test("words beside a field that ask for what only the person fills keep the
     verdictOf({ kind: "select", ref: "e1", option: "14" }, "Day of birth", list),
     "sensitive_field",
   );
+  // The mark Lever puts after a required question is no part of it, and neither is a date's part.
+  for (const asks of ["Bank ✱", "رقم الرخصة ✱", "Date of birth ✱ Month", "تاريخ الميلاد السنة"])
+    assert.equal(verdictOf(TYPE, asks), "sensitive_field", asks);
   // A character no reader sees makes the words read one way to a person and another to the guard.
   assert.equal(verdictOf(TYPE, `Pass${String.fromCodePoint(0x200b)}port`), "sensitive_field");
 });
@@ -39,6 +42,14 @@ void test("words beside a field that ask for what only the person fills keep the
 void test("words beside a field that ask for anything else, or only whether the person holds a passport, leave it to the agent", () => {
   assert.equal(verdictOf(TYPE, "Which team suits you? ✱"), "allow");
   const list = { role: "combobox", tag: "select" };
-  const held = "Do you hold a passport?";
-  assert.equal(verdictOf({ kind: "select", ref: "e1", option: "Yes" }, held, list), "allow");
+  for (const held of [
+    "Do you hold a passport?",
+    "Do you have a bank account? ✱",
+    "هل لديك حساب بنكي؟ ✱",
+  ])
+    assert.equal(
+      verdictOf({ kind: "select", ref: "e1", option: "Yes" }, held, list),
+      "allow",
+      held,
+    );
 });
