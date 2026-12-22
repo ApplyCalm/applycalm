@@ -12,6 +12,8 @@ Everything is in one folder.
 | Windows | `%APPDATA%\ApplyCalm`                     |
 | Linux   | `~/.config/ApplyCalm`                     |
 
+On Linux, if you set `XDG_CONFIG_HOME`, the folder is `$XDG_CONFIG_HOME/ApplyCalm` instead.
+
 The folder holds:
 
 - your profile, CVs, saved answers, applications and messages, with the files you attached
@@ -24,7 +26,7 @@ The folder holds:
 
 On macOS and Linux, other users of the computer cannot open the folder. On Windows, it sits inside your own user folder. ApplyCalm does not encrypt the files, so a program that runs as you can read them. Turning on your system's disk encryption protects them if the computer is lost.
 
-Windows encrypts the browser's cookies with a key tied to your Windows account. A signed Mac build keeps such a key in your keychain. An unsigned Mac build and the Linux build do not encrypt them.
+Windows encrypts the browser's cookies with a key tied to your Windows account. A signed Mac build keeps such a key in your keychain. An unsigned Mac build and the Linux build do not encrypt them. Once you have used a signed build on a Mac, an unsigned one refuses to open, because it would delete your sign-ins.
 
 ## What goes to your AI provider
 

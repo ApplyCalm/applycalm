@@ -22,7 +22,11 @@ const electronBinary = electron;
 
 async function bundleMain(): Promise<boolean> {
   rmSync(join(out, "chunks"), { recursive: true, force: true });
-  const define = { APPLYCALM_TEST_BUILD: "false", APPLYCALM_DEV_BUILD: "true" };
+  const define = {
+    APPLYCALM_TEST_BUILD: "false",
+    APPLYCALM_DEV_BUILD: "true",
+    APPLYCALM_ENCRYPTS_COOKIES: "false",
+  };
   const results = await Promise.all([
     Bun.build({
       entrypoints: [src("main/main.ts")],

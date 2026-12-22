@@ -29,8 +29,9 @@ function devTools(child: ChildProcess): Promise<string> {
   });
 }
 
-/** Resolves with the exit code of `child` once it has ended by itself. */
-function ended(child: ChildProcess): Promise<number | null> {
+/** Resolves with the exit code of `child` once it has ended by itself, or if it already has. */
+export function ended(child: ChildProcess): Promise<number | null> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(child.exitCode);
   return new Promise((resolve, reject) => {
     const timer = globalThis.setTimeout(
       () => reject(new Error(`The app still ran ${STEP_MS} ms after its window closed`)),

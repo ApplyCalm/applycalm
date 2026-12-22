@@ -1168,6 +1168,8 @@
     "startTitle": "ApplyCalm could not start",
     "startNoFolder": "ApplyCalm keeps your data in a folder on this computer. It could not make this folder, so it stopped:",
     "startNotPrivate": "ApplyCalm keeps your data in a folder that only you can open. It could not make this folder yours alone, so it stopped:",
+    "startUnsigned": "You used a signed version of ApplyCalm on this Mac before. This version is not signed, and opening it would delete your sign-ins in the built-in browser, so it stopped. Your data is unchanged. Get the signed version from ApplyCalm’s Releases page on GitHub.",
+    "startNoSandbox": "Linux is set up here so that ApplyCalm’s AppImage cannot keep web pages apart from your files. ApplyCalm opens no page that way, so it stopped. On Debian or Ubuntu, install the .deb package from ApplyCalm’s Releases page on GitHub instead.",
     "startLost": "The details could not be written to the log file, so they are lost:"
   }
 }

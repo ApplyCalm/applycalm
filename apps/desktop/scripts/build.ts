@@ -28,7 +28,7 @@ import { buildTarget, pinnedElectron } from "./build-target.ts";
 import { copyCvFonts } from "./cv-fonts.ts";
 import { checkMacApp, macApps } from "./mac-app.ts";
 import { writeNotices } from "./notices.ts";
-import { ABOUT, packConfig } from "./pack-config.ts";
+import { ABOUT, encryptsCookies, packConfig } from "./pack-config.ts";
 import { writePlaybooks } from "./playbooks.ts";
 import { signingOf, withKeyFile } from "./signing.ts";
 
@@ -76,7 +76,11 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
       splitting: true,
       minify: true,
       external: ["electron"],
-      define: { APPLYCALM_TEST_BUILD: String(forTests), APPLYCALM_DEV_BUILD: String(devBuild) },
+      define: {
+        APPLYCALM_TEST_BUILD: String(forTests),
+        APPLYCALM_DEV_BUILD: String(devBuild),
+        APPLYCALM_ENCRYPTS_COOKIES: String(encryptsCookies(target, signing)),
+      },
     }),
     Bun.build({
       entrypoints: [join(desktop, "../../packages/harness-bridge/src/opencode/search-plugin.ts")],
@@ -237,4 +241,4 @@ if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
   );
 }
 if (installer === undefined || installer === "mac")
-  for (const app of macApps(output)) checkMacApp(app, signing.signed);
+  for (const app of macApps(output)) checkMacApp(app, { signed: signing.signed, forTests });

@@ -2,3 +2,5 @@
 declare const APPLYCALM_TEST_BUILD: boolean;
 /** True in the build `bun run desktop:dev` runs (scripts/dev.ts). The build scripts set it. */
 declare const APPLYCALM_DEV_BUILD: boolean;
+/** True in a build whose Chromium encrypts cookies (scripts/pack-config.ts). The scripts set it. */
+declare const APPLYCALM_ENCRYPTS_COOKIES: boolean;

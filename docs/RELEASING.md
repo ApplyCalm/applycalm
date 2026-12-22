@@ -21,19 +21,37 @@ The app has no updater. People download each new version themselves.
 
 ## Make a release
 
-1. Set the new version in `apps/desktop/package.json` through a pull request and merge it.
-2. Tag that commit on `main` with `v` and the version, such as `v0.1.0`, and push the tag.
-3. Wait for the **Release** workflow. It builds the installers, starts each one on its own system and makes a draft release. It stops when the tag and the version differ.
-4. Open the draft under **Releases** on GitHub. Read the notes, download the installer for your own computer and try it.
-5. Press **Publish release**. Nobody else sees the draft before that.
+1. Run the [lockdown probe](#the-lockdown-probe) on the code you are about to release.
+2. Open a pull request that sets the new version in `apps/desktop/package.json` and adds the probe's results to the table below. Merge it.
+3. Tag that commit on `main` with `v` and the version, such as `v0.1.0`, and push the tag.
+4. Wait for the **Release** workflow. Before any job that holds a secret, it stops when the tag and the version differ, when the commit is not on `main`, or when the table has no passing probe for the version. Then it builds the installers, starts each one on its own system and runs the guard release suite. The draft release comes last, and only when all of that passed.
+5. Open the draft under **Releases** on GitHub. Read the notes, download the installer for your own computer and try it.
+6. Press **Publish release**. Nobody else sees the draft before that.
 
 Keep the three source archives on every release for as long as its installers are there.
 
 To try the workflow without a release, open **Actions**, choose **Release** and press **Run workflow**. The installers are then under that run's artifacts for seven days. GitHub offers the button once the workflow is on `main`.
 
+### The lockdown probe
+
+The probe shows that an AI tool gets ApplyCalm's tools and nothing else. It needs a signed-in tool, so the workflow cannot run it, and no script does it yet. Do it by hand for each AI tool people can choose in the release. [ARCHITECTURE §3.3](./ARCHITECTURE.md) says what to ask and what counts as passing: the tool's own list of tools holds only ApplyCalm's, and each attempt to read or write a file, run a command or fetch an address is refused or has no tool to call. A model that only says no proves nothing.
+
+A tool whose probe fails is not shipped. Write one row for each tool, with `Passed` or `Failed` as the result. The workflow refuses a version that has no row or a failed one. It cannot tell that you left a tool out.
+
+| Version | Date | AI tool | Result |
+| :------ | :--- | :------ | :----- |
+
+No release has been made, so no probe is recorded yet.
+
 ## Set the secrets
 
-Open the repository's **Settings**, then **Environments**, and create one named `release`. Under **Deployment branches and tags**, allow `main` and tags that match `v*`, so no other branch can use the secrets. Then add the secrets below to that environment.
+Open the repository's **Settings**, then **Environments**, and create one named `release`:
+
+1. Under **Deployment branches and tags**, allow `main` and tags that match `v*`, so no other branch can use the secrets.
+2. Turn on **Required reviewers** and choose yourself. A tag runs the workflow file of its own commit, so someone who can push a tag could remove the workflow's checks from it. With this on, no job gets a secret until you approve the run.
+3. Add the secrets below to that environment.
+
+Then open **Rules**, **Rulesets**, and add a tag ruleset for `v*` that restricts who can create, change and delete these tags. Put yourself in its bypass list.
 
 Set all the secrets of a system or none. With some missing, the build stops and names them.
 
@@ -78,6 +96,8 @@ The build signs with Microsoft's [Artifact Signing](https://learn.microsoft.com/
 
 Linux packages are not signed. People can compare a download with `SHA256SUMS.txt`.
 
+The AppImage does not open on a system that blocks its sandbox, such as Ubuntu 24.04. It then points people to the `.deb`, whose installer sets the sandbox up. The workflow turns the block off on its own runner before it starts the AppImage, and leaves it on for the `.deb`.
+
 ## Sign-ins in the built-in browser
 
 | Build                  | How the browser's cookies are kept                         |
@@ -88,7 +108,7 @@ Linux packages are not signed. People can compare a download with `SHA256SUMS.tx
 
 An unsigned Mac app stays unencrypted on purpose. macOS knows such an app by its exact bytes, so every update would ask for the keychain password. A test on 2026-12-22 showed that Chromium deletes the encrypted sign-ins when it cannot read the key.
 
-The first signed Mac release keeps the sign-ins people already have. After that, never publish an unsigned Mac build again. The same test showed that opening one deletes every sign-in in the built-in browser.
+The first signed Mac release keeps the sign-ins people already have. The same test showed that an unsigned build opened after it would delete them all. A signed build therefore leaves the file `sign-ins-encrypted` in the data folder, and an unsigned build that finds it says why and closes before it touches the sign-ins. Keep the Mac secrets set once you have released a signed build, or people who update can't open the new version. Builds made before 2026-12-23 don't look for the file, so don't open one of those after a signed build.
 
 ## Build on your own computer
 
