@@ -450,6 +450,8 @@ export const parseJobActivity = Schema.decodeUnknownSync(JobActivitySchema);
 /** An application and its runs, the first first, and whether a turn is at work now. */
 export const JobViewSchema = Schema.Struct({
   application: ListedApplicationSchema,
+  /** When the application last moved to Applied, by itself or by the person. */
+  appliedAt: Schema.NullOr(Schema.String),
   runs: Schema.Array(JobRunSchema),
   ...JobActivitySchema.fields,
   /** How the person fits the job, once the agent recorded it, which the fit card shows. */

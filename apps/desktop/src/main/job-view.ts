@@ -24,6 +24,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
   const derives = kept === null && stored.fit !== null;
   return {
     application: listedOf(stored.application),
+    appliedAt: stored.appliedAt,
     runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events, hidden }) => ({
       id: run,
       state,
