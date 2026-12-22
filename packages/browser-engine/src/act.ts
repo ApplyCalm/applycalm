@@ -9,7 +9,7 @@ import { dispatchClick } from "./click.ts";
 import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
 import type { Offered } from "./combobox-probe.ts";
 import { controlOf } from "./control.ts";
-import { elementLinesOf, type Seen } from "./elements.ts";
+import type { Seen } from "./elements.ts";
 import {
   type Act,
   type ActRefusal,
@@ -211,14 +211,25 @@ interface OnElement {
   readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
 }
 
-/** Re-reads the live ARIA role and accessible name of `ref` so in-place SPA mutations cannot spoof clicks or comboboxes. */
-async function liveSeen(tab: Page, ref: string): Promise<Seen | undefined> {
+// The roles of the elements an act presses or opens by script, each checked just before.
+const PRESSED_ROLES = ["button", "checkbox", "combobox", "radio", "switch"] as const;
+
+/**
+ * Whether the element of `ref` still has the role and name the agent read, so a page that changes
+ * it in place gets no press meant for another. It asks Playwright, as a new snapshot of the element
+ * would make every other ref of the read name nothing.
+ */
+async function stillNamed({ tab, seen }: OnElement, ref: string): Promise<boolean> {
+  const role = PRESSED_ROLES.find((one) => one === seen.role);
+  if (role === undefined) return false;
+  const same = tab
+    .locator(`aria-ref=${ref}`)
+    .and(tab.getByRole(role, { name: seen.name, exact: true }));
   try {
-    const tree = await tab.locator(`aria-ref=${ref}`).ariaSnapshot({ timeout: ACT_MS });
-    return elementLinesOf(tree)[0]?.seen;
+    return (await same.count()) === 1;
   } catch {
-    // Frame navigated, detached, or timed out while re-reading; fail closed as unknown_element.
-    return undefined;
+    // The frame moved on or went while it was asked, so the ref names nothing the agent read.
+    return false;
   }
 }
 
@@ -272,11 +283,7 @@ async function actOnElement(
   const needsLiveCheck =
     on.act.kind === "click" ||
     (on.act.kind === "select" && state.testedPlaybook && control.tag.toLowerCase() !== "select");
-  if (needsLiveCheck) {
-    const live = await liveSeen(on.tab, on.act.ref);
-    if (live === undefined || live.role !== on.seen.role || live.name !== on.seen.name)
-      return { refused: "unknown_element" };
-  }
+  if (needsLiveCheck && !(await stillNamed(on, on.act.ref))) return { refused: "unknown_element" };
   stillAtWork(on.ended, on.mayDrive);
   const act = () => perform(element, control, on.act, state);
   return needsLiveCheck ? act() : asAgent(on.page, act);

@@ -15,6 +15,17 @@ void test(
   async () => {
     const seen = await slowListsInHost(freshFolder("slow-lists"), forms.pageUrl("slow-lists"));
     assert.deepEqual(seen, {
+      // A refusal invites a second try, so the refs of the read it came from still name their lists.
+      oneRead: [
+        { refused: "no_such_option", options: ["A friend", "A job board"], more: false },
+        { acted: true },
+        { acted: true },
+      ],
+      // Another document numbers its elements anew, so an old ref could name another field in it.
+      framed: {
+        kept: [{ acted: true }, { acted: true }],
+        anotherDocument: [{ acted: true }, { refused: "unknown_element" }],
+      },
       slowOpenList: { acted: true },
       slowHiddenList: { acted: true },
       // What the search found for the words typed.
@@ -45,7 +56,15 @@ void test(
         more: true,
       },
       nothingFound: { refused: "no_such_option", options: [], more: false },
-      values: ["Harbour College", "Dublin, Ireland", "", "", "Oslo", "Georgia", "Two months"],
+      values: [
+        "Harbour College",
+        "Dublin, Ireland",
+        "A friend",
+        "Country 2",
+        "Oslo",
+        "Georgia",
+        "Two months",
+      ],
     });
     assert.deepEqual(
       forms.requests.filter(({ submit }) => submit),
