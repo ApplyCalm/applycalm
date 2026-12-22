@@ -12,6 +12,7 @@ import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapsh
 import { openTab } from "@applycalm/browser-engine/tab";
 import { guardPlaybookOf, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import { BrowserWindow } from "electron";
+import { pendingClicks } from "./tab-ats-races.ts";
 
 const SIZE = { width: 1000, height: 800 };
 const HIDDEN = { show: false, ...SIZE, webPreferences: { backgroundThrottling: false } };
@@ -110,7 +111,36 @@ async function testTakeoverDuringDebounce(
   const arabicCityAfterTakeover: unknown = await tab.executeJavaScript(
     `document.getElementById("arabic_city_value").value`,
   );
-  return { arabicTakenOver, arabicCityAfterTakeover };
+  const keyboard = agentDrives(tab, () => undefined);
+  try {
+    const ref = await refOf(reader, "combobox", "المدينة");
+    const current = await reader.inRead(async (view) => view);
+    if (!current) throw new Error("Missing combobox page");
+    const input = current.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const field = document.getElementById("arabic-city-input");
+          if (!field) throw new Error("Missing city picker");
+          field.addEventListener("input", () => requestAnimationFrame(() => resolve()), {
+            once: true,
+          });
+        }),
+    );
+    const pending = keyboard.agentActs(() =>
+      act(
+        { kind: "select", ref, option: "القاهرة، مصر" },
+        [page],
+        TESTED_PLAYBOOK,
+        keyboard.agentMay,
+      ),
+    );
+    await input;
+    tab.sendInputEvent({ type: "keyDown", keyCode: "Shift" });
+    tab.sendInputEvent({ type: "keyUp", keyCode: "Shift" });
+    return { arabicTakenOver, arabicCityAfterTakeover, keyDuringPoll: await pending };
+  } finally {
+    keyboard.stop();
+  }
 }
 
 async function exerciseSafeCombos(
@@ -318,6 +348,18 @@ async function exerciseAtsForm(
   const submitRef = await refOf(reader, "button", "Submit application");
   const submit = await act({ kind: "click", ref: submitRef });
   const multiStepSubmit = await act({ kind: "click", ref: submitRef }, [page], MULTI_STEP_TESTED);
+  const values = await readValues(tab);
+  await reader.inRead((current) =>
+    current.evaluate(() => {
+      const field = document.querySelector("#location-input");
+      field?.addEventListener("input", () => field.setAttribute("readonly", ""), { once: true });
+    }),
+  );
+  const incomplete = await act({
+    kind: "select",
+    ref: await refOf(reader, "combobox", "Location *"),
+    option: "Mars",
+  });
   return {
     ...basics,
     ...safeCombos,
@@ -326,7 +368,9 @@ async function exerciseAtsForm(
     uploaded,
     submit,
     multiStepSubmit,
-    values: await readValues(tab),
+    values,
+    incomplete,
+    pending: await pendingClicks(reader, tab),
   };
 }
 

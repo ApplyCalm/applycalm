@@ -3,7 +3,10 @@
 // container) and clicks only a verified non-submitting, non-sensitive [role="option"] inside a
 // linked or single newly opened visible listbox. A change here is the owner's to read line by line
 // (AGENTS.md, rule 28).
+import type { WebContents } from "electron";
 import type { ElementHandle, JSHandle } from "playwright-core";
+import { dispatchClick } from "./click.ts";
+import { asAgent } from "./presses.ts";
 import {
   collectVisibleListboxes,
   findLinkedListboxes,
@@ -40,7 +43,7 @@ export function isTextFillableInput(tag: string, type?: string): boolean {
 
 export type ComboboxOutcome =
   | { readonly acted: true }
-  | { readonly refused: "drawn_list" | "no_such_option" | "sensitive_field" };
+  | { readonly refused: "drawn_list" | "no_such_option" | "sensitive_field" | "field_changed" };
 
 interface ProbeResult {
   readonly element: ElementHandle | null;
@@ -101,6 +104,7 @@ async function probeOption(
 }
 
 interface WaitState {
+  readonly page: WebContents;
   readonly ended: AbortSignal;
   readonly stillAtWork: () => void;
 }
@@ -179,7 +183,8 @@ async function revealOption(
     if (probe.status === "no_listbox") {
       state.stillAtWork();
       if (!(await isFocused(element))) return { probe, filled };
-      await element.press("ArrowDown", { timeout: state.timeout });
+      state.stillAtWork();
+      await asAgent(state.page, () => element.press("ArrowDown", { timeout: state.timeout }));
       const next = state.fillable
         ? await probeOption(element, before, option)
         : await waitAndReprobe(element, before, option, state);
@@ -214,6 +219,7 @@ async function revealOption(
 }
 
 interface CleanupState {
+  readonly page: WebContents;
   readonly closeList: boolean;
   readonly filled: boolean;
   readonly previous: string;
@@ -221,14 +227,16 @@ interface CleanupState {
   readonly stillAtWork: () => void;
 }
 
-async function cleanupCombobox(element: ElementHandle, state: CleanupState): Promise<void> {
-  // Restore text BEFORE pressing Escape so a searchable input's `input` listener does not reopen
-  // the listbox after Escape closes it. Ignore detached/disabled DOM errors so refusals stay intact.
+async function cleanupCombobox(element: ElementHandle, state: CleanupState): Promise<boolean> {
+  // Restore before Escape because filtering may reopen the list.
+  let restored = !state.filled;
   if (state.filled) {
     state.stillAtWork();
     try {
-      if ((await isConnected(element)) && (await element.isEditable()))
+      if ((await isConnected(element)) && (await element.isEditable())) {
+        state.stillAtWork();
         await element.fill(state.previous, { timeout: state.timeout });
+      }
     } catch {
       state.stillAtWork();
     }
@@ -236,11 +244,20 @@ async function cleanupCombobox(element: ElementHandle, state: CleanupState): Pro
   if (state.closeList || state.filled) {
     state.stillAtWork();
     try {
-      if (await isFocused(element)) await element.press("Escape", { timeout: state.timeout });
+      if (await isFocused(element)) {
+        state.stillAtWork();
+        await asAgent(state.page, () => element.press("Escape", { timeout: state.timeout }));
+      }
     } catch {
       state.stillAtWork();
+      return false;
     }
   }
+  if (state.filled) {
+    state.stillAtWork();
+    restored = (await isConnected(element)) && (await element.inputValue()) === state.previous;
+  }
+  return restored;
 }
 
 interface FinishState extends Omit<CleanupState, "closeList"> {
@@ -258,22 +275,44 @@ async function finishChoice(
       probe.status === "sensitive" ||
       (probe.status === "no_match" &&
         (await openTargetIsSensitive(element, state.before, control)));
-    await cleanupCombobox(element, { ...state, closeList: probe.status !== "no_listbox" });
+    const restored = await cleanupCombobox(element, {
+      ...state,
+      closeList: probe.status !== "no_listbox",
+    });
+    if (!restored) return { refused: "field_changed" };
     if (sensitive) return { refused: "sensitive_field" };
     return probe.status === "no_match" ? { refused: "no_such_option" } : { refused: "drawn_list" };
   }
-  const safeTree =
-    (await probe.element.evaluate(isSafeOptionAncestors)) &&
-    (await probe.element.evaluate(isSafeOptionDescendants));
-  if (!safeTree) {
+  state.stillAtWork();
+  try {
+    await probe.element.hover({ trial: true, timeout: state.timeout });
+    return await clickOption(element, control, probe.element, state);
+  } catch (error) {
     await cleanupCombobox(element, { ...state, closeList: true });
+    throw error;
+  }
+}
+
+async function clickOption(
+  element: ElementHandle,
+  control: Control,
+  target: ElementHandle,
+  state: FinishState,
+): Promise<ComboboxOutcome> {
+  state.stillAtWork();
+  const safeTree =
+    (await target.evaluate(isSafeOptionAncestors)) &&
+    (await target.evaluate(isSafeOptionDescendants));
+  if (!safeTree) {
+    if (!(await cleanupCombobox(element, { ...state, closeList: true })))
+      return { refused: "field_changed" };
     return { refused: "drawn_list" };
   }
-  const optionTexts = await probe.element.evaluate(readOptionOwnWords);
-  const ancestorLabels = await probe.element.evaluate(readAncestorLabels, true);
-  const ancestorRefs = await probe.element.evaluate(readAncestorLabelledBy, false);
-  const ancestorWritten = await readAncestorWritten(probe.element);
-  const written = await writtenOf(probe.element, "option");
+  const optionTexts = await target.evaluate(readOptionOwnWords);
+  const ancestorLabels = await target.evaluate(readAncestorLabels, true);
+  const ancestorRefs = await target.evaluate(readAncestorLabelledBy, false);
+  const ancestorWritten = await readAncestorWritten(target);
+  const written = await writtenOf(target, "option");
   const allGroups =
     ancestorLabels === null || ancestorRefs === null || ancestorWritten === "unread"
       ? undefined
@@ -290,17 +329,14 @@ async function finishChoice(
     written === "unread" ||
     isUnsafeOptionText(allGroups, optionTexts, written)
   ) {
-    await cleanupCombobox(element, { ...state, closeList: true });
+    if (!(await cleanupCombobox(element, { ...state, closeList: true })))
+      return { refused: "field_changed" };
     return { refused: "sensitive_field" };
   }
   state.stillAtWork();
-  try {
-    await probe.element.click({ timeout: state.timeout });
-    return { acted: true };
-  } catch (error) {
-    await cleanupCombobox(element, { ...state, closeList: true });
-    throw error;
-  }
+  if (await target.evaluate(dispatchClick, true)) return { acted: true };
+  const restored = await cleanupCombobox(element, { ...state, closeList: true });
+  return { refused: restored ? "drawn_list" : "field_changed" };
 }
 
 /**
@@ -312,6 +348,7 @@ export async function chooseCombobox(
   control: Control,
   option: string,
   options: {
+    readonly page: WebContents;
     readonly timeout: number;
     readonly ended: AbortSignal;
     readonly stillAtWork: () => void;

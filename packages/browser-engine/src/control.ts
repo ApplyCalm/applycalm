@@ -252,7 +252,9 @@ function hasInteractiveDescendant(node: unknown): boolean {
     typeof nsGet !== "function" ||
     typeof localGet !== "function" ||
     typeof childrenOf !== "function" ||
-    typeof shadowOf !== "function"
+    typeof shadowOf !== "function" ||
+    typeof fragChildren !== "function" ||
+    typeof assignedEls !== "function"
   )
     return true;
   const interactive =
@@ -265,12 +267,8 @@ function hasInteractiveDescendant(node: unknown): boolean {
       Reflect.apply(localGet, el, []) === "slot";
     const lists = [
       Reflect.apply(childrenOf, el, []),
-      shadow !== null && shadow !== undefined && typeof fragChildren === "function"
-        ? Reflect.apply(fragChildren, shadow, [])
-        : null,
-      isSlot && typeof assignedEls === "function"
-        ? Reflect.apply(assignedEls, el, [{ flatten: true }])
-        : null,
+      shadow !== null && shadow !== undefined ? Reflect.apply(fragChildren, shadow, []) : null,
+      isSlot ? Reflect.apply(assignedEls, el, [{ flatten: true }]) : null,
     ];
     for (const list of lists) {
       const len = typeof list === "object" && list ? Number(Reflect.get(list, "length") ?? 0) : 0;
