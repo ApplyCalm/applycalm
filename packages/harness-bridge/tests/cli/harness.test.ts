@@ -34,22 +34,24 @@ void test("a search turn of Claude Code says its last words and the addresses it
 void test("Claude Code with a tool beyond ApplyCalm's, an error or a cut-off answer fails the turn", async () => {
   for (const [model, step] of [
     ["shell", "lockdown"],
+    ["unlisted", "lockdown"],
     ["error", "prompt"],
     ["cut", "closed"],
   ] as const)
     await withTool("claude", async (tool) => {
       assert.equal(await tool.run(model), step);
-      assert.equal(tool.starts(), model === "shell" ? 0 : 1);
+      assert.equal(tool.starts(), step === "lockdown" ? 0 : 1);
     });
 });
 
-void test("a stopped turn ends the tool at once", () =>
+void test("a stopped turn ends the tool at once and passes on no more words", () =>
   withTool("claude", async (tool) => {
     const running = Effect.runFork(tool.turn("waits"));
     while (tool.said.length < 2) await new Promise((done) => setImmediate(done));
     const before = Date.now();
     await Effect.runPromise(Fiber.interrupt(running));
     assert.ok(Date.now() - before < 5000);
+    assert.equal(tool.said.length, 2);
   }));
 
 void test("Grok Build runs with its own tools refused, and fails when it still used one or another server", async () => {
@@ -99,6 +101,8 @@ void test("Antigravity and Kiro take the model, the tools and the prompt over th
     assert.equal(await tool.run("two"), "completed");
     const agent = await tool.kept("run/.kiro/agents/applycalm.json");
     assert.match(agent, /"prompt":"Only fill the form\.[^]*"tools":\["@applycalm"\]/);
+    // Its own first agent would start the servers of the person's settings.
+    assert.match(await tool.kept("calls"), /"acp","--agent","applycalm"/);
     assert.match(await tool.kept("asked"), /"configId":"mode","value":"applycalm"/);
   });
 });
@@ -111,6 +115,8 @@ void test("a tool beyond ApplyCalm's ends a turn of Antigravity and of Kiro", as
         tool.stray("/sample.txt", id);
         assert.equal(await tool.run("two"), "lockdown", provider);
         assert.deepEqual(tool.said, [], provider);
+        // The tool is stopped, not asked to close its session first.
+        assert.ok(!(await tool.kept("asked")).includes("session/close"), provider);
       });
 });
 

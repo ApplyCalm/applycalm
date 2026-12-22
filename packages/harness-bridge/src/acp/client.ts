@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { access } from "node:fs/promises";
 import { Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
-import { Data, Effect, Exit } from "effect";
+import { Data, Effect, Exit, Option } from "effect";
 import { searchResults } from "./search.ts";
 import type { HarnessTurn, SearchTurn } from "../harness.ts";
 
@@ -82,6 +82,7 @@ function start(command: AcpCommand, update: (notification: acp.SessionNotificati
   const connection = connect(child, update);
   return {
     agent: connection.agent,
+    kill: () => child.kill("SIGKILL"),
     async stop() {
       connection.close();
       child.stdin.end();
@@ -104,6 +105,7 @@ function start(command: AcpCommand, update: (notification: acp.SessionNotificati
   };
 }
 
+const LOCKDOWN = "lockdown";
 const bounded = { stopWaitingOnCancel: true };
 const open = (agent: acp.ClientContext, command: AcpCommand) =>
   Effect.gen(function* () {
@@ -193,7 +195,7 @@ function withSession<A>(
 ) {
   return Effect.scoped(
     Effect.gen(function* () {
-      const { agent } = yield* Effect.acquireRelease(
+      const { agent, kill } = yield* Effect.acquireRelease(
         Effect.sync(() => start(command, update)),
         (process) => Effect.promise(() => process.stop()),
       );
@@ -202,6 +204,11 @@ function withSession<A>(
           const { opened, remove } = yield* restore(open(agent, command));
           // Keep deletion failures in the typed error channel so an accepted CV survives cleanup.
           const result = yield* Effect.exit(restore(work({ agent, opened })));
+          // An agent past its lockdown gets no time to go on, not even to close its session.
+          if (Option.getOrUndefined(Exit.findErrorOption(result))?.step === LOCKDOWN) {
+            kill();
+            return yield* result;
+          }
           const removed = yield* Effect.exit(
             call("cleanup", async () => {
               if (!remove) return;
@@ -276,7 +283,7 @@ export function replies(turn: HarnessTurn | SearchTurn) {
   };
 }
 
-const lockdown = () => new AcpFailure({ step: "lockdown" });
+const lockdown = () => new AcpFailure({ step: LOCKDOWN });
 
 // A later update of a call can leave out the tool's name, so an allowed call is known by its id.
 function callsOf({ allows }: AcpCommand) {
@@ -304,8 +311,8 @@ export const runAcp = (
     const allowed = callsOf(command);
     const receive = ({ sessionId, update }: acp.SessionNotification) => {
       if (sessionId !== active) return;
-      if (!allowed(update)) locked.abort();
-      answers.receive(update);
+      if (allowed(update)) answers.receive(update);
+      else locked.abort();
     };
     return withSession(
       command,

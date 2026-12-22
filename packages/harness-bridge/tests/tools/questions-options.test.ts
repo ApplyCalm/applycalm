@@ -10,6 +10,7 @@ void test("a question carries the options its form offers, and is refused with t
     for (const options of [
       Array.from({ length: 13 }, (_, at) => `Place ${at}`),
       ["LinkedIn", ""],
+      ["LinkedIn", "  "],
       ["x".repeat(301)],
     ]) {
       const result = await call(server, "ac_ask_user", { question: HEARD, options });

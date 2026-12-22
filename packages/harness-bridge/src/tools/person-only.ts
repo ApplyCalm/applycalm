@@ -243,7 +243,11 @@ export function askVerdict(ask: QuestionAsk, ms = READ_MS): AskVerdict {
   // as "NABI" after an override shows "IBAN" (Question 93), and before they are read, so no odd
   // character takes the reader's time (Question 99).
   if (holdsOdd(question) || holdsOdd(draft)) return refused("odd");
-  if (options.some(holdsOdd) || grown(offered, DRAFT_MOST)) return refused("options");
+  if (
+    options.some((option) => holdsOdd(option) || option.trim() === "") ||
+    grown(offered, DRAFT_MOST)
+  )
+    return refused("options");
   if (grown(question, QUESTION_MOST) || grown(draft, DRAFT_MOST)) return refused("long");
   const reads = readerOf(ms);
   const names = (text: string): boolean => namesField(wordsOf(text, reads.short), reads);

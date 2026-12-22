@@ -57,6 +57,21 @@ void test("a list of models is asked for once, kept five minutes and asked again
   assert.equal(calls(), 3);
 });
 
+void test("a model ApplyCalm cannot name is left out, and a list with no other is a failed one", async () => {
+  const { bin, services } = computer("odd");
+  plantCli(bin, "grok");
+  const { signal } = new AbortController();
+  const read = async (models: string) => {
+    writeFileSync(join(bin, "models"), models);
+    const { state, models: listed } = await cliCatalog().read(services, signal, {
+      provider: "grok",
+    });
+    return [state, ...listed.map(({ id }) => id)];
+  };
+  assert.deepEqual(await read("  - ~odd\n  * grok-one\n"), ["models", "grok/grok-one"]);
+  assert.deepEqual(await read("  - ~odd\n"), ["failed"]);
+});
+
 void test("a tool that is missing or signed out says which, and is asked again next time", async () => {
   const { bin, services, calls } = computer("out");
   const catalogs = cliCatalog();

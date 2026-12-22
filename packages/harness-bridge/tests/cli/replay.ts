@@ -26,12 +26,18 @@ async function claude() {
   writeFileSync(join(folder, "env"), JSON.stringify(process.env));
   const search = args.includes("WebSearch");
   const tools = search ? ["WebSearch"] : ["mcp__applycalm__ac_ping"];
-  print({
-    type: "system",
-    subtype: "init",
-    tools: model === "shell" ? [...tools, "Bash"] : tools,
-    mcp_servers: search ? [] : [{ name: "applycalm", status: "connected" }],
+  // A tool asked to stop can still have words to print.
+  process.once("SIGTERM", () => {
+    say("Late");
+    process.stdout.write("", () => process.exit());
   });
+  if (model !== "unlisted")
+    print({
+      type: "system",
+      subtype: "init",
+      tools: model === "shell" ? [...tools, "Bash"] : tools,
+      mcp_servers: search ? [] : [{ name: "applycalm", status: "connected" }],
+    });
   say("First\u2028words");
   if (search) {
     const page = { title: "Role", url: "https://jobs.example/role" };
@@ -50,7 +56,11 @@ const use = (name: string, input: object) => ({
 function grok() {
   if (args[0] === "models") {
     const first = signedOut ? "You are not authenticated." : "Signed in.";
-    process.stdout.write(`${first}\n\nAvailable models:\n  * grok-one (default)\n  - grok-two\n`);
+    const odd = join(folder, "models");
+    const list = existsSync(odd)
+      ? readFileSync(odd, "utf8")
+      : "  * grok-one (default)\n  - grok-two\n";
+    process.stdout.write(`${first}\n\nAvailable models:\n${list}`);
     return;
   }
   writeFileSync(join(folder, "env"), JSON.stringify(process.env));
@@ -135,7 +145,14 @@ async function agent() {
     const tell = (update: object) =>
       print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
     for (const call of agentCalls()) tell({ sessionUpdate: "tool_call", ...call });
-    tell({ sessionUpdate: "tool_call_update", toolCallId: "own", status: "completed" });
+    // The protocol lets a later report leave both out as null.
+    const nameless = { name: null, rawInput: null };
+    tell({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "own",
+      status: "completed",
+      ...nameless,
+    });
     const content = { type: "text", text: "Filled" };
     tell({ sessionUpdate: "agent_message_chunk", messageId: "m", content });
     answer({ stopReason: "end_turn" });

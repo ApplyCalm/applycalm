@@ -55,7 +55,7 @@ for (const language of ["en", "ar"] as const) {
       await shown(options.filter({ hasText: "Opus" }));
       await shown(options.filter({ hasText: "grok-two" }));
       // The button names the model as the list does, and the foot names every company in the list.
-      await shown(trigger.filter({ hasText: "Opus" }));
+      await shown(trigger.locator('bdi[dir="ltr"]').filter({ hasText: "Opus" }));
       const listed = ["Anthropic", "Google", "xAI"];
       const vendors = new Intl.ListFormat(language, { type: "disjunction" }).format(listed);
       await shown(popup.getByText(say("settings.providers.cli.sharingAny", { vendors })));
