@@ -20,6 +20,7 @@ import { startRun } from "../src/runs.ts";
 import { keepAnswersFile, keptRecord, moveApplication } from "../src/tracking.ts";
 import { approved, atTime, BOARD, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder, plain } from "./folder.ts";
+import { keptMode } from "./kept-mode.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = "Why do you want to work at Kestrel Maps?";
@@ -170,7 +171,7 @@ void test("answers.json in the application's folder holds each answer given so f
       const file = join(folder, dir ?? "", "answers.json");
       const handle = await open(file, "r");
       try {
-        assert.equal((await handle.stat()).mode & 0o777, 0o600);
+        assert.equal((await handle.stat()).mode & 0o777, keptMode(0o600));
         return JSON.parse(await handle.readFile("utf8"));
       } finally {
         await handle.close();

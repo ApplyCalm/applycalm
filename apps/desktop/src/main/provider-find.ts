@@ -6,6 +6,7 @@ import { delimiter, dirname, join, posix, win32 } from "node:path";
 import { promisify } from "node:util";
 import type { FoundIn } from "../shared/providers.ts";
 import { isMissing } from "./file-errors.ts";
+import { shimProgram, windowsVariable } from "./windows-tools.ts";
 
 const runFile = promisify(execFile);
 const VERSION_TIMEOUT_MS = 5000;
@@ -18,6 +19,8 @@ export interface SearchRoots {
   /** The folders that hold desktop apps, such as /Applications and ~/Applications. */
   readonly appDirs: readonly string[];
   readonly platform: NodeJS.Platform;
+  /** Windows' own folder for the programs of one person, %LOCALAPPDATA%. */
+  readonly localAppData?: string;
 }
 
 /**
@@ -30,11 +33,13 @@ export function searchRoots(input: {
   readonly home: string;
   readonly providerRoot: string | undefined;
   readonly platform: NodeJS.Platform;
+  readonly localAppData?: string | undefined;
 }): SearchRoots {
   const { providerRoot: root, platform } = input;
   if (root !== undefined) {
     const appDirs = [join(root, "Applications")];
-    return { pathDirs: [join(root, "bin")], home: join(root, "home"), appDirs, platform };
+    const own = { pathDirs: [join(root, "bin")], home: join(root, "home"), appDirs, platform };
+    return platform === "win32" ? { ...own, localAppData: join(root, "AppData", "Local") } : own;
   }
   const sep = platform === "win32" ? ";" : delimiter;
   // A folder that is not absolute names one place here and another in the folder a run starts in.
@@ -45,13 +50,14 @@ export function searchRoots(input: {
     )
     .filter((dir) => isAbsoluteOn(platform, dir));
   const appDirs = platform === "darwin" ? ["/Applications", join(input.home, "Applications")] : [];
-  const dataHome = input.dataHome;
+  const { dataHome, localAppData } = input;
   return {
     pathDirs,
     home: input.home,
     appDirs,
     platform,
     ...(dataHome && isAbsoluteOn(platform, dataHome) ? { dataHome } : {}),
+    ...(localAppData && isAbsoluteOn(platform, localAppData) ? { localAppData } : {}),
   };
 }
 
@@ -62,8 +68,7 @@ export function isAbsoluteOn(platform: NodeJS.Platform, path: string): boolean {
 // A plain copy of the Windows environment loses its case-insensitive lookups.
 function variable(env: Readonly<Record<string, string>>, platform: NodeJS.Platform, key: string) {
   if (platform !== "win32") return env[key];
-  const name = Object.keys(env).find((candidate) => candidate.toUpperCase() === key);
-  return name === undefined ? undefined : env[name];
+  return windowsVariable(env, key);
 }
 
 export const pathOf = (env: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
@@ -72,11 +77,32 @@ export const pathOf = (env: Readonly<Record<string, string>>, platform: NodeJS.P
 export const dataHomeOf = (env: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
   variable(env, platform, "XDG_DATA_HOME");
 
+export const localAppDataOf = (env: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
+  variable(env, platform, "LOCALAPPDATA");
+
+/** Where the app looks for tools, read from the environment it was started with. */
+export const environmentRoots = (
+  env: Readonly<Record<string, string>>,
+  platform: NodeJS.Platform,
+  home: string,
+  providerRoot: string | undefined,
+): SearchRoots =>
+  searchRoots({
+    dataHome: dataHomeOf(env, platform),
+    path: pathOf(env, platform),
+    home,
+    providerRoot,
+    platform,
+    localAppData: localAppDataOf(env, platform),
+  });
+
 /** How one provider's tool is named and where its vendor puts it. */
 export interface ToolSpec {
   readonly binaries: readonly string[];
   /** Folders under the home folder where the vendor's install script puts the tool. */
   readonly vendorDirs: readonly string[];
+  /** Folders under %LOCALAPPDATA% where the vendor's Windows script puts the tool. */
+  readonly windowsDirs?: readonly string[];
   /** The vendor's desktop app bundles, by name inside an application folder. */
   readonly desktopApps: readonly string[];
   /** Paths of the tool a desktop app ships, which runs without opening the app's window. */
@@ -129,11 +155,25 @@ function namesOf(spec: ToolSpec, platform: NodeJS.Platform): readonly string[] {
   return spec.binaries.flatMap((name) => [`${name}.exe`, `${name}.cmd`, name]);
 }
 
+// The runs start a program and never a shell, so npm's command file gives way to its program.
+function startable(path: string, roots: SearchRoots): string {
+  const program = roots.platform === "win32" ? shimProgram(path) : undefined;
+  return program !== undefined && isRunnable(program, roots.platform) ? program : path;
+}
+
+/** The folders the vendor's own install script uses on this system. */
+function vendorFolders(spec: ToolSpec, roots: SearchRoots): readonly string[] {
+  const { localAppData } = roots;
+  const inHome = spec.vendorDirs.map((dir) => join(roots.home, dir));
+  if (roots.platform !== "win32" || localAppData === undefined) return inHome;
+  return [...(spec.windowsDirs ?? []).map((dir) => join(localAppData, dir)), ...inHome];
+}
+
 function firstIn(dirs: readonly string[], names: readonly string[], roots: SearchRoots) {
   for (const dir of dirs) {
     for (const name of names) {
       const candidate = join(dir, name);
-      if (isRunnable(candidate, roots.platform)) return { dir, path: candidate };
+      if (isRunnable(candidate, roots.platform)) return { dir, path: startable(candidate, roots) };
     }
   }
   return undefined;
@@ -151,11 +191,14 @@ export function findTool(
 ): Found | null {
   const chosen = configured?.trim() ?? "";
   if (chosen !== "") {
-    const runs = isAbsoluteOn(roots.platform, chosen) && isRunnable(chosen, roots.platform);
+    // Windows starts any other file, such as a .cmd, only through a shell.
+    const starts = roots.platform !== "win32" || chosen.toLowerCase().endsWith(".exe");
+    const absolute = isAbsoluteOn(roots.platform, chosen);
+    const runs = starts && absolute && isRunnable(chosen, roots.platform);
     return runs ? { path: chosen, foundIn: "configured" } : null;
   }
   const names = namesOf(spec, roots.platform);
-  const vendorDirs = spec.vendorDirs.map((dir) => join(roots.home, dir));
+  const vendorDirs = vendorFolders(spec, roots);
   const onPath = firstIn(roots.pathDirs, names, roots);
   if (onPath !== undefined) {
     return { path: onPath.path, foundIn: vendorDirs.includes(onPath.dir) ? "vendor" : "path" };

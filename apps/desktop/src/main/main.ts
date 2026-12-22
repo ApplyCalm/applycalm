@@ -53,7 +53,7 @@ import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { cliCatalog, cliSetup } from "./cli-catalog.ts";
 import { openCodeInstallation } from "./opencode.ts";
-import { dataHomeOf, findTool, pathOf, piInstallation, searchRoots } from "./provider-find.ts";
+import { environmentRoots, findTool, piInstallation } from "./provider-find.ts";
 import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
@@ -218,13 +218,8 @@ async function runSetup(
   const runs = join(data, "runs");
   await mkdir(runs, { recursive: true });
   const env = desktopCodexEnv(process.env);
-  const roots = searchRoots({
-    dataHome: dataHomeOf(env, process.platform),
-    path: pathOf(env, process.platform),
-    home: env["HOME"] ?? homedir(),
-    providerRoot,
-    platform: process.platform,
-  });
+  const userHome = env["HOME"] ?? homedir();
+  const roots = environmentRoots(env, process.platform, userHome, providerRoot);
   const { sessions } = signIns;
   const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
   return {

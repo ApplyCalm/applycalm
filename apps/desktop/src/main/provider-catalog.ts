@@ -70,6 +70,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderEntry>> = {
     id: "codex",
     binaries: ["codex"],
     vendorDirs: [".local/bin"],
+    windowsDirs: ["Programs/OpenAI/Codex/bin"],
     desktopApps: ["ChatGPT.app", "Codex.app"],
     desktopClis: inApps("ChatGPT.app", "Contents", "Resources", "codex-cli", "bin", "codex"),
     // CODEX_NON_INTERACTIVE skips the script's "Start Codex now?" question.
@@ -98,6 +99,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderEntry>> = {
     id: "antigravity",
     binaries: ["agy", "antigravity"],
     vendorDirs: [".local/bin", ".gemini/bin"],
+    windowsDirs: ["agy/bin"],
     desktopApps: ["Antigravity.app", "Antigravity IDE.app"],
     desktopClis: noDesktopCli,
     install: {

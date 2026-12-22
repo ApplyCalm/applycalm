@@ -4,11 +4,38 @@ import { fileURLToPath } from "node:url";
 import type { AfterPackContext, Configuration } from "electron-builder";
 import type { BuildTarget } from "./build-target.ts";
 import { tightenTransport } from "./mac-app.ts";
+import type { Signing } from "./signing.ts";
 
-const ICON = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../assets/brand/applycalm-icon.png",
-);
+const here = dirname(fileURLToPath(import.meta.url));
+const ICON = join(here, "../../../assets/brand/applycalm-icon.png");
+// The same icon at the sizes Linux menus look for, made from it with `sips -z`.
+const LINUX_ICONS = join(here, "../packaging/icons");
+const ENTITLEMENTS = join(here, "../packaging/entitlements.plist");
+
+/** What the packages say about the app, in the systems' own lists of apps. */
+export const ABOUT = {
+  // Without an author, Windows shows Electron's maker as the app's.
+  author: "ApplyCalm",
+  license: "MIT",
+  description: "Fills in job applications with the AI agent you have. You press Submit.",
+  arabic: "يملأ طلبات التوظيف بمساعد الذكاء الاصطناعي الذي لديك، وأنت من يضغط زر الإرسال.",
+  homepage: "https://github.com/ApplyCalm/applycalm",
+} as const;
+
+// Chromium's libraries on Debian and Ubuntu, as T3 Code lists them. Ubuntu 24.04 renamed some.
+const DEB_LIBRARIES = [
+  "libasound2t64 | libasound2",
+  "libatspi2.0-0t64 | libatspi2.0-0",
+  "libgbm1",
+  "libgtk-3-0t64 | libgtk-3-0",
+  "libnotify4",
+  "libnss3",
+  "libsecret-1-0",
+  "libuuid1",
+  "libxss1",
+  "libxtst6",
+  "xdg-utils",
+];
 
 /** What the packing takes from the run of the build. */
 export interface PackParts {
@@ -16,6 +43,9 @@ export interface PackParts {
   readonly electronVersion: string;
   /** Where the packed Electron comes from. */
   readonly distribution: Pick<Configuration, "electronDist" | "electronDownload">;
+  readonly signing: Signing;
+  /** The folder of licences, which goes beside the app's code where a person can open it. */
+  readonly legal: string;
 }
 
 // Runs before the app is signed, since a change after it would break the signature.
@@ -23,7 +53,49 @@ async function afterPack({ appOutDir, electronPlatformName }: AfterPackContext):
   if (electronPlatformName === "darwin") tightenTransport(join(appOutDir, "ApplyCalm.app"));
 }
 
-export function packConfig({ forTests }: BuildTarget, parts: PackParts) {
+/**
+ * Whether Chromium encrypts the browser's cookies with a key the system keeps. Windows gives the
+ * key to the person's own account without asking. macOS gives it to whoever signed the app: an
+ * unsigned app is known by its exact bytes, so each update would ask for the keychain password.
+ */
+function encryptsCookies({ installer }: BuildTarget, { signed }: Signing): boolean {
+  return installer === "windows" || (installer === "mac" && signed);
+}
+
+const signedMac = {
+  hardenedRuntime: true,
+  entitlements: ENTITLEMENTS,
+  entitlementsInherit: ENTITLEMENTS,
+  notarize: true,
+  forceCodeSigning: true,
+} as const;
+// Without `identity: null` it would sign with any certificate in the builder's own keychain.
+const unsignedMac = { identity: null, hardenedRuntime: false, notarize: false } as const;
+
+function macConfig(forTests: boolean, signed: boolean) {
+  return {
+    icon: ICON,
+    category: "public.app-category.productivity",
+    artifactName: "ApplyCalm-${version}-mac-${arch}.${ext}",
+    ...(signed ? signedMac : unsignedMac),
+    // A test build has no Dock icon. A person's build keeps it (spikes/electron-package).
+    ...(forTests ? { extendInfo: { LSUIElement: true } } : {}),
+  };
+}
+
+const linux = {
+  icon: LINUX_ICONS,
+  category: "Office",
+  executableName: "applycalm",
+  syncDesktopName: true,
+  maintainer: ABOUT.homepage,
+  artifactName: "ApplyCalm-${version}-linux-${arch}.${ext}",
+  desktop: { entry: { Comment: ABOUT.description, "Comment[ar]": ABOUT.arabic } },
+};
+
+export function packConfig(target: BuildTarget, parts: PackParts) {
+  const { forTests } = target;
+  const { signed, azure } = parts.signing;
   return {
     // The tests watch which app is in front by bundle ID, so a person's own copy must not share it.
     appId: forTests ? "com.applycalm.desktop.test" : "com.applycalm.desktop",
@@ -32,6 +104,7 @@ export function packConfig({ forTests }: BuildTarget, parts: PackParts) {
     asar: !forTests,
     directories: { output: parts.output },
     files: ["**/*"],
+    extraResources: [{ from: parts.legal, to: "legal" }],
     electronVersion: parts.electronVersion,
     ...parts.distribution,
     npmRebuild: false,
@@ -42,23 +115,23 @@ export function packConfig({ forTests }: BuildTarget, parts: PackParts) {
       runAsNode: false,
       enableNodeOptionsEnvironmentVariable: false,
       enableNodeCliInspectArguments: false,
-      // macOS ties the cookie key to who signed the app. For an unsigned app that is its exact
-      // bytes, so each update would ask for the keychain password, and a No loses every sign-in.
-      enableCookieEncryption: false,
+      enableCookieEncryption: encryptsCookies(target, parts.signing),
       resetAdHocDarwinSignature: true,
     },
-    mac: {
-      identity: null,
-      icon: ICON,
-      category: "public.app-category.productivity",
-      artifactName: "ApplyCalm-${version}-mac-${arch}.${ext}",
-      // A test build has no Dock icon. A person's build keeps it (spikes/electron-package).
-      ...(forTests ? { extendInfo: { LSUIElement: true } } : {}),
-    },
+    // The app has no updater, so nothing reads the block maps one would use.
+    dmg: { writeUpdateInfo: false },
+    mac: macConfig(forTests, signed),
     win: {
       icon: ICON,
-      signExecutable: false,
-      artifactName: "ApplyCalm-${version}-alpha-win-x64.zip",
+      artifactName: "ApplyCalm-${version}-windows-${arch}.${ext}",
+      ...(azure === undefined
+        ? { signExecutable: false }
+        : { azureSignOptions: azure, forceCodeSigning: true }),
     },
+    // Installs for this person alone, so Windows asks for no administrator.
+    nsis: { oneClick: true, perMachine: false, differentialPackage: false },
+    toolsets: { appimage: "1.0.3" },
+    linux,
+    deb: { depends: DEB_LIBRARIES },
   } satisfies Configuration;
 }

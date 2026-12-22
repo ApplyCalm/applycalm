@@ -108,7 +108,11 @@ export function scriptEnv(
       paths[name] = value;
     }
   }
-  if (windows) return { ...paths, USERPROFILE: roots.home, PATH: roots.pathDirs.join(";") };
+  if (windows) {
+    // The vendor's script installs where findTool looks afterwards, in a test's own folder too.
+    const local = roots.localAppData === undefined ? {} : { LOCALAPPDATA: roots.localAppData };
+    return { ...paths, ...local, USERPROFILE: roots.home, PATH: roots.pathDirs.join(";") };
+  }
   const dirs = [...roots.pathDirs, ...SYSTEM_DIRS.filter((dir) => !roots.pathDirs.includes(dir))];
   return { ...paths, HOME: roots.home, PATH: dirs.join(":") };
 }

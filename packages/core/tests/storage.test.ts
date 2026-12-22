@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { inFolder, plain, run } from "./folder.ts";
+import { keptMode } from "./kept-mode.ts";
 
 const columns = (table: string) =>
   Effect.gen(function* () {
@@ -38,9 +39,9 @@ void test("the database and its WAL sidecars are readable only by the person", (
       await run(
         storageLayer(folder),
         Effect.sync(() => {
-          assert.equal(statSync(db).mode & 0o777, 0o600);
-          if (existsSync(wal)) assert.equal(statSync(wal).mode & 0o777, 0o600);
-          if (existsSync(shm)) assert.equal(statSync(shm).mode & 0o777, 0o600);
+          assert.equal(statSync(db).mode & 0o777, keptMode(0o600));
+          if (existsSync(wal)) assert.equal(statSync(wal).mode & 0o777, keptMode(0o600));
+          if (existsSync(shm)) assert.equal(statSync(shm).mode & 0o777, keptMode(0o600));
         }),
       );
     } finally {
@@ -48,10 +49,10 @@ void test("the database and its WAL sidecars are readable only by the person", (
     }
     assert.equal(DATABASE_FILE, "applycalm.db");
     assert.ok(existsSync(db));
-    assert.equal(statSync(db).mode & 0o777, 0o600);
+    assert.equal(statSync(db).mode & 0o777, keptMode(0o600));
     chmodSync(db, 0o644);
     await run(storageLayer(folder), Effect.void);
-    assert.equal(statSync(db).mode & 0o777, 0o600);
+    assert.equal(statSync(db).mode & 0o777, keptMode(0o600));
   }));
 
 void test("the migrations make the profile's two tables, with the columns of §6.2", () =>

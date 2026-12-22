@@ -34,9 +34,27 @@ ApplyCalm is in development and has no release yet. Work has started on Phase 1,
 
 The website `applycalm.com` is registered, with no site yet.
 
+### Installing the first builds
+
+There is nothing to download yet. The first builds will appear under this repository's **Releases**. Until ApplyCalm has signing certificates, macOS and Windows warn you before they open it. Install it only from that page.
+
+**macOS 13 or later.** Take the `arm64` disk image for a Mac with Apple silicon, or `x64` for one with an Intel processor.
+
+1. Open the disk image and drag ApplyCalm to Applications.
+2. Open ApplyCalm. macOS says it could not check the app. Close the message.
+3. Open System Settings, then Privacy & Security. Scroll to Security and press **Open Anyway** beside ApplyCalm.
+
+**Windows 10 or later.** Run the `.exe` file. If a blue window says Windows protected your PC, press **More info**, then **Run anyway**. The installer needs no administrator.
+
+**Debian and Ubuntu.** In the folder of the download, run `sudo apt install ./ApplyCalm-<version>-linux-amd64.deb`. Choose this package over the AppImage where you can.
+
+**Other Linux systems.** Make the AppImage executable with `chmod +x`, then open it. Some systems block the sandbox that Chromium uses to contain web pages. The AppImage then runs without it.
+
+`SHA256SUMS.txt` on the same page lists each file's checksum. [PRIVACY.md](./docs/PRIVACY.md) says what ApplyCalm keeps on your computer and how to delete it.
+
 ## For developers
 
-Architecture notes, how ApplyCalm connects to AI agents, the planned repository layout and the full list of specs are in [docs/DEVELOPERS.md](./docs/DEVELOPERS.md) and the [docs](./docs/) folder.
+To help with code or playbooks, start with [CONTRIBUTING.md](./CONTRIBUTING.md). Architecture notes, how ApplyCalm connects to AI agents, the planned repository layout and the full list of specs are in [docs/DEVELOPERS.md](./docs/DEVELOPERS.md) and the [docs](./docs/) folder.
 
 ## License
 

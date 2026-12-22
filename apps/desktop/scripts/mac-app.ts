@@ -1,4 +1,5 @@
 // The packed Mac app: what the build corrects in it before it is signed, and checks at the end.
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -25,6 +26,21 @@ export function tightenTransport(app: string): void {
 export function checkTransport(app: string): void {
   if (ARBITRARY_LOADS.exec(readInfo(app))?.[2] === "true")
     throw new Error(`NSAllowsArbitraryLoads is true in ${infoOf(app)}.`);
+}
+
+/**
+ * Fails unless the finished `app` would open on another Mac: its signature covers every file, and
+ * a signed build has the ticket from Apple's check inside it and passes Gatekeeper.
+ */
+export function checkMacApp(app: string, signed: boolean): void {
+  checkTransport(app);
+  const run = (command: string, ...args: string[]) => {
+    execFileSync(command, [...args, app], { stdio: "inherit" });
+  };
+  run("/usr/bin/codesign", "--verify", "--deep", "--strict", "--verbose=2");
+  if (!signed) return;
+  run("/usr/bin/xcrun", "stapler", "validate");
+  run("/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=2");
 }
 
 /** The apps a build left in `output`, one for each processor it packed for. */

@@ -14,6 +14,7 @@ import { after, test } from "node:test";
 import { Schema } from "effect";
 import { parseSettings, SettingsChangeSchema } from "../../src/shared/settings.ts";
 import { readSettings, settingsKeeper, writeSettings } from "../../src/main/settings-store.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-settings-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -38,7 +39,7 @@ void test("written settings are read back after the file is closed, as 0600", as
     settings: { language: "en", appearance: "dark" },
   });
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { language: "en", appearance: "dark" });
-  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(statSync(file).mode & 0o777, keptMode(0o600));
 });
 
 // The owner chose on 2026-12-01: keep the file aside under a new name, start from the defaults.

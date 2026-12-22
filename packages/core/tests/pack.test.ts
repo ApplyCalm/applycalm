@@ -29,6 +29,7 @@ import { endRun, proposeRoute, RunEnded, runsOf, startRun } from "../src/runs.ts
 import { storageLayer } from "../src/storage.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
 import { inFolder, run } from "./folder.ts";
+import { keptMode } from "./kept-mode.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const JOB = {
@@ -143,7 +144,7 @@ void test("board_only route asks for a pack turn after Approve CV, then saves pa
     assert.equal(parsed.file, "resume.pdf");
     assert.equal(parsed.answers.length, 1);
     if (process.platform !== "win32")
-      assert.equal((await stat(packFile)).mode & 0o777, 0o600, "pack.json must be 0600");
+      assert.equal((await stat(packFile)).mode & 0o777, keptMode(0o600), "pack.json must be 0600");
 
     const events = (await atTime(folder, NOW + 10_000, runsOf(application))).flatMap(
       (r) => r.events,
@@ -187,7 +188,11 @@ void test("email route asks for an email turn after Approve CV, saves email.json
     )(await readFile(emailFile, "utf8"));
     assert.equal(parsed.to, "careers@cedarloom.example");
     if (process.platform !== "win32")
-      assert.equal((await stat(emailFile)).mode & 0o777, 0o600, "email.json must be 0600");
+      assert.equal(
+        (await stat(emailFile)).mode & 0o777,
+        keptMode(0o600),
+        "email.json must be 0600",
+      );
 
     const latest = await atTime(folder, NOW + 10_000, latestEmailDraft(application));
     assert.notEqual(latest, undefined);

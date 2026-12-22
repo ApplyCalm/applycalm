@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chmodSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const neverInFront = watchFront();
 const WORDS = {
@@ -69,7 +70,7 @@ void test("the app makes its data folder the person's alone as it starts", LIMIT
   try {
     await setPageSize(app.page, { width: 1280, height: 800 });
     await openScreen(app.page, "first");
-    assert.equal(statSync(folder).mode & 0o777, 0o700);
+    assert.equal(statSync(folder).mode & 0o777, keptMode(0o700));
   } finally {
     await app.close();
   }

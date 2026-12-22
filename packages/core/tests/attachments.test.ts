@@ -26,6 +26,7 @@ import { listConfirmedSites, revokeConfirmedSite } from "../src/runs.ts";
 import { picturesAlongside } from "./alongside.ts";
 import { approved, atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
+import { keptMode } from "./kept-mode.ts";
 
 // Made-up data only (AGENTS.md, rule 8): each file is the first bytes of its kind, then filler.
 const filled = (head: readonly number[], size: number) => {
@@ -94,7 +95,7 @@ void test("a picture's file is the person's alone, under no name of theirs", () 
     await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
     const dir = stored(folder, application);
     assert.deepEqual(filesIn(dir), ["1.png"]);
-    assert.equal(statSync(join(dir, "1.png")).mode & 0o777, PRIVATE_FILE_MODE);
+    assert.equal(statSync(join(dir, "1.png")).mode & 0o777, keptMode(PRIVATE_FILE_MODE));
     assert.deepEqual(await inStore(folder, toldPictures(folder, application)), [
       { name: "../../outside.png", kind: "png", bytes: png() },
     ]);

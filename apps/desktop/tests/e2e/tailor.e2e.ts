@@ -23,6 +23,7 @@ import { read, type, untilEnded } from "./fill-steps.ts";
 import { firstTurnCalls, runsShown, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { assertInOrder } from "./read-back.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -134,7 +135,7 @@ const decorationOf = (line: Locator) =>
 function readPrivateBytes(file: string): Uint8Array {
   const fd = openSync(file, "r");
   try {
-    assert.equal(fstatSync(fd).mode & 0o777, 0o600);
+    assert.equal(fstatSync(fd).mode & 0o777, keptMode(0o600));
     return new Uint8Array(readFileSync(fd));
   } finally {
     closeSync(fd);

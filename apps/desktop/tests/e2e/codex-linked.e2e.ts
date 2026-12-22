@@ -19,6 +19,7 @@ import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/i
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const neverInFront = watchFront();
 const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
@@ -183,7 +184,7 @@ void test(
         view.defaultId,
       );
       assert.equal(result.kind, "signedIn");
-      assert.equal(statSync(home).mode & 0o077, 0);
+      assert.equal(statSync(home).mode & 0o777, keptMode(0o700));
       assert.ok(existsSync(join(home, "test-login")));
     } finally {
       await app.close();

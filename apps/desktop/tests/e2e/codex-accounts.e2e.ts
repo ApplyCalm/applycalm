@@ -31,6 +31,7 @@ import {
 import { appendOnlyFolder, openFolder } from "./append-only.ts";
 import { drawn } from "./find-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const neverInFront = watchFront();
 
@@ -241,7 +242,7 @@ void test(
       await shown(detailOf(app.page).getByRole("heading", { name: "Work" }));
       await focusOn(app.page, "[data-part=provider-detail] h3");
       const home = join(folder, "codex-accounts", id, "home");
-      assert.equal(statSync(home).mode & 0o777, 0o700);
+      assert.equal(statSync(home).mode & 0o777, keptMode(0o700));
       assert.deepEqual(savedIn(folder).codexAccounts, [{ id, name: "Work" }]);
       const detail = detailOf(app.page);
       const name = detail.getByRole("textbox", {

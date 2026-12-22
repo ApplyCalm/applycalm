@@ -8,6 +8,7 @@ import { setImmediate } from "node:timers/promises";
 import { formPictureBytes, keepFormPicture, keptFormPictures } from "../src/form-pictures.ts";
 import { PRIVATE_FILE_MODE } from "../src/private-file.ts";
 import { inFolder } from "./folder.ts";
+import { keptMode } from "./kept-mode.ts";
 
 const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const png = (size: number) => {
@@ -25,7 +26,7 @@ void test("a form's picture is kept as the person's alone, beside the applicatio
     await keepFormPicture(folder, key, PNG);
     const dir = join(folder, "attachments", String(APPLICATION));
     assert.deepEqual(readdirSync(dir), ["form-3-1.png"]);
-    assert.equal(statSync(join(dir, "form-3-1.png")).mode & 0o777, PRIVATE_FILE_MODE);
+    assert.equal(statSync(join(dir, "form-3-1.png")).mode & 0o777, keptMode(PRIVATE_FILE_MODE));
     assert.deepEqual(await formPictureBytes(folder, key), PNG);
     assert.equal(await formPictureBytes(folder, { ...key, handoff: 2 }), null);
   }));

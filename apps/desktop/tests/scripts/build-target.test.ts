@@ -13,6 +13,15 @@ void test("the Mac installers are a disk image and a zip for both kinds of proce
   assert.equal(mac.forTests, false);
 });
 
+void test("Windows gets one installer, and Linux an AppImage and a deb", () => {
+  const windows = buildTarget(["--win"]);
+  assert.deepEqual(windows.targets, Platform.WINDOWS.createTarget("nsis", Arch.x64));
+  assert.equal(windows.output, "pack-win");
+  const linux = buildTarget(["--linux"]);
+  assert.deepEqual(linux.targets, Platform.LINUX.createTarget(["AppImage", "deb"], Arch.x64));
+  assert.equal(linux.output, "pack-linux");
+});
+
 void test("Mac test builds and regular builds have separate folders", () => {
   const regular = buildTarget([]);
   const tests = buildTarget(["--clean", "--test"]);
@@ -25,7 +34,7 @@ void test("Mac test builds and regular builds have separate folders", () => {
 
 void test("an installer never holds the test code, and a build makes one system's installers", () => {
   assert.throws(() => buildTarget(["--test", "--mac"]), /test/i);
-  assert.throws(() => buildTarget(["--mac", "--win-x64"]), /one/i);
+  assert.throws(() => buildTarget(["--mac", "--win"]), /one/i);
 });
 
 void test("a name the build does not know stops it", () => {
