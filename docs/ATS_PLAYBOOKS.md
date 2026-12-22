@@ -99,6 +99,6 @@ A playbook that instructs otherwise is rejected in review, and would have no eff
 ## 5. Review
 
 - **Text-only changes** (the Markdown body) are ordinary contributions.
-- **Changes to `url_patterns`, `allowed_buttons` or `submit_request_patterns`** affect the guard and need a maintainer's review, plus a recorded form added to the guard test suite.
+- **Changes to `status`, `url_patterns`, `allowed_buttons` or `submit_request_patterns`** affect the guard and need a maintainer's review, plus a recorded form added to the guard test suite.
 - **`url_patterns` must be specific** to the system's own domains or a parameter only it uses. A pattern broad enough to match unrelated sites is rejected.
 - **No hardcoded CSS classes** unless paired with a description of the element's role and label.

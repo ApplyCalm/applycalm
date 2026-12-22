@@ -357,6 +357,7 @@ The stack holds 235 to 246.
 354. Check for site answers during window teardown (PR 373).
 355. Recover outcomes blocked by failed holds or ends on Quit (PR 373).
 356. Lists whose options hold direction marks. PR 381. Check renderer cache deletion, tsconfig, timestamps and path limits, design changes during scroll and media updates, worker limits and paths, the saved-answer budget and Playwright clock rules. Align ENGINEERING with CI.
+357. Add Greenhouse's EU hosts to its playbook once a copy of one is scored (council of PR 393).
 
 ## Questions
 
