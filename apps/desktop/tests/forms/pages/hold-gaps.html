@@ -12,9 +12,44 @@
         <label>Full name <input id="name" name="name" value="Mira Haddad" /></label>
       </form>
       <iframe name="inner" title="Inner"></iframe>
+      <button type="button" id="retries">Next section</button>
+      <button type="button" id="both">Next unit</button>
+      <button type="button" id="waits">Next stage</button>
+      <div role="radiogroup" aria-label="Do you have a certificate?">
+        <button type="button" role="radio" aria-checked="false" id="yes">Yes</button>
+        <button type="button" role="radio" aria-checked="false">No</button>
+      </div>
+      <input type="file" id="proof" hidden />
+      <button type="button" id="submits">Submit application</button>
     </main>
     <script>
       const byId = (id) => document.getElementById(id);
+      const on = (id, act) => byId(id).addEventListener("click", act);
+      // The application as a page sends it, with a boundary of its own each time.
+      const applies = () => {
+        const body = new FormData(document.querySelector("form"));
+        body.append("cv", new File(["Mira Haddad"], "cv.txt"));
+        void fetch("/applications?by=script", { method: "POST", body }).catch(() => undefined);
+      };
+      // A page that hears no answer, and so sends the same again beside a draft.
+      on("retries", () => {
+        applies();
+        void fetch("/draft", { method: "POST", body: "{}" }).catch(() => undefined);
+        window.tried = new Promise((done) => {
+          setTimeout(applies, 1000);
+          setTimeout(() => done(applies()), 2000);
+        });
+      });
+      on("both", () => {
+        applies();
+        void fetch("/unanswered", { method: "POST", body: "{}" }).catch(() => undefined);
+      });
+      // An answer whose page asks for a file at once.
+      on("yes", ({ currentTarget }) => {
+        currentTarget.setAttribute("aria-checked", "true");
+        byId("proof").click();
+      });
+      on("submits", applies);
       // Every key the page hears, as one that sends on Enter's way up listens for.
       window.keys = [];
       for (const kind of ["keydown", "keyup"])

@@ -10,7 +10,7 @@ import type { Seen } from "./elements.ts";
 import type { Element } from "./guard/act.ts";
 import { aroundOf } from "./question.ts";
 import { reachedFrom } from "./reach.ts";
-import { personsNow, pressEnded } from "./step.ts";
+import { personsNow, pressEnded, withNoDialog } from "./step.ts";
 
 // How long the page may take to show an answer, as one that saves it to its site first does.
 const KEEP_MS = 3000;
@@ -45,17 +45,28 @@ export async function answerOf(
   return { showsAnswer: true, ...(words === "" ? {} : { beside: words }) };
 }
 
+type Pressing = Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents };
+type Pressed = { readonly acted: true } | { readonly refused: "answer_not_kept" };
+
+/** Presses the answer `element` as `pressOnce` does, with no file dialog able to open for it. */
+export const pressAnswer = (
+  element: ElementHandle,
+  role: string,
+  checked: boolean,
+  state: Pressing,
+): Promise<Pressed> => withNoDialog(element, () => pressOnce(element, role, checked, state));
+
 /**
  * Presses `element` once unless it already shows `checked`, since a second press can clear the
  * answer. The press is a plain event, so the browser itself sends no form for it, and what a script
  * of the page sends is held unless the page saved to that address by itself before.
  */
-export async function pressAnswer(
+async function pressOnce(
   element: ElementHandle,
   role: string,
   checked: boolean,
-  state: Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents },
-): Promise<{ readonly acted: true } | { readonly refused: "answer_not_kept" }> {
+  state: Pressing,
+): Promise<Pressed> {
   const shows = async () => (await element.getAttribute(answerAttribute(role))) === String(checked);
   if (await shows()) return { acted: true };
   state.stillAtWork();

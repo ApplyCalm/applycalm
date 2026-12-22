@@ -6,6 +6,7 @@ import type { OnBeforeRequestListenerDetails, Session, WebContents } from "elect
 import { personLetsGo, requestOver, waitsStill } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { siteOf as webSiteOf } from "./guard/site.ts";
+import { askOf, onceEach } from "./repeats.ts";
 
 /** A form a tab holds: its id, which Send it names once, its tab, and the site it goes to. */
 export interface HeldForm {
@@ -56,6 +57,8 @@ interface Holding extends Also {
 /** A held request: the one its line names, or one held with it. */
 interface Also {
   readonly request: number;
+  /** What it asks of its site, by which one the page sends again is known (repeats.ts). */
+  readonly ask: string | undefined;
   /** The address it goes to, whose site alone Send it lets it go to. */
   readonly url: string;
   readonly answer: Answer;
@@ -63,8 +66,24 @@ interface Also {
   readonly at: number;
 }
 
-// The line of a press tells how the request it names ended, not how those with it did.
-const UNSEEN: FormWatch = { takes: () => true, held: () => undefined, ended: () => undefined };
+/**
+ * What hears how each of `all` requests that go together ended, for the one line of them all. It
+ * says that no answer came once one had none, or once one never left this computer and another did.
+ */
+function together(watch: FormWatch, all: number): FormWatch {
+  const ends: FormEnd[] = [];
+  let told = false;
+  return {
+    ...watch,
+    ended: (form, end) => {
+      ends.push(end);
+      const unanswered = end === "noAnswer" || new Set(ends).size > 1;
+      if (told || (!unanswered && ends.length < all)) return;
+      told = true;
+      watch.ended(form, unanswered ? "noAnswer" : end);
+    },
+  };
+}
 
 // Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
 // whose frame's navigations Chromium names "object".
@@ -185,9 +204,9 @@ function stopOthers(holding: Holding, from = -Infinity): void {
  */
 function replace(prior: Holding, frame: number | undefined): Also[] {
   forget(prior);
-  const { request, url, answer, at } = prior;
+  const { request, ask, url, answer, at } = prior;
   const others = prior.also.splice(0);
-  if (prior.script) return [{ request, url, answer, at }, ...others];
+  if (prior.script) return [{ request, ask, url, answer, at }, ...others];
   // A newer form from the same frame has already ended the older one's navigation.
   if (prior.frame === frame) answer({ cancel: true });
   else stopIn(prior);
@@ -213,7 +232,13 @@ export function holdForm(
 ): void {
   const script = !loadsPage(details);
   const prior = heldIn.get(page.id);
-  const one = { request: details.id, url: details.url, answer, at: Date.now() };
+  const one = {
+    request: details.id,
+    ask: askOf(details),
+    url: details.url,
+    answer,
+    at: Date.now(),
+  };
   if (script && prior !== undefined) {
     if (prior.also.length >= MOST_TOGETHER) return answer({ cancel: true });
     prior.also.push(one);
@@ -246,6 +271,22 @@ function waitAgain(sent: Holding, others: readonly Also[]): void {
 }
 
 /**
+ * The person's own press in `page` sends the request of `details`. One its tab holds that asks the
+ * same goes no more, and gets no answer, as `onceEach` says. The line of such a one tells how the
+ * person's own ended, and what was held with it waits on.
+ */
+export function sentByPerson(page: WebContents, details: OnBeforeRequestListenerDetails): void {
+  const holding = heldIn.get(page.id);
+  const ask = askOf(details);
+  if (holding === undefined || ask === undefined) return;
+  const others = holding.also.splice(0).filter((one) => one.ask !== ask);
+  if (!holding.script || holding.ask !== ask) return void holding.also.push(...others);
+  forget(holding);
+  sending.set(details.id, holding);
+  queueMicrotask(() => waitAgain(holding, others));
+}
+
+/**
  * The person's Send it: lets the form `id` go, once, with what its page sent to the same site. False
  * when no form `id` is held.
  */
@@ -256,13 +297,14 @@ export function sendForm(id: string): boolean {
   const all = holding.also.splice(0);
   const others = all
     .filter(({ url }) => sameSite(holding.url, url))
-    .map((one) => ({ ...holding, ...one, watch: UNSEEN }));
+    .map((one) => ({ ...holding, ...one }));
   const elsewhere = all.filter(({ url }) => !sameSite(holding.url, url));
   // In the order the page sent them, as a site may need a draft before the form it is for.
-  const going = [holding, ...others].toSorted((one, other) => one.request - other.request);
+  const going = onceEach([holding, ...others]);
+  const watch = together(holding.watch, going.length);
   for (const each of going) {
     released.add(each.request);
-    sending.set(each.request, each);
+    sending.set(each.request, { ...each, watch });
   }
   // What the page sends next goes on the person's press too, as after their press of its button.
   personLetsGo(holding.page, Date.now());

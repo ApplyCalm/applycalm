@@ -156,7 +156,7 @@ function endIn(page: object): void {
 export const pressedFor = (page: object): object | undefined => countOf.get(page)?.press.page;
 
 /** Whether `page` was stopped from sending and the person has not acted there since. */
-function stands(page: object): boolean {
+export function stands(page: object): boolean {
   const count = countOf.get(page);
   return count !== undefined && (count.tried || count.lasts);
 }

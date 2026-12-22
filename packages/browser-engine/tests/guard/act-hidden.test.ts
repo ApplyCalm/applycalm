@@ -162,3 +162,14 @@ void test("only a file field takes a file, and only one of the application's fol
     "refuse:outside_application_folder",
   );
 });
+
+void test("a file field the page shows takes no file when what is drawn there sends", () => {
+  const shown: Element = { ...FILE, hidden: false, name: "Submit your CV" };
+  assert.equal(verdictOf(UPLOAD, shown), "allow");
+  assert.equal(verdictOf(UPLOAD, { ...shown, drawnAt: ["Choose a file"] }), "allow");
+  for (const words of ["Submit application", "Upload CV and apply", "إرسال الطلب"])
+    assert.equal(
+      verdictOf(UPLOAD, { ...shown, drawnAt: ["Choose a file", words] }),
+      "refuse:not_a_file_field",
+    );
+});
