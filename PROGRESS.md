@@ -41,6 +41,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Wait for the feed's first move to its end before the thread tests scroll it, which failed the Release run on GitHub's Mac.
 - 2026-12-23 Test that no try of the agent to submit a filled Lever-style or Ashby-style form reaches the site.
 - 2026-12-23 Give the packer ready-made Mac and Windows icons, since its own converter hung on GitHub's machines.
+- 2026-12-23 Take one yes from each question about a Codex provider, however often its button is pressed, and tell the turn it starts of the person's Hand back.
 - 2026-12-23 Tell a Google Vertex AI address the person set from the one Codex makes of a project and a location, and ask again when either changes.
 - 2026-12-23 Close a gap in how the checks read code, and count a reason in a pull request only where GitHub shows it.
 - 2026-12-23 Refuse a file name that Windows cannot hold.

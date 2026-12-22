@@ -61,7 +61,8 @@ import { startShown } from "./job-start.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf, notePausedApproval } from "./job-next.ts";
 import type { PostingWatch } from "./posting-watch.ts";
-import { confirmAsk, harnessOf, shownAgent, type RunAgent } from "./run-agent.ts";
+import { yesTo } from "./provider-answer.ts";
+import { shownAgent, type RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -409,17 +410,18 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
       services.actionFailed,
     ),
   );
-  handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, (id) => {
-    const ask = runs.asked(Number(id));
-    return ordered(id, async (current) => {
-      const job = await services.workspace(storedJob(Number(id)));
-      const agent = services.agentOf(job.picked);
-      if (harnessOf(agent) !== "codex" || (ask && agent.providerFile !== ask.file)) return;
-      const agreed = await confirmAsk(ask, services.settings());
-      const confirmed = { recipient: agent.providerFile, ...agreed };
-      if (current()) void runs.goOn(Number(id), job.application.sourceUrl, confirmed, current);
-    }).catch(services.actionFailed);
-  });
+  handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, (id) =>
+    runs
+      .answerProvider(Number(id), (ask) =>
+        ordered(id, async (current) => {
+          const { application, picked } = await services.workspace(storedJob(Number(id)));
+          const confirmed = await yesTo(ask, services.agentOf(picked), services.settings());
+          const link = application.sourceUrl;
+          return confirmed && current() ? { link, confirmed, current } : undefined;
+        }),
+      )
+      .catch(services.actionFailed),
+  );
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) =>
     pickAgent(services, pick).catch(services.actionFailed),
   );

@@ -14,7 +14,8 @@ import {
   watchFront,
 } from "./app.ts";
 import { dropFile } from "./cv-drop.ts";
-import { send } from "./job-steps.ts";
+import { untilEnded } from "./fill-steps.ts";
+import { endings, send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -92,8 +93,11 @@ for (const [language, appearance] of [
         await shown(page.getByText(say("import.providerEachTime")));
         const picture = `../../dist/oc-consent/${language}-${appearance}-each-job.png`;
         await page.screenshot({ path: join(import.meta.dirname, picture) });
-        await yes.click();
+        // The card stays until the next turn begins, so a double click presses the button twice.
+        await yes.dblclick();
         await shown(yes, { state: "hidden", timeout: STEP_MS });
+        await untilEnded(page, "working");
+        assert.deepEqual(await endings(page), ["failed", "working"]);
         assert.equal(existsSync(join(folder, "codex-provider.json")), false);
       } finally {
         await app.close();

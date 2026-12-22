@@ -56,13 +56,8 @@ import {
 } from "./job-tools.ts";
 import { type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import {
-  agentUsed,
-  type HandoverChecks,
-  harnessOf,
-  type ProviderAsk,
-  type RunAgent,
-} from "./run-agent.ts";
+import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
+import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
@@ -138,6 +133,8 @@ export interface TurnScope {
    * turn keeps its place among the others meanwhile, and Stop ends the reading.
    */
   readonly turn: TurnWords | ((signal: AbortSignal) => Promise<TurnWords>);
+  /** Whether a job's turn goes on after the person's Hand back, which a question it ends with keeps. */
+  readonly handedBack?: boolean;
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
   /** Quit must wait for proposed changes even when closing the tool server fails. */
   readonly keepTailoring?: (endedWell: boolean) => Promise<void>;
@@ -249,8 +246,14 @@ export interface JobRuns {
   readonly answeredAtWork: (application: number, current: Current) => void;
   /** Whether any application's turn is at work now. */
   readonly anyWorking: () => boolean;
-  /** The provider the last turn of `application` asked about, with its account's file. */
-  readonly asked: (application: number) => ProviderAsk | undefined;
+  /**
+   * The person's yes to the provider the last turn of `application` asked about. Only the first
+   * press on a question counts, and `ready` keeps the yes and gives the turn it goes on with.
+   */
+  readonly answerProvider: (
+    application: number,
+    ready: Parameters<typeof answerProvider>[2],
+  ) => Promise<void>;
   readonly answerSite: (
     application: number,
     answer: Omit<SiteAnswer, "application">,
@@ -298,6 +301,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
   const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
   const turnOver = new AbortController();
   runs.latestRun.set(scope.application, { run, over: turnOver.signal });
+  closeQuestion(runs, scope.application);
   try {
     changed(scope.application);
     await workspace(addRunEvent(run, agentUsed(agent)));
@@ -315,6 +319,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
     return { run, cwd, fiber, turnOver, made, helpers: made.helpers, agent };
   } catch (error) {
     turnOver.abort();
+    keepQuestion(runs, scope, run);
     stopDriving(runs, scope.application, made.owner);
     const { fiber } = made;
     if (fiber && runs.working.get(scope.application) === fiber)
@@ -351,13 +356,9 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
       "search" in scope
         ? await searchEnd(scope, run, end, begun.agent.openCode !== undefined)
         : end;
-    if (ended.state === "failed" && ended.provider !== undefined) {
-      runs.asked.set(scope.application, {
-        provider: ended.provider,
-        account: begun.agent.account,
-        file: begun.agent.providerFile,
-      });
-    }
+    const provider = ended.state === "failed" ? ended.provider : undefined;
+    const { account, providerFile: file } = begun.agent;
+    keepQuestion(runs, scope, run, provider && { provider, account, file });
   };
   const completed = () => ended?.state === "ended" && ended.note === undefined;
   let saved = false;
@@ -526,7 +527,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     working: (application) => runs.working.has(application),
     answeredAtWork: (id, current) => answeredAtWork(runs, id, current),
     anyWorking,
-    asked: (application) => runs.asked.get(application),
+    answerProvider: (application, ready) => answerProvider(runs, application, ready, retry),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv, language) => kept(application, chooseCv(application, cv, language)),
     skip: (application) => kept(application, skipFit(application)),
