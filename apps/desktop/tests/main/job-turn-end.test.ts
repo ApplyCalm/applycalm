@@ -103,6 +103,15 @@ void test("another provider fails the run with its address, and the provider to 
   });
 });
 
+void test("a changed ChatGPT address fails the run with it, and it goes with the provider to confirm", async () => {
+  const provider = { name: null, address: null, backend: "https://chatgpt.made-up.example/" };
+  assert.deepEqual(turnEnd(await ended(Effect.fail(new ProviderNotConfirmed(provider)))), {
+    state: "failed",
+    note: { kind: "provider", provider: provider.backend },
+    provider,
+  });
+});
+
 const interrupted = async () => {
   const fiber = Effect.runFork(Effect.never);
   await Effect.runPromise(Fiber.interrupt(fiber));

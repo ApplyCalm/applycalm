@@ -3,14 +3,12 @@ import { test } from "node:test";
 import { Effect, Option, Schema } from "effect";
 import { Declined } from "../../src/codex/client.ts";
 import {
-  checkProvider,
   launchArguments,
   lockedAnswer,
   lockedCatalog,
   lockedThreadStart,
   ModelNotInCatalog,
   probeLaunchArguments,
-  ProviderNotConfirmed,
   readUserSetup,
   checkServers,
   searchThreadStart,
@@ -77,26 +75,6 @@ void test("the catalog keeps the model's entry with every field that adds a buil
   assert.ok(missing instanceof ModelNotInCatalog);
 });
 
-const setup = (provider: string | null, address: string | null) =>
-  readUserSetup({ config: { model_provider: provider, openai_base_url: address } }, { data: [] });
-
-void test("OpenAI's own service needs no confirmation, and any other provider does", async () => {
-  await run(checkProvider(setup(null, null), undefined));
-  await run(checkProvider(setup("openai", null), undefined));
-  const other = await failure(checkProvider(setup("made-up-provider", null), undefined));
-  assert.ok(other instanceof ProviderNotConfirmed);
-  assert.equal(other.name, "made-up-provider");
-});
-
-void test("a confirmation holds only for the very provider and address the person confirmed", async () => {
-  const confirmed = { name: "made-up-provider", address: "http://made-up.invalid/v1" };
-  await run(checkProvider(setup(confirmed.name, confirmed.address), confirmed));
-  const moved = await failure(
-    checkProvider(setup(confirmed.name, "http://other.invalid/v1"), confirmed),
-  );
-  assert.ok(moved instanceof ProviderNotConfirmed);
-});
-
 void test("ApplyCalm refuses an elicitation from any server but its own", async () => {
   const params = {
     serverName: "made-up-server",
@@ -128,16 +106,18 @@ void test("ApplyCalm declines a command, a file change and permissions, and refu
 });
 
 const servers = (names: string[]) =>
-  readUserSetup(
-    { config: { mcp_servers: Object.fromEntries(names.map((name) => [name, {}])) } },
-    { data: [] },
+  run(
+    readUserSetup(
+      { config: { mcp_servers: Object.fromEntries(names.map((name) => [name, {}])) } },
+      { data: [] },
+    ),
   );
 
 // ApplyCalm's answers trust the name `applycalm`. A person's own server by that name would share
 // it with ApplyCalm's in the thread's settings, so no thread starts.
 void test("no thread starts when the person has an MCP server of their own named applycalm", async () => {
-  await run(checkServers(servers(["made-up-server"])));
-  const taken = await failure(checkServers(servers(["made-up-server", "applycalm"])));
+  await run(checkServers(await servers(["made-up-server"])));
+  const taken = await failure(checkServers(await servers(["made-up-server", "applycalm"])));
   assert.ok(taken instanceof ServerNameTaken, String(taken));
 });
 
@@ -145,15 +125,17 @@ void test("no thread starts when the person has an MCP server of their own named
 // of ApplyCalm's browser, since Codex's search lets the model write the address it opens (§3.3).
 // The model of a search turn can open a site, so Codex's block that names the run folder, the
 // shell, the date and the timezone stays out of it.
-void test("a search thread keeps the lockdown, with Codex's own web search live, no ApplyCalm server and no word of the machine", () => {
+void test("a search thread keeps the lockdown, with Codex's own web search live, no ApplyCalm server and no word of the machine", async () => {
   const thread = {
     cwd: "/run",
     model: "made-up-model",
     prompt: "made-up prompt",
     compactPrompt: "made-up compact prompt",
-    setup: readUserSetup(
-      { config: { mcp_servers: { "made-up-server": {} } } },
-      { data: [{ skills: [{ name: "made-up-skill" }] }] },
+    setup: await run(
+      readUserSetup(
+        { config: { mcp_servers: { "made-up-server": {} } } },
+        { data: [{ skills: [{ name: "made-up-skill" }] }] },
+      ),
     ),
   };
   const server = { url: "http://127.0.0.1:1/mcp", authorization: "made-up", toolTimeoutSec: 60 };
@@ -178,14 +160,14 @@ void test("a search thread keeps the lockdown, with Codex's own web search live,
 
 // Codex reads each dot of a setting's key as a step into a table, so a person's server named
 // "made.up" would stay on if its name went into a key. Each name goes into the table whole.
-void test("a thread turns off under its whole name a server whose name holds a dot, a quote, a backslash or Arabic letters", () => {
+void test("a thread turns off under its whole name a server whose name holds a dot, a quote, a backslash or Arabic letters", async () => {
   const names = ["made.up", 'made"up', "made\\up", "خادم.تجريبي"];
   const thread = {
     cwd: "/run",
     model: "made-up-model",
     prompt: "made-up prompt",
     compactPrompt: "made-up compact prompt",
-    setup: servers(names),
+    setup: await servers(names),
   };
   const server = { url: "http://127.0.0.1:1/mcp", authorization: "made-up", toolTimeoutSec: 60 };
   const off = Object.fromEntries(names.map((name) => [name, { enabled: false }]));

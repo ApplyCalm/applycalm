@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ProviderNotConfirmed, ServerNameTaken } from "@applycalm/harness-bridge/codex/lockdown";
+import { ConfigUnread } from "@applycalm/harness-bridge/codex/provider";
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -12,7 +13,7 @@ import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { UnusableHome } from "../../src/main/codex-sessions.ts";
-import { findEntries, reasonOf } from "../../src/main/cv-import-run.ts";
+import { findEntries, providerLabel, reasonOf } from "../../src/main/cv-import-run.ts";
 import { SignInLocked } from "../../src/main/sign-in-file.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -102,6 +103,25 @@ void test("a run Codex refuses over the person's provider names that provider", 
   });
 });
 
+void test("a provider the person is asked about keeps its ChatGPT address too", async () => {
+  const provider = { name: null, address: null, backend: "https://chatgpt.made-up.example/" };
+  const harness = fakeHarness([], { fails: new ProviderNotConfirmed(provider) });
+  assert.deepEqual(await findEntries(FILES, harness, runs(), going()), {
+    kind: "provider",
+    provider,
+  });
+});
+
+void test("the person is asked about each address their Codex settings name", () => {
+  const backend = "https://chatgpt.made-up.example/";
+  const address = "https://llm.example.com/v1";
+  assert.equal(providerLabel({ name: "corp", address }), address);
+  assert.equal(providerLabel({ name: "corp", address: null }), "corp");
+  assert.equal(providerLabel({ name: null, address: null, backend }), backend);
+  assert.equal(providerLabel({ name: "corp", address, backend }), `${address}, ${backend}`);
+  assert.equal(providerLabel({ name: null, address, backend: address }), address);
+});
+
 void test("a Stop ends a turn still at work, which stops, and keeps nothing it found", async () => {
   const folder = runs();
   const stop = new AbortController();
@@ -172,6 +192,7 @@ void test("each way Codex can refuse a run has a reason the page can show", () =
   assert.equal(reasonOf(new ProviderNotConfirmed({ name: null, address: "x" })), "provider");
   assert.equal(reasonOf(new ServerNameTaken({ name: "applycalm" })), "serverName");
   assert.equal(reasonOf(new CodexGone({ message: "Codex stopped" })), "stopped");
+  assert.equal(reasonOf(new ConfigUnread({ message: "made-up setting" })), "stopped");
   assert.equal(reasonOf(new CodexTurnFailed({ message: "Quota exceeded." })), "stopped");
   assert.equal(reasonOf(new CodexHomeChanged({ home: "/made-up/side" })), "homeChanged");
   assert.equal(reasonOf(new UnusableHome()), "folderUnusable");

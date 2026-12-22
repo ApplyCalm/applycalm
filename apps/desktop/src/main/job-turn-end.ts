@@ -10,7 +10,7 @@ import { PicturesUnsupported } from "@applycalm/harness-bridge/codex/traits";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
-import { type ConfirmedProvider, reasonOf } from "./cv-import-run.ts";
+import { type ConfirmedProvider, providerAsked, providerLabel, reasonOf } from "./cv-import-run.ts";
 
 export type TurnEnd =
   | { readonly state: "ended"; readonly note?: RunEndNote }
@@ -23,13 +23,10 @@ export type TurnEnd =
 
 const isRunEndReason = Schema.is(RunEndReason);
 
-// The lockdown asks only when the person's settings name a provider, by name or by address.
-const providerLabel = ({ name, address }: ConfirmedProvider) => address ?? name ?? "";
-
 /** What a failed turn keeps. An error of the app's own is no reason, and rises. */
 function failedWith(error: unknown): TurnEnd {
   if (error instanceof ProviderNotConfirmed) {
-    const provider = { name: error.name, address: error.address };
+    const provider = providerAsked(error);
     return {
       state: "failed",
       note: { kind: "provider", provider: providerLabel(provider) },

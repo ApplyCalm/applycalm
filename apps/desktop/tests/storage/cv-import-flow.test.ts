@@ -103,12 +103,12 @@ function flowOn(
     workspace: read,
   });
   const use = (next: Settings) => settings.edit(() => next);
+  const storeOf = (account: string) =>
+    providerStore(runAgent(folder, { ...SETTINGS, codexAccount: account }, undefined).providerFile);
   /** The provider kept for `account`. */
-  const providerOf = (account: string) =>
-    providerStore(
-      runAgent(folder, { ...SETTINGS, codexAccount: account }, undefined).providerFile,
-    ).read();
-  return { flow, workspace, use, providerOf };
+  const providerOf = (account: string) => storeOf(account).read();
+  const keep = (account: string, provider: ConfirmedProvider) => storeOf(account).write(provider);
+  return { flow, workspace, use, providerOf, keep };
 }
 
 void test("Find entries hands back the review, and Save keeps what was ticked, once", async () => {
@@ -281,6 +281,20 @@ void test("another provider is asked about once, then used until the setting cha
 void test("Find entries with no file read runs no turn", async () => {
   const { flow } = flowOn(() => fakeHarness([], { fails: new Error("a turn ran") }));
   assert.deepEqual(await flow.find([]), { kind: "nothing" });
+});
+
+// ApplyCalm kept a named provider without its address before it read addresses from Codex.
+void test("a provider confirmed without its address is asked about once more, and then holds", async () => {
+  const { flow, keep, providerOf } = flowOn((confirmed) =>
+    confirmed?.address === ADDRESS
+      ? fakeHarness(PROPOSE)
+      : fakeHarness([], { fails: new ProviderNotConfirmed({ name: "corp", address: ADDRESS }) }),
+  );
+  await keep(WORK.id, { name: "corp", address: null });
+  assert.deepEqual(await flow.find(FILES), { kind: "provider", provider: ADDRESS });
+  assert.equal((await flow.confirmProvider(FILES)).kind, "found");
+  assert.deepEqual(await providerOf(WORK.id), { name: "corp", address: ADDRESS });
+  assert.equal((await flow.find(FILES)).kind, "found");
 });
 
 void test("a refusal reports its reason without requiring a pinned Codex version", async () => {

@@ -4,8 +4,7 @@
 // intact.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, PubSub, Schema } from "effect";
-import type { CodexClient, CodexEvent } from "../../src/codex/client.ts";
+import { Effect } from "effect";
 import {
   launchArguments,
   lockedThreadStart,
@@ -14,7 +13,9 @@ import {
   ProviderNotConfirmed,
   ServerNameTaken,
 } from "../../src/codex/lockdown.ts";
+import { ConfigUnread } from "../../src/codex/provider.ts";
 import { startOwnSetupThread, type ThreadRequest } from "../../src/codex/session.ts";
+import { type Asked, stubClient } from "./stub-client.ts";
 
 const SERVER = {
   url: "http://127.0.0.1:43123/mcp",
@@ -35,31 +36,6 @@ const REQUEST: ThreadRequest = {
   compactPrompt: "Keep summary",
   server: SERVER,
 };
-
-function stubClient(config: Record<string, unknown>, calls: { method: string; params: unknown }[]) {
-  const events = Effect.runSync(PubSub.unbounded<CodexEvent>());
-  const client: CodexClient = {
-    request: (method, params, schema) => {
-      calls.push({ method, params });
-      if (method === "initialize") {
-        return Schema.decodeUnknownEffect(schema)({
-          codexHome: "/tmp/codex",
-          platformFamily: "unix",
-          platformOs: "macos",
-          userAgent: "codex/0.173.0",
-        });
-      }
-      if (method === "config/read") return Schema.decodeUnknownEffect(schema)({ config });
-      if (method === "thread/start")
-        return Schema.decodeUnknownEffect(schema)({ thread: { id: "own-thread-1" } });
-      return Effect.die(new Error(`Unexpected method ${method}`));
-    },
-    notify: () => Effect.void,
-    stopped: Effect.never,
-    subscribe: PubSub.subscribe(events),
-  };
-  return client;
-}
 
 void test("ownSetupLaunchArguments keeps telemetry off without catalog or plugin lockdown", () => {
   const locked = launchArguments("/tmp/catalog.json");
@@ -101,7 +77,7 @@ void test("ownSetupThreadStart keeps isolated cwd and ApplyCalm MCP server witho
 });
 
 void test("startOwnSetupThread enforces provider confirmation and server name checks before thread/start", async () => {
-  const unconfirmedCalls: { method: string; params: unknown }[] = [];
+  const unconfirmedCalls: Asked[] = [];
   const providerErr = await Effect.runPromise(
     Effect.flip(
       startOwnSetupThread(
@@ -116,7 +92,18 @@ void test("startOwnSetupThread enforces provider confirmation and server name ch
     false,
   );
 
-  const takenCalls: { method: string; params: unknown }[] = [];
+  // A setting ApplyCalm cannot read says nothing of where the runs go.
+  const unreadCalls: Asked[] = [];
+  const unread = await Effect.runPromise(
+    Effect.flip(startOwnSetupThread(stubClient({ model_providers: "x" }, unreadCalls), REQUEST)),
+  );
+  assert.ok(unread instanceof ConfigUnread, String(unread));
+  assert.equal(
+    unreadCalls.some((call) => call.method === "thread/start"),
+    false,
+  );
+
+  const takenCalls: Asked[] = [];
   const serverErr = await Effect.runPromise(
     Effect.flip(
       startOwnSetupThread(stubClient({ mcp_servers: { applycalm: {} } }, takenCalls), REQUEST),
@@ -128,7 +115,7 @@ void test("startOwnSetupThread enforces provider confirmation and server name ch
     false,
   );
 
-  const okCalls: { method: string; params: unknown }[] = [];
+  const okCalls: Asked[] = [];
   const threadId = await Effect.runPromise(
     startOwnSetupThread(stubClient({ mcp_servers: { github: {} } }, okCalls), REQUEST),
   );

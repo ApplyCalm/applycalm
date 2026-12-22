@@ -12,6 +12,7 @@
     "./codex/lockdown": "./src/codex/lockdown.ts",
     "./codex/probe": "./src/codex/probe.ts",
     "./codex/process": "./src/codex/process.ts",
+    "./codex/provider": "./src/codex/provider.ts",
     "./codex/session": "./src/codex/session.ts",
     "./codex/traits": "./src/codex/traits.ts",
     "./codex/turn-failure": "./src/codex/turn-failure.ts",

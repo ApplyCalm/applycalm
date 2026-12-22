@@ -9,7 +9,7 @@ import type { FindResult, ImportSave, SaveResult } from "../shared/import-review
 import type { Settings } from "../shared/settings.ts";
 import { providerForTurn, type TurnStop } from "./codex-provider.ts";
 import { reviewOf } from "./cv-import-review.ts";
-import { type ConfirmedProvider, findEntries, reasonOf } from "./cv-import-run.ts";
+import { type ConfirmedProvider, findEntries, providerLabel, reasonOf } from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
@@ -54,9 +54,6 @@ export interface ImportFlow {
   /** Ends the run at work, waits until it has ended, Codex included, and starts none after. */
   readonly quit: () => Promise<void>;
 }
-
-// The lockdown asks only when the person's settings name a provider, by name or by address.
-const providerLabel = ({ name, address }: ConfirmedProvider) => address ?? name ?? "";
 
 /** What the review shows of `found`, beside what the profile holds. */
 const reviewFor = (workspace: Workspace, found: ImportProposal) =>
