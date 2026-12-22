@@ -11,11 +11,19 @@ const SITE = "apply.workable.example";
 const APPLIED = { kind: "applied", site: SITE, from: "ready", at: at(20) } as const;
 const MAYBE = { kind: "maybeSent", site: SITE, at: at(20) } as const;
 
-/** The feed's lines of `events`, each run's its own, while the application is in `status`. */
-function linesIn(status: JobView["application"]["status"], ...events: FeedEvent[]) {
-  const job = view(events.map((event) => run([event])));
-  const moved = { ...job, application: { ...job.application, status } };
-  return applicationOf(moved, WORDS, NOW).feed.filter(
+/**
+ * The feed's lines of `events`, each run's its own, while the application is in `status`, applied
+ * the second `applied` when it was.
+ */
+function linesIn(
+  [status, applied]: readonly [JobView["application"]["status"], number?],
+  ...events: FeedEvent[]
+) {
+  const job = view(
+    events.map((event) => run([event])),
+    { status, ...(applied === undefined ? {} : { appliedAt: at(applied) }) },
+  );
+  return applicationOf(job, WORDS, NOW).feed.filter(
     ({ kind }) => kind === "applied" || kind === "maybeSent",
   );
 }
@@ -23,19 +31,25 @@ function linesIn(status: JobView["application"]["status"], ...events: FeedEvent[
 const line = { at: new Date(at(20)), site: SITE };
 
 void test("an application that moved by itself offers the way back to the status it had", () => {
-  assert.deepEqual(linesIn("applied", APPLIED), [{ kind: "applied", ...line, back: "ready" }]);
+  assert.deepEqual(linesIn(["applied", 20], APPLIED), [
+    { kind: "applied", ...line, back: "ready" },
+  ]);
 });
 
 void test("the way back goes once the person moved it, and only the last move offers it", () => {
-  assert.deepEqual(linesIn("interview", APPLIED), [{ kind: "applied", ...line }]);
+  assert.deepEqual(linesIn(["interview", 20], APPLIED), [{ kind: "applied", ...line }]);
   const again = { ...APPLIED, from: "in_progress", at: at(30) } as const;
-  assert.deepEqual(linesIn("applied", APPLIED, again), [
+  assert.deepEqual(linesIn(["applied", 30], APPLIED, again), [
     { kind: "applied", ...line },
     { kind: "applied", at: new Date(at(30)), site: SITE, back: "inProgress" },
   ]);
 });
 
+void test("the way back is gone once the person marked the application as applied themselves", () => {
+  assert.deepEqual(linesIn(["applied", 40], APPLIED), [{ kind: "applied", ...line }]);
+});
+
 void test("a form that may have been the application asks only while it is at work", () => {
-  assert.deepEqual(linesIn("ready", MAYBE), [{ kind: "maybeSent", ...line, asks: true }]);
-  assert.deepEqual(linesIn("applied", MAYBE), [{ kind: "maybeSent", ...line }]);
+  assert.deepEqual(linesIn(["ready"], MAYBE), [{ kind: "maybeSent", ...line, asks: true }]);
+  assert.deepEqual(linesIn(["applied", 40], MAYBE), [{ kind: "maybeSent", ...line }]);
 });

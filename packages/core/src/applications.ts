@@ -309,6 +309,20 @@ export const applicationLanguage = (id: number) =>
     return rows[0]?.language ?? null;
   });
 
+/** When application `id` last moved to Applied, or null while it never did. */
+export const appliedAtOf = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ appliedAt: Schema.NullOr(Schema.String) }),
+      execute: (key) => sql`SELECT applied_at AS appliedAt FROM applications WHERE id = ${key}`,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
+    return found.value.appliedAt;
+  });
+
 /** The status of application `id`. */
 export const statusOf = (id: number) =>
   Effect.gen(function* () {

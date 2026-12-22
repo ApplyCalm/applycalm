@@ -22,7 +22,8 @@ export function sentLine(sent: Sent, view: JobView): FeedItem {
   const line = { at: new Date(sent.at), site: sent.site };
   if (sent.kind === "maybeSent")
     return { kind: "maybeSent", ...line, ...(atWork(status) ? { asks: true } : {}) };
-  const last = view.runs.flatMap((run) => run.events).findLast(({ kind }) => kind === "applied");
-  const back = status === "applied" && last === sent ? { back: WORK[sent.from] } : {};
+  // A later move to Applied is the person's own, and takes the way back with it.
+  const stands = status === "applied" && view.appliedAt === sent.at;
+  const back = stands ? { back: WORK[sent.from] } : {};
   return { kind: "applied", ...line, ...back };
 }

@@ -1,6 +1,6 @@
 // What the workspace keeps of an application whose page the person opens, or whose turn is due.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
-import { ApplicationNotFound, listApplications } from "@applycalm/core/applications";
+import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
@@ -25,6 +25,7 @@ export const storedJob = (id: number) =>
     const picked = yield* agentChoiceOf(id);
     return {
       application: found,
+      appliedAt: yield* appliedAtOf(id),
       runs: yield* runsOf(id),
       fit: yield* jobFit(id),
       cvs,
