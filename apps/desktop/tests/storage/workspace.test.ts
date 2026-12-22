@@ -8,6 +8,7 @@ import { listEntries } from "@applycalm/core/profile";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const runs = testFolder("workspace");
 const modeOf = (path: string) => statSync(path).mode & 0o777;
@@ -23,7 +24,7 @@ void test("a new workspace folder is the person's alone, and its database opens 
     process.umask(umask);
   }
   assert.ok(existsSync(join(folder, DATABASE_FILE)), "the database is not in the workspace");
-  assert.equal(modeOf(folder), 0o700);
+  assert.equal(modeOf(folder), keptMode(0o700));
 });
 
 void test("a workspace folder that others could open is made the person's alone", async () => {
@@ -31,5 +32,5 @@ void test("a workspace folder that others could open is made the person's alone"
   chmodSync(folder, 0o755);
   const workspace = openWorkspace(folder);
   assert.deepEqual(await workspace(listEntries), []);
-  assert.equal(modeOf(folder), 0o700);
+  assert.equal(modeOf(folder), keptMode(0o700));
 });

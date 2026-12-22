@@ -21,6 +21,7 @@ import {
   writePrivateFile,
   writePrivateFileSync,
 } from "../src/private-file.ts";
+import { keptMode } from "./kept-mode.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-private-file-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -40,14 +41,14 @@ void test("writePrivateFile writes a new file as 0600 under an open umask and ti
     const fresh = join(folder, "fresh.json");
     await writePrivateFile(fresh, '{"ok":true}\n');
     assert.equal(readFileSync(fresh, "utf8"), '{"ok":true}\n');
-    assert.equal(modeOf(fresh), PRIVATE_FILE_MODE);
+    assert.equal(modeOf(fresh), keptMode(PRIVATE_FILE_MODE));
 
     const open = join(folder, "open.json");
     writeFileSync(open, "old");
     chmodSync(open, 0o644);
     await writePrivateFile(open, "updated", { flush: true });
     assert.equal(readFileSync(open, "utf8"), "updated");
-    assert.equal(modeOf(open), PRIVATE_FILE_MODE);
+    assert.equal(modeOf(open), keptMode(PRIVATE_FILE_MODE));
   }));
 
 void test("writePrivateFileSync writes a new file as 0600 under an open umask and tightens existing files", () =>
@@ -55,14 +56,14 @@ void test("writePrivateFileSync writes a new file as 0600 under an open umask an
     const fresh = join(folder, "fresh.png");
     writePrivateFileSync(fresh, new Uint8Array([1, 2]));
     assert.deepEqual([...readFileSync(fresh)], [1, 2]);
-    assert.equal(modeOf(fresh), PRIVATE_FILE_MODE);
+    assert.equal(modeOf(fresh), keptMode(PRIVATE_FILE_MODE));
 
     const open = join(folder, "open.png");
     writeFileSync(open, "old");
     chmodSync(open, 0o644);
     writePrivateFileSync(open, new Uint8Array([3]));
     assert.deepEqual([...readFileSync(open)], [3]);
-    assert.equal(modeOf(open), PRIVATE_FILE_MODE);
+    assert.equal(modeOf(open), keptMode(PRIVATE_FILE_MODE));
     return Promise.resolve();
   }));
 
@@ -70,13 +71,13 @@ void test("ensurePrivateFile creates missing files as 0600 and tightens existing
   withOpenUmask(async () => {
     const created = join(folder, "created.db");
     await ensurePrivateFile(created);
-    assert.equal(modeOf(created), PRIVATE_FILE_MODE);
+    assert.equal(modeOf(created), keptMode(PRIVATE_FILE_MODE));
 
     const existing = join(folder, "kept.db");
     writeFileSync(existing, "keep-me");
     chmodSync(existing, 0o644);
     await ensurePrivateFile(existing);
-    assert.equal(modeOf(existing), PRIVATE_FILE_MODE);
+    assert.equal(modeOf(existing), keptMode(PRIVATE_FILE_MODE));
     assert.equal(readFileSync(existing, "utf8"), "keep-me");
   }));
 
@@ -85,7 +86,7 @@ void test("restrictExistingFiles tightens present files, ignores ENOENT and reth
   writeFileSync(existing, "db");
   chmodSync(existing, 0o644);
   await restrictExistingFiles([existing, join(folder, "missing.db-wal")]);
-  assert.equal(modeOf(existing), PRIVATE_FILE_MODE);
+  assert.equal(modeOf(existing), keptMode(PRIVATE_FILE_MODE));
 
   await assert.rejects(restrictExistingFiles([join(existing, "child")]), { code: "ENOTDIR" });
 });

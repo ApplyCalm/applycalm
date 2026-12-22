@@ -48,13 +48,18 @@ Each vendor sets its own rules for apps that drive its harness. ApplyCalm enable
 | [Engineering](./ENGINEERING.md)                   | Bun and Effect toolchain, test-first rule, end-to-end tests, AI council review |
 | [Roadmap](./ROADMAP.md)                           | Phases, exit tests, open decisions                                             |
 | [Design](./DESIGN.md)                             | How screens are designed, checked and approved before they are built           |
+| [Releasing](./RELEASING.md)                       | Certificates, secrets and the steps of a release                               |
+| [Your data](./PRIVACY.md)                         | What ApplyCalm keeps, what leaves the computer and how to delete it            |
+| [Contributing](../CONTRIBUTING.md)                | How to help with code and playbooks                                            |
 | [Checks](./CHECKS.md)                             | Every rule agents work under, and the command that enforces it                 |
 
 ## Distributing the photo decoder
 
 The desktop app uses `heic-to` 1.6.7 under the [GNU LGPL version 3](https://www.gnu.org/licenses/lgpl-3.0.html) or later. Its CSP decoder includes libheif 1.23.7 and libde265 1.0.16. [The Vite build](../apps/desktop/vite.config.ts) replaces the worker's library path and bundles the decoder as a local worker. ApplyCalm's MIT licence covers ApplyCalm's own code.
 
-Before distributing a desktop build, include the library notices and the GNU GPL and LGPL texts. Identify the changes to the worker. Provide the corresponding source for the decoder and its bundled libraries, including the build instructions. Under LGPL §4, recipients must be able to replace the library with a compatible modified version and debug those changes. For a bundled build, supply the application code and instructions needed to rebuild and install it with the modified library. Check the release package against the licence terms before publishing it.
+Every packed app has a `legal` folder in its resources. It holds the notice for the decoder, the GNU GPL and LGPL texts, ApplyCalm's own licence and the licences of the bundled packages. [notices.ts](../apps/desktop/scripts/notices.ts) writes it and stops the build when a package has no licence text. The [decoder's notice](../apps/desktop/packaging/photo-decoder.txt) names the change to the worker, says where the source is and explains how to build ApplyCalm with a changed decoder, as LGPL §4 asks.
+
+Each release also carries the source of the three libraries. [decoder-sources.ts](../apps/desktop/scripts/decoder-sources.ts) downloads the archives and checks them against the checksums it lists. When you update `heic-to`, update that list and the notice. A test fails while they name other versions than the app bundles.
 
 ## Planned repository layout
 

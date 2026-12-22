@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { keepPrivate, NotPrivate } from "../../src/main/private-folder.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-private-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -19,7 +20,7 @@ void test("a new folder is the person's alone under a umask that lets others rea
   } finally {
     process.umask(umask);
   }
-  assert.equal(modeOf(made), 0o700);
+  assert.equal(modeOf(made), keptMode(0o700));
 });
 
 void test("a folder others could open is made the person's alone", () => {
@@ -27,7 +28,7 @@ void test("a folder others could open is made the person's alone", () => {
   mkdirSync(made);
   chmodSync(made, 0o755);
   keepPrivate(made);
-  assert.equal(modeOf(made), 0o700);
+  assert.equal(modeOf(made), keptMode(0o700));
 });
 
 void test("a folder that cannot be made fails as not made, with its path and the system's error", () => {

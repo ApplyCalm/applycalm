@@ -10,6 +10,7 @@ import { downloadName, keepDownload, noRoom, noteDownload } from "../src/downloa
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
+import { keptMode } from "./kept-mode.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ORCHARD: NewApplication = {
@@ -53,7 +54,7 @@ void test("a download is kept in the application's downloads folder under the pa
     }
     const kept = join(application, "downloads", "benefits.pdf");
     assert.equal(readFileSync(kept, "utf8"), "%PDF-1.4 the job's benefits");
-    assert.equal(statSync(kept).mode & 0o777, 0o600);
+    assert.equal(statSync(kept).mode & 0o777, keptMode(0o600));
     await assert.rejects(keepDownload(join(folder, "missing"), application, "failed.pdf"));
     assert.deepEqual(readdirSync(join(application, "downloads")), ["benefits.pdf"]);
   }));

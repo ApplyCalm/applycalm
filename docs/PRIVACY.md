@@ -1,0 +1,68 @@
+# Your data in ApplyCalm
+
+ApplyCalm keeps your data on your computer. It has no server and no account, and it sends no usage reports. This page says what it keeps, what leaves your computer and how to delete it all.
+
+## What is kept, and where
+
+Everything is in one folder.
+
+| System  | Folder                                    |
+| :------ | :---------------------------------------- |
+| macOS   | `~/Library/Application Support/ApplyCalm` |
+| Windows | `%APPDATA%\ApplyCalm`                     |
+| Linux   | `~/.config/ApplyCalm`                     |
+
+The folder holds:
+
+- your profile, CVs, saved answers, applications and messages, with the files you attached
+- a copy of each job description, and the tailored CV and answers you used for it
+- pictures of forms as the agent handed them to you, which can show what was typed
+- files you downloaded in the built-in browser
+- the built-in browser's own data, such as cookies and sign-ins
+- your settings, and the sign-ins of Codex accounts you added beside your main one
+- a log of errors, which can hold some of your data
+
+On macOS and Linux, other users of the computer cannot open the folder. On Windows, it sits inside your own user folder. ApplyCalm does not encrypt the files, so a program that runs as you can read them. Turning on your system's disk encryption protects them if the computer is lost.
+
+Windows encrypts the browser's cookies with a key tied to your Windows account. A signed Mac build keeps such a key in your keychain. An unsigned Mac build and the Linux build do not encrypt them.
+
+## What goes to your AI provider
+
+The agent runs on the AI provider you choose, such as OpenAI or Anthropic. What the agent reads goes to that provider, under the provider's own terms.
+
+- When you import CVs, their text.
+- When you look for a job by company and role, those words, which the provider also uses to search the web. With OpenCode, the search goes to another company, TinyFish, which gets those words too.
+- When it works on an application, the pages it reads in that application's tab, your profile, your CVs, your saved answers, and what you write or attach.
+
+The page text the agent gets leaves out what is in a field for a government ID, a date of birth, bank details or a password. Only you fill those fields. ApplyCalm recognizes such a field by its type and its words, so look at the form yourself too.
+
+The agent does not read your profile while it is still looking for the application page. It types only into sites you confirmed.
+
+Your AI tool has its own folder and may keep a record of its own. ApplyCalm asks Codex, Claude Code and Pi to keep none. OpenCode keeps sessions in its database, which ApplyCalm deletes after use, and one can remain after a crash.
+
+An advanced setting runs Codex with your own setup, tools and skills. Those tools can then read and send whatever you let them.
+
+## What goes to websites
+
+The built-in browser loads pages as any browser does, and an employer's site gets what is typed into its form. Some sites save a form before you press Submit.
+
+ApplyCalm checks whether a job is still open when you open its application, and once a day while the app runs. It sends one request to the job's address. The request carries no cookies and nothing about you, though the site sees your internet address as with any visit.
+
+On Windows and Linux, the spell checker downloads its dictionary from Google. Google sees your internet address and the dictionary's language. What you type is not sent.
+
+If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor's own install script, which downloads the tool.
+
+## Delete it all
+
+1. If you signed in to Codex or gave it an API key in ApplyCalm, open **Settings**, then **Providers**, and sign out there. Codex keeps your main sign-in in its own folder, usually `~/.codex`, so deleting ApplyCalm's folder leaves it. Signing out also signs out other programs that use that folder.
+2. Quit ApplyCalm.
+3. Delete the folder above. This removes your applications, your settings and the browser's sign-ins, and cannot be undone.
+4. Remove the app. On a Mac, move it to the Trash. On Windows, uninstall it in Settings. On Linux, run `sudo apt remove applycalm` or delete the AppImage.
+
+Removing the app alone leaves the folder in place. A signed Mac build also leaves an entry named **ApplyCalm Safe Storage** in Keychain Access, which you can delete.
+
+A copy you made with **Export workspace** stays where you saved it. What reached your AI provider or an employer is theirs to delete, so ask them.
+
+## Delete one thing
+
+You can remove a saved answer, a profile entry or a confirmed site in the app. There is no button yet that deletes one application with its files.

@@ -1,7 +1,8 @@
 // Builds the desktop app, or the installers of one system.
 //   bun apps/desktop/scripts/build.ts          a build for a person, in apps/desktop/dist/pack
 //   bun run desktop:build --mac                a dmg and a zip for each processor, in apps/desktop/dist/pack-mac
-//   bun run desktop:build --win-x64            an unsigned zip in apps/desktop/dist/pack-win-x64
+//   bun run desktop:build --win                the Windows installer, in apps/desktop/dist/pack-win
+//   bun run desktop:build --linux              an AppImage and a deb, in apps/desktop/dist/pack-linux
 //   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon
 //                                              and a bundle ID of its own, in apps/desktop/dist/pack-test,
 //                                              and the dev build's main process in apps/desktop/dist/dev-test
@@ -25,13 +26,17 @@ import {
 } from "./build-cache.ts";
 import { buildTarget, pinnedElectron } from "./build-target.ts";
 import { copyCvFonts } from "./cv-fonts.ts";
-import { checkTransport, macApps } from "./mac-app.ts";
-import { packConfig } from "./pack-config.ts";
+import { checkMacApp, macApps } from "./mac-app.ts";
+import { writeNotices } from "./notices.ts";
+import { ABOUT, packConfig } from "./pack-config.ts";
 import { writePlaybooks } from "./playbooks.ts";
+import { signingOf, withKeyFile } from "./signing.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = buildTarget(process.argv.slice(2));
 const { forTests, installer } = target;
+// Read first, so half a set of secrets stops the build before its long work.
+const signing = signingOf(installer, process.env);
 const stage = join(desktop, "dist", installer === undefined ? "app" : `app-${installer}`);
 const clean = process.argv.includes("--clean");
 // A test build never replaces a person's build, which keeps its Dock icon.
@@ -119,8 +124,10 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   writePlaybooks(outdir);
 }
 
-rmSync(stage, { recursive: true, force: true });
+const legal = `${stage}-legal`;
+for (const folder of [stage, legal]) rmSync(folder, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
+writeNotices(legal);
 
 // bun install can relink electron without its binary. Reading its path puts the binary back.
 const desktopRequire = createRequire(join(desktop, "package.json"));
@@ -146,6 +153,12 @@ const appManifest = {
   name: "applycalm",
   productName: "ApplyCalm",
   version,
+  author: ABOUT.author,
+  license: ABOUT.license,
+  description: ABOUT.description,
+  homepage: ABOUT.homepage,
+  // The name Linux desktops match the window to its launcher by.
+  desktopName: "applycalm.desktop",
   type: "module",
   main: "main.js",
 };
@@ -203,7 +216,7 @@ if (forTests) {
 }
 writeFileSync(join(stage, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
 
-const config = packConfig(target, { output, electronVersion, distribution });
+const config = packConfig(target, { output, electronVersion, distribution, signing, legal });
 
 const macDir = process.arch === "arm64" ? "mac-arm64" : "mac";
 const resourcesApp = join(output, macDir, "ApplyCalm.app", "Contents", "Resources", "app");
@@ -215,15 +228,13 @@ if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
   console.log(`Updated ApplyCalm ${version} test bundle in place (Electron ${electronVersion}).`);
 } else {
   rmSync(output, { recursive: true, force: true });
-  await pack({
-    projectDir: stage,
-    targets: target.targets,
-    publish: "never",
-    config,
-  });
+  await withKeyFile(process.env, () =>
+    pack({ projectDir: stage, targets: target.targets, publish: "never", config }),
+  );
   if (forTests) writeFileSync(stampFile, `${stamp}\n`);
   console.log(
     `Packed ApplyCalm ${version} with Electron ${electronVersion}${forTests ? " for tests" : ""}.`,
   );
 }
-if (installer !== "windows") for (const app of macApps(output)) checkTransport(app);
+if (installer === undefined || installer === "mac")
+  for (const app of macApps(output)) checkMacApp(app, signing.signed);

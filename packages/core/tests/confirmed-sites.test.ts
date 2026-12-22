@@ -21,6 +21,7 @@ import {
 import { backupDatabase, DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { inFolder, run } from "./folder.ts";
+import { keptMode } from "./kept-mode.ts";
 
 const NEW = {
   company: null,
@@ -425,5 +426,5 @@ void test("backupDatabase writes a private 0600 single-file SQLite backup", () =
     const backupFile = join(folder, "backup.db");
     await run(storageLayer(folder), backupDatabase(backupFile));
     assert.ok(existsSync(backupFile));
-    assert.equal(statSync(backupFile).mode & 0o777, 0o600);
+    assert.equal(statSync(backupFile).mode & 0o777, keptMode(0o600));
   }));

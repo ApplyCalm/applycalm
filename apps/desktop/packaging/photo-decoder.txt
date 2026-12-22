@@ -1,0 +1,47 @@
+THE PHOTO DECODER
+
+ApplyCalm opens HEIC photos with these three libraries.
+
+  heic-to 1.6.7      Copyright (c) Hopper Gee
+  libheif 1.23.7     Copyright (c) 2017-2025 Dirk Farin
+  libde265 1.0.16    Copyright (c) 2013-2014 struktur AG, Dirk Farin
+
+Each is free software under the GNU Lesser General Public License, version 3
+or any later version. They come with no warranty. The files LGPL-3.0.txt and
+GPL-3.0.txt in this folder hold the licence. ApplyCalm's own code is under the
+MIT licence in LICENSE.txt.
+
+libheif and libde265 were compiled to JavaScript with Emscripten, which adds
+parts of its own runtime (Copyright (c) 2010-2014 Emscripten authors) and of
+musl (Copyright (c) 2005-2020 Rich Felker, et al.), both under the MIT licence.
+
+What ApplyCalm changed
+
+heic-to's file src/worker.js imports the decoder from LIB_HEIF_PATH, a name its
+own build fills in. ApplyCalm's build fills in the path of the file
+src/lib/libheif-without-unsafe-eval.js instead, and packs the two as one
+worker. The change is in apps/desktop/vite.config.ts. Nothing else is changed.
+
+The source code
+
+Each release of ApplyCalm at https://github.com/ApplyCalm/applycalm/releases
+carries the source of the three libraries beside its installers, and the source
+of ApplyCalm itself, at no charge. They are also at these addresses.
+
+  https://registry.npmjs.org/heic-to/-/heic-to-1.6.7.tgz
+  https://github.com/strukturag/libheif/releases/download/v1.23.7/libheif-1.23.7.tar.gz
+  https://github.com/strukturag/libde265/releases/download/v1.0.16/libde265-1.0.16.tar.gz
+
+How to use a decoder you changed
+
+1. Build libheif as the README of heic-to describes under "How to build
+   libheif.js from libheif". The command for the file ApplyCalm uses is
+   LIBDE265_VERSION=1.0.16 USE_UNSAFE_EVAL=0 USE_WASM=0 ../build-emscripten.sh ..
+2. Get the source of ApplyCalm for your version and run "bun install" in it.
+3. Put your file in place of
+   apps/desktop/node_modules/heic-to/src/lib/libheif-without-unsafe-eval.js
+4. Run "bun run desktop:build" with --mac, --win or --linux and install the
+   result. It needs no key or certificate.
+
+You may change the libraries for your own use and take ApplyCalm apart to find
+faults in your changes.
