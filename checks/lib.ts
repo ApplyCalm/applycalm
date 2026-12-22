@@ -9,10 +9,29 @@ export interface Finding {
   readonly fix: string;
 }
 
-export function git(args: readonly string[]): string {
-  const result = spawnSync("git", args, { encoding: "utf8" });
+function run(args: readonly string[], env: NodeJS.ProcessEnv): string {
+  const result = spawnSync("git", args, { encoding: "utf8", env });
   if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
   return result.stdout;
+}
+
+/** Runs git on this repository. A hook's own calls need the index that GIT_INDEX_FILE names. */
+export function git(args: readonly string[]): string {
+  return run(args, process.env);
+}
+
+/**
+ * This process's environment without the variables that name a repository, such as the GIT_DIR a
+ * hook sets. Git obeys them over `-C` and over the folder it runs in.
+ */
+export function withoutRepository(): NodeJS.ProcessEnv {
+  const named = new Set(lines(git(["rev-parse", "--local-env-vars"])));
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => !named.has(name)));
+}
+
+/** Runs git on the repository in `folder`, whichever repository a hook runs for. */
+export function gitIn(folder: string, args: readonly string[]): string {
+  return run(["-C", folder, ...args], withoutRepository());
 }
 
 export function lines(text: string): string[] {

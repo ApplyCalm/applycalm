@@ -1,0 +1,62 @@
+# ENGINEERING §3.2: a change comes with a test, and that test fails without the change. It is a file
+# of its own because it runs again when a maintainer sets a label or the pull request's text changes.
+name: Tests first
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-first-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-changed:
+    name: tests-changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # GitHub gives the pull request merged into its base, so HEAD^1 is the base's newest commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      # The labels and the text are read from GitHub's event file, never put in a command.
+      - name: A change to source changes a test
+        run: bun checks/tests-changed.ts HEAD^1 HEAD
+
+  red-check:
+    name: red-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Cache Bun packages and Electron download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/electron
+          key: ${{ runner.os }}-bun-electron-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-electron-
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Download Electron for the tests on its Node
+        run: |
+          mkdir -p "$HOME/.cache/electron"
+          electron_config_cache="$HOME/.cache/electron" bun apps/desktop/node_modules/electron/install.js
+      - name: The changed tests fail without the change
+        run: bun checks/red-check.ts HEAD^1 HEAD

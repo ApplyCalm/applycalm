@@ -5,6 +5,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 1. [Phase 0](../ROADMAP.md) needs the owner’s written answers on employer SSO, the real Greenhouse submit request and Codex's cheapest model filling a real form.
 2. Done.
 3. Finish `tests-changed`, `red-check`, package coverage floors and the remaining [first app checks](../CHECKS.md#checks-to-build-with-the-first-app-code).
+3. Finish package coverage floors and the remaining [first app checks](../CHECKS.md#checks-to-build-with-the-first-app-code).
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. Remove audit exceptions as electron-builder upgrades (Q103). GHSA-g3hv-75wg-m249 needs minimatch 11.0.1, GHSA-c859-jr93-m5j4 minimatch 11.0.8, GHSA-c6wh-w8c3-cv3g glob 15.0.0 and GHSA-rfgr-cjwv-66j6 semver 7.8.6. Retire GHSA-rwwr-mcmf-whxp when plist changes.
 6. Done.
@@ -341,6 +342,7 @@ The stack holds 235 to 246.
 346. Done.
 347. Done.
 348. Done.
+348. Give each line of an Arabic CV's DOCX, and each part of the CV card's entry heading, its own direction, as the PDF has.
 349. Key the fit card's lines by place, and give one in the other language its `lang` (PR 371).
 350. Done.
 351. Investigate the ten-second timeout in Pi's turn start test on PR 373.

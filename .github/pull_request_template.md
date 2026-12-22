@@ -30,6 +30,12 @@ Explain a missing comparison. If nothing visible changed, say why in one sentenc
 
 <!-- What you ran and what you saw. Each commit that changes code also ends with a `Verified:` line. -->
 
+<!--
+A change with no test needs one of these labels from a maintainer, and a written reason here:
+refactor, tests-only, text-only, spike (docs/ENGINEERING.md §3.2). Copy the line outside the comment.
+Exemption: why no test changes
+-->
+
 ## For the owner to read
 
 <!-- Name each change to one of these, with its file and one sentence. Write "None" when there is none. -->
