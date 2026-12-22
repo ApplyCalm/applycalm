@@ -77,7 +77,7 @@ interface Asked {
  * What the steps of the walk on the page share. Each step runs in the page, so it calls nothing
  * outside, and reads at most 100,000 nodes and characters, past which the words are unread.
  */
-interface Kit {
+export interface Kit {
   /** Calls a method or getter of a kind of node as its prototype holds it. */
   readonly call: (kind: string, name: string, on: unknown, ...args: unknown[]) => unknown;
   /** The items of a list the page gave, each one read. */
@@ -119,7 +119,7 @@ type Css = (
 const readTexts = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
 /** The methods every step of the walk shares, with its count of reads. */
-function kitOnPage(): Kit {
+export function kitOnPage(): Kit {
   const state: Kit["state"] = { unread: false, budget: 100_000, texts: [] };
   // A form's field named as a property hides the form's own, so each is read from the prototype.
   const find = (kind: string, name: string, needed = true): unknown => {

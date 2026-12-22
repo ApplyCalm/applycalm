@@ -133,8 +133,9 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwn
       next.changed(application);
     }
     const place = "ref" in action ? placeOf(tree, action.ref) : { field: "" };
-    // An act whose page then tried to send its form went in all the same, so it is kept.
-    const went = "acted" in result || "pagePosted" in result;
+    // An act whose page then tried to send its form went in all the same, so it is kept, unless
+    // the page does not show the answer.
+    const went = "acted" in result || ("pagePosted" in result && result.kept !== false);
     const kept = went ? keptOf(run, action, place) : undefined;
     if (kept !== undefined) {
       await next.workspace(kept);

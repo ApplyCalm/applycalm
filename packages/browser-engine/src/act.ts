@@ -76,14 +76,19 @@ export type ActResult =
   | { readonly handoff: "button_needs_human" | "site_not_confirmed" }
   /** A field in a frame off the site goes to the person, and the page holding the frame is on it. */
   | { readonly handoff: "site_not_confirmed"; readonly pageConfirmed: true }
-  /** The act happened, and its page then sent its form to a new window, which the tab refused. */
-  | { readonly handoff: "button_needs_human"; readonly pagePosted: true }
+  /**
+   * The act happened, and its page then sent its form, which the tab refused. `kept` is false when
+   * the page does not show the answer the act was to give.
+   */
+  | { readonly handoff: "button_needs_human"; readonly pagePosted: true; readonly kept?: false }
   /** Playwright's words for why the act did not happen, such as a field that never showed. */
   | { readonly failed: string };
 
 const ACTED: ActResult = { acted: true };
 // How long an act waits for its element to show and be ready, before it fails.
 const ACT_MS = 5000;
+// How long Playwright may take to say whether an element is still the one the agent read.
+const NAMED_MS = 1000;
 // A scroll moves the page this far, most of a screen of the tab.
 const SCROLL_PX = 600;
 
@@ -235,13 +240,14 @@ const PRESSED_ROLES = ["button", "checkbox", "combobox", "radio", "switch"] as c
 async function stillNamed({ tab, seen }: OnElement, ref: string): Promise<boolean> {
   const role = PRESSED_ROLES.find((one) => one === seen.role);
   if (role === undefined) return false;
-  const same = tab
-    .locator(`aria-ref=${ref}`)
-    .and(tab.getByRole(role, { name: seen.name, exact: true }));
+  // A read leaves out a name past 900 characters, so one it shows none of has none or a long one.
+  const name = seen.name === "" ? /^$|^.{901}/s : seen.name;
+  const same = tab.locator(`aria-ref=${ref}`).and(tab.getByRole(role, { name, exact: true }));
   try {
-    return (await same.count()) === 1;
+    await same.waitFor({ state: "attached", timeout: NAMED_MS });
+    return true;
   } catch {
-    // The frame moved on or went while it was asked, so the ref names nothing the agent read.
+    // The page renamed it, or its frame moved on, so the ref names nothing the agent read.
     return false;
   }
 }
@@ -288,8 +294,12 @@ async function actOnElement(
     stillAtWork(on.ended, on.mayDrive);
     return actOnElement(element, on, true);
   }
-  const needsLiveCheck =
-    presses || (on.act.kind === "select" && control.tag.toLowerCase() !== "select");
+  // Any other list is refused as drawn, so only a combobox is asked about.
+  const opens =
+    on.act.kind === "select" &&
+    control.role === "combobox" &&
+    control.tag.toLowerCase() !== "select";
+  const needsLiveCheck = presses || opens;
   if (needsLiveCheck && !(await stillNamed(on, on.act.ref))) return { refused: "unknown_element" };
   stillAtWork(on.ended, on.mayDrive);
   const act = () => perform(element, control, on.act, on);
@@ -317,7 +327,7 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
 }
 
 /** What an act whose page tried to send a form answers: the form is the person's (§4.4). */
-const PAGE_POSTED: ActResult = { handoff: "button_needs_human", pagePosted: true };
+const PAGE_POSTED = { handoff: "button_needs_human", pagePosted: true } as const;
 
 /**
  * Takes `act` on the tab `reader` reads. A ref names an element only when the latest read showed
@@ -336,9 +346,10 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     // Chromium asks for a new window while the act's events run, so before the act ends (§4.5).
     const posted = postsRefused(page);
     const handed = (answer: ActResult): ActResult => {
-      const happened =
-        "acted" in answer || ("refused" in answer && answer.refused === "answer_not_kept");
-      return happened && postsRefused(page) > posted ? PAGE_POSTED : answer;
+      if (postsRefused(page) === posted) return answer;
+      if ("acted" in answer) return PAGE_POSTED;
+      const pressed = "refused" in answer && answer.refused === "answer_not_kept";
+      return pressed ? { ...PAGE_POSTED, kept: false } : answer;
     };
     if (act.kind === "scroll")
       return handed(await asAgent(page, () => scroll(tab, act.direction, scope)));

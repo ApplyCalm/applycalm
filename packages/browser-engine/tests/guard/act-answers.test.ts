@@ -78,6 +78,28 @@ void test("an answer button in a list, of a private question, or inside another 
   assert.equal(verdictOf(TICK, { ...YES, actsElsewhere: true }), "refuse:acts_elsewhere");
 });
 
+void test("a question in plain text before the buttons is read as its group's name is", () => {
+  const { groups: _groups, ...bare } = YES;
+  const january = { ...bare, name: "January" };
+  assert.equal(verdictOf(TICK, { ...january, beside: "Month of birth" }), "refuse:sensitive_field");
+  assert.equal(verdictOf(TICK, { ...january, beside: "شهر الميلاد" }), "refuse:sensitive_field");
+  assert.equal(verdictOf(TICK, { ...january, beside: "When can you start?" }), "allow");
+  assert.equal(verdictOf(TICK, { ...bare, beside: "Do you hold a passport?" }), "allow");
+});
+
+void test("a button named for sending is no answer, whatever the page says of it", () => {
+  for (const name of ["Submit application", "Next", "تقديم الطلب"]) {
+    assert.equal(verdictOf(TICK, { ...YES, name }), "refuse:not_a_choice", name);
+    assert.equal(
+      verdictOf({ kind: "click", ref: "e4" }, { ...YES, name }),
+      "handoff:button_needs_human",
+      name,
+    );
+  }
+  // A box that agrees to messages is a choice by its role.
+  assert.equal(verdictOf(TICK, { ...YES, role: "checkbox", name: "Send me news" }), "allow");
+});
+
 void test("a click on an answer button is refused, as a second one could clear the answer", () => {
   assert.equal(verdictOf({ kind: "click", ref: "e4" }, YES), "refuse:answer_button");
   assert.equal(

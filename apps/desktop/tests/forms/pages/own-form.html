@@ -31,15 +31,41 @@
           <button type="button" aria-pressed="true">Savings</button>
           <button type="button" aria-pressed="false">Current</button>
         </fieldset>
+        <p>Month of birth</p>
+        <div data-press="keeps">
+          <button type="button" aria-pressed="false">January</button>
+          <button type="button" aria-pressed="false">February</button>
+        </div>
+        <p>Do you hold a passport?</p>
+        <div data-press="keeps">
+          <button type="button" aria-pressed="false">Yes, I do</button>
+          <button type="button" aria-pressed="false">No, I do not</button>
+        </div>
         <fieldset>
-          <legend>Buttons that take no answer</legend>
-          <button type="button" aria-pressed="false" id="dead">Keep me posted</button>
-          <button type="button" aria-pressed="false" id="posts">Quick apply</button>
+          <legend>When can you work?</legend>
+          <button type="button" aria-pressed="false" id="dead">Mornings</button>
+          <button type="button" aria-pressed="false" id="posts">Weekdays</button>
           <button type="button" aria-pressed="false" id="renamed">Weekends</button>
-          <button type="button" id="next">Next</button>
-          <button aria-pressed="false">Send it</button>
+          <button type="button" aria-pressed="false" id="leaves">Holidays</button>
           <button type="submit" role="checkbox" aria-checked="false">Send and agree</button>
+          <button aria-pressed="false">Any day</button>
+          <a href="/applications">
+            <input type="button" role="radio" aria-checked="false" aria-label="Evenings" />
+          </a>
         </fieldset>
+        <div role="listbox" aria-label="Languages" tabindex="0">
+          <div role="option" aria-selected="false">Arabic</div>
+        </div>
+        <label>
+          <button type="button" role="checkbox" aria-checked="false" data-press="keeps"></button>
+          <span id="terms"></span>
+        </label>
+        <div><button type="button" aria-pressed="false" class="sends">Keep me posted</button></div>
+        <div>
+          <button type="button" aria-pressed="false" class="sends">Submit application</button>
+          <button type="button" aria-pressed="false">Keep a draft</button>
+          <button type="button" id="next">Next</button>
+        </div>
       </form>
     </main>
     <script>
@@ -65,8 +91,15 @@
           if (group.dataset.press === "slow") setTimeout(() => choose(group, button), 400);
           else choose(group, button);
         });
-      for (const id of ["dead", "posts", "renamed", "next"])
+      for (const id of ["dead", "posts", "renamed", "leaves", "next"])
         document.getElementById(id).addEventListener("click", () => window.pressed.push(id));
+      document.getElementById("terms").textContent = "I have read the terms. ".repeat(50).trim();
+      document.getElementById("leaves").addEventListener("click", () => {
+        location.href = "/links";
+      });
+      // An application a script sends, which no form's request shows.
+      for (const button of document.querySelectorAll(".sends"))
+        button.addEventListener("click", () => fetch("/applications", { method: "POST" }));
       document.getElementById("posts").addEventListener("click", () => {
         document.getElementById("apply").requestSubmit();
       });
