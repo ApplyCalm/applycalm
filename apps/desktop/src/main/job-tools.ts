@@ -1,7 +1,7 @@
 // What a turn of a job's run works with (ARCHITECTURE §4.3, §5): the runs' shared state, the tools
 // of a turn on the application's tab, and the work its harness runs. A search turn has none of
 // ApplyCalm's tools.
-import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
+import { agentDrives, personsFromStart, type TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
@@ -219,6 +219,13 @@ export function offTheWeb(runs: Stops, application: number, ended: AbortSignal):
 
 // Fill buttons need an identity before a fiber exists. Other turns use their positive fiber IDs.
 let nextFill = 0;
+
+/** A fill the person cancelled before it took the tab, so it watches nothing of who drives it. */
+export function cancelledFill(runs: Runs, application: number): Driven {
+  const driven: Driven = { turnId: (nextFill -= 1), owner: personsFromStart(), run: "starting" };
+  runs.driven.set(application, driven);
+  return driven;
+}
 
 export function watchFill(runs: Runs, application: number, turnId = (nextFill -= 1)): Driven {
   const owner = agentDrives(runs.options.tab(), () => {
