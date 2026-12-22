@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { request } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { startSavedServer } from "./server.ts";
+
+const folder = mkdtempSync(join(tmpdir(), "applycalm-saved-"));
+after(() => rmSync(folder, { recursive: true, force: true }));
+
+interface Answer {
+  readonly status: number;
+  readonly type: string | undefined;
+  readonly body: string;
+}
+
+/** Asks the server on `port` for `path` of `host`, as a browser sent there by a resolver rule does. */
+const ask = (port: number, host: string, path: string, method = "GET") =>
+  new Promise<Answer>((resolve, reject) => {
+    const sent = request(
+      { host: "127.0.0.1", port, path, method, headers: { host }, rejectUnauthorized: false },
+      (answer) => {
+        let body = "";
+        answer.setEncoding("utf8");
+        answer.on("data", (part: string) => (body += part));
+        answer.on("end", () =>
+          resolve({ status: answer.statusCode ?? 0, type: answer.headers["content-type"], body }),
+        );
+      },
+    );
+    sent.once("error", reject);
+    sent.end(method === "POST" ? "first_name=Rana" : undefined);
+  });
+
+/** A stand-in for the employer's site, which counts what reaches it. */
+async function startSite() {
+  const seen: string[] = [];
+  const site = createServer((asked, answer) => {
+    seen.push(`${asked.method} ${asked.url}`);
+    answer.setHeader("content-type", "text/html; charset=utf-8");
+    answer.end("<h1>Support engineer</h1>");
+  });
+  await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
+  const address = site.address();
+  if (address === null || typeof address === "string") throw new Error("The site has no port");
+  const stop = () => new Promise<void>((resolve) => site.close(() => resolve()));
+  return { seen, stop, origin: `http://127.0.0.1:${address.port}` };
+}
+
+void test("a page saved once is served with its site gone, and no POST ever reaches the site", async () => {
+  const site = await startSite();
+  const from = (host: string) => (host === "forms.example" ? site.origin : undefined);
+  const saving = await startSavedServer({ folder, from });
+  const first = await ask(saving.port, "forms.example", "/jobs/1?a=b");
+  assert.deepEqual(first, {
+    status: 200,
+    type: "text/html; charset=utf-8",
+    body: "<h1>Support engineer</h1>",
+  });
+  assert.equal((await ask(saving.port, "forms.example", "/jobs/1", "POST")).status, 403);
+  assert.equal((await ask(saving.port, "adverts.example", "/pixel")).status, 404);
+  await saving.close();
+  await site.stop();
+  assert.deepEqual(site.seen, ["GET /jobs/1?a=b"]);
+
+  const served = await startSavedServer({ folder });
+  assert.deepEqual(await ask(served.port, "forms.example", "/jobs/1?a=b"), first);
+  assert.equal((await ask(served.port, "forms.example", "/jobs/2")).status, 404);
+  await ask(served.port, "forms.example", "/jobs/1", "POST");
+  assert.deepEqual(served.sent, [
+    { method: "POST", address: "https://forms.example/jobs/1", body: "first_name=Rana" },
+  ]);
+  assert.deepEqual(served.missed, ["https://forms.example/jobs/2"]);
+  await served.close();
+});
