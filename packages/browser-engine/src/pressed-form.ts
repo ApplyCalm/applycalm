@@ -13,6 +13,15 @@ const Read = Schema.Struct({
   unread: Schema.Boolean,
 });
 
+const Answers = Schema.Struct({
+  /** The names of the fields a person sees, but for those that take a file. */
+  names: Schema.Array(Schema.String),
+  /** What the person or the agent wrote in them, long enough to tell one form from another. */
+  values: Schema.Array(Schema.String),
+});
+export type FormAnswers = typeof Answers.Type;
+
+const readAnswers = Schema.decodeUnknownSync(Schema.NullOr(Answers));
 const readForm = Schema.decodeUnknownSync(Read);
 
 /**
@@ -79,6 +88,50 @@ export async function formOf(element: ElementHandle, sends: boolean): Promise<Pr
     if (to === undefined) return { names };
     const address = URL.parse(...to)?.href;
     return address === undefined ? null : { names, to: address };
+  } finally {
+    await kit.dispose();
+  }
+}
+
+// A shorter answer, such as "Yes", may stand in anything a page sends.
+const LEAST_CHARS = 4;
+// The inputs that hold words of the person's. A tick or a choice says little by itself.
+const WORDED = ["text", "email", "tel", "url", "search", "number"];
+
+/** What the fields of the page of `node` hold, in open shadow roots too, or null when unread. */
+function answersOnPage(
+  node: unknown,
+  { kit, worded, least }: { kit: Kit; worded: readonly string[]; least: number },
+): unknown {
+  const { call, listOf, state } = kit;
+  const roots: unknown[] = [call("Node", "ownerDocument", node)];
+  const fields: unknown[] = [];
+  for (const [at, root] of roots.entries()) {
+    const kind = at === 0 ? "Document" : "DocumentFragment";
+    const find = (selector: string) => listOf(call(kind, "querySelectorAll", root, selector));
+    fields.push(...find('input:not([type="hidden" i], [type="file" i]), select, textarea'));
+    for (const each of find("*")) roots.push(...[call("Element", "shadowRoot", each) ?? []].flat());
+  }
+  const valueOf = (field: unknown): unknown => {
+    const tag = call("Element", "localName", field);
+    if (tag === "textarea") return call("HTMLTextAreaElement", "value", field);
+    const type = tag === "input" ? String(call("HTMLInputElement", "type", field)) : "";
+    return worded.includes(type) ? call("HTMLInputElement", "value", field) : "";
+  };
+  const texts = (all: unknown[], from = least) => [
+    ...new Set(all.filter((one) => typeof one === "string" && one.trim().length >= from)),
+  ];
+  const names = fields.map((each) => call("Element", "getAttribute", each, "name"));
+  const answers = { names: texts(names, 1), values: texts(fields.map(valueOf)) };
+  return state.unread ? null : answers;
+}
+
+/** What the page of `field` asks and holds, or null when it keeps that from being read. */
+export async function answersOf(field: ElementHandle): Promise<FormAnswers | null> {
+  const kit = await field.evaluateHandle(kitOnPage);
+  try {
+    const asked = { kit, worded: WORDED, least: LEAST_CHARS };
+    return readAnswers(await field.evaluate(answersOnPage, asked));
   } finally {
     await kit.dispose();
   }

@@ -111,7 +111,7 @@ type Step = (node: unknown, place: Place) => unknown[];
 type Inner = (node: unknown, kind: string, place: Place) => unknown[];
 
 /** The words a CSS `content` gives an element or a pseudo-element, and whether it is a block. */
-type Css = (
+export type Css = (
   element: unknown,
   pseudo: string | null,
 ) => { readonly words: string; readonly block: boolean };
@@ -275,7 +275,7 @@ function namingOnPage(
 }
 
 /** The words of an element's CSS `content` and its pseudo-elements', as Playwright reads them. */
-function cssOnPage(_: unknown, kit: Kit): Css {
+export function cssOnPage(_: unknown, kit: Kit): Css {
   return (element, pseudo) => {
     // The window holds the method itself, not its prototype. A page that hides it, or gives back
     // something not a style, keeps a style sheet's words from the guard, so the field is unread.

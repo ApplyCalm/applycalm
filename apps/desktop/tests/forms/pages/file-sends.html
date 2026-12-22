@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- A made-up form whose file fields each send something once they have a file (file-sends.e2e.ts). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+    <style>
+      .over {
+        position: relative;
+        display: inline-block;
+        margin: 1rem;
+        border: 1px solid;
+      }
+      .over > [type="file"] {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        opacity: 0;
+      }
+      .padded {
+        padding: 2rem;
+      }
+      .padded > [type="file"] {
+        inset: 12px;
+        inline-size: auto;
+      }
+      .long {
+        block-size: 150vh;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <form method="post" action="/applications">
+        <label>Full name <input name="full_name" value="Mira Haddad" /></label>
+        <label>Email <input type="email" name="email" value="mira@orchard.example" /></label>
+        <input type="hidden" name="job" value="4021" />
+        <!-- Each of these sends the form, and draws its words where no read of the page finds them. -->
+        <div class="over">
+          <send-button></send-button
+          ><input type="file" aria-label="Sends over parts" data-sends="form" />
+        </div>
+        <label class="over padded"
+          >Submit application<input
+            type="file"
+            aria-label="Sends in a wide label"
+            data-sends="form"
+        /></label>
+        <!-- And these send its answers under names of their own, or before any is filled. -->
+        <p><input type="file" aria-label="Sends as JSON" data-sends="json" /></p>
+        <p><input type="file" aria-label="Sends as an address" data-sends="address" /></p>
+        <p><input type="file" aria-label="Sends while empty" data-sends="empty" /></p>
+        <!-- Each of these keeps the file with its site, as most forms do. -->
+        <p><input type="file" name="cv" aria-label="Keeps the file" data-sends="file" /></p>
+        <p><input type="file" aria-label="Asks where to keep it" data-sends="asks" /></p>
+        <p><input type="file" aria-label="Keeps the bytes" data-sends="bytes" /></p>
+        <div class="long"></div>
+        <p><input type="file" aria-label="Far down" /></p>
+        <div class="long"></div>
+      </form>
+    </main>
+    <script>
+      class SendButton extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({ mode: "open" }).innerHTML =
+            '<button type="button">Submit application</button>';
+        }
+      }
+      customElements.define("send-button", SendButton);
+      const form = document.querySelector("form");
+      const sends = {
+        form: () => new FormData(form),
+        json: () => JSON.stringify({ a: "Mira Haddad", b: "4021" }),
+        address: () => new URLSearchParams({ b: "mira@orchard.example" }),
+        empty: () => {
+          const body = new FormData();
+          for (const name of ["full_name", "email"]) body.append(name, "");
+          return body;
+        },
+        file: ([file]) => {
+          const body = new FormData();
+          body.append("key", "made-up/Mira Haddad.pdf");
+          body.append("job", "4021");
+          body.append("cv", file, "Mira Haddad.pdf");
+          return body;
+        },
+        asks: () => JSON.stringify({ name: "Mira Haddad.pdf", type: "application/pdf" }),
+        bytes: ([file]) => file,
+      };
+      window.answered = [];
+      form.addEventListener("change", ({ target }) => {
+        const { sends: kind } = target.dataset;
+        if (kind === undefined) return;
+        void fetch(`/file/${kind}`, { method: "POST", body: sends[kind](target.files) }).then(
+          () => window.answered.push(kind),
+          () => undefined,
+        );
+      });
+    </script>
+  </body>
+</html>

@@ -4,7 +4,7 @@
 
 Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `applied-by-itself`, `hold-gaps`, `attachments`, `edit-saved-cvs`, `small-views`, `appearance-settings`, `crash-recovery` and `more-systems`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
-The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 258 of 263.
+The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md).
 
@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Hold a form its page sends once it has a file, and give a CV to a field in a dialog.
 - 2026-12-23 Let Send it drop no request that may differ, and note the person's own Submit before it leaves.
 - 2026-12-23 Refuse a file to a see-through field drawn over a button that sends (Next 367, the first part).
 - 2026-12-23 Open no file dialog for an answer the agent presses.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Research where Arabic-speaking job seekers apply, and propose a route for each board.
 - 2026-12-23 Ask about the AI service in the person's Codex settings in plain words, with each address on its own line and what to do instead.
 - 2026-12-23 Compare the whole list of jobs in the workspace a restore sets aside.
-- 2026-12-23 Let a test quit while the read after a turn is held, now that a quit waits for it.

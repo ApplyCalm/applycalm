@@ -14,7 +14,7 @@ import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded } from "./step.ts";
 
 // A request reaches the hold a moment after the press, and the agent's next act ends the hold.
-const HEARD_MS = 250;
+export const HEARD_MS = 250;
 const MOST_HEARD_MS = 3000;
 const POLL_MS = 50;
 
