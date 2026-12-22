@@ -114,9 +114,10 @@ function readState(): PageSnapshot {
       if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
     }
   };
-  for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets])
-    walk(sheet.cssRules);
-  const sheetHash = `${String(ruleCount)}:${(sheetSeed >>> 0).toString(16)}`;
+  const sheets = [...document.styleSheets, ...document.adoptedStyleSheets];
+  for (const sheet of sheets) walk(sheet.cssRules);
+  const enabled = sheets.map((sheet) => (sheet.disabled ? "0" : "1")).join("");
+  const sheetHash = `${enabled}:${String(ruleCount)}:${(sheetSeed >>> 0).toString(16)}`;
   const root = document.documentElement;
   const body = document.body;
   const controls = [...body.querySelectorAll("input, textarea, select")].map((el) =>

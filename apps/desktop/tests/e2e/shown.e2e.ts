@@ -54,6 +54,20 @@ void test(
       });
       await assert.rejects(shown(field), /input placeholder/);
       await page.evaluate((index) => document.styleSheets[0]?.deleteRule(index), rule);
+      await page.evaluate(() => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync("input::placeholder { text-align: end }");
+        sheet.disabled = true;
+        document.adoptedStyleSheets.push(sheet);
+      });
+      await shown(field);
+      await page.evaluate(() => {
+        const sheet = document.adoptedStyleSheets.at(-1);
+        if (!sheet) throw new Error("Missing placeholder stylesheet");
+        sheet.disabled = false;
+      });
+      await assert.rejects(shown(field), /input placeholder/);
+      await page.evaluate(() => document.adoptedStyleSheets.pop() !== undefined);
       await field.evaluate((node) => {
         const label = document.createElement("label");
         label.textContent = "عنوان";
