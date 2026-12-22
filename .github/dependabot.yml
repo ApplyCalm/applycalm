@@ -1,4 +1,4 @@
-# One pull request per package, so each upgrade is its own change with its own check run.
+# Keep upgrades separate unless the steps must use the same version.
 version: 2
 updates:
   - package-ecosystem: bun
@@ -13,6 +13,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # CodeQL refuses to analyze a database initialized by a different action version.
+    groups:
+      codeql:
+        patterns:
+          - "github/codeql-action/*"
     # Wait a week after a release. Most hijacked releases are pulled within that time.
     cooldown:
       default-days: 7
