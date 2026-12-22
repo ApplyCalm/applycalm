@@ -9,12 +9,13 @@ import {
   isFocused,
   pickOptionElement,
   readLinkedIds,
-  readOptionLabels,
+  readShownOptions,
 } from "./combobox-page.ts";
-import { isUnsafeOptionText } from "./combobox-safety.ts";
+import { optionRefusal } from "./combobox-safety.ts";
 import type { Element as Control } from "./guard/act.ts";
 
-const DEBOUNCE_WAIT_MS = 500;
+// How long a list may take to show the option: its site may answer it.
+const LOAD_MS = 4000;
 const POLL_SLICE_MS = 40;
 
 /** What an open list offers: its first options' words, and whether it holds more. */
@@ -102,12 +103,11 @@ export interface WaitState {
   readonly page: WebContents;
   readonly ended: AbortSignal;
   readonly stillAtWork: () => void;
-  readonly loadMs?: number;
 }
 
 /**
- * Waits for the option to show: a moment for the page to filter a list that shows others, and up
- * to `loadMs` for one that shows none yet, as while its site answers.
+ * Waits for the option to show. A list that shows others is waited for as long as an empty one,
+ * since it may keep the options it had until its site answers.
  */
 export async function waitAndReprobe(
   element: ElementHandle,
@@ -115,16 +115,14 @@ export async function waitAndReprobe(
   option: string,
   state: WaitState,
 ): Promise<ProbeResult> {
-  const started = Date.now();
-  const loadMs = state.loadMs ?? DEBOUNCE_WAIT_MS;
+  const deadline = Date.now() + LOAD_MS;
   let probe = await probeOption(element, before, option);
   try {
     while (
       probe.element === null &&
       ["no_listbox", "no_options", "no_match"].includes(String(probe.status))
     ) {
-      const limit = probe.status === "no_match" ? DEBOUNCE_WAIT_MS : loadMs;
-      const remaining = started + limit - Date.now();
+      const remaining = deadline - Date.now();
       if (remaining <= 0) break;
       state.stillAtWork();
       await waitNodeSlice(Math.min(remaining, POLL_SLICE_MS), state.ended);
@@ -141,8 +139,8 @@ export async function waitAndReprobe(
 }
 
 /**
- * The words of the options `element`'s open list shows, so a refusal can name them. One that reads
- * as a field only the person fills, or holds an odd character, is left out, as it is never chosen.
+ * The words of the options `element`'s open list shows, so a refusal can name them. One the guard
+ * would not click, as a value only the person gives or one switched off, is left out.
  */
 export async function offeredIn(
   element: ElementHandle,
@@ -150,11 +148,21 @@ export async function offeredIn(
   control: Control,
 ): Promise<Offered> {
   const boxes = await resolveCandidateBoxes(element, before);
+  const shown = await boxes.evaluateHandle(readShownOptions);
   try {
-    const { labels, more } = await boxes.evaluate(readOptionLabels);
-    const groups = [control.name, ...(control.groups ?? [])];
-    return { options: labels.filter((label) => !isUnsafeOptionText(groups, [label])), more };
+    const { words, more } = await shown.evaluate((read) => ({
+      words: read.options.map((option) => option.words),
+      more: read.more,
+    }));
+    const safe = new Set<string>();
+    for (const [index, said] of words.entries()) {
+      const option = await shown.evaluateHandle((read, i) => read.options[i]?.element, index);
+      const target = option.asElement();
+      if (target !== null && (await optionRefusal(target, control)) === undefined) safe.add(said);
+      await option.dispose();
+    }
+    return { options: [...safe], more };
   } finally {
-    await boxes.dispose();
+    await Promise.all([shown.dispose(), boxes.dispose()]);
   }
 }

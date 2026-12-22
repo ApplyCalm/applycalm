@@ -20,59 +20,116 @@
         <label for="country">Country</label>
         <input id="country" role="combobox" aria-controls="country-list" aria-expanded="false" />
         <div id="country-list" role="listbox" hidden></div>
+        <label for="office">Office</label>
+        <input id="office" role="combobox" aria-controls="office-list" aria-expanded="false" />
+        <div id="office-list" role="listbox" hidden></div>
+        <label for="state">State</label>
+        <input id="state" role="combobox" aria-controls="state-list" aria-expanded="false" />
+        <div id="state-list" role="listbox" hidden></div>
+        <span id="notice-name">Notice period</span>
+        <div
+          id="notice"
+          role="combobox"
+          tabindex="0"
+          aria-labelledby="notice-name"
+          aria-controls="notice-list"
+          aria-expanded="false"
+        >
+          Select...
+        </div>
+        <div id="notice-list" role="listbox" hidden></div>
       </form>
     </main>
     <script>
       // Each list answers after `wait` ms, as one that asks its site for the options does. While
-      // it waits, `loading` shows an open list with no option in it, and else no list at all.
-      function list(id, { wait, loading, answers }) {
+      // it waits, `loading` shows an open list with no option in it, `keeps` the options it had,
+      // and else no list at all. One that `hides` closes when it finds nothing.
+      function list(id, { wait, loading, keeps, hides, answers }) {
         const field = document.getElementById(id);
         const box = document.getElementById(`${id}-list`);
         let latest = 0;
         const draw = (options) => {
           box.replaceChildren(
-            ...options.map((text) => {
+            ...options.map((one) => {
+              const { text, label, group, value, off } =
+                typeof one === "string" ? { text: one } : one;
               const option = document.createElement("div");
               option.setAttribute("role", "option");
               option.textContent = text;
+              if (label) option.setAttribute("aria-label", label);
+              if (value) option.dataset.value = value;
+              if (off) option.setAttribute("aria-disabled", "true");
               option.addEventListener("click", () => {
-                field.value = text;
+                if ("value" in field) field.value = text;
+                else field.textContent = text;
                 box.hidden = true;
               });
-              return option;
+              if (!group) return option;
+              const around = document.createElement("div");
+              around.setAttribute("role", "group");
+              around.setAttribute("aria-label", group);
+              around.append(option);
+              return around;
             }),
           );
           if (options.length === 0) box.textContent = "No options";
-          box.hidden = false;
+          box.hidden = hides && options.length === 0;
         };
         const ask = () => {
           const asked = (latest += 1);
-          const found = answers(field.value.trim().toLowerCase());
-          if (wait === 0) return draw(found);
-          box.textContent = "Loading...";
-          box.hidden = !loading;
+          const typed = (field.value ?? "").trim().toLowerCase();
+          const found = answers(typed);
+          if (wait === 0 || (keeps && typed === "")) return draw(found);
+          if (!keeps) {
+            box.textContent = "Loading...";
+            box.hidden = !loading;
+          }
           setTimeout(() => {
             if (asked === latest) draw(found);
           }, wait);
         };
         field.addEventListener("input", ask);
         field.addEventListener("keydown", ({ key }) => {
-          if (key === "ArrowDown" && wait === 0) ask();
+          if (key === "ArrowDown" && (wait === 0 || keeps)) ask();
           if (key !== "Escape") return;
           latest += 1;
           box.hidden = true;
         });
+        if (!("value" in field)) field.addEventListener("focus", ask);
       }
       const holding = (options) => (typed) =>
-        options.filter((one) => one.toLowerCase().includes(typed));
+        options.filter((one) => (one.text ?? one).toLowerCase().includes(typed));
       const SCHOOLS = ["Orchard Lane College", "Harbour College"];
       const CITIES = ["Dublin, Ireland", "Dublin, Ohio, United States"];
-      const SOURCES = ["A friend", "A job board", "National ID office", "Zero\u200bwidth", " "];
+      const SOURCES = [
+        "A friend",
+        "A job board",
+        "National ID office",
+        "Zero\u200bwidth",
+        "\ufeffA mark",
+        " ",
+        { text: "AB 4421", label: "Passport number" },
+        { text: "CD 5532", group: "Passport number" },
+        { text: "Choose one", off: true },
+      ];
+      const OFFICES = ["Cairo", "Lisbon", "Oslo"];
+      const STATES = [
+        { text: "Georgia, United States", value: "Georgia" },
+        { text: "Georgia", value: "GE" },
+      ];
       const COUNTRIES = Array.from({ length: 70 }, (_, at) => `Country ${at + 1}`);
       list("school", { wait: 1500, loading: true, answers: holding(SCHOOLS) });
       list("city", { wait: 1500, loading: false, answers: holding(CITIES) });
       list("source", { wait: 0, loading: false, answers: holding(SOURCES) });
       list("country", { wait: 0, loading: false, answers: holding(COUNTRIES) });
+      list("office", {
+        wait: 1500,
+        keeps: true,
+        hides: true,
+        answers: (typed) => (typed === "" ? OFFICES.slice(0, 2) : holding(OFFICES)(typed)),
+      });
+      list("state", { wait: 0, answers: holding(STATES) });
+      list("notice", { wait: 1500, loading: true, answers: holding(["One month", "Two months"]) });
     </script>
   </body>
 </html>

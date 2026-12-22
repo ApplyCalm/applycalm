@@ -287,12 +287,14 @@ export function pickOptionElement(boxes: unknown, option: string) {
     });
   const matches = () => {
     const options = shown();
-    const values = options.filter(
+    // The words come before the page's own value, which no one sees and may be another option's words.
+    const texts = options.filter((el) => textMatch(Reflect.apply(textOf, el, [])));
+    if (texts.length) return texts;
+    const labels = options.filter((el) => textMatch(attr(el, "aria-label")));
+    if (labels.length || wanted === "") return labels;
+    return options.filter(
       (el) => attr(el, "data-value") === option || attr(el, "value") === option,
     );
-    if (wanted !== "" && values.length) return values;
-    const texts = options.filter((el) => textMatch(Reflect.apply(textOf, el, [])));
-    return texts.length ? texts : options.filter((el) => textMatch(attr(el, "aria-label")));
   };
   const hits = matches();
   if (hits.length === 0) return shown().length === 0 ? "no_options" : "no_match";
@@ -310,12 +312,15 @@ export function pickOptionElement(boxes: unknown, option: string) {
 }
 
 /**
- * The words of the first 50 options `boxes` show, each by its text or else its `aria-label`, as
- * `pickOptionElement` matches them, and whether there are more. Words past 300 characters are left
- * out, since a cut option would match nothing.
+ * The first 50 options `boxes` show, each with its text, or else its `aria-label`, and whether
+ * there are more. Longer words than 300 characters are left out, since a cut option would match
+ * nothing.
  */
-export function readOptionLabels(boxes: unknown): { labels: string[]; more: boolean } {
-  const none = { labels: [], more: false };
+export function readShownOptions(boxes: unknown): {
+  options: { element: unknown; words: string }[];
+  more: boolean;
+} {
+  const none = { options: [], more: false };
   if (!Array.isArray(boxes)) return none;
   const specs =
     "Element.querySelectorAll Element.getBoundingClientRect Element.getAttribute Node.textContent";
@@ -339,23 +344,21 @@ export function readOptionLabels(boxes: unknown): { labels: string[]; more: bool
       r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
     );
   };
-  const all = new Set<string>();
-  for (const box of boxes) {
+  const all = boxes.flatMap((box) => {
     const list: ArrayLike<unknown> = Reflect.apply(elQuery, box, ['[role~="option" i]']);
-    for (const option of Array.from(list).filter(visible)) {
-      const said = [
-        Reflect.apply(textOf, option, []),
-        Reflect.apply(getAttr, option, ["aria-label"]),
-      ];
-      const words = said.map((raw) =>
-        String(raw ?? "")
-          .replace(/\s+/g, " ")
-          .trim(),
-      );
-      all.add(words.find(Boolean) ?? "");
-    }
-  }
-  const named = [...all].filter(Boolean);
-  const labels = named.filter((label) => label.length <= 300).slice(0, 50);
-  return { labels, more: labels.length < named.length };
+    return Array.from(list)
+      .filter(visible)
+      .flatMap((element) => {
+        const said: unknown[] = [
+          Reflect.apply(textOf, element, []),
+          Reflect.apply(getAttr, element, ["aria-label"]),
+        ];
+        const words = said
+          .map((one) => (typeof one === "string" ? one.replace(/\s+/g, " ").trim() : ""))
+          .find((one) => one !== "");
+        return words === undefined ? [] : [{ element, words }];
+      });
+  });
+  const options = all.filter(({ words }) => words.length <= 300).slice(0, 50);
+  return { options, more: options.length < all.length };
 }
