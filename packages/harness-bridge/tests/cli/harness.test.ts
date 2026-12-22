@@ -1,5 +1,6 @@
 // The four providers ApplyCalm starts by their own command line tool, on stand-ins for the tools.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Fiber, Result } from "effect";
 import { cliHarness } from "../../src/cli/harness.ts";
@@ -51,7 +52,7 @@ void test("a stopped turn ends the tool at once", () =>
     assert.ok(Date.now() - before < 5000);
   }));
 
-void test("Grok Build runs with its own tools refused, and fails when it still used its shell", async () => {
+void test("Grok Build runs with its own tools refused, and fails when it still used one or another server", async () => {
   await withTool("grok", async (tool) => {
     assert.equal(await tool.run("grok-one"), "completed");
     assert.deepEqual(tool.said, ["Filled"]);
@@ -63,7 +64,8 @@ void test("Grok Build runs with its own tools refused, and fails when it still u
     // The person's rules, hooks and plugins for other agents are in the home folder.
     assert.match(await tool.kept("env"), /"HOME":"[^"]*\/run\/home"/);
   });
-  await withTool("grok", async (tool) => assert.equal(await tool.run("shell"), "lockdown"));
+  for (const model of ["shell", "read", "server", "file"])
+    await withTool("grok", async (tool) => assert.equal(await tool.run(model), "lockdown", model));
   await withTool("grok", async (tool) =>
     assert.equal(await tool.run("grok-one", [picture]), "pictures"),
   );
@@ -74,11 +76,21 @@ void test("Antigravity and Kiro take the model, the tools and the prompt over th
     assert.equal(await tool.run("two"), "completed");
     assert.deepEqual(tool.said, ["Filled"]);
     const asked = await tool.kept("asked");
-    assert.match(asked, /"append":"Only fill the form\./);
+    assert.match(asked, /"forceAllToolsEager":true/);
+    const agent = await tool.kept("run/gemini/config/agents/applycalm.md");
+    assert.match(
+      agent,
+      /\ntools: \[read_file\]\nexcludeDefaultComponents: true\n[^]*---\nOnly fill the form\./,
+    );
+    assert.match(await tool.kept("calls"), /"acp","--agent","applycalm"/);
     assert.match(asked, /"name":"Authorization","value":"Bearer sample-token"/);
     const settings = await tool.kept("run/gemini/antigravity-cli/settings.json");
-    for (const refused of ["command(*)", "write_file(*)", "search_web(*)", "subagent(*)"])
+    assert.match(settings, /"agentMode":"default"/);
+    for (const refused of ["command(*)", "write_file(*)", "read_url(*)", "execute_url(*)"])
       assert.ok(settings.includes(refused), refused);
+    const results = join(tool.cwd, "gemini", "antigravity-cli", "brain");
+    const allow = JSON.stringify(["mcp(applycalm/*)", `read_file(${results})`]);
+    assert.ok(settings.includes(`"allow":${allow}`), settings);
   });
   await withTool("kiro", async (tool) => {
     assert.equal(await tool.run("two"), "completed");
@@ -86,6 +98,34 @@ void test("Antigravity and Kiro take the model, the tools and the prompt over th
     assert.match(agent, /"prompt":"Only fill the form\.[^]*"tools":\["@applycalm"\]/);
     assert.match(await tool.kept("asked"), /"configId":"mode","value":"applycalm"/);
   });
+});
+
+void test("a tool beyond ApplyCalm's ends a turn of Antigravity and of Kiro", async () => {
+  for (const provider of ["antigravity", "kiro"] as const)
+    await withTool(provider, async (tool) => {
+      tool.stray();
+      assert.equal(await tool.run("two"), "lockdown", provider);
+      assert.deepEqual(tool.said, [], provider);
+    });
+});
+
+const read = (path: string) =>
+  withTool("antigravity", async (tool) => {
+    tool.stray(path.replace("<run>", tool.cwd));
+    return tool.run("two");
+  });
+
+// Antigravity saves a long result to a file there and tells the agent to read it.
+void test("Antigravity reads the results it saved in the run's own folder and no other file", async () => {
+  const own = "<run>/gemini/antigravity-cli";
+  assert.equal(await read(`${own}/brain/s/.system_generated/steps/4/output.txt`), "completed");
+  for (const other of [
+    `${own}/settings.json`,
+    `${own}/brain/../settings.json`,
+    `${own}/brains/a`,
+    "a",
+  ])
+    assert.equal(await read(other), "lockdown", other);
 });
 
 void test("no provider runs a model its tool did not take", () =>

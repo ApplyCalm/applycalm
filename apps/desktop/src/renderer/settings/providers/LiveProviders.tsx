@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
-import type { CodexAccount } from "../../../shared/settings.ts";
+import type { CodexAccount, OpenCodeChoice, PiEffort } from "../../../shared/settings.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
@@ -343,6 +343,17 @@ function useProviderNotices(checks: Checks, visible: boolean) {
   return { installations, notices, setNotices, notify };
 }
 
+const agentChoices = ({ settings, choose }: SettingsState) => ({
+  piModel: settings.piModel,
+  piEffort: settings.piEffort,
+  onPi: (piModel: string, piEffort?: PiEffort) =>
+    choose({ piModel, ...(piEffort ? { piEffort } : {}) }),
+  cliModel: settings.cliModel,
+  onCli: (cliModel: string) => choose({ cliModel }),
+  openCode: settings.openCode,
+  onOpenCode: (openCode: OpenCodeChoice) => choose({ openCode }),
+});
+
 function CheckedProviders({ state, selected, selectedAccount, visible }: LiveProvidersProps) {
   const { settings } = state;
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
@@ -367,11 +378,7 @@ function CheckedProviders({ state, selected, selectedAccount, visible }: LivePro
       codex={checking ? "loading" : checks.codex}
       accounts={{ list, inUse: settings.codexAccount ?? null, ...accountViews.known }}
       pickerState={state}
-      piModel={settings.piModel}
-      piEffort={settings.piEffort}
-      onPi={(piModel, piEffort) => state.choose({ piModel, ...(piEffort ? { piEffort } : {}) })}
-      openCode={settings.openCode}
-      onOpenCode={(openCode) => state.choose({ openCode })}
+      {...agentChoices(state)}
       savedPath={settings.codexPath ?? ""}
       savedModel={settings.codexModel ?? ""}
       savedEffort={settings.codexEffort ?? ""}

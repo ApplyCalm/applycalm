@@ -1,12 +1,15 @@
+import { isCliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { TFunction } from "i18next";
 import { Download, ExternalLink } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
+import { cliOf } from "../../../shared/settings.ts";
 import { StatusLine, Version } from "./ProvidersPanel.tsx";
 import { type CheckPhase, providerStatus } from "./provider-status.ts";
 import { foundInWords, type ProviderStatus, providerName } from "./provider-words.ts";
+import { CliRows, type CliProps } from "./CliRows.tsx";
 import { PiRows, type PiProps } from "./PiRows.tsx";
 import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
@@ -146,14 +149,15 @@ export function LocationRow({
   );
 }
 
-/** Whether ApplyCalm runs applications with this provider in this version. */
-export function RunsRow({ id }: { readonly id: ProviderId }) {
+/** Codex runs applications with no model to choose first. */
+export function RunsRow() {
   const { t } = useTranslation();
-  const words =
-    id === "codex"
-      ? t("settings.providers.runsYes")
-      : t("settings.providers.runsNotYet", { name: providerName(t, id) });
-  return <SettingsRow title={t("settings.providers.runsRow")} description={words} />;
+  return (
+    <SettingsRow
+      title={t("settings.providers.runsRow")}
+      description={t("settings.providers.runsYes")}
+    />
+  );
 }
 
 /** What the status row says about a provider ApplyCalm only finds. */
@@ -163,7 +167,7 @@ export function foundWords(t: TFunction, provider: ProviderOverview) {
       ? t("settings.providers.pi.available")
       : provider.id === "opencode"
         ? t("settings.providers.openCode.available")
-        : t("settings.providers.state.found");
+        : t("settings.providers.cli.available", { name: providerName(t, provider.id) });
   if (provider.state === "error") return t("settings.providers.state.error");
   return provider.desktopApp
     ? t("settings.providers.state.missingDesktop")
@@ -217,7 +221,7 @@ export function InstallButtons(props: InstallButtonsProps) {
   );
 }
 
-interface ProviderDetailProps extends OpenCodeProps, PiProps {
+interface ProviderDetailProps extends OpenCodeProps, PiProps, CliProps {
   readonly provider: ProviderOverview;
   readonly phase: CheckPhase;
   readonly refreshing?: boolean;
@@ -230,12 +234,17 @@ interface ProviderDetailProps extends OpenCodeProps, PiProps {
 
 function statusWords(
   t: TFunction,
-  { provider, phase, piModel, openCode, refreshing }: ProviderDetailProps,
+  { provider, phase, piModel, openCode, cliModel, refreshing }: ProviderDetailProps,
 ) {
   if (refreshing || phase === "checking") return t("settings.providers.checking");
   if (provider.id === "pi" && piModel && provider.state === "found")
     return t("settings.providers.pi.saved", { model: piModel });
-  const model = provider.id === "opencode" ? openCode?.model : undefined;
+  const model =
+    provider.id === "opencode"
+      ? openCode?.model
+      : cliOf(cliModel) === provider.id
+        ? cliModel?.slice(provider.id.length + 1)
+        : undefined;
   if (model && provider.state === "found")
     return t("settings.providers.openCode.current", { model });
   return phase === "failed" ? t("settings.providers.checkFailed") : foundWords(t, provider);
@@ -262,6 +271,36 @@ function useOpenCodeKey(provider: ProviderOverview, phase: CheckPhase) {
   const key = JSON.stringify([provider.binaryPath, provider.version]);
   if (last !== key) remember(key);
   return key;
+}
+
+/** The models of the selected provider, and the one new applications start with. */
+function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string | undefined }) {
+  const { provider, phase, refreshing, openCodeKey } = props;
+  return provider.id === "pi" ? (
+    <PiRows
+      key={phase === "answered" && provider.state === "missing" ? "missing" : "pi"}
+      {...props}
+      installed={provider.state === "found"}
+      checking={refreshing || phase === "checking"}
+    />
+  ) : provider.id === "opencode" ? (
+    <OpenCodeRows
+      key={openCodeKey}
+      refreshing={!!refreshing}
+      pickerState={props.pickerState}
+      available={provider.state === "found"}
+      openCode={props.openCode}
+      onOpenCode={props.onOpenCode}
+    />
+  ) : isCliProvider(provider.id) ? (
+    <CliRows
+      key={provider.id}
+      provider={provider.id}
+      installed={provider.state === "found"}
+      cliModel={props.cliModel}
+      onCli={props.onCli}
+    />
+  ) : null;
 }
 
 /** The selected provider’s status, installation and model settings. */
@@ -299,25 +338,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
           part="status"
         />
         <LocationRow provider={provider} />
-        {provider.id === "pi" ? (
-          <PiRows
-            key={phase === "answered" && provider.state === "missing" ? "missing" : "pi"}
-            {...props}
-            installed={provider.state === "found"}
-            checking={refreshing || phase === "checking"}
-          />
-        ) : provider.id === "opencode" ? (
-          <OpenCodeRows
-            key={openCodeKey}
-            refreshing={!!refreshing}
-            pickerState={props.pickerState}
-            available={provider.state === "found"}
-            openCode={props.openCode}
-            onOpenCode={props.onOpenCode}
-          />
-        ) : (
-          <RunsRow id={provider.id} />
-        )}
+        <ModelRows {...props} openCodeKey={openCodeKey} />
       </div>
     </>
   );

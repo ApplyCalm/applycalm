@@ -3,6 +3,7 @@
 // reason, failed with what Codex said, or waiting for the person's word on a provider.
 import { EntryKeptOut } from "@applycalm/core/cvs";
 import { ModelNotInCatalog, ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
+import { CliFailure } from "@applycalm/harness-bridge/cli/provider";
 import { PiFailure } from "@applycalm/harness-bridge/pi/harness";
 import { AcpFailure } from "@applycalm/harness-bridge/opencode/harness";
 import { PicturesUnsupported } from "@applycalm/harness-bridge/codex/traits";
@@ -40,7 +41,7 @@ function failedWith(error: unknown): TurnEnd {
     return { state: "failed", note: { kind: "ended", reason: "modelNotListed" } };
   if (
     error instanceof PicturesUnsupported ||
-    (error instanceof PiFailure && error.step === "pictures")
+    ((error instanceof PiFailure || error instanceof CliFailure) && error.step === "pictures")
   )
     return { state: "failed", note: { kind: "ended", reason: "picturesUnsupported" } };
   // The person reads why in Codex's own words, as T3 Code shows a provider's failure.
@@ -48,6 +49,8 @@ function failedWith(error: unknown): TurnEnd {
     return { state: "failed", note: { kind: "ended", reason: "codexError", said: error.message } };
   if (error instanceof PiFailure && error.step === "link")
     return { state: "failed", note: { kind: "ended", reason: "piLink" } };
+  if (error instanceof CliFailure && error.step === "link")
+    return { state: "failed", note: { kind: "ended", reason: "cliLink" } };
   if (error instanceof AcpFailure && error.step === "tinyfish")
     return { state: "failed", note: { kind: "ended", reason: "tinyfishKey" } };
   const reason = reasonOf(error);

@@ -1,4 +1,5 @@
 // The person's interface settings, shared by the main process and the page.
+import { type CliProvider, cliModelOf, cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import { piLevels } from "@applycalm/harness-bridge/pi/model-options";
 import { Schema } from "effect";
 import { LookSchema } from "./browser.ts";
@@ -69,9 +70,37 @@ export const PiModels = Schema.Array(
 );
 export type PiModels = typeof PiModels.Type;
 export const parsePiModels = Schema.decodeUnknownSync(PiModels);
+export const CliProviderSchema = Schema.Literals(cliProviders);
+/** A provider with its own command line tool and one of its models, such as `claude/opus`. */
+export const CliModelId = SafeSingleLine(200).check(
+  Schema.isPattern(/^[a-z]+\/[a-zA-Z0-9]/u),
+  Schema.makeFilter((id) => cliModelOf(id) !== undefined),
+);
+export const isCliModelId = Schema.is(CliModelId);
+export const CliModels = Schema.Array(Schema.Struct({ id: CliModelId, name: SafeSingleLine(200) }));
+/** What a provider's own tool answered when asked for its models. */
+export const CliCatalogSchema = Schema.Struct({
+  state: Schema.Literals(["models", "missing", "signedOut", "failed"]),
+  models: CliModels,
+});
+export type CliCatalog = typeof CliCatalogSchema.Type;
+export const parseCliCatalog = Schema.decodeUnknownSync(CliCatalogSchema);
+export const CliReadSchema = Schema.Struct({
+  provider: CliProviderSchema,
+  /** Asks the tool again, whatever it answered before. */
+  fresh: Schema.optionalKey(Schema.Literal(true)),
+});
+export type CliRead = typeof CliReadSchema.Type;
+export const CliFoundSchema = Schema.Array(CliProviderSchema);
+export const parseCliFound = Schema.decodeUnknownSync(CliFoundSchema);
+/** The provider `id` belongs to when it names a model of a provider with its own tool. */
+export const cliOf = (id: string | null | undefined): CliProvider | undefined =>
+  id ? cliModelOf(id)?.provider : undefined;
+
 const oneAgent = Schema.makeFilter(
-  (item: { piModel?: string; piEffort?: string; openCode?: unknown }) =>
-    item.piModel === undefined ? item.piEffort === undefined : item.openCode === undefined,
+  (item: { piModel?: string; piEffort?: string; openCode?: unknown; cliModel?: string }) =>
+    (item.piModel !== undefined || item.piEffort === undefined) &&
+    [item.piModel, item.openCode, item.cliModel].filter((agent) => agent !== undefined).length < 2,
 );
 const OpenCodeChoiceSchema = Schema.Struct({
   source: ModelSourceSchema,
@@ -95,6 +124,7 @@ export const SettingsSchema = Schema.Struct({
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
+  cliModel: Schema.optionalKey(CliModelId),
   language: LanguageSchema,
   appearance: AppearanceSchema,
   /** The look every tab of the browser starts with. Omitted, its pages look as the app does. */
@@ -142,6 +172,7 @@ export const SettingsChangeSchema = Schema.Struct({
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
+  cliModel: Schema.optionalKey(CliModelId),
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
   browserLook: Schema.optionalKey(LookSchema),

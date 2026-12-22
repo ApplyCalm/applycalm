@@ -13,6 +13,8 @@ import {
   fakeHarness,
   type FakeReply,
 } from "@applycalm/harness-bridge/fake-harness";
+import { cliHarness } from "@applycalm/harness-bridge/cli/harness";
+import type { CliProvider, CliSetup } from "@applycalm/harness-bridge/cli/provider";
 import { piHarness, type PiSetup, withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
 import { openCodeHarness } from "@applycalm/harness-bridge/opencode/harness";
 import type { Installation } from "@applycalm/harness-bridge/opencode/probe";
@@ -204,6 +206,7 @@ export function chosenSetup(choice: CodexChoice) {
 export type PickedCodex = Omit<CodexChoice, "program"> & {
   readonly openCode?: OpenCodeChoice;
   readonly piModel?: string;
+  readonly cliModel?: string;
 };
 
 export interface HarnessCallbacks {
@@ -214,6 +217,7 @@ export interface HarnessCallbacks {
   readonly quitting?: AbortSignal | undefined;
   readonly pi?: () => { setup: PiSetup | undefined; keys: Readonly<Record<string, string>> };
   readonly openCode?: () => Installation | undefined;
+  readonly cli?: (provider: CliProvider) => CliSetup | undefined;
   readonly deletionFailed?: () => void;
   /** Reads Settings' Codex choice for each run. */
   readonly codex?: (() => CodexChoice) | undefined;
@@ -350,6 +354,11 @@ export function importHarness(
       if (!turns) return pi;
       const fake = nextFake(turns);
       return { runTurn: fake.runTurn, runSearch: pi.runSearch };
+    }
+    if (picked?.cliModel) {
+      const cli = cliHarness((id) => callbacks.cli?.(id), picked.cliModel);
+      if (!cli) throw new Error("The saved model names no provider ApplyCalm runs.");
+      return turns ? nextFake(turns) : cli;
     }
     if (picked?.openCode)
       return turns

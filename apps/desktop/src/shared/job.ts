@@ -4,7 +4,12 @@ import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { SENT_MAX } from "./sent-job.ts";
-import { CodexAccountIdSchema, OpenCodeModelId, SafeSingleLine } from "./settings.ts";
+import {
+  CliProviderSchema,
+  CodexAccountIdSchema,
+  OpenCodeModelId,
+  SafeSingleLine,
+} from "./settings.ts";
 
 /** What the person sent from the box of a new application: a job link, or a company and role. */
 export const SentLinkSchema = Schema.String.check(
@@ -106,6 +111,7 @@ export type CvChoice = typeof CvChoiceSchema.Type;
 export const AgentSchema = Schema.Struct({
   pi: Schema.optionalKey(Schema.Literal(true)),
   openCode: Schema.optionalKey(Schema.Literal(true)),
+  cli: Schema.optionalKey(CliProviderSchema),
   account: Schema.NullOr(CodexAccountIdSchema),
   model: Schema.NullOr(SafeSingleLine(200)),
   effort: Schema.NullOr(SafeSingleLine(40)),
@@ -118,6 +124,7 @@ export const AgentPickSchema = Schema.Struct({
   application: ApplicationIdSchema,
   pi: Schema.optionalKey(Schema.Literal(true)),
   openCode: Schema.optionalKey(Schema.Literal(true)),
+  cli: Schema.optionalKey(CliProviderSchema),
   account: Schema.optionalKey(AgentSchema.fields.account),
   model: Schema.optionalKey(AgentSchema.fields.model),
   effort: Schema.optionalKey(AgentSchema.fields.effort),
@@ -203,6 +210,7 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("agentUsed"),
     pi: Schema.optionalKey(Schema.Literal(true)),
     openCode: Schema.optionalKey(Schema.Literal(true)),
+    cli: Schema.optionalKey(CliProviderSchema),
     account: Schema.NullOr(Schema.String),
     accountName: Schema.NullOr(Schema.String),
     model: Schema.NullOr(Schema.String),

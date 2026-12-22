@@ -7,11 +7,12 @@ import {
   type ProviderOverview,
   type ProvidersOverview,
 } from "../../../shared/providers.ts";
-import type {
-  OpenCodeChoice,
-  CodexAccount,
-  CodexAccountAdd,
-  Language,
+import {
+  cliOf,
+  type OpenCodeChoice,
+  type CodexAccount,
+  type CodexAccountAdd,
+  type Language,
 } from "../../../shared/settings.ts";
 import { elapsedShort } from "../../format.ts";
 import { useLanguage } from "../../i18n.ts";
@@ -24,9 +25,11 @@ import {
   type CodexDetailProps,
   StatusRow,
 } from "./CodexDetail.tsx";
+import type { CliProps } from "./CliRows.tsx";
 import type { PiProps } from "./PiRows.tsx";
 import { ProviderDetail, type ProviderNotice } from "./ProviderDetail.tsx";
 import { type CheckPhase, codexStatus, type CodexView, providerStatus } from "./provider-status.ts";
+import { providerName } from "./provider-words.ts";
 import { type ProviderRow, ProvidersPanel } from "./ProvidersPanel.tsx";
 
 /** The providers' check while it runs, when it fails, and its answer. */
@@ -76,7 +79,7 @@ export interface ProvidersActions extends Omit<
   readonly onBrowseHome: () => Promise<string | undefined>;
 }
 
-export interface ProvidersSectionProps extends PiProps {
+export interface ProvidersSectionProps extends PiProps, CliProps {
   readonly installations?: (
     id: ProviderId,
   ) => { readonly read: ProvidersRead; readonly refreshing: boolean } | undefined;
@@ -202,6 +205,21 @@ function sharingHome(
   return sharing;
 }
 
+/** The agents besides Codex, with the model of the one in use. */
+const choicesOf = (props: ProvidersSectionProps) => ({
+  piModel: props.piModel,
+  piEffort: props.piEffort,
+  onPi: props.onPi,
+  cliModel: props.cliModel,
+  onCli: props.onCli,
+  openCode: props.openCode,
+  onOpenCode: props.onOpenCode,
+});
+
+/** The provider new applications start with, when it is not Codex. */
+const otherInUse = ({ piModel, openCode, cliModel }: ProvidersSectionProps) =>
+  piModel ? "pi" : openCode ? "opencode" : cliOf(cliModel);
+
 /** The props of the Codex page of the person's own home, or of `account`. */
 function codexPageProps(
   props: ProvidersSectionProps,
@@ -215,6 +233,7 @@ function codexPageProps(
   const view = account === undefined ? props.codex : (accounts.views[account.id] ?? "loading");
   const sharing = sharingHome(accounts, account, view, t);
   const inUse = accounts.list.find((candidate) => candidate.id === accounts.inUse);
+  const provider = otherInUse(props);
   const busy =
     props.signingOut !== undefined
       ? "otherSignIn"
@@ -233,14 +252,11 @@ function codexPageProps(
       account,
       sharing,
       holdsDefault: accounts.holder === undefined ? undefined : accounts.holder === account?.id,
-      anyAccount:
-        accounts.list.length > 0 || props.piModel !== undefined || props.openCode !== undefined,
-      inUse: !props.piModel && !props.openCode && (inUse?.id ?? null) === ref,
-      inUseName: props.piModel
-        ? t("settings.providers.names.pi")
-        : props.openCode
-          ? t("settings.providers.names.opencode")
-          : (inUse?.name ?? t("settings.providers.ownCodex")),
+      anyAccount: accounts.list.length > 0 || provider !== undefined,
+      inUse: !provider && (inUse?.id ?? null) === ref,
+      inUseName: provider
+        ? providerName(t, provider)
+        : (inUse?.name ?? t("settings.providers.ownCodex")),
     },
     actions: {
       ...actions,
@@ -346,11 +362,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
         ) : (
           <ProviderDetail
             pickerState={props.pickerState && { ...props.pickerState, headingRef }}
-            piModel={props.piModel}
-            piEffort={props.piEffort}
-            onPi={props.onPi}
-            openCode={props.openCode}
-            onOpenCode={props.onOpenCode}
+            {...choicesOf(props)}
             provider={overviewOf(selected, props.selected)}
             phase={phaseOf(selected)}
             refreshing={!!installation?.refreshing}

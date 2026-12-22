@@ -11,6 +11,7 @@ import {
   ReturnScanSchema,
 } from "../shared/providers.ts";
 import {
+  CliReadSchema,
   OpenCodeReadSchema,
   type CodexAccountRef,
   CodexAccountRefSchema,
@@ -36,6 +37,7 @@ import {
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import type { PiCatalog } from "./pi-catalog.ts";
+import type { CliCatalogs } from "./cli-catalog.ts";
 import { openCodeReads } from "./opencode.ts";
 import { handle } from "./ipc.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
@@ -57,6 +59,7 @@ export interface SettingsInfoServices {
   readonly codexEnv: Readonly<Record<string, string>>;
   readonly directModels: { ids?: ReadonlySet<string> };
   readonly piCatalog: PiCatalog;
+  readonly cliCatalog: CliCatalogs;
   readonly piKeys: Readonly<Record<string, string>>;
   /** Where providers' tools are looked for: the person's own folders, or a test's. */
   readonly searchRoots: SearchRoots;
@@ -237,6 +240,11 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     models.invalidate();
     return [];
   });
+  const { cliCatalog } = services;
+  handle(window, CHANNELS.getCliProviders, Schema.Undefined, () => cliCatalog.found(services));
+  handle(window, CHANNELS.getCliModels, CliReadSchema, (ask) =>
+    cliCatalog.read(services, closed.signal, ask),
+  );
   window.webContents.on("did-start-navigation", (event) => {
     if (!event.isMainFrame || event.isSameDocument) return;
     piCatalog.retire();

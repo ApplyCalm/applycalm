@@ -18,6 +18,8 @@ export const AgentChoice = Schema.Struct({
   ...codexFields,
   piModel: Schema.optionalKey(Schema.String),
   openCodeModel: Schema.optionalKey(Schema.String),
+  /** The provider with its own command line tool and the model, such as `claude/opus`. */
+  cliModel: Schema.optionalKey(Schema.String),
 });
 export type AgentChoice = typeof AgentChoice.Type;
 
@@ -31,15 +33,17 @@ export const agentChoiceOf = (application: number) =>
         ...codexFields,
         piModel: Schema.NullOr(Schema.String),
         openCodeModel: Schema.NullOr(Schema.String),
+        cliModel: Schema.NullOr(Schema.String),
       }),
       execute: (key) => sql`
-        SELECT account_id AS account, model, effort, service_tier AS serviceTier, opencode_model AS openCodeModel, pi_model AS piModel
+        SELECT account_id AS account, model, effort, service_tier AS serviceTier, opencode_model AS openCodeModel, pi_model AS piModel, cli_model AS cliModel
         FROM agent_choices WHERE application_id = ${key}
       `,
     });
     const row = Option.getOrUndefined(yield* find(application));
     if (!row) return undefined;
-    const { piModel, openCodeModel, ...rest } = row;
+    const { piModel, openCodeModel, cliModel, ...rest } = row;
+    if (cliModel !== null) return { ...rest, cliModel };
     if (piModel !== null) return { ...rest, piModel };
     return openCodeModel === null ? rest : { ...rest, openCodeModel };
   });
@@ -51,15 +55,16 @@ export const chooseAgent = (application: number, choice: AgentChoice) =>
     const sql = yield* SqlClient.SqlClient;
     const { account, model, effort, serviceTier } = choice;
     yield* sql`
-      INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model, pi_model)
-      VALUES (${application}, ${account}, ${model}, ${effort}, ${serviceTier}, ${choice.openCodeModel ?? null}, ${choice.piModel ?? null})
+      INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model)
+      VALUES (${application}, ${account}, ${model}, ${effort}, ${serviceTier}, ${choice.openCodeModel ?? null}, ${choice.piModel ?? null}, ${choice.cliModel ?? null})
       ON CONFLICT(application_id) DO UPDATE SET
         account_id = excluded.account_id,
         model = excluded.model,
         effort = excluded.effort,
         service_tier = excluded.service_tier,
         opencode_model = excluded.opencode_model,
-        pi_model = excluded.pi_model
+        pi_model = excluded.pi_model,
+        cli_model = excluded.cli_model
     `;
   });
 

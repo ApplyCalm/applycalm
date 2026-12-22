@@ -19,6 +19,7 @@ import {
   type RunAgent,
   setupOf,
   stopFor,
+  harnessOf,
 } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -104,7 +105,7 @@ async function readEntries(
 ) {
   const revision = options.recipientRevision();
   const confirmed =
-    agent.piModel || agent.openCode
+    harnessOf(agent) !== "codex"
       ? undefined
       : stopFor(agent, await providerForTurn(agent.providerFile));
   if (confirmed instanceof Error) return { kind: "refused", reason: reasonOf(confirmed) } as const;

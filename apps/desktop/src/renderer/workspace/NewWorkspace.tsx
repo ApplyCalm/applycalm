@@ -7,12 +7,15 @@ import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
+import { cliOf, type Settings } from "../../shared/settings.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
 import { DraftOwnerContext } from "./kept.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { TrainingNote } from "./TrainingNote.tsx";
+import { cliWords } from "../settings/providers/provider-words.ts";
+import { linkOnly } from "./live-agent.ts";
 import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
 
 interface NewWorkspaceProps {
@@ -32,19 +35,46 @@ function Way({ icon, text }: { readonly icon: LucideIcon; readonly text: string 
   );
 }
 
+/** Whether the agent new applications start with can't look for a job named in words. */
+const onlyLinks = ({ piModel, cliModel }: Settings) =>
+  piModel !== undefined || linkOnly({ cli: cliOf(cliModel) });
+
+/** Who gets what the person's agent sends, and what a search takes. */
+function AgentNote({ live, settings }: { readonly live: boolean; readonly settings: Settings }) {
+  const { t } = useTranslation();
+  const { piModel, openCode } = settings;
+  const cli = cliOf(settings.cliModel);
+  const notes = cli
+    ? [
+        t("training.cli", cliWords(t, cli)),
+        ...(linkOnly({ cli }) ? [t("settings.providers.cli.link", cliWords(t, cli))] : []),
+      ]
+    : piModel
+      ? [t("training.pi", { model: piModel }), t("settings.providers.pi.link")]
+      : openCode
+        ? [
+            t("training.openCode", { model: openCode.model }),
+            t("settings.providers.openCode.search"),
+          ]
+        : undefined;
+  if (!notes)
+    return <TrainingNote open={live ? () => window.applycalm.openDataControls() : undefined} />;
+  return (
+    <div className="flex flex-col gap-2 text-small text-ink-muted">
+      {notes.map((note) => (
+        <p key={note} className="wrap-anywhere">
+          {note}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Where the feed will be: the ways to add a job, what the agent does first, and what a personal
  * ChatGPT plan may do with what Codex sends.
  */
-function AddJob({
-  live,
-  model,
-  piModel,
-}: {
-  readonly piModel: string | undefined;
-  readonly live: boolean;
-  readonly model: string | undefined;
-}) {
+function AddJob({ live, settings }: { readonly live: boolean; readonly settings: Settings }) {
   const { t } = useTranslation();
   return (
     <section
@@ -56,23 +86,11 @@ function AddJob({
       </h2>
       <ul className="flex flex-col gap-3 text-body">
         <Way icon={Link} text={t("start.link")} />
-        {piModel ? null : <Way icon={Building2} text={t("start.named")} />}
+        {onlyLinks(settings) ? null : <Way icon={Building2} text={t("start.named")} />}
         <Way icon={BookmarkPlus} text={t("start.browse")} />
       </ul>
       <p className="text-small text-ink-muted">{t("start.next")}</p>
-      {piModel ? (
-        <div className="flex flex-col gap-2 text-small text-ink-muted">
-          <p className="wrap-anywhere">{t("training.pi", { model: piModel })}</p>
-          <p>{t("settings.providers.pi.link")}</p>
-        </div>
-      ) : model ? (
-        <div className="flex flex-col gap-2 text-small text-ink-muted">
-          <p className="wrap-anywhere">{t("training.openCode", { model })}</p>
-          <p>{t("settings.providers.openCode.search")}</p>
-        </div>
-      ) : (
-        <TrainingNote open={live ? () => window.applycalm.openDataControls() : undefined} />
-      )}
+      <AgentNote live={live} settings={settings} />
     </section>
   );
 }
@@ -80,6 +98,7 @@ function AddJob({
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
 export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) {
   const { t } = useTranslation();
+  const links = onlyLinks(state.settings);
   const starter = useRef<LinkStarter | undefined>(undefined);
   // Under Settings the job opens behind it, so Close goes back to the application.
   const address = use(PageAddressContext);
@@ -103,23 +122,19 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           <SidebarButton />
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
         </header>
-        <AddJob
-          piModel={state.settings.piModel}
-          live={live}
-          model={state.settings.openCode?.model}
-        />
+        <AddJob live={live} settings={state.settings} />
         {/* A link written and not sent is there when the person comes back (kept.ts). */}
         <DraftOwnerContext value={live ? "new" : undefined}>
           <Composer
             working={false}
-            placeholder={state.settings.piModel ? t("start.askLink") : t("start.ask")}
+            placeholder={links ? t("start.askLink") : t("start.ask")}
             max={SENT_MAX}
             {...(live
               ? {
                   // The box sends its words trimmed, so the spaces around them count for nothing.
                   canSend: (text: string) => {
                     const job = sentJob(text.trim());
-                    return state.settings.piModel ? job.kind === "link" : job.kind !== "none";
+                    return links ? job.kind === "link" : job.kind !== "none";
                   },
                   // A start that fails gives the words back to the box, with its line.
                   onSend: async (text: string) => {

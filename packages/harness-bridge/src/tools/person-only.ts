@@ -251,6 +251,9 @@ export function askVerdict(ask: QuestionAsk, ms = READ_MS): AskVerdict {
   if (draft !== "" && names(`${question}\n${draft}`))
     return refused(reads.over() ? "long" : "draft");
   if (offered !== "" && names(`${question}\n${offered}`)) return refused("options");
+  // The card shows the three together, so a draft and an option can name a field between them.
+  if (draft !== "" && offered !== "" && names(`${question}\n${draft}\n${offered}`))
+    return refused("options");
   const yesNo =
     oneLine(question, (line) => heldOnly(line, reads.holds)) &&
     oneLine(question, (line) => holdsField(line, reads.holds));

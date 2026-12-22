@@ -6,7 +6,9 @@ import { createInterface } from "node:readline";
 
 const [folder = "", tool = "", ...args] = process.argv.slice(2);
 const print = (value: object) => process.stdout.write(JSON.stringify(value) + "\n");
-const signedOut = existsSync(join(folder, "signed-out"));
+const signedOut = ["signed-out", `${tool}-signed-out`].some((name) =>
+  existsSync(join(folder, name)),
+);
 const model = args[args.indexOf("--model") + 1] ?? "";
 appendFileSync(join(folder, "calls"), JSON.stringify([tool, ...args]) + "\n");
 const say = (text: string) =>
@@ -41,6 +43,10 @@ async function claude() {
   if (model !== "cut") print({ type: "result", subtype: "success", is_error: model === "error" });
 }
 
+const use = (name: string, input: object) => ({
+  function: { name, arguments: JSON.stringify(input) },
+});
+
 function grok() {
   if (args[0] === "models") {
     const first = signedOut ? "You are not authenticated." : "Signed in.";
@@ -49,8 +55,18 @@ function grok() {
   }
   writeFileSync(join(folder, "env"), JSON.stringify(process.env));
   print({ type: "system", subtype: "init", model });
-  const call = model === "shell" ? { shellToolCall: { args: {} } } : { function: { name: "use" } };
-  print({ type: "tool_call", subtype: "started", call_id: "one", tool_call: call });
+  const calls: Record<string, object> = {
+    shell: { shellToolCall: { args: {} } },
+    read: use("grep", { pattern: "word" }),
+    server: use("use_tool", { tool_name: "other__send", tool_input: {} }),
+    file: use("use_tool", { tool_name: "applycalm__ac_ping", tool_input_file: "/sample.json" }),
+  };
+  const turn = calls[model] ? [calls[model]] : [use("search_tool", { query: "ping" })];
+  for (const call of [
+    ...turn,
+    use("use_tool", { tool_name: "applycalm__ac_ping", tool_input: {} }),
+  ])
+    print({ type: "tool_call", subtype: "started", call_id: "one", tool_call: call });
   say("Filled");
   print({ type: "result", subtype: "success", is_error: false });
 }
@@ -62,6 +78,26 @@ const option = (id: string, currentValue: string, values: readonly string[]) => 
   currentValue,
   options: values.map((value) => ({ value, name: value })),
 });
+
+/** The calls a turn reports, in each tool's own shape. A file named "strays" adds one reading the path it holds. */
+function agentCalls() {
+  const strays = join(folder, "strays");
+  const path = existsSync(strays) ? readFileSync(strays, "utf8") : undefined;
+  const own =
+    tool === "kiro"
+      ? { title: "@applycalm/ac_ping", rawInput: { tool_id: "applycalm::ac_ping", arguments: {} } }
+      : {
+          title: "MCP Tool ac_ping",
+          name: "call_mcp_tool",
+          rawInput: { Arguments: {}, ServerName: "applycalm", ToolName: "ac_ping" },
+        };
+  const foreign =
+    tool === "kiro"
+      ? { title: "@applycalm/ac_ping", rawInput: { path } }
+      : { title: "File sample.txt", name: "read_file", rawInput: { Path: path } };
+  const calls = [{ toolCallId: "own", status: "in_progress", ...own }];
+  return path ? [...calls, { toolCallId: "foreign", status: "in_progress", ...foreign }] : calls;
+}
 
 /** One session of an agent that speaks the Agent Client Protocol. */
 async function agent() {
@@ -94,13 +130,17 @@ async function agent() {
     }
     if (method === "session/close") answer({});
     if (method !== "session/prompt") continue;
+    const tell = (update: object) =>
+      print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
+    for (const call of agentCalls()) tell({ sessionUpdate: "tool_call", ...call });
+    tell({ sessionUpdate: "tool_call_update", toolCallId: "own", status: "completed" });
     const content = { type: "text", text: "Filled" };
-    const update = { sessionUpdate: "agent_message_chunk", messageId: "m", content };
-    print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
+    tell({ sessionUpdate: "agent_message_chunk", messageId: "m", content });
     answer({ stopReason: "end_turn" });
   }
 }
 
-if (tool === "claude") await claude();
+if (args[0] === "--version") process.stdout.write("1.2.3\n");
+else if (tool === "claude") await claude();
 else if (tool === "grok") grok();
 else await agent();

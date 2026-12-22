@@ -3,7 +3,7 @@ import type { Agent } from "../../shared/job.ts";
 import type { PickPart } from "./AgentTraits.tsx";
 
 export const sourceOf = (agent: Agent) =>
-  agent.pi ? "pi" : agent.openCode ? "openCode" : (agent.account ?? "codex");
+  agent.cli ?? (agent.pi ? "pi" : agent.openCode ? "openCode" : (agent.account ?? "codex"));
 
 export function usePickResult(pick: PickPart) {
   const [failed, setFailed] = useState(false);

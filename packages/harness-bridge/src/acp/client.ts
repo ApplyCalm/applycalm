@@ -16,6 +16,8 @@ export interface AcpCommand {
   readonly session?: Pick<acp.NewSessionRequest, "mcpServers" | "_meta">;
   /** The options set on the new session and then checked, in place of the OpenCode agent's own. */
   readonly select?: readonly Selection[];
+  /** Whether a tool call the agent reports is one it may make. Any other ends the turn. */
+  readonly allows?: (call: acp.SessionUpdate) => boolean;
 }
 
 export type Selection = readonly [id: string, value: string];
@@ -270,6 +272,20 @@ export function replies(turn: HarnessTurn | SearchTurn) {
   };
 }
 
+const lockdown = () => new AcpFailure({ step: "lockdown" });
+
+// A later update of a call can leave out the tool's name, so an allowed call is known by its id.
+function callsOf({ allows }: AcpCommand) {
+  const known = new Set<string>();
+  return (update: acp.SessionUpdate): boolean => {
+    if (!allows) return true;
+    if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update")
+      return true;
+    if (allows(update)) known.add(update.toolCallId);
+    return known.has(update.toolCallId);
+  };
+}
+
 export const runAcp = (
   command: AcpCommand,
   turn: HarnessTurn | SearchTurn,
@@ -279,8 +295,12 @@ export const runAcp = (
   Effect.suspend(() => {
     let active: string | undefined;
     const answers = replies(turn);
+    const locked = new AbortController();
+    const allowed = callsOf(command);
     const receive = ({ sessionId, update }: acp.SessionNotification) => {
-      if (sessionId === active) answers.receive(update);
+      if (sessionId !== active) return;
+      if (!allowed(update)) locked.abort();
+      answers.receive(update);
     };
     return withSession(
       command,
@@ -299,9 +319,10 @@ export const runAcp = (
             agent.request(
               session.prompt,
               { sessionId: opened.sessionId, prompt: content(turn) },
-              { ...bounded, cancellationSignal: signal },
+              { ...bounded, cancellationSignal: AbortSignal.any([signal, locked.signal]) },
             ),
           ).pipe(
+            Effect.mapError((error) => (locked.signal.aborted ? lockdown() : error)),
             Effect.ensuring(
               Effect.promise(() => {
                 active = undefined;
@@ -309,6 +330,7 @@ export const runAcp = (
               }),
             ),
           );
+          if (locked.signal.aborted) return yield* Effect.fail(lockdown());
           return result.stopReason === "end_turn" ? "completed" : result.stopReason;
         }),
       deletionFailed,

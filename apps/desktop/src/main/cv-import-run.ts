@@ -9,6 +9,7 @@ import {
   ServerNameTaken,
   type UserSetup,
 } from "@applycalm/harness-bridge/codex/lockdown";
+import { CliFailure } from "@applycalm/harness-bridge/cli/provider";
 import { PiFailure } from "@applycalm/harness-bridge/pi/harness";
 import { AcpFailure } from "@applycalm/harness-bridge/opencode/harness";
 import { CodexNotFound, CodexSignedOut, NoModel } from "@applycalm/harness-bridge/codex/probe";
@@ -40,6 +41,7 @@ export type ConfirmedProvider = UserSetup["provider"];
 const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReason])[] = [
   [AcpFailure, "openCodeFailed"],
   [PiFailure, "piFailed"],
+  [CliFailure, "cliFailed"],
   [CodexNotFound, "codexMissing"],
   [SignInLocked, "signInLocked"],
   [CodexSignedOut, "signedOut"],
@@ -64,6 +66,8 @@ export function reasonOf(error: unknown): RefusedReason {
     (error.step === "effort" || error.step === "set_thinking_level")
   )
     return "piEffort";
+  if (error instanceof CliFailure && error.step === "missing") return "cliMissing";
+  if (error instanceof CliFailure && error.step === "sign-in") return "cliSignedOut";
   if (error instanceof AcpFailure && error.step === "cleanup") return "openCodeCleanup";
   const known = REASONS.find(([kind]) => error instanceof kind);
   if (known === undefined) throw error;

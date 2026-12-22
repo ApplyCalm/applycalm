@@ -1,6 +1,7 @@
 // Host runner for read-only helper agent sessions (ARCHITECTURE §3.7). Each helper gets its own
 // isolated folder, locked-down harness, read-only profile MCP tools, turn deadline, and awaited
 // teardown when its parent turn stops.
+import type { HarnessId } from "./run-agent.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -47,7 +48,7 @@ export interface HelperRunnerOptions {
   readonly workspace: Workspace;
   readonly folder: string;
   readonly runs: string;
-  readonly harnessId: "codex" | "opencode" | "pi";
+  readonly harnessId: HarnessId;
   readonly harness: (confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
   readonly providers: ProviderStore | undefined;
   readonly application: number;

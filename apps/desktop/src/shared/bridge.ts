@@ -40,7 +40,10 @@ import type {
   StudyInput,
 } from "./profile.ts";
 import type { KeptRecord, Move } from "./record.ts";
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type {
+  CliCatalog,
+  CliRead,
   CodexAccountAdd,
   CodexAccountAdded,
   CodexAccountRef,
@@ -80,6 +83,8 @@ export const CHANNELS = {
   chooseCodexBinary: "settings:choose-codex-binary",
   getPiModels: "settings:pi-models",
   getOpenCodeModels: "settings:opencode-models",
+  getCliProviders: "settings:cli-providers",
+  getCliModels: "settings:cli-models",
   getProviders: "settings:providers",
   installProvider: "settings:provider-install",
   cancelProviderInstall: "settings:provider-install-cancel",
@@ -336,6 +341,9 @@ export interface ApplyCalmBridge {
   /** A refresh retires the last model list even when Pi has been removed. */
   readonly getPiModels: (mode?: "refresh") => Promise<PiModels>;
   readonly getOpenCodeModels: (request: OpenCodeRead) => Promise<OpenCodeModels>;
+  /** The providers with a command line tool of their own that are on this computer. */
+  readonly getCliProviders: () => Promise<readonly CliProvider[]>;
+  readonly getCliModels: (request: CliRead) => Promise<CliCatalog>;
   /** Return scans cover Pi or the other five tools. Codex accounts use manual Refresh. */
   readonly getProviders: (only?: ReturnScan) => Promise<ProvidersOverview>;
   /** Runs the vendor's own install script for provider `id`, then finds its tool again. */

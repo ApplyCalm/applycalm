@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, ContentText, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
+import { cliWords } from "../settings/providers/provider-words.ts";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 
@@ -28,8 +29,8 @@ const BY_PERSON: readonly RunEnd[] = ["byPerson", "tookControl", "sentForm", "ot
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const actions = useRunActions();
-  const words = useEndWords();
-  const why = useWhyWords(words);
+  const words = useEndWords(item.cli);
+  const why = useWhyWords(words, item.cli);
   const retryOff = actions?.retryOff === true;
   const whyOnly = retryOff || (item.reason === "tookControl" && actions?.handBackOff === true);
   // The person's own end takes a quiet mark.
@@ -60,9 +61,15 @@ const markOf = (reason: RunEnd) => {
 };
 
 /** Each reason's words by its whole key, so every message is found where it is used. */
-function useEndWords(): Record<RunEnd, string> {
+function useEndWords(cli: Item<"ended">["cli"]): Record<RunEnd, string> {
   const { t } = useTranslation();
+  const tool = cliWords(t, cli ?? "claude");
   return {
+    cliFailed: t("run.ended.cliFailed", tool),
+    cliMissing: t("run.ended.cliMissing", tool),
+    cliSignedOut: t("run.ended.cliSignedOut", tool),
+    cliLink: t("settings.providers.cli.link", tool),
+    cliStopped: t("run.ended.cliStopped", tool),
     piPictures: t("run.ended.piPictures"),
     sentForm: t("run.ended.sentForm"),
     piEffort: t("run.ended.piEffort"),
@@ -107,10 +114,18 @@ function useEndWords(): Record<RunEnd, string> {
  * Each reason's words without a step the person can't take: pressing Try again where it starts no
  * turn, or Hand back where it is not offered.
  */
-function useWhyWords(words: Record<RunEnd, string>): Record<RunEnd, string> {
+function useWhyWords(
+  words: Record<RunEnd, string>,
+  cli: Item<"ended">["cli"],
+): Record<RunEnd, string> {
   const { t } = useTranslation();
+  const tool = cliWords(t, cli ?? "claude");
   return {
     ...words,
+    cliFailed: t("run.endedWhy.cliFailed", tool),
+    cliMissing: t("run.endedWhy.cliMissing", tool),
+    cliSignedOut: t("run.endedWhy.cliSignedOut", tool),
+    cliStopped: t("run.endedWhy.cliStopped", tool),
     sentForm: t("run.endedWhy.sentForm"),
     tookControl: t("run.endedWhy.tookControl"),
     piPictures: t("run.endedWhy.piPictures"),

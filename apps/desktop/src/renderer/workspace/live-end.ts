@@ -1,6 +1,7 @@
 // A run's end in the live Workspace's feed, worded for the agent that ran the run and not one
 // picked since, for a Send it that stopped a job link's turn, and for the work still left
 // (Next 338).
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { type FeedEvent, type JobView, knownEnd } from "../../shared/job.ts";
 import type { FeedItem } from "../preview/model.ts";
 
@@ -8,6 +9,8 @@ import type { FeedItem } from "../preview/model.ts";
 export interface EndingRun {
   readonly view: JobView;
   readonly ranPi: boolean;
+  /** The provider with its own command line tool that ran it, if one did. */
+  readonly ranCli: CliProvider | undefined;
   readonly last: FeedEvent | undefined;
   /** The application is at work and its posting open, so a fix or an answer still has a use. */
   readonly workOn: boolean;
@@ -19,9 +22,16 @@ export interface EndingRun {
  */
 export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingRun): FeedItem[] {
   const at = new Date(event.at);
-  const reason = knownEnd(event.reason) ? event.reason : "laterBuild";
+  const known = knownEnd(event.reason) ? event.reason : "laterBuild";
+  // These name the provider, so a run that kept none has no words for them.
+  const reason = !run.ranCli && known.startsWith("cli") ? "laterBuild" : known;
   if (reason === "postingClosed") return [];
   if (reason === "excludedCv" && event !== run.last) return [];
+  const ran = run.ranCli === undefined ? {} : { cli: run.ranCli };
+  if (run.ranCli && reason === "stopped")
+    return [{ kind: "ended", at, reason: "cliStopped", ...ran }];
+  // The words for a search with no results name Codex.
+  if (run.ranCli && reason === "noResults") return [{ kind: "ended", at, reason: "noPage" }];
   if (run.ranPi && reason === "stopped") return [{ kind: "ended", at, reason: "piStopped" }];
   if (run.ranPi && reason === "picturesUnsupported")
     return [{ kind: "ended", at, reason: "piPictures" }];
@@ -33,5 +43,5 @@ export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingR
   if (reason === "tinyfishKey" && run.view.agent.openCode === true)
     return [{ kind: "ended", at, reason, retryOff: true }];
   const said = event.said === undefined ? {} : { said: event.said };
-  return [{ kind: "ended", at, reason, ...said }];
+  return [{ kind: "ended", at, reason, ...said, ...ran }];
 }

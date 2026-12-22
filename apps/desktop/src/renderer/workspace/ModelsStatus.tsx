@@ -2,13 +2,37 @@ import { Combobox } from "@base-ui/react/combobox";
 import { Button } from "@applycalm/ui";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import type { ItemGroup, ModelBrowser } from "./picker-models.ts";
+import { SignInCommand } from "./SignInCommand.tsx";
 
 interface StatusProps {
   readonly browser: ModelBrowser;
   readonly searching: boolean;
   readonly groups: readonly ItemGroup[];
   readonly searchRef: RefObject<HTMLInputElement | null>;
+}
+
+/** Why a provider's own tab has no models to pick, with the sign-in its tool takes. */
+export function CliStatusLine({
+  provider,
+  state,
+  empty = false,
+}: Pick<NonNullable<ModelBrowser["directStatus"]["cli"]>, "provider" | "state"> & {
+  readonly empty?: boolean;
+}) {
+  const { t } = useTranslation();
+  const words = cliWords(t, provider);
+  if (state === "signedOut")
+    return (
+      <div className="flex flex-col gap-1">
+        <p>{t("settings.providers.cli.signIn", words)}</p>
+        <SignInCommand command={words.command} />
+      </div>
+    );
+  if (state === "failed") return <p>{t("settings.providers.cli.failed", words)}</p>;
+  if (state === "missing") return <p>{t("settings.providers.cli.missing", words)}</p>;
+  return empty ? <p>{t("settings.providers.cli.empty", words)}</p> : null;
 }
 
 export function ModelsStatus({ browser, searching, groups, searchRef }: StatusProps) {
@@ -38,6 +62,12 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
         {direct.piSignIn && showPiHelp ? (
           <p className="wrap-anywhere">{t("settings.providers.pi.signIn")}</p>
         ) : null}
+        {direct.cli ? <CliStatusLine {...direct.cli} /> : null}
+        {searching || browser.view === "all"
+          ? browser.cliNotReady.map((id) => (
+              <p key={id}>{t("settings.providers.cli.notReady", { name: providerName(t, id) })}</p>
+            ))
+          : null}
         {direct.openCode ? <p>{t("settings.providers.openCode.failed")}</p> : null}
         {direct.signIn ? (
           <p>{t("settings.providers.openCode.signIn")}</p>

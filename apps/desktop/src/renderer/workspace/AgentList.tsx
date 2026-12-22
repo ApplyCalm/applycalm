@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, Star } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon, IconButton, SearchBox } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
@@ -9,10 +9,11 @@ import { ModelsStatus } from "./ModelsStatus.tsx";
 import { useModelHighlight } from "./model-highlight.ts";
 import { chordLabel, heldOrComposing, onMac } from "../shortcuts.ts";
 import { HEADING, Note, type PickPart, Words } from "./AgentTraits.tsx";
-import { ModelMark, ProviderRail } from "./ProviderRail.tsx";
+import { type Marks, ModelMark, ProviderRail } from "./ProviderRail.tsx";
 import { accountOf } from "./codex-catalogs.ts";
 import {
   favoriteOf,
+  isCodexSource,
   type Item,
   type ItemGroup,
   type ModelBrowser,
@@ -20,7 +21,7 @@ import {
 } from "./picker-models.ts";
 
 interface ListProps {
-  readonly codex: ReactNode;
+  readonly marks: Marks;
   readonly label: string;
   readonly chosen: readonly Item[];
   readonly jumps: readonly Item[];
@@ -59,7 +60,7 @@ function ListItem({ item, list }: { readonly item: Item; readonly list: ListProp
       >
         {model ? (
           <span className="hidden shrink-0 text-ink-muted @sm:block">
-            <ModelMark source={item.source} codex={list.codex} />
+            <ModelMark source={item.source} marks={list.marks} />
           </span>
         ) : null}
         <Words grow choice={item} />
@@ -98,7 +99,7 @@ function ListItem({ item, list }: { readonly item: Item; readonly list: ListProp
 }
 
 interface AgentListProps {
-  readonly codex: ReactNode;
+  readonly marks: Marks;
   readonly agent: Agent;
   readonly browser: ModelBrowser;
   readonly onPick: PickPart;
@@ -216,7 +217,7 @@ function useVisible(props: AgentListProps) {
   const status = query ? browser.searchStatus : browser.status;
   const waiting = !query && browser.view === "favorites" && browser.directStatus.firstRead;
   const groups = (query ? browser.searchGroups : browser.shown)
-    .filter((group) => !waiting || group.id === "pi" || group.id === "openCode")
+    .filter((group) => !waiting || !isCodexSource(group.id))
     .map((group) => ({
       ...group,
       items: group.items.filter(
@@ -242,7 +243,7 @@ function useVisible(props: AgentListProps) {
     jumps,
     browser,
     status,
-    codex: props.codex,
+    marks: props.marks,
     label: t("composer.selectModel"),
   };
 }
@@ -323,7 +324,9 @@ function EmptyModels({
 }) {
   const { t } = useTranslation();
   const saved = browser.view === "favorites" && !searching;
-  if (!searching && (browser.view === "pi" || browser.view === "openCode")) return null;
+  const own =
+    browser.view !== "all" && browser.view !== "favorites" && !isCodexSource(browser.view);
+  if (!searching && own) return null;
   if (saved && browser.status !== undefined) return null;
   const empty = browser.favorites.entries.length
     ? t("composer.missingFavorites")
@@ -357,7 +360,7 @@ export function AgentList(props: AgentListProps) {
 
   return (
     <>
-      <ProviderRail codex={props.codex} browser={browser} select={select} close={props.onClose} />
+      <ProviderRail marks={props.marks} browser={browser} select={select} close={props.onClose} />
       <Combobox.Root
         key={revision}
         onItemHighlighted={highlight}

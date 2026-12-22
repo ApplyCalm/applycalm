@@ -1,7 +1,9 @@
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { FileSearch } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ImportReview } from "../../shared/import-review.ts";
+import { cliOf } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import type { Fields } from "../profile/form-values.ts";
@@ -51,6 +53,7 @@ function useReviewFields(review: ImportReview | undefined) {
 type ReviewState = ReturnType<typeof useReviewFields>;
 
 interface StepProps {
+  readonly cli?: CliProvider | undefined;
   readonly piModel?: string | undefined;
   readonly openCodeModel?: string | undefined;
   readonly view: ImportView;
@@ -59,7 +62,8 @@ interface StepProps {
   readonly fields: ReviewState;
 }
 
-function StepBody({ view, actions, editing, fields, openCodeModel, piModel }: StepProps) {
+function StepBody(props: StepProps) {
+  const { view, actions, editing, fields, openCodeModel, piModel, cli } = props;
   if (view.step === "choose") return <ChooseFiles actions={actions} />;
   if (view.step === "review")
     return (
@@ -75,8 +79,8 @@ function StepBody({ view, actions, editing, fields, openCodeModel, piModel }: St
   // The note stands above the files, so a long list cannot push it out of sight.
   return (
     <div className="flex flex-col gap-6">
-      {view.step === "ready" ? null : <RunNotice view={view} actions={actions} />}
-      {piModel || openCodeModel ? null : (
+      {view.step === "ready" ? null : <RunNotice view={view} actions={actions} cli={cli} />}
+      {piModel || openCodeModel || cli ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
         />
@@ -85,6 +89,7 @@ function StepBody({ view, actions, editing, fields, openCodeModel, piModel }: St
         files={view.files}
         ready
         actions={actions}
+        cli={cli}
         piModel={piModel}
         openCodeModel={openCodeModel}
       />
@@ -92,10 +97,10 @@ function StepBody({ view, actions, editing, fields, openCodeModel, piModel }: St
   );
 }
 
-function RunNotice({ view, actions }: Pick<StepProps, "view" | "actions">) {
+function RunNotice({ view, actions, cli }: Pick<StepProps, "view" | "actions" | "cli">) {
   if (view.step === "provider")
     return <ProviderQuestion provider={view.provider} confirm={actions?.confirmProvider} />;
-  if (view.step === "refused") return <RunRefused reason={view.reason} />;
+  if (view.step === "refused") return <RunRefused reason={view.reason} cli={cli} />;
   if (view.step === "failed") return <StepFailed />;
   return <NothingFound />;
 }
@@ -151,6 +156,7 @@ export function ImportPage(props: ImportPageProps) {
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">
             <StepBody
+              cli={cliOf(state.settings.cliModel)}
               piModel={state.settings.piModel}
               openCodeModel={state.settings.openCode?.model}
               view={view}

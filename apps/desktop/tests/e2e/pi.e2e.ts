@@ -131,10 +131,6 @@ for (const language of ["en", "ar"] as const) {
           path: join(shots, language + (installed ? "-key.png" : "-missing.png")),
         });
         assert.equal(await detail.locator("[data-part=pi-use]").count(), 0);
-        assert.equal(
-          await detail.getByText(say("settings.providers.runsNotYet", { name: "Pi" })).count(),
-          0,
-        );
       } finally {
         await app.close();
       }

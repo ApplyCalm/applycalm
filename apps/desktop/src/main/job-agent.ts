@@ -1,6 +1,8 @@
 import { type AgentChoice, changeAgent } from "@applycalm/core/agent-choices";
 import type { AgentPick } from "../shared/job.ts";
+import { cliOf } from "../shared/settings.ts";
 import type { JobServices } from "./job-ipc.ts";
+import { harnessOf } from "./run-agent.ts";
 
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
 
@@ -61,6 +63,24 @@ async function savePick(services: JobServices, { application, ...change }: Agent
     );
     return;
   }
+  if (change.cli) {
+    const { cli, model, account, effort, serviceTier } = change;
+    if (
+      !model ||
+      cliOf(model) !== cli ||
+      [account, effort, serviceTier].some((part) => part !== undefined)
+    )
+      throw new Error("Invalid provider choice.");
+    await services.workspace(
+      changeAgent(Number(application), {}, (stored) => {
+        const known = [services.settings().cliModel, services.agentOf(stored).cliModel];
+        if (!known.includes(model) && !services.cliListed(model))
+          throw new Error("Unknown provider model.");
+        return { ...OWN_CODEX, cliModel: model };
+      }),
+    );
+    return;
+  }
   if (change.openCode) {
     const { model, account, effort, serviceTier } = change;
     if (!model || account !== undefined || effort !== undefined || serviceTier !== undefined)
@@ -84,7 +104,7 @@ async function savePick(services: JobServices, { application, ...change }: Agent
       throw new Error(`Codex account ${account} is not in the settings.`);
   const shown = (stored: AgentChoice | undefined): AgentChoice => {
     const agent = services.agentOf(stored);
-    if (agent.piModel || agent.openCode) {
+    if (harnessOf(agent) !== "codex") {
       if (account === undefined) throw new StalePick();
       return OWN_CODEX;
     }

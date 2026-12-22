@@ -54,3 +54,10 @@ void test("the current account is read first and the browsed account leads match
     ["work", "codex", "side"],
   );
 });
+
+void test("a model of a provider's own tool is picked by its provider, and needs no save when current", () => {
+  const source = { id: "claude", name: "Claude Code", kind: "cli" } as const;
+  const item: Item = { ...model, kind: "cli", source, value: "claude/opus" };
+  assert.deepEqual(changeFor(agent, item), { cli: "claude", model: "claude/opus" });
+  assert.equal(changeFor({ ...agent, cli: "claude", model: "claude/opus" }, item), undefined);
+});
