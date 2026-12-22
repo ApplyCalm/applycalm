@@ -54,3 +54,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Add a workflow that builds and starts the installers and drafts a release. It has not run on GitHub yet.
 - 2026-12-22 Ask for a test that fails without the change.
 - 2026-12-22 Fill a job board's own form after the person's yes.
+- 2026-12-22 Mark a saved application that goes by a job board's form.
+- 2026-12-22 Start the work that finishes the roadmap, in ten branches.
+- 2026-12-22 Keep the language an application goes out in.
+- 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
+- 2026-12-22 Build a dmg and a zip for each kind of Mac, and refuse one that lets macOS load any http address.
+- 2026-12-22 Tick a box only when no button, link, summary or other label around it takes the click too.

@@ -87,6 +87,7 @@ const PAGES = {
   covered: { action: "/applications" },
   "covered-inside": {},
   "any-lists": { action: "/applications" },
+  "field-guard": { action: "/applications" },
   "button-lists": { action: "/applications" },
   "kept-focus": { action: "/applications" },
   picks: { action: "/applications" },
