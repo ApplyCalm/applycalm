@@ -26,8 +26,8 @@ const Cover = Schema.Struct({
   by: Schema.Literals(["none", "own", "other"]),
   x: Schema.Number,
   y: Schema.Number,
-  /** The words of its labels and of what is drawn over it. */
-  drawn: Schema.String,
+  /** The words of each of its labels, and of what is drawn over it. */
+  drawn: Schema.Array(Schema.String),
 });
 // What the page's own code answers is parsed.
 const readCover = Schema.decodeUnknownSync(Cover);
@@ -113,7 +113,7 @@ function coverOnPage(input: unknown, { kit, points, used, overAll, whole, centre
     const said = looks.map((each) =>
       is(each, "svg") ? call("Node", "textContent", each) : call("HTMLElement", "innerText", each),
     );
-    return { by: state.unread ? "other" : by, ...at, drawn: said.join(" ") };
+    return { by: state.unread ? "other" : by, ...at, drawn: said };
   };
   if (over === input) return answer("none");
   // A point outside the window is over nothing, and one the shadow root lacks is under another.
@@ -194,7 +194,7 @@ async function throughFrames(element: ElementHandle, at: At): Promise<boolean> {
 export async function drawnOver(
   input: ElementHandle,
   timeout: number,
-): Promise<string | undefined> {
+): Promise<readonly string[] | undefined> {
   await input.scrollIntoViewIfNeeded({ timeout });
   const asked = { used: USED, overAll: OVER_ALL, whole: WHOLE };
   const look = async (centred: boolean) =>

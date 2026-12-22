@@ -28,6 +28,9 @@ const WHOSE = setOf("your my our the this");
 const NOT = setOf("not never t doesnt dont لا لم لن");
 const ME = setOf("me لي");
 
+/** Whether a word before one that sends leaves it what the control does, as in "Easy apply". */
+export const leadsIn = (word: string): boolean => isOne(word, BEFORE);
+
 const stops = (word: string | undefined) => word === undefined || isOne(word, AFTER);
 
 /**

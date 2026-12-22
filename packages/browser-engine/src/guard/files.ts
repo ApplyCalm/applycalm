@@ -2,6 +2,7 @@
 // open, in English and Arabic, by which a read finds what stands for a file field its page hides
 // (labelled.ts). They allow nothing: the guard judges the hidden field itself, and refuses one drawn
 // as a button that also sends (ARCHITECTURE §4.4).
+import { leadsIn } from "./sends.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
 // Words that ask for a file by themselves.
@@ -45,9 +46,14 @@ const AND = setOf("and then و ثم");
 // More words than these are a page's text, and no control's.
 const MOST_WORDS = 30;
 
-/** Whether the word at `at` of `words` is one more thing a control that says them does. */
+/**
+ * Whether the word at `at` of `words` is what a control that says them does, or one more thing it
+ * does. "Click to apply" does it, and "To apply, upload your CV" tells what the file is for.
+ */
 const isDone = (words: readonly string[], at: number): boolean =>
-  at === 0 || AND.has(words[at - 1] ?? "") || (words[at]?.startsWith("و") ?? false);
+  AND.has(words[at - 1] ?? "") ||
+  (words[at]?.startsWith("و") ?? false) ||
+  (words[0] !== "to" && words.slice(0, at).every(leadsIn));
 
 const saidIn = (words: string) => wordsOf(words.replaceAll(/[&+]/g, " and "));
 

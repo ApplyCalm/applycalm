@@ -174,7 +174,7 @@ export function shownOnPage(pairs: readonly Pair[], { tools, found, search }: As
     const file = look.is(input, asked.file);
     const type = look.is(input, '[type="radio" i]') ? "radio" : "checkbox";
     const choice = look.is(input, '[role="switch" i]') ? "switch" : type;
-    const drawn = by.map(spoken).join(" ");
+    const drawn = by.map(spoken);
     const asks = file ? question(by[0], input) : "";
     const mixed = kit.call("HTMLInputElement", "indeterminate", input) === true;
     const checked = kit.call("HTMLInputElement", "checked", input) === true;
@@ -188,8 +188,8 @@ export function shownOnPage(pairs: readonly Pair[], { tools, found, search }: As
     ];
     return {
       role: file ? "button" : choice,
-      name: (asks === "" ? drawn : `${asks} ${drawn}`).slice(0, 900),
-      drawn: drawn.slice(0, 900),
+      name: [...(asks === "" ? [] : [asks]), ...drawn].join(" ").slice(0, 900),
+      drawn: drawn.map((each) => each.slice(0, 900)),
       marks,
       inTree: look.inTree(input),
     };

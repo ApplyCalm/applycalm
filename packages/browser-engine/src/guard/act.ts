@@ -42,8 +42,8 @@ export interface Element {
    * its name. Everything else here is read of the hidden control itself.
    */
   readonly hidden?: boolean;
-  /** The words a person sees on what the page draws for it, or over a choice it shows. */
-  readonly drawn?: string;
+  /** The words a person sees on each part the page draws for it, or over a choice it shows. */
+  readonly drawn?: readonly string[];
 }
 
 /** The part of a playbook the guard reads (ATS_PLAYBOOKS.md). */
@@ -276,7 +276,7 @@ function insideFolder(path: string, folder: string): boolean {
  */
 const looksSending = ({ role, name, hidden, drawn }: Element): boolean =>
   (hidden === true || drawn !== undefined) &&
-  [name, drawn ?? ""].some((words) => namesSending(words, role));
+  [name, ...(drawn ?? [])].some((words) => namesSending(words, role));
 
 const NOT_CONFIRMED: ActDecision = { verdict: "handoff", reason: "site_not_confirmed" };
 
@@ -294,7 +294,7 @@ function fieldRefusal(
   if (act.kind === "upload") {
     const takes = tagOf(element) === "input" && typeOf(element) === "file";
     // The name of a hidden one starts with its question, which tells nothing of its button.
-    const sends = element.hidden === true && alsoSends(element.drawn ?? element.name);
+    const sends = element.hidden === true && (element.drawn ?? [element.name]).some(alsoSends);
     return takes && !sends ? undefined : refuse("not_a_file_field");
   }
   const answers = act.kind === "check" && answerButton(element);

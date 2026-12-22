@@ -79,16 +79,22 @@ void test("a hidden file field whose button also sends takes no file", () => {
     "Submit application",
     "إرفاق السيرة وتقديم الطلب",
     "ارفع سيرتك ثم أرسل الطلب",
+    "Easy apply with your CV",
+    "Click to apply",
   ]) {
-    const element = { ...FILE, name: `Resume* ${drawn}`, drawn };
+    const element = { ...FILE, name: `Resume* ${drawn}`, drawn: ["Choose file", drawn] };
     assert.equal(verdictOf(UPLOAD, element), "refuse:not_a_file_field", drawn);
     // One the page shows has a line of its own, which says that it takes a file.
     assert.equal(verdictOf(UPLOAD, { ...element, hidden: false }), "allow", drawn);
   }
-  for (const drawn of ["Upload your CV to apply", "ارفع سيرتك الذاتية للتقديم"])
-    assert.equal(verdictOf(UPLOAD, { ...FILE, name: drawn, drawn }), "allow", drawn);
+  for (const drawn of [
+    "Upload your CV to apply",
+    "ارفع سيرتك الذاتية للتقديم",
+    "To apply, upload your CV",
+  ])
+    assert.equal(verdictOf(UPLOAD, { ...FILE, name: drawn, drawn: [drawn] }), "allow", drawn);
   // The words before the button are the page's, as a heading's are, and tell nothing of it.
-  const headed = { ...FILE, name: "Apply for Driver Upload CV", drawn: "Upload CV" };
+  const headed = { ...FILE, name: "Apply for Driver Upload CV", drawn: ["Upload CV"] };
   assert.equal(verdictOf(UPLOAD, headed), "allow");
 });
 
@@ -97,11 +103,17 @@ void test("a box the page shows and draws over is no choice when the drawing say
   for (const drawn of ["Submit application", "Next", "إرسال الطلب"]) {
     // The page may name the box by other words than those it draws.
     for (const name of [drawn, "News"])
-      assert.equal(verdictOf(CHECK, { ...shown, name, drawn }), "refuse:not_a_choice", drawn);
+      for (const words of [[drawn], ["News", drawn]]) {
+        const over = { ...shown, name, drawn: words };
+        assert.equal(verdictOf(CHECK, over), "refuse:not_a_choice", drawn);
+        // One the page hides may have two labels too, which the read shows as one name.
+        const hidden = { ...over, name: words.join(" "), hidden: true };
+        assert.equal(verdictOf(CHECK, hidden), "refuse:not_a_choice", drawn);
+      }
     assert.equal(verdictOf(CHECK, { ...shown, name: drawn }), "allow", drawn);
   }
   for (const drawn of ["Send me news", "أوافق على الشروط"])
-    assert.equal(verdictOf(CHECK, { ...shown, name: drawn, drawn }), "allow", drawn);
+    assert.equal(verdictOf(CHECK, { ...shown, name: drawn, drawn: [drawn] }), "allow", drawn);
 });
 
 void test("a hidden control for the person's private data is theirs, a file field too", () => {
