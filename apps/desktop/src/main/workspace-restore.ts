@@ -14,7 +14,7 @@ import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import type { BackupTrouble } from "../shared/backup.ts";
 import { SAVED, SAVED_PDF } from "./cv-saved.ts";
-import { isMissing } from "./file-errors.ts";
+import { isFileError, isMissing } from "./file-errors.ts";
 import { isSameOrInside } from "./workspace-export.ts";
 
 const WORKSPACE = "workspace";
@@ -50,9 +50,19 @@ const readMigrations = Schema.decodeUnknownSync(Migrations);
 const readCount = Schema.decodeUnknownSync(Schema.Struct({ count: Schema.Int }));
 const readPaths = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ path: Schema.String })));
 const readSound = Schema.decodeUnknownSync(Schema.Struct({ quick_check: Schema.String }));
-// SQLite's own numbers for a file it finds broken, and for one that is no database.
-const isBroken = (error: unknown) =>
-  error instanceof Error && "errcode" in error && (error.errcode === 11 || error.errcode === 26);
+// SQLite's own numbers for what the computer refuses, such as a full disk. The low byte of a longer
+// one is its kind.
+const COMPUTER_TROUBLE: ReadonlySet<number> = new Set([3, 5, 6, 7, 8, 9, 10, 13, 14]);
+
+/** The refusal of a copy whose database gave `error`, or `error` when the copy is not at fault. */
+function asRefusal(error: unknown): unknown {
+  for (let each = error; each instanceof Error; each = each.cause) {
+    if ("errcode" in each && typeof each.errcode === "number")
+      return COMPUTER_TROUBLE.has(each.errcode % 256) ? error : new BackupRefused("damaged");
+    if (Schema.isSchemaError(each)) return new BackupRefused("damaged");
+  }
+  return error;
+}
 
 const named = (id: number, name: string) => `${String(id).padStart(4, "0")}_${name}`;
 
@@ -91,13 +101,11 @@ function pathsIn(database: DatabaseSync): string[] {
   return [...folders, ...attached, ...saved];
 }
 
-/** Runs `read` on the database in `folder`, which is refused when SQLite finds it broken. */
+/** Runs `read` on the database in `folder`. */
 function onDatabase<T>(folder: string, read: (database: DatabaseSync) => T): T {
   const database = new DatabaseSync(join(folder, DATABASE_FILE));
   try {
     return read(database);
-  } catch (error) {
-    throw isBroken(error) ? new BackupRefused("damaged") : error;
   } finally {
     database.close();
   }
@@ -170,17 +178,21 @@ const partsOf = Effect.gen(function* () {
 
 /**
  * Opens the workspace in `folder`, a copy the app made in `data`, as a start does, with every
- * migration. It is refused when it lacks a part that a new workspace of this build has. Answers
- * with the paths its database names.
+ * migration. It is refused when it lacks a part that a new workspace of this build has, or holds
+ * what this build cannot read. Answers with the paths its database names.
  */
 async function opens(data: string, folder: string): Promise<string[]> {
-  onDatabase(folder, isOurs);
-  const whole = await inLook(data, (fresh) => inDatabaseOf(fresh, partsOf));
-  const has = await inDatabaseOf(folder, partsOf);
-  if (!whole.isSubsetOf(has)) throw new BackupRefused("damaged");
-  await inDatabaseOf(folder, endWorkingRuns);
-  await inDatabaseOf(folder, listApplications);
-  return onDatabase(folder, pathsIn);
+  try {
+    onDatabase(folder, isOurs);
+    const whole = await inLook(data, (fresh) => inDatabaseOf(fresh, partsOf));
+    const has = await inDatabaseOf(folder, partsOf);
+    if (!whole.isSubsetOf(has)) throw new BackupRefused("damaged");
+    await inDatabaseOf(folder, endWorkingRuns);
+    await inDatabaseOf(folder, listApplications);
+    return onDatabase(folder, pathsIn);
+  } catch (error) {
+    throw asRefusal(error);
+  }
 }
 
 export interface Backup {
@@ -245,20 +257,41 @@ function triedAside(data: string): string | undefined {
   }
 }
 
-/** Whether the workspace in `data` is one just restored, which no start has worked with yet. */
-export const isRestoreTried = (data: string): boolean => triedAside(data) !== undefined;
+/**
+ * Whether the workspace in `data` is one just restored, which no start has worked with yet. Only
+ * the box of a failed start asks. A folder it cannot read may be why the start failed, and the
+ * box says that, so it is no failure of its own here.
+ */
+export function isRestoreTried(data: string): boolean {
+  try {
+    return triedAside(data) !== undefined;
+  } catch (error) {
+    if (isFileError(error)) return false;
+    throw error;
+  }
+}
 
 /** Keeps the restored workspace in `data`, once a start has worked with it. */
 export const keepRestored = (data: string): void => removeFilesSync([join(data, TRIED)]);
 
-/** Puts the workspace set aside as `name` back. `undone` hears where the restored one is kept. */
-async function putBack(data: string, name: string, undone: (kept: string) => void): Promise<void> {
+/**
+ * Ends a restore that did not work out. The workspace to be set aside as `name` gets its place
+ * back, or keeps it where it never moved. The restored one is in that place, or still `staged`,
+ * and `undone` hears where it is kept.
+ */
+async function putBack(
+  data: string,
+  name: string,
+  staged: string | undefined,
+  undone: (kept: string) => void,
+): Promise<void> {
   const [folder, aside] = [join(data, WORKSPACE), join(data, name)];
-  if (existsSync(aside)) {
+  if (existsSync(aside) || staged !== undefined) {
+    const restored = join(data, staged ?? WORKSPACE);
     const failed = join(data, `workspace-restore-failed-${ASIDE.exec(name)?.[1] ?? ""}`);
-    const kept = existsSync(folder) ? free(failed) : failed;
-    if (existsSync(folder)) await rename(folder, kept);
-    await rename(aside, folder);
+    const kept = existsSync(restored) ? free(failed) : failed;
+    if (existsSync(restored)) await rename(restored, kept);
+    if (existsSync(aside)) await rename(aside, folder);
     undone(kept);
   }
   keepRestored(data);
@@ -266,9 +299,9 @@ async function putBack(data: string, name: string, undone: (kept: string) => voi
 
 /**
  * The workspace's folder in `data`. When the person chose a copy to restore, the present workspace
- * moves aside first and the copy takes its place. A start cut off between the two finds no
- * workspace and ends the work. When the last start on a restored workspace never got to
- * `keepRestored`, the one set aside comes back, and `undone` hears where the restored one is.
+ * moves aside first and the copy takes its place. When a start could not make both moves, or never
+ * got to `keepRestored`, the next one opens the workspace of before, and `undone` hears where the
+ * restored one is.
  */
 export async function workspaceFolder(
   data: string,
@@ -278,16 +311,24 @@ export async function workspaceFolder(
   const names = await readdir(data);
   for (const name of names.filter((each) => HALF_COPIED.test(each) || LOOK.test(each)))
     await rm(join(data, name), { recursive: true, force: true });
-  const staged = names.filter((name) => STAGED.test(name)).toSorted();
+  const [staged, ...older] = names
+    .filter((name) => STAGED.test(name))
+    .toSorted()
+    .toReversed();
+  // Only the copy chosen last is used, so the workspace set aside is always the one that was open.
+  for (const name of older) await rm(join(data, name), { recursive: true, force: true });
   const tried = triedAside(data);
-  if (staged.length === 0 && tried !== undefined) await putBack(data, tried, undone);
-  for (const name of staged) {
-    if (existsSync(folder)) {
-      const aside = free(asideOf(data, STAGED.exec(name)?.[1] ?? ""));
-      await writePrivateFile(join(data, TRIED), basename(aside), { flush: true });
-      await rename(folder, aside);
-    }
-    await rename(join(data, name), folder);
+  const moved = tried !== undefined && existsSync(folder) && existsSync(join(data, tried));
+  if (tried !== undefined && (staged === undefined || !moved)) {
+    await putBack(data, tried, staged, undone);
+    return folder;
   }
+  if (staged === undefined) return folder;
+  if (existsSync(folder)) {
+    const aside = free(asideOf(data, STAGED.exec(staged)?.[1] ?? ""));
+    await writePrivateFile(join(data, TRIED), basename(aside), { flush: true });
+    await rename(folder, aside);
+  }
+  await rename(join(data, staged), folder);
   return folder;
 }

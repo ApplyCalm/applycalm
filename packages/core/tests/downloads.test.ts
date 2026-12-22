@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import fs, {
+  chmodSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Layer } from "effect";
@@ -106,6 +115,78 @@ void test("where a disk has no links, a copy gets a free name once it is whole",
     assert.deepEqual(readdirSync(into).toSorted(), ["benefits (1).pdf", "benefits.pdf"]);
   }));
 
+void test("a copy never replaces a file another program saves as its name is chosen", () =>
+  inFolder(async (folder) => {
+    const into = join(folder, "applications", "orchard-lane", "downloads");
+    mkdirSync(into, { recursive: true });
+    const file = staged(folder, "0f3a", "%PDF-1.4 the job's benefits");
+    const { lstatSync, openSync } = fs;
+    const theirs = join(into, "benefits.pdf");
+    let saved = false;
+    const save = (at: unknown) => {
+      if (at !== theirs || saved) return;
+      saved = true;
+      writeFileSync(theirs, "the person's own");
+    };
+    // The other program is the quicker one, whether the app looks at the name or opens it.
+    fs.lstatSync = new Proxy(lstatSync, {
+      apply: (look, self, args) => {
+        const found: unknown = Reflect.apply(look, self, args);
+        save(args[0]);
+        return found;
+      },
+    });
+    fs.openSync = (at, ...rest) => {
+      save(at);
+      return openSync(at, ...rest);
+    };
+    syncBuiltinESMExports();
+    try {
+      assert.equal(await keepCopy(file, into, "benefits.pdf"), "benefits (1).pdf");
+    } finally {
+      fs.lstatSync = lstatSync;
+      fs.openSync = openSync;
+      syncBuiltinESMExports();
+    }
+    assert.equal(readFileSync(theirs, "utf8"), "the person's own");
+    const kept = join(into, "benefits (1).pdf");
+    assert.equal(readFileSync(kept, "utf8"), "%PDF-1.4 the job's benefits");
+    assert.deepEqual(readdirSync(into).toSorted(), ["benefits (1).pdf", "benefits.pdf"]);
+  }));
+
+void test("a copy that cannot take its name leaves no empty file there", () =>
+  inFolder(async (folder) => {
+    const into = join(folder, "applications", "orchard-lane", "downloads");
+    mkdirSync(into, { recursive: true });
+    const file = staged(folder, "0f3a", "%PDF-1.4 the job's benefits");
+    const { renameSync } = fs;
+    const refused = Object.assign(new Error("Refused"), { code: "EPERM" });
+    fs.renameSync = () => {
+      throw refused;
+    };
+    syncBuiltinESMExports();
+    try {
+      await assert.rejects(keepCopy(file, into, "benefits.pdf"), refused);
+    } finally {
+      fs.renameSync = renameSync;
+      syncBuiltinESMExports();
+    }
+    assert.deepEqual(readdirSync(into), []);
+  }));
+
+void test("a file with a name outside the workspace keeps the mode it has there", () =>
+  inFolder(async (folder) => {
+    const outside = join(folder, "outside.pdf");
+    writeFileSync(outside, "the person's own");
+    chmodSync(outside, 0o644);
+    const before = statSync(outside).mode;
+    mkdirSync(join(folder, "downloading"));
+    const file = join(folder, "downloading", "0f3a");
+    linkSync(outside, file);
+    await keepDownload(file, join(folder, "applications", "orchard-lane"), "benefits.pdf");
+    assert.equal(statSync(outside).mode, before);
+  }));
+
 void test("a downloads folder whose files or bytes are taken, or a disk left too empty, has no room", () =>
   inFolder(async (folder) => {
     const application = join(folder, "applications", "orchard-lane");
@@ -129,6 +210,24 @@ void test("a downloads folder whose files or bytes are taken, or a disk left too
       await noRoom(file, application, { ...roomier, free: 0 }, Number.MAX_SAFE_INTEGER),
       "disk",
     );
+  }));
+
+void test("a copy a crash cut off takes no room, and goes before the next file is kept", () =>
+  inFolder(async (folder) => {
+    const application = join(folder, "applications", "orchard-lane");
+    const into = join(application, "downloads");
+    mkdirSync(into, { recursive: true });
+    const cutOff = [".downloading.part", ".0f3a77ab-9c1d-4e2f-8a6b-5c4d3e2f1a0b.part"];
+    for (const name of cutOff) writeFileSync(join(into, name), "%PDF-1.4 cut");
+    writeFileSync(join(into, ".notes.part"), "own");
+    const file = staged(folder, "0f3a", "%PDF-1.4 ten bytes");
+    assert.equal(await noRoom(file, application, { files: 2, bytes: 21, free: 0 }), undefined);
+    assert.deepEqual(readdirSync(into), [".notes.part"]);
+    // A page's own file never gets such a name, so none of them is taken for a cut off copy.
+    for (const name of cutOff) {
+      const kept = await keepDownload(file, application, name);
+      assert.equal(cutOff.includes(kept), false, kept);
+    }
   }));
 
 void test("a page's name for a file keeps only its last part, so the file stays in downloads", () => {

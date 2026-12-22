@@ -244,6 +244,8 @@ void test("downloads that end together are kept one at a time, so the folder's r
       { file: "first.pdf", kept: true, why: undefined },
       { file: "second.pdf", kept: false, why: "full" },
     ]);
+    // Neither leaves a file or a folder where it waited.
+    assert.deepEqual(readdirSync(join(run.folder, "downloading")), []);
   } finally {
     run.close();
   }
@@ -279,7 +281,7 @@ void test("a download whose folder cannot be read is noted as not saved, and not
     const blocked = placed(run.place("blocked.pdf"));
     cameWhole(blocked, 3);
     assert.deepEqual(await run.noted(1), [{ file: "blocked.pdf", kept: false, why: undefined }]);
-    assert.equal(existsSync(blocked.path), false);
+    assert.deepEqual(readdirSync(join(run.folder, "downloading")), []);
   } finally {
     run.close();
   }
