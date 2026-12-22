@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { JOURNEYS } from "../apps/desktop/tests/e2e/journeys.ts";
 import { findAgentsFileFaults } from "./agents-file.ts";
+import { findNameFaults } from "./file-names.ts";
 import { findGuardCoverageFaults, GUARD, guardLcov } from "./guard-coverage.ts";
 import { findJourneyFaults } from "./journeys.ts";
 import { findLayerFaults, isLayerSource, readPackageExports } from "./layers.ts";
@@ -47,6 +48,7 @@ const findings: Finding[] = [
     .filter((file) => file.endsWith("package.json"))
     .flatMap((file) => findPinFaults(file, read(file), approved)),
   ...findLanguageFaults(files, skipList),
+  ...findNameFaults(files),
   ...files
     .filter((file) => file.startsWith(".githooks/"))
     .flatMap((file) => findHookFaults(file, read(file))),

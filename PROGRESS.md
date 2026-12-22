@@ -3,7 +3,6 @@
 ## Now
 
 Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `hold-gaps`, `field-guard`, `keep-data`, `applied-by-itself`, `ci-gates`, `packages`, `first-run` and `thread-basics`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `board-form`, `hold-gaps`, `field-guard`, `keep-data`, `application-language`, `applied-by-itself`, `ci-gates`, `packages`, `first-run` and `thread-basics`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 258 of 263.
 
@@ -25,18 +24,19 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-23 Let each system's build finish in the Release workflow when another one fails.
-- 2026-12-23 Rename a spike's file that Windows cannot hold, which stopped the first Release run on GitHub.
-- 2026-12-23 Run the turn tests that drive a real tab in the guard release suite too.
-- 2026-12-23 Say in the release workflow which forms its guard suite tries.
-- 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
-- 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
+- 2026-12-23 Refuse a file name that Windows cannot hold.
 - 2026-12-23 Fix what the second review of the new checks found: a helper's own test, a division in a template, a narrowed list of languages, a quoted count and an error outside a test.
 - 2026-12-23 Close the holes the council found in the new checks.
 - 2026-12-23 Close the app when a test's last picture cannot be kept, and tie known breaks to their pages.
 - 2026-12-23 The red check says one or more tests fail, which is what it found.
 - 2026-12-23 Check test coverage, journeys, unused code and plural forms, and test on macOS.
 - 2026-12-23 Test every screen in both languages, and open each with longer words.
+- 2026-12-23 Let each system's build finish in the Release workflow when another one fails.
+- 2026-12-23 Rename a spike's file that Windows cannot hold, which stopped the first Release run on GitHub.
+- 2026-12-23 Run the turn tests that drive a real tab in the guard release suite too.
+- 2026-12-23 Say in the release workflow which forms its guard suite tries.
+- 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
+- 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
 - 2026-12-23 Upgrade hono in the lockfile for a new advisory, which only an archived spike uses.
 - 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
 - 2026-12-23 Refuse an unsigned Mac build that would delete a signed one's sign-ins, and an AppImage started without its sandbox. A release's tag now has to be on main with a lockdown probe recorded.
@@ -54,8 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-22 Keep the language an application goes out in.
 - 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
 - 2026-12-22 Build a dmg and a zip for each kind of Mac, and refuse one that lets macOS load any http address.
-- 2026-12-23 The red check says one or more tests fail, which is what it found.
-- 2026-12-23 Check test coverage, journeys, unused code and plural forms, and test on macOS.
-- 2026-12-23 Test every screen in both languages, and open each with longer words.
-- 2026-12-22 Ask for a test that fails without the change.
-- 2026-12-22 Start the work that finishes the roadmap, in ten branches.

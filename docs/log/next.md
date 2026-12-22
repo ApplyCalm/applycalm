@@ -4,9 +4,6 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 
 1. [Phase 0](../ROADMAP.md) needs the owner’s written answers on employer SSO, the real Greenhouse submit request and Codex's cheapest model filling a real form.
 2. Done.
-3. Finish `tests-changed`, `red-check`, package coverage floors and the remaining [first app checks](../CHECKS.md#checks-to-build-with-the-first-app-code).
-3. Finish package coverage floors and the remaining [first app checks](../CHECKS.md#checks-to-build-with-the-first-app-code).
-2. Make the release build fail if `NSAllowsArbitraryLoads` is true. The [packaging spike](../../spikes/electron-package/README.md) only prints it.
 3. Done.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. Remove audit exceptions as electron-builder upgrades (Q103). GHSA-g3hv-75wg-m249 needs minimatch 11.0.1, GHSA-c859-jr93-m5j4 minimatch 11.0.8, GHSA-c6wh-w8c3-cv3g glob 15.0.0 and GHSA-rfgr-cjwv-66j6 semver 7.8.6. Retire GHSA-rwwr-mcmf-whxp when plist changes.
@@ -14,8 +11,6 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 7. Done.
 8. For Phase 2 Codex sign-in, use T3 Code’s `CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts`. Settle eligibility, token storage, Codex home and button branding with the owner ([roadmap](../ROADMAP.md)).
 9. A person's build accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages. Look at it again before the guard ships.
-10. Before the first message with a plural, teach the message check each language's plural keys from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic.
-9. Before the browser or the guard ships, look again at two settings of a person's build: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
 10. Done.
 11. Done.
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](../ARCHITECTURE.md)).
@@ -379,5 +374,4 @@ The stack holds 235 to 246.
 379. Two saved answers get the wrong language: an unchanged draft on an earlier build's English job is saved as unknown, and a signed amount such as ¥60,000 takes the form's language (council on the application's language).
 380. In the dark look, an open list with a search box barely stands apart from a card behind it, as both use `raised` with a faint line between. Every list of its kind shares the edge, so change them together (screen check of the application's language).
 381. Have the scripted agent try to submit the Lever and Ashby pages of the local form server in an end-to-end test. Both have a submit address, and no test opens either, so the guard release suite misses them (council on the installers).
-372. Give longer words room at the nine places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows and the browser's toolbar, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
-381. Give longer words room at the nine places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows and the browser's toolbar, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
+382. Give longer words room at the nine places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows and the browser's toolbar, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
