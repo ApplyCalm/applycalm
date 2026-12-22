@@ -151,9 +151,9 @@ No tool can prove the order in which code was typed. The checks below prove what
 
 ### 4.1 What it is
 
-A review process for ApplyCalm's own code. Several AI reviewers, from different vendors, read every code change and look for bugs and security problems. They work independently, and a person decides what happens with their findings.
+A review process for ApplyCalm's own code. Several AI reviewers, from different vendors, read each security-sensitive change and look for bugs and security problems. They work independently, and a person decides what happens with their findings.
 
-**The council advises. A human merges.** No council result approves or merges anything by itself.
+**The council advises.** No council result approves or merges anything by itself. [AGENTS.md](../AGENTS.md) says who merges.
 
 ### 4.2 Reviewers
 
@@ -192,7 +192,7 @@ Do not let reviews cause scope creep ([AGENTS.md](../AGENTS.md), rule 6). Fix bu
 
 ### 4.5 When it runs
 
-- **Every pull request that changes code.** Text-only changes are skipped. Non-guard pull requests run one council round, as the owner chose on 2026-12-05. Fix confirmed bugs and dismiss synthetic or low-value findings in writing without starting another round. A second round runs only for guard, security, lockdown, or personal-data storage changes, or when a high-severity fix rewrites core logic.
+- **Every security-sensitive pull request.** [AGENTS.md](../AGENTS.md), rule 31, lists what counts. Other pull requests rely on the checks and targeted end-to-end tests. Run at most two rounds, one on the finished change and one on the fixes. After that, only a confirmed serious bug reopens the change, as the owner chose on 2026-12-22.
 - **Keep pull request stacks to one or two levels.** Avoid deep stacks that force repeated rebases and checks across unrelated branches.
 - **Before every release,** over everything that changed since the last one.
 - **Guard-related changes also need the maintainer's own line-by-line review.** This covers the action guard, the MCP tool definitions, the harness lockdown, Electron security settings, storage of personal data, the guard fields of a playbook, and the CI configuration itself.
@@ -262,7 +262,7 @@ A pull request merges only when all of these hold:
 5. The guard release suite passes, if the change touches the guard.
 6. `bun audit`, secret scanning, CodeQL, the workflow check and the dependency review pass.
 7. Every council finding is confirmed and fixed, or dismissed in writing.
-8. A maintainer approves. While the author is the only maintainer, nobody else can approve. Gates 1 to 7 are then required checks, and the author's own read of the diff takes the place of the approval. A second person's approval becomes required for guard-related changes as soon as there is a second maintainer.
+8. The owner reads and merges a security-sensitive pull request ([AGENTS.md](../AGENTS.md), rule 31). An agent may merge any other once gates 1 to 7 pass, as the owner chose on 2026-12-22. A second person's approval becomes required for guard-related changes as soon as there is a second maintainer.
 
 ---
 
