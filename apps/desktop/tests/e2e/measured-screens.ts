@@ -103,6 +103,8 @@ export const SCREENS = [
   "profile/web-accessibility",
   "cv",
   "cv/frontend",
+  "cv/frontend/edit",
+  "cv/frontend/edit/remove",
   "cv/unused",
   "cv/empty",
   "cv/import",
