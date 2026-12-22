@@ -2,7 +2,7 @@
 
 ## Now
 
-PRs 381 and 382. Verify final CI. The owner reviews the guard, tools and checks before merging.
+PRs 374 and 375. Verify both CodeQL scans.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -370,6 +370,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Check click listeners and empty dropdown recovery on Electron (382).
+- 2026-12-22 Group CodeQL updates and pin both steps to 4.39.7.
+- 2026-12-22 Test clicks and dropdown recovery (382).
 - 2026-12-22 Protect private field reads and refuse reused options (382). Restore the Codex sign-in probe and record the remaining cache checks (381).
 - 2026-12-22 Keep the audit active for patched plist copies.
