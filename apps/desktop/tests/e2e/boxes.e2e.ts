@@ -99,6 +99,9 @@ void test(
         still: persons,
         done: acted,
         taken: ["Cancel", 0],
+        ticked: acted,
+        // In the label of another field too.
+        tickTakes: ["Cancel", 0],
       },
       nextTurn: { pressed: persons, next: ["Cancel", 0] },
       elsewhere: {

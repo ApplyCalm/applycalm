@@ -271,17 +271,15 @@ async function perform(
       ? heldChange(element, working, press)
       : asAgent(state.page, press);
   }
-  if (act.kind === "check" && control.inOthersLabel === true) {
-    // The page hears the click on that label too, and may send its form for it.
-    await heldChange(element, working, () => element.setChecked(act.checked, timeout));
-    return ACTED;
-  }
-  await asAgent(state.page, async () => {
+  const change = async () => {
     if (act.kind === "type") await element.fill(act.text, timeout);
     else if (act.kind === "check") await element.setChecked(act.checked, timeout);
     else await element.setInputFiles(act.path, timeout);
-  });
-  agentUses(state.page);
+    agentUses(state.page);
+  };
+  // The page hears a click on that label too, and may send its form for it.
+  if (control.inOthersLabel === true) await heldChange(element, working, change);
+  else await asAgent(state.page, change);
   return ACTED;
 }
 

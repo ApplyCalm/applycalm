@@ -92,7 +92,10 @@ async function refusedActs(tab: Tab) {
   ];
   const still = await answered(tab, tab.page);
   const done = await act({ kind: "select", ref: refOf("Shift"), option: "Night" });
-  return { refused, still, done, taken: await cancelled(tab, tab.page) };
+  const taken = await cancelled(tab, tab.page);
+  await pressIn(tab.page);
+  const ticked = await actOn(acting(tab), { kind: "check", name: "I can work nights" });
+  return { refused, still, done, taken, ticked, tickTakes: await cancelled(tab, tab.page) };
 }
 
 /** The person presses in the agent's tab, and then a new turn of the agent's starts on it. */
