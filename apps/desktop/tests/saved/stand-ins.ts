@@ -40,7 +40,36 @@ function placesFor(typed: string) {
   return { type: "FeatureCollection", features };
 }
 
-const CV_STORE = "https://cv-store.example";
+/** The places Ashby's page is offered for `typed`, in the shape its own server gives them. */
+export function placesNamed(typed: string) {
+  const suggestions = citiesFor(typed).map((one) => ({
+    __typename: "AutocompleteLocation",
+    name: labelOf(one),
+    geoLocationPath: [
+      {
+        __typename: "GeoLocation",
+        name: one.city,
+        type: "City",
+        providerLocationId: `made-up ${labelOf(one)}`,
+      },
+    ],
+  }));
+  return { __typename: "AutocompleteLocationResult", suggestions };
+}
+
+const SCHOOLS = ["Trinity College Dublin", "Trinity University", "University College Dublin"];
+
+/** The schools Ashby's page is offered for `typed`. */
+export const schoolsNamed = (typed: string) =>
+  SCHOOLS.filter((name) => name.toLowerCase().includes(typed.toLowerCase())).map((name) => ({
+    __typename: "CanonicalSchool",
+    id: `made-up ${name}`,
+    name,
+    domain: "school.example",
+    country: "Ireland",
+  }));
+
+export const CV_STORE = "https://cv-store.example";
 
 /** What Lever answers a CV with: what it read in the file, here wrong, as a real parser's can be. */
 const LEVER_READ = {

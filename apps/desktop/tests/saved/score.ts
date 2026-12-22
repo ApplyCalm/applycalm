@@ -1,13 +1,20 @@
 // Scores ApplyCalm's fill engine on saved copies of public forms, as the owner chose on 2026-12-22:
 // the required fields filled correctly, and nothing submitted. Run it by hand:
-//   bun apps/desktop/tests/saved/score.ts [--save] [greenhouse] [lever] [form's name ...]
+//   bun apps/desktop/tests/saved/score.ts [--save] [greenhouse] [lever] [ashby] [form's name ...]
 // With --save it makes the copies that are missing, in apps/desktop/dist/saved-forms.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { Schema } from "effect";
-import { GREENHOUSE_FORMS, LEVER_FORMS, mayCopy, type SavedForm, VISIT_HOST } from "./forms.ts";
+import {
+  ASHBY_FORMS,
+  GREENHOUSE_FORMS,
+  LEVER_FORMS,
+  mayCopy,
+  type SavedForm,
+  VISIT_HOST,
+} from "./forms.ts";
 import { copyPlace, makeCopy, readCopy, type SavedServer, startSavedServer } from "./server.ts";
 
 const root = join(import.meta.dirname, "..", "..", "dist");
@@ -68,7 +75,7 @@ async function scoreOf(form: SavedForm, server: SavedServer) {
 const from = (address: URL) => (mayCopy(address) ? address.origin : undefined);
 const server = await startSavedServer({ folder: copies, ...(save ? { from } : {}) });
 let [filled, required] = [0, 0];
-const systems = { greenhouse: GREENHOUSE_FORMS, lever: LEVER_FORMS };
+const systems = { greenhouse: GREENHOUSE_FORMS, lever: LEVER_FORMS, ashby: ASHBY_FORMS };
 const forms = Object.entries(systems).flatMap(([system, each]) =>
   each.filter(({ name }) =>
     [system, name].some((one) => names.length === 0 || names.includes(one)),
