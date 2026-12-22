@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). The [score](./docs/ENGINEERING.md) on twenty forms without one is 258 of 263. Next action: count the person's OK on a site's box as their press.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). The [score](./docs/ENGINEERING.md) on twenty forms without one is 258 of 263. Next action: merge the count of the person's OK to a box as a press.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
