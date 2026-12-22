@@ -22,6 +22,7 @@ import type { FillTurnSchema, SiteAnswer } from "../shared/job.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
+  closedOn,
   type FillSequence,
   idleFor,
   lastSteps,
@@ -54,7 +55,8 @@ import {
   takeControl,
   personDrives,
 } from "./job-tools.ts";
-import { type TurnEnd, turnEnd } from "./job-turn-end.ts";
+import { type Resumed, resumed } from "./job-resume.ts";
+import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
@@ -194,7 +196,7 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-export interface JobRuns {
+export interface JobRuns extends Resumed {
   readonly start: (sent: string, roleTitle?: string | null) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string) => Promise<StartResult>;
@@ -214,8 +216,6 @@ export interface JobRuns {
     link: string | null,
     current?: Current,
   ) => Promise<void>;
-  /** Another job or a fill already using the answer takes precedence over a delayed request. */
-  readonly stillCurrent: (application: number) => Current;
   /** Watch for input from Hand back until the fill takes over or the request falls through. */
   readonly handBack: (
     application: number,
@@ -328,7 +328,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
       [
         () => (fiber ? runs.ends.stop(fiber) : made.tools?.stop()),
         () => made.helpers?.stop(),
-        () => workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" })),
+        () => workspace(endRun(run, "failed", stoppedEnd(closedOn(runs, scope)).note)),
         ...lastSteps(options, scope, run, made.cwd),
       ],
       error,
@@ -349,7 +349,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
     savingFill(runs, scope.application, fiber, begun.made.owner);
-    const end = turnEnd(exit, runs.stoppedBy.get(fiber));
+    const end = turnEnd(exit, runs.stoppedBy.get(fiber), closedOn(runs, scope));
     if (end.state === "ended" && end.note === undefined && "missingOutput" in scope)
       missing = await scope.missingOutput();
     ended =
@@ -496,24 +496,21 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
 
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
-  const { workspace, changed } = options;
   const readers = tabReaders(options);
   const runs = sharedRuns(options, readers);
   const starting = oneAtATime();
-  const { next, unlessAtWork, stillCurrent, retry, anyWorking } = nextTurnsOf(runs, starting);
-  const kept = async (application: number, change: Parameters<Workspace>[0]) => {
-    await workspace(change);
-    changed(application);
-  };
+  const turns = nextTurnsOf(runs, starting);
+  const { next, unlessAtWork, stillCurrent, retry, anyWorking } = turns;
+  const { kept, ...resumes } = resumed(runs, turns);
   return {
     ...startsOf(next, options.agentOf),
     goOn: (application, link, confirmed, current = stillCurrent(application)) => {
-      const turns = retry(current);
-      return goOn(confirmed ? confirmedTurns(turns, confirmed) : turns, application, link);
+      const again = retry(current);
+      return goOn(confirmed ? confirmedTurns(again, confirmed) : again, application, link);
     },
     goOnUnlessAtWork: (application, link, current = stillCurrent(application)) =>
       goOn(unlessAtWork(current), application, link),
-    stillCurrent,
+    ...resumes,
     handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (id) => stopByPerson(runs, id),

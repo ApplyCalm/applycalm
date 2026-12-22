@@ -102,6 +102,11 @@ const Ended = Schema.Struct({
   said: Schema.optionalKey(Schema.String),
   /** The person's Send it on a held form stopped this job link's turn. An older build reads a Stop. */
   sentForm: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * The app closed on this turn, by a quit or a crash, with the tab the agent's or the person's
+   * (resume.ts). An older build reads a stop.
+   */
+  cutOff: Schema.optionalKey(Schema.Literals(["agent", "person"])),
 });
 /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
 const AsksProvider = Schema.Struct({

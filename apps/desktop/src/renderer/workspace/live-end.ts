@@ -29,6 +29,9 @@ export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingR
   const reason = !run.ranCli && known.startsWith("cli") ? "laterBuild" : known;
   if (reason === "postingClosed") return [];
   if (reason === "excludedCv" && event !== run.last) return [];
+  // The app closed on it, whichever agent ran. Once a later run came, no press is left to ask for.
+  if (reason === "stopped" && "cutOff" in event)
+    return [{ kind: "ended", at, reason: event === run.last ? "cutOff" : "wentOn" }];
   const ran = run.ranCli === undefined ? {} : { cli: run.ranCli };
   if (run.ranCli && reason === "stopped")
     return [{ kind: "ended", at, reason: "cliStopped", ...ran }];
@@ -47,4 +50,11 @@ export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingR
   const said = event.said === undefined ? {} : { said: event.said };
   const account = run.ranAccount === null ? {} : { account: run.ranAccount };
   return [{ kind: "ended", at, reason, ...said, ...ran, ...account }];
+}
+
+/** The feed's last word when the next step never started before the app closed: Continue does. */
+export function withLeftOver({ leftOver, working }: JobView, feed: FeedItem[]): FeedItem[] {
+  const last = feed.at(-1);
+  if (!leftOver || working || last === undefined) return feed;
+  return [...feed, { kind: "ended", at: last.at, reason: "notStarted" }];
 }

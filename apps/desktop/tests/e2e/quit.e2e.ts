@@ -105,11 +105,12 @@ async function lastEnding(userData: string, id: number) {
   const last = runs.at(-1);
   const event = last?.events.at(-1);
   const reason = event?.kind === "ended" ? event.reason : event?.kind;
-  return { state: last?.state, reason, endedAt: typeof last?.endedAt === "string" };
+  const cutOff = event?.kind === "ended" && "cutOff" in event ? event.cutOff : undefined;
+  return { state: last?.state, reason, cutOff, endedAt: typeof last?.endedAt === "string" };
 }
 
 // As a turn the app stopped at its start records it (endWorkingRuns).
-const STOPPED = { state: "failed", reason: "stopped", endedAt: true };
+const STOPPED = { state: "failed", reason: "stopped", cutOff: "agent", endedAt: true };
 
 void test(
   "a quit the system asks for stops the turn and records it, then the app exits",

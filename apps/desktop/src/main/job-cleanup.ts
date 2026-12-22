@@ -14,7 +14,7 @@ import {
   type Runs,
   stopDriving,
 } from "./job-tools.ts";
-import { stopNote, stoppedFor } from "./job-turn-end.ts";
+import { type ClosedOn, stopNote, stoppedFor } from "./job-turn-end.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { cleanup, type Step, type TurnFiber } from "./turn-ends.ts";
 import { allOver } from "./under-way.ts";
@@ -30,6 +30,16 @@ export function savingFill(runs: Runs, application: number, fiber: TurnFiber, dr
   // The tools are closed to new calls. Keep listening without claiming any more forms.
   driven.run = "saving";
   if (runs.stoppedBy.has(fiber)) driven.owner.toPerson();
+}
+
+/**
+ * Whose tab the turn of `scope` had if the app quits now, and nothing while it goes on. A form the
+ * person took, or one held on its line, is theirs to go on with after the next start (resume.ts).
+ */
+export function closedOn(runs: Runs, scope: AnyScope): ClosedOn | undefined {
+  if (!runs.quitting.now) return undefined;
+  const owner = runs.control.get(scope.application)?.owner;
+  return "fillSite" in scope && owner !== undefined && owner !== "agent" ? "person" : "agent";
 }
 
 /** Ends every turn as the app quits, as `JobRuns.quit` says. */

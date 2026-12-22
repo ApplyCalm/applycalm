@@ -16,6 +16,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { startRun } from "@applycalm/core/runs";
 import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
 import { heldJournal } from "../../src/main/held-journal.ts";
 import { settleLastQuit } from "../../src/main/last-quit.ts";
@@ -137,6 +138,26 @@ void test("a restored workspace is kept once the start's own steps worked on it,
   assert.equal(isRestoreTried(data), true);
   await settle(openWorkspace(folder));
   assert.equal(isRestoreTried(data), false);
+});
+
+void test("a start says what goes on by itself, and leaves the runs of a restored backup to Continue", async () => {
+  const { data, folder, workspace } = await exported();
+  await workspace(startRun(await workspace(addApplication(posting("at-work"))), "codex"));
+  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
+    backupDb: (target) => workspace(backupDatabase(target)),
+  });
+  const settle = () =>
+    settleLastQuit({
+      workspace: openWorkspace(folder),
+      folder,
+      journal: heldJournal(folder),
+      failed: assert.ifError,
+    });
+  const going = (await settle()).map(({ link }) => link);
+  assert.deepEqual(going, ["https://jobs.example.com/at-work"]);
+  await stageBackup(data, copy, TIME);
+  await workspaceFolder(data);
+  assert.deepEqual(await settle(), []);
 });
 
 void test("a way back cut off half way is ended at the next start", async () => {

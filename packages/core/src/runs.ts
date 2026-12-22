@@ -209,13 +209,15 @@ export const keepFound = (
   });
 
 /**
- * Ends every run still at work as failed, with Codex stopped as why. Run it when the app starts:
- * a run the app left at work, as when it quit mid-turn, has no turn any more.
+ * Ends every run still at work as failed, cut off as the app closed. Run it when the app starts:
+ * a run the app left at work, as when it crashed mid-turn, has no turn any more. The events of a
+ * run whose tab was the person's say so themselves (resume.ts).
  */
 export const endWorkingRuns = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<{ id: number }>`SELECT id FROM agent_runs WHERE state = 'working'`;
-  for (const { id } of rows) yield* endRun(id, "failed", { kind: "ended", reason: "stopped" });
+  for (const { id } of rows)
+    yield* endRun(id, "failed", { kind: "ended", reason: "stopped", cutOff: "agent" });
 });
 
 /** The application's runs, the first first. */

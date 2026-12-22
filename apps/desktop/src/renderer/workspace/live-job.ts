@@ -10,7 +10,7 @@ import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, RunEnd, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
 import { linkOnly, tookOverLine, usedIn } from "./live-agent.ts";
-import { endOf, type EndingRun } from "./live-end.ts";
+import { endOf, type EndingRun, withLeftOver } from "./live-end.ts";
 import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
 import { sourceOf } from "./pending-picks.ts";
@@ -386,7 +386,7 @@ function feedOf(
     return withHidden(events, run, next === undefined ? closing : upTo(next));
   }, startOf(view));
   if (closing === undefined) {
-    const feed = withMessages(view, placed).items;
+    const feed = withLeftOver(view, withMessages(view, placed).items);
     return linkOnly(view.agent) && view.application.sourceUrl === null
       ? linkOnlyHistory(feed, view.agent)
       : feed;

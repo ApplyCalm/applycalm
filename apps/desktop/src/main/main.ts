@@ -394,11 +394,10 @@ async function start(): Promise<void> {
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
-  const tabUser = (tabId?: number) => runs?.tabUser(tabId);
   const downloads = placeDownloads({
     workspace,
     folder,
-    tabUser,
+    tabUser: (tabId) => runs?.tabUser(tabId),
     changed: changedIn(window),
     underWay: pageWork,
   });
@@ -415,7 +414,7 @@ async function start(): Promise<void> {
   serveCvs(window, { workspace, messages: text, faces });
   serveApplications(window, workspace, folder);
   serveAnswers(window, workspace);
-  await settleLastQuit({ workspace, folder, journal, failed: caught.actionFailed });
+  const going = await settleLastQuit({ workspace, folder, journal, failed: caught.actionFailed });
   const endVendors = serveSettingsInfo(window, {
     workspace,
     folder,
@@ -429,6 +428,7 @@ async function start(): Promise<void> {
   stops.push(imports.quit, runs.quit, endVendors);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
+  void runs.goOnAfterRestart(going).catch(caught.actionFailed);
 }
 
 /**

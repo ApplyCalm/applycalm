@@ -153,7 +153,7 @@ void test("a run that waits for the person's word on another provider keeps its 
     assert.deepEqual(asked?.events, [{ kind: "provider", provider, at: iso(NOW + MINUTE) }]);
   }));
 
-void test("at start, a run the app left at work ends as stopped, and a run that ended stays", () =>
+void test("at start, a run the app left at work ends as cut off, and a run that ended stays", () =>
   inFolder(async (folder) => {
     const { application, runId } = await started(folder);
     const done = await atTime(folder, NOW, startRun(application, "codex"));
@@ -165,7 +165,7 @@ void test("at start, a run the app left at work ends as stopped, and a run that 
       [runId, "failed", iso(NOW + 2 * MINUTE)],
     );
     assert.deepEqual(left?.events, [
-      { kind: "ended", reason: "stopped", at: iso(NOW + 2 * MINUTE) },
+      { kind: "ended", reason: "stopped", cutOff: "agent", at: iso(NOW + 2 * MINUTE) },
     ]);
     assert.deepEqual(
       [ended?.state, ended?.endedAt, ended?.events],

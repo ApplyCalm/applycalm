@@ -1,4 +1,14 @@
-import { Ban, CircleAlert, CirclePause, Globe, Hand, RotateCcw, Send, Square } from "lucide-react";
+import {
+  Ban,
+  CircleAlert,
+  CirclePause,
+  Globe,
+  Hand,
+  Play,
+  RotateCcw,
+  Send,
+  Square,
+} from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { isCliModelId } from "../../shared/settings.ts";
@@ -20,7 +30,14 @@ const NO_RETRY: readonly RunEnd[] = [
   "notPublicSaved",
   "excludedCvCard",
   "savedCvGone",
+  "wentOn",
 ];
+
+// The app closed with work left, so the button goes on with it and tries nothing again.
+const CONTINUES: readonly RunEnd[] = ["cutOff", "notStarted"];
+
+// A run that went on needs nothing of the person, so its mark is quiet as well.
+const QUIET: readonly RunEnd[] = [...CONTINUES, "wentOn"];
 
 // The person's own Stop, Take control, Send it or work on another application is no fault.
 const BY_PERSON: readonly RunEnd[] = ["byPerson", "tookControl", "sentForm", "otherApplication"];
@@ -37,8 +54,8 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const why = useWhyWords(words, item.cli);
   const retryOff = actions?.retryOff === true;
   const whyOnly = retryOff || (item.reason === "tookControl" && actions?.handBackOff === true);
-  // The person's own end takes a quiet mark.
-  const byPerson = BY_PERSON.includes(item.reason);
+  // The person's own end takes a quiet mark, and so does the app's closing.
+  const quiet = BY_PERSON.includes(item.reason) || QUIET.includes(item.reason);
   const mark = markOf(item.reason);
   return (
     <div className="flex flex-col items-start gap-3">
@@ -47,7 +64,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
         <Icon
           icon={mark}
           pointing={mark === Send}
-          className={`mt-0.5 self-start ${byPerson ? "text-ink-muted" : "text-attention"}`}
+          className={`mt-0.5 self-start ${quiet ? "text-ink-muted" : "text-attention"}`}
         />
         <span>{(whyOnly ? why : words)[item.reason]}</span>
       </p>
@@ -55,7 +72,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
       {retryOff || item.retryOff || NO_RETRY.includes(item.reason) ? null : (
         <>
           <SignInHere item={item} />
-          <Retry />
+          <Retry goesOn={CONTINUES.includes(item.reason)} />
         </>
       )}
     </div>
@@ -73,6 +90,7 @@ function SignInHere({ item: { reason, cli, account } }: { readonly item: Item<"e
 const markOf = (reason: RunEnd) => {
   if (reason === "tookControl") return Hand;
   if (reason === "sentForm") return Send;
+  if (QUIET.includes(reason)) return CirclePause;
   return BY_PERSON.includes(reason) ? Square : CircleAlert;
 };
 
@@ -109,6 +127,9 @@ function useEndWords(cli: Item<"ended">["cli"]): Record<RunEnd, string> {
     modelNotListed: t("run.ended.modelNotListed"),
     picturesUnsupported: t("run.ended.picturesUnsupported"),
     stopped: t("run.ended.stopped"),
+    cutOff: t("run.ended.cutOff"),
+    wentOn: t("run.ended.wentOn"),
+    notStarted: t("run.ended.notStarted"),
     codexError: t("run.ended.codexError"),
     byPerson: t("run.ended.byPerson"),
     noCv: t("run.ended.noCv"),
@@ -159,6 +180,8 @@ function useWhyWords(
     piStopped: t("run.endedWhy.piStopped"),
     picturesUnsupported: t("run.endedWhy.picturesUnsupported"),
     stopped: t("run.endedWhy.stopped"),
+    cutOff: t("run.endedWhy.cutOff"),
+    notStarted: t("run.endedWhy.notStarted"),
     codexError: t("run.endedWhy.codexError"),
     laterBuild: t("run.endedWhy.laterBuild"),
     byPerson: t("run.endedWhy.byPerson"),
@@ -184,7 +207,7 @@ function Said({ reason, said }: { readonly reason: RunEnd; readonly said: string
   );
 }
 
-function Retry() {
+function Retry({ goesOn }: { readonly goesOn: boolean }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   return (
@@ -194,8 +217,8 @@ function Retry() {
           {t("run.searchRetry", { model: actions.searchModel })}
         </p>
       ) : null}
-      <Button icon={RotateCcw} onClick={actions?.tryAgain}>
-        {t("run.tryAgain")}
+      <Button icon={goesOn ? Play : RotateCcw} onClick={actions?.tryAgain}>
+        {goesOn ? t("run.continue") : t("run.tryAgain")}
       </Button>
     </>
   );
