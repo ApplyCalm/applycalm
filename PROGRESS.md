@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Fix what the second review of the set-up found, in its installs, its checks and its stopped sign-ins.
 - 2026-12-23 Fix what the first review of the set-up found, in its Codex account, its saves and its sign-ins.
 - 2026-12-23 First run with an AI's install and sign-in, and its buttons in Settings.
 - 2026-12-23 Take two races out of the end-to-end tests that failed on GitHub's slower Macs.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Refuse a file name that Windows cannot hold.
 - 2026-12-23 Fix what the second review of the new checks found: a helper's own test, a division in a template, a narrowed list of languages, a quoted count and an error outside a test.
 - 2026-12-23 Close the holes the council found in the new checks.
-- 2026-12-23 Close the app when a test's last picture cannot be kept, and tie known breaks to their pages.

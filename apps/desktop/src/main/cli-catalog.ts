@@ -33,6 +33,12 @@ const STATES = { missing: "missing", "sign-in": "signedOut" } as const;
 const stateOf = (step: string) =>
   step === "missing" || step === "sign-in" ? STATES[step] : ("failed" as const);
 
+const aborted = (signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) resolve();
+    signal.addEventListener("abort", () => resolve(), { once: true });
+  });
+
 export function cliCatalog(now: () => number = Date.now) {
   const kept = new Map<CliProvider, { readonly at: number; readonly catalog: CliCatalog }>();
   const pending = new Map<CliProvider, Promise<CliCatalog>>();
@@ -62,7 +68,8 @@ export function cliCatalog(now: () => number = Date.now) {
     read,
     /** Asks the tool now, after any answer still on its way, which may be from before a sign-in. */
     recheck: async (services: CliServices, signal: AbortSignal, provider: CliProvider) => {
-      await Promise.allSettled([pending.get(provider)]);
+      await Promise.race([Promise.allSettled([pending.get(provider)]), aborted(signal)]);
+      signal.throwIfAborted();
       return read(services, signal, { provider, fresh: true });
     },
     found: (services: CliServices) =>

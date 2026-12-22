@@ -202,6 +202,19 @@ const choicesOf = (props: ProvidersSectionProps) => ({
 const otherInUse = ({ piModel, openCode, cliModel }: ProvidersSectionProps) =>
   piModel ? "pi" : openCode ? "opencode" : cliOf(cliModel);
 
+const INSTALL_NOTICES: ReadonlySet<ProviderNotice | undefined> = new Set<ProviderNotice>([
+  "installingHint",
+  "installed",
+  "installFailed",
+  "installCancelled",
+]);
+
+/** The account's own notice, or what became of the install of Codex, which every account runs. */
+function codexNotice(notices: ProvidersSectionProps["notices"], key: string) {
+  const install = INSTALL_NOTICES.has(notices["codex"]) ? notices["codex"] : undefined;
+  return notices[key] ?? install;
+}
+
 /** The props of the Codex page of the person's own home, or of `account`. */
 export function codexPageProps(
   props: ProvidersSectionProps,
@@ -229,7 +242,7 @@ export function codexPageProps(
     savedSpeed: props.savedSpeed,
     busy,
     signInPage: busy === "signingIn" && props.signInPage === key,
-    notice: props.signingOut === key ? "signingOut" : props.notices[key],
+    notice: props.signingOut === key ? "signingOut" : codexNotice(props.notices, key),
     place: {
       account,
       sharing,

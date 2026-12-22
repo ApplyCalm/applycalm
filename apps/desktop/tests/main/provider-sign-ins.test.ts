@@ -373,10 +373,26 @@ void test("the app's quit lets a sign-out finish, and ends one that takes too lo
   }
 });
 
+void test("the app's quit leaves a check of the models that takes too long", async () => {
+  const { signIns, left, bin, cue, page, read } = computer("quit-check", "grok");
+  const asked = signIns.run({ provider: "grok" });
+  const failed = assert.rejects(asked);
+  await page(true);
+  cue("slow-models");
+  cue("let-in");
+  await made(bin, "models-pid");
+  await signIns.quit(50);
+  await failed;
+  assert.deepEqual(left(), []);
+  assert.equal(await gone([Number(read("models-pid"))]), true);
+});
+
 void test("a start removes the sign-in folders an earlier one left, and no other", async () => {
   const { runsDir, left } = computer("left", "claude");
-  for (const name of ["sign-in-aB3xYz", "import-aB3xYz"]) mkdirSync(join(runsDir, name));
+  for (const name of ["sign-in-aB3xYz", "import-aB3xYz", "sign-in-work"])
+    mkdirSync(join(runsDir, name));
   writeFileSync(join(runsDir, "sign-in-aB3xYz", "link"), "https://claude.com/sample\n");
   assert.equal(await runsFolder(dirname(runsDir)), runsDir);
-  assert.deepEqual(left(), ["import-aB3xYz"]);
+  // A folder the person named, such as a Codex home, is theirs.
+  assert.deepEqual(left().toSorted(), ["import-aB3xYz", "sign-in-work"]);
 });

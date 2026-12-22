@@ -20,9 +20,11 @@ export type SignInState =
   | { readonly kind: "stopping" }
   | { readonly kind: "signingOut" };
 
-/** Whether a sign-in goes on, or ended with a tool that still lists no models, which one may fix. */
+const TRY_AGAIN: ReadonlySet<SignInEnd | undefined> = new Set(["unconfirmed", "failed", "expired"]);
+
+/** Whether a sign-in goes on, or ended in a way that another try may fix. */
 export const asksSignIn = (state: SignInState): boolean =>
-  state.kind !== "idle" || state.end === "unconfirmed";
+  state.kind !== "idle" || TRY_AGAIN.has(state.end);
 
 const IDLE: SignInState = { kind: "idle" };
 const states = new Map<CliProvider, SignInState>();
@@ -53,14 +55,17 @@ function hear(page: ProviderSignInPage) {
 }
 
 async function signIn(provider: CliProvider, method?: SignInMethod) {
-  if (stateOf(provider).kind !== "idle") return;
+  const before = stateOf(provider);
+  if (before.kind !== "idle") return;
   if (!hearing) window.applycalm.onProviderSignInPage(hear);
   hearing = true;
   set(provider, { kind: "starting" });
   const end = await window.applycalm
     .signInProvider(method ? { provider, method } : { provider })
     .catch((): ProviderSignInResult => "failed");
-  set(provider, { kind: "idle", end });
+  // A cancelled retry leaves the tool as it was, so the person can still sign in again.
+  const again = end === "cancelled" && asksSignIn(before);
+  set(provider, again ? before : { kind: "idle", end });
 }
 
 function cancel(provider: CliProvider) {

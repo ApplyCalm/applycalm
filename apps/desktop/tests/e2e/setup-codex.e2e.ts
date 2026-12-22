@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { aiCard, button, onStep, openCard } from "./setup-steps.ts";
+import { aiCard, button, onOffer, onStep, openCard } from "./setup-steps.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/setup-codex");
@@ -16,10 +16,16 @@ rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
 // Made-up data only (AGENTS.md, rule 8).
+const CODEX = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
 
 /** Opens the AI step with one of the person's own Codex and the account Work signed in. */
-async function openedWith(name: string, language: "en" | "ar", signedIn: "own" | "work") {
+async function openedWith(
+  name: string,
+  language: "en" | "ar",
+  signedIn: "own" | "work",
+  installed = true,
+) {
   const folder = freshFolder(name);
   const own = freshFolder(`${name}-home`);
   const work = join(folder, "codex-accounts", WORK, "home");
@@ -31,10 +37,11 @@ async function openedWith(name: string, language: "en" | "ar", signedIn: "own" |
     language,
     appearance: language === "en" ? ("light" as const) : ("dark" as const),
     setup: "ai" as const,
-    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    ...(installed ? { codexPath: CODEX } : {}),
     codexAccounts: [{ id: WORK, name: "Work" }],
     codexAccount: WORK,
   };
+  if (!installed) onOffer(folder, CODEX, "codex");
   const app = await startApp(folder, settings, { CODEX_HOME: own });
   await setPageSize(app.page, { width: 1280, height: 800 });
   await onStep(app.page, "setup/ai", messagesOf(language)("setup.ai.title"));
@@ -74,6 +81,21 @@ for (const language of ["en", "ar"] as const) {
       await shown(card.getByRole("button", signIn), { timeout: STEP_MS });
       await attachmentShot(page, join(shots, `${language}-signed-out.png`));
       assert.equal(await button(page, use).count(), 0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  void test(`Codex installed for an added account is ready in ${language}`, LIMIT, async () => {
+    const app = await openedWith(`setup-codex-install-${language}`, language, "work", false);
+    const { page } = app;
+    try {
+      await shown(aiCard(page, "codex"), { timeout: STEP_MS });
+      const card = await openCard(page, "codex", "Codex");
+      const install = { name: say("settings.providers.install"), exact: true };
+      await card.getByRole("button", install).click();
+      await shown(button(page, use), { timeout: STEP_MS });
+      await attachmentShot(page, join(shots, `${language}-installed.png`));
     } finally {
       await app.close();
     }

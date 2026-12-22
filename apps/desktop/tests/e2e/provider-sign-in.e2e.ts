@@ -161,6 +161,20 @@ for (const language of ["en", "ar"] as const) {
       await shown(account.getByText(unconfirmed));
       await shown(account.getByRole("button", names.signIn));
       await attachmentShot(page, join(shots, `${language}-unconfirmed.png`));
+      // A retry the person cancels leaves the tool as it was, with Sign in still there.
+      await account.getByRole("button", names.signIn).click();
+      await account.getByRole("button", names.cancel).click();
+      await shown(account.getByText(unconfirmed));
+      await shown(account.getByRole("button", names.signIn));
+      // So does one the tool refuses.
+      writeFileSync(join(bin, "refuse-sign-in"), "");
+      await account.getByRole("button", names.signIn).click();
+      await shown(account.getByText(say("settings.providers.tool.failed", { name: "Grok Build" })));
+      await shown(account.getByRole("button", names.signIn));
+      rmSync(join(bin, "refuse-sign-in"));
+      writeFileSync(join(bin, "let-in"), "");
+      await account.getByRole("button", names.signIn).click();
+      await shown(account.getByText(unconfirmed));
       await page.goto("applycalm://app/index.html#workspace");
       await send(page, say, "https://sample.example/jobs/7");
       await page.locator("[data-part=agent-picker]").click();
