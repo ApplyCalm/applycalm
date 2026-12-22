@@ -6,7 +6,7 @@ import type { BackupChoice } from "../shared/backup.ts";
 import { CHANNELS } from "../shared/bridge.ts";
 import { handle } from "./ipc.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
-import { stamp } from "./workspace-export.ts";
+import { stamp, stampedAt } from "./workspace-export.ts";
 import { asideOf, BackupRefused, readBackup, stageBackup } from "./workspace-restore.ts";
 
 /** Serves the choice of a copy and its restore in `data`, never beside an export of `exporting`. */
@@ -14,14 +14,18 @@ export function serveBackup(window: BrowserWindow, data: string, exporting: OneA
   let chosen: { readonly folder: string; readonly time: string } | undefined;
   const choose = async (): Promise<BackupChoice> => {
     chosen = undefined;
-    const picked = await dialog.showOpenDialog(window, { properties: ["openDirectory"] });
+    const picked = await dialog.showOpenDialog(window, {
+      // The workspace a restore set aside is in a folder macOS hides.
+      properties: ["openDirectory", "showHiddenFiles"],
+    });
     const source = picked.filePaths[0];
     if (picked.canceled || source === undefined) return { kind: "cancelled" };
     try {
       const backup = await readBackup(data, source);
       const time = stamp(new Date());
       chosen = { folder: backup.folder, time };
-      return { kind: "ready", ...backup, aside: asideOf(data, time) };
+      const made = stampedAt(backup.folder)?.toISOString() ?? null;
+      return { kind: "ready", ...backup, made, aside: asideOf(data, time) };
     } catch (error) {
       if (error instanceof BackupRefused) return { kind: "refused", reason: error.reason };
       throw error;

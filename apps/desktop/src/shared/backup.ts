@@ -16,6 +16,8 @@ export const BackupChoiceSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("ready"),
     folder: Schema.String,
+    /** When the copy was made, while its folder has the name the app gave it. */
+    made: Schema.NullOr(Schema.String),
     applications: Schema.Int,
     /** How many files and folders its database names that are not in it. */
     missing: Schema.Int,

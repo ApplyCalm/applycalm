@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   clock,
   count,
+  dayAndClock,
   dayMonth,
   duration,
   elapsedShort,
@@ -45,6 +46,9 @@ void test("each form follows the language", () => {
   assert.equal(clock(new Date(2026, 11, 1, 9, 40), "en"), "9:40 AM");
   // Electron's ICU puts a plain space before the Arabic mark of the morning.
   assert.equal(clock(new Date(2026, 11, 1, 9, 40), "ar"), "9:40 ص");
+  const when = new Date(2026, 11, 1, 9, 40);
+  assert.match(dayAndClock(when, "en"), /^Dec 1, 2026, 9:40\sAM$/);
+  assert.match(dayAndClock(when, "ar"), /2026.*9:40\sص$/);
 });
 
 void test("a duration, a date and a range of money are written in words and the language's marks", () => {

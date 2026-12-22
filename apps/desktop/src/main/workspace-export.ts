@@ -1,6 +1,6 @@
 // Safe workspace backup export into a user-chosen folder (PRD §5; T3_FEATURES §11).
 import { chmod, cp, mkdtemp, realpath } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 
 /** True when `candidate` is equal to `base` or sits inside it. */
@@ -22,6 +22,17 @@ export function stamp(now: Date): string {
     pad(now.getUTCMinutes()),
     pad(now.getUTCSeconds()),
   ].join("");
+}
+
+const STAMPED = /-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)(?:-|$)/;
+
+/** When `stamp` named the folder `path`, or nothing when it has another name by now. */
+export function stampedAt(path: string): Date | undefined {
+  const parts = STAMPED.exec(basename(path))?.slice(1);
+  if (parts === undefined) return undefined;
+  const [year, month, day, hour, minute, second] = parts;
+  const made = new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}Z`);
+  return Number.isNaN(made.getTime()) ? undefined : made;
 }
 
 /**

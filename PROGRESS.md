@@ -32,12 +32,13 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Stop the agent in a held tab the person moves or sends from, and count a move made right after an answer.
 - 2026-12-23 Take a press during the agent's wait as the person's, and stop only a page the agent opened.
 - 2026-12-23 Leave another application's turn at work when the person cancels a queued one.
+- 2026-12-23 Say what a restore replaces, when the copy was made and how to go back, and dim the page behind every question.
+- 2026-12-23 Fix what the second review of kept data and restored backups found.
+- 2026-12-23 Fix what the first review of kept data and restored backups found.
 - 2026-12-23 Keep the pictures and error logs of a failed guard suite in the Release workflow.
 - 2026-12-23 Wait for the feed's first move to its end before the thread tests scroll it, which failed the Release run on GitHub's Mac.
 - 2026-12-23 Test that no try of the agent to submit a filled Lever-style or Ashby-style form reaches the site.
 - 2026-12-23 Give the packer ready-made Mac and Windows icons, since its own converter hung on GitHub's machines.
-- 2026-12-23 Fix what the second review of kept data and restored backups found.
-- 2026-12-23 Fix what the first review of kept data and restored backups found.
 - 2026-12-23 Close a gap in how the checks read code, and count a reason in a pull request only where GitHub shows it.
 - 2026-12-23 Refuse a file name that Windows cannot hold.
 - 2026-12-23 Fix what the second review of the new checks found: a helper's own test, a division in a template, a narrowed list of languages, a quoted count and an error outside a test.
@@ -61,6 +62,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Ask for a yes to a job board of its own, and fix what the first review of its form found.
 - 2026-12-23 Preferences, Arabic digits, languages, CV line directions and saved answers' language.
 - 2026-12-23 Build installers for Windows and Linux, sign them once the secrets are set, and find AI tools on Windows by their full paths.
-- 2026-12-23 Add a workflow that builds and starts the installers and drafts a release. It has not run on GitHub yet.
-- 2026-12-22 Ask for a test that fails without the change.
-- 2026-12-22 Fill a job board's own form after the person's yes.

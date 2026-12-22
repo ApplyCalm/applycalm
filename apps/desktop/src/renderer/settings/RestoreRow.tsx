@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog, FilePath } from "@applycalm/ui";
 import type { BackupChoice, BackupTrouble } from "../../shared/backup.ts";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
-import { count } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { count, dayAndClock } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 
 export type RestoreActions = Pick<ApplyCalmBridge, "chooseBackup" | "restoreBackup">;
@@ -53,14 +53,17 @@ function Folder({ says, path }: { readonly says: string; readonly path: string }
 /** What the person reads before they say yes: the copy, what it holds and what will happen. */
 function Facts({ ready }: { readonly ready: Ready }) {
   const { t } = useTranslation();
-  const language = useLanguage();
-  const applications = count(ready.applications, language);
-  const missing = count(ready.missing, language);
+  const locale = useLocale();
+  const applications = count(ready.applications, locale);
+  const missing = count(ready.missing, locale);
+  const when = ready.made === null ? null : dayAndClock(new Date(ready.made), locale);
   return (
     <>
       <Folder says={t("settings.data.restoreFrom")} path={ready.folder} />
+      {when === null ? null : <p>{t("settings.data.restoreMade", { when })}</p>}
       <p>{t("settings.data.restoreHolds", { applications })}</p>
       {ready.missing === 0 ? null : <p>{t("settings.data.restoreMissing", { missing })}</p>}
+      <p>{t("settings.data.restoreReplaces")}</p>
       <Folder says={t("settings.data.restoreAside")} path={ready.aside} />
       <p>{t("settings.data.restoreStops")}</p>
     </>
