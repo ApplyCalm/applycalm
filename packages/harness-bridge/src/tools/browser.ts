@@ -151,7 +151,7 @@ const ACT_REFUSALS = {
   field_changed:
     "The list could not restore its previous text. Leave the field for the person and flag it for review at handover.",
   drawn_list:
-    "ApplyCalm cannot choose in this list, as the page draws it in a way only a person's clicks can use. Leave that list to the person, with no question for it, since no answer would let you choose in it. Go on with the other fields, and name it to the person when you hand over or end your turn. It does not hold back the handover.",
+    "ApplyCalm cannot choose here: this is a list the page draws itself, in a way only a person's clicks can use. Leave that list to the person, with no question for it, since no answer would let you choose in it. Go on with the other fields, and name it to the person when you hand over or end your turn. It does not hold back the handover.",
   not_a_moving_key:
     "ApplyCalm presses only Tab, an arrow key, Home, End or Escape. To change what a field holds, type its whole text: typing replaces it.",
   sensitive_field:
