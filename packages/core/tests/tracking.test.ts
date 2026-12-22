@@ -106,6 +106,7 @@ void test("the record keeps the confirmed site, the CV sent, the answers given a
         text: ["Kestrel Maps draws the delivery maps couriers read on their phones."],
       },
       moves: [],
+      activeMs: 0,
     });
   }));
 
@@ -129,6 +130,7 @@ void test("the record of a job the agent has not read names no site, CV or job",
       answers: [],
       job: null,
       moves: [],
+      activeMs: 0,
     });
   }));
 

@@ -8,6 +8,7 @@ import { framesOf } from "./frames.ts";
 import { siteOf as webSiteOf } from "./guard/site.ts";
 import { pressedAfter } from "./presses.ts";
 import { askOf, onceEach } from "./repeats.ts";
+import { sendAnswered, sendLeft, sendOver } from "./send-watch.ts";
 
 /** A form a tab holds: its id, which Send it names once, its tab, and the site it goes to. */
 export interface HeldForm {
@@ -68,6 +69,7 @@ interface Also {
   readonly ask: string;
   /** Whether a script of the page sent it, so no page load waits on it. */
   readonly script: boolean;
+  readonly method: string;
   /** The address it goes to, whose site alone Send it lets it go to. */
   readonly url: string;
   readonly answer: Answer;
@@ -216,9 +218,9 @@ function stopOthers(holding: Holding, from = -Infinity): void {
  */
 function replace(prior: Holding, frame: number | undefined): Also[] {
   forget(prior);
-  const { request, ask, script, url, answer, at } = prior;
+  const { request, ask, script, method, url, answer, at } = prior;
   const others = prior.also.splice(0);
-  if (script) return [{ request, ask, script, url, answer, at }, ...others];
+  if (script) return [{ request, ask, script, method, url, answer, at }, ...others];
   // A newer form from the same frame has already ended the older one's navigation.
   if (prior.frame === frame) answer({ cancel: true });
   else stopIn(prior);
@@ -244,14 +246,8 @@ export function holdForm(
 ): void {
   const script = !loadsPage(details);
   const prior = heldIn.get(page.id);
-  const one = {
-    request: details.id,
-    ask: askOf(details),
-    script,
-    url: details.url,
-    answer,
-    at: Date.now(),
-  };
+  const { id: request, method, url } = details;
+  const one = { request, ask: askOf(details), script, method, url, answer, at: Date.now() };
   if (script && prior !== undefined) {
     if (prior.also.length >= MOST_TOGETHER) return answer({ cancel: true });
     prior.also.push(one);
@@ -348,6 +344,10 @@ export function sendForm(id: string): boolean {
   }
   // What the page sends next goes on the person's press too, as after their press of its button.
   personLetsGo(holding.page, Date.now());
+  // A page load's requests come of one form, which the frame that sent it names.
+  const frame = framesOf(holding.page).find((each) => each.frameTreeNodeId === holding.frame);
+  for (const { request, method, url } of going)
+    sendLeft(holding.page, { id: request, method, url, frame }, !holding.script);
   for (const { answer } of going) answer({ cancel: false });
   // Their line opens once whoever called has noted that this one went.
   queueMicrotask(() => {
@@ -451,17 +451,24 @@ const SENDS_AGAIN: ReadonlySet<number> = new Set([307, 308]);
 /** Follows how each held form ends, on the session of the tabs. */
 export function followForms(tabs: Session): void {
   tabs.webRequest.onBeforeRedirect((details) => {
-    if (!SENDS_AGAIN.has(details.statusCode)) reached(details.id);
-    else if (sending.has(details.id)) movedOn.add(details.id);
+    if (!SENDS_AGAIN.has(details.statusCode)) {
+      reached(details.id);
+      sendAnswered(details.id, details.statusCode);
+    } else if (sending.has(details.id)) movedOn.add(details.id);
   });
-  tabs.webRequest.onResponseStarted((details) => reached(details.id));
+  tabs.webRequest.onResponseStarted((details) => {
+    reached(details.id);
+    sendAnswered(details.id, details.statusCode);
+  });
   tabs.webRequest.onCompleted((details) => {
     requestOver(details.id, Date.now());
+    sendOver(details.id);
     released.delete(details.id);
     movedOn.delete(details.id);
   });
   tabs.webRequest.onErrorOccurred((details) => {
     requestOver(details.id, Date.now());
+    sendOver(details.id);
     failed(details.id, details.error);
   });
 }

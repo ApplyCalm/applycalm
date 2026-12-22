@@ -48,6 +48,7 @@ export const PLAYBOOK: Playbook = {
   form_shape: "single_page",
   allowed_buttons: ["Apply for this job"],
   submit_request_patterns: [],
+  posting_closed: [],
   guidance: "## Form quirks\n\nChoose the city from the suggestions the location box shows.",
 };
 

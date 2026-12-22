@@ -269,6 +269,13 @@ export type FeedItem =
       /** The form is gone and its end is not noted yet, so Send it is off, with no reason (Next 344). */
       readonly ending?: true;
     }
+  /**
+   * `site` said the application the person sent arrived, so it moved to Applied by itself. `back`
+   * is the status it had, while it is still Applied by that move.
+   */
+  | { readonly kind: "applied"; readonly at: Date; readonly site: string; readonly back?: Status }
+  /** The person sent a form on `site`. While it `asks`, its line offers Mark as applied. */
+  | { readonly kind: "maybeSent"; readonly at: Date; readonly site: string; readonly asks?: true }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | {
       readonly kind: "provider";
@@ -407,7 +414,8 @@ export interface Listed {
 /** Something that happened to an application, as its record keeps it. */
 export type RecordEvent =
   | { readonly kind: "saved"; readonly at: Date }
-  | { readonly kind: "applied"; readonly at: Date }
+  /** `site` said the application arrived, when it moved to Applied by itself. */
+  | { readonly kind: "applied"; readonly at: Date; readonly site?: string }
   | { readonly kind: "moved"; readonly at: Date; readonly to: Status };
 
 /**
@@ -424,6 +432,8 @@ export interface Kept extends Listed {
   /** The job description as it was saved, left out while the agent has not read the job. */
   readonly job?: { readonly language: "en" | "ar"; readonly text: readonly string[] };
   readonly events: readonly RecordEvent[];
+  /** How many minutes the person was active in it, left out when less than one. */
+  readonly activeMinutes?: number;
 }
 
 export interface Application {

@@ -1,6 +1,7 @@
 // The main process's side of the built-in browser: one tab for the open application.
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import type { FormWatch } from "@applycalm/browser-engine/held";
+import type { SendWatch } from "@applycalm/browser-engine/send-watch";
 import { setLook } from "@applycalm/browser-engine/look";
 import {
   type BrowserTab,
@@ -83,6 +84,8 @@ export interface BrowserOptions {
    */
   readonly personMoves: () => Promise<void>;
   readonly forms: FormWatch;
+  /** Hears how each form the person sends ended. */
+  readonly sends: SendWatch;
   /** The words that let the person stop a page that opens box after box. */
   readonly noMoreBoxes: () => string;
   /** The look Settings gives every tab now, which the first tab starts in. */

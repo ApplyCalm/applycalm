@@ -38,10 +38,11 @@ import {
 import { followOpenings, personMoves, personOpens } from "./opening.ts";
 import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { refusePost } from "./posts.ts";
-import { carryPress, mayPost, watchPresses } from "./presses.ts";
+import { mayPost, watchPresses } from "./presses.ts";
 import { watchKeys } from "./keys.ts";
+import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
-import { holdsOnFailure, letGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
+import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { tabOwners } from "./tab-owners.ts";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
@@ -146,6 +147,8 @@ export interface TabOptions {
   readonly noMoreBoxes: () => string;
   /** Who shows a form the guard refused, held for the person's Send it (ARCHITECTURE §4.4). */
   readonly forms: FormWatch;
+  /** Who hears how a form the person sent themselves ended (send-watch.ts). */
+  readonly sends?: SendWatch;
 }
 
 const locked = new WeakSet<Session>();
@@ -189,7 +192,8 @@ function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const sender = moved ? undefined : senders.of(page, details);
   const pressed =
     sender !== undefined && mayPost(sender, Date.now()) && !forAnother(sender, details.url);
-  if (!moved && !refusedOpening(page, details) && pressed) return letGo(sender, details, answer);
+  if (!moved && !refusedOpening(page, details) && pressed)
+    return letFormGo(page, details, answer, sender);
   refusePost(sender ?? page);
   if (moved) waitsStill(page, Date.now());
   else pressTried(sender ?? page, Date.now(), details.url);
@@ -348,7 +352,7 @@ function adopt(
   if (parent && lookOf(parent) !== "system") void setLook(page, lookOf(parent));
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
-  if (carries && typeof opener !== "number") carryPress(opener, page);
+  if (carries && typeof opener !== "number") carrySend(opener, page);
   if (typeof opener !== "number") {
     pressCarried(opener, page);
     inheritHands(opener, page);
@@ -422,7 +426,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
 /** What every tab's page gets: its downloads' place, its new windows, the schemes it may open. */
 function lockPage(tabs: Tabs, page: WebContents): void {
   placing.set(page, tabs.options.downloads);
-  watchSent(page, tabs.options.forms);
+  watchSent(page, tabs.options.forms, tabs.options.sends);
   watchKeys(page);
   watchPresses(page, Date.now);
   followHands(page);

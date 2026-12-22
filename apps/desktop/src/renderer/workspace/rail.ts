@@ -33,6 +33,8 @@ const MARKS = {
   download: false,
   missingFile: false,
   ended: false,
+  applied: false,
+  maybeSent: false,
 } as const satisfies Record<FeedItem["kind"], boolean>;
 
 type Kind = keyof typeof MARKS;

@@ -21,6 +21,7 @@
     "./presses": "./src/presses.ts",
     "./reach": "./src/reach.ts",
     "./relay": "./src/relay.ts",
+    "./send-watch": "./src/send-watch.ts",
     "./snapshot": "./src/snapshot.ts",
     "./tab": "./src/tab.ts",
     "./tab-owners": "./src/tab-owners.ts",

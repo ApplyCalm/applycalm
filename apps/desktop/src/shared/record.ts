@@ -26,8 +26,19 @@ export const RecordSchema = Schema.Struct({
   job: Schema.NullOr(
     Schema.Struct({ language: Schema.Literals(["en", "ar"]), text: Schema.Array(Schema.String) }),
   ),
-  /** Each status the person chose, the first first. */
-  moves: Schema.Array(Schema.Struct({ status: StatusSchema, at: Schema.String })),
+  /**
+   * Each status the person chose, the first first, and Applied where the application moved there by
+   * itself, with the site that said it arrived.
+   */
+  moves: Schema.Array(
+    Schema.Struct({
+      status: StatusSchema,
+      at: Schema.String,
+      site: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  /** How long the person was active in it, in milliseconds. */
+  activeMs: Schema.Int,
 });
 export type KeptRecord = typeof RecordSchema.Type;
 

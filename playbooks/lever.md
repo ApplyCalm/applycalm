@@ -11,6 +11,10 @@ requires_login: false
 form_shape: single_page
 allowed_buttons: []
 submit_request_patterns: []
+# Seen on 2026-12-22 with plain requests, on a posting that a search still listed and an id never used.
+# An open posting answers 200.
+posting_closed:
+  - status: 404
 ---
 
 > **Draft.** The form quirks were checked on 2026-12-22 on local copies of ten public Lever forms, with nothing sent. Everything else, including the URL patterns, must be checked against real Lever postings before promoting this playbook. `allowed_buttons` and `submit_request_patterns` are empty until verified on real applications.

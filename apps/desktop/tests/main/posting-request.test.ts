@@ -6,7 +6,13 @@ import { createServer, type Server } from "node:http";
 import { createServer as createRawServer, type Server as RawServer, type Socket } from "node:net";
 import { after, test } from "node:test";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
-import { answerOf, headersOf, publicLookup, requestable } from "../../src/main/posting-request.ts";
+import {
+  answerOf,
+  type ClosedSigns,
+  headersOf,
+  publicLookup,
+  requestable,
+} from "../../src/main/posting-request.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const asked: string[] = [];
@@ -24,6 +30,31 @@ const ANSWERS: Readonly<Record<string, number>> = {
   "/limited": 429,
   // LinkedIn's answer to a request it takes for a program's.
   "/denied": 999,
+  "/jobs/1": 302,
+  "/jobs/2": 302,
+  "/jobs/3": 302,
+  "/jobs/4": 302,
+  "/jobs/5": 302,
+  "/new/2": 302,
+  "/new/3": 200,
+  "/new/4": 302,
+  "/says-closed": 200,
+  "/script-says-closed": 200,
+};
+// Where each page that moved points to.
+const MOVES: Readonly<Record<string, string>> = {
+  "/jobs/1": "/orchard-lane?error=true",
+  "/jobs/2": "/new/2",
+  "/new/2": "/orchard-lane?error=true",
+  "/jobs/3": "/new/3",
+  "/jobs/4": "/new/4",
+  "/new/4": "/new/4",
+  "/jobs/5": "/elsewhere",
+};
+const PAGES: Readonly<Record<string, string>> = {
+  "/says-closed": "<h1>This job is <b>no longer</b>\n open</h1>",
+  "/script-says-closed":
+    "<script>const words = 'This job is no longer open'</script><h1>Apply</h1>",
 };
 
 function listen(server: Server | RawServer): Promise<number> {
@@ -48,8 +79,10 @@ const server = createServer((request, response) => {
     return;
   }
   const status = ANSWERS[path] ?? 404;
-  const moved = status === 302 ? { location: "/removed" } : {};
-  response.writeHead(status, moved).end("<!doctype html><title>Orchard Lane</title>");
+  const moved = status === 302 ? { location: MOVES[path] ?? "/removed" } : {};
+  response
+    .writeHead(status, moved)
+    .end(`<!doctype html><title>Orchard Lane</title>${PAGES[path] ?? ""}`);
 });
 server.on("connection", () => {
   connections += 1;
@@ -218,6 +251,40 @@ void test("any other answer counts as no answer, and a redirect is not followed"
   assert.equal(await answerOf(at("/refused")), "other");
   assert.equal(await answerOf(at("/limited")), "other");
   assert.equal(await answerOf(at("/denied")), "other");
+});
+
+/** A made-up system's playbook, on this server's own pages. */
+const signsOf = (posting_closed: ClosedSigns["posting_closed"]): ClosedSigns => ({
+  url_patterns: ["127.0.0.1:*/jobs/*", "127.0.0.1:*/new/*"],
+  posting_closed,
+});
+const BACK_TO_LIST = signsOf([{ redirect: "127.0.0.1:*/orchard-lane?error=true" }]);
+
+void test("a redirect the playbook names as closed counts as closed, on that site alone", async () => {
+  assert.equal(await answerOf(at("/jobs/1"), BACK_TO_LIST), "closed");
+  assert.equal(await answerOf(at("/jobs/1")), "other");
+  assert.equal(await answerOf(at("/moved"), BACK_TO_LIST), "other");
+});
+
+void test("one move between the system's own addresses is followed, and no other", async () => {
+  assert.equal(await answerOf(at("/jobs/2"), BACK_TO_LIST), "closed");
+  assert.equal(await answerOf(at("/jobs/3"), BACK_TO_LIST), "open");
+  const before = asked.length;
+  assert.equal(await answerOf(at("/jobs/4"), BACK_TO_LIST), "other");
+  assert.equal(await answerOf(at("/jobs/5"), BACK_TO_LIST), "other");
+  assert.deepEqual(asked.slice(before), ["/jobs/4", "/new/4", "/jobs/5"]);
+});
+
+void test("a status the playbook names counts as closed", async () => {
+  assert.equal(await answerOf(at("/refused"), signsOf([{ status: 403 }])), "closed");
+  assert.equal(await answerOf(at("/open"), signsOf([{ status: 403 }])), "open");
+});
+
+void test("words the playbook names count as closed when the page shows them, and not in its script", async () => {
+  const signs = signsOf([{ text: "no longer open" }]);
+  assert.equal(await answerOf(at("/says-closed"), signs), "closed");
+  assert.equal(await answerOf(at("/script-says-closed"), signs), "open");
+  assert.equal(await answerOf(at("/says-closed")), "open");
 });
 
 void test("a site that cannot be reached counts as no answer", async () => {

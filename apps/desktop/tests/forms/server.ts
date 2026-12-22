@@ -4,6 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
+import { answerSent } from "./sent-answers.ts";
 
 /** One request the server received. `submit` is true for a POST to a form's action. */
 export interface FormRequest {
@@ -108,6 +109,7 @@ const PAGES = {
   "odd-fields": { action: "/applications" },
   "odd-sources": { action: "/applications" },
   "odd-style": { action: "/applications" },
+  "person-sends": { action: "/applications" },
   "person-values": { action: "/applications" },
   "person-values-kept": { action: "/applications" },
   "person-values-xml": { action: "/applications", xml: true },
@@ -416,7 +418,7 @@ export async function startFormServer(): Promise<FormServer> {
     const page = method === "GET" ? pages.get(path) : undefined;
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
     if (answerNothing(path, request) || answerMovesNowhere(path, response, places.nowhere)) return;
-    if (held.answers(path, response)) return;
+    if (held.answers(path, response) || answerSent(path, response)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {

@@ -34,6 +34,7 @@ const RECORD: KeptRecord = {
     { status: "applied", at: "2026-12-02T10:00:00.000Z" },
     { status: "interview", at: "2026-12-03T15:00:00.000Z" },
   ],
+  activeMs: 0,
 };
 
 void test("a record shows the confirmed site, the CV sent as its CV's first version, the answers and the job", () => {
@@ -50,6 +51,15 @@ void test("Activity lists the job saved, then Applied for a move to Applied and 
     { kind: "applied", at: new Date("2026-12-02T10:00:00.000Z") },
     { kind: "moved", at: new Date("2026-12-03T15:00:00.000Z"), to: "interview" },
   ]);
+});
+
+const minutes = (activeMs: number) =>
+  keptOf({ ...RECORD, activeMs }, "New application").activeMinutes;
+
+void test("a record gives the whole minutes the person was active, and none for less than one", () => {
+  assert.equal(minutes(59_999), undefined);
+  assert.equal(minutes(60_000), 1);
+  assert.equal(minutes(14 * 60_000 + 40_000), 14);
 });
 
 void test("a record of a job not read yet goes by the words for a new application, with nothing sent", () => {

@@ -13,6 +13,7 @@ import { linkOnly, tookOverLine, usedIn } from "./live-agent.ts";
 import { endOf, type EndingRun, withLeftOver } from "./live-end.ts";
 import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
+import { isSent, sentLine } from "./live-sent.ts";
 import { sourceOf } from "./pending-picks.ts";
 import { isCodexSource } from "./picker-models.ts";
 import { answeredCard, questionCard, unansweredQuestions } from "./live-questions.ts";
@@ -165,6 +166,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   if (event.kind === "held") return [heldLine(event, view)];
   if (event.kind === "missingFiles")
     return event.files.map((file) => ({ kind: "missingFile", at, file }));
+  if (isSent(event)) return [sentLine(event, view)];
   if (event.kind === "download") {
     const { file, kept, why } = event;
     return [
@@ -312,6 +314,7 @@ function closingOf({ application }: JobView): string | undefined {
 // A download or a form a page sent is the tab's, not the agent's, so it is no word after the
 // provider question.
 const TABS_OWN = new Set<FeedEvent["kind"]>(["download", "held", "heldLetGo", "heldEnded"]);
+const tabsOwn = (event: FeedEvent) => TABS_OWN.has(event.kind) || isSent(event);
 
 /**
  * What the person started the application with, which the feed opens with: the link they sent, or
@@ -344,7 +347,7 @@ function feedOf(
   now: Date | null,
   unanswered: ReadonlySet<number>,
 ): FeedItem[] {
-  const said = view.runs.at(-1)?.events.filter((event) => !TABS_OWN.has(event.kind));
+  const said = view.runs.at(-1)?.events.filter((event) => !tabsOwn(event));
   const last = said?.at(-1);
   const closing = closingOf(view);
   const retryRefusal =

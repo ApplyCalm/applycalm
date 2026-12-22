@@ -31,6 +31,7 @@ import { PersonText } from "./PersonText.tsx";
 import { Rail } from "./Rail.tsx";
 import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
+import { AppliedByItself, MaybeSent } from "./SentForm.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
@@ -150,6 +151,8 @@ function Item({ item, fold, join }: EntryProps) {
   if (item.kind === "ended") return <RunEnded item={item} />;
   if (item.kind === "provider") return <ProviderCard item={item} />;
   if (item.kind === "held") return <HeldForm item={item} />;
+  if (item.kind === "applied") return <AppliedByItself item={item} />;
+  if (item.kind === "maybeSent") return <MaybeSent item={item} />;
   if (item.kind === "pack") return <PackCard item={item} />;
   if (item.kind === "emailDraft") return <EmailDraftCard item={item} />;
   return <ReadyCard item={item} />;

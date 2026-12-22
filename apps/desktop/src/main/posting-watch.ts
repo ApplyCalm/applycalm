@@ -9,6 +9,7 @@ import {
   postingsDue,
   postingToCheck,
 } from "@applycalm/core/postings";
+import { type Playbook, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import { Effect } from "effect";
 import { answerOf, requestable } from "./posting-request.ts";
 import { cleanup, turnFailure } from "./turn-ends.ts";
@@ -16,6 +17,8 @@ import type { Workspace } from "./workspace.ts";
 
 export interface PostingWatchOptions {
   readonly workspace: Workspace;
+  /** What each system answers for a closed posting. */
+  readonly playbooks: readonly Playbook[];
   /** Stops the agent's work on an application whose posting closed before the person applied. */
   readonly settle: (application: number) => Promise<void>;
   /** Tells the page that the application's posting closed. */
@@ -40,7 +43,12 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
     // A posting whose address is off the web is never asked about, so it stays unchecked.
     const request = requestable(address);
     if (request === undefined) return undefined;
-    return workspace(keepPostingAnswer(application, await answerOf(request)));
+    return workspace(
+      keepPostingAnswer(
+        application,
+        await answerOf(request, playbookFor(options.playbooks, request)),
+      ),
+    );
   };
   const notify = async (application: number, change: PostingChange | undefined) => {
     if (change === undefined || change === "kept") return;

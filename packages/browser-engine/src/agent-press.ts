@@ -328,7 +328,7 @@ function isOf(sites: readonly string[], url: string): boolean {
 }
 
 /** Whether `url` goes to a service that counts visits or errors. */
-const counts = (url: string): boolean => DATADOG.test(hostOf(url)) || isOf(COUNTERS, url);
+export const counts = (url: string): boolean => DATADOG.test(hostOf(url)) || isOf(COUNTERS, url);
 
 /**
  * Whether `sent` takes a page or a frame of it to an address that carries fields of `form`, as a

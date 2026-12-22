@@ -71,7 +71,7 @@ export const recordOf = (folder: string, id: number) =>
       savedAt: found.createdAt,
       ...kept,
       cv: cv === null ? null : { ...cv, id: String(cv.id) },
-      moves: moves.map(({ status, at }) => ({ status: STATUSES[status], at })),
+      moves: moves.map(({ status, ...move }) => ({ status: STATUSES[status], ...move })),
     };
     return record;
   });

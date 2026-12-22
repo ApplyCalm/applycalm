@@ -183,6 +183,9 @@ export type PauseReason = typeof PauseReason.Type;
 export const FilledFrom = Schema.Literals(["answered", "saved", "profile", "other"]);
 
 const at = { at: Schema.String };
+/** A status of an application at work, which it moved to Applied from by itself. */
+export const WorkStatus = Schema.Literals(["in_progress", "needs_you", "ready"]);
+
 /** An event this build adds to a run's feed. */
 export const NewRunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
@@ -327,6 +330,18 @@ export const NewRunEvent = Schema.Union([
    * when the app quit says it had no answer.
    */
   Schema.Struct({ kind: Schema.Literal("heldLetGo"), form: Schema.String, ...at }),
+  /**
+   * The page at `site` said the application the person sent arrived, so it moved to Applied by
+   * itself, from the status `from` (sent-forms.ts).
+   */
+  Schema.Struct({
+    kind: Schema.Literal("applied"),
+    site: Schema.String,
+    from: WorkStatus,
+    ...at,
+  }),
+  /** The person sent a form on `site` that may have been the application. Only the last is kept. */
+  Schema.Struct({ kind: Schema.Literal("maybeSent"), site: Schema.String, ...at }),
   /** The prepared pack for a job-board-only application (PRD, Journey C1). */
   Schema.Struct({
     kind: Schema.Literal("pack"),
