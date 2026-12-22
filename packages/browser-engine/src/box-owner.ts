@@ -2,6 +2,7 @@
 // Cancel (ARCHITECTURE §4.3). A box that is drawn loses nothing, so in doubt it is the person's.
 // The presses a form may leave on are the guard's, and presses.ts counts them apart from these.
 import type { WebContents } from "electron";
+import { agentWorksOn } from "./page-owners.ts";
 import { agentActsOn, agentPresses, presses } from "./presses.ts";
 
 /** Whose hands a page was in. */
@@ -43,6 +44,7 @@ export function followHands(page: WebContents): void {
 /** An act or a move of the agent's does something to `page`. One refused before that takes nothing. */
 export function agentUses(page: WebContents): void {
   handsOf(page).last = "agent";
+  agentWorksOn(page);
 }
 
 /** Runs `step`, an act or a move of the agent's on `page`. */

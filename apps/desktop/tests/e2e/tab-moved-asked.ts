@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { join } from "node:path";
+import { handedTo } from "@applycalm/browser-engine/page-owners";
 import { mayPost, watchPresses } from "@applycalm/browser-engine/presses";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
@@ -50,6 +51,8 @@ export async function dueOnTab(
 ) {
   const workspace = openWorkspace(folder);
   const application = await approvedFill(workspace, folder, [ORCHARD]);
+  // The host opened the page here for this application, as its agent does.
+  handedTo(page, application);
   const count = { started: 0 };
   const made = () => {
     count.started += 1;

@@ -12,6 +12,7 @@ import {
 } from "./guard/navigate.ts";
 import { lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { loadsIn, openingIn } from "./opening.ts";
+import { openedNoPage, opensPage } from "./page-owners.ts";
 import { agentMoves } from "./presses.ts";
 import { resolverOf } from "./resolver.ts";
 import type { PageReader } from "./snapshot.ts";
@@ -143,6 +144,7 @@ async function load(
     stopOwn();
   }, limit);
   try {
+    opensPage(page, address, "agent");
     // Electron marks loadURL's promise as handled. The tab's events tell how the load ended.
     void page.loadURL(address);
     return await loading.ended;
@@ -150,6 +152,7 @@ async function load(
     clearTimeout(timer);
     stops?.removeEventListener("abort", left);
     page.off("will-prevent-unload", asksToStay);
+    openedNoPage(page);
     loading.stop();
   }
 }

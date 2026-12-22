@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Effect, ManagedRuntime } from "effect";
 import { SqlClient } from "effect/sql";
 import {
   addApplication,
@@ -21,10 +21,16 @@ import {
 } from "../src/applications.ts";
 import { chooseAgent } from "../src/agent-choices.ts";
 import { keepPictures } from "../src/attachments.ts";
-import { deletedIn, deleteApplication, ownAddresses, putBackKept } from "../src/delete.ts";
+import {
+  deletedIn,
+  deleteApplication,
+  ownAddresses,
+  putBackKept,
+  wipeDeleted,
+} from "../src/delete.ts";
 import { startHelperRun } from "../src/helpers.ts";
-import { addRunEvent, askSite, proposeRoute, startRun } from "../src/runs.ts";
-import { DATABASE_FILE } from "../src/storage.ts";
+import { addRunEvent, proposeRoute, startRun } from "../src/runs.ts";
+import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { setPinned } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { approved, atTime, failure, inStore, NOW } from "./filling.ts";
@@ -83,13 +89,22 @@ const aside = (folder: string) => join(folder, "downloading", "deleted");
 void test("the words of a deleted application are gone from the database file too", () =>
   inFolder(async (folder) => {
     const id = await full(folder);
-    const holds = () =>
+    const holding = () =>
       readdirSync(folder)
         .filter((name) => name.startsWith(DATABASE_FILE))
-        .some((name) => readFileSync(join(folder, name)).includes("The form asks this."));
-    assert.equal(holds(), true);
-    await inStore(folder, deleteApplication(folder, id, aside(folder)));
-    assert.equal(holds(), false);
+        .filter((name) => readFileSync(join(folder, name)).includes("The form asks this."));
+    assert.deepEqual(holding(), [DATABASE_FILE]);
+    // The app keeps the store open until it exits, so the file it writes ahead to stays too.
+    const open = ManagedRuntime.make(storageLayer(folder));
+    try {
+      const write = keepPictures(folder, id, "The form asks this. Twice.", []);
+      await open.runPromise(write);
+      await open.runPromise(deleteApplication(folder, id, aside(folder)));
+      await open.runPromise(wipeDeleted);
+      assert.deepEqual(holding(), []);
+    } finally {
+      await open.dispose();
+    }
   }));
 
 void test("a deleted application leaves no row and no file, and every other one stays", () =>
@@ -213,18 +228,25 @@ void test("the next start brings back no file of an application that is gone", (
     assert.equal(existsSync(join(deletedIn(staging, id), "1")), true);
   }));
 
-void test("a job's own addresses are its link, its form and each site the person was asked about", () =>
+void test("a job's own addresses are its link and its form, each in full", () =>
   inFolder(async (folder) => {
-    const id = await approved(folder);
-    const before = await inStore(folder, ownAddresses(id));
+    const link = "https://jobs.kestrel.example/2026?opening=fern";
+    const form = "https://apply.kestrel.example/forms?id=7";
+    const id = await atTime(
+      folder,
+      NOW,
+      addApplication({
+        company: null,
+        roleTitle: null,
+        location: null,
+        sourceUrl: link,
+        status: "in_progress",
+      }),
+    );
+    assert.deepEqual(await inStore(folder, ownAddresses(id)), [link]);
     const run = await atTime(folder, NOW, startRun(id, "codex"));
-    const form = "https://apply.kestrel.example/forms/7";
-    const opened = "jobs.kestrel.example/7";
-    for (const detail of ["jobs.kestrel.example/apply", opened])
-      await atTime(folder, NOW, addRunEvent(run, { kind: "step", step: "openedJob", detail }));
+    const step = { kind: "step", step: "openedJob", detail: "jobs.kestrel.example/2026" } as const;
+    await atTime(folder, NOW, addRunEvent(run, step));
     await atTime(folder, NOW, proposeRoute(run, { ...ON_SITE, url: form }));
-    await atTime(folder, NOW, askSite(run, "apply.kestrel.example"));
-    const after = await inStore(folder, ownAddresses(id));
-    assert.ok(before.length > 0);
-    assert.deepEqual(new Set(after), new Set([...before, form, `http://${opened}`]));
+    assert.deepEqual(await inStore(folder, ownAddresses(id)), [link, form]);
   }));

@@ -101,13 +101,16 @@ export const waitForContinue = Effect.flatMap(
 );
 
 /**
- * Keeps that the person has the tab of run `id`, which is still ending, as after a button the
- * guard refused: a crash before its end is kept then leaves the form to them.
+ * Keeps that the person has the tab on the run of `application` still at work, which may have only
+ * begun or be ending: a crash before its end is kept then leaves the form to them.
  */
-export const tabWithPerson = (id: number) =>
+export const tabWithPerson = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`UPDATE agent_runs SET pause_reason = 'person' WHERE id = ${id}`;
+    yield* sql`
+      UPDATE agent_runs SET pause_reason = 'person'
+      WHERE application_id = ${application} AND state = 'working'
+    `;
   });
 
 /**

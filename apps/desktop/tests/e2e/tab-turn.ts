@@ -15,6 +15,7 @@ import { Cause, Effect, Exit, Fiber } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
+import { heldFor } from "../../src/main/held-tabs.ts";
 import { settleClosed } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { moved } from "../../src/main/job-request-order.ts";
@@ -27,7 +28,6 @@ import {
   activityOf,
   browserActivityOf,
   type Driven,
-  heldFor,
   offTheWeb,
   personDrives,
   stopDriving,
@@ -49,6 +49,13 @@ import { firstTurnHandsOver } from "./tab-first-handoff.ts";
 import { failingServer } from "../failing-server.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
+
+const notQuitting = () => ({
+  now: false,
+  turns: new Set<Promise<unknown>>(),
+  ofJob: new Map(),
+  deleted: new Set<number>(),
+});
 
 /** Another application starts while the refused turn is still stopping. */
 async function closedWhileStopping() {
@@ -186,7 +193,13 @@ async function quitAfterFailedStop(page: WebContents, folder: string) {
   assert.deepEqual(remaining, []);
   const run = (await workspace(runsOf(application))).at(-1);
   assert.equal(run?.state, "failed");
-  assert.deepEqual(run?.events.at(-1), { kind: "ended", reason: "stopped", at: run.endedAt });
+  // The app quit on the turn, whose agent had the tab, so the next start goes on with it.
+  assert.deepEqual(run?.events.at(-1), {
+    kind: "ended",
+    reason: "stopped",
+    cutOff: "agent",
+    at: run.endedAt,
+  });
 }
 
 function bothFailures(error: unknown): boolean {
@@ -214,7 +227,12 @@ async function failedLookup(page: WebContents, folder: string) {
     const over = new AbortController();
     const driven = { run: 1, turnId: turn.id, owner: agentDrives(page, () => undefined) };
     const runs = {
-      options: { workspace, changed: (id: number) => assert.equal(id, 1) },
+      options: {
+        workspace,
+        changed: (id: number) => assert.equal(id, 1),
+        takeFailed: (error: unknown) => assert.ifError(error),
+      },
+      quitting: notQuitting(),
       working: new Map<number, Turn>([[1, turn]]),
       stoppedBy: new WeakMap<Turn, StoppedBy>(),
       ends: turnEnds(),
@@ -250,7 +268,9 @@ function turnsOnPage(folder: string, changes: number[]) {
     options: {
       workspace: openWorkspace(join(folder, "workspace")),
       changed: (application: number) => changes.push(application),
+      takeFailed: (error: unknown) => assert.ifError(error),
     },
+    quitting: notQuitting(),
     working: new Map<number, Turn>(),
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),

@@ -123,7 +123,7 @@ const notKept = (name: string, why?: DownloadWhy): Download =>
 
 /** Notes `download` in the feed of `application`, unless the person deleted it. */
 const note = (options: Keeping, application: number, download: Download) =>
-  options.writers.write(application, async () => {
+  options.writers.writeOnceSure(application, async () => {
     await options.workspace(noteDownload(application, download));
     options.changed(application);
   });
@@ -151,12 +151,15 @@ async function kept(options: Keeping, came: Came, owed: () => number): Promise<D
 
 /**
  * Keeps a download that came whole in its application's folder, and notes it either way, once
- * nothing of it is left coming. One of a deleted application is dropped.
+ * nothing of it is left coming. One of a deleted application is dropped, and one that ends while a
+ * delete is on its way waits where it is until that is sure.
  */
 async function keep(options: Keeping, came: Came, owed: () => number): Promise<void> {
   let download: Download | undefined;
   try {
-    download = await options.writers.write(came.application, () => kept(options, came, owed));
+    download = await options.writers.writeOnceSure(came.application, () =>
+      kept(options, came, owed),
+    );
   } finally {
     await rm(came.path, { force: true });
     clearWait(options.folder, came.path);
@@ -291,9 +294,14 @@ export function placeDownloads(given: DownloadOptions): PlaceDownload {
   const inTurn = oneKeepAtATime(options.underWay);
   return (download) => {
     const application = options.tabUser(download.tabId);
-    if (application === undefined || writers.refuses(application)) return undefined;
-    if (!startsAnother(options, started, application, download)) return undefined;
+    if (application === undefined) return undefined;
     const { name } = download;
+    if (writers.refuses(application)) {
+      // Written only when the delete fails.
+      void note(options, application, notKept(name));
+      return undefined;
+    }
+    if (!startsAnother(options, started, application, download)) return undefined;
     if (download.total > fileBytes) {
       void note(options, application, notKept(name, "tooLarge"));
       return undefined;

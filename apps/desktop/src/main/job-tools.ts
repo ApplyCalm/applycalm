@@ -2,7 +2,6 @@
 // of a turn on the application's tab, and the work its harness runs. A search turn has none of
 // ApplyCalm's tools.
 import { agentDrives, personsFromStart, type TabOwner } from "@applycalm/browser-engine/owner";
-import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { tabWithPerson } from "@applycalm/core/resume";
@@ -24,7 +23,7 @@ import type { ProviderQuestion } from "./provider-answer.ts";
 import { agentTakes } from "./tab-driver.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
-import { barMoved, type FillControl, fillOwner, formHeld } from "./fill-control.ts";
+import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
@@ -179,7 +178,9 @@ export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type)
  */
 export async function tookControl(
   runs: Stops &
-    Pick<Runs, "control"> & { readonly options: Pick<JobRunOptions, "workspace" | "changed"> },
+    Pick<Runs, "control" | "quitting"> & {
+      readonly options: Pick<JobRunOptions, "workspace" | "changed" | "takeFailed">;
+    },
   application: number,
   driven: Driven,
 ): Promise<void> {
@@ -193,14 +194,18 @@ export async function tookControl(
   if (driven.run === "waiting") driven.owner.stop();
   const notify = () => runs.options.changed(application);
   const { run } = driven;
+  const ends = fiber !== undefined && typeof run === "number";
+  // No fiber ends as taken before the harness starts or as the turn's end is saved, so the run says so.
+  if (!ends) keepPersonsTab(runs, application);
   if (run === "continuing") return cleanup([() => driven.pause?.(), notify]);
-  if (fiber === undefined || typeof run !== "number") return notify();
+  if (!ends) return notify();
   // Only a confirmed handoff lets the harness finish on its own.
   let handed = false;
   await cleanup([
     notify,
     async () => {
-      handed = await runs.options.workspace(Effect.andThen(tabWithPerson(run), handedOver(run)));
+      const kept = Effect.andThen(tabWithPerson(application), handedOver(run));
+      handed = await runs.options.workspace(kept);
     },
     async () => {
       if (handed || runs.working.get(application) !== fiber) return;
@@ -251,25 +256,6 @@ export function watchFill(runs: Runs, application: number, turnId = (nextFill -=
   return driven;
 }
 
-/** The application whose line shows a form held now on `tabId`, given the last primary-tab user. */
-export function heldFor(
-  runs: Pick<Runs, "driven" | "working">,
-  lastUser: number | undefined,
-  tabId?: number,
-): number | undefined {
-  if (tabId !== undefined && tabOwners.isChild(tabId)) {
-    const owner = tabOwners.ownerOf(tabId);
-    if (owner === undefined) return undefined;
-    return !runs.working.has(owner) || typeof runs.driven.get(owner)?.run === "number"
-      ? owner
-      : undefined;
-  }
-  for (const [application, driven] of runs.driven) {
-    if (typeof driven.run === "number") return application;
-  }
-  return runs.working.size === 0 ? lastUser : undefined;
-}
-
 /**
  * Gives the person the tab `application`'s turn drives (or all when omitted), and tells the page.
  * A form held on its line on the first tab keeps that tab its own after its turn, as the reply
@@ -290,6 +276,7 @@ export function givePersonTab(runs: Runs, application?: number, tabId?: number):
 function toPersonOf(runs: Runs, application: number, driven: Driven, form?: "held"): void {
   formHeld(runs, application);
   driven.owner.toPerson(form);
+  keepPersonsTab(runs, application);
   runs.options.changed(application);
 }
 
@@ -308,6 +295,7 @@ function keepTab(runs: Runs, application: number): void {
 export function sentByPerson(runs: Runs, application: number): void {
   // Counted first, so a turn asked before the press takes no tab once it starts (Next 335).
   runs.sent.set(application, (runs.sent.get(application) ?? 0) + 1);
+  keepPersonsTab(runs, application);
   const driven = runs.driven.get(application);
   if (driven === undefined || driven.run === "saving") return;
   // Theirs since the form was held, so what the agent still does in the tab stops.
@@ -321,15 +309,6 @@ export function sentByPerson(runs: Runs, application: number): void {
   // A Hand back still waiting starts no fill then, so the person hands back again.
   if (driven.run === "waiting") stopDriving(runs, application, driven);
   toPersonOf(runs, application, driven);
-}
-
-/** What the held lines ask of the turns, the last tab user read from `lastUser`. */
-export function heldTabs(runs: Runs, lastUser: () => number | undefined) {
-  return {
-    heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId),
-    givePersonTab: (id?: number, tabId?: number) => givePersonTab(runs, id, tabId),
-    sentByPerson: (application: number) => sentByPerson(runs, application),
-  };
 }
 
 /** Whether no turn is at work, or the tab a turn drives is the person's, as its owner says. */
@@ -353,6 +332,7 @@ function firstHandedOver(runs: Runs, { application, run }: TurnRun, made: Made):
   const driven = (made.owner ??= watchFill(runs, application, made.fiber?.id));
   driven.run = run;
   driven.owner.toPerson();
+  keepPersonsTab(runs, application);
   runs.options.changed(application);
 }
 

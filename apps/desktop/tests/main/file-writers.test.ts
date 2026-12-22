@@ -67,3 +67,24 @@ void test("a write that fails fails its own caller, and the delete goes on", asy
   await writing;
   assert.equal(erased, true);
 });
+
+void test("a write that waits for a delete runs once it failed, and not once it is done", async () => {
+  const writers = createFileWriters();
+  const written: string[] = [];
+  const write = (name: string) =>
+    writers.writeOnceSure(1, async () => {
+      written.push(name);
+    });
+  const failing = Promise.withResolvers<void>();
+  const failed = assert.rejects(writers.erase(1, () => failing.promise));
+  const first = write("first");
+  failing.reject(new Error("The disk refused."));
+  await Promise.all([failed, first]);
+  assert.deepEqual(written, ["first"]);
+  const going = Promise.withResolvers<void>();
+  const erased = writers.erase(1, () => going.promise);
+  const second = write("second");
+  going.resolve();
+  await Promise.all([erased, second, write("third")]);
+  assert.deepEqual(written, ["first"]);
+});
