@@ -53,3 +53,17 @@ void test("words beside a field that ask for anything else, or only whether the 
       held,
     );
 });
+
+void test("a short name is read with the words beside it, as with a group's name", () => {
+  const asks = [
+    ["Passport", "Number"],
+    ["جواز السفر", "الرقم"],
+    ["Card details", "Number"],
+    ["Card", "Expiry"],
+    ["الميلاد", "التاريخ"],
+  ] as const;
+  for (const [beside, name] of asks)
+    assert.equal(verdictOf(TYPE, beside, { name }), "sensitive_field", `${beside}: ${name}`);
+  assert.equal(verdictOf(TYPE, "Phone", { name: "Number" }), "allow");
+  assert.equal(verdictOf(TYPE, "Graduation", { name: "Year" }), "allow");
+});

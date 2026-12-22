@@ -144,27 +144,33 @@ export interface ElementLine {
 // The roles of a field that asks for a value, and of a choice, whose name is an answer.
 const ASKS = new Set(["combobox", "listbox", "searchbox", "slider", "spinbutton", "textbox"]);
 const ANSWERS = new Set(["checkbox", "option", "radio", "switch"]);
-// A name that says only which part of an answer goes in a field, as "Day" and "Number" do.
-const PART =
-  /^(?:day|month|year|dd|mm|yy(?:yy)?|number|num|no\.?|(?:ال)?(?:يوم|شهر|سنة|عام|رقم))$/i;
-
-/** Whether the words around a field of this name ask for what goes in it. */
-const namesNothing = (name: string) => name === "" || PART.test(unmarked(name));
+// Words that say only which part of an answer goes in a field, as "Day" and "Number" do.
+const PART = /^(?:day|month|year|dd|mm|yy(?:yy)?|number|num|no|(?:ال)?(?:يوم|شهر|سنة|عام|رقم))$/i;
+// Words that say only how to answer, as "Type your response" and "Select..." do.
+const HOW =
+  /^(?:(?:please )?(?:select|choose|pick)(?: (?:one|an? (?:option|answer)))?|(?:please )?(?:type|enter|write)(?: (?:your|an) (?:response|answer))?(?: here)?|your (?:response|answer)|required|optional|مطلوب|(?:اكتب|[اأ]دخل)(?: (?:هنا|[اإ]جابتك))?|اختر(?: خيارا)?)$/i;
 
 /** `text` without the marks a page puts at a required question. */
 const unmarked = (text: string) => text.replaceAll(/[*✱]/g, "").trim();
 
-/** The words `line` shows itself: its text, or its name. A button's tell what it does. */
+/** Whether `words` ask for nothing: a mark, a part of an answer, as "DD/MM/YYYY", or how to answer. */
+function asksNothing(words: string): boolean {
+  const said = unmarked(words).replace(/[.…]+$/, "");
+  // Words in brackets alone, as "(city, country)", tell how to answer the question above them.
+  if (/^\([^()]*\)$/.test(said)) return true;
+  return (
+    HOW.test(said) || (said.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).every((one) => PART.test(one))
+  );
+}
+
+/** The words `line` shows itself: its name and its text. A button's tell what it does. */
 function wordsIn(line: string): string {
   const parts = partsOf(line);
   if (parts === undefined || parts.key.startsWith("/")) return "";
-  if (parts.tail.startsWith(": ")) return textOf(parts.tail.slice(2));
-  const { role, name } = elementOf(line)?.seen ?? { role: "button", name: "" };
-  return role === "button" ? "" : name.trim();
+  const text = parts.tail.startsWith(": ") ? textOf(parts.tail.slice(2)) : "";
+  const { role, name } = elementOf(line)?.seen ?? { role: "", name: "" };
+  return role === "button" && text === "" ? "" : `${name} ${text}`.trim();
 }
-
-/** Whether `words` ask for something: a mark alone does not, nor does a part of an answer. */
-const tells = (words: string) => /[\p{L}\p{N}]/u.test(words) && !PART.test(unmarked(words));
 
 const squashed = (text: string) => unmarked(text).replaceAll(/\s/g, "");
 
@@ -212,7 +218,7 @@ function saidBefore(read: Read, field: ElementLine): Said {
   // The lines before the field, the nearest first.
   const lined: { readonly depth: number; readonly words: string }[] = [];
   // A named field reads no words out of a block that holds another field, as they may name that one.
-  const named = !namesNothing(field.seen.name);
+  const named = !asksNothing(field.seen.name);
   const reach = named ? reachOf(read, field) : -1;
   let after: number | undefined;
   let [block, told] = [field.depth, false];
@@ -237,7 +243,7 @@ function saidBefore(read: Read, field: ElementLine): Said {
       continue;
     }
     const words = wordsIn(line);
-    told ||= named ? /[\p{L}\p{N}]/u.test(words) : tells(words);
+    told ||= named ? /[\p{L}\p{N}]/u.test(words) : !asksNothing(words);
     lined.push({ depth: before, words });
   }
   const words = lined.flatMap((line) => (line.words === "" ? [] : [line.words])).toReversed();
@@ -251,8 +257,8 @@ function saidBefore(read: Read, field: ElementLine): Said {
 function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, string>) {
   const { words, after = -1 } = saidBefore(read, field);
   const { name, groups } = field.seen;
-  const nameless = namesNothing(name);
-  if (nameless && !words.some(tells)) return asked.get(after);
+  const nameless = asksNothing(name);
+  if (nameless && words.every(asksNothing)) return asked.get(after);
   const beside = words.join(" ");
   if (groups?.includes(beside) === true) return undefined;
   return !nameless && (words.length === 0 || shows(words, name)) ? undefined : beside;
