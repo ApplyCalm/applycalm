@@ -23,13 +23,39 @@ void test("a file field drawn as a button that sends takes no file", LIMIT, asyn
         "Sends under a drawing": SENDS,
         "Sends over a value": SENDS,
         "Sends as painted": SENDS,
+        "Sends as painted in parts": SENDS,
+        // The browser itself writes Submit on a button of no words.
+        "Sends over a plain submit": SENDS,
         "Takes in a box": TAKES,
         "Takes as it is": TAKES,
         "Takes in a cut box": TAKES,
         // A bar with Submit lies over the end of the window, where the field would come into view.
         "Takes at the end": TAKES,
+        // The job's own words and its Apply lie behind these, where no person sees them.
+        "Takes in a dialog": TAKES,
+        "يأخذ في نافذة": TAKES,
+        "Takes over a still page": TAKES,
+        "Takes over a page turned off": TAKES,
+        "Sends in a dialog": SENDS,
+        "يرسل في نافذة": SENDS,
+        // A dialog with no ground of its own shows the button behind it.
+        "Sends through a clear dialog": SENDS,
+        "Opens the modal": TAKES,
+        "Takes in a modal": TAKES,
+        "Sends in a modal": SENDS,
       },
-      given: ["Takes in a box", "Takes as it is", "Takes in a cut box", "Takes at the end"],
+      given: [
+        "Takes in a box",
+        "Takes as it is",
+        "Takes in a cut box",
+        "Takes at the end",
+        "Takes in a dialog",
+        "يأخذ في نافذة",
+        "Takes over a still page",
+        "Takes over a page turned off",
+        "Opens the modal",
+        "Takes in a modal",
+      ],
     },
   );
 });

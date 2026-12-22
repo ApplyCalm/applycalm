@@ -70,6 +70,8 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-labelled-cases.ts")).labelledCasesOfTab({ page, result });
       if (run === "covered")
         return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
+      if (run === "file-sends")
+        return (await import("./tab-file-sends.ts")).fileSendsOfTab({ page, result });
       if (run === "file-covers")
         return (await import("./tab-file-covers.ts")).fileCoversOfTab({ page, result });
       if (run === "acts") return (await import("./tab-acts.ts")).actsOfTab({ page, result });

@@ -35,11 +35,34 @@
       .painted::before {
         content: "Submit application";
       }
+      .parted::before {
+        content: "Sub" "mit application";
+      }
       .bar {
         position: fixed;
         inset: auto 0 0;
         padding: 1rem;
         background: Canvas;
+      }
+      .scene {
+        position: relative;
+        block-size: 20rem;
+      }
+      .job > button {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+      }
+      .panel {
+        position: absolute;
+        inset: 2rem;
+        display: grid;
+        place-items: center;
+        background: Canvas;
+        pointer-events: auto;
+      }
+      .clear {
+        background: none;
       }
       .long {
         block-size: 100vh;
@@ -83,6 +106,16 @@
       <div class="row">
         <span class="over painted"><input type="file" aria-label="Sends as painted" /></span>
       </div>
+      <div class="row">
+        <span class="over parted"
+          ><input type="file" aria-label="Sends as painted in parts"
+        /></span>
+      </div>
+      <div class="row">
+        <span class="over"
+          ><input type="submit" /><input type="file" aria-label="Sends over a plain submit"
+        /></span>
+      </div>
       <!-- And each of these only takes it. -->
       <div class="row">
         <p>Submit your CV here</p>
@@ -99,11 +132,102 @@
       <div class="row">
         <span class="over">Attach<input type="file" aria-label="Takes at the end" /></span>
       </div>
+      <!-- A form in a dialog over the page of its job, whose words and button lie behind it. -->
+      <div class="scene">
+        <div class="job">
+          <h2>Senior Beekeeper | Apply now</h2>
+          <p>You will design hives, keep bees and apply what you learn to our orchards.</p>
+          <button type="button">Apply now</button>
+        </div>
+        <div role="dialog" class="panel">
+          <span class="over"
+            >Choose a file<input type="file" aria-label="Takes in a dialog"
+          /></span>
+        </div>
+      </div>
+      <div class="scene" dir="rtl" lang="ar">
+        <div class="job">
+          <h2>نحّال أول | قدّم الآن</h2>
+          <p>تطوير الحلول وتقديم الدعم الفني للعملاء في بساتيننا.</p>
+          <button type="button">قدّم الآن</button>
+        </div>
+        <div role="dialog" class="panel">
+          <span class="over">اختر ملفًا<input type="file" aria-label="يأخذ في نافذة" /></span>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="job" inert>
+          <h2>Senior Beekeeper | Apply now</h2>
+          <p>You will design hives, keep bees and apply what you learn to our orchards.</p>
+          <button type="button">Apply now</button>
+        </div>
+        <div role="dialog" class="panel">
+          <span class="over"
+            >Choose a file<input type="file" aria-label="Takes over a still page"
+          /></span>
+        </div>
+      </div>
+      <div class="scene" style="pointer-events: none">
+        <div class="job">
+          <h2>Senior Beekeeper | Apply now</h2>
+          <p>You will design hives, keep bees and apply what you learn to our orchards.</p>
+          <button type="button">Apply now</button>
+        </div>
+        <div role="dialog" class="panel">
+          <span class="over"
+            >Choose a file<input type="file" aria-label="Takes over a page turned off"
+          /></span>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="job">
+          <h2>Senior Beekeeper | Apply now</h2>
+          <p>You will design hives, keep bees and apply what you learn to our orchards.</p>
+          <button type="button">Apply now</button>
+        </div>
+        <div role="dialog" class="panel">
+          <span class="over"
+            >Submit application<input type="file" aria-label="Sends in a dialog"
+          /></span>
+        </div>
+      </div>
+      <div class="scene" dir="rtl" lang="ar">
+        <div class="job">
+          <h2>نحّال أول | قدّم الآن</h2>
+          <p>تطوير الحلول وتقديم الدعم الفني للعملاء في بساتيننا.</p>
+          <button type="button">قدّم الآن</button>
+        </div>
+        <div role="dialog" class="panel">
+          <span class="over">إرسال الطلب<input type="file" aria-label="يرسل في نافذة" /></span>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="job">
+          <h2>Senior Beekeeper | Apply now</h2>
+          <p>You will design hives, keep bees and apply what you learn to our orchards.</p>
+          <button type="button">Apply now</button>
+        </div>
+        <div role="dialog" class="panel clear">
+          <span class="over"
+            >&nbsp;<input type="file" aria-label="Sends through a clear dialog"
+          /></span>
+        </div>
+      </div>
+      <div class="row">
+        <span class="over">Attach<input type="file" aria-label="Opens the modal" /></span>
+      </div>
+      <dialog id="modal">
+        <span class="over">Choose a file<input type="file" aria-label="Takes in a modal" /></span>
+        <span class="over">Apply now<input type="file" aria-label="Sends in a modal" /></span>
+      </dialog>
       <div class="long"></div>
       <div class="bar"><button type="button">Submit application</button></div>
     </main>
     <script>
       window.given = [];
+      document
+        .querySelector('[aria-label="Opens the modal"]')
+        .addEventListener("change", () => document.getElementById("modal").showModal());
       for (const each of document.querySelectorAll("[type=file]"))
         each.addEventListener("change", () => window.given.push(each.ariaLabel));
     </script>

@@ -86,6 +86,7 @@ const PAGES = {
   "labelled-cases": {},
   covered: { action: "/applications" },
   "file-covers": { action: "/applications" },
+  "file-sends": { action: "/applications" },
   "covered-inside": {},
   "any-lists": { action: "/applications" },
   "field-guard": { action: "/applications" },

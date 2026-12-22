@@ -79,6 +79,10 @@ const listing = new WeakSet<object>();
 // When the person last let go what each page held. What it sends just after is no such save either.
 const letGo = new WeakMap<object, number>();
 
+/** Whether `page` saved to `url` by itself before, and was never stopped from sending there. */
+export const savedBefore = (page: object, url: string): boolean =>
+  saves.get(page)?.has(url) === true;
+
 const noted = (url: string, set: Set<string> = new Set()): Set<string> => set.add(url);
 
 /** `page` was stopped from sending to `url`, so whatever it sends later is held too. */
@@ -364,7 +368,7 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
   const press = pressOn(page, at) ? countOf.get(page)?.press : undefined;
   if (press === undefined) return opens ? "pass" : weighOwn(page, sent, at);
   if (sends(sent) && reports(sent)) return "drop";
-  const saving = press.answers === true && saves.get(page)?.has(sent.url) === true;
+  const saving = press.answers === true && savedBefore(page, sent.url);
   const goes = opens || saving || goesOnWith(press, sent, at);
   if (goes || !(sends(sent) || carriesFields(sent, press.form))) {
     waitFor(sent.id, at, [press]);

@@ -7,6 +7,7 @@ import { agentPressed, answerOver, pressSettled } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
 import { clickSubmitter, dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
+import { givenOver } from "./given.ts";
 import { dropScriptOf } from "./held.ts";
 import { PersonsTab } from "./owner.ts";
 import { formOf } from "./pressed-form.ts";
@@ -112,6 +113,7 @@ export async function pressStep(
  */
 export async function pressOver(page: WebContents, state: Working): Promise<void> {
   answerOver(page);
+  givenOver(page);
   while (!pressSettled(page, Date.now())) {
     state.stillAtWork();
     await waitNodeSlice(POLL_MS, state.ended);
