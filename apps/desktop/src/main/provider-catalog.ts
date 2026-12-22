@@ -144,6 +144,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderEntry>> = {
   pi: {
     id: "pi",
     binaries: ["pi"],
+    startsCommandFile: true,
     vendorDirs: [".pi/agent/bin", ".local/bin"],
     desktopApps: [],
     desktopClis: noDesktopCli,

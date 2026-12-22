@@ -99,6 +99,8 @@ export const environmentRoots = (
 /** How one provider's tool is named and where its vendor puts it. */
 export interface ToolSpec {
   readonly binaries: readonly string[];
+  /** True when npm's Windows command file can start, as Pi's does through Node. */
+  readonly startsCommandFile?: boolean;
   /** Folders under the home folder where the vendor's install script puts the tool. */
   readonly vendorDirs: readonly string[];
   /** Folders under %LOCALAPPDATA% where the vendor's Windows script puts the tool. */
@@ -208,7 +210,8 @@ const isProgram: Accepts = (path) => path.toLowerCase().endsWith(".exe");
  * The tool at the absolute path the person set, when they set one, and otherwise the first found on the PATH, then in
  * the vendor's folder, then inside the desktop app. A PATH folder that is the vendor's own folder
  * counts as the vendor's. On Windows a command file that nothing here can start, such as one an
- * old install left, counts only when no program is found anywhere.
+ * old install left, counts only when no program is found anywhere. One that can start keeps its
+ * place, or another program of the same name would get the tool's API key.
  */
 export function findTool(
   spec: ToolSpec,
@@ -223,7 +226,8 @@ export function findTool(
     const runs = starts && absolute && isRunnable(chosen, roots.platform);
     return runs ? { path: chosen, foundIn: "configured" } : null;
   }
-  const program = roots.platform === "win32" ? firstOf(spec, roots, isProgram) : null;
+  const programsFirst = roots.platform === "win32" && spec.startsCommandFile !== true;
+  const program = programsFirst ? firstOf(spec, roots, isProgram) : null;
   return program ?? firstOf(spec, roots, () => true);
 }
 

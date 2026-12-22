@@ -14,6 +14,7 @@ import {
   type SearchRoots,
   type ToolSpec,
 } from "../../src/main/provider-find.ts";
+import { PROVIDERS } from "../../src/main/provider-catalog.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-provider-find-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -235,6 +236,22 @@ void test("on Windows, a command file nothing can start gives way to a program f
   assert.deepEqual(findTool(spec, roots, null), { path: vendor, foundIn: "vendor" });
   const onPath = plantTool(join(later, "madeup.exe"), "madeup 2.0.0");
   assert.deepEqual(findTool(spec, roots, null), { path: onPath, foundIn: "path" });
+});
+
+void test("Pi's command file, which starts through Node, stays ahead of another program named pi", () => {
+  const base = rootsIn("windows-pi-later");
+  const later = join(base.home, "later");
+  const roots = { ...base, pathDirs: [...base.pathDirs, later], platform: "win32" } as const;
+  const bin = roots.pathDirs[0] ?? "";
+  plantTool(join(bin, "pi.cmd"), "1.10.0");
+  const node = plantTool(join(bin, "node.exe"), "24.0.0");
+  const cli = plantTool(
+    join(bin, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"),
+    "1.10.0",
+  );
+  plantTool(join(later, "pi.exe"), "another program");
+  const path = roots.pathDirs.join(";");
+  assert.deepEqual(piInstallation(PROVIDERS.pi, roots), { program: node, cli, path });
 });
 
 void test("a path the person saved counts on Windows only when it names an .exe", () => {
