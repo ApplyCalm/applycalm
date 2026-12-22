@@ -153,9 +153,17 @@ void test("a message starts no first turn while the tab is the person's after it
     await atTime(folder, NOW + MINUTE, handOff(first, signIn));
     await atTime(folder, NOW + MINUTE, endRun(first, "ended"));
     assert.equal(await starts(), false);
-    // The turn after their Hand back gives the tab to nobody, so a message starts the next again.
+    // The turn after their Hand back read nothing, so the page still waits for one, not for a message.
     const second = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
     await atTime(folder, NOW + 3 * MINUTE, endRun(second, "ended"));
+    assert.equal(await starts(), false);
+    // One that ended early has Try again, and a message starts the next as that does.
+    const third = await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 5 * MINUTE,
+      endRun(third, "failed", { kind: "ended", reason: "codexError" }),
+    );
     assert.equal(await starts(), true);
   }));
 

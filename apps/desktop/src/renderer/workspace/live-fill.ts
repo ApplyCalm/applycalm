@@ -1,6 +1,7 @@
 // The fill turn in the live Workspace (Questions 14): the fields the agent filled one after another
 // on one step row, the agent's words when it handed the tab over, the ready card once the form is
 // ready to submit, and who drives the tab.
+import { pageWaitsAfter } from "@applycalm/core/page-waits";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import type { Application, FeedItem, StepRow } from "../preview/model.ts";
 
@@ -102,22 +103,8 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
 
 type Driving = Pick<Application, "agentDriving" | "agentReads" | "handBack" | "waiting">;
 
-/** What a later turn keeps once it got past a sign-in, or ended with a note that says what to do. */
-const WENT_ON: readonly FeedEvent["kind"][] = ["site", "noCv", "provider", "ended"];
-
-/**
- * Whether the tab is still the person's in a job link's turn, as at a sign-in, until a later turn
- * goes on. One that read nothing after a Hand back leaves Hand back to press once more, and so
- * does a turn that stopped or failed after it asked (council on #407).
- */
-export function pageWaits(view: JobView): boolean {
-  const asked = view.runs.findLastIndex((run) => run.events.some(({ kind }) => kind === "handoff"));
-  const handoff = view.runs[asked]?.events.findLast((event) => event.kind === "handoff");
-  if (!view.turnDue || handoff?.kind !== "handoff" || handoff.reason === "ready_to_submit")
-    return false;
-  const later = view.runs.slice(asked + 1).flatMap((run) => run.events);
-  return !later.some(({ kind }) => WENT_ON.includes(kind));
-}
+/** Whether a job link's turn that is due waits for the person's Hand back, as at a sign-in. */
+export const pageWaits = (view: JobView): boolean => view.turnDue && pageWaitsAfter(view.runs);
 
 /**
  * Who drives the tab, and what the fill waits on. The agent drives while its turn works, only to

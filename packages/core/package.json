@@ -18,6 +18,7 @@
     "./tailor": "./src/tailor.ts",
     "./fit": "./src/fit.ts",
     "./fill": "./src/fill.ts",
+    "./page-waits": "./src/page-waits.ts",
     "./questions": "./src/questions.ts",
     "./tracking": "./src/tracking.ts",
     "./postings": "./src/postings.ts",

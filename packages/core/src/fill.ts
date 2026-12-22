@@ -6,6 +6,7 @@ import { SqlClient } from "effect/sql";
 import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
 import type { NewRunEvent, PauseReason } from "./run-events.ts";
+import { pageWaitsAfter } from "./page-waits.ts";
 import { append, atWork, changeStatus, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -146,14 +147,11 @@ export const handedOver = (id: number) =>
   });
 
 /**
- * Whether the last run of `application` gave the tab to the person. A job link's turn that did, as
- * at a sign-in, goes on with their Hand back alone.
+ * Whether the tab of `application`'s job link is the person's, as at a sign-in, so its next turn
+ * starts with their Hand back alone and never with a message.
  */
 export const waitsForHandBack = (application: number) =>
-  Effect.map(
-    runsOf(application),
-    (runs) => runs.at(-1)?.events.some((event) => event.kind === "handoff") === true,
-  );
+  Effect.map(runsOf(application), pageWaitsAfter);
 
 /**
  * The address of the page `application`'s last site card asked about, when the person said it is
