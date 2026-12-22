@@ -32,6 +32,20 @@ export interface TabOwner {
   readonly stop: () => void;
 }
 
+const refuse = () => {
+  throw new PersonsTab();
+};
+
+/** The owner of a tab the person had before the agent's turn on it began, which watches nothing. */
+export const personsFromStart = (): TabOwner => ({
+  agentActs: async () => refuse(),
+  agentMay: refuse,
+  toPerson: () => undefined,
+  taken: AbortSignal.abort(),
+  isPersons: () => true,
+  stop: () => undefined,
+});
+
 /**
  * The agent drives `page` from now, and a press the person made before counts for no form. Their
  * first click or key outside the agent's acts gives them the tab and calls `onTaken`, once, and

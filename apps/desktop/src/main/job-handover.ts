@@ -2,9 +2,11 @@
 // the turn at work gives way first. A turn its provider check stops takes nothing over, so the turn
 // at work goes on and the forms the tab holds stay held.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
+import { sentToLink } from "./job-browser.ts";
 import { type ReaderManager, readerManager } from "./job-readers.ts";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import {
+  cancelledFill,
   type Driven,
   type Runs,
   refresh,
@@ -37,27 +39,34 @@ export async function startAfterHandover<T>(
   const { application, recipient } = scope;
   const { workspace, agentOf, changed } = runs.options;
   let watching = "handBack" in scope ? scope.handBack : undefined;
+  // A Send it since the turn was asked, or a move from the browser bar while a fill was queued, gave
+  // the person the tab. The turn then takes nothing over, so another application's goes on.
+  const cancelled = () =>
+    !runs.working.has(application) &&
+    ("fillSite" in scope ? scope.unsent?.() === false : sentToLink(scope));
   const handover = async () => {
+    const off = cancelled();
     // One uninterrupted fill keeps the same buttons, including clicks already on their way.
     if ("sequence" in scope && scope.sequence?.waiting) watching = scope.sequence.waiting.driven;
-    const stopping = stopPrevious(runs, application, watching);
+    const stopping = stopPrevious(runs, application, watching, off);
     if ("sequence" in scope && scope.sequence) delete scope.sequence.waiting;
     // An answer or retry can start a fill while another application is still stopping.
     if ("fillSite" in scope && !runs.working.has(application)) {
       try {
-        watching ??= watchFill(runs, application);
+        watching ??= off ? cancelledFill(runs, application) : watchFill(runs, application);
       } catch (error) {
         await stopping.catch(runs.options.cleanupFailed);
         throw error;
       }
       watching.run = "starting";
-      // A Send it since the fill was asked, or a move from the browser bar while it was queued, gave
-      // the person the tab, so it ends as Take control ends a fill still starting, before its
-      // harness has the task (Next 335 and 103).
-      if (scope.unsent?.() === false)
-        void tookControl(runs, application, watching).catch(runs.options.takeFailed);
+      // It ends as Take control ends a fill still starting, before its harness has the task
+      // (Next 335 and 103).
+      if (off) void tookControl(runs, application, watching).catch(runs.options.takeFailed);
     }
     return stopping;
+  };
+  const claim = () => {
+    if (!cancelled()) start.claim?.();
   };
   try {
     const read = async () => agentOf(await workspace(agentChoiceOf(application)));
@@ -68,7 +77,7 @@ export async function startAfterHandover<T>(
       runs.working.has(application)
         ? undefined
         : providerStop(agent, scope.unsaved).catch(() => undefined);
-    const chosen = await agentAfterHandover(recipient, read, handover, { ...start, stops });
+    const chosen = await agentAfterHandover(recipient, read, handover, { ...start, claim, stops });
     if (!chosen || runs.quitting.now) return undefined;
     const handBack = watching ? { handBack: watching } : {};
     const unsaved = chosen.stop ? { unsaved: chosen.stop } : {};
@@ -84,14 +93,22 @@ export async function startAfterHandover<T>(
   }
 }
 
-async function stopPrevious(runs: Runs, next: number, handBack?: Driven): Promise<void> {
+/** The turn at work gives way to one of `next`, but to a `cancelled` one only its own watch does. */
+async function stopPrevious(
+  runs: Runs,
+  next: number,
+  handBack: Driven | undefined,
+  cancelled: boolean,
+): Promise<void> {
   const { working } = runs;
   // A queued Hand back may still be waiting for a document. It has no fiber to interrupt.
   for (const [application, driven] of runs.driven) {
     if (driven === handBack || working.has(application)) continue;
+    if (cancelled && application !== next) continue;
     stopDriving(runs, application, driven);
     refresh(runs.options, application);
   }
+  if (cancelled) return;
   // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
   const others = [...working].filter(([application]) => application !== next);
   for (const [id, fiber] of others) {
