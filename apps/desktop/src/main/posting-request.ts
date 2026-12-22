@@ -7,6 +7,7 @@ import type { LookupFunction } from "node:net";
 import { allPublic, judgeAddress } from "@applycalm/browser-engine/guard/public";
 import type { PostingAnswer } from "@applycalm/core/postings";
 import { matchesAddress, type Playbook } from "@applycalm/harness-bridge/playbooks";
+import { showsWords } from "./posting-words.ts";
 
 // A site that has not answered by then has given no answer, which changes nothing (§6.3).
 const ANSWER_MS = 30_000;
@@ -135,21 +136,6 @@ function ask({ url, named }: Asked, reads: boolean): Promise<Answered | undefine
   });
 }
 
-const plain = (words: string) => words.replaceAll(/\s+/g, " ").trim().toLowerCase();
-
-/** The words `page` shows, without its tags, its scripts and its styles. */
-function wordsShown(page: string): string {
-  const shown: string[] = [];
-  let inside: string | undefined;
-  for (const part of `>${page}`.split("<")) {
-    const tag = /^\/?[a-z]+/i.exec(part)?.[0].toLowerCase();
-    if (inside !== undefined && tag !== `/${inside}`) continue;
-    inside = tag === "script" || tag === "style" ? tag : undefined;
-    if (inside === undefined) shown.push(part.slice(part.indexOf(">") + 1));
-  }
-  return plain(shown.join(""));
-}
-
 const NO_SIGNS: ClosedSigns = { url_patterns: [], posting_closed: [] };
 
 /** What one answer says: closed, open, or where the system itself moved the posting to. */
@@ -158,8 +144,7 @@ function judge({ status, movedTo, page }: Answered, from: URL, signs: ClosedSign
   if (CLOSED.includes(status) || closed.some((sign) => "status" in sign && sign.status === status))
     return "closed";
   if (status >= 200 && status < 300) {
-    const words = wordsShown(page);
-    const says = closed.some((sign) => "text" in sign && words.includes(plain(sign.text)));
+    const says = closed.some((sign) => "text" in sign && showsWords(page, sign.text));
     return says ? "closed" : "open";
   }
   const moved = movedTo === undefined ? null : URL.parse(movedTo, from);

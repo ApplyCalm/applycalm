@@ -40,6 +40,9 @@ const ANSWERS: Readonly<Record<string, number>> = {
   "/new/4": 302,
   "/says-closed": 200,
   "/script-says-closed": 200,
+  "/template-says-closed": 200,
+  "/hidden-says-closed": 200,
+  "/after-hidden-says-closed": 200,
 };
 // Where each page that moved points to.
 const MOVES: Readonly<Record<string, string>> = {
@@ -55,6 +58,12 @@ const PAGES: Readonly<Record<string, string>> = {
   "/says-closed": "<h1>This job is <b>no longer</b>\n open</h1>",
   "/script-says-closed":
     "<script>const words = 'This job is no longer open'</script><h1>Apply</h1>",
+  "/template-says-closed":
+    "<template><div><p>This job is</p> no longer open</div></template><!-- <b>no longer open</b> --><noscript>no longer open</noscript><h1>Apply</h1>",
+  "/hidden-says-closed":
+    '<div class="notice" hidden><div>This job</div><br><img src="a.png"> is no longer open</div><p style="color: red; display: none">no longer open</p><p hidden>no longer open<p style="DISPLAY:NONE">no longer open</p><h1>Apply</h1>',
+  "/after-hidden-says-closed":
+    '<div hidden><div>Saved</div><input></div><img hidden src="b.png"><p data-hidden="no" title="a > b hidden">This job is no longer open</p>',
 };
 
 function listen(server: Server | RawServer): Promise<number> {
@@ -285,6 +294,13 @@ void test("words the playbook names count as closed when the page shows them, an
   assert.equal(await answerOf(at("/says-closed"), signs), "closed");
   assert.equal(await answerOf(at("/script-says-closed"), signs), "open");
   assert.equal(await answerOf(at("/says-closed")), "open");
+});
+
+void test("words the page only keeps hidden do not count as closed", async () => {
+  const signs = signsOf([{ text: "no longer open" }]);
+  assert.equal(await answerOf(at("/template-says-closed"), signs), "open");
+  assert.equal(await answerOf(at("/hidden-says-closed"), signs), "open");
+  assert.equal(await answerOf(at("/after-hidden-says-closed"), signs), "closed");
 });
 
 void test("a site that cannot be reached counts as no answer", async () => {
