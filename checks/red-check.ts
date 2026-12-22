@@ -127,7 +127,7 @@ export async function redCheck(range: Range, pull: PullRequest): Promise<Verdict
     if (before.length > 0) {
       return {
         ok: true,
-        message: `The ${count} changed test files fail without the change, as they must.`,
+        message: `Changed test files: ${count}. One or more fails without the change, as the rule asks.`,
       };
     }
   } finally {
