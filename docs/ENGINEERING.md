@@ -112,6 +112,16 @@ Electrobun, a desktop framework that runs on Bun, is not an option for now. The 
 
 The tests do not use Playwright's Electron support, which Playwright labels experimental. As in T3 Code's `scripts/smoke-desktop-app.ts`, a test starts the packaged app with `--remote-debugging-port=0` and attaches with `chromium.connectOverCDP`. The Phase 0 spike drove a packaged app this way on macOS ([spikes/electron-e2e](../spikes/electron-e2e/README.md)).
 
+### 2.4 The score on real forms
+
+`bun apps/desktop/tests/saved/score.ts` fills ten public Greenhouse forms through the app's own reader, guard and acts, and counts the required fields that end up holding their answer. It exits with an error when a field is missed or anything but the page's own visit report is sent. The owner chose this score on 2026-12-22.
+
+- **Copies.** With `--save`, the run fetches the pages, scripts and questions it has no copy of. It only ever sends a GET, to the four Greenhouse hosts listed in `forms.ts`. The copies hold the employers' own text, so they stay in `apps/desktop/dist/saved-forms`, which git ignores. The local form server keeps its made-up pages (§2.2).
+- **Offline.** A local server answers for every host, so each page keeps its own address and nothing it sends leaves the computer. The city search and the CV store get made-up answers, because what they say depends on what was typed.
+- **What it doesn't cover.** A script picks the answers, so the score says nothing about how well an AI answers. The run treats the Greenhouse playbook as `tested`, whatever its file says, since a draft one leaves drawn lists to the person.
+
+Run it by hand. It is no part of `bun run check` or CI, as a new computer has no copies.
+
 ---
 
 ## 3. Test-driven development
