@@ -26,7 +26,7 @@ import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
 import { type Answer, type FormWatch, followForms, loadsPage, movedOff, passes } from "./held.ts";
-import { countsFor, refusePost } from "./posts.ts";
+import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
 import { refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { tabOwners } from "./tab-owners.ts";
@@ -225,9 +225,11 @@ function refusedOpening(page: WebContents, details: OnBeforeRequestListenerDetai
  */
 function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   if (passes(details.id, details.url)) return answer({ cancel: false });
-  if (details.method !== "POST" || !loadsPage(details)) return weighOther(details, answer);
-  // A form Send it let go that its site moves to another site goes there only on a Send it for it.
-  const moved = movedOff(details.id);
+  // What Send it let go and its site moves to another site goes there only on a Send it for it. A
+  // move that asks for a page by GET sends nothing more.
+  const moved = details.method !== "GET" && movedOff(details.id);
+  if (!moved && (details.method !== "POST" || !loadsPage(details)))
+    return weighOther(details, answer);
   const page = details.webContents;
   if (page === undefined) return answer({ cancel: true });
   // A form moved off counts no press, and leaves the notes kept for the page's next forms alone.
@@ -385,7 +387,7 @@ function adopt(
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
   if (carries && typeof opener !== "number") carryPress(opener, page);
-  if (typeof opener !== "number" && pressCarried(opener, page)) countsFor(opener, page);
+  if (typeof opener !== "number") pressCarried(opener, page);
   page.once("destroyed", () => {
     unregisterChild?.();
     tabOwners.forget(page.id);

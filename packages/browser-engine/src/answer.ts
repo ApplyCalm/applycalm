@@ -8,6 +8,7 @@ import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import type { Seen } from "./elements.ts";
 import type { Element } from "./guard/act.ts";
 import { aroundOf } from "./question.ts";
+import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded } from "./step.ts";
 
 // How long the page may take to show an answer, as one that saves it to its site first does.
@@ -57,7 +58,7 @@ export async function pressAnswer(
   const shows = async () => (await element.getAttribute(answerAttribute(role))) === String(checked);
   if (await shows()) return { acted: true };
   state.stillAtWork();
-  agentPressed(state.page, Date.now(), { answers: true });
+  agentPressed(state.page, Date.now(), { answers: true }, reachedFrom(state.page));
   if (!(await pressEnded(state.page, element.evaluate(dispatchClick, null))))
     return { refused: "answer_not_kept" };
   // The press may take the page away, and the button with it, so no answer shows any more.

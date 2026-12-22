@@ -54,8 +54,18 @@ interface Holding {
   /** Whether a script of the page sent it, so no page load waits on it. */
   readonly script: boolean;
   /** The other requests the same press of the agent's led to, which go or stop with it. */
-  readonly also: Answer[];
+  readonly also: Also[];
 }
+
+/** A request held with the one its line names, and where it goes. */
+interface Also {
+  readonly request: number;
+  readonly url: string;
+  readonly answer: Answer;
+}
+
+// The line of a press tells how the request it names ended, not how those with it did.
+const UNSEEN: FormWatch = { takes: () => true, held: () => undefined, ended: () => undefined };
 
 // Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
 // whose frame's navigations Chromium names "object".
@@ -165,7 +175,7 @@ function stopIn(holding: Holding): void {
 
 /** Stops the requests held with `holding`. */
 function stopOthers(holding: Holding): void {
-  for (const answer of holding.also.splice(0)) answer({ cancel: true });
+  for (const { answer } of holding.also.splice(0)) answer({ cancel: true });
 }
 
 /**
@@ -204,7 +214,7 @@ export function holdForm(
   const prior = script ? heldIn.get(page.id) : undefined;
   if (prior !== undefined) {
     if (prior.also.length >= MOST_TOGETHER) return answer({ cancel: true });
-    prior.also.push(answer);
+    prior.also.push({ request: details.id, url: details.url, answer });
     return;
   }
   const frame = details.frame?.frameTreeNodeId;
@@ -223,12 +233,14 @@ export function sendForm(id: string): boolean {
   const holding = held.get(id);
   if (holding === undefined) return false;
   forget(holding);
-  released.add(holding.request);
-  sending.set(holding.request, holding);
+  const others = holding.also.splice(0).map((one) => ({ ...holding, ...one, watch: UNSEEN }));
+  for (const each of [holding, ...others]) {
+    released.add(each.request);
+    sending.set(each.request, each);
+  }
   // What the page sends next goes on the person's press too, as after their press of its button.
   personActs(holding.page);
-  holding.answer({ cancel: false });
-  for (const answer of holding.also.splice(0)) answer({ cancel: false });
+  for (const { answer } of [holding, ...others]) answer({ cancel: false });
   return true;
 }
 

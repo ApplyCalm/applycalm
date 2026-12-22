@@ -137,6 +137,46 @@ async function retries(tab: Tab) {
   return { answer, sites: sitesOf(tab) };
 }
 
+/** A page that sends through a window it opened before the press, by its scripts and by a form. */
+async function reaches(tab: Tab) {
+  await inPage(
+    tab.page,
+    'new Promise((done) => { window.helper = open("/own-form", "helper"); window.helper.addEventListener("load", () => done(true)); })',
+  );
+  const seen = {
+    script: await pressHeld(tab, "Next step"),
+    form: await pressHeld(tab, "Continue in the other window"),
+  };
+  await inPage(tab.page, "window.helper.close()");
+  return seen;
+}
+
+/** A page whose service worker sends for it, at the press and once more after it. */
+async function works(tab: Tab) {
+  await inPage(
+    tab.page,
+    'new Promise((done) => { navigator.serviceWorker.addEventListener("controllerchange", () => done(true)); void navigator.serviceWorker.register("/steps-worker.js"); })',
+  );
+  const answer = await actOn(tab, { kind: "click", name: "Next stage" });
+  const again = await inPage(
+    tab.page,
+    'fetch("/applications?by=worker", { method: "POST" }).then(() => "sent", () => "stopped")',
+  );
+  personActs(tab.page);
+  return { answer, sites: sitesOf(tab), pressed: await pressedIn(tab.page), again };
+}
+
+/** Two requests let go together, of which the site moves the second to another site. */
+async function moves(tab: Tab) {
+  const answer = await actOn(tab, { kind: "click", name: "Next chapter" });
+  const again = new Promise<void>((done) => tab.waiting.push(done));
+  sendForm(tab.held.at(-1)?.id ?? "");
+  await again;
+  dropForms();
+  personActs(tab.page);
+  return { answer, sites: sitesOf(tab) };
+}
+
 /** A form its page sends itself, held so the page stays. */
 async function stays(tab: Tab, name: string) {
   const held = await pressHeld(tab, name);
@@ -197,6 +237,9 @@ async function stepsIn(tab: Tab) {
     opens: await pressHeld(tab, "Add education"),
     freezes: await freezes(tab),
     floods: await floods(tab),
+    reaches: await reaches(tab),
+    works: await works(tab),
+    moves: await moves(tab),
     posts: await stays(tab, "Continue application"),
     carries: await stays(tab, "Continue to questions"),
     refused: await refused(tab),

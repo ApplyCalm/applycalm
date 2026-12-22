@@ -13,6 +13,18 @@ const ACTED = { acted: true };
 const PERSONS = { handoff: "button_needs_human" };
 const POSTED = { ...PERSONS, pagePosted: true };
 const SITE = new URL(forms.pageUrl("steps")).host;
+// What a press makes others send: a tab, a worker, and the site the person let a request go to.
+const BEYOND_THE_PAGE = {
+  // A window the page opened before is held with it, as the page's scripts reach it.
+  reaches: {
+    script: { answer: POSTED, sites: [SITE] },
+    form: { answer: POSTED, sites: [SITE] },
+  },
+  // No tab can show what a worker sends, so it is stopped, and the agent hands the form over.
+  works: { answer: POSTED, sites: [], pressed: ["stopped"], again: "stopped" },
+  // The person let go what goes to the site, so what the site moves elsewhere waits again.
+  moves: { answer: POSTED, sites: [SITE, SITE.replace("127.0.0.1", "localhost")] },
+};
 
 void test(
   "a step's button is pressed on any confirmed site, and what its page then sends waits for the person",
@@ -48,6 +60,7 @@ void test(
       // The page wakes unsent, and the person presses its button themselves.
       freezes: { answer: POSTED, sites: [SITE], pressed: ["woke"] },
       floods: { answer: POSTED, sites: [SITE], sent: true, after: ["flooded", "over"] },
+      ...BEYOND_THE_PAGE,
       posts: { answer: POSTED, sites: [SITE], stays: true },
       carries: { answer: POSTED, sites: [SITE], stays: true },
       refused: {
@@ -71,11 +84,12 @@ void test(
     const paths = sent
       .map(({ method, path }) => `${method} ${path}`)
       .filter((one) => !/\/(?:saves|flood)$/.test(one));
-    // The three of Send it, and the one of the person's own press.
+    // The four of Send it, and the one of the person's own press. None came to /moved-off.
     assert.deepEqual(paths.toSorted(), [
       "POST /applications",
       "POST /applications",
       "POST /applications",
+      "POST /moves-off",
       "PUT /draft",
     ]);
     assert.equal(

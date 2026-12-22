@@ -27,7 +27,11 @@ export interface PressKind {
 }
 
 interface Press extends PressKind {
+  /** The page whose button the agent pressed. */
+  readonly page: object;
   readonly from: number;
+  /** The person has not answered an earlier try of the page, so the hold lasts until they do. */
+  readonly lasts: boolean;
   /** When the page last asked for something or had an answer. */
   last: number;
   /** Whether the page tried to send something, which it may try again at any later time. */
@@ -36,10 +40,10 @@ interface Press extends PressKind {
 }
 
 const presses = new WeakMap<object, Press>();
-// The latest press, for a request no page owns, as one of a service worker.
-let latest: { readonly page: object; readonly press: Press } | undefined;
-// Which press each request it led to belongs to, until the request ends.
-const runs = new Map<number, Press>();
+// The presses that may still count, for a request no page owns, as one of a service worker.
+const live = new Set<Press>();
+// Which presses each request may belong to, until the request ends.
+const runs = new Map<number, readonly Press[]>();
 // The addresses each page saved to by itself, as a form that keeps each field as it is filled does.
 const saves = new WeakMap<object, Set<string>>();
 // The addresses each page was stopped from sending to, which are never such a save.
@@ -55,7 +59,7 @@ export function pressTried(page: object, at: number): void {
 export function pressOn(page: object, at: number): boolean {
   const press = presses.get(page);
   if (press === undefined) return false;
-  if (press.tried) return true;
+  if (press.tried || press.lasts) return true;
   const busy = press.running.size > 0 || at - press.last <= QUIET_MS;
   if (busy && at - press.from <= MOST_MS) return true;
   presses.delete(page);
@@ -70,27 +74,58 @@ export function pressSettled(page: object, at: number, quiet?: number): boolean 
   if (!pressOn(page, at)) return true;
   const press = presses.get(page);
   if (press === undefined || press.tried) return true;
-  return quiet !== undefined && press.running.size === 0 && at - press.last >= quiet;
+  if (quiet === undefined) return press.lasts;
+  return press.running.size === 0 && at - press.last >= quiet;
 }
 
 /** The agent acts on `page` again, which ends the hold of an answer it pressed before. */
 export function answerOver(page: object): void {
   const press = presses.get(page);
-  if (press?.answers === true && !press.tried) presses.delete(page);
+  if (press?.answers === true && !press.tried && !press.lasts) presses.delete(page);
 }
 
-/** The agent presses a button of `page` at `at`, before the page hears of it. */
-export function agentPressed(page: object, at: number, kind: PressKind = {}): void {
-  const press = { ...kind, from: at, last: at, tried: false, running: new Set<number>() };
+/** The presses that count at `at`. One is over once the person acts in the page it was in. */
+function pressesOn(at: number): readonly Press[] {
+  for (const press of live)
+    if (!pressOn(press.page, at) || presses.get(press.page) !== press) live.delete(press);
+  return [...live];
+}
+
+/** The pages with a press of the agent's that counts at `at`. */
+export const pressedPages = (at: number): readonly object[] =>
+  pressesOn(at).map(({ page }) => page);
+
+/** The page whose button the agent pressed for what `page` sends now, if it pressed one. */
+export const pressedFor = (page: object): object | undefined => presses.get(page)?.page;
+
+/** Whether `page` was stopped from sending and the person has not acted there since. */
+function stands(page: object): boolean {
+  const press = presses.get(page);
+  return press !== undefined && (press.tried || press.lasts);
+}
+
+/**
+ * The agent presses a button of `page` at `at`, before the page hears of it. The scripts of
+ * `page` can run those of the pages `reached`, so what they send may come of the press too.
+ */
+export function agentPressed(
+  page: object,
+  at: number,
+  kind: PressKind = {},
+  reached: readonly object[] = [],
+): void {
+  const now = { page, from: at, last: at, tried: false, running: new Set<number>() };
+  const press = { ...kind, ...now, lasts: stands(page) };
   presses.set(page, press);
-  latest = { page, press };
+  // A page with an unanswered try of its own keeps a hold that lasts, and lends this one none.
+  for (const each of reached) presses.set(each, stands(each) ? { ...press, lasts: true } : press);
+  live.add(press);
 }
 
 /** Gives `opened`, a page that `opener` opened, the agent's press in `opener`, if there is one. */
-export function pressCarried(opener: object, opened: object): boolean {
+export function pressCarried(opener: object, opened: object): void {
   const press = presses.get(opener);
   if (press !== undefined) presses.set(opened, press);
-  return press !== undefined;
 }
 
 /** The person pressed in `page`, or let go what it holds, so what it sends now is theirs. */
@@ -100,7 +135,9 @@ export function personActs(page: object): void {
 
 /** The agent has `page` again at `at`, whose last try to send was stopped: the next is held too. */
 export function pressRenewed(page: object, at: number): void {
-  if (presses.get(page)?.tried === true) agentPressed(page, at);
+  if (!stands(page)) return;
+  presses.delete(page);
+  agentPressed(page, at);
 }
 
 // The pages that talk to their own site over a socket, whose words show as no request.
@@ -168,6 +205,16 @@ function carriesFields({ url, type }: Sent, submitsTo: string | undefined): bool
 }
 
 const sends = ({ method }: Sent): boolean => !READS.has(method.toUpperCase());
+const reports = ({ type, url }: Sent): boolean => REPORTS.has(type) || counts(url);
+
+/** The pages of `on` wait for the request `id` from `at`, so they may send once it ends. */
+function waitFor(id: number, at: number, on: readonly Press[]): void {
+  runs.set(id, on);
+  for (const press of on) {
+    press.last = at;
+    press.running.add(id);
+  }
+}
 
 /**
  * Whether the request `sent` of `page` goes on, is stopped without a word, or waits for the person.
@@ -180,12 +227,10 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
     if (sends(sent) && own) saves.set(page, saved.add(sent.url));
     return "pass";
   }
-  if (sends(sent) && (REPORTS.has(sent.type) || counts(sent.url))) return "drop";
-  const saving = press.answers === true && saved.has(sent.url);
+  if (sends(sent) && reports(sent)) return "drop";
+  const saving = (press.answers === true || press.page !== page) && saved.has(sent.url);
   if (saving || !(sends(sent) || carriesFields(sent, press.submitsTo))) {
-    press.last = at;
-    press.running.add(sent.id);
-    runs.set(sent.id, press);
+    waitFor(sent.id, at, [press]);
     return "pass";
   }
   press.tried = true;
@@ -193,17 +238,28 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
   return "hold";
 }
 
-/** Whether a request no page owns goes on. While a press counts it may be the page's own. */
-export function weighNobodys(sent: Sent, at: number): "pass" | "drop" {
-  const live = latest !== undefined && presses.get(latest.page) === latest.press;
-  return live && latest !== undefined && sends(sent) && pressOn(latest.page, at) ? "drop" : "pass";
+/**
+ * What happens to a request no page owns, as one of a service worker. While a press counts it may
+ * be the pressed page's own. No tab can show one that would wait, so it is stopped and counts as a
+ * try of each such page.
+ */
+export function weighNobodys(sent: Sent, at: number): "pass" | "drop" | "hold" {
+  const on = pressesOn(at);
+  if (on.length === 0) return "pass";
+  if (!sends(sent)) {
+    waitFor(sent.id, at, on);
+    return "pass";
+  }
+  if (reports(sent)) return "drop";
+  for (const press of on) press.tried = true;
+  return "hold";
 }
 
 /** The request `id` ended at `at`, so its page may now go on to send. */
 export function requestOver(id: number, at: number): void {
-  const press = runs.get(id);
-  if (press === undefined) return;
+  for (const press of runs.get(id) ?? []) {
+    press.running.delete(id);
+    press.last = at;
+  }
   runs.delete(id);
-  press.running.delete(id);
-  press.last = at;
 }
