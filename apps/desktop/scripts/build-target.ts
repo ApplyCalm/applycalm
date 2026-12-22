@@ -1,59 +1,73 @@
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+// What one run of build.ts packs, and the Electron it packs it with.
+import { randomUUID } from "node:crypto";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Arch, Platform } from "electron-builder";
-import { isMissing } from "../src/main/file-errors.ts";
 
-export function buildTarget(args: readonly string[]) {
+const INSTALLERS = {
+  "--mac": {
+    system: "mac",
+    output: "pack-mac",
+    targets: Platform.MAC.createTarget(["dmg", "zip"], Arch.arm64, Arch.x64),
+  },
+  "--win-x64": {
+    system: "windows",
+    output: "pack-win-x64",
+    targets: Platform.WINDOWS.createTarget("zip", Arch.x64),
+  },
+} as const;
+
+type Flag = keyof typeof INSTALLERS;
+const isInstaller = (name: string): name is Flag => Object.hasOwn(INSTALLERS, name);
+
+/** The system whose installers a build makes. */
+export type Installer = (typeof INSTALLERS)[Flag]["system"];
+
+export interface BuildTarget {
+  readonly forTests: boolean;
+  /** Absent for a plain app folder on this Mac, the quick build of development. */
+  readonly installer: Installer | undefined;
+  readonly output: string;
+  readonly targets: ReturnType<Platform["createTarget"]>;
+}
+
+export function buildTarget(args: readonly string[]): BuildTarget {
   const forTests = args.includes("--test");
-  const windows = args.includes("--win-x64");
-  if (windows && forTests) throw new Error("The Windows alpha cannot include test code.");
-  return {
-    forTests,
-    windows,
-    win: windows
-      ? { signExecutable: false, artifactName: "ApplyCalm-${version}-alpha-win-x64.zip" }
-      : undefined,
-    output: windows ? "pack-win-x64" : forTests ? "pack-test" : "pack",
-    targets: windows
-      ? Platform.WINDOWS.createTarget("zip", Arch.x64)
-      : Platform.MAC.createTarget("dir"),
-  };
-}
-
-class WrongChecksum extends Error {}
-
-export function verifyZip(bytes: Uint8Array, checksum: string): void {
-  if (createHash("sha256").update(bytes).digest("hex") !== checksum) {
-    throw new WrongChecksum("Windows download failed Electron's SHA-256 checksum.");
+  const flags = args.filter(isInstaller);
+  const unknown = args.find(
+    (name) => !isInstaller(name) && name !== "--test" && name !== "--clean",
+  );
+  if (unknown !== undefined) throw new Error(`The build knows no ${unknown}.`);
+  const [flag] = flags;
+  if (flag === undefined) {
+    const output = forTests ? "pack-test" : "pack";
+    return { forTests, installer: undefined, output, targets: Platform.MAC.createTarget("dir") };
   }
+  if (forTests) throw new Error("An installer cannot include test code.");
+  if (flags.length > 1) throw new Error("One build makes the installers of one system.");
+  const { system, output, targets } = INSTALLERS[flag];
+  return { forTests, installer: system, output, targets };
 }
 
-// electron-builder skips its usual cleanup for a zip supplied through electronDist.
-async function removeStockApp({ appOutDir }: { appOutDir: string }): Promise<void> {
-  await rm(join(appOutDir, "resources", "default_app.asar"), { force: true });
-  await rm(join(appOutDir, "version"), { force: true });
-}
-
-// electron-builder resolves relative paths from the staging folder, not the build's working folder.
-export async function windowsElectron(cache: string, version: string, checksum: string) {
-  const name = `electron-v${version}-win32-x64.zip`;
-  const path = resolve(cache, name);
-  try {
-    verifyZip(await readFile(path), checksum);
-    return { electronDist: path, afterExtract: removeStockApp };
-  } catch (error) {
-    if (!isMissing(error) && !(error instanceof WrongChecksum)) throw error;
-  }
-
-  // Give electron-builder the pinned checksum before it downloads or reuses a cached archive.
-  const folder = resolve(cache, "win32-x64");
+/**
+ * Has electron-builder download Electron into `cache` and check it against `checksums`, the list
+ * in the pinned electron package. Left alone, it takes the list from the download site itself.
+ */
+export async function pinnedElectron(
+  cache: string,
+  version: string,
+  checksums: Readonly<Record<string, string>>,
+) {
+  const lines = Object.entries(checksums).map(([name, sum]) => `${sum} *${name}\n`);
+  if (lines.length === 0) throw new Error("The electron package lists no checksum.");
+  // electron-builder resolves relative paths from the staging folder, not the working folder.
+  const folder = resolve(cache);
   await mkdir(folder, { recursive: true });
-  const sums = join(folder, `SHASUMS256.txt-${version}`);
-  const temp = `${sums}.${randomUUID()}`;
+  const list = join(folder, `SHASUMS256.txt-${version}`);
+  const temp = `${list}.${randomUUID()}`;
   try {
-    await writeFile(temp, `${checksum} *${name}\n`, { flag: "wx" });
-    await rename(temp, sums);
+    await writeFile(temp, lines.join(""), { flag: "wx" });
+    await rename(temp, list);
   } finally {
     await rm(temp, { force: true });
   }
