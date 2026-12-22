@@ -59,6 +59,8 @@ const readConfig = (client: CodexClient, cwd: string) =>
       ),
     );
 
+const startOf = ({ env }: SearchRequest) => (env === undefined ? {} : { env });
+
 // Makes the handshake and reads the person's setup, which every locked thread switches off.
 const readSetup = (client: CodexClient, request: SearchRequest) =>
   Effect.gen(function* () {
@@ -66,7 +68,7 @@ const readSetup = (client: CodexClient, request: SearchRequest) =>
     // As T3 Code does: read the person's MCP servers and skills, to switch each off by name.
     const config = yield* readConfig(client, request.cwd);
     const skills = yield* client.request("skills/list", { cwds: [request.cwd] }, SkillsAnswer);
-    const setup = yield* readUserSetup(config, skills, request.env);
+    const setup = yield* readUserSetup(config, skills, startOf(request));
     yield* checkProvider(setup, request.confirmedProvider);
     yield* checkServers(setup);
     return setup;
@@ -154,7 +156,7 @@ export const startOwnSetupThread = (client: CodexClient, request: ThreadRequest)
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     const config = yield* readConfig(client, request.cwd);
-    const setup = yield* readUserSetup(config, { data: [] }, request.env);
+    const setup = yield* readUserSetup(config, { data: [] }, startOf(request));
     yield* checkProvider(setup, request.confirmedProvider);
     yield* checkServers(setup);
     const started = yield* client.request(

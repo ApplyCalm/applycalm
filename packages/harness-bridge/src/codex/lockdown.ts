@@ -4,7 +4,13 @@
 // The owner reads every change to this file line by line (AGENTS.md, rule 28).
 import { Data, Effect, Schema } from "effect";
 import { type Answerer, Declined } from "./client.ts";
-import { type ConfigUnread, type Provider, ProviderSettings, readProvider } from "./provider.ts";
+import {
+  type CodexStart,
+  type ConfigUnread,
+  type Provider,
+  ProviderSettings,
+  readProvider,
+} from "./provider.ts";
 
 /** ApplyCalm's MCP server, as the thread declares it to Codex. */
 export interface ApplyCalmServer {
@@ -160,13 +166,13 @@ export interface UserSetup {
   readonly provider: Provider;
 }
 
-/** Reads the answers of `config/read` and `skills/list`, for a Codex started with `env`. */
+/** Reads the answers of `config/read` and `skills/list`, for a Codex that starts as `start`. */
 export const readUserSetup = (
   { config }: typeof ConfigAnswer.Type,
   skills: typeof SkillsAnswer.Type,
-  env?: Readonly<Record<string, string>>,
+  start?: CodexStart,
 ): Effect.Effect<UserSetup, ConfigUnread> =>
-  Effect.map(readProvider(config, env), (provider) => ({
+  Effect.map(readProvider(config, start), (provider) => ({
     servers: Object.keys(config.mcp_servers ?? {}),
     skills: skills.data.flatMap((entry) => entry.skills.map((skill) => skill.name)),
     metadata: Object.keys(config.responses_api_metadata ?? {}),

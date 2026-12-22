@@ -9,7 +9,7 @@ import {
   ProviderNotConfirmed,
   readUserSetup,
 } from "../../src/codex/lockdown.ts";
-import { ConfigUnread, type Provider } from "../../src/codex/provider.ts";
+import { type CodexStart, ConfigUnread, type Provider } from "../../src/codex/provider.ts";
 import { lockThread, searchThread } from "../../src/codex/session.ts";
 import { REQUEST } from "../../scripts/codex/lockdown-run.ts";
 import { type Asked, stubClient } from "./stub-client.ts";
@@ -19,13 +19,10 @@ const failure = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.
 
 const NO_SKILLS = { data: [] };
 type Settings = (typeof ConfigAnswer.Type)["config"];
-const providerOf = (config: Settings, env?: Readonly<Record<string, string>>) =>
-  run(readUserSetup({ config }, NO_SKILLS, env)).then((setup) => setup.provider);
-const asks = async (
-  config: Settings,
-  confirmed?: Provider,
-  env?: Readonly<Record<string, string>>,
-) => failure(checkProvider(await run(readUserSetup({ config }, NO_SKILLS, env)), confirmed));
+const providerOf = (config: Settings, start?: CodexStart) =>
+  run(readUserSetup({ config }, NO_SKILLS, start)).then((setup) => setup.provider);
+const asks = async (config: Settings, confirmed?: Provider, start?: CodexStart) =>
+  failure(checkProvider(await run(readUserSetup({ config }, NO_SKILLS, start)), confirmed));
 const passes = async (config: Settings, confirmed?: Provider) =>
   run(checkProvider(await run(readUserSetup({ config }, NO_SKILLS)), confirmed));
 
@@ -121,7 +118,9 @@ void test("a Bedrock provider's region is part of its address, and names no othe
     [{ model_provider: "amazon-bedrock-runtime" }, { AWS_DEFAULT_REGION: "made-up.example/" }],
   ];
   for (const [config, env] of elsewhere)
-    assert.ok((await failure(readUserSetup({ config }, NO_SKILLS, env))) instanceof ConfigUnread);
+    assert.ok(
+      (await failure(readUserSetup({ config }, NO_SKILLS, { env }))) instanceof ConfigUnread,
+    );
 });
 
 // Codex takes these from its environment, which config/read does not tell (model-provider-info).
@@ -133,13 +132,40 @@ void test("a local provider is asked about by the address Codex's environment gi
     "http://localhost:1234/v1",
   );
   assert.equal(
-    (await providerOf(ollama, { CODEX_OSS_PORT: "8080" })).address,
+    (await providerOf(ollama, { env: { CODEX_OSS_PORT: "8080" } })).address,
     "http://localhost:8080/v1",
   );
   const env = { CODEX_OSS_BASE_URL: HOUSE, CODEX_OSS_PORT: "8080" };
-  assert.equal((await providerOf(ollama, env)).address, HOUSE);
+  assert.equal((await providerOf(ollama, { env })).address, HOUSE);
   const local = { name: "ollama", address: "http://localhost:11434/v1" };
-  assert.ok((await asks(ollama, local, env)) instanceof ProviderNotConfirmed);
+  assert.ok((await asks(ollama, local, { env })) instanceof ProviderNotConfirmed);
+});
+
+const localAt = async (port: string) =>
+  (await providerOf({ model_provider: "ollama" }, { env: { CODEX_OSS_PORT: port } })).address;
+
+// Codex reads its port as a u16 and takes its own for anything else (model-provider-info).
+void test("a local port Codex cannot read counts as none", async () => {
+  for (const port of ["made-up", "70000", " 8080", "-1", "80.5", "0x50", "+", ""])
+    assert.equal(await localAt(port), "http://localhost:11434/v1", port);
+  assert.equal(await localAt("65535"), "http://localhost:65535/v1");
+  assert.equal(await localAt("+08080"), "http://localhost:8080/v1");
+});
+
+// Windows reads a variable whatever its case, and Node passes on the spelling that sorts first.
+void test("on Windows a local address counts whatever the case of its variable", async () => {
+  const ollama = { model_provider: "ollama" };
+  const at = async (env: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
+    (await providerOf(ollama, { env, platform })).address;
+  assert.equal(await at({ Codex_Oss_Base_Url: HOUSE }, "win32"), HOUSE);
+  assert.equal(await at({ codex_oss_port: "8080" }, "win32"), "http://localhost:8080/v1");
+  const both = { codex_oss_base_url: MOVED, Codex_Oss_Base_Url: HOUSE };
+  assert.equal(await at(both, "win32"), HOUSE);
+  assert.equal(await at({ Codex_Oss_Base_Url: HOUSE }, "linux"), "http://localhost:11434/v1");
+  const region = { env: { Aws_Region: "made-up.example/" }, platform: "win32" } as const;
+  const runtimeOnly = { config: { model_provider: "amazon-bedrock-runtime" } };
+  const refused = await failure(readUserSetup(runtimeOnly, NO_SKILLS, region));
+  assert.ok(refused instanceof ConfigUnread);
 });
 
 void test("a cloud provider Codex carries is asked about by name until the person gives it an address", async () => {
