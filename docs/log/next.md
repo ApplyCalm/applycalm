@@ -24,7 +24,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
-23. Move the application to Applied once the person's Submit leaves (PRD, Journey B step 9).
+23. Done.
 24. Done.
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of PR 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
@@ -56,7 +56,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 52. Done.
 53. Make `navigateTab` answer `download` for a file opened from a loaded page, not `failed: ERR_FAILED`. Electron stops loading 1 to 8 ms before `will-download`, and nothing before the stop tells a file from a 204, so Claude left it (Questions 22). Its test waits on it.
 54. Find why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
-55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
+55. Done.
 56. Done.
 57. Done.
 58. Done with 4.2.1.

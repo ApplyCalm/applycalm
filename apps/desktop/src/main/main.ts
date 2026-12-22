@@ -424,11 +424,7 @@ async function start(): Promise<void> {
     signIns,
   });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
-  const keepActive = watchActive(window, {
-    workspace,
-    failed: caught.actionFailed,
-    background: inBackground,
-  });
+  const keepActive = watchActive(window, { ...last, background: inBackground });
   stops.push(imports.quit, runs.quit, endVendors, keepActive);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);

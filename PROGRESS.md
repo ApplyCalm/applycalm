@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Read a job's view in a file of its own.
 - 2026-12-23 Move a sent application to Applied by itself, read how a posting closed and count active minutes.
 - 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
 - 2026-12-23 Read the parts of a request that name no field, and hold the tabs a page can reach for as long as the page after a CV.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fix what the second review of the set-up found, in its installs, its checks and its stopped sign-ins.
 - 2026-12-23 Name the set-up's journeys, and end every program of a stopped sign-in on Windows.
 - 2026-12-23 Fix what the first review of the set-up found, in its Codex account, its saves and its sign-ins.
-- 2026-12-23 First run with an AI's install and sign-in, and its buttons in Settings.
