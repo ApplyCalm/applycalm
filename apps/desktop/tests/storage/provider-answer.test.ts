@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Layer, Schema } from "effect";
 import { addApplication } from "@applycalm/core/applications";
-import { answerSite, askSite, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
+import { askSite, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
@@ -19,6 +19,7 @@ import { answerProvider, yesTo } from "../../src/main/provider-answer.ts";
 import { type ProviderAsk, runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { testFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -179,7 +180,7 @@ for (const refused of [undefined, REFUSED])
       const evidence = "The posting links here.";
       await workspace(proposeRoute(run, { kind: "employer_site", url: refused, evidence }));
       await workspace(askSite(run, "not-kestrel.example"));
-      await workspace(answerSite(id, { domain: "not-kestrel.example", confirmed: false }));
+      await workspace(answerCard(id, { domain: "not-kestrel.example", confirmed: false }));
       await workspace(endRun(run, "ended"));
     }
     await begin(true);

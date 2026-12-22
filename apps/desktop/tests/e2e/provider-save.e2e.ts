@@ -24,6 +24,7 @@ after(async () => {
   await forms.close();
 });
 const WORK = { id: "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d", name: "Work" };
+const picture = (name: string) => join(import.meta.dirname, "../../dist/oc-consent", `${name}.png`);
 const NOTICE = { job: "run.ended.homeChanged", import: "import.refused.homeChanged" } as const;
 const NAMED = { job: "a job", import: "an import" } as const;
 
@@ -56,6 +57,11 @@ for (const language of ["en", "ar"] as const) {
             await page.getByRole("button", { name: say("import.find") }).click();
           }
           await shown(yes, { timeout: STEP_MS });
+          for (const width of [1280, 960]) {
+            await setPageSize(page, { width, height: 768 });
+            await shown(page.getByText("https://llm.example.com", { exact: true }));
+            await page.screenshot({ path: picture(`${language}-address-${flow}-${width}`) });
+          }
           rmSync(account, { recursive: true, force: true });
           await yes.click();
           await shown(page.getByText(say(NOTICE[flow])), { timeout: STEP_MS });
@@ -90,8 +96,8 @@ for (const [language, appearance] of [
         const yes = page.getByRole("button", { name: say("import.providerYes") });
         await shown(yes, { timeout: STEP_MS });
         await shown(page.getByText(say("import.providerEachTime")));
-        const picture = `../../dist/oc-consent/${language}-${appearance}-each-job.png`;
-        await page.screenshot({ path: join(import.meta.dirname, picture) });
+        await shown(page.getByText(say("run.providerWaits")));
+        await page.screenshot({ path: picture(`${language}-${appearance}-each-job`) });
         // The card stays until the next turn begins, so a double click presses the button twice.
         await yes.dblclick();
         await shown(yes, { state: "hidden", timeout: STEP_MS });

@@ -142,6 +142,8 @@ interface ReadingFilesProps {
   readonly files: readonly ImportFile[];
   /** The files are read and the agent waits for Find entries. */
   readonly ready?: boolean;
+  /** A question about where the files' text goes stands above them. */
+  readonly asking?: boolean;
   readonly actions: ImportActions | undefined;
 }
 
@@ -149,6 +151,7 @@ interface ReadingFilesProps {
 export function ReadingFiles({
   files,
   ready = false,
+  asking = false,
   actions,
   openCodeModel,
   piModel,
@@ -177,7 +180,9 @@ export function ReadingFiles({
                 ? t("import.piNote", { model: piModel })
                 : openCodeModel
                   ? t("import.openCodeNote", { model: openCodeModel })
-                  : t("import.readyNote")}
+                  : asking
+                    ? null
+                    : t("import.readyNote")}
           </p>
           <Button kind="quiet" icon={FilePlus} onClick={actions?.choose}>
             {t("import.addFiles")}

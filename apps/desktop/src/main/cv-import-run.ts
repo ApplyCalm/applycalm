@@ -55,11 +55,11 @@ export const providerAsked = ({
 
 /**
  * What the person reads of a provider: its address, or its service or name with none, and the ChatGPT
- * address their settings name. The lockdown asks only when one of the three is set.
+ * address their settings name, each on its own line. The lockdown asks only when one of the three is set.
  */
 export const providerLabel = ({ name, address, service, backend }: Provider) => {
   const parts = [address ?? service ?? name, backend].filter((part) => typeof part === "string");
-  return [...new Set(parts)].join(", ");
+  return [...new Set(parts)].join("\n");
 };
 
 /** The question about `provider`. One with no address ApplyCalm can tell comes before every run. */
