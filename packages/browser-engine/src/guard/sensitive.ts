@@ -128,7 +128,7 @@ function plainWords(text: string): string {
     .normalize("NFKC")
     .toLowerCase()
     .replaceAll(INVISIBLE, "")
-    .replaceAll(/[-‐‑‒–—_/:*]/g, " ")
+    .replaceAll(/[-‐‑‒–—_/:*✱]/g, " ")
     .replaceAll(/[‘’ʼ`]/g, "'")
     .replaceAll(POSSESSIVE, "")
     .replaceAll(/[ً-ٰٟـ]/g, "")
