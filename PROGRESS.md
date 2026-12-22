@@ -377,4 +377,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Read a question's label, and the field before a group's name.
+- 2026-12-22 Let a group's name ask only when it is a question.

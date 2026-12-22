@@ -9,7 +9,7 @@ const RADIO = { button: true, alike: true };
 
 /** The blocks around a control, the nearest first, each with what stands before and after in it. */
 const around = (...levels: readonly Partial<Level>[]) => ({
-  levels: levels.map(({ before = [], after = [], named = false }) => ({ before, after, named })),
+  levels: levels.map(({ before = [], after = [], named = "" }) => ({ before, after, named })),
   whole: true,
 });
 const wordsOf = (page: ReturnType<typeof around>, role = "button", name = "Yes") => {
@@ -98,18 +98,22 @@ void test("a help button in a question hides none of it, and one of the question
 });
 
 void test("the name of a group asks only when no other field stands in it before the button", () => {
-  const seen = { role: "button", name: "Yes", groups: ["About you"] };
-  const asks = (page: ReturnType<typeof around>, groups = seen.groups) => {
+  const named = "Can you  drive?";
+  const seen = { role: "button", name: "Yes", groups: ["About you", "Can you drive?"] };
+  const asks = (page: ReturnType<typeof around>, groups: readonly string[] = seen.groups) => {
     const found = aroundIn(page, { ...seen, groups });
     return found === "unread" ? found : found.asks;
   };
-  assert.equal(asks(around({ after: [[YES_NO]], named: true }, { before: [[OTHER]] })), true);
-  assert.equal(asks(around({ after: [[YES_NO]] }, { before: [[OTHER]], named: true })), false);
-  assert.equal(asks(around({ before: [[OTHER]], after: [[YES_NO]], named: true })), false);
+  assert.equal(asks(around({ after: [[YES_NO]], named }, { before: [[OTHER]] })), true);
+  assert.equal(asks(around({ after: [[YES_NO]] }, { before: [[OTHER]], named })), false);
+  assert.equal(asks(around({ before: [[OTHER]], after: [[YES_NO]], named })), false);
   // A toolbar's name groups no field, so the read shows no group.
-  assert.equal(asks(around({ after: [[YES_NO]], named: true }), []), false);
+  assert.equal(asks(around({ after: [[YES_NO]], named: "Writing tools" })), false);
+  // A name that says only how to answer asks nothing.
+  const how = around({ after: [[YES_NO]], named: "Select one" }, { before: [[OTHER]] });
+  assert.equal(asks(how, ["About you", "Select one"]), false);
   // The words outside the group are read too, as they may say what is private.
-  const outside = around({ after: [[YES_NO]], named: true }, { before: [["Date of birth"]] });
+  const outside = around({ after: [[YES_NO]], named }, { before: [["Date of birth"]] });
   assert.equal(wordsOf(outside), "Date of birth");
 });
 
