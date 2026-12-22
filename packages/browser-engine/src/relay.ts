@@ -162,19 +162,32 @@ function browserAnswer(state: RelayState, method: string): unknown {
   }
 }
 
+/**
+ * Sends `command` to `tab`. Playwright lets go of a service worker still paused, as its own
+ * browser resumes it elsewhere, and Chromium then leaves it so for good: it is resumed first.
+ */
+async function sendTo(tab: RelayTab, command: Command, sessionId?: string): Promise<unknown> {
+  const params = command.params ?? {};
+  const leaves =
+    command.method === "Target.detachFromTarget" ? decodeSubSession(params) : Option.none();
+  if (Option.isSome(leaves))
+    await tab.send("Runtime.runIfWaitingForDebugger", {}, leaves.value.sessionId);
+  return tab.send(command.method, params, sessionId);
+}
+
 async function routeCommand(state: RelayState, command: Command): Promise<unknown> {
   if (command.sessionId === undefined) return browserAnswer(state, command.method);
   const direct = state.targets.get(command.sessionId);
   if (direct !== undefined) {
     // The page was never paused for the debugger; a child frame or worker was.
     if (command.method === "Runtime.runIfWaitingForDebugger") return {};
-    return direct.tab.send(command.method, command.params ?? {}, undefined);
+    return sendTo(direct.tab, command);
   }
   if (command.sessionId.startsWith("applycalm-child-"))
     throw new Error(`Unknown session ${command.sessionId}`);
   const owner = state.subSessions.get(command.sessionId) ?? state.targets.get(PAGE_SESSION);
   if (owner === undefined) throw new Error(`Unknown session ${command.sessionId}`);
-  return owner.tab.send(command.method, command.params ?? {}, command.sessionId);
+  return sendTo(owner.tab, command, command.sessionId);
 }
 
 async function replyTo(state: RelayState, command: Command): Promise<object> {
