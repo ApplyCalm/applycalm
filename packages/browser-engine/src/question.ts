@@ -6,12 +6,17 @@ import type { ElementHandle } from "playwright-core";
 import { asksNothing, type Seen, tellsHow } from "./elements.ts";
 import { type Kit, kitOnPage } from "./written.ts";
 
-/** Words of the page, or a control: whether it is a button, and one like the button asked about. */
+/**
+ * Words of the page, the words of an answer's own label, or a control: whether it is a button, and
+ * one like the button asked about.
+ */
 const Item = Schema.Union([
   Schema.String,
+  Schema.Struct({ own: Schema.String }),
   Schema.Struct({ button: Schema.Boolean, alike: Schema.Boolean }),
 ]);
 type Item = typeof Item.Type;
+type Control = Exclude<Item, string | { readonly own: string }>;
 type ItemsOf = (node: unknown) => Item[];
 
 /** What stands in one block before the button and after it, each side's nearest element first. */
@@ -74,18 +79,23 @@ function itemsOnPage(_: unknown, { kit, selectors }: { kit: Kit; selectors: Sele
   const { call, listOf, charge, state } = kit;
   const is = (node: unknown, selector: string) =>
     call("Element", "matches", node, selector) === true;
-  // A label that says what its button says, or that names a button with no words, is that answer's
-  // own, and not the question's.
-  const namesButton = (node: unknown): boolean => {
-    if (!is(node, "label")) return false;
+  // A label beside its button that says what the button says, or that names a button with no words,
+  // is that answer's own, and not the question's. It gives what the label says more, or "".
+  const ownLabel = (node: unknown): string | undefined => {
+    if (!is(node, "label")) return undefined;
     const control = call("HTMLLabelElement", "control", node);
-    if (control === null || !is(control, selectors.buttons) || is(control, "input")) return false;
+    if (control === null || !is(control, selectors.buttons)) return undefined;
+    if (call("Node", "contains", node, control) !== false) return undefined;
     const [says, holds] = [node, control].map((one) => {
-      const text = call("Node", "textContent", one);
-      return typeof text === "string" ? text.trim().toLowerCase() : undefined;
+      const text = is(one, "input")
+        ? call("HTMLInputElement", "value", one)
+        : call("Node", "textContent", one);
+      return typeof text === "string" ? text.trim() : undefined;
     });
-    if (says === undefined || holds === undefined) return false;
-    return says.startsWith(holds) || holds.startsWith(says);
+    if (says === undefined || holds === undefined) return undefined;
+    const [label, button] = [says.toLowerCase(), holds.toLowerCase()];
+    if (button.startsWith(label)) return "";
+    return label.startsWith(button) ? says : undefined;
   };
   const itemsOf: ItemsOf = (node) => {
     charge(1);
@@ -99,7 +109,8 @@ function itemsOnPage(_: unknown, { kit, selectors }: { kit: Kit; selectors: Sele
     if (state.unread || type !== 1 || is(node, selectors.silent)) return [];
     const button = is(node, selectors.buttons);
     if (button || is(node, selectors.fields)) return [{ button, alike: is(node, selectors.alike) }];
-    if (namesButton(node)) return [];
+    const own = ownLabel(node);
+    if (own !== undefined) return own === "" ? [] : [{ own }];
     const shadow = call("Element", "shadowRoot", node);
     const inside = shadow === null ? [] : listOf(call("Node", "childNodes", shadow));
     return [...inside, ...listOf(call("Node", "childNodes", node))].flatMap(itemsOf);
@@ -136,7 +147,9 @@ function aroundOnPage(
     return blocks;
   };
   const has = (blocks: Item[][], is: (one: { button: boolean; alike: boolean }) => boolean) =>
-    blocks.some((items) => items.some((item) => typeof item !== "string" && is(item)));
+    blocks.some((items) =>
+      items.some((item) => typeof item !== "string" && "button" in item && is(item)),
+    );
   const levels: { before: Item[][]; after: Item[][]; named: string }[] = [];
   let [ended, beside] = [false, !pairs];
   let at = node;
@@ -158,7 +171,9 @@ function aroundOnPage(
 /** Whether a block's buttons are answers to one question, or nothing when it holds none. */
 function pairIn({ before, after }: Level): boolean | undefined {
   const buttons = [...before, ...after].map((items) =>
-    items.flatMap((item) => (typeof item !== "string" && item.button ? [item] : [])),
+    items.flatMap((item) =>
+      typeof item !== "string" && "button" in item && item.button ? [item] : [],
+    ),
   );
   if (buttons.every(({ length }) => length === 0)) return undefined;
   // A block with several is another question, so a button beside it answers none.
@@ -185,7 +200,7 @@ export function aroundIn(
   const asks = () => tell((text) => !asksNothing(text));
   // The question itself may stand further out than words that say what to choose.
   const settles = () => tell((text) => !asksNothing(text) && !CHOOSE.test(text));
-  const ends = ({ button, alike }: Exclude<Item, string>): boolean => {
+  const ends = ({ button, alike }: Control): boolean => {
     // A button such as "?" for help stands in a question, or after the words of the one before.
     if (!alike) return !button || settles();
     return !choice && asks();
@@ -210,6 +225,11 @@ export function aroundIn(
       if (typeof item === "string") {
         words.unshift(item);
         since.unshift(item);
+        continue;
+      }
+      // What an answer says asks nothing, and may still tell that the question is a private one.
+      if ("own" in item) {
+        words.unshift(item.own);
         continue;
       }
       ended = ends(item);

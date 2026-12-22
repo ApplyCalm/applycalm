@@ -4,10 +4,11 @@ import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
 import { agentPressed, answerOver, pressSettled } from "./agent-press.ts";
-import { clickSubmitter, dispatchClick, fieldNames } from "./click.ts";
+import { clickSubmitter, dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { dropScriptOf } from "./held.ts";
 import { PersonsTab } from "./owner.ts";
+import { formOf } from "./pressed-form.ts";
 import { reachedFrom } from "./reach.ts";
 
 // A page that sent and asked nothing for this long after a press shows what the press did.
@@ -52,6 +53,7 @@ async function withNoDialog<A>(element: ElementHandle, press: () => Promise<A>):
  * would last as long as the hold: what it sent is dropped then, and the person can press it again.
  */
 export async function pressEnded<A>(page: WebContents, press: Promise<A>): Promise<A> {
+  const from = Date.now();
   const ended = press.then(
     () => true,
     () => true,
@@ -60,7 +62,8 @@ export async function pressEnded<A>(page: WebContents, press: Promise<A>): Promi
   while (!(await Promise.race([ended, setTimeout(POLL_MS, false)]))) {
     if (pressSettled(page, Date.now())) stopped += POLL_MS;
     // A page can wait so for what it sent through another tab's scripts too.
-    if (stopped > FROZEN_MS) for (const each of [page, ...reachedFrom(page)]) dropScriptOf(each);
+    if (stopped <= FROZEN_MS) continue;
+    for (const each of [page, ...reachedFrom(page)]) dropScriptOf(each, from);
   }
   return press;
 }
@@ -75,10 +78,13 @@ export async function pressStep(
   page: WebContents,
   state: Working,
 ): Promise<boolean> {
-  const fields = await element.evaluate(fieldNames);
   return withNoDialog(element, async () => {
     state.stillAtWork();
-    agentPressed(page, Date.now(), { fields }, reachedFrom(page));
+    // Reading the form runs in the page, which can send as it is read, so the hold starts before.
+    agentPressed(page, Date.now(), { form: null }, reachedFrom(page));
+    const form = await formOf(element, browsers);
+    state.stillAtWork();
+    agentPressed(page, Date.now(), { form }, reachedFrom(page));
     const pressed = await pressEnded(
       page,
       browsers ? element.evaluate(clickSubmitter) : element.evaluate(dispatchClick, null),

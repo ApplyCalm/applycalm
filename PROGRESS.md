@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Lists and answer buttons are on `main`. On `hold-agent-presses`: Next, Continue and Add another, with what the page then sends held. Next action: its second council round, then score employers' own sites.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Next, Continue and Add another, with what the page then sends held, are in PR 398. Next action: score employers' own sites.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -364,7 +364,8 @@ The stack holds 235 to 246.
 361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (PR 394).
 362. PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
 363. PR 397: read a native radio's plain-text question, refuse a tick once its node serves another question, and press an answer its own label wraps.
-364. PR 398: tell of a worker's send stopped between acts, and of one of several sent together that failed. Send a held request's retries once and none after their own press. Drop aborted ones. Open no file dialog for an answer.
+364. PR 398: tell of a worker's send stopped between acts, and of one of several sent together that failed. Send a held request's retries once and none after their own press. Open no file dialog for an answer.
+365. Find why a send to a closed input passed once in `codex/process.test.ts` (2026-12-22).
 
 ## Questions
 
@@ -378,4 +379,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Close the gaps the council found in the hold after a press.
+- 2026-12-22 Keep the hold until the page the person opens shows.

@@ -82,6 +82,26 @@ void test("the question of a radio button or a box is no answer's label, its own
   assert.match(wordsOf(parts, "radio", "5 April"), /Birth month/);
 });
 
+void test("an answer's own label asks nothing, and its words are still read for what is private", () => {
+  const label = { own: "Yes, for my disability" };
+  const page = around(
+    { before: [[label]], after: [[YES_NO]] },
+    { before: [["Do you need rests?"]] },
+  );
+  assert.deepEqual(aroundIn(page, { role: "button", name: "Yes" }), {
+    words: "Do you need rests? Yes, for my disability",
+    asks: true,
+    paired: true,
+  });
+  // Alone, it is no question.
+  const alone = around({ before: [[label]], after: [[YES_NO]] });
+  assert.deepEqual(aroundIn(alone, { role: "button", name: "Yes" }), {
+    words: "Yes, for my disability",
+    asks: false,
+    paired: true,
+  });
+});
+
 void test("a help button in a question hides none of it, and one of the question before ends it", () => {
   const help = around({ after: [[YES_NO]] }, { before: [["Month of birth", HELP]] });
   assert.deepEqual(aroundIn(help, { role: "button", name: "Yes" }), {

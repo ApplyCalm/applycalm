@@ -1,7 +1,6 @@
 // Moves the application's tab to a target the agent names (ARCHITECTURE §4.4): the guard decides
 // from the reader's last read, and ApplyCalm loads the address it allows. A link is never clicked.
 import type { WebContents } from "electron";
-import { loadsIn } from "./agent-press.ts";
 import { beforeFirstPage } from "./first-page.ts";
 import {
   decideNavigate,
@@ -10,6 +9,7 @@ import {
   type Target,
 } from "./guard/navigate.ts";
 import { lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
+import { loadsIn } from "./opening.ts";
 import { agentMoves } from "./presses.ts";
 import { resolverOf } from "./resolver.ts";
 import type { PageReader } from "./snapshot.ts";
@@ -371,6 +371,9 @@ export function movedTo(
   return failedAt === true ? result : failedAt;
 }
 
+// The job whose link each tab opened last.
+const jobIn = new WeakMap<WebContents, string>();
+
 /** What one move of a turn keeps to, past the guard's own rules. */
 export interface MoveScope {
   /** Throws once the move may load nothing, as when its turn has ended or the tab is the person's. */
@@ -415,10 +418,13 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       if (decision.verdict === "refuse") return { refused: decision.reason };
       const sent = sentOn(page, first.address);
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.
-      // Outside a fill, the job's link is one the person just gave, perhaps of another job.
-      const persons = target.kind === "job-link" && filling === undefined;
-      const opens = () => loadsIn(page, persons, () => load(page, first.address, limit));
+      // The link of another job than the tab's last is one the person just gave.
+      const job = target.kind === "job-link";
+      const persons = job && filling === undefined && jobIn.get(page) !== jobLink;
+      const to = { url: first.address, persons };
+      const opens = () => loadsIn(page, to, () => load(page, first.address, limit));
       const ended = await agentMoves(opens).finally(sent.stop);
+      if (job && "parsed" in ended) jobIn.set(page, jobLink);
       // The address may send the tab on to a page off the public web, which the person sees alone,
       // and the agent hears nothing of how the load there ended. It hears of the page judged, and
       // its next read judges any page that came after.

@@ -2,6 +2,8 @@
 // name or look of a button proves that a press sends nothing (ARCHITECTURE §4.4, layer 3). A
 // change here is the owner's to read line by line (AGENTS.md, rule 28).
 
+import { opensIt, showsPersons } from "./opening.ts";
+
 /** How long a page must send and ask nothing before what it sends is its own again. */
 export const QUIET_MS = 5000;
 /** How long the hold lasts at most on a page that never stops asking its site for something. */
@@ -18,10 +20,18 @@ export interface Sent {
   readonly pressed?: boolean;
 }
 
+/** The form of a button, as the page showed it when the agent pressed the button. */
+export interface PressedForm {
+  /** The names of the fields its page may send in an address. */
+  readonly names: readonly string[];
+  /** Where the browser itself takes the form with its fields in the address, if it does. */
+  readonly to?: string | undefined;
+}
+
 /** What the agent pressed. */
 export interface PressKind {
-  /** The names of the fields of the button's form, which its page may send in an address. */
-  readonly fields?: readonly string[];
+  /** The button's form, or null when the page kept it from being read. */
+  readonly form?: PressedForm | null;
   /** The button answers a question, so the page may save the answer as it saved the others. */
   readonly answers?: boolean;
 }
@@ -30,87 +40,128 @@ interface Press extends PressKind {
   /** The page whose button the agent pressed. */
   readonly page: object;
   readonly from: number;
-  /** The person has not answered an earlier try of the page, so the hold lasts until they do. */
-  readonly lasts: boolean;
-  /** When the page last asked for something or had an answer. */
+  /** When a page it counts in last asked for something or had an answer. */
   last: number;
-  /** Whether the page tried to send something, which it may try again at any later time. */
-  tried: boolean;
+  /** Whether something it led to was stopped, so its page shows nothing more of it. */
+  stopped: boolean;
+  /** Where the person just let the page send, which it may go on with for a while. */
+  readonly goesOn?: string | undefined;
   readonly running: Set<number>;
 }
 
-const presses = new WeakMap<object, Press>();
-// The pages whose press may still count, for a request no page owns, as one of a service worker.
-const live = new Set<object>();
-// The pages that closed since the agent pressed there, which the person can no longer act in.
+/** A press as it counts in one page: the one pressed, or one its scripts reach. */
+interface Count {
+  readonly press: Press;
+  /** The person has not answered an earlier try of the page, so the hold lasts until they do. */
+  readonly lasts: boolean;
+  /** Whether the page tried to send something since, which it may try again at any later time. */
+  tried: boolean;
+}
+
+// The pages in which a press may still count, also for a request no page owns, as a worker's.
+const countOf = new Map<object, Count>();
+// The pages that closed since, which the person can no longer act in.
 const gone = new Set<object>();
+// Where each page was stopped from sending, until the person acts there. A page or a worker can keep
+// what it could not send, and try again from the next page the tab shows.
+const owed = new Map<object, Set<string>>();
 // Which presses each request may belong to, until the request ends.
 const runs = new Map<number, readonly Press[]>();
 // The addresses each page saved to by itself, as a form that keeps each field as it is filled does.
 const saves = new WeakMap<object, Set<string>>();
-// The addresses each page was stopped from sending to, which are never such a save.
+// The addresses each page was ever stopped from sending to, which are never such a save.
 const stopped = new WeakMap<object, Set<string>>();
 // When the person last let go what each page held. What it sends just after is no such save either.
 const letGo = new WeakMap<object, number>();
 
-/** `page` tried at `at` to send something and was stopped, so whatever it sends later is held too. */
-export function pressTried(page: object, at: number): void {
-  const press = pressOn(page, at) ? presses.get(page) : undefined;
-  if (press !== undefined) press.tried = true;
+const noted = (url: string, set: Set<string> = new Set()): Set<string> => set.add(url);
+
+/** `page` was stopped from sending to `url`, so whatever it sends later is held too. */
+function stopIn(page: object, url: string): void {
+  const count = countOf.get(page);
+  if (count !== undefined) {
+    count.tried = true;
+    count.press.stopped = true;
+  }
+  owed.set(page, noted(url, owed.get(page)));
+  stopped.set(page, noted(url, stopped.get(page)));
+  saves.get(page)?.delete(url);
+}
+
+/** The page pressed for what `page` sends, or `page` itself once an older try of its own waits. */
+function pressedIn(page: object): object {
+  const count = countOf.get(page);
+  if (count === undefined || count.lasts) return page;
+  return countOf.get(count.press.page)?.press === count.press ? count.press.page : page;
+}
+
+/** `page` tried at `at` to send to `url` and was stopped. The page the agent pressed tried it too. */
+export function pressTried(page: object, at: number, url: string): void {
+  if (!pressOn(page, at)) return;
+  const pressed = countOf.get(pressedIn(page));
+  if (pressed !== undefined) pressed.tried = true;
+  stopIn(page, url);
 }
 
 /** Whether what `page` sends at `at` may come of the agent's press. */
 export function pressOn(page: object, at: number): boolean {
-  const press = presses.get(page);
-  if (press === undefined) return false;
-  if (press.tried || press.lasts) return true;
-  const busy = press.running.size > 0 || at - press.last <= QUIET_MS;
-  if (busy && at - press.from <= MOST_MS) return true;
+  const count = countOf.get(page);
+  if (count === undefined) return false;
+  if (count.tried || count.lasts) return true;
+  const { from, last, running } = count.press;
+  const busy = running.size > 0 || at - last <= QUIET_MS;
+  if (busy && at - from <= MOST_MS) return true;
   endIn(page);
   return false;
 }
 
 /**
  * Whether `page` sends nothing more by itself for the agent's press: the press no longer counts,
- * the page tried and was stopped, or it asked nothing for `quiet` ms when that is given.
+ * it led to a send that was stopped, or it asked nothing for `quiet` ms when that is given.
  */
 export function pressSettled(page: object, at: number, quiet?: number): boolean {
-  if (!pressOn(page, at)) return true;
-  const press = presses.get(page);
-  if (press === undefined || press.tried) return true;
-  if (quiet === undefined) return press.lasts;
-  return press.running.size === 0 && at - press.last >= quiet;
+  const count = pressOn(page, at) ? countOf.get(page) : undefined;
+  if (count === undefined || count.tried || count.press.stopped) return true;
+  if (quiet === undefined) return count.lasts;
+  return count.press.running.size === 0 && at - count.press.last >= quiet;
 }
 
 /** The agent acts on `page` again, which ends the hold of an answer it pressed before. */
 export function answerOver(page: object): void {
-  const press = presses.get(page);
-  if (press?.answers === true && !press.tried && !press.lasts) endIn(page);
+  if (countOf.get(page)?.press.answers === true && !stands(page)) endIn(page);
 }
 
 /** The pages in which a press of the agent's counts at `at`. */
 export const pressedPages = (at: number): readonly object[] =>
-  [...live].filter((page) => pressOn(page, at));
+  [...countOf.keys()].filter((page) => pressOn(page, at));
 
 /** The agent's press counts in `page` no more. */
 function endIn(page: object): void {
-  presses.delete(page);
-  live.delete(page);
-}
-
-/** `press` counts in `page` from now on. */
-function countIn(page: object, press: Press): void {
-  presses.set(page, press);
-  live.add(page);
+  countOf.delete(page);
+  gone.delete(page);
 }
 
 /** The page whose button the agent pressed for what `page` sends now, if it pressed one. */
-export const pressedFor = (page: object): object | undefined => presses.get(page)?.page;
+export const pressedFor = (page: object): object | undefined => countOf.get(page)?.press.page;
 
 /** Whether `page` was stopped from sending and the person has not acted there since. */
 function stands(page: object): boolean {
-  const press = presses.get(page);
-  return press !== undefined && (press.tried || press.lasts);
+  const count = countOf.get(page);
+  return count !== undefined && (count.tried || count.lasts);
+}
+
+/** A press of `kind` starts to count in `page` and in the pages `reached` at `at`. */
+function countIn(
+  page: object,
+  at: number,
+  kind: PressKind & Pick<Press, "goesOn">,
+  reached: readonly object[],
+): void {
+  // Nothing asks about a page that closed, so one whose press is over is let go here.
+  for (const each of gone) pressOn(each, at);
+  const press = { ...kind, page, from: at, last: at, stopped: false, running: new Set<number>() };
+  for (const each of [page, ...reached])
+    countOf.set(each, { press, lasts: stands(each), tried: false });
 }
 
 /**
@@ -123,26 +174,22 @@ export function agentPressed(
   kind: PressKind = {},
   reached: readonly object[] = [],
 ): void {
-  const now = { page, from: at, last: at, tried: false, running: new Set<number>() };
-  const press = { ...kind, ...now, lasts: stands(page) };
-  countIn(page, press);
-  // A page with an unanswered try of its own keeps a hold that lasts, and lends this one none.
-  for (const each of reached) countIn(each, stands(each) ? { ...press, lasts: true } : press);
+  countIn(page, at, kind, reached);
 }
 
 /** Gives `opened`, a page that `opener` opened, the agent's press in `opener`, if there is one. */
 export function pressCarried(opener: object, opened: object): void {
-  const press = presses.get(opener);
-  if (press !== undefined) countIn(opened, press);
+  const count = countOf.get(opener);
+  if (count !== undefined) countOf.set(opened, { ...count });
 }
 
 /** The person pressed in `page`, so what it sends now is theirs. */
 export function personActs(page: object): void {
-  endIn(page);
   // A page that is gone hears no press, so this one answers what its worker tried for it too.
-  for (const each of gone) {
-    if (stands(each)) endIn(each);
-    if (!presses.has(each)) gone.delete(each);
+  const answered = [...gone].filter((each) => stands(each) || !countOf.has(each));
+  for (const each of [page, ...answered]) {
+    endIn(each);
+    owed.delete(each);
   }
 }
 
@@ -152,29 +199,25 @@ export function personLetsGo(page: object, at: number): void {
   personActs(page);
 }
 
-/** `page` closed. A worker it gave its form to can still send, so its press goes on counting. */
-export function pageGone(page: object): void {
-  if (presses.has(page)) gone.add(page);
+/** Whether the person let go what `page` held just before `at`, and the agent pressed nothing since. */
+export function letGoJust(page: object, at: number): boolean {
+  const since = letGo.get(page) ?? -Infinity;
+  return at - since <= QUIET_MS && [...countOf.values()].every(({ press }) => press.from <= since);
 }
 
-// The pages ApplyCalm itself opens an address in now, and whether the person gave it the address.
-const loading = new WeakMap<object, boolean>();
-
 /**
- * Runs `load`, which opens an address in `page`. Once it shows one the person gave the tab, as
- * another job's link is, what the page before tried holds nothing more.
+ * A request of `page` still waits at `at` for the person's Send it, so what the page sends by
+ * itself waits too, but for what goes on where the person just let it send, to `goesOn`.
  */
-export async function loadsIn<A>(
-  page: object,
-  persons: boolean,
-  load: () => Promise<A>,
-): Promise<A> {
-  loading.set(page, persons);
-  try {
-    return await load();
-  } finally {
-    loading.delete(page);
-  }
+export function waitsStill(page: object, at: number, goesOn?: string): void {
+  if (!pressOn(page, at)) countIn(page, at, { goesOn }, []);
+  const count = countOf.get(page);
+  if (count !== undefined) count.tried = true;
+}
+
+/** `page` closed. A worker it gave its form to can still send, so its press goes on counting. */
+export function pageGone(page: object): void {
+  if (countOf.has(page) || owed.has(page)) gone.add(page);
 }
 
 // The pages that talk over a socket, whose words show as no request.
@@ -184,7 +227,8 @@ const talking = new WeakSet<object>();
 export function pageLeft(page: object): void {
   saves.delete(page);
   talking.delete(page);
-  if (loading.get(page) === true) personActs(page);
+  // An address the person gave the tab ends the hold, but for what the page before was stopped from.
+  if (showsPersons(page)) endIn(page);
 }
 
 /** `page` opens a socket to `url`. A help desk's or a counter's own takes no form. */
@@ -248,20 +292,25 @@ function isOf(sites: readonly string[], url: string): boolean {
 const counts = (url: string): boolean => DATADOG.test(hostOf(url)) || isOf(COUNTERS, url);
 
 /**
- * Whether `sent` takes `page` or a frame of it to an address that carries one of `fields`, as a
- * form sent by GET does, wherever it goes. ApplyCalm's own opening of an address is none.
+ * Whether `sent` takes a page or a frame of it to an address that carries fields of `form`, as a
+ * form sent by GET does, wherever it goes.
  */
-function carriesFields(page: object, { url, type }: Sent, fields: readonly string[]): boolean {
-  if (!NAVIGATIONS.has(type) || (type === "mainFrame" && loading.has(page))) return false;
-  return [...(URL.parse(url)?.searchParams.keys() ?? [])].some((name) => fields.includes(name));
+function carriesFields({ url, type }: Sent, form: PressedForm | null | undefined): boolean {
+  const to = NAVIGATIONS.has(type) ? URL.parse(url) : null;
+  if (form === undefined || to === null || to.search === "") return false;
+  if (form === null || [...to.searchParams.keys()].some((name) => form.names.includes(name)))
+    return true;
+  // The page can add a field as its form leaves, which no read before the press shows.
+  const own = URL.parse(form.to ?? "");
+  return own !== null && own.origin === to.origin && own.pathname === to.pathname;
 }
 
 const sends = ({ method }: Sent): boolean => !READS.has(method.toUpperCase());
 const reports = ({ type, url }: Sent): boolean => REPORTS.has(type) || counts(url);
 
 /** The pages of `on` wait for the request `id` from `at`, so they may send once it ends. */
-function waitFor(id: number, at: number, on: readonly Press[]): void {
-  runs.set(id, on);
+function waitFor(id: number, at: number, on: Iterable<Press>): void {
+  runs.set(id, [...on]);
   for (const press of on) {
     press.last = at;
     press.running.add(id);
@@ -269,49 +318,65 @@ function waitFor(id: number, at: number, on: readonly Press[]): void {
 }
 
 /**
+ * What happens to `sent` in a page where no press counts: it passes, unless the tab was stopped
+ * from sending there and the person has not acted in it since.
+ */
+function weighOwn(page: object, sent: Sent, at: number): "pass" | "hold" {
+  const again = owed.get(page)?.has(sent.url) === true;
+  if (again && (sends(sent) || NAVIGATIONS.has(sent.type))) return "hold";
+  const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
+  const own = !theirs && stopped.get(page)?.has(sent.url) !== true;
+  if (sends(sent) && own) saves.set(page, noted(sent.url, saves.get(page)));
+  return "pass";
+}
+
+/** Whether `sent` goes on with what the person let go at the start of `press`. */
+const goesOnWith = ({ goesOn, from }: Press, { url }: Sent, at: number): boolean =>
+  goesOn !== undefined &&
+  at - from <= QUIET_MS &&
+  URL.parse(goesOn)?.origin === URL.parse(url)?.origin;
+
+/**
  * Whether the request `sent` of `page` goes on, is stopped without a word, or waits for the person.
  */
 export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop" | "hold" {
-  const press = pressOn(page, at) ? presses.get(page) : undefined;
-  const saved = saves.get(page) ?? new Set();
-  if (press === undefined) {
-    const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
-    const own = !theirs && stopped.get(page)?.has(sent.url) !== true;
-    if (sends(sent) && own) saves.set(page, saved.add(sent.url));
-    return "pass";
-  }
+  // Before all else, as it also notes that the page went elsewhere by itself.
+  const opens = opensIt(page, sent);
+  const press = pressOn(page, at) ? countOf.get(page)?.press : undefined;
+  if (press === undefined) return opens ? "pass" : weighOwn(page, sent, at);
   if (sends(sent) && reports(sent)) return "drop";
-  const saving = press.answers === true && saved.has(sent.url);
-  if (saving || !(sends(sent) || carriesFields(page, sent, press.fields ?? []))) {
+  const saving = press.answers === true && saves.get(page)?.has(sent.url) === true;
+  const goes = opens || saving || goesOnWith(press, sent, at);
+  if (goes || !(sends(sent) || carriesFields(sent, press.form))) {
     waitFor(sent.id, at, [press]);
     return "pass";
   }
-  press.tried = true;
-  saved.delete(sent.url);
-  stopped.set(page, (stopped.get(page) ?? new Set()).add(sent.url));
+  pressTried(page, at, sent.url);
   return "hold";
 }
 
 /**
  * What happens to a request no page owns, as one of a service worker. While a press counts in a
  * page that `mayUse` the worker, it may be that page's own. No tab can show one that would wait, so
- * it is stopped and counts as a try of each such page.
+ * it is stopped and counts as a try of the pressed page.
  */
 export function weighNobodys(
   sent: Sent,
   at: number,
   mayUse: (page: object) => boolean = () => true,
 ): "pass" | "drop" | "hold" {
-  const on = pressedPages(at)
-    .filter(mayUse)
-    .flatMap((page) => presses.get(page) ?? []);
-  if (on.length === 0) return "pass";
+  const on = pressedPages(at).filter(mayUse);
+  const again = [...owed].some(([page, urls]) => urls.has(sent.url) && mayUse(page));
   if (!sends(sent)) {
-    waitFor(sent.id, at, on);
+    waitFor(sent.id, at, new Set(on.flatMap((page) => countOf.get(page)?.press ?? [])));
     return "pass";
   }
+  if (on.length === 0) return again ? "hold" : "pass";
   if (reports(sent)) return "drop";
-  for (const press of on) press.tried = true;
+  for (const page of on) {
+    const pressed = pressedIn(page);
+    stopIn(on.includes(pressed) ? pressed : page, sent.url);
+  }
   return "hold";
 }
 

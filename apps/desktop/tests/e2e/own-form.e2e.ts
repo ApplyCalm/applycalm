@@ -11,6 +11,39 @@ after(() => forms.close());
 
 const ACTED = { acted: true };
 
+/** The buttons the agent may not tick, and Next, which it may press. */
+const REFUSED = {
+  private: { refused: "sensitive_field" },
+  privateBeside: { refused: "sensitive_field" },
+  // "Select one" and another answer's label stand nearer than the private question.
+  privatePastHow: { refused: "sensitive_field" },
+  privatePastLabel: { refused: "sensitive_field" },
+  // A label of the first button, whose words are its own, asks for both.
+  privateLabel: { refused: "sensitive_field" },
+  privateLabelled: { refused: "sensitive_field" },
+  privateInLabel: { refused: "sensitive_field" },
+  privateByInput: { refused: "sensitive_field" },
+  // Another field stands between the question and the buttons, so what they ask is not known.
+  pastField: { refused: "not_a_choice" },
+  choicePastField: { refused: "sensitive_field" },
+  // The page holds more words than the guard reads, so what it asks is not known.
+  unread: { refused: "sensitive_field" },
+  // A script's request shows as no form, so a button that may send is never pressed.
+  alone: { refused: "not_a_choice" },
+  sends: { refused: "not_a_choice" },
+  noAnswer: { refused: "not_a_choice" },
+  untyped: { refused: "not_a_choice" },
+  submits: { refused: "not_a_choice" },
+  linked: { refused: "acts_elsewhere" },
+  // A click could clear the answer a tick keeps.
+  clicked: { refused: "answer_button" },
+  // Next goes a step on, and what its page then sends would wait (steps.e2e.ts).
+  next: { acted: true },
+  list: { refused: "drawn_list" },
+  dead: { refused: "answer_not_kept" },
+  unconfirmed: { handoff: "site_not_confirmed" },
+};
+
 void test(
   "a button that shows an answer is ticked on any site the person confirmed, and no other is pressed",
   LIMIT,
@@ -42,35 +75,7 @@ void test(
         "I cook",
       ].map((words) => words.slice(0, 30)),
       cleared: [ACTED, ["Yes"]],
-      refused: {
-        private: { refused: "sensitive_field" },
-        privateBeside: { refused: "sensitive_field" },
-        // "Select one" and another answer's label stand nearer than the private question.
-        privatePastHow: { refused: "sensitive_field" },
-        privatePastLabel: { refused: "sensitive_field" },
-        // A label of the first button, whose words are its own, asks for both.
-        privateLabel: { refused: "sensitive_field" },
-        privateLabelled: { refused: "sensitive_field" },
-        // Another field stands between the question and the buttons, so what they ask is not known.
-        pastField: { refused: "not_a_choice" },
-        choicePastField: { refused: "sensitive_field" },
-        // The page holds more words than the guard reads, so what it asks is not known.
-        unread: { refused: "sensitive_field" },
-        // A script's request shows as no form, so a button that may send is never pressed.
-        alone: { refused: "not_a_choice" },
-        sends: { refused: "not_a_choice" },
-        noAnswer: { refused: "not_a_choice" },
-        untyped: { refused: "not_a_choice" },
-        submits: { refused: "not_a_choice" },
-        linked: { refused: "acts_elsewhere" },
-        // A click could clear the answer a tick keeps.
-        clicked: { refused: "answer_button" },
-        // Next goes a step on, and what its page then sends would wait (steps.e2e.ts).
-        next: { acted: true },
-        list: { refused: "drawn_list" },
-        dead: { refused: "answer_not_kept" },
-        unconfirmed: { handoff: "site_not_confirmed" },
-      },
+      refused: REFUSED,
       after: ["next", "dead"],
       renamed: { refused: "unknown_element" },
       // The page sent its form on the press, and the tab stopped it. It shows no answer.

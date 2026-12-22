@@ -61,6 +61,14 @@ void test("a button that may send, sign in, agree, attach or do something else i
     "Add resumes",
     "Add cards",
     "Continue by submitting",
+    "Next: submission",
+    "Continue to registration",
+    "Proceed to checkout",
+    "Continue applying",
+    "Next and confirm",
+    "Continue after confirming",
+    "Proceed with paying",
+    "Continue and authorizing",
     "Add to favourites",
     "Add card",
     "Back",
@@ -88,8 +96,14 @@ void test("the Arabic names are read as the English ones are", () => {
     "الانتقال إلى الخطوة التالية",
     "المتابعة للخطوة التالية",
     "متابعة إلى الأسئلة",
+    "متابعة الطلب",
+    "أضف لغة أخرى",
+    "إضافة لغة",
   ])
     assert.equal(namesStep(name), true, name);
+});
+
+void test("an Arabic name that sends, signs in, attaches or adds to a list is none", () => {
   for (const name of [
     "إرسال",
     "تقديم",
@@ -116,6 +130,18 @@ void test("the Arabic names are read as the English ones are", () => {
     "إضافة مستندات",
     "إضافة الملفات",
     "إضافة ملف",
+    "أضف للقائمة",
+    "إضافة للسلة",
+    "أضف سيرتي",
+    "إضافة صورتي",
+    "إضافة ملفي",
+    "المتابعة بحسابك",
+    "المتابعة ببريدك",
+    "إضافة ملفاتك",
+    "إضافة صورك",
+    "المتابعة كضيف",
+    "المتابعة برقم الهاتف",
+    "المتابعة بكلمة المرور",
     "أضف إلى المفضلة",
     "رجوع",
   ])

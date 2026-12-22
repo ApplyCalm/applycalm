@@ -45,31 +45,3 @@ export function clickSubmitter(node: unknown): boolean {
   Reflect.apply(click, node, []);
   return true;
 }
-
-interface Control {
-  readonly form?: object | null;
-  readonly getAttribute?: (this: object, name: string) => string | null;
-}
-interface Root {
-  readonly querySelectorAll?: (selector: string) => Iterable<Control>;
-}
-
-/**
- * The names a form sent from the page of `node` can carry in its address: those of the fields a
- * person sees and, when the form of `node` goes by GET, of all it holds, as its hidden ones.
- */
-export function fieldNames(node: Control & { readonly getRootNode: () => object }): string[] {
-  const { form, getAttribute } = node;
-  const root: Root = node.getRootNode();
-  if (!getAttribute || !root.querySelectorAll) return [];
-  // The button's own reader, as a page can name a field of the form "getAttribute" or "method".
-  const by = (of: object, name: string) => getAttribute.call(of, name)?.toLowerCase();
-  const method = form ? (by(node, "formmethod") ?? by(form, "method")) : "post";
-  const seen = 'input:not([type="hidden" i]), select, textarea';
-  const own = [...root.querySelectorAll("[name]")].filter((each) => form && each.form === form);
-  const all = [
-    ...root.querySelectorAll(seen),
-    ...(method === "post" || method === "dialog" ? [] : own),
-  ];
-  return all.flatMap((each) => getAttribute.call(each, "name") || []);
-}

@@ -1,77 +1,38 @@
 // What tab-host.ts runs for steps.e2e.ts: presses the buttons that go to a form's next step on an
 // employer's own form, which no playbook knows, and tries the ones that are the person's.
-import { writeFileSync } from "node:fs";
-import { dirname } from "node:path";
-import { actTab, type ActScope } from "@applycalm/browser-engine/act";
 import { personActs, pressOn } from "@applycalm/browser-engine/agent-press";
-import { elementsOf } from "@applycalm/browser-engine/elements";
-import type { Act } from "@applycalm/browser-engine/guard/act";
-import { dropForms, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
+import { dropForms, sendForm } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
-import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
-import { openTab } from "@applycalm/browser-engine/tab";
-import { app, BrowserWindow, type WebContents } from "electron";
+import type { WebContents } from "electron";
+import {
+  actOn,
+  HOUR_MS,
+  inPage,
+  openApart,
+  personClicks,
+  pressedIn,
+  pressesOf,
+  pressHeld,
+  type Run,
+  SENDS_BY_WORKER,
+  sitesOf,
+  stays,
+  type Tab,
+  WORKS,
+} from "./tab-press.ts";
 
-const SIZE = { width: 1000, height: 1200 };
-
-interface Run {
-  readonly page: string;
-  readonly result: string;
-}
-
-/** The tab, the reader on it, the forms its line held since the last look, and the run. */
-interface Tab {
-  readonly page: WebContents;
-  readonly reader: PageReader;
-  readonly held: HeldForm[];
-  /** What waits for the next form the tab holds. */
-  readonly waiting: (() => void)[];
-  readonly run: Run;
-}
-
-type Named = { readonly kind: "click" | "check" | "type"; readonly name: string };
-
-async function actOn({ reader, run }: Tab, { kind, name }: Named, more: Partial<ActScope> = {}) {
-  const read = await reader.snapshot();
-  const found = [...elementsOf("read" in read ? read.read.tree : "")];
-  const ref = found.find(([, seen]) => seen.name === name)?.[0] ?? "";
-  const ended = new AbortController().signal;
-  const scope = { folder: dirname(run.result), confirmedSites: [run.page], ended, ...more };
-  const act: Act =
-    kind === "check"
-      ? { kind, ref, checked: true }
-      : kind === "type"
-        ? { kind, ref, text: "Mira Haddad" }
-        : { kind, ref };
-  return actTab(reader, scope, act);
-}
-
-const inPage = async (page: WebContents, script: string): Promise<unknown> =>
-  page.executeJavaScript(script);
-const pressedIn = (page: WebContents) => inPage(page, "window.pressed.splice(0)");
 /** What the page of a press says once it has said two things, or what it said in three seconds. */
 const saidIn = (page: WebContents) =>
   inPage(
     page,
     "new Promise((done) => { let left = 150; const look = () => window.pressed.length > 1 || (left -= 1) < 0 ? done(window.pressed.splice(0)) : setTimeout(look, 20); look(); })",
   );
-const sitesOf = ({ held }: Tab) => held.splice(0).map(({ site }) => site);
-
 /** Presses `name`, and ends the wait after it, as a press of the person's does. */
 async function press(tab: Tab, name: string) {
   const answer = await actOn(tab, { kind: "click", name });
   personActs(tab.page);
   return answer;
-}
-
-/** Presses `name`, whose page sends, and drops what is held. */
-async function pressHeld(tab: Tab, name: string) {
-  const answer = await actOn(tab, { kind: "click", name });
-  const sites = sitesOf(tab);
-  dropForms();
-  personActs(tab.page);
-  return { answer, sites };
 }
 
 async function goesOn(tab: Tab) {
@@ -127,8 +88,6 @@ async function floods(tab: Tab) {
   return { answer, sites: sitesOf(tab), sent, after: await saidIn(tab.page) };
 }
 
-const HOUR_MS = 60 * 60_000;
-
 /** A page that tries again once the person handed back, which dropped its first try. */
 async function retries(tab: Tab) {
   const answer = await actOn(tab, { kind: "click", name: "Next section" });
@@ -159,12 +118,6 @@ async function reaches(tab: Tab) {
   return seen;
 }
 
-// Gives a page its service worker, and sends through it.
-const WORKS =
-  'new Promise((done) => { navigator.serviceWorker.addEventListener("controllerchange", () => done(true)); void navigator.serviceWorker.register("/steps-worker.js"); })';
-const SENDS_BY_WORKER =
-  'fetch("/applications?by=worker", { method: "POST" }).then(() => "sent", () => "stopped")';
-
 /** A page whose service worker sends for it, at the press and once more after it. */
 async function works(tab: Tab) {
   await inPage(tab.page, WORKS);
@@ -183,17 +136,6 @@ async function moves(tab: Tab, name: string) {
   dropForms();
   personActs(tab.page);
   return { answer, sites: sitesOf(tab) };
-}
-
-/** Opens `address` in a tab that no script of `tab` can reach. */
-async function openApart(tab: Tab, address: string): Promise<WebContents> {
-  const opened = new Promise<WebContents>((done) => {
-    app.once("web-contents-created", (_event, made) =>
-      made.once("did-finish-load", () => done(made)),
-    );
-  });
-  await inPage(tab.page, `open(${JSON.stringify(address)}, "", "noopener"); null`);
-  return opened;
 }
 
 /** A tab of the same site hears of the press and sends, and then opens a socket. */
@@ -235,17 +177,15 @@ async function goesElsewhere(tab: Tab) {
   const holds = () => pressOn(tab.page, Date.now() + HOUR_MS);
   await actOn(tab, { kind: "click", name: "Next section" });
   const held = holds();
+  // The agent opens the same job again, as in a turn about its letter, and then another job.
   await navigateTab(tab.page, tab.reader, tab.run.page, { kind: "job-link" });
+  const again = holds();
+  await navigateTab(tab.page, tab.reader, `${tab.run.page}?job=2`, { kind: "job-link" });
   dropForms();
   const anew = holds();
   tab.held.splice(0);
-  return { held, anew };
-}
-
-/** A form its page sends itself, held so the page stays. */
-async function stays(tab: Tab, name: string) {
-  const held = await pressHeld(tab, name);
-  return { ...held, stays: tab.page.getURL() === tab.run.page };
+  personActs(tab.page);
+  return { held, again, anew };
 }
 
 async function refused(tab: Tab) {
@@ -289,15 +229,11 @@ async function stops(tab: Tab) {
 /** The person's own click on the page's Submit, just after a press of the agent's. */
 async function person(tab: Tab) {
   await actOn(tab, { kind: "click", name: "Next" });
-  const at = await inPage(
+  await inPage(
     tab.page,
-    `(() => { const { x, y } = document.querySelector(".sends").getBoundingClientRect(); window.answered = new Promise((done) => { const real = fetch; window.fetch = (...all) => real(...all).then((one) => (done(one.status), one)); }); return [Math.round(x) + 5, Math.round(y) + 5]; })()`,
+    "window.answered = new Promise((done) => { const real = fetch; window.fetch = (...all) => real(...all).then((one) => (done(one.status), one)); }); null",
   );
-  const [x, y] = Array.isArray(at) ? at.map(Number) : [];
-  if (x === undefined || y === undefined) throw new Error("The page shows no Submit");
-  const click = { x, y, button: "left", clickCount: 1 } as const;
-  tab.page.sendInputEvent({ type: "mouseDown", ...click });
-  tab.page.sendInputEvent({ type: "mouseUp", ...click });
+  await personClicks(tab.page, ".sends");
   await inPage(tab.page, "window.answered");
   return { held: tab.held.length };
 }
@@ -353,34 +289,4 @@ async function nextAt(tab: Tab, hash: string) {
   return press(tab, "Next");
 }
 
-export async function stepsOfTab(run: Run): Promise<void> {
-  const window = new BrowserWindow({
-    show: false,
-    ...SIZE,
-    webPreferences: { backgroundThrottling: false },
-  });
-  const held: HeldForm[] = [];
-  const waiting: (() => void)[] = [];
-  const { page, place } = openTab(window, {
-    onState: () => undefined,
-    downloads: () => undefined,
-    personDrives: () => false,
-    forms: {
-      takes: () => true,
-      held: (form) => {
-        held.push(form);
-        for (const each of waiting.splice(0)) each();
-      },
-      ended: () => undefined,
-    },
-  });
-  place({ x: 0, y: 0, ...SIZE });
-  const reader = pageReaderFor(page);
-  try {
-    await navigateTab(page, reader, run.page, { kind: "job-link" });
-    writeFileSync(run.result, JSON.stringify(await stepsIn({ page, reader, held, waiting, run })));
-  } finally {
-    await reader.close();
-    window.destroy();
-  }
-}
+export const stepsOfTab = (run: Run): Promise<void> => pressesOf(run, stepsIn);
