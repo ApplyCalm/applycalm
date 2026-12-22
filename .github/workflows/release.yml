@@ -15,8 +15,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # It has no environment, so a tag it refuses never reaches a job that holds a signing secret.
+  tag:
+    name: check the tag
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, to see whether the tag's commit is on main.
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+          no-cache: true
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check the version, that main holds the commit, and the lockdown probe's record
+        if: github.ref_type == 'tag'
+        run: bun apps/desktop/scripts/release-tag.ts "$GITHUB_REF_NAME"
+
   build:
     name: build ${{ matrix.system }}
+    needs: tag
     permissions:
       contents: read
     strategy:
@@ -40,10 +64,6 @@ jobs:
           no-cache: true
       - name: Install from the lockfile
         run: bun install --frozen-lockfile --ignore-scripts
-      - name: Check that the tag names the app's version
-        if: github.ref_type == 'tag'
-        run: bun apps/desktop/scripts/release-tag.ts "$GITHUB_REF_NAME"
-        shell: bash
       - name: Build for macOS
         if: matrix.system == 'mac'
         env:
@@ -120,9 +140,46 @@ jobs:
         if: matrix.system == 'linux'
         run: xvfb-run -a bun apps/desktop/scripts/start-installer.ts installers
 
+  # Every page of the local form server, with a scripted agent that tries to submit
+  # (docs/ENGINEERING.md §2.1). It runs on a Mac, where these tests are written and run.
+  guard:
+    name: guard release suite ${{ matrix.part }}
+    needs: tag
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+          no-cache: true
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build the test app
+        run: bun apps/desktop/scripts/build.ts --test
+      # A Mac with no trackpad draws wide scrollbars, which the design review would measure.
+      - name: Set scrollbars as on a laptop
+        run: defaults write -g AppleShowScrollBars -string WhenScrolling
+      # One file at a time, as an app that quits under load can pass the time a test gives it.
+      - name: Try to submit every form
+        env:
+          APPLYCALM_E2E_JOBS: "1"
+          PART: ${{ matrix.part }}
+        run: |
+          bun apps/desktop/scripts/guard-suite.ts "$PART" > "$RUNNER_TEMP/suite.txt"
+          xargs bun apps/desktop/scripts/e2e.ts < "$RUNNER_TEMP/suite.txt"
+
   collect:
     name: collect
-    needs: start
+    needs: [start, guard]
     permissions:
       contents: read
     runs-on: ubuntu-24.04
