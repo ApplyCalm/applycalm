@@ -18,8 +18,8 @@ type ItemsOf = (node: unknown) => Item[];
 const Level = Schema.Struct({
   before: Schema.Array(Schema.Array(Item)),
   after: Schema.Array(Schema.Array(Item)),
-  /** Whether the page names the block, as an `aria-label` does. */
-  named: Schema.Boolean,
+  /** The name an `aria-label` or an `aria-labelledby` gives the block, or "". */
+  named: Schema.String,
 });
 export type Level = typeof Level.Type;
 
@@ -44,7 +44,6 @@ interface Selectors {
   readonly buttons: string;
   readonly fields: string;
   readonly silent: string;
-  readonly named: string;
   readonly alike: string;
 }
 
@@ -54,7 +53,6 @@ const SELECTORS = {
   fields:
     'input, select, textarea, [role~="radio" i], [role~="checkbox" i], [role~="switch" i], [role~="textbox" i], [role~="combobox" i], [role~="listbox" i]',
   silent: 'script, style, template, noscript, input[type="hidden" i]',
-  named: '[aria-label]:not([aria-label=""]), [aria-labelledby]',
 };
 
 /** The other answers to the question of a button of each role. */
@@ -110,9 +108,17 @@ function itemsOnPage(_: unknown, { kit, selectors }: { kit: Kit; selectors: Sele
  */
 function aroundOnPage(
   node: unknown,
-  { kit, itemsOf, pairs, name }: { kit: Kit; itemsOf: ItemsOf; pairs: boolean; name: string },
+  { kit, itemsOf, pairs }: { kit: Kit; itemsOf: ItemsOf; pairs: boolean },
 ): typeof Surroundings.Encoded {
   const { call, state } = kit;
+  const nameOf = (block: unknown): string => {
+    if (call("Node", "nodeType", block) !== 1) return "";
+    const by = kit.idRefs(block, "aria-labelledby").map((one) => call("Node", "textContent", one));
+    const said = by.length > 0 ? by : [call("Element", "getAttribute", block, "aria-label")];
+    const name = said.filter((one) => typeof one === "string").join(" ");
+    kit.charge(name.length);
+    return name;
+  };
   const blocksOn = (side: "previousSibling" | "nextSibling", from: unknown): Item[][] => {
     const blocks: Item[][] = [];
     let at = call("Node", side, from);
@@ -124,17 +130,14 @@ function aroundOnPage(
   };
   const has = (blocks: Item[][], is: (one: { button: boolean; alike: boolean }) => boolean) =>
     blocks.some((items) => items.some((item) => typeof item !== "string" && is(item)));
-  const levels: { before: Item[][]; after: Item[][]; named: boolean }[] = [];
+  const levels: { before: Item[][]; after: Item[][]; named: string }[] = [];
   let [ended, beside] = [false, !pairs];
   let at = node;
   while (at !== null && at !== undefined && !(ended && beside)) {
     const before = blocksOn("previousSibling", at);
     const after = beside ? [] : blocksOn("nextSibling", at);
     if (state.unread) break;
-    const block = call("Node", "parentNode", at);
-    const named =
-      call("Node", "nodeType", block) === 1 && call("Element", "matches", block, name) === true;
-    levels.push({ before, after, named });
+    levels.push({ before, after, named: nameOf(call("Node", "parentNode", at)) });
     ended ||= has(before, ({ button, alike }) => !button && !alike);
     beside ||= has([...before, ...after], ({ button }) => button);
     const up = call("Element", "assignedSlot", at) ?? call("Node", "parentNode", at);
@@ -189,7 +192,7 @@ export function aroundIn(
       .join(" ")
       .replaceAll(/\s+/g, " ")
       .trim(),
-    asks: asks() || (grouped && groups.length > 0),
+    asks: asks() || grouped,
     paired: paired === true,
   });
   for (const level of levels) {
@@ -209,7 +212,8 @@ export function aroundIn(
       since = [];
     }
     // A group further out than another field may ask what that field does.
-    grouped ||= !ended && level.named;
+    const named = level.named.replaceAll(/\s+/g, " ").trim();
+    grouped ||= !ended && groups.includes(named) && !asksNothing(named);
     ended ||= !labels && settles();
     if (ended && paired !== undefined) return found();
   }
@@ -227,12 +231,7 @@ export async function aroundOf(element: ElementHandle, seen: Seen): Promise<Arou
   });
   try {
     const pairs = seen.role === "button";
-    const read = await element.evaluate(aroundOnPage, {
-      kit,
-      itemsOf: items,
-      pairs,
-      name: SELECTORS.named,
-    });
+    const read = await element.evaluate(aroundOnPage, { kit, itemsOf: items, pairs });
     return aroundIn(readSurroundings(read), seen);
   } finally {
     await Promise.all([kit.dispose(), items.dispose()]);
