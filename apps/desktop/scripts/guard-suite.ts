@@ -1,16 +1,22 @@
 // Prints the end-to-end files of the guard release suite (ENGINEERING §2.1): each one that starts
-// the local form server itself. Together they hold every try to submit. No file opens the Lever
+// the local form server or drives a real tab. Together they hold every try to submit. No file opens the Lever
 // or the Ashby page yet (Next 381).
 //   bun apps/desktop/scripts/guard-suite.ts 1/4   the first of four parts, for one of four runners
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** What a test file imports when it opens the form server's pages, itself or on a tab of its own. */
+const FORMS = ['"../forms/server.ts"', '"./tab-host-run.ts"'];
+
 /** The test files in `folder` that open the form server's pages. */
 export function formSuites(folder: string): string[] {
   return readdirSync(folder)
     .filter((name) => name.endsWith(".e2e.ts"))
-    .filter((name) => readFileSync(join(folder, name), "utf8").includes('"../forms/server.ts"'))
+    .filter((name) => {
+      const text = readFileSync(join(folder, name), "utf8");
+      return FORMS.some((helper) => text.includes(helper));
+    })
     .toSorted();
 }
 
