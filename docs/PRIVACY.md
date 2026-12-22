@@ -22,6 +22,7 @@ The folder holds:
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins
 - your settings, and the sign-ins of Codex accounts you added beside your main one
+- the whole workspace you had before each time you pressed **Restore workspace**, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
 - a log of errors, which can hold some of your data
 
 On macOS and Linux, other users of the computer cannot open the folder. On Windows, it sits inside your own user folder. ApplyCalm does not encrypt the files, so a program that runs as you can read them. Turning on your system's disk encryption protects them if the computer is lost.
@@ -66,5 +67,7 @@ Removing the app alone leaves the folder in place. A signed Mac build also leave
 A copy you made with **Export workspace** stays where you saved it. What reached your AI provider or an employer is theirs to delete, so ask them.
 
 ## Delete one thing
+
+ApplyCalm never deletes the workspaces it kept from a restore. When you no longer need one, quit ApplyCalm and delete that folder.
 
 You can remove a saved answer, a profile entry or a confirmed site in the app. There is no button yet that deletes one application with its files.
