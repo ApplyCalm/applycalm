@@ -47,17 +47,41 @@ const AMAZON = [
 ];
 // Codex carries these too, on this computer unless its environment names another address.
 const LOCAL_PORTS = new Map([
-  ["ollama", "11434"],
-  ["lmstudio", "1234"],
+  ["ollama", 11_434],
+  ["lmstudio", 1234],
 ]);
 // Codex answers with its own default when the person set none.
 const CHATGPT = "https://chatgpt.com/backend-api";
 
 type Environment = Readonly<Record<string, string>>;
+
+/** What decides an address besides the config: how Codex starts, and where. */
+export interface CodexStart {
+  /** The whole environment Codex gets. */
+  readonly env?: Environment;
+  readonly platform?: NodeJS.Platform;
+}
+
 const kept = (value: string | undefined) => (value?.trim() ? value : undefined);
 
-const localAddress = (port: string, env: Environment) =>
-  kept(env["CODEX_OSS_BASE_URL"]) ?? `http://localhost:${kept(env["CODEX_OSS_PORT"]) ?? port}/v1`;
+/**
+ * Codex's own variable `name`. Windows reads one whatever its case, and of two spellings Node
+ * passes on the one that sorts first.
+ */
+const variable = ({ env = {}, platform = process.platform }: CodexStart, name: string) => {
+  const spelled = Object.keys(env).filter((key) => key.toUpperCase() === name);
+  return kept(env[(platform === "win32" ? spelled.toSorted()[0] : undefined) ?? name]);
+};
+
+// Codex reads its port as a u16, and takes its own for anything else.
+const portOf = (written: string | undefined, own: number) =>
+  written !== undefined && /^\+?\d+$/.test(written) && Number(written) <= 65_535
+    ? Number(written)
+    : own;
+
+const localAddress = (port: number, start: CodexStart) =>
+  variable(start, "CODEX_OSS_BASE_URL") ??
+  `http://localhost:${String(portOf(variable(start, "CODEX_OSS_PORT"), port))}/v1`;
 
 const unread = (setting: string) =>
   Effect.fail(new ConfigUnread({ message: `ApplyCalm cannot read the person's ${setting}` }));
@@ -74,10 +98,10 @@ const checked = (setting: string, address: string | null | undefined) =>
 const amazonAddress = (
   provider: (typeof AMAZON)[number],
   configured: string | null | undefined,
-  env: Environment,
+  start: CodexStart,
 ) => {
   const own = kept(configured ?? undefined)?.trim();
-  const region = own ?? kept(env["AWS_REGION"]) ?? kept(env["AWS_DEFAULT_REGION"]);
+  const region = own ?? variable(start, "AWS_REGION") ?? variable(start, "AWS_DEFAULT_REGION");
   if (region !== undefined && !/^[a-z0-9-]+$/.test(region.trim()))
     return unread(`region for ${provider.name}`);
   return Effect.succeed(own === undefined ? null : provider.address(own));
@@ -95,7 +119,7 @@ const entryOf = (settings: typeof Settings.Type, name: string) =>
     return { listed: true, address, entry: entry.value };
   });
 
-const addressOf = (settings: typeof Settings.Type, name: string, env: Environment) =>
+const addressOf = (settings: typeof Settings.Type, name: string, start: CodexStart) =>
   Effect.gen(function* () {
     const { listed, address, entry } = yield* entryOf(settings, name);
     // Codex takes an empty `openai_base_url` as none. It refuses a config that changes its `openai`
@@ -104,22 +128,22 @@ const addressOf = (settings: typeof Settings.Type, name: string, env: Environmen
       return (yield* checked("openai_base_url", settings.openai_base_url || null)) ?? address;
     const port = LOCAL_PORTS.get(name);
     if (address !== null) return address;
-    if (port !== undefined) return localAddress(port, env);
+    if (port !== undefined) return localAddress(port, start);
     const amazon = AMAZON.find((one) => one.id === name || one.name === entry.name);
-    if (amazon !== undefined) return yield* amazonAddress(amazon, entry.aws?.region, env);
+    if (amazon !== undefined) return yield* amazonAddress(amazon, entry.aws?.region, start);
     // Codex sends a listed provider with no address to OpenAI's.
     return listed || name === GOOGLE ? null : yield* unread(`model_providers.${name}`);
   });
 
 /**
- * Where the person's Codex sends its runs, by `settings` and the environment Codex starts with.
+ * Where the person's Codex sends its runs, by `settings` and how Codex starts.
  * With a ChatGPT sign-in, Codex asks `chatgpt_base_url` which server its runs go to
  * (model-provider/src/workspace_routing.rs), so an address other than ChatGPT's own counts too.
  */
-export const readProvider = (settings: typeof Settings.Type, env: Environment = {}) =>
+export const readProvider = (settings: typeof Settings.Type, start: CodexStart = {}) =>
   Effect.gen(function* () {
     const name = settings.model_provider ?? "openai";
-    const address = yield* addressOf(settings, name, env);
+    const address = yield* addressOf(settings, name, start);
     const backend = yield* checked("chatgpt_base_url", settings.chatgpt_base_url);
     const provider: Provider = {
       name: name === "openai" ? null : name,
