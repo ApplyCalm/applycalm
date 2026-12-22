@@ -22,7 +22,10 @@ import {
 /** Grok Build's own page waits ten minutes, the longest of the four. */
 const SIGN_IN_MS = 10 * 60_000;
 const SIGN_OUT_MS = 30_000;
-/** How long the app's quit waits for a sign-out, which ended halfway may leave half an account. */
+/**
+ * How long the app's quit waits for a sign-out, which ended halfway may leave half an account, and
+ * for the check of the account after it or after a sign-in.
+ */
 const QUIT_MS = 5_000;
 
 export interface SignInServices extends CliServices {
@@ -42,12 +45,14 @@ interface Running {
 }
 
 const FOLDER = "sign-in-";
+/** The names `mkdtemp` makes of it, so a folder the person named in the runs' folder stays. */
+const LEFT = /^sign-in-[A-Za-z0-9]{6}$/;
 
 /** The runs' folder, without what a sign-in left when the app stopped before it ended. */
 export async function runsFolder(data: string): Promise<string> {
   const runsDir = join(data, "runs");
   await mkdir(runsDir, { recursive: true });
-  const left = (await readdir(runsDir)).filter((name) => name.startsWith(FOLDER));
+  const left = (await readdir(runsDir)).filter((name) => LEFT.test(name));
   await Promise.all(left.map((name) => rm(join(runsDir, name), { recursive: true, force: true })));
   return runsDir;
 }
@@ -62,8 +67,13 @@ async function inFolder<T>(runsDir: string, work: (cwd: string) => Promise<T>): 
   }
 }
 
+interface Checking extends SignInServices {
+  /** Aborts as the window closes, or once the quit has waited long enough. */
+  readonly checking: AbortSignal;
+}
+
 async function signIn(
-  services: SignInServices,
+  services: Checking,
   { provider, method }: ProviderSignIn,
   stop: AbortSignal,
   page: (page: VendorPage) => void,
@@ -86,13 +96,13 @@ async function signIn(
   );
   if (!ended) return stop.aborted ? "cancelled" : limit.aborted ? "expired" : "failed";
   // The tool's word is not enough. Only a tool that answers for the account counts as signed in.
-  const { state } = await services.cliCatalog.recheck(services, services.closed, provider);
+  const { state } = await services.cliCatalog.recheck(services, services.checking, provider);
   if (state === "models") return "signedIn";
   return state === "failed" ? "unconfirmed" : "failed";
 }
 
 async function signOut(
-  services: SignInServices,
+  services: Checking,
   provider: CliProvider,
   giveUp: AbortSignal,
 ): Promise<ProviderSignOutResult> {
@@ -109,7 +119,7 @@ async function signOut(
     }),
   );
   if (services.closed.aborted) return "failed";
-  const { state } = await services.cliCatalog.recheck(services, services.closed, provider);
+  const { state } = await services.cliCatalog.recheck(services, services.checking, provider);
   return state === "signedOut" ? "signedOut" : "failed";
 }
 
@@ -127,10 +137,11 @@ function tracked() {
   };
 }
 
-export function providerSignIns(services: SignInServices) {
+export function providerSignIns(given: SignInServices) {
   const running = new Map<CliProvider, Running>();
   const { track, ended } = tracked();
   const giveUp = new AbortController();
+  const services = { ...given, checking: AbortSignal.any([given.closed, giveUp.signal]) };
   const appOpens = (provider: CliProvider) => catchesLink(provider, services.searchRoots.platform);
 
   const show = async (provider: CliProvider, mine: Running, { link, code }: VendorPage) => {

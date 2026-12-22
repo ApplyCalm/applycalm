@@ -43,16 +43,21 @@ export function claudeOnOffer(folder: string): string {
   mkdirSync(vendor, { recursive: true });
   const program = plantCli(vendor, "claude");
   writeFileSync(join(vendor, "claude-signed-out"), "");
+  onOffer(folder, program, "claude");
+  return vendor;
+}
+
+/** An install script on this computer that puts `program` in the home folder as `command`. */
+export function onOffer(folder: string, program: string, command: string): void {
   plant(
     join(providerRootOf(folder), "bin", "curl"),
     [
       "cat <<'SCRIPT'",
       'mkdir -p "$HOME/.local/bin"',
-      `ln -s ${JSON.stringify(program)} "$HOME/.local/bin/claude"`,
+      `ln -s ${JSON.stringify(program)} "$HOME/.local/bin/${command}"`,
       "SCRIPT",
     ].join("\n"),
   );
-  return vendor;
 }
 
 /** Waits for the set-up's `step`, whose heading holds `title`. */

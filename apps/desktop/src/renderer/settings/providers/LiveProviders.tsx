@@ -105,7 +105,7 @@ function visibleNotices(
 }
 
 /** Install, through the vendor's own script, its Cancel, and the vendor's guide. */
-function useInstall(checks: Checks, notify: Notify) {
+function useInstall(checks: Checks, checkAccounts: () => void, notify: Notify) {
   const [runs, setRuns] = useState(() => new Map(pendingInstalls));
   const [handled] = useState(() => new WeakSet<Promise<ProviderNotice>>());
   const { checkProviders, checkCodex } = checks;
@@ -124,14 +124,16 @@ function useInstall(checks: Checks, notify: Notify) {
           return next;
         });
         checkProviders();
-        if (id === "codex") checkCodex();
+        if (id !== "codex") return;
+        checkCodex();
+        checkAccounts();
       };
       void finish();
     }
     return () => {
       listening = false;
     };
-  }, [runs, handled, checkProviders, checkCodex, notify]);
+  }, [runs, handled, checkProviders, checkCodex, checkAccounts, notify]);
   const onInstall = useCallback((id: ProviderId) => {
     if (pendingInstalls.has(id)) return;
     const answer = install(id);
@@ -367,7 +369,7 @@ export function useLiveProviders({
   const accountViews = useAccountViews(list.map((account) => account.id));
   const { installations, notices, setNotices, notify } = useProviderNotices(checks, visible);
   const show = useSignInOverview(list, checks, accountViews);
-  const installs = useInstall(checks, notify);
+  const installs = useInstall(checks, accountViews.checkAll, notify);
   const defaultId = typeof checks.codex === "string" ? undefined : checks.codex.defaultId;
   const signIns = useSignIn(show, notify, defaultId);
   const { onSignOut, signingOut } = useSignOut(show, setNotices);

@@ -56,6 +56,9 @@ const use = (name: string, input: object) => ({
 
 async function grok() {
   if (args[0] === "models") {
+    writeFileSync(join(folder, "models-pid"), String(process.pid));
+    if (existsSync(join(folder, "slow-models")))
+      return new Promise<void>((done) => setTimeout(done, 60_000));
     const first = signedOut ? "You are not authenticated." : "Signed in.";
     const odd = join(folder, "models");
     const list = existsSync(odd)
