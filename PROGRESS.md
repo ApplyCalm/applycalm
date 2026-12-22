@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Upgrade hono in the lockfile for a new advisory, which only an archived spike uses.
 - 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
 - 2026-12-23 Start no turn on a message while a sign-in page still waits for Hand back.
 - 2026-12-23 Keep Hand back after a sign-in turn is stopped, and Try again once a later turn went on.
