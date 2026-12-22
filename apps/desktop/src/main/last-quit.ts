@@ -1,7 +1,7 @@
 // What the last quit, crash or lost power left half done in the workspace, settled as the app starts.
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
-import { putBackKept } from "@applycalm/core/delete";
+import { putBackKept, wipeDeleted } from "@applycalm/core/delete";
 import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
 import { recoverApprovals } from "./cv-recover.ts";
 import { downloadingIn, keepWhole } from "./downloads.ts";
@@ -53,6 +53,8 @@ export async function settleLastQuit({
   await keepWhole({ workspace, folder }, failed);
   // A download left half saved is not kept, nor what a delete set aside.
   if (back) await rm(downloadingIn(folder), { recursive: true, force: true });
+  // The app may have closed on a delete before its words left the database.
+  await workspace(wipeDeleted).catch(failed);
   const going = await workspace(goesOn);
   // A workspace just restored works, as every step above ran on it.
   keepRestored(dirname(folder));

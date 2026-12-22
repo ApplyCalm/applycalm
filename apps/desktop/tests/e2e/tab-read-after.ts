@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { runsOf } from "@applycalm/core/runs";
+import { handedTo } from "@applycalm/browser-engine/page-owners";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { fakeHarness, type FakeReply } from "@applycalm/harness-bridge/fake-harness";
@@ -97,6 +98,8 @@ async function fillOnTab(
 ) {
   const workspace = openWorkspace(folder);
   const application = await approvedFill(workspace, folder, [ORCHARD]);
+  // The host opened the page here for this application, as its agent does.
+  handedTo(page, application);
   const heard: FakeReply[] = [];
   let started = 0;
   const harness = fakeHarness([...turn.calls], {}, undefined, async (reply) => {

@@ -258,8 +258,8 @@ void test("a form handed over as ready stays the person's when the app closes be
 void test("a fill whose tab the person had when the app crashed waits for Continue", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
-    const fill = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
-    await atTime(folder, NOW + 2 * MINUTE, tabWithPerson(fill));
+    await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 2 * MINUTE, tabWithPerson(application));
     assert.deepEqual(await goingOn(folder), []);
     const run = (await inStore(folder, runsOf(application))).at(-1);
     assert.equal(cutOff(run), "person");

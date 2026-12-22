@@ -14,6 +14,8 @@ import {
   noteLetGo,
   takeBackLetGo,
 } from "@applycalm/core/held-forms";
+import { tabWithPerson } from "@applycalm/core/resume";
+import { Effect } from "effect";
 import {
   journal,
   keepAll,
@@ -190,7 +192,10 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     // The note goes first, so a form on its way when the app quits says no answer, never unsent.
     const saved = await writes.inTurn(async () => {
       if (!eligible()) return false;
-      await options.workspace(noteLetGo(application, form, pressed));
+      // With whose tab it is, so no press sends a form on a run that says the agent has it.
+      await options.workspace(
+        Effect.andThen(tabWithPerson(application), noteLetGo(application, form, pressed)),
+      );
       return true;
     });
     if (!saved) {

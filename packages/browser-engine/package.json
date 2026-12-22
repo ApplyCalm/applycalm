@@ -17,6 +17,7 @@
     "./look": "./src/look.ts",
     "./navigate": "./src/navigate.ts",
     "./owner": "./src/owner.ts",
+    "./page-owners": "./src/page-owners.ts",
     "./presses": "./src/presses.ts",
     "./reach": "./src/reach.ts",
     "./relay": "./src/relay.ts",

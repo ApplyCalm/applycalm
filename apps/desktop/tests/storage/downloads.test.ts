@@ -14,126 +14,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
-import type { ComingDownload, DownloadPlace } from "@applycalm/browser-engine/tab";
-import {
-  addApplication,
-  applicationFolder,
-  type NewApplication,
-  recordJob,
-} from "@applycalm/core/applications";
-import { deleteApplication } from "@applycalm/core/delete";
+import { addApplication, applicationFolder, recordJob } from "@applycalm/core/applications";
 import { runsOf, startRun } from "@applycalm/core/runs";
-import { type DownloadLimits, keepWhole, placeDownloads } from "../../src/main/downloads.ts";
-import { createFileWriters } from "../../src/main/file-writers.ts";
-import { allOver, type UnderWay } from "../../src/main/under-way.ts";
-import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
-
-const LIMITS: DownloadLimits = {
-  fileBytes: 10,
-  atOnce: 2,
-  aLaunch: 10,
-  room: { files: 10, bytes: 100, free: 0 },
-};
-
-// Made-up data only (AGENTS.md, rule 8).
-const JOB = {
-  company: "Orchard Lane",
-  role: "Support Engineer",
-  description: "A posting.",
-  language: "en",
-};
-const APPLICATION: NewApplication = {
-  company: null,
-  roleTitle: null,
-  location: null,
-  sourceUrl: "https://jobs.example.com/orchard-lane/support",
-  status: "in_progress",
-};
-
-interface Noted {
-  readonly file: string;
-  readonly kept: boolean;
-  readonly why: string | undefined;
-}
-
-/** A workspace with one application whose job is recorded, and its downloads' placement. */
-async function setUp(limits: DownloadLimits) {
-  const folder = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-downloads-")));
-  const opened = openWorkspace(folder);
-  let calls = 0;
-  // Counts the work each placement starts, so a test sees at once that none was started.
-  const workspace: Workspace = (effect) => {
-    calls += 1;
-    return opened(effect);
-  };
-  const add = async (): Promise<number> => {
-    const id = await opened(addApplication(APPLICATION));
-    await opened(recordJob(folder, id, JOB));
-    await opened(startRun(id, "codex"));
-    return id;
-  };
-  let application = await add();
-  const writers = createFileWriters();
-  let seen = 0;
-  const waits: { readonly count: number; readonly resolve: () => void }[] = [];
-  const changed = () => {
-    seen += 1;
-    for (const wait of waits) if (seen >= wait.count) wait.resolve();
-  };
-  const underWay: UnderWay = new Set();
-  const tabUser = () => application;
-  const options = { workspace, folder, tabUser, changed, limits, underWay, writers };
-  const place = placeDownloads(options);
-  const stopped: string[] = [];
-  return {
-    folder,
-    application,
-    opened,
-    underWay,
-    stopped,
-    calls: () => calls,
-    /** Deletes the application as the person's Delete does, and works on another from now on. */
-    deleted: async (): Promise<void> => {
-      const id = application;
-      const aside = join(folder, "aside");
-      await writers.erase(id, () => opened(deleteApplication(folder, id, aside)));
-      rmSync(aside, { recursive: true });
-    },
-    another: async (): Promise<void> => {
-      application = await add();
-    },
-    /** Places a download of `name` that declared `total` bytes, or none. */
-    place: (name: string, total = 0): DownloadPlace | undefined => {
-      const coming: ComingDownload = { name, tabId: 1, total, stop: () => stopped.push(name) };
-      return place(coming);
-    },
-    /** The downloads noted on the run once `count` notes were written. */
-    noted: async (count: number): Promise<Noted[]> => {
-      if (seen < count) await new Promise<void>((resolve) => waits.push({ count, resolve }));
-      const runs = await opened(runsOf(application));
-      return runs
-        .flatMap((run) => run.events)
-        .flatMap((event) => (event.kind === "download" ? [event] : []))
-        .map(({ file, kept, why }) => ({ file, kept, why }))
-        .toSorted((one, other) => one.file.localeCompare(other.file));
-    },
-    close: () => rmSync(folder, { recursive: true, force: true }),
-  };
-}
-
-/** The place, which the test expects there to be. */
-function placed(place: DownloadPlace | undefined): DownloadPlace {
-  if (place === undefined) throw new Error("The download was not placed");
-  return place;
-}
-
-/** Writes `bytes` bytes where the download comes, as Chromium does, and ends it. */
-function cameWhole(place: DownloadPlace, bytes: number): void {
-  writeFileSync(place.path, "x".repeat(bytes));
-  place.ended(true, bytes);
-}
+import { keepWhole } from "../../src/main/downloads.ts";
+import { allOver } from "../../src/main/under-way.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { APPLICATION, cameWhole, JOB, LIMITS, placed, setUp } from "./downloads-setup.ts";
 
 void test("a file that declares more than the limit is not placed, and the feed says it is too large", async () => {
   const run = await setUp(LIMITS);
@@ -433,5 +321,34 @@ void test("a link among the files that came whole is not followed, so nothing ou
   } finally {
     run.close();
     rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+void test("a delete that fails gives back each download that ended meanwhile, with its line", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    const coming = placed(run.place("offer.pdf"));
+    const whole = placed(run.place("terms.pdf"));
+    // It came whole, and waits for its turn to be kept as the delete begins.
+    cameWhole(whole, 3);
+    const deleting = run.deleting();
+    assert.deepEqual(run.stopped, ["offer.pdf"]);
+    coming.ended(false, 0);
+    assert.equal(run.place("later.pdf"), undefined);
+    // The delete takes longer than a kept file does.
+    await run.settled();
+    const waiting = join(run.folder, "downloading", "whole", String(run.application));
+    const names = readdirSync(waiting, { recursive: true }).map((name) => basename(String(name)));
+    assert.ok(names.includes("terms.pdf"));
+    deleting.fails();
+    await deleting.over;
+    assert.deepEqual(await run.noted(3), [
+      { file: "later.pdf", kept: false, why: undefined },
+      { file: "offer.pdf", kept: false, why: undefined },
+      { file: "terms.pdf", kept: true, why: undefined },
+    ]);
+    assert.equal(existsSync(waiting), false);
+  } finally {
+    run.close();
   }
 });
