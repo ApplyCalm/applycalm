@@ -21,6 +21,8 @@ export interface Sent {
 
 export interface SavedServer {
   readonly port: number;
+  /** The run's own certificate, for a caller that checks it. */
+  readonly certificate: Buffer;
   readonly sent: readonly Sent[];
   /** The files the page stored before its form was sent, as Greenhouse's page does on a choice. */
   readonly stored: readonly Sent[];
@@ -147,7 +149,8 @@ export async function startSavedServer(options: SavedOptions): Promise<SavedServ
     answer.statusCode = 404;
     answer.end();
   };
-  const server = createServer(madeUpCertificate(), (asked, answer) => {
+  const certificate = madeUpCertificate();
+  const server = createServer(certificate, (asked, answer) => {
     handle(asked, answer).catch((cause: unknown) => {
       missed.push(`${asked.url}: ${String(cause)}`);
       answer.statusCode = 502;
@@ -162,5 +165,5 @@ export async function startSavedServer(options: SavedOptions): Promise<SavedServ
       server.closeAllConnections();
       server.close(() => resolve());
     });
-  return { port: at.port, sent, stored, missed, close };
+  return { port: at.port, certificate: certificate.cert, sent, stored, missed, close };
 }
