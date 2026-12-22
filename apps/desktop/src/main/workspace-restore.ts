@@ -1,34 +1,40 @@
 // Puts a copy of a workspace in place of the present one (PRD §5). The copy is made and opened
 // while the app runs, and takes the workspace's place as the app starts, before anything opens the
-// database. The workspace of before moves aside under a dated name, and nothing here deletes it.
-import { constants, existsSync } from "node:fs";
-import {
-  chmod,
-  copyFile,
-  mkdir,
-  mkdtemp,
-  open,
-  readdir,
-  realpath,
-  rename,
-  rm,
-} from "node:fs/promises";
-import { join } from "node:path";
+// database. The workspace of before moves aside and comes back when that start does not work out.
+import { randomUUID } from "node:crypto";
+import { constants, existsSync, readFileSync } from "node:fs";
+import { chmod, copyFile, mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { listApplications } from "@applycalm/core/applications";
+import { removeFilesSync, writePrivateFile } from "@applycalm/core/private-file";
+import { endWorkingRuns } from "@applycalm/core/runs";
 import { DATABASE_FILE, MIGRATION_NAMES, storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import type { BackupTrouble } from "../shared/backup.ts";
+import { SAVED, SAVED_PDF } from "./cv-saved.ts";
+import { isMissing } from "./file-errors.ts";
 import { isSameOrInside } from "./workspace-export.ts";
 
 const WORKSPACE = "workspace";
 const STAGED = /^workspace-restoring-(\d{8}-\d{6})$/;
 const HALF_COPIED = /^workspace-restoring-\d{8}-\d{6}\.part$/;
+// A name nobody gives a folder by hand, since a start deletes what the app left under it.
+const LOOK = /^backup-look-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const DATABASE_FILES = [DATABASE_FILE, `${DATABASE_FILE}-wal`];
 
+// An application's folder, and a file attached to a message, as the app names them.
+const OWN_FOLDER = /^applications[\\/](?!\.\.?$)[^\\/]+$/;
+const OWN_FILE = /^attachments\/\d+\/\d+\.\w+$/;
+
+const BEFORE = "workspace-before-restore-";
+const ASIDE = /^workspace-before-restore-(\d{8}-\d{6}(?:-\d+)?)$/;
+// Names the folder set aside, from the restore until a start has worked with the restored one.
+const TRIED = "workspace-restore-tried";
+
 /** Where the workspace in `data` moves to when the copy staged at `time` takes its place. */
-export const asideOf = (data: string, time: string) =>
-  join(data, `workspace-before-restore-${time}`);
+export const asideOf = (data: string, time: string) => join(data, `${BEFORE}${time}`);
 
 /** A folder that cannot be used as a workspace. */
 export class BackupRefused extends Error {
@@ -59,38 +65,49 @@ function madeByKnownBuild(database: DatabaseSync): boolean {
   return ran.length > 0 && ran.every(({ id, name }, at) => named(id, name) === MIGRATION_NAMES[at]);
 }
 
-const tableIn = (database: DatabaseSync, name: string) =>
-  database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !==
-  undefined;
+const FOLDERS = "SELECT workspace_dir AS path FROM applications WHERE workspace_dir IS NOT NULL";
+const ATTACHED = `
+  SELECT 'attachments/' || m.application_id || '/' || a.id || '.' || a.kind AS path
+  FROM attachments a JOIN messages m ON m.id = a.message_id
+`;
+// Text inside an event has its quotes escaped, so only the event itself matches.
+const APPROVED = `
+  SELECT DISTINCT a.workspace_dir AS path FROM applications a
+  JOIN agent_runs r ON r.application_id = a.id
+  WHERE a.workspace_dir IS NOT NULL AND r.events_json LIKE '%"kind":"tailorApproved"%'
+`;
 
 /** Every path in the workspace that the database names: each application's folder and each file. */
 function pathsIn(database: DatabaseSync): string[] {
-  const folders = "SELECT workspace_dir AS path FROM applications WHERE workspace_dir IS NOT NULL";
-  const files = `
-    SELECT 'attachments/' || m.application_id || '/' || a.id || '.' || a.kind AS path
-    FROM attachments a JOIN messages m ON m.id = a.message_id
-  `;
-  return [
-    ...(tableIn(database, "applications") ? readPaths(database.prepare(folders).all()) : []),
-    ...(tableIn(database, "attachments") ? readPaths(database.prepare(files).all()) : []),
-  ].map(({ path }) => path);
+  const read = (query: string) => readPaths(database.prepare(query).all()).map(({ path }) => path);
+  const [folders, attached] = [read(FOLDERS), read(ATTACHED)];
+  // The agent may upload what is in an application's folder, so it holds that alone.
+  if (
+    !folders.every((path) => OWN_FOLDER.test(path)) ||
+    !attached.every((path) => OWN_FILE.test(path))
+  )
+    throw new BackupRefused("damaged");
+  const saved = read(APPROVED).flatMap((folder) => [join(folder, SAVED), join(folder, SAVED_PDF)]);
+  return [...folders, ...attached, ...saved];
 }
 
-function readDatabase(file: string) {
-  const database = new DatabaseSync(file);
+/** Runs `read` on the database in `folder`, which is refused when SQLite finds it broken. */
+function onDatabase<T>(folder: string, read: (database: DatabaseSync) => T): T {
+  const database = new DatabaseSync(join(folder, DATABASE_FILE));
   try {
-    if (readSound(database.prepare("PRAGMA quick_check(1)").get()).quick_check !== "ok")
-      throw new BackupRefused("damaged");
-    if (!madeByKnownBuild(database)) throw new BackupRefused("otherVersion");
-    const applications = tableIn(database, "applications")
-      ? readCount(database.prepare("SELECT COUNT(*) AS count FROM applications").get()).count
-      : 0;
-    return { applications, paths: pathsIn(database) };
+    return read(database);
   } catch (error) {
     throw isBroken(error) ? new BackupRefused("damaged") : error;
   } finally {
     database.close();
   }
+}
+
+/** Refuses a database that is not whole, or that another build made. */
+function isOurs(database: DatabaseSync): void {
+  if (readSound(database.prepare("PRAGMA quick_check(1)").get()).quick_check !== "ok")
+    throw new BackupRefused("damaged");
+  if (!madeByKnownBuild(database)) throw new BackupRefused("otherVersion");
 }
 
 /** Copies one file for the person alone, and waits until the disk holds it. */
@@ -118,6 +135,54 @@ async function copyFolder(from: string, to: string, leave: ReadonlySet<string>):
   }
 }
 
+/** The database's files in `folder`, each a file of its own: a link could lead anywhere. */
+async function databaseFilesIn(folder: string): Promise<string[]> {
+  const entries = await readdir(folder, { withFileTypes: true });
+  const files = entries.filter((entry) => DATABASE_FILES.includes(entry.name));
+  if (!files.some(({ name }) => name === DATABASE_FILE) || !files.every((entry) => entry.isFile()))
+    throw new BackupRefused("notWorkspace");
+  return files.map(({ name }) => name);
+}
+
+/** Gives `work` an empty folder in `data`, which goes once it ends. */
+async function inLook<T>(data: string, work: (look: string) => Promise<T>): Promise<T> {
+  const look = join(data, `backup-look-${randomUUID()}`);
+  await mkdir(look, { mode: 0o700 });
+  try {
+    return await work(look);
+  } finally {
+    await rm(look, { recursive: true, force: true });
+  }
+}
+
+const inDatabaseOf = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder)), Effect.scoped));
+
+/** Each table, index and column of the database. */
+const partsOf = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ part: string }>`
+    SELECT m.type || ' ' || m.name || ' ' || COALESCE(c.name, '') AS part
+    FROM sqlite_master m LEFT JOIN pragma_table_info(m.name) c ON TRUE
+  `;
+  return new Set(rows.map(({ part }) => part));
+});
+
+/**
+ * Opens the workspace in `folder`, a copy the app made in `data`, as a start does, with every
+ * migration. It is refused when it lacks a part that a new workspace of this build has. Answers
+ * with the paths its database names.
+ */
+async function opens(data: string, folder: string): Promise<string[]> {
+  onDatabase(folder, isOurs);
+  const whole = await inLook(data, (fresh) => inDatabaseOf(fresh, partsOf));
+  const has = await inDatabaseOf(folder, partsOf);
+  if (!whole.isSubsetOf(has)) throw new BackupRefused("damaged");
+  await inDatabaseOf(folder, endWorkingRuns);
+  await inDatabaseOf(folder, listApplications);
+  return onDatabase(folder, pathsIn);
+}
+
 export interface Backup {
   readonly folder: string;
   readonly applications: number;
@@ -130,35 +195,18 @@ export interface Backup {
  */
 export async function readBackup(data: string, chosen: string): Promise<Backup> {
   const folder = await realpath(chosen);
-  const entries = await readdir(folder, { withFileTypes: true });
-  const files = entries.filter((entry) => DATABASE_FILES.includes(entry.name));
-  if (!files.some((entry) => entry.name === DATABASE_FILE && entry.isFile()))
-    throw new BackupRefused("notWorkspace");
+  const files = await databaseFilesIn(folder);
   const present = await realpath(join(data, WORKSPACE));
   if (isSameOrInside(present, folder) || isSameOrInside(folder, present))
     throw new BackupRefused("inUse");
-  const look = await mkdtemp(join(data, "backup-look-"));
-  try {
-    for (const { name } of files) await copyOne(join(folder, name), join(look, name));
-    const { applications, paths } = readDatabase(join(look, DATABASE_FILE));
-    // The upload tool reads an application's folder, so none may lie outside the workspace.
-    if (paths.some((path) => !isSameOrInside(folder, join(folder, path))))
-      throw new BackupRefused("damaged");
+  return inLook(data, async (look) => {
+    for (const name of files) await copyOne(join(folder, name), join(look, name));
+    const paths = await opens(data, look);
+    const applications = (await inDatabaseOf(look, listApplications)).length;
     const missing = paths.filter((path) => !existsSync(join(folder, path))).length;
     return { folder, applications, missing };
-  } finally {
-    await rm(look, { recursive: true, force: true });
-  }
+  });
 }
-
-/** Opens the workspace in `folder` as a start does, with every migration, and closes it again. */
-const opens = (folder: string) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql`SELECT COUNT(*) FROM applications`;
-    }).pipe(Effect.provide(storageLayer(folder)), Effect.scoped),
-  );
 
 /**
  * Copies the workspace in `folder` into `data`, ready for the next start to use, once this build
@@ -168,10 +216,10 @@ export async function stageBackup(data: string, folder: string, time: string): P
   const staged = join(data, `workspace-restoring-${time}`);
   const half = `${staged}.part`;
   try {
+    await databaseFilesIn(folder);
     // A download still coming when the copy was made is no part of the workspace.
     await copyFolder(folder, half, new Set(["downloading", `${DATABASE_FILE}-shm`]));
-    readDatabase(join(half, DATABASE_FILE));
-    await opens(half);
+    await opens(data, half);
     await rename(half, staged);
   } catch (error) {
     await rm(half, { recursive: true, force: true });
@@ -186,22 +234,59 @@ function free(folder: string, count = 2): string {
   return existsSync(next) ? free(folder, count + 1) : next;
 }
 
+/** The name of the folder set aside for a restored workspace no start has worked with yet. */
+function triedAside(data: string): string | undefined {
+  try {
+    const name = readFileSync(join(data, TRIED), "utf8");
+    return ASIDE.test(name) ? name : undefined;
+  } catch (error) {
+    if (isMissing(error)) return undefined;
+    throw error;
+  }
+}
+
+/** Whether the workspace in `data` is one just restored, which no start has worked with yet. */
+export const isRestoreTried = (data: string): boolean => triedAside(data) !== undefined;
+
+/** Keeps the restored workspace in `data`, once a start has worked with it. */
+export const keepRestored = (data: string): void => removeFilesSync([join(data, TRIED)]);
+
+/** Puts the workspace set aside as `name` back. `undone` hears where the restored one is kept. */
+async function putBack(data: string, name: string, undone: (kept: string) => void): Promise<void> {
+  const [folder, aside] = [join(data, WORKSPACE), join(data, name)];
+  if (existsSync(aside)) {
+    const failed = join(data, `workspace-restore-failed-${ASIDE.exec(name)?.[1] ?? ""}`);
+    const kept = existsSync(folder) ? free(failed) : failed;
+    if (existsSync(folder)) await rename(folder, kept);
+    await rename(aside, folder);
+    undone(kept);
+  }
+  keepRestored(data);
+}
+
 /**
  * The workspace's folder in `data`. When the person chose a copy to restore, the present workspace
  * moves aside first and the copy takes its place. A start cut off between the two finds no
- * workspace and ends the work.
+ * workspace and ends the work. When the last start on a restored workspace never got to
+ * `keepRestored`, the one set aside comes back, and `undone` hears where the restored one is.
  */
-export async function workspaceFolder(data: string): Promise<string> {
+export async function workspaceFolder(
+  data: string,
+  undone: (kept: string) => void = () => undefined,
+): Promise<string> {
   const folder = join(data, WORKSPACE);
   const names = await readdir(data);
-  for (const name of names.filter(
-    (each) => HALF_COPIED.test(each) || each.startsWith("backup-look-"),
-  ))
+  for (const name of names.filter((each) => HALF_COPIED.test(each) || LOOK.test(each)))
     await rm(join(data, name), { recursive: true, force: true });
   const staged = names.filter((name) => STAGED.test(name)).toSorted();
+  const tried = triedAside(data);
+  if (staged.length === 0 && tried !== undefined) await putBack(data, tried, undone);
   for (const name of staged) {
-    const time = STAGED.exec(name)?.[1] ?? "";
-    if (existsSync(folder)) await rename(folder, free(asideOf(data, time)));
+    if (existsSync(folder)) {
+      const aside = free(asideOf(data, STAGED.exec(name)?.[1] ?? ""));
+      await writePrivateFile(join(data, TRIED), basename(aside), { flush: true });
+      await rename(folder, aside);
+    }
     await rename(join(data, name), folder);
   }
   return folder;

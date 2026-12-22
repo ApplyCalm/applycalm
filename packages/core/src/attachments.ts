@@ -386,7 +386,8 @@ export const noteMissingFiles = (application: number, files: readonly string[]) 
         .flatMap((run) => run.events)
         .findLast((event) => event.kind === "missingFiles");
       const last = runs.at(-1);
-      const same = said?.kind === "missingFiles" && said.files.join("\n") === files.join("\n");
+      const same =
+        said?.kind === "missingFiles" && JSON.stringify(said.files) === JSON.stringify(files);
       if (last === undefined || same) return false;
       const at = new Date(yield* Clock.currentTimeMillis).toISOString();
       yield* append(last.id, [{ kind: "missingFiles", files, at }]);

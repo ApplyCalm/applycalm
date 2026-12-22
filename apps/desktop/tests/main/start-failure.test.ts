@@ -47,6 +47,9 @@ for (const language of ["en", "ar"] as const) {
     const open = startFailureWords(new NoSandbox(), text, log);
     assert.equal(open, `${text.t("errors.startNoSandbox")}\n\n${where}`);
     assert.match(open, /\.deb/);
+    // A refused start never reached the restored workspace, so the box blames the package alone.
+    assert.equal(startFailureWords(new SignInsEncrypted(FOLDER), text, log, true), unsigned);
+    assert.equal(startFailureWords(new NoSandbox(), text, log, true), open);
   });
 }
 
@@ -61,6 +64,16 @@ void test("any other failed start names the log file alone, or says the details 
     startFailureWords(other, text, { written: false, file: LOG }),
     `${text.t("errors.startLost")}\n${LOG}`,
   );
+});
+
+void test("a failed start on a workspace just restored says the one of before comes back", async () => {
+  const text = await startMainI18n("en");
+  const log = { written: true, file: LOG };
+  assert.equal(
+    startFailureWords(system, text, log, true),
+    `${text.t("errors.startRestored")}\n\n${text.t("errors.logged")}\n${LOG}`,
+  );
+  assert.notEqual(text.t("errors.startRestored"), "errors.startRestored");
 });
 
 void test("the two languages say why in their own words", async () => {

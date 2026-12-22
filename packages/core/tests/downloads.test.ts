@@ -6,7 +6,7 @@ import { Effect, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, type NewApplication } from "../src/applications.ts";
-import { downloadName, keepDownload, noRoom, noteDownload } from "../src/downloads.ts";
+import { downloadName, keepCopy, keepDownload, noRoom, noteDownload } from "../src/downloads.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
@@ -72,6 +72,38 @@ void test("a download never takes the name of a file already there, whose bytes 
     assert.deepEqual(readdirSync(downloads).toSorted(), ["cv (1).pdf", "cv (2).pdf", "cv.pdf"]);
     assert.equal(readFileSync(join(downloads, "cv.pdf"), "utf8"), "%PDF-1.4 first");
     assert.equal(readFileSync(join(downloads, "cv (1).pdf"), "utf8"), "%PDF-1.4 second");
+  }));
+
+void test("a download is whole from the moment its name shows, and one kept twice has one name", () =>
+  inFolder(async (folder) => {
+    const application = join(folder, "applications", "orchard-lane");
+    const file = staged(folder, "0f3a", "%PDF-1.4 whole");
+    assert.equal(await keepDownload(file, application, "cv.pdf"), "cv.pdf");
+    const kept = join(application, "downloads", "cv.pdf");
+    // It is the file that came, not a copy a crash could cut off.
+    assert.equal(statSync(kept).ino, statSync(file).ino);
+    // The app ended before it removed the file it kept.
+    assert.equal(await keepDownload(file, application, "cv.pdf"), "cv.pdf");
+    assert.deepEqual(readdirSync(join(application, "downloads")), ["cv.pdf"]);
+  }));
+
+void test("where a disk has no links, a copy gets a free name once it is whole", () =>
+  inFolder(async (folder) => {
+    const into = join(folder, "applications", "orchard-lane", "downloads");
+    mkdirSync(into, { recursive: true });
+    writeFileSync(join(into, "benefits.pdf"), "the person's own");
+    const file = staged(folder, "0f3a", "%PDF-1.4 the job's benefits");
+    chmodSync(file, 0o644);
+    // What a copy cut off by a crash left under the same name of its own.
+    writeFileSync(join(into, ".downloading.part"), "%PDF");
+    assert.equal(await keepCopy(file, into, "benefits.pdf"), "benefits (1).pdf");
+    assert.deepEqual(readdirSync(into).toSorted(), ["benefits (1).pdf", "benefits.pdf"]);
+    assert.equal(readFileSync(join(into, "benefits.pdf"), "utf8"), "the person's own");
+    const kept = join(into, "benefits (1).pdf");
+    assert.equal(readFileSync(kept, "utf8"), "%PDF-1.4 the job's benefits");
+    assert.equal(statSync(kept).mode & 0o777, 0o600);
+    await assert.rejects(keepCopy(join(folder, "missing"), into, "failed.pdf"));
+    assert.deepEqual(readdirSync(into).toSorted(), ["benefits (1).pdf", "benefits.pdf"]);
   }));
 
 void test("a downloads folder whose files or bytes are taken, or a disk left too empty, has no room", () =>

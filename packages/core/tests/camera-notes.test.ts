@@ -149,6 +149,26 @@ void test("a picture taken on its side stays the right way up in every kind", ()
   }
 });
 
+void test("a picture is never longer than it was, however short its notes were", () => {
+  // The way up alone, with no word on notes that follow, as the shortest notes a camera writes.
+  for (const tail of [0, 1, 4]) {
+    const exif = Buffer.concat([only(6).subarray(0, 22), Buffer.alloc(tail)]);
+    const kept = only(6).subarray(0, tail === 4 ? 26 : 22);
+    for (const [noted, kind, clean] of [
+      [jpegWith(exifSegment(exif)), "jpeg", jpegWith(exifSegment(kept))],
+      [pngWith(chunk("eXIf", exif)), "png", pngWith(chunk("eXIf", kept))],
+      [webpWith(0x08, part("EXIF", exif)), "webp", webpWith(0x08, part("EXIF", kept))],
+    ] as const) {
+      const cleaned = without(noted, kind);
+      assert.ok(cleaned.length <= noted.length, `${kind} grew with ${String(tail)} bytes more`);
+      assert.deepEqual(cleaned, clean);
+    }
+  }
+  // Notes that start inside their own first words are no camera's.
+  const inside = Buffer.from([0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 4, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6]);
+  assert.deepEqual(without(jpegWith(exifSegment(inside)), "jpeg"), jpegWith());
+});
+
 void test("notes that make no sense go whole", () => {
   const broken = [
     notes(undefined),

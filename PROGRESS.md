@@ -50,6 +50,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say in the release workflow which forms its guard suite tries.
 - 2026-12-23 Tie a lockdown probe to the code it tried, keep Pi ahead of another program of its name on Windows, and refuse a start in the language the person chose.
 - 2026-12-23 Check a release's tag before any job that holds a secret, and run the guard release suite before the draft. It has not run on GitHub yet.
+- 2026-12-23 Fix what the first review of kept data and restored backups found.
 - 2026-12-23 Upgrade hono in the lockfile for a new advisory, which only an archived spike uses.
 - 2026-12-23 Fix what the last reviews of the application language found, in saved answers, digits and its screens.
 - 2026-12-23 Refuse an unsigned Mac build that would delete a signed one's sign-ins, and an AppImage started without its sandbox. A release's tag now has to be on main with a lockdown probe recorded.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-22 Job preferences, Arabic digits, one language list and CV line directions.
 - 2026-12-22 Build a dmg and a zip for each kind of Mac, and refuse one that lets macOS load any http address.
 - 2026-12-22 Bring back a CV's files when the power goes while they are saved.
-- 2026-12-22 Restore a workspace from an exported copy, with the present one kept aside.

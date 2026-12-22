@@ -13,17 +13,19 @@ const viewOf = (bytes: Uint8Array) =>
 const ORIENTATION = 0x0112;
 const SHORT = 3;
 const ENTRY = 12;
+// The notes' first words, their one entry, and the four bytes that say whether more notes follow.
+const NOTES = 26;
+const NOTES_ALONE = NOTES - 4;
 
-/** The way up the camera's notes in `exif` give, from 2 to 8, or 1 when they give none. */
-function orientationOf(exif: Uint8Array): number {
-  const body = textAt(exif, 0, 6) === "Exif\0\0" ? exif.subarray(6) : exif;
+/** The way up the camera's notes in `body` give, from 2 to 8, or 1 when they give none. */
+function orientationOf(body: Uint8Array): number {
   if (body.length < 8) return 1;
   const order = textAt(body, 0, 2);
   if (order !== "II" && order !== "MM") return 1;
   const little = order === "II";
   const view = viewOf(body);
   const first = view.getUint32(4, little);
-  if (first + 2 > body.length) return 1;
+  if (first < 8 || first + 2 > body.length) return 1;
   const count = view.getUint16(first, little);
   for (
     let at = first + 2;
@@ -37,11 +39,15 @@ function orientationOf(exif: Uint8Array): number {
   return 1;
 }
 
-/** Notes that hold the way up and nothing else, or none for a picture that stands as it is. */
+/**
+ * Notes that hold the way up and nothing else, or none for a picture that stands as it is. They
+ * are never longer than `exif`, so a picture within the size limit stays within it.
+ */
 function wayUp(exif: Uint8Array): Uint8Array | null {
-  const orientation = orientationOf(exif);
+  const body = textAt(exif, 0, 6) === "Exif\0\0" ? exif.subarray(6) : exif;
+  const orientation = orientationOf(body);
   if (orientation === 1) return null;
-  const notes = new Uint8Array(26);
+  const notes = new Uint8Array(body.length < NOTES ? NOTES_ALONE : NOTES);
   const view = viewOf(notes);
   notes.set([0x4d, 0x4d, 0x00, 0x2a]);
   view.setUint32(4, 8);

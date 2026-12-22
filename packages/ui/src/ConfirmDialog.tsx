@@ -1,6 +1,6 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import type { ReactNode } from "react";
-import { Button } from "./Button.tsx";
+import { Button, type ButtonKind } from "./Button.tsx";
 import { useInertBehind } from "./inert-behind.ts";
 
 interface ConfirmDialogProps {
@@ -12,14 +12,17 @@ interface ConfirmDialogProps {
   readonly children: ReactNode;
   /** The action's word, such as "Remove", on the button that does it. */
   readonly confirm: string;
+  /** The look of that button: "main" when nothing is removed. */
+  readonly confirmKind?: Extract<ButtonKind, "danger" | "main">;
   /** The word that leaves everything as it was, such as "Keep". */
   readonly cancel: string;
   readonly onConfirm: (event: MouseEvent) => void;
 }
 
 /**
- * Asks before an action that cannot be taken back. It is drawn in the app, so it never takes the
- * focus from another app as a system dialog would (AGENTS.md, rule 1).
+ * Asks before an action the person should read about first, such as one that cannot be taken back.
+ * It is drawn in the app, so it never takes the focus from another app as a system dialog would
+ * (AGENTS.md, rule 1).
  */
 export function ConfirmDialog({
   open,
@@ -28,6 +31,7 @@ export function ConfirmDialog({
   title,
   children,
   confirm,
+  confirmKind = "danger",
   cancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -60,7 +64,7 @@ export function ConfirmDialog({
           <div className="mt-2 flex justify-end gap-2">
             <AlertDialog.Close render={<Button />}>{cancel}</AlertDialog.Close>
             <Button
-              kind="danger"
+              kind={confirmKind}
               onClick={(event) => {
                 if (event.detail > 1) return;
                 release();

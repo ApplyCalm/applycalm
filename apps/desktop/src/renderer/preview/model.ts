@@ -335,6 +335,7 @@ export type RunEnd =
   | "noCv"
   | "excludedCv"
   | "excludedCvCard"
+  | "savedCvGone"
   | "tookControl"
   | "otherApplication"
   | "notPublic"

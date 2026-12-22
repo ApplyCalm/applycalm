@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, ConfirmDialog } from "@applycalm/ui";
+import { Button, ConfirmDialog, FilePath } from "@applycalm/ui";
 import type { BackupChoice, BackupTrouble } from "../../shared/backup.ts";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
 import { count } from "../format.ts";
@@ -43,17 +43,33 @@ function Folder({ says, path }: { readonly says: string; readonly path: string }
   return (
     <div className="flex flex-col gap-1">
       <p>{says}</p>
-      <p dir="ltr" className="rounded-control bg-sunken px-3 py-2 text-small break-all">
-        {path}
+      <p dir="ltr" className="rounded-control bg-sunken px-3 py-2 text-small">
+        <FilePath path={path} />
       </p>
     </div>
+  );
+}
+
+/** What the person reads before they say yes: the copy, what it holds and what will happen. */
+function Facts({ ready }: { readonly ready: Ready }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const applications = count(ready.applications, language);
+  const missing = count(ready.missing, language);
+  return (
+    <>
+      <Folder says={t("settings.data.restoreFrom")} path={ready.folder} />
+      <p>{t("settings.data.restoreHolds", { applications })}</p>
+      {ready.missing === 0 ? null : <p>{t("settings.data.restoreMissing", { missing })}</p>}
+      <Folder says={t("settings.data.restoreAside")} path={ready.aside} />
+      <p>{t("settings.data.restoreStops")}</p>
+    </>
   );
 }
 
 /** Settings' way back from an export: a folder, what it holds and what will happen, then a yes. */
 export function RestoreRow({ actions }: { readonly actions: RestoreActions }) {
   const { t } = useTranslation();
-  const language = useLanguage();
   const [stage, setStage] = useState<Stage>("idle");
   const [ready, setReady] = useState<Ready | undefined>(undefined);
   const [open, setOpen] = useState(false);
@@ -93,20 +109,11 @@ export function RestoreRow({ actions }: { readonly actions: RestoreActions }) {
           onOpenChange={setOpen}
           title={t("settings.data.restoreAsk")}
           confirm={t("settings.data.restoreConfirm")}
+          confirmKind="main"
           cancel={t("settings.data.restoreCancel")}
           onConfirm={() => void restore()}
         >
-          <Folder says={t("settings.data.restoreFrom")} path={ready.folder} />
-          <p>
-            {t("settings.data.restoreHolds", {
-              applications: count(ready.applications, language),
-            })}
-          </p>
-          {ready.missing === 0 ? null : (
-            <p>{t("settings.data.restoreMissing", { missing: count(ready.missing, language) })}</p>
-          )}
-          <Folder says={t("settings.data.restoreAside")} path={ready.aside} />
-          <p>{t("settings.data.restoreStops")}</p>
+          <Facts ready={ready} />
         </ConfirmDialog>
       )}
     </SettingsRow>

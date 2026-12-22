@@ -12,14 +12,22 @@ export interface StartLog {
 
 /**
  * The box's words: why the app stopped, when its data folder could not be made or not made the
- * person's alone, or when another package of ApplyCalm has to open here, then where the details are, or that they are lost.
+ * person's alone, or when another package of ApplyCalm has to open here, then where the details
+ * are, or that they are lost. With `restored`, any other failure was the first start on a restored
+ * workspace, which the next one goes back from.
  */
-export function startFailureWords(cause: unknown, text: i18n, log: StartLog): string {
+export function startFailureWords(
+  cause: unknown,
+  text: i18n,
+  log: StartLog,
+  restored = false,
+): string {
   const said = log.written ? text.t("errors.logged") : text.t("errors.startLost");
   const where = `${said}\n${log.file}`;
   if (cause instanceof SignInsEncrypted) return `${text.t("errors.startUnsigned")}\n\n${where}`;
   if (cause instanceof NoSandbox) return `${text.t("errors.startNoSandbox")}\n\n${where}`;
-  if (!(cause instanceof NotPrivate)) return where;
+  if (!(cause instanceof NotPrivate))
+    return restored ? `${text.t("errors.startRestored")}\n\n${where}` : where;
   const why = cause.made ? text.t("errors.startNotPrivate") : text.t("errors.startNoFolder");
   return `${why}\n${cause.folder}\n\n${where}`;
 }

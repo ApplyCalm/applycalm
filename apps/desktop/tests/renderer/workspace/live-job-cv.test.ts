@@ -20,6 +20,16 @@ void test("a withheld CV explains how to correct it without asking for approval"
   });
 });
 
+void test("an approved CV whose saved copy is gone says so, and blames no excluded entry", () => {
+  const approval = { kind: "tailorApproved", kept: [], file: "resume.pdf", at: at(30) } as const;
+  const approved = run([{ kind: "tailor", cv: 3, patches: [], at: at(28) }, approval], "ended", 2);
+  const shown = applicationOf(view([approved], { fillDue: false }), WORDS, NOW);
+  assert.deepEqual(
+    shown.feed.filter((item) => item.kind === "ended" || item.kind === "cv"),
+    [{ kind: "ended", at: new Date(at(28)), reason: "savedCvGone" }],
+  );
+});
+
 void test("a new tailoring attempt retires the earlier instruction to correct the CV", () => {
   const failure = run([{ kind: "ended", reason: "excludedCv", at: at(27) }], "failed");
   const job = view([failure, proposal], { fillDue: false, status: "needsYou" });

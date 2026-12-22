@@ -170,12 +170,13 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
   if (!eligible() || letGo.has(form)) return;
   // Marked first, so a press while the note is written does nothing.
   letGo.set(form, "pressed");
+  const pressed = new Date().toISOString();
   try {
     options.sends(application);
     // The note goes first, so a form on its way when the app quits says no answer, never unsent.
     const saved = await writes.inTurn(async () => {
       if (!eligible()) return false;
-      await options.workspace(noteLetGo(application, form));
+      await options.workspace(noteLetGo(application, form, pressed));
       return true;
     });
     if (!saved) {
@@ -192,16 +193,24 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     if (sendForm(form)) sending.sent.add(form);
     return;
   }
-  await correctRelease(sending, application, form);
+  await correctRelease(sending, { application, form, pressed });
+}
+
+/** One press of Send it. A correction names it, so it takes back no later one. */
+interface Press {
+  readonly application: number;
+  readonly form: string;
+  readonly pressed: string;
 }
 
 /** An end or replacement can settle the form before the correction gets its turn. */
-async function correctRelease(sending: Sending, application: number, form: string) {
+async function correctRelease(sending: Sending, press: Press) {
+  const { application, form, pressed } = press;
   const { notes, letGo, owners } = sending;
-  const record = { kind: "backTaken", application, form } as const;
+  const record = { kind: "backTaken", ...press } as const;
   const dependsOnForm = (item: NoteTarget) =>
     item.application === application && (item.form === form || item.replaced === form);
-  const undo = () => takeBackLetGo(application, form);
+  const undo = () => takeBackLetGo(application, form, pressed);
   try {
     await notes.writes.inTurn(async () => {
       if (owners.has(form) || [...notes.pending].some(dependsOnForm))

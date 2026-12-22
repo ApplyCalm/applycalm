@@ -68,7 +68,13 @@ export function heldJournal(folder: string): HeldJournal {
         }
       }
       refused = left;
-      write([]);
+      // With every record refused, the file holds what it should, and a full disk takes no new one.
+      if (left.length === records.length) return;
+      try {
+        write([]);
+      } catch (error) {
+        failed(error);
+      }
     },
   };
 }

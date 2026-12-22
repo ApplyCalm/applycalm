@@ -1,14 +1,12 @@
 // Approve CV (ARCHITECTURE §7, steps 3 and 4): the chosen CV with the changes kept, as resume.pdf
 // in the application's folder, beside resume.json and an Arabic CV's resume.docx (§12.4). The JSON
 // keeps the card as approved, so a later edit of My profile leaves that record (Questions 13).
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { RunEvent } from "@applycalm/core/run-events";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import type { i18n } from "i18next";
 import type { CvApproval, JobView } from "../shared/job.ts";
 import { CvChanged, saveApproval, toApprove, waitingCard } from "./cv-approval.ts";
-import { folderOf, parseSaved, SAVED } from "./cv-saved.ts";
+import { savedCard } from "./cv-saved.ts";
 import { printCv } from "./print-cv.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -42,7 +40,8 @@ type Tailored = Extract<RunEvent, { kind: "tailor" | "tailorApproved" }>;
 
 /**
  * The card of application `id`'s last tailoring: as approved, from resume.json, or, while it
- * waits, from the profile as it is now. Nothing before a tailoring kept its changes.
+ * waits, from the profile as it is now. Nothing before a tailoring kept its changes, and nothing
+ * when resume.json is gone, as from a copy restored without it: the feed then says so.
  */
 export async function tailoredView(
   files: TailoredFiles,
@@ -55,6 +54,5 @@ export async function tailoredView(
   if (last === undefined) return null;
   if (last.kind === "tailor")
     return files.workspace(waitingCard(last.cv, last.patches, files.messages));
-  const at = await files.workspace(folderOf(files.folder, id));
-  return parseSaved(await readFile(join(at, SAVED), "utf8")).card;
+  return savedCard(files.workspace, files.folder, id);
 }
