@@ -9,7 +9,8 @@ export interface Endings {
   readonly quit: () => Promise<void>;
   /**
    * The person's delete of `application`: its turn ends, no turn of it starts any more, and `erase`
-   * runs once every end is kept. An `erase` that fails leaves the application free to go on.
+   * runs once every end is kept. An `erase` that fails leaves the application free to go on. A
+   * second delete of the same application ends as the first one does.
    */
   readonly remove: (application: number, erase: () => Promise<void>) => Promise<void>;
 }
@@ -41,7 +42,19 @@ async function removeJob(
     kept.delete(application);
 }
 
-export const endings = (runs: Runs, starting: OneAtATime): Endings => ({
-  quit: () => quitRuns(runs, starting),
-  remove: (application, erase) => removeJob(runs, starting, application, erase),
-});
+export function endings(runs: Runs, starting: OneAtATime): Endings {
+  const removed = new Map<number, Promise<void>>();
+  return {
+    quit: () => quitRuns(runs, starting),
+    remove: (application, erase) => {
+      const before = removed.get(application);
+      if (before !== undefined) return before;
+      const removing = removeJob(runs, starting, application, erase).catch((error: unknown) => {
+        removed.delete(application);
+        throw error;
+      });
+      removed.set(application, removing);
+      return removing;
+    },
+  };
+}

@@ -79,6 +79,7 @@ function threadActionsOf(
     pinned: pinnedIds.has(id),
     snoozed: snoozedIds.has(id),
     settled: settles ? settledIds.has(id) : undefined,
+    rests: atRest(application, settledIds),
     onTogglePin: () => {
       void window.applycalm
         .setPinned({ application: id, pinned: !pinnedIds.has(id) })

@@ -277,3 +277,14 @@ for (const stage of ["folder removal", "page refresh"]) {
     else assert.equal(failures[0], failure);
   });
 }
+
+void test("a turn that no longer stands as it would start starts no run", async () => {
+  const { options, workspace } = setup();
+  const id = await workspace(job());
+  const runs = sharedRuns(options, readerManager(options.tab, options.changed));
+  const { next } = nextTurnsOf(runs, oneAtATime());
+  assert.equal(await next.runIfIdle({ ...scope(id), stands: async () => false }), false);
+  assert.deepEqual(await workspace(runsOf(id)), []);
+  await next.runIfIdle({ ...scope(id), stands: async () => true });
+  assert.equal((await workspace(runsOf(id))).length, 1);
+});

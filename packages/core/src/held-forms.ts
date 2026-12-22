@@ -2,6 +2,7 @@
 // line for each tab, with Send it (ARCHITECTURE §4.4).
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import { statusOf } from "./applications.ts";
 import { isKnownEvent, type NewRunEvent, type RunEvent } from "./run-events.ts";
 import { append, changeStatus, rewrite, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
 
@@ -69,7 +70,10 @@ const placeNote = (run: StoredRun, event: NewRunEvent, working?: boolean) => {
   });
 };
 
-/** Keep the note and any change of status in one transaction. */
+/**
+ * Keep the note and any change of status in one transaction. A form can end after the person
+ * deleted its application, which then has nowhere to note it.
+ */
 const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: Noting) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -83,8 +87,10 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
         noting.run === undefined
           ? (holding ?? latest)
           : runs.find((candidate) => candidate.id === noting.run);
-      if (run === undefined)
+      if (run === undefined) {
+        yield* statusOf(application);
         return yield* Effect.die(new Error("No run to note the held form on."));
+      }
       if (replaced !== undefined) yield* dropNote(runs, replaced);
       // A page can post after the last answer but before the next fill starts.
       const asked = run.events.some((entry) => entry.kind === "question");
@@ -93,7 +99,7 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
       return yield* placeNote(run, event, noting.working);
     });
     yield* sql.withTransaction(writing);
-  });
+  }).pipe(Effect.catchTag("ApplicationNotFound", () => Effect.void));
 
 /**
  * Notes on the last run at the time of the hold that a page sent the form `held`. It takes the

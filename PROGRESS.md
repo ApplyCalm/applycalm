@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Keep a deleted application's files gone, and leave the person their form after a restart.
 - 2026-12-23 Test the end-to-end runner's limit with a file that never ends.
 - 2026-12-23 Stop an end-to-end file that still runs after fifteen minutes, and print what it had said.
 - 2026-12-23 Read a sign-in link's end in one pass, and write a dev test's settings only when new, as CodeQL asked.
