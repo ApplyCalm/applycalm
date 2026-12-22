@@ -1,0 +1,52 @@
+// The view of an application that the Workspace draws, read from what is stored with its runs.
+import { languageGoingOut } from "@applycalm/core/fit";
+import { keptFormPictures } from "@applycalm/core/form-pictures";
+import type { JobView } from "../shared/job.ts";
+import { listedOf } from "./applications-view.ts";
+import { withAshbyMarked } from "./ashby-form.ts";
+import { tailoredView } from "./cv-approve.ts";
+import type { JobServices } from "./job-ipc.ts";
+import { dueShown } from "./job-resume.ts";
+import { shownAgent } from "./run-agent.ts";
+import { storedJob } from "./stored-job.ts";
+
+/** What the Workspace shows of the application `id`. */
+export async function jobView(services: JobServices, id: number): Promise<JobView> {
+  const { runs, workspace, files, held } = services;
+  // Read between the held notes' writes, so its notes agree with the forms open and waiting.
+  const { stored, heldOpen, heldWaiting } = await held.betweenNotes(async () => {
+    const read = await workspace(storedJob(id));
+    return { stored: read, heldOpen: held.open(id), heldWaiting: held.waiting(id) };
+  });
+  const agent = shownAgent(services.agentOf(stored.picked));
+  // A job an earlier build recorded keeps no language, and only the fit card shows one.
+  const kept = stored.application.language;
+  const derives = kept === null && stored.fit !== null;
+  return {
+    application: listedOf(stored.application),
+    runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events, hidden }) => ({
+      id: run,
+      state,
+      startedAt,
+      endedAt,
+      events: withAshbyMarked(services.playbooks, events),
+      ...(hidden === undefined ? {} : { hidden }),
+    })),
+    fit: stored.fit,
+    language: derives ? await workspace(languageGoingOut(files.folder, id)) : kept,
+    cvs: stored.cvs,
+    tailored: await tailoredView(
+      files,
+      id,
+      stored.runs.flatMap((run) => run.events),
+    ),
+    ...runs.activity(id),
+    ...dueShown(stored, runs.touched(id)),
+    messages: stored.messages,
+    takesPictures: stored.takesPictures,
+    formPictures: await keptFormPictures(files.folder, id),
+    heldOpen,
+    heldWaiting,
+    agent,
+  };
+}

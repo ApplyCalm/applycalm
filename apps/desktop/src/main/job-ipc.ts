@@ -5,8 +5,7 @@ import { pickAgent } from "./job-agent.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
-import { keptFormPictures } from "@applycalm/core/form-pictures";
-import { languageGoingOut, NoFitProposed } from "@applycalm/core/fit";
+import { NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
 import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
@@ -28,7 +27,6 @@ import {
   type CvChoice,
   CvChoiceSchema,
   HeldSendSchema,
-  type JobView,
   type QuestionAnswer,
   QuestionAnswerSchema,
   RetrySchema,
@@ -46,9 +44,8 @@ import {
 import { givenAnswer } from "./answer-words.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
-import { listedOf, recordOf } from "./applications-view.ts";
-import { withAshbyMarked } from "./ashby-form.ts";
-import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
+import { recordOf } from "./applications-view.ts";
+import { approveCv, type TailoredFiles } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
@@ -57,12 +54,12 @@ import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import type { Current, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
+import { jobView } from "./job-view.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf, notePausedApproval } from "./job-next.ts";
-import { dueShown } from "./job-resume.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
-import { shownAgent, type RunAgent } from "./run-agent.ts";
+import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
@@ -92,46 +89,6 @@ export interface JobServices {
   readonly currentTab: () => TabState | null;
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
   readonly held: HeldLines;
-}
-
-async function jobView(services: JobServices, id: number): Promise<JobView> {
-  const { runs, workspace, files, held } = services;
-  // Read between the held notes' writes, so its notes agree with the forms open and waiting.
-  const { stored, heldOpen, heldWaiting } = await held.betweenNotes(async () => {
-    const read = await workspace(storedJob(id));
-    return { stored: read, heldOpen: held.open(id), heldWaiting: held.waiting(id) };
-  });
-  const agent = shownAgent(services.agentOf(stored.picked));
-  // A job an earlier build recorded keeps no language, and only the fit card shows one.
-  const kept = stored.application.language;
-  const derives = kept === null && stored.fit !== null;
-  return {
-    application: listedOf(stored.application),
-    runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events, hidden }) => ({
-      id: run,
-      state,
-      startedAt,
-      endedAt,
-      events: withAshbyMarked(services.playbooks, events),
-      ...(hidden === undefined ? {} : { hidden }),
-    })),
-    fit: stored.fit,
-    language: derives ? await workspace(languageGoingOut(files.folder, id)) : kept,
-    cvs: stored.cvs,
-    tailored: await tailoredView(
-      files,
-      id,
-      stored.runs.flatMap((run) => run.events),
-    ),
-    ...runs.activity(id),
-    ...dueShown(stored, runs.touched(id)),
-    messages: stored.messages,
-    takesPictures: stored.takesPictures,
-    formPictures: await keptFormPictures(files.folder, id),
-    heldOpen,
-    heldWaiting,
-    agent,
-  };
 }
 
 /** The job link of application `id`, and the last site the person was asked about. */
