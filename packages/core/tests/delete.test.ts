@@ -1,7 +1,14 @@
 // Deleting an application with everything kept of it (T3_FEATURES §2). Made-up data only
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
@@ -17,6 +24,7 @@ import { keepPictures } from "../src/attachments.ts";
 import { deletedIn, deleteApplication, ownAddresses, putBackKept } from "../src/delete.ts";
 import { startHelperRun } from "../src/helpers.ts";
 import { addRunEvent, askSite, proposeRoute, startRun } from "../src/runs.ts";
+import { DATABASE_FILE } from "../src/storage.ts";
 import { setPinned } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { approved, atTime, failure, inStore, NOW } from "./filling.ts";
@@ -71,6 +79,18 @@ const filesOf = (folder: string) =>
     .toSorted((a, b) => a.localeCompare(b));
 
 const aside = (folder: string) => join(folder, "downloading", "deleted");
+
+void test("the words of a deleted application are gone from the database file too", () =>
+  inFolder(async (folder) => {
+    const id = await full(folder);
+    const holds = () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith(DATABASE_FILE))
+        .some((name) => readFileSync(join(folder, name)).includes("The form asks this."));
+    assert.equal(holds(), true);
+    await inStore(folder, deleteApplication(folder, id, aside(folder)));
+    assert.equal(holds(), false);
+  }));
 
 void test("a deleted application leaves no row and no file, and every other one stays", () =>
   inFolder(async (folder) => {
