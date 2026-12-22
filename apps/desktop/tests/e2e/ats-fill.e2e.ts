@@ -165,6 +165,20 @@ function assertSensitiveRefusals(outcome: typeof ResultSchema.Type): void {
   );
 }
 
+const offers = (options: readonly string[]) => ({
+  refused: "no_such_option",
+  options,
+  more: false,
+});
+
+/** A list with no such option is refused with what it offers. */
+function assertOffers(outcome: typeof ResultSchema.Type): void {
+  assertAll([outcome.missingSearchable, outcome.stubbedTimeoutRes], offers([]));
+  assert.deepEqual(outcome.missingOption, offers(["Yes, authorised", "Requires sponsorship"]));
+  assert.deepEqual(outcome.readonlyMissing, offers(["Existing"]));
+  assert.deepEqual(outcome.blankOption, offers(["Select...", "Valid"]));
+}
+
 function assertRefusals(outcome: typeof ResultSchema.Type): void {
   assertAll(
     [
@@ -196,16 +210,7 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
     ],
     { refused: "acts_elsewhere" },
   );
-  assertAll(
-    [
-      outcome.missingSearchable,
-      outcome.missingOption,
-      outcome.readonlyMissing,
-      outcome.blankOption,
-      outcome.stubbedTimeoutRes,
-    ],
-    { refused: "no_such_option" },
-  );
+  assertOffers(outcome);
   assert.deepEqual(outcome.mutatedReveal, { refused: "unknown_element" });
   assert.deepEqual(outcome.lineBreakCombo, { refused: "line_break_in_field" });
   assert.deepEqual(outcome.arabicTakenOver, { refused: "persons_tab" });
@@ -275,7 +280,7 @@ function assertPendingActions(outcome: typeof ResultSchema.Type) {
     taken: false,
   });
   assert.deepEqual(pending.miss, {
-    answer: { refused: "no_such_option" },
+    answer: { refused: "no_such_option", options: ["Paris"], more: false },
     shown: "Paris",
     value: "",
     taken: false,

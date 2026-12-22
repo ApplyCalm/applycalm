@@ -9,14 +9,23 @@ import { dispatchClick } from "./click.ts";
 import { asAgent } from "./presses.ts";
 import {
   collectVisibleListboxes,
-  findLinkedListboxes,
   findLinkedTargets,
   type FocusNode,
   isConnected,
   isFocused,
-  pickOptionElement,
+  type pickOptionElement,
   readLinkedIds,
 } from "./combobox-page.ts";
+import {
+  NOTHING_OFFERED,
+  type Offered,
+  offeredIn,
+  type ProbeResult,
+  probeOption,
+  resolveCandidateBoxes,
+  type WaitState,
+  waitAndReprobe,
+} from "./combobox-probe.ts";
 import {
   handlesAreSensitive,
   isSafeOptionAncestors,
@@ -32,9 +41,9 @@ import { writtenOf } from "./written.ts";
 
 export { type FocusNode, isFocused, isUnsafeOptionText };
 
+// How long a list asked with typed words may take to show an option: its site answers it.
+const LOAD_MS = 4000;
 const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "tel", "url"]);
-const DEBOUNCE_WAIT_MS = 500;
-const POLL_SLICE_MS = 40;
 
 /** Whether a combobox element is a text-like `<input>` that can safely accept `fill()`. */
 export function isTextFillableInput(tag: string, type?: string): boolean {
@@ -43,116 +52,8 @@ export function isTextFillableInput(tag: string, type?: string): boolean {
 
 export type ComboboxOutcome =
   | { readonly acted: true }
-  | { readonly refused: "drawn_list" | "no_such_option" | "sensitive_field" | "field_changed" };
-
-interface ProbeResult {
-  readonly picked?: JSHandle<ReturnType<typeof pickOptionElement>>;
-  readonly element: ElementHandle | null;
-  readonly status: unknown;
-  readonly dispose: () => Promise<void>;
-}
-
-/** Waits on Node's timer (never page timers) and wakes immediately if `ended` aborts. */
-function waitNodeSlice(ms: number, ended: AbortSignal): Promise<void> {
-  if (ended.aborted || ms <= 0) return Promise.resolve();
-  return new Promise((resolve) => {
-    const onAbort = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    const timer = setTimeout(() => {
-      ended.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    ended.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-async function resolveCandidateBoxes(
-  element: ElementHandle,
-  before: JSHandle<unknown[]>,
-): Promise<JSHandle<unknown[] | "ambiguous">> {
-  const ids = await element.evaluate(readLinkedIds);
-  if (ids.length > 0) return element.evaluateHandle(findLinkedListboxes, ids);
-  if (!(await isFocused(element))) return before.evaluateHandle(() => []);
-  const current = await element.evaluateHandle(collectVisibleListboxes);
-  try {
-    // Return "ambiguous" when multiple newly opened listboxes appear without aria-controls/owns
-    // so revealOption skips further input and finishChoice closes them with Escape.
-    return await current.evaluateHandle((now, prev) => {
-      const added = now.filter((el) => !prev.includes(el));
-      return added.length > 1 ? "ambiguous" : added;
-    }, before);
-  } finally {
-    await current.dispose();
-  }
-}
-
-async function probeOption(
-  element: ElementHandle,
-  before: JSHandle<unknown[]>,
-  option: string,
-): Promise<ProbeResult> {
-  const boxes = await resolveCandidateBoxes(element, before);
-  try {
-    const picked = await boxes.evaluateHandle(pickOptionElement, option);
-    try {
-      const handle = await picked.evaluateHandle((match) =>
-        typeof match === "string" ? match : match.element,
-      );
-      const found = handle.asElement();
-      const status = found === null ? await handle.jsonValue() : "matched";
-      return {
-        element: found,
-        status,
-        picked,
-        dispose: async () => {
-          await Promise.all([handle.dispose(), picked.dispose()]);
-        },
-      };
-    } catch (error) {
-      await picked.dispose();
-      throw error;
-    }
-  } finally {
-    await boxes.dispose();
-  }
-}
-
-interface WaitState {
-  readonly page: WebContents;
-  readonly ended: AbortSignal;
-  readonly stillAtWork: () => void;
-}
-
-async function waitAndReprobe(
-  element: ElementHandle,
-  before: JSHandle<unknown[]>,
-  option: string,
-  state: WaitState,
-): Promise<ProbeResult> {
-  const deadline = Date.now() + DEBOUNCE_WAIT_MS;
-  let probe = await probeOption(element, before, option);
-  try {
-    while (
-      probe.element === null &&
-      (probe.status === "no_listbox" || probe.status === "no_match")
-    ) {
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) break;
-      state.stillAtWork();
-      await waitNodeSlice(Math.min(remaining, POLL_SLICE_MS), state.ended);
-      state.stillAtWork();
-      const next = await probeOption(element, before, option);
-      await probe.dispose();
-      probe = next;
-    }
-    return probe;
-  } catch (error) {
-    await probe.dispose();
-    throw error;
-  }
-}
+  | ({ readonly refused: "no_such_option" } & Offered)
+  | { readonly refused: "drawn_list" | "sensitive_field" | "field_changed" };
 
 async function openTargetIsSensitive(
   element: ElementHandle,
@@ -186,19 +87,30 @@ interface RevealState extends WaitState {
   readonly timeout: number;
 }
 
+interface Revealed {
+  readonly probe: ProbeResult;
+  readonly filled: boolean;
+  /** What the open list held before the words typed filtered it. */
+  readonly offered: Offered;
+}
+
+/** Whether a list is open and does not hold the option. */
+const isMiss = (status: unknown) => status === "no_match" || status === "no_options";
+
 async function revealOption(
   element: ElementHandle,
   before: JSHandle<unknown[]>,
   option: string,
   state: RevealState,
-): Promise<{ readonly probe: ProbeResult; readonly filled: boolean }> {
+): Promise<Revealed> {
   let probe = await probeOption(element, before, option);
   let filled = false;
+  let offered = NOTHING_OFFERED;
   try {
-    if (probe.element !== null) return { probe, filled };
+    if (probe.element !== null) return { probe, filled, offered };
     if (probe.status === "no_listbox") {
       state.stillAtWork();
-      if (!(await isFocused(element))) return { probe, filled };
+      if (!(await isFocused(element))) return { probe, filled, offered };
       state.stillAtWork();
       await asAgent(state.page, () => element.press("ArrowDown", { timeout: state.timeout }));
       const next = state.fillable
@@ -210,23 +122,26 @@ async function revealOption(
     if (
       probe.element === null &&
       state.fillable &&
-      (probe.status === "no_listbox" || probe.status === "no_match")
+      (probe.status === "no_listbox" || isMiss(probe.status))
     ) {
       if (await openTargetIsSensitive(element, before, state.control)) {
         await probe.dispose();
         return {
           probe: { element: null, status: "sensitive", dispose: () => Promise.resolve() },
           filled,
+          offered,
         };
       }
+      // The words typed next can filter every option away, so the open list is read first.
+      offered = await offeredIn(element, before, state.control);
       state.stillAtWork();
       filled = true;
       await element.fill(option.trim(), { timeout: state.timeout });
-      const next = await waitAndReprobe(element, before, option, state);
+      const next = await waitAndReprobe(element, before, option, { ...state, loadMs: LOAD_MS });
       await probe.dispose();
       probe = next;
     }
-    return { probe, filled };
+    return { probe, filled, offered };
   } catch (error) {
     await probe.dispose();
     if (filled) await cleanupCombobox(element, { ...state, closeList: true, filled });
@@ -278,6 +193,7 @@ async function cleanupCombobox(element: ElementHandle, state: CleanupState): Pro
 
 interface FinishState extends Omit<CleanupState, "closeList"> {
   readonly before: JSHandle<unknown[]>;
+  readonly offered: Offered;
   readonly picked?: JSHandle<ReturnType<typeof pickOptionElement>>;
 }
 
@@ -288,17 +204,20 @@ async function finishChoice(
   state: FinishState,
 ): Promise<ComboboxOutcome> {
   if (probe.element === null) {
+    const missed = isMiss(probe.status);
     const sensitive =
       probe.status === "sensitive" ||
-      (probe.status === "no_match" &&
-        (await openTargetIsSensitive(element, state.before, control)));
+      (missed && (await openTargetIsSensitive(element, state.before, control)));
+    const found =
+      missed && !sensitive ? await offeredIn(element, state.before, control) : NOTHING_OFFERED;
     const restored = await cleanupCombobox(element, {
       ...state,
       closeList: probe.status !== "no_listbox",
     });
     if (!restored) return { refused: "field_changed" };
     if (sensitive) return { refused: "sensitive_field" };
-    return probe.status === "no_match" ? { refused: "no_such_option" } : { refused: "drawn_list" };
+    if (!missed) return { refused: "drawn_list" };
+    return { refused: "no_such_option", ...(found.options.length > 0 ? found : state.offered) };
   }
   state.stillAtWork();
   try {
@@ -390,14 +309,19 @@ export async function chooseCombobox(
     await element.focus();
     if (!(await isFocused(element))) return { refused: "drawn_list" };
     options.stillAtWork();
-    const { probe, filled } = await revealOption(element, before, option, {
+    const { probe, ...revealed } = await revealOption(element, before, option, {
       ...options,
       control,
       fillable,
       previous,
     });
     try {
-      return await finishChoice(element, control, probe, { ...options, before, filled, previous });
+      return await finishChoice(element, control, probe, {
+        ...options,
+        before,
+        previous,
+        ...revealed,
+      });
     } finally {
       await probe.dispose();
     }
