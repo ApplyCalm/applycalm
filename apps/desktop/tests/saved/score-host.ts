@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { app, BrowserWindow } from "electron";
+import type { FieldScore, FillScope } from "./fill.ts";
 
 const fail = (cause: unknown): void => {
   console.error(cause);
@@ -29,14 +30,22 @@ app.commandLine.appendSwitch("ignore-certificate-errors");
 
 const SIZE = { width: 1000, height: 800 };
 
+/** Fills the form `scope` shows. Only Greenhouse gives a form's questions as data. */
+async function fill(scope: FillScope): Promise<readonly FieldScore[]> {
+  const questions = process.env["APPLYCALM_QUESTIONS"];
+  if (questions === undefined) return (await import("./fill-lever.ts")).fillLever(scope);
+  const { attachCv, fillRequired } = await import("./fill.ts");
+  const { optionsOf, parseQuestions } = await import("./answers.ts");
+  const options = optionsOf(parseQuestions(readFileSync(questions, "utf8")));
+  return [await attachCv(scope), ...(await fillRequired(scope, options))];
+}
+
 async function score(): Promise<void> {
   const { allowLocalSites } = await import("@applycalm/browser-engine/guard/public");
   allowLocalSites([new URL(address).origin]);
   const { openTab } = await import("@applycalm/browser-engine/tab");
   const { navigateTab } = await import("@applycalm/browser-engine/navigate");
   const { pageReaderFor } = await import("@applycalm/browser-engine/snapshot");
-  const { attachCv, fillRequired } = await import("./fill.ts");
-  const { optionsOf, parseQuestions } = await import("./answers.ts");
   const folder = join(dirname(result), "application");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "cv.pdf"), "%PDF-1.4 made-up CV");
@@ -55,17 +64,13 @@ async function score(): Promise<void> {
   const reader = pageReaderFor(page);
   const moved = await navigateTab(page, reader, address, { kind: "job-link" });
   if (!("opened" in moved)) throw new Error(`The form did not open: ${JSON.stringify(moved)}`);
-  const options = optionsOf(parseQuestions(readFileSync(setting("APPLYCALM_QUESTIONS"), "utf8")));
   const playbook = {
     status: "tested",
     allowedButtons: [],
     submitRequests: [],
     multiStep: false,
   } as const;
-  const scope = { reader, folder, address, playbook, options };
-  const cv = await attachCv(scope);
-  const fields = await fillRequired(scope);
-  writeFileSync(result, JSON.stringify([cv, ...fields]));
+  writeFileSync(result, JSON.stringify(await fill({ reader, folder, address, playbook })));
   await reader.close();
   window.destroy();
 }

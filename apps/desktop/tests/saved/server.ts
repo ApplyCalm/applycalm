@@ -10,7 +10,7 @@ import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Schema } from "effect";
-import { CV_STORE, standInFor } from "./stand-ins.ts";
+import { standInFor, storedBy } from "./stand-ins.ts";
 
 /** What the page sent that is not a GET, such as an application. None of it left this computer. */
 export interface Sent {
@@ -24,7 +24,7 @@ export interface SavedServer {
   /** The run's own certificate, for a caller that checks it. */
   readonly certificate: Buffer;
   readonly sent: readonly Sent[];
-  /** The files the page stored before its form was sent, as Greenhouse's page does on a choice. */
+  /** The files the page stored before its form was sent, as both systems' pages do on a choice. */
   readonly stored: readonly Sent[];
   /** The addresses asked for that no copy holds. */
   readonly missed: readonly string[];
@@ -33,8 +33,8 @@ export interface SavedServer {
 
 interface SavedOptions {
   readonly folder: string;
-  /** While the copies are made: the origin to fetch a host's pages from, or nothing for a host left out. */
-  readonly from?: (host: string) => string | undefined;
+  /** While the copies are made: the origin to fetch an address from, or nothing for one left out. */
+  readonly from?: (address: URL) => string | undefined;
 }
 
 const CopyFront = Schema.Struct({
@@ -109,7 +109,7 @@ async function answerTo(
     return { address, status: 200, type: "application/json", location: null, body };
   }
   const kept = readCopy(folder, address);
-  const origin = kept === undefined ? from?.(new URL(address).host) : undefined;
+  const origin = kept === undefined ? from?.(new URL(address)) : undefined;
   return origin === undefined ? kept : makeCopy(folder, address, origin);
 }
 
@@ -136,11 +136,11 @@ export async function startSavedServer(options: SavedOptions): Promise<SavedServ
     const address = `https://${asked.headers.host ?? ""}${asked.url ?? "/"}`;
     const method = asked.method ?? "GET";
     if (method !== "GET") {
-      const stores = address.startsWith(CV_STORE);
-      (stores ? stored : sent).push({ method, address, body: await bodyOf(asked) });
-      answer.statusCode = stores ? 201 : 403;
+      const taken = storedBy(address);
+      (taken === undefined ? sent : stored).push({ method, address, body: await bodyOf(asked) });
+      answer.statusCode = taken?.status ?? 403;
       answer.setHeader("access-control-allow-origin", "*");
-      answer.end();
+      answer.end(taken?.body);
       return;
     }
     const copy = await answerTo(address, options);

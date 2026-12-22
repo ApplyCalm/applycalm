@@ -114,11 +114,12 @@ The tests do not use Playwright's Electron support, which Playwright labels expe
 
 ### 2.4 The score on real forms
 
-`bun apps/desktop/tests/saved/score.ts` fills ten public Greenhouse forms through the app's own reader, guard and acts, and counts the required fields that end up holding their answer. It exits with an error when a field is missed or anything but the page's own visit report is sent. The owner chose this score on 2026-12-22.
+`bun apps/desktop/tests/saved/score.ts` fills ten public Greenhouse forms and ten public Lever forms through the app's own reader, guard and acts, and counts the required fields that end up holding their answer. It exits with an error when a field is missed or anything but the page's own visit report is sent. The owner chose this score on 2026-12-22.
 
-- **Copies.** With `--save`, the run fetches the pages, scripts and questions it has no copy of. It only ever sends a GET, to the four Greenhouse hosts listed in `forms.ts`. The copies hold the employers' own text, so they stay in `apps/desktop/dist/saved-forms`, which git ignores. The local form server keeps its made-up pages (§2.2).
-- **Offline.** A local server answers for every host, so each page keeps its own address and nothing it sends leaves the computer. The city search and the CV store get made-up answers, because what they say depends on what was typed.
-- **What it doesn't cover.** A script picks the answers, so the score says nothing about how well an AI answers. The run treats the Greenhouse playbook as `tested`, whatever its file says, since a draft one leaves drawn lists to the person.
+- **Which forms.** Add `greenhouse`, `lever` or a form's name to score those alone.
+- **Copies.** With `--save`, the run fetches the pages, scripts and questions it has no copy of. It only ever sends a GET, to the Greenhouse and Lever hosts listed in `forms.ts`, and it leaves out Lever's bot check, which reports a visit. The copies hold the employers' own text, so they stay in `apps/desktop/dist/saved-forms`, which git ignores. The local form server keeps its made-up pages (§2.2).
+- **Offline.** A local server answers for every host, so each page keeps its own address and nothing it sends leaves the computer. The city search and the CV store get made-up answers, because what they say depends on what was typed. Lever reads each CV and fills empty fields from it, so its made-up answer is wrong on purpose, and the score counts a wrong value left in a field as a miss.
+- **What it doesn't cover.** A script picks the answers, so the score says nothing about how well an AI answers. The run treats both playbooks as `tested`, whatever their files say, since a draft one leaves drawn lists to the person.
 
 Run it by hand. It is no part of `bun run check` or CI, as a new computer has no copies.
 

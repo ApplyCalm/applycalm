@@ -20,8 +20,10 @@ export interface FillScope {
   readonly folder: string;
   readonly address: string;
   readonly playbook: GuardPlaybook;
-  readonly options: ReadonlyMap<string, readonly string[]>;
 }
+
+/** The options of each question that offers a list, by its label. */
+type Options = ReadonlyMap<string, readonly string[]>;
 
 interface Wanted {
   readonly ref: string;
@@ -29,7 +31,7 @@ interface Wanted {
   readonly required: boolean;
 }
 
-async function treeOf(reader: PageReader): Promise<string> {
+export async function treeOf(reader: PageReader): Promise<string> {
   const read = await reader.snapshot();
   if (!("read" in read)) throw new Error(`The form was not read: ${read.refused}`);
   return read.read.tree;
@@ -66,13 +68,13 @@ async function shownIn(reader: PageReader, field: Wanted): Promise<string> {
 }
 
 /** What to ask of the field, or nothing when the form's public questions name no option for it. */
-function wantedFor({ seen }: Wanted, options: FillScope["options"]): string | undefined {
+function wantedFor({ seen }: Wanted, options: Options): string | undefined {
   const label = plain(seen.name);
   if (seen.role === "textbox") return textFor(label);
   return optionFor(options.get(label) ?? []) ?? pickFor(label);
 }
 
-function actOf(scope: FillScope, step: Act): Promise<ActResult> {
+export function actOf(scope: FillScope, step: Act): Promise<ActResult> {
   const { reader, folder, address, playbook } = scope;
   const ended = new AbortController().signal;
   const context = { folder, confirmedSites: [address], ended, playbookFor: () => playbook };
@@ -80,13 +82,13 @@ function actOf(scope: FillScope, step: Act): Promise<ActResult> {
 }
 
 /** Fills each required field once, reading the page afresh before each, as the agent does. */
-export async function fillRequired(scope: FillScope): Promise<FieldScore[]> {
+export async function fillRequired(scope: FillScope, options: Options): Promise<FieldScore[]> {
   const scores: FieldScore[] = [];
   for (const first of fieldsIn(await treeOf(scope.reader)).filter((one) => one.required)) {
     const field = againIn(await treeOf(scope.reader), first);
     if (field === undefined) throw new Error(`The field ${first.seen.name} went from the form`);
     const { ref, seen } = field;
-    const asked = wantedFor(field, scope.options);
+    const asked = wantedFor(field, options);
     const about = { label: plain(seen.name), role: seen.role, asked: asked ?? "" };
     if (asked === undefined) {
       scores.push({ ...about, shows: "", filled: false, answer: "no_option_known" });
@@ -104,7 +106,7 @@ export async function fillRequired(scope: FillScope): Promise<FieldScore[]> {
 }
 
 /** Whether the form shows cv.pdf within five seconds: the page stores the file before it does. */
-async function showsCv(reader: PageReader): Promise<boolean> {
+export async function showsCv(reader: PageReader): Promise<boolean> {
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) if ((await treeOf(reader)).includes("cv.pdf")) return true;
   return false;
