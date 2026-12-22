@@ -69,6 +69,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "covered")
         return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
       if (run === "acts") return (await import("./tab-acts.ts")).actsOfTab({ page, result });
+      if (run === "takes") return (await import("./tab-takes.ts")).takesOfTab({ page, result });
       if (run === "picks") return (await import("./tab-picks.ts")).picksOfTab({ page, result });
       if (run === "boxes") return (await import("./tab-boxes.ts")).boxesOfTab({ page, result });
       if (run === "box-owners")

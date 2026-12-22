@@ -51,8 +51,9 @@ export async function startAfterHandover<T>(
         throw error;
       }
       watching.run = "starting";
-      // A Send it since the fill was asked gave the person the tab, so it ends as Take control ends
-      // a fill still starting, before its harness has the task (Next 335).
+      // A Send it since the fill was asked, or a move from the browser bar while it was queued, gave
+      // the person the tab, so it ends as Take control ends a fill still starting, before its
+      // harness has the task (Next 335 and 103).
       if (scope.unsent?.() === false)
         void tookControl(runs, application, watching).catch(runs.options.takeFailed);
     }

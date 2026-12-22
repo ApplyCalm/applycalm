@@ -9,7 +9,7 @@ import {
   type NavigateResult,
   navigateWithin,
 } from "@applycalm/browser-engine/navigate";
-import { PersonsTab } from "@applycalm/browser-engine/owner";
+import { PersonsTab, type TabOwner } from "@applycalm/browser-engine/owner";
 import type { PageReader, SnapshotResult } from "@applycalm/browser-engine/snapshot";
 import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedSite } from "@applycalm/core/runs";
@@ -46,8 +46,8 @@ function personsTab(cause: unknown): typeof PERSONS_TAB {
 
 /** What the tab's tools ask of the turn they work for. */
 export interface TurnOfTab {
-  /** Throws once the tab the turn drives is the person's. */
-  readonly mayDrive: () => void;
+  /** Who drives the tab, once the turn drives it. */
+  readonly owner: () => TabOwner | undefined;
   /**
    * Ends the turn, which read or opened a page off the public web (Question 77), and gives whether
    * it is over: one whose tab is the person's goes on.
@@ -132,9 +132,10 @@ function actHandler(
       confirmedSites: sites,
       ended: scope.ended,
       mayDrive: () => {
-        turn.mayDrive();
+        turn.owner()?.agentMay();
         if (turn.theirs()) throw new PersonsTab();
       },
+      taken: turn.owner()?.taken,
       playbookFor: matchPlaybook,
     };
     if (scope.ended.aborted) throw new Error("The turn has ended.");
@@ -151,7 +152,11 @@ export function browserRun(
 ): BrowserRun {
   const { workspace, changed } = options;
   const { application, link, run, ended } = scope;
-  const { mayDrive } = turn;
+  // What the agent began stops as the turn ends or the person takes the tab the turn drives.
+  const stops = () => {
+    const taken = turn.owner()?.taken;
+    return taken === undefined ? ended : AbortSignal.any([ended, taken]);
+  };
   const atWork = () => {
     if (ended.aborted) throw new Error("The turn has ended.");
   };
@@ -167,7 +172,7 @@ export function browserRun(
     snapshot: async () => {
       atWork();
       if (turn.theirs()) return PERSONS_TAB;
-      const read = await reader.snapshot();
+      const read = await reader.snapshot(stops());
       changed(application);
       // A held form holds every read of its tab, so a read Send it let end shows what it opened.
       return turn.theirs() ? PERSONS_TAB : keptOnWeb(read);
@@ -180,11 +185,12 @@ export function browserRun(
       // or its tab went to the person opens nothing.
       const mayMove = () => {
         atWork();
-        mayDrive();
+        turn.owner()?.agentMay();
         if (turn.theirs()) throw new PersonsTab();
       };
       const move = navigateWithin(LOAD_LIMIT_MS, {
         mayMove,
+        stops: stops(),
         ...(filling === undefined ? {} : { filling }),
       });
       const result = await move(options.tab(), reader, link, target).catch(personsTab);

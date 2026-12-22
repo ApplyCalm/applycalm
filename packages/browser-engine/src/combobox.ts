@@ -6,7 +6,7 @@
 // A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import type { ElementHandle, JSHandle } from "playwright-core";
 import { agentUses } from "./box-owner.ts";
-import { type CleanupState, cleanupCombobox, saysOpen } from "./combobox-close.ts";
+import { type CleanupState, cleanupCombobox, saysOpen, waitOf } from "./combobox-close.ts";
 import {
   type Answer,
   answerNow,
@@ -184,7 +184,7 @@ async function revealOption(
       }
       state.stillAtWork();
       filled = true;
-      await element.fill(option.trim(), { timeout: state.timeout });
+      await element.fill(option.trim(), waitOf(state));
       asked = Date.now();
       await readAgain(waitAndReprobe);
     }
@@ -205,7 +205,7 @@ async function revealOption(
 // A page may draw an option anew under the pointer, as it lights it up, so each check starts again.
 const MOST_DRAWN = 5;
 
-interface FinishState extends CleanupState, Pick<WaitState, "ended"> {
+interface FinishState extends CleanupState {
   readonly control: Control;
   readonly option: string;
   readonly offered: Offered;
@@ -257,7 +257,7 @@ async function pickOption(
   const picking = { ...state, held };
   try {
     state.stillAtWork();
-    const reach = { trial: true, timeout: state.timeout };
+    const reach = { trial: true, ...waitOf(state) };
     await heldStep(held, async () => found.element?.hover(reach));
     return await pressOption(element, found, picking);
   } catch (error) {

@@ -38,6 +38,7 @@ async function runHost(
     | "labelled-cases"
     | "covered"
     | "acts"
+    | "takes"
     | "picks"
     | "boxes"
     | "box-owners"
@@ -132,6 +133,9 @@ export async function actsInHost(folder: string, address: string, steps: Steps) 
   writeFileSync(join(folder, "steps.json"), JSON.stringify(steps));
   return readActs(await runHost(folder, address, "acts"));
 }
+
+/** Runs tab-host.ts's takes of the tab while the agent acts, moves or reads, on `address`. */
+export const takesInHost = (folder: string, address: string) => runHost(folder, address, "takes");
 
 /** Runs tab-host.ts's picks in each kind of list, on a form no playbook knows, on `address`. */
 export const picksInHost = (folder: string, address: string) => runHost(folder, address, "picks");

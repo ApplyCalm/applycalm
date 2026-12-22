@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Beekeeper - Orchard Lane</title>
+  </head>
+  <body>
+    <h1>Beekeeper</h1>
+    <form action="/applications" method="post">
+      <p>
+        <label>Town <input name="town" disabled /></label>
+      </p>
+      <p>
+        <label>
+          Team
+          <select name="team" disabled>
+            <option>None</option>
+            <option>Hives</option>
+          </select>
+        </label>
+      </p>
+      <p>
+        <label><input type="checkbox" name="hat" disabled /> I have a hat</label>
+      </p>
+    </form>
+    <script>
+      const { town, team, hat } = document.forms[0].elements;
+      // A field a page checks for a moment takes no answer meanwhile.
+      window.wakes = () => {
+        for (const field of [town, team, hat]) field.disabled = false;
+      };
+      window.kept = () => ({ town: town.value, team: team.value, hat: hat.checked });
+    </script>
+  </body>
+</html>

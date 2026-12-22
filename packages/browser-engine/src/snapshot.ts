@@ -49,7 +49,8 @@ export type SnapshotResult =
     };
 
 export interface PageReader {
-  readonly snapshot: () => Promise<SnapshotResult>;
+  /** Once `stops` aborts, the page is the person's and the reader keeps nothing of it. */
+  readonly snapshot: (stops?: AbortSignal) => Promise<SnapshotResult>;
   /** Each link of the last read of the tab's page, by its ref, with the address it points to. */
   readonly links: () => ReadonlyMap<string, string>;
   /**
@@ -472,7 +473,7 @@ export function pageReaderFor(
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
   const { held, free } = boxesOn(page, playwright, application);
-  const read = async (late: ReadTime): Promise<SnapshotResult | undefined> => {
+  const read = async (late: ReadTime, stops?: AbortSignal): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await Promise.all([frames.wait(limit, closing.signal), free()]);
     if (late.over || closed()) return undefined;
@@ -483,18 +484,20 @@ export function pageReaderFor(
     const reading = state.documents;
     const found = await readStill(open.tab, state, { ...watching, time: late }, READS);
     if (late.over) return undefined;
+    if (stops?.aborted) return { refused: "page_changed" };
     return applyRead(state, named, state.documents === reading, found);
   };
-  const readInTime = async (): Promise<SnapshotResult> => {
+  const readInTime = async (stops?: AbortSignal): Promise<SnapshotResult> => {
     if (closed()) throw new Error("The page reader is closed");
-    const result = await readWithin(limit, read, async () => {
+    const step = (late: ReadTime) => read(late, stops);
+    const result = await readWithin(limit, step, async () => {
       resetSnapshot(state);
       await playwright.end();
     });
     return unlessBox(held, result);
   };
   return {
-    snapshot: () => inTurn(readInTime),
+    snapshot: (stops) => inTurn(() => readInTime(stops)),
     inTurn,
     inRead: (use) =>
       inTurn(async () => {
