@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gardener - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Gardener</h1>
+      <form method="post" action="/applications">
+        <fieldset>
+          <legend>Your week. Pick each day that may apply</legend>
+          <label for="days">Which days can you work?</label>
+          <div id="days-box">
+            <input id="days" role="combobox" aria-haspopup="true" aria-expanded="false" />
+          </div>
+        </fieldset>
+        <div class="field">
+          <town-field></town-field>
+        </div>
+        <div class="field">
+          <label for="shift">Shift</label>
+          <input id="shift" role="combobox" aria-expanded="false" aria-controls="shift-list" />
+          <div id="shift-list" role="listbox" hidden></div>
+        </div>
+        <div class="field">
+          <label for="team">Team</label>
+          <input id="team" role="combobox" aria-expanded="false" aria-controls="team-list" />
+          <div id="team-list" role="listbox" hidden></div>
+        </div>
+        <div class="field">
+          <label for="code">Country code</label>
+          <input id="code" role="combobox" aria-expanded="false" aria-controls="code-list" />
+          <div id="code-list" role="listbox" hidden></div>
+        </div>
+        <div class="field">
+          <label for="tool">Best tool</label>
+          <input id="tool" role="combobox" aria-expanded="false" aria-controls="tool-list" />
+          <div id="tool-list" role="listbox" hidden></div>
+        </div>
+        <div class="field">
+          <label for="floor">Floor</label>
+          <input id="floor" role="combobox" aria-expanded="false" aria-controls="floor-list" />
+          <div id="floor-list" role="listbox" hidden></div>
+        </div>
+        <div class="field">
+          <label for="city">Nearest city</label>
+          <input id="city" role="combobox" aria-expanded="false" aria-controls="city-list" />
+          <div id="city-list" role="listbox" hidden></div>
+        </div>
+        <div class="field">
+          <span id="languages-name">Languages</span>
+          <div
+            id="languages"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="languages-name"
+            aria-expanded="false"
+            aria-controls="languages-list"
+          ></div>
+          <div id="languages-list" role="listbox" aria-multiselectable="true" hidden></div>
+        </div>
+        <div class="field">
+          <span id="season-name">Season</span>
+          <div id="season" role="combobox" tabindex="0" aria-labelledby="season-name">Choose</div>
+          <div id="season-list" role="listbox" hidden>
+            <div role="option">Spring</div>
+            <div role="option">Summer</div>
+          </div>
+        </div>
+        <div class="field">
+          <span id="bed-name">Bed</span>
+          <div id="bed" role="combobox" tabindex="0" aria-labelledby="bed-name">Choose</div>
+        </div>
+        <div class="field">
+          <label for="after">What next?</label>
+          <input id="after" role="combobox" aria-expanded="false" />
+        </div>
+        <div class="field">
+          <span id="branch-label">Branch</span>
+          <div
+            id="branch"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="branch-label"
+            aria-expanded="true"
+            aria-controls="branches"
+          >
+            Choose
+          </div>
+        </div>
+        <button type="submit">Submit</button>
+      </form>
+      <ul id="branches">
+        <li tabindex="-1">Harbour branch</li>
+        <li tabindex="-1">Hill branch</li>
+      </ul>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const made = (tag, text, attributes = {}) => {
+        const one = document.createElement(tag);
+        one.textContent = text;
+        for (const [name, value] of Object.entries(attributes)) one.setAttribute(name, value);
+        return one;
+      };
+      const kept = { days: [], town: "", languages: ["العربية"], after: [], branch: [] };
+
+      // A list whose parts say no role. It is on the page, and named by its field, only while open.
+      function plainList(id, { options, pick, extra, stays }) {
+        const field = byId(id);
+        const close = () => {
+          byId(`${id}-list`)?.remove();
+          field.removeAttribute("aria-controls");
+          field.setAttribute("aria-expanded", "false");
+        };
+        const open = () => {
+          close();
+          const list = made("div", "", { id: `${id}-list` });
+          const typed = field.value.trim().toLowerCase();
+          const found = options().filter((one) => one.toLowerCase().includes(typed));
+          list.append(made("div", found.length === 0 ? "Nothing here" : "Choose from the list"));
+          for (const [at, words] of found.entries()) {
+            const item = made("div", words, { id: `${id}-${at}`, tabindex: "-1" });
+            extra?.(item, words);
+            item.addEventListener("click", () => {
+              pick(words, field);
+              field.value = "";
+              if (stays) open();
+              else close();
+            });
+            list.append(item);
+          }
+          field.after(list);
+          field.setAttribute("aria-controls", list.id);
+          field.setAttribute("aria-expanded", "true");
+        };
+        field.addEventListener("input", open);
+        field.addEventListener("keydown", ({ key }) => {
+          if (key === "ArrowDown") open();
+          if (key === "Escape") close();
+        });
+      }
+      const DAYS = ["Monday", "Wednesday", "Friday"];
+      plainList("days", {
+        stays: true,
+        options: () => DAYS.filter((day) => !kept.days.includes(day)),
+        pick: (words, field) => {
+          kept.days.push(words);
+          const chip = made("span", "");
+          chip.append(made("span", words), made("button", "x", { type: "button" }));
+          field.before(chip);
+        },
+      });
+      plainList("after", {
+        options: () => ["Submit application", "Call me", "Wait"],
+        pick: (words, field) => {
+          kept.after.push(words);
+          field.before(made("span", words));
+          if (words === "Submit application") document.forms[0].submit();
+          // Its words name no sending, though its script sends the form.
+          if (words === "Wait")
+            fetch("/applications", { method: "POST", body: words }).catch(() => undefined);
+        },
+        extra: (item, words) => {
+          if (words === "Call me")
+            item.append(made("button", "", { type: "button", "aria-label": "Call" }));
+        },
+      });
+      for (const item of byId("branches").children)
+        item.addEventListener("click", () => kept.branch.push(item.textContent));
+      // A dialog around the form would close on this key.
+      byId("branch").addEventListener("keydown", ({ key }) => {
+        if (key === "Escape") kept.branch.push(key);
+      });
+
+      // A list with its roles. `shows` says what the field holds after a press on an option.
+      function listOf(id, options, { shows, wait = 0, lit = false, late = 0 }) {
+        let picked = "";
+        const field = byId(id);
+        const list = byId(`${id}-list`);
+        const open = (on) => {
+          list.hidden = !on;
+          field.setAttribute("aria-expanded", String(on));
+        };
+        const draw = () => {
+          const typed = field.value.trim().toLowerCase();
+          const found = options.filter(
+            (one) => (typed || !lit) && one.toLowerCase().includes(typed),
+          );
+          list.replaceChildren(
+            ...found.map((words, at) => {
+              const option = made("div", words, { role: "option" });
+              if (lit) option.setAttribute("aria-selected", String(at === 0));
+              option.addEventListener("click", () => {
+                const held = (picked = shows(words));
+                if (held === undefined) return;
+                setTimeout(() => {
+                  field.value = held;
+                  open(false);
+                }, wait);
+              });
+              return option;
+            }),
+          );
+          open(true);
+        };
+        field.addEventListener("input", draw);
+        field.addEventListener("keydown", ({ key }) => {
+          if (key === "ArrowDown") {
+            open(true);
+            setTimeout(draw, late);
+          }
+          if (key === "Escape") open(false);
+          if (key === "Escape" && lit) field.value = picked;
+        });
+      }
+      listOf("shift", ["Day shift", "Night shift"], { shows: () => "Day shift" });
+      listOf("team", ["Orchard team", "Harbour team"], { shows: () => undefined });
+      listOf("code", ["Testland +99", "Otherland +98"], { shows: (words) => words.split(" ")[1] });
+      listOf("tool", ["Spade", "Rake"], { shows: (words) => words, wait: 900 });
+      listOf("floor", ["Ground floor", "First floor"], { shows: (words) => words, late: 150 });
+      // It calls the option its keys stand on selected, and drops words that no pick followed.
+      const CITIES = ["Harbour, Testland", "Hill, Testland"];
+      listOf("city", CITIES, { shows: (words) => words, lit: true });
+
+      // A list with several picks, which a press on a picked option takes out.
+      const languages = byId("languages");
+      const languageList = byId("languages-list");
+      const tell = () => (languages.textContent = kept.languages.join(", "));
+      for (const words of ["العربية", "English", "Français"]) {
+        const option = made("div", words, {
+          role: "option",
+          "aria-selected": String(kept.languages.includes(words)),
+        });
+        option.addEventListener("click", () => {
+          const has = kept.languages.includes(words);
+          kept.languages = has
+            ? kept.languages.filter((one) => one !== words)
+            : [...kept.languages, words];
+          option.setAttribute("aria-selected", String(!has));
+          tell();
+        });
+        languageList.append(option);
+      }
+      languages.addEventListener("keydown", ({ key }) => {
+        if (key === "ArrowDown") languageList.hidden = false;
+        if (key === "Escape") languageList.hidden = true;
+        languages.setAttribute("aria-expanded", String(!languageList.hidden));
+      });
+      tell();
+
+      // Lists in which an arrow key alone picks the next option, as in a native one. The first
+      // opens with Alt and the arrow, and no key opens the second.
+      byId("season").addEventListener("keydown", ({ key, altKey }) => {
+        if (key === "ArrowDown" && altKey) byId("season-list").hidden = false;
+        else if (key === "ArrowDown") byId("season").textContent = "Spring";
+        if (key === "Escape") byId("season-list").hidden = true;
+      });
+      byId("season-list").addEventListener("click", ({ target }) => {
+        byId("season").textContent = target.textContent;
+        byId("season-list").hidden = true;
+      });
+      byId("bed").addEventListener("keydown", ({ key }) => {
+        if (key === "ArrowDown") byId("bed").textContent = "Rose bed";
+      });
+
+      // A search drawn in parts, each with a shadow root of its own: the field in one, its list in
+      // the one around it, and each option's words given to it through slots. Its site takes 700 ms.
+      const TOWNS = ["Harbour Town", "Harbour Hill", "المنامة"];
+      const part = (name, html, start) =>
+        customElements.define(
+          name,
+          class extends HTMLElement {
+            connectedCallback() {
+              if (this.shadowRoot) return;
+              this.attachShadow({ mode: "open" }).innerHTML = html;
+              start?.(this.shadowRoot, this);
+            }
+          },
+        );
+      part("town-words", "<style>span { color: green }</style><span><slot></slot></span>");
+      part(
+        "town-option",
+        `<div role="option" tabindex="-1"><town-words><slot></slot></town-words></div>`,
+        (root, host) =>
+          root.querySelector("[role=option]").addEventListener("click", () => {
+            host.dispatchEvent(new CustomEvent("picked", { bubbles: true, composed: true }));
+          }),
+      );
+      part(
+        "town-input",
+        `<label for="town">Town</label>
+         <input id="town" role="combobox" aria-expanded="false" aria-controls="town-list" />`,
+      );
+      part(
+        "town-field",
+        `<town-input></town-input><div id="town-list" role="listbox" hidden></div>`,
+        (root) => {
+          const list = root.getElementById("town-list");
+          const field = root.querySelector("town-input").shadowRoot.getElementById("town");
+          let latest = 0;
+          field.addEventListener("input", () => {
+            const asked = (latest += 1);
+            list.hidden = true;
+            setTimeout(() => {
+              if (asked !== latest) return;
+              const typed = field.value.trim().toLowerCase();
+              const found = TOWNS.filter((one) => typed && one.toLowerCase().includes(typed));
+              list.replaceChildren(...found.map((words) => made("town-option", words)));
+              list.hidden = found.length === 0;
+            }, 700);
+          });
+          field.addEventListener("keydown", ({ key }) => {
+            if (key === "Escape") list.hidden = true;
+          });
+          list.addEventListener("picked", ({ target }) => {
+            field.value = kept.town = target.textContent;
+            list.hidden = true;
+          });
+        },
+      );
+
+      window.kept = () => ({
+        ...kept,
+        season: byId("season").textContent,
+        shift: byId("shift").value,
+        team: byId("team").value,
+        code: byId("code").value,
+        tool: byId("tool").value,
+        city: byId("city").value,
+        open: [...document.querySelectorAll("[role=listbox], #days-list, #after-list")]
+          .filter((list) => !list.hidden)
+          .map((list) => list.id),
+      });
+    </script>
+  </body>
+</html>

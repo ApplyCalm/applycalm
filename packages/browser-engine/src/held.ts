@@ -289,6 +289,15 @@ export function dropForms(forms?: ReadonlySet<string>): void {
 }
 
 /**
+ * Whether a load of `page`, or of a frame of it, waits since `from` for the person's Send it. Until
+ * it ends, Chromium answers nothing the engine asks of what is loaded there.
+ */
+export function loadHeld(page: WebContents, from: number): boolean {
+  const holding = page.isDestroyed() ? undefined : heldIn.get(page.id);
+  return holding !== undefined && !holding.script && holding.at >= from;
+}
+
+/**
  * Drops what scripts of `page` sent since `from` and its tab holds, for a page that stands still
  * until then. What it held before waits on for the person.
  */

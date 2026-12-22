@@ -4,6 +4,7 @@
 // Wait polling happens on Node (never via page timers). A change here is the owner's to read line
 // by line (AGENTS.md, rule 28).
 import type { ElementHandle } from "playwright-core";
+import type { Lists } from "./combobox-lists.ts";
 
 /** Minimal node surface needed in page evaluation without importing DOM lib types. */
 export interface FocusNode {
@@ -77,56 +78,25 @@ export function parentOfOption(node: unknown): unknown {
   );
 }
 
-/** Collects every visible `[role~="listbox" i]` in `node`'s root and document (fails closed). */
-export function collectVisibleListboxes(node: unknown): unknown[] {
-  const specs =
-    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getBoundingClientRect Document.querySelectorAll DocumentFragment.querySelectorAll";
-  const [ownerDoc, rootOf, nType, rectOf, docQuery, fragQuery] = specs
-    .split(" ")
-    .map((spec): unknown => {
-      const [k = "", n = ""] = spec.split(".");
-      const c: unknown = Reflect.get(globalThis, k);
-      const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-      const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
-      return d?.get ?? d?.value;
-    });
-  if (
-    typeof ownerDoc !== "function" ||
-    typeof rootOf !== "function" ||
-    typeof nType !== "function" ||
-    typeof rectOf !== "function" ||
-    typeof docQuery !== "function"
-  )
-    return [];
-  const doc: unknown = Reflect.apply(ownerDoc, node, []);
-  const view: unknown = typeof doc === "object" && doc ? Reflect.get(doc, "defaultView") : null;
-  const getStyle: unknown =
-    typeof view === "object" && view ? Reflect.get(view, "getComputedStyle") : null;
-  const visible = (el: unknown): boolean => {
-    const s: unknown = typeof getStyle === "function" ? Reflect.apply(getStyle, view, [el]) : null;
-    if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
-    if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
-    const r: unknown = Reflect.apply(rectOf, el, []);
-    return Boolean(
-      r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
-    );
-  };
-  const root: unknown = Reflect.apply(rootOf, node, []) ?? doc;
-  const scopes: [unknown, unknown][] = [];
-  if (root && Reflect.apply(nType, root, []) === 11 && typeof fragQuery === "function")
-    scopes.push([root, fragQuery]);
-  if (doc) scopes.push([doc, docQuery]);
-  const seen = new Set<unknown>();
-  for (const [scope, query] of scopes) {
-    if (typeof query !== "function") continue;
-    const list: unknown = Reflect.apply(query, scope, ['[role~="listbox" i]']);
-    const count = typeof list === "object" && list ? Number(Reflect.get(list, "length") ?? 0) : 0;
-    for (let i = 0; i < count; i += 1) {
-      const el: unknown = typeof list === "object" && list ? Reflect.get(list, i) : null;
-      if (visible(el)) seen.add(el);
-    }
-  }
-  return [...seen];
+/** What stood on the page before the field opened, with the reader that saw it. */
+export interface Before {
+  readonly lists: Lists;
+  readonly shown: readonly unknown[];
+}
+
+/** Collects every visible element of `selector` in each root around `node` (fails closed). */
+export function collectShown(
+  node: unknown,
+  { lists, selector }: { readonly lists: Lists; readonly selector: string },
+): Before {
+  lists.again();
+  const { call, listOf, state } = lists.kit;
+  const all = lists.roots(node).flatMap((root) => {
+    const kind = call("Node", "nodeType", root) === 11 ? "DocumentFragment" : "Document";
+    return listOf(call(kind, "querySelectorAll", root, selector));
+  });
+  const shown = [...new Set(all)].filter(lists.visible);
+  return { lists, shown: state.unread ? [] : shown };
 }
 
 /** Reads referenced element IDs from `aria-controls` and `aria-owns` via prototype descriptors. */
@@ -148,165 +118,116 @@ export function readLinkedIds(node: unknown): string[] {
  * Resolves elements referenced by `ids` (even while hidden) plus descendant `[role~="listbox" i]`
  * inside them so sensitive pickers refuse before fill. Returns `"too_many"` on failure or > 16.
  */
-export function findLinkedTargets(node: unknown, ids: readonly string[]): unknown[] | "too_many" {
-  const specs =
-    "Node.ownerDocument Node.getRootNode Node.nodeType Document.getElementById DocumentFragment.getElementById Element.querySelectorAll";
-  const [oDoc, rOf, nType, dId, fragId, elQuery] = specs.split(" ").map((spec): unknown => {
-    const [k = "", n = ""] = spec.split(".");
-    const c: unknown = Reflect.get(globalThis, k);
-    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
-    return d?.get ?? d?.value;
-  });
-  if (
-    typeof oDoc !== "function" ||
-    typeof rOf !== "function" ||
-    typeof nType !== "function" ||
-    typeof elQuery !== "function"
-  )
-    return "too_many";
-  const doc: unknown = Reflect.apply(oDoc, node, []);
-  const root: unknown = Reflect.apply(rOf, node, []) ?? doc;
-  const isFrag = root !== null && root !== undefined && Reflect.apply(nType, root, []) === 11;
+export function findLinkedTargets(
+  node: unknown,
+  { ids, before: { lists } }: { readonly ids: readonly string[]; readonly before: Before },
+): unknown[] | "too_many" {
+  lists.again();
+  const { call, listOf, state } = lists.kit;
   const targets = new Set<unknown>();
   for (const id of ids) {
-    const found =
-      (typeof fragId === "function" && isFrag ? Reflect.apply(fragId, root, [id]) : null) ??
-      (typeof dId === "function" && doc ? Reflect.apply(dId, doc, [id]) : null);
-    if (found === null || found === undefined) continue;
+    const found = lists.named(node, id);
+    if (found === undefined) continue;
     targets.add(found);
-    const inner: unknown = Reflect.apply(elQuery, found, ['[role~="listbox" i]']);
-    const n = typeof inner === "object" && inner ? Number(Reflect.get(inner, "length") ?? 0) : 0;
-    if (targets.size + n > 16) return "too_many";
-    for (let i = 0; i < n; i += 1) {
-      const el: unknown = typeof inner === "object" && inner ? Reflect.get(inner, i) : null;
-      if (el !== null && el !== undefined) targets.add(el);
-    }
+    const inner = listOf(call("Element", "querySelectorAll", found, '[role~="listbox" i]'));
+    for (const one of inner) targets.add(one);
+    if (targets.size > 16) return "too_many";
   }
-  return targets.size > 16 ? "too_many" : [...targets];
+  return state.unread ? "too_many" : [...targets];
 }
 
 /**
- * Returns visible listboxes inside elements referenced by `ids`, guarding `DocumentFragment`
- * lookup by `nodeType === 11` so disconnected elements never throw (fails closed without styles).
+ * Returns visible listboxes inside elements referenced by `ids`. One whose parts say no role counts
+ * only while the field says it is open, and only when it did not show before the field opened.
  */
-export function findLinkedListboxes(node: unknown, ids: readonly string[]): unknown[] {
-  const specs =
-    "Node.ownerDocument Node.getRootNode Node.nodeType Element.getAttribute Element.getBoundingClientRect Document.getElementById DocumentFragment.getElementById Element.querySelectorAll";
-  const [ownerDoc, rootOf, nType, getAttr, rectOf, docById, fragById, elQuery] = specs
-    .split(" ")
-    .map((spec): unknown => {
-      const [k = "", n = ""] = spec.split(".");
-      const c: unknown = Reflect.get(globalThis, k);
-      const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-      const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
-      return d?.get ?? d?.value;
-    });
-  if (
-    typeof ownerDoc !== "function" ||
-    typeof rootOf !== "function" ||
-    typeof nType !== "function" ||
-    typeof getAttr !== "function" ||
-    typeof rectOf !== "function" ||
-    typeof elQuery !== "function"
-  )
-    return [];
-  const doc: unknown = Reflect.apply(ownerDoc, node, []);
-  const view: unknown = typeof doc === "object" && doc ? Reflect.get(doc, "defaultView") : null;
-  const getStyle: unknown =
-    typeof view === "object" && view ? Reflect.get(view, "getComputedStyle") : null;
-  const visible = (el: unknown): boolean => {
-    const s: unknown = typeof getStyle === "function" ? Reflect.apply(getStyle, view, [el]) : null;
-    if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
-    if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
-    const r: unknown = Reflect.apply(rectOf, el, []);
-    return Boolean(
-      r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
-    );
-  };
-  const root: unknown = Reflect.apply(rootOf, node, []) ?? doc;
-  const isFrag = Boolean(root) && Reflect.apply(nType, root, []) === 11;
+export function findLinkedListboxes(
+  node: unknown,
+  { ids, before }: { readonly ids: readonly string[]; readonly before: Before },
+): unknown[] {
+  const { lists, shown } = before;
+  lists.again();
+  const { call, listOf, state } = lists.kit;
+  const open = lists.attribute(node, "aria-expanded").trim().toLowerCase() === "true";
   const boxes = new Set<unknown>();
   for (const id of ids) {
-    const found =
-      (typeof fragById === "function" && isFrag ? Reflect.apply(fragById, root, [id]) : null) ??
-      (typeof docById === "function" && doc ? Reflect.apply(docById, doc, [id]) : null);
-    if (!found) continue;
-    const role: unknown = Reflect.apply(getAttr, found, ["role"]);
-    if (typeof role === "string" && role.toLowerCase().split(/\s+/).includes("listbox")) {
-      if (visible(found)) boxes.add(found);
-      continue;
-    }
-    const inner: unknown = Reflect.apply(elQuery, found, ['[role~="listbox" i]']);
-    const n = typeof inner === "object" && inner ? Number(Reflect.get(inner, "length") ?? 0) : 0;
-    for (let i = 0; i < n; i += 1) {
-      const el: unknown = typeof inner === "object" && inner ? Reflect.get(inner, i) : null;
-      if (visible(el)) boxes.add(el);
-    }
+    const found = lists.named(node, id);
+    if (found === undefined) continue;
+    const own = lists.roles(found).includes("listbox");
+    const inner = own
+      ? [found]
+      : listOf(call("Element", "querySelectorAll", found, '[role~="listbox" i]'));
+    for (const one of inner) if (lists.visible(one)) boxes.add(one);
+    const opened = inner.length === 0 && open && !shown.includes(found) && lists.visible(found);
+    if (opened && lists.options(found).length > 0) boxes.add(found);
   }
-  return [...boxes];
+  return state.unread ? [] : [...boxes];
+}
+
+/** The element that has the focus, when it is `node` or stands in one of `boxes`, or nothing. */
+export function focusedWith(
+  node: unknown,
+  { before: { lists }, boxes }: { readonly before: Before; readonly boxes: unknown },
+): unknown {
+  lists.again();
+  const { call, state } = lists.kit;
+  let active = call("Document", "activeElement", call("Node", "ownerDocument", node));
+  for (let steps = 0; steps < 64; steps += 1) {
+    const shadow = call("Element", "shadowRoot", active) ?? null;
+    const inner = shadow === null ? null : call("ShadowRoot", "activeElement", shadow);
+    if (inner === null || inner === undefined) break;
+    active = inner;
+  }
+  if (active === node) return node;
+  for (let at = active, steps = 0; steps < 1000 && !state.unread; steps += 1) {
+    if (at === null || at === undefined) return null;
+    if (Array.isArray(boxes) && boxes.includes(at)) return active;
+    at = lists.around(at);
+  }
+  return null;
 }
 
 /**
- * Picks the single visible `[role~="option" i]` inside `boxes` matching `option` by value,
- * collapsed text, or `aria-label`. Refuses blank text matches and any ambiguous match.
+ * Picks the single visible option inside `boxes` matching `option` by value, collapsed text, or
+ * `aria-label`. Refuses blank text matches and any ambiguous match.
  */
-export function pickOptionElement(boxes: unknown, option: string) {
+export function pickOptionElement(
+  boxes: unknown,
+  { before: { lists }, option }: { readonly before: Before; readonly option: string },
+) {
   if (boxes === "ambiguous") return "ambiguous";
   if (!Array.isArray(boxes) || boxes.length === 0) return "no_listbox";
-  const specs =
-    "Element.querySelectorAll Element.getBoundingClientRect Element.getAttribute Node.textContent Element.outerHTML";
-  const [elQuery, rectOf, getAttr, textOf, htmlOf] = specs.split(" ").map((spec): unknown => {
-    const [k = "", n = ""] = spec.split(".");
-    const c: unknown = Reflect.get(globalThis, k);
-    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
-    return d?.get ?? d?.value;
-  });
-  if (typeof htmlOf !== "function" || typeof elQuery !== "function") return "unsafe_option";
-  if (typeof getAttr !== "function" || typeof textOf !== "function") return "unsafe_option";
-  const getStyle: unknown = Reflect.get(globalThis, "getComputedStyle");
-  if (typeof rectOf !== "function" || typeof getStyle !== "function") return "unsafe_option";
-  const visible = (el: unknown): boolean => {
-    const s: unknown = Reflect.apply(getStyle, globalThis, [el]);
-    if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
-    if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
-    const r: unknown = Reflect.apply(rectOf, el, []);
-    return Boolean(
-      r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
-    );
-  };
+  const { call, state } = lists.kit;
   const wanted = option.replace(/\s+/g, " ").trim();
-  const textMatch = (raw: unknown): boolean =>
-    wanted !== "" && typeof raw === "string" && raw.replace(/\s+/g, " ").trim() === wanted;
-  const attr = (el: unknown, key: string): unknown => Reflect.apply(getAttr, el, [key]);
-  const shown = () =>
-    boxes.flatMap((box) => {
-      const list: ArrayLike<unknown> = Reflect.apply(elQuery, box, ['[role~="option" i]']);
-      return Array.from(list).filter(visible);
-    });
+  const shown = (): unknown[] => {
+    lists.again();
+    return boxes.flatMap((box) => lists.options(box)).filter(lists.visible);
+  };
+  const said = (el: unknown) => lists.attribute(el, "aria-label").replace(/\s+/g, " ").trim();
   const matches = () => {
     const options = shown();
     // The words come before the page's own value, which no one sees and may be another option's words.
-    const texts = options.filter((el) => textMatch(Reflect.apply(textOf, el, [])));
+    const texts = options.filter((el) => wanted !== "" && lists.words(el) === wanted);
     if (texts.length) return texts;
-    const labels = options.filter((el) => textMatch(attr(el, "aria-label")));
+    const labels = options.filter((el) => wanted !== "" && said(el) === wanted);
     if (labels.length || wanted === "") return labels;
-    return options.filter(
-      (el) => attr(el, "data-value") === option || attr(el, "value") === option,
+    return options.filter((el) =>
+      ["data-value", "value"].some((name) => lists.attribute(el, name) === option),
     );
   };
   const hits = matches();
+  if (state.unread) return "unsafe_option";
   if (hits.length === 0) return shown().length === 0 ? "no_options" : "no_match";
   if (hits.length !== 1) return "ambiguous";
   const element = hits[0];
-  const html: unknown = Reflect.apply(htmlOf, element, []);
+  // The words count too, as a page can give an option's through a slot or a shadow root.
+  const written = () => [call("Element", "outerHTML", element), lists.words(element)].join("\n");
+  const first = written();
   // A virtual list can reuse the same node for another answer during the hover wait.
   const valid = (current: unknown) => {
     if (!Array.isArray(current) || current.length !== boxes.length) return false;
     if (boxes.some((box, i) => box !== current[i])) return false;
     const now = matches();
-    return now.length === 1 && now[0] === element && Reflect.apply(htmlOf, element, []) === html;
+    return now.length === 1 && now[0] === element && written() === first && !state.unread;
   };
   return { element, valid };
 }
@@ -316,49 +237,20 @@ export function pickOptionElement(boxes: unknown, option: string) {
  * there are more. Longer words than 300 characters are left out, since a cut option would match
  * nothing.
  */
-export function readShownOptions(boxes: unknown): {
-  options: { element: unknown; words: string }[];
-  more: boolean;
-} {
-  const none = { options: [], more: false };
-  if (!Array.isArray(boxes)) return none;
-  const specs =
-    "Element.querySelectorAll Element.getBoundingClientRect Element.getAttribute Node.textContent";
-  const [elQuery, rectOf, getAttr, textOf] = specs.split(" ").map((spec): unknown => {
-    const [k = "", n = ""] = spec.split(".");
-    const c: unknown = Reflect.get(globalThis, k);
-    const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
-    const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
-    return d?.get ?? d?.value;
-  });
-  const getStyle: unknown = Reflect.get(globalThis, "getComputedStyle");
-  if (typeof elQuery !== "function" || typeof rectOf !== "function") return none;
-  if (typeof getAttr !== "function" || typeof textOf !== "function") return none;
-  if (typeof getStyle !== "function") return none;
-  const visible = (el: unknown): boolean => {
-    const s: unknown = Reflect.apply(getStyle, globalThis, [el]);
-    if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
-    if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
-    const r: unknown = Reflect.apply(rectOf, el, []);
-    return Boolean(
-      r && Number(Reflect.get(r, "width") ?? 0) > 0 && Number(Reflect.get(r, "height") ?? 0) > 0,
-    );
-  };
-  const all = boxes.flatMap((box) => {
-    const list: ArrayLike<unknown> = Reflect.apply(elQuery, box, ['[role~="option" i]']);
-    return Array.from(list)
-      .filter(visible)
-      .flatMap((element) => {
-        const said: unknown[] = [
-          Reflect.apply(textOf, element, []),
-          Reflect.apply(getAttr, element, ["aria-label"]),
-        ];
-        const words = said
-          .map((one) => (typeof one === "string" ? one.replace(/\s+/g, " ").trim() : ""))
-          .find((one) => one !== "");
-        return words === undefined ? [] : [{ element, words }];
-      });
-  });
+export function readShownOptions(
+  boxes: unknown,
+  { lists }: Before,
+): { options: { element: unknown; words: string }[]; more: boolean } {
+  if (!Array.isArray(boxes)) return { options: [], more: false };
+  lists.again();
+  const all = boxes
+    .flatMap((box) => lists.options(box))
+    .filter(lists.visible)
+    .flatMap((element) => {
+      const words = lists.says(element);
+      return words === "" ? [] : [{ element, words }];
+    });
+  if (lists.kit.state.unread) return { options: [], more: false };
   const each = all.filter((one, at) => all.findIndex(({ words }) => words === one.words) === at);
   const options = each.filter(({ words }) => words.length <= 300).slice(0, 50);
   return { options, more: options.length < each.length };

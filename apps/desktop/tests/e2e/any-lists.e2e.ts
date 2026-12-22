@@ -1,0 +1,104 @@
+// Drawn lists an employer's page may draw in ways of its own, on a real Chromium tab: one whose
+// parts say no role, one with several picks, and one in shadow roots whose site answers late. A
+// pick counts once the page shows it, and one that did not hold never stays.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { startFormServer } from "../forms/server.ts";
+import { freshFolder, LIMIT } from "./app.ts";
+import { actsInHost } from "./tab-host-run.ts";
+
+const forms = await startFormServer();
+after(() => forms.close());
+
+const select = (name: string, option: string) => ({
+  kind: "select" as const,
+  role: "combobox",
+  name,
+  option,
+});
+const ACTED = { acted: true };
+/** The page tried to send its form after the pick, so what it sent waits for the person. */
+const POSTED = { handoff: "button_needs_human", pagePosted: true };
+
+/** The answers the page holds at the end, with no list left open. */
+const KEPT = {
+  days: ["Monday", "Friday"],
+  town: "المنامة",
+  languages: ["العربية", "English"],
+  after: ["Wait"],
+  branch: [],
+  season: "Summer",
+  shift: "",
+  team: "",
+  code: "+98",
+  tool: "Rake",
+  city: "Harbour, Testland",
+  open: [],
+};
+
+void test(
+  "a list is chosen in by its page's own marks, and a pick is read back",
+  LIMIT,
+  async () => {
+    const days = "Which days can you work?";
+    const { answers, kept } = await actsInHost(
+      freshFolder("any-lists"),
+      forms.pageUrl("any-lists"),
+      [
+        select(days, "Sunday"),
+        select(days, "Monday"),
+        select(days, "Friday"),
+        select("Town", "Harbour"),
+        select("Town", "المنامة"),
+        select("Shift", "Night shift"),
+        select("Team", "Orchard team"),
+        select("Country code", "Otherland +98"),
+        select("Best tool", "Rake"),
+        select("Floor", "Cellar"),
+        select("Nearest city", "Harbour, Testland"),
+        select("Languages", "العربية"),
+        select("Languages", "English"),
+        select("What next?", "Submit application"),
+        select("What next?", "Call me"),
+        select("What next?", "Wait"),
+        select("Branch", "Hill branch"),
+        select("Season", "Summer"),
+        select("Bed", "Herb bed"),
+      ],
+    );
+    assert.deepEqual(answers, [
+      { refused: "no_such_option", options: ["Monday", "Wednesday", "Friday"], more: false },
+      ACTED,
+      ACTED,
+      { refused: "no_such_option", options: ["Harbour Town", "Harbour Hill"], more: false },
+      ACTED,
+      // The page put another option in the field than the one pressed.
+      { refused: "answer_not_kept" },
+      // The page did nothing with the press.
+      { refused: "answer_not_kept" },
+      ACTED,
+      ACTED,
+      // It opened empty, and drew its options a moment later.
+      { refused: "no_such_option", options: ["Ground floor", "First floor"], more: false },
+      ACTED,
+      // A press would take a picked option out of a list with several picks.
+      ACTED,
+      ACTED,
+      // An item that names sending, and one that holds a button.
+      { refused: "drawn_list" },
+      { refused: "drawn_list" },
+      POSTED,
+      // The list its field names stood on the page before the field opened.
+      { refused: "drawn_list" },
+      // The arrow key alone would pick the first option.
+      ACTED,
+      { refused: "field_changed" },
+    ]);
+    assert.deepEqual(kept, KEPT);
+    // An option of a list whose parts say no role sends the form by its script, which is held.
+    assert.deepEqual(
+      forms.requests.filter(({ submit }) => submit),
+      [],
+    );
+  },
+);

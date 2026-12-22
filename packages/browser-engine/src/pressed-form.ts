@@ -1,5 +1,5 @@
-// Reads, before the agent presses a button, what a form sent for the press can carry in its address
-// (ARCHITECTURE §4.4, layer 3). A change here is the owner's to read line by line (rule 28).
+// Reads, before the agent presses a button or picks in a list, what a form sent for it can carry in
+// its address (ARCHITECTURE §4.4, layer 3). A change here is the owner's to read line by line (rule 28).
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
 import type { PressedForm } from "./agent-press.ts";
@@ -33,8 +33,24 @@ function formOnPage(node: unknown, { kit, sends }: { kit: Kit; sends: boolean })
   };
   const page = call("Node", "ownerDocument", node);
   const tag = call("Element", "localName", node);
-  const kind = { input: "HTMLInputElement", button: "HTMLButtonElement" }[String(tag)];
-  const form = kind === undefined ? null : call(kind, "form", node);
+  const kinds = {
+    input: "HTMLInputElement",
+    button: "HTMLButtonElement",
+    select: "HTMLSelectElement",
+    textarea: "HTMLTextAreaElement",
+  };
+  const kind = Object.entries(kinds).find(([one]) => one === tag)?.[1];
+  // A field or a button drawn of parts has no form of its own, though its page can send the one
+  // around it, out of a shadow root too.
+  const around = (at: unknown, steps = 0): unknown => {
+    if (at === null || at === undefined || steps > 64) return null;
+    const root = call("Node", "getRootNode", at);
+    const whole = call("Node", "getRootNode", at, { composed: true });
+    const next = () =>
+      root === whole ? null : around(call("ShadowRoot", "host", root), steps + 1);
+    return call("Element", "closest", at, "form") ?? next();
+  };
+  const form = (kind === undefined ? null : call(kind, "form", node)) ?? around(node);
   const method = (said(node, "formmethod") ?? said(form, "method") ?? "get").toLowerCase();
   const named = (of: unknown[]) => of.flatMap((each) => said(each, "name") || []);
   const names = named(seen(page, "Document"));

@@ -38,9 +38,11 @@ export interface Named {
   readonly checked?: boolean;
 }
 
-export async function actOn(
+/** Takes the act `asked` gives for the element named `name`, on a read of its own. */
+export async function takeOn(
   { reader, run }: Tab,
-  { kind, name, checked = true }: Named,
+  name: string,
+  asked: (ref: string) => Act,
   more: Partial<ActScope> = {},
 ) {
   const read = await reader.snapshot();
@@ -48,14 +50,25 @@ export async function actOn(
   const ref = found.find(([, seen]) => seen.name === name)?.[0] ?? "";
   const ended = new AbortController().signal;
   const scope = { folder: dirname(run.result), confirmedSites: [run.page], ended, ...more };
-  const act: Act =
-    kind === "check"
-      ? { kind, ref, checked }
-      : kind === "type"
-        ? { kind, ref, text: "Mira Haddad" }
-        : { kind, ref };
-  return actTab(reader, scope, act);
+  return actTab(reader, scope, asked(ref));
 }
+
+export const actOn = (
+  tab: Tab,
+  { kind, name, checked = true }: Named,
+  more: Partial<ActScope> = {},
+) =>
+  takeOn(
+    tab,
+    name,
+    (ref) =>
+      kind === "check"
+        ? { kind, ref, checked }
+        : kind === "type"
+          ? { kind, ref, text: "Mira Haddad" }
+          : { kind, ref },
+    more,
+  );
 
 export const inPage = async (page: WebContents, script: string): Promise<unknown> =>
   page.executeJavaScript(script);

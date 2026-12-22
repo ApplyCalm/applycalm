@@ -16,6 +16,8 @@ void test("isTextFillableInput accepts only text-like input controls", () => {
 
 void test("isUnsafeOptionText checks each option source separately, keeps odd chars, and allows Bank industry options", () => {
   assert.equal(isUnsafeOptionText(["Location"], ["London, UK"]), false);
+  // The question beside a button, and the name of the list it opens.
+  assert.equal(isUnsafeOptionText(["Choose one", "Birth", "Month"], []), true);
   assert.equal(isUnsafeOptionText(["المدينة"], ["الرياض، السعودية"]), false);
   assert.equal(isUnsafeOptionText(["Industry"], ["Bank"]), false);
   assert.equal(isUnsafeOptionText(["القطاع"], ["بنك"]), false);

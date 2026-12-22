@@ -332,3 +332,43 @@ void test("a button's words are no question, also when it shows others than its 
   ];
   assert.equal(besideOf(tree, "e4"), "Passport number");
 });
+
+/** The words beside the button `ref`, when each button of `lists` opens a list. */
+const besideButton = (
+  lines: readonly string[],
+  ref: string,
+  lists: ReadonlyMap<string, boolean>,
+): string | undefined => elementsOf(lines.join("\n"), lists).get(ref)?.beside;
+
+void test("a button that opens a list carries the words beside it, up to the list before", () => {
+  const tree = [
+    "- generic [ref=e1]:",
+    "  - generic [ref=e2]: Date of birth",
+    '  - button "Month" [ref=e3]',
+    '  - button "1990" [ref=e4]',
+    '  - button "What is this?" [ref=e5]',
+    "  - generic [ref=e6]: Season",
+    '  - button "Choose one" [ref=e7]',
+    '  - button "Help" [ref=e8]',
+    "  - generic [ref=e9]: تاريخ الميلاد",
+    '  - button "الشهر" [ref=e10]',
+    '  - button "Country Testland" [ref=e11]',
+  ];
+  const lists = new Map([
+    ["e3", false],
+    ["e4", false],
+    ["e7", false],
+    ["e10", false],
+    ["e11", true],
+  ]);
+  assert.equal(besideButton(tree, "e3", lists), "Date of birth");
+  // What such a button shows may be its answer, so it asks what the one before it does.
+  assert.equal(besideButton(tree, "e4", lists), "Date of birth");
+  assert.equal(besideButton(tree, "e7", lists), "Season");
+  assert.equal(besideButton(tree, "e10", lists), "تاريخ الميلاد");
+  // The page names this one by a label of its own.
+  assert.equal(besideButton(tree, "e11", lists), undefined);
+  // A button that opens none asks nothing.
+  assert.equal(besideButton(tree, "e8", lists), undefined);
+  assert.equal(besideOf(tree, "e3"), undefined);
+});

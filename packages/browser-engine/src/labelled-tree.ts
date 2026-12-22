@@ -1,6 +1,13 @@
 // How a control the page hides reads in the agent's read, and where it stands there: at the label,
 // the button or the link the page draws for it (labelled.ts).
-import { elementLinesOf, elementsOf, GROUP_ROLES, partsOf, type Seen } from "./elements.ts";
+import {
+  elementLinesOf,
+  elementsOf,
+  GROUP_ROLES,
+  partsOf,
+  readFrom,
+  type Seen,
+} from "./elements.ts";
 
 /** A control the page hides, as a read shows it. */
 export interface HiddenControl {
@@ -231,10 +238,11 @@ export function withControls(tree: string, placed: readonly Placed[]): string {
  */
 export function seenWith(tree: string, before: string): ReadonlyMap<string, Seen> {
   const asked = elementsOf(before);
-  return new Map(
-    [...elementsOf(tree)].map(([ref, { beside: _parted, ...seen }]) => {
+  const elements = new Map(
+    [...elementsOf(tree)].map(([ref, { beside: _parted, ...seen }]): [string, Seen] => {
       const beside = asked.get(ref)?.beside;
       return [ref, beside === undefined ? seen : { ...seen, beside }];
     }),
   );
+  return readFrom(elements, before);
 }

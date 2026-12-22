@@ -4,6 +4,7 @@ import type { ElementHandle } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
 import { answerOf } from "./answer.ts";
+import { opensList } from "./opens-list.ts";
 import { writtenOf } from "./written.ts";
 
 interface TagAndForm {
@@ -306,6 +307,7 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
     actsElsewhere: baseElsewhere || clickInterferes,
     written,
     ...(await answerOf(element, seen)),
+    ...((await opensList(element, seen.role)) ? { opensList: true } : {}),
     ...(type === null ? {} : { type }),
     ...(autocomplete === null ? {} : { autocomplete }),
     ...(placeholder === null ? {} : { placeholder }),

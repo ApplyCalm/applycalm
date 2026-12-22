@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <form method="post" action="/applications">
+        <div class="field">
+          <span>Region</span>
+          <button
+            id="region"
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-label="Region Choose one"
+          >
+            Choose one
+          </button>
+        </div>
+        <div class="field">
+          <span>Oven</span>
+          <div id="oven" role="button" tabindex="0" aria-haspopup="listbox" aria-label="Oven">
+            Choose
+          </div>
+        </div>
+        <div class="field">
+          <span>Month of birth</span>
+          <button id="birth" type="button" aria-haspopup="listbox" aria-expanded="false">
+            Month of birth
+          </button>
+        </div>
+        <div>
+          <div>Date of birth</div>
+          <button id="month" type="button" aria-haspopup="listbox">Month</button>
+          <button id="year" type="button" aria-haspopup="listbox">1990</button>
+          <div>تاريخ الميلاد</div>
+          <button id="month-ar" type="button" aria-haspopup="listbox">الشهر</button>
+          <div>Passport number</div>
+          <button id="paper" type="button" aria-haspopup="listbox">Select one</button>
+          <div>رقم الهوية</div>
+          <button id="paper-ar" type="button" aria-haspopup="listbox">اختر خيارا</button>
+          <div>Bank</div>
+          <button id="bank" type="button" aria-haspopup="listbox">Choose one</button>
+          <div>البنك</div>
+          <button id="bank-ar" type="button" aria-haspopup="listbox">اختر</button>
+          <div>Birth</div>
+          <button id="born" type="button" aria-haspopup="listbox">Choose a month</button>
+          <div>Season</div>
+          <button id="season" type="button" aria-haspopup="listbox">Pick one</button>
+        </div>
+        <button id="more" type="button" aria-expanded="false" aria-controls="more-panel">
+          More details
+        </button>
+        <div id="more-panel" hidden><p tabindex="-1">North</p></div>
+        <button id="actions" type="button" aria-haspopup="menu" aria-expanded="false">
+          Actions
+        </button>
+        <button id="draft" type="button">Save draft</button>
+        <button id="send" aria-haspopup="listbox" aria-expanded="false">Send to</button>
+      </form>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const kept = { region: "", oven: "", birth: "", season: "", private: [], touched: [] };
+
+      // A list the button opens at the end of the page, which takes the focus while it is open.
+      function listOf(id, options, { linked, label }) {
+        const button = byId(id);
+        const close = () => {
+          byId(`${id}-list`)?.remove();
+          button.removeAttribute("aria-controls");
+          button.setAttribute("aria-expanded", "false");
+          button.focus();
+        };
+        const open = () => {
+          const list = document.createElement("ul");
+          list.id = `${id}-list`;
+          list.setAttribute("role", "listbox");
+          list.tabIndex = -1;
+          if (label !== undefined) list.setAttribute("aria-label", label);
+          for (const words of options) {
+            const option = document.createElement("li");
+            option.setAttribute("role", "option");
+            option.setAttribute("aria-selected", String(words === kept[id]));
+            option.tabIndex = -1;
+            option.textContent = words;
+            // The option under the pointer is drawn anew, a moment after the pointer comes.
+            option.addEventListener("mouseover", () => {
+              setTimeout(() => option.classList.add("lit"), 15);
+            });
+            option.addEventListener("click", () => {
+              if (id in kept) kept[id] = words;
+              else kept.private.push(`${id} ${words}`);
+              button.textContent = words;
+              if (linked) button.setAttribute("aria-label", `Region ${words}`);
+              // Its words name no sending, though its script sends the form.
+              if (words === "Gas oven")
+                fetch("/applications", { method: "POST", body: words }).catch(() => undefined);
+              close();
+            });
+            list.append(option);
+          }
+          list.addEventListener("keydown", ({ key }) => {
+            if (key === "Escape") close();
+          });
+          document.body.append(list);
+          button.setAttribute("aria-expanded", "true");
+          if (linked) button.setAttribute("aria-controls", list.id);
+          (linked ? list : (list.firstElementChild ?? list)).focus();
+        };
+        button.addEventListener("keydown", ({ key }) => {
+          if (key === "ArrowDown") open();
+        });
+      }
+      listOf("region", ["North", "South", "الشمال"], { linked: true });
+      listOf("oven", ["Stone oven", "Gas oven"], { linked: false });
+      listOf("birth", ["May"], { linked: true });
+      listOf("month", ["January", "May"], { linked: false });
+      listOf("year", ["1990", "1991"], { linked: false });
+      listOf("month-ar", ["يناير", "مايو"], { linked: false });
+      listOf("paper", ["K7731905"], { linked: false });
+      listOf("paper-ar", ["29001011234567"], { linked: false });
+      listOf("bank", ["Orchard Savings"], { linked: false });
+      listOf("bank-ar", ["مصرف البستان"], { linked: false });
+      listOf("born", ["May"], { linked: false, label: "Month" });
+      listOf("season", ["Spring", "Autumn"], { linked: false });
+      for (const id of ["more", "actions", "draft", "send"])
+        for (const type of ["keydown", "click", "focus"])
+          byId(id).addEventListener(type, () => kept.touched.push(`${id} ${type}`));
+      window.kept = () => ({
+        ...kept,
+        open: [...document.querySelectorAll("[role=listbox]")].map((list) => list.id),
+      });
+    </script>
+  </body>
+</html>
