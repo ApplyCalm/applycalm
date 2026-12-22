@@ -16,6 +16,7 @@ import { requestOrder } from "../../src/main/job-request-order.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK, ORCHARD } from "../storage/approved-fill.ts";
+import { quitDuringRead } from "./tab-quit-read.ts";
 
 const ask = { name: "ac_ask_user", arguments: { question: "Why Orchard Lane?" } };
 
@@ -355,7 +356,6 @@ async function whileEnding(page: WebContents, folder: string, input: string) {
         () => true,
       );
     if (input === "close") await jobs.settle(application);
-    if (input === "quit") await jobs.quit();
     if (input === "quitSaving") {
       const quitting = jobs.quit();
       await turn.pause("answers");
@@ -363,7 +363,7 @@ async function whileEnding(page: WebContents, folder: string, input: string) {
       await quitting;
     }
     if (input === "bar" || input === "late") await jobs.takeControl();
-    if (input === "late") await jobs.quit();
+    if (input === "quit" || input === "late") await quitDuringRead(turn);
     const check = input === "held" ? await holdDuringFill(page, turn) : early;
     if (input === "answer") await answer();
     const person = jobs.personDrives();
