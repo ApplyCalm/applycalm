@@ -36,8 +36,7 @@ form_shape: single_page # single_page | multi_step
 posting_closed: [] # what the job's address answers once the posting closed, recorded from a real closed posting
 
 # Guard configuration (maintainer review required, see §5)
-allowed_buttons: # accessible names the agent may click; none of them may submit
-  - "Apply for this job"
+allowed_buttons: [] # accessible names the agent may click; none of them may submit
 submit_request_patterns: [] # the request that submits an application, recorded from a real submission
 ---
 
@@ -64,7 +63,7 @@ What the agent checks before calling `ac_handoff(reason: "ready_to_submit")`.
 
 ### Field notes
 
-- **`status`**: `draft` until the playbook has been used on real forms. A draft playbook's `allowed_buttons` are ignored, so the agent can only fill fields.
+- **`status`**: `draft` until the playbook's fields are checked on local copies of real forms ([ENGINEERING §2.4](./ENGINEERING.md)). Under a draft, ApplyCalm ignores `allowed_buttons` and refuses lists the page draws itself. A `tested` playbook names the system's own hosts in `url_patterns`, and lists a button only once someone has pressed it on the live site and seen that it submits nothing.
 - **`allowed_buttons`**: the only buttons the agent may click on this system. Keep the list short. Never list a button that submits the application or moves past the final review step. The same system shows different labels in different languages, so a button can be given per language, for example `- { en: "Apply for this job", ar: "..." }`. Take each label from a real form. Do not translate it yourself.
 - **`submit_request_patterns`**: lets ApplyCalm hold the submitting request at the network level while the agent owns the tab. Record it from a real submission. Do not guess it.
 - **`posting_closed`**: how the posting watch tells that a job's posting closed, without the AI ([ARCHITECTURE §6.3](./ARCHITECTURE.md)): the status, the redirect or the text that the job's address answers once the posting closed. Record each from a real closed posting. Do not guess it.

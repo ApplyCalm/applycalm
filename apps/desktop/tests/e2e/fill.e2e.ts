@@ -104,8 +104,8 @@ function checkPlaybooks(userData: string): void {
   assert.deepEqual(more, []);
   assert.equal(board?.isError, false);
   const greenhouse = board?.structuredContent.playbook;
-  assert.deepEqual([greenhouse?.id, greenhouse?.status], ["greenhouse", "draft"]);
-  assert.match(greenhouse?.guidance ?? "", /^> \*\*Draft\.\*\*[^]*## Form quirks/);
+  assert.deepEqual([greenhouse?.id, greenhouse?.status], ["greenhouse", "tested"]);
+  assert.match(greenhouse?.guidance ?? "", /^## Overview[^]*## Form quirks/);
   assert.deepEqual(form, { isError: false, structuredContent: { playbook: null } });
 }
 

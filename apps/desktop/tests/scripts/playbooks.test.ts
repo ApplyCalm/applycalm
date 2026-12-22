@@ -33,15 +33,16 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields
     id: "greenhouse",
     name: "Greenhouse",
     version: 1,
-    status: "draft",
-    url_patterns: ["boards.greenhouse.io/*", "job-boards.greenhouse.io/*", "*?gh_jid=*"],
+    status: "tested",
+    url_patterns: ["boards.greenhouse.io/*", "job-boards.greenhouse.io/*"],
     tier: "primary",
     requires_login: false,
     form_shape: "single_page",
-    allowed_buttons: ["Apply for this job"],
+    allowed_buttons: [],
     submit_request_patterns: [],
   });
-  assert.ok(guidance.startsWith("> **Draft.** Written before any testing on live forms."));
+  assert.ok(guidance.startsWith("## Overview"));
+  assert.ok(!/draft playbook|still a draft/iu.test(guidance));
   assert.ok(guidance.includes("## Form quirks"));
   assert.ok(guidance.endsWith("The agent does not click the final button. The user does."));
   assert.ok(!guidance.includes("allowed_buttons:"));
@@ -49,6 +50,12 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields
   assert.ok(!guidance.includes("then click the button"));
   assert.ok(guidance.includes("drawn_list"));
   assert.ok(guidance.includes("button_needs_human"));
+  // An employer's own page around the form gets none of it, and the form in its frame does.
+  assert.equal(playbookFor(shipped, "https://careers.kestrel.example/jobs?gh_jid=4012"), undefined);
+  assert.equal(
+    playbookFor(shipped, "https://boards.greenhouse.io/embed/job_app?for=kestrel&token=4012")?.id,
+    "greenhouse",
+  );
 
   for (const draft of [lever, ashby]) {
     assert.equal(draft.status, "draft");
