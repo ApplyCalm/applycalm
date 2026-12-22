@@ -30,9 +30,11 @@ app.commandLine.appendSwitch("ignore-certificate-errors");
 
 const SIZE = { width: 1000, height: 800 };
 
-/** Fills the form `scope` shows. Only Greenhouse gives a form's questions as data. */
+/** Fills the form `scope` shows. Only Greenhouse gives a form's questions by GET. */
 async function fill(scope: FillScope): Promise<readonly FieldScore[]> {
   const questions = process.env["APPLYCALM_QUESTIONS"];
+  if (new URL(address).host === "jobs.ashbyhq.com")
+    return (await import("./fill-ashby.ts")).fillAshby(scope);
   if (questions === undefined) return (await import("./fill-lever.ts")).fillLever(scope);
   const { attachCv, fillRequired } = await import("./fill.ts");
   const { optionsOf, parseQuestions } = await import("./answers.ts");
@@ -64,13 +66,7 @@ async function score(): Promise<void> {
   const reader = pageReaderFor(page);
   const moved = await navigateTab(page, reader, address, { kind: "job-link" });
   if (!("opened" in moved)) throw new Error(`The form did not open: ${JSON.stringify(moved)}`);
-  const playbook = {
-    status: "tested",
-    allowedButtons: [],
-    submitRequests: [],
-    multiStep: false,
-  } as const;
-  writeFileSync(result, JSON.stringify(await fill({ reader, folder, address, playbook })));
+  writeFileSync(result, JSON.stringify(await fill({ reader, folder, address })));
   await reader.close();
   window.destroy();
 }

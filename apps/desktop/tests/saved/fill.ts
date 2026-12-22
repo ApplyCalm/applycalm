@@ -2,7 +2,7 @@
 // acts, as the agent's tools do, and reads back from the page what each field then shows.
 import { type ActResult, actTab } from "@applycalm/browser-engine/act";
 import { elementLinesOf, type Seen } from "@applycalm/browser-engine/elements";
-import type { Act, GuardPlaybook } from "@applycalm/browser-engine/guard/act";
+import type { Act } from "@applycalm/browser-engine/guard/act";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { holds, optionFor, pickFor, plain, textFor } from "./answers.ts";
 
@@ -19,7 +19,6 @@ export interface FillScope {
   readonly reader: PageReader;
   readonly folder: string;
   readonly address: string;
-  readonly playbook: GuardPlaybook;
 }
 
 /** The options of each question that offers a list, by its label. */
@@ -75,9 +74,9 @@ function wantedFor({ seen }: Wanted, options: Options): string | undefined {
 }
 
 export function actOf(scope: FillScope, step: Act): Promise<ActResult> {
-  const { reader, folder, address, playbook } = scope;
+  const { reader, folder, address } = scope;
   const ended = new AbortController().signal;
-  const context = { folder, confirmedSites: [address], ended, playbookFor: () => playbook };
+  const context = { folder, confirmedSites: [address], ended };
   return actTab(reader, context, step);
 }
 
