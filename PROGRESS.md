@@ -4,8 +4,6 @@
 
 Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). The [score](./docs/ENGINEERING.md) on twenty forms without one is 258 of 263. Next action: count the person's OK on a site's box as their press.
 
-Grok Build and Kiro need the owner's sign-in for a real run.
-
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 needs the owner. The list below is frozen ([AGENTS.md](./AGENTS.md)).
 
 ## Next
@@ -371,6 +369,7 @@ The stack holds 235 to 246.
 368. Drawn lists: pick in one that listens only to `mousedown`, know a pick a field shows only as a count, and never take the error "Required" for an option's short form. Hide the answer on a person's list button from the read, and let "Do you hold a passport number?" on one take Yes or No.
 369. Ask the owner whether the agent may pick in a list while its page has a socket open, which no hold covers.
 370. End `pressAnswer` (`answer.ts`) when its press leads to a held page load.
+371. Boxes: judge a hidden field's label too before a box's words reach the agent.
 
 ## Questions
 
