@@ -8,6 +8,8 @@ export const ENGLISH = [
   /\b(?:date|day|month|year|dd|mm|yy(?:yy)?) of (?:your )?birth\b/,
   /\bbirth ?(?:date|day|month|year|dd|mm|yy(?:yy)?)\b/,
   /\bd(?:\.?o\.?b|\.? o\.? b)\b/,
+  // An age asked by a day, a month and a year is a date of birth.
+  /^(?:your )?age (?:day|month|year|date|dd|mm|yy(?:yy)?)$/,
   /\b(?:social security|social insurance|national insurance)\b/,
   /\b(?:ssn|itin|nino|qid|iqama|ppsn|cnic|tfn|bvn)\b|\bn\.?i\.? ?(?:number|no\b|#)|\bfin (?:number|no\b|#)|\bcpr (?:number|no\b|#)(?!.{0,200}\b(?:first aid|certification))/,
   /\bs\.?s\.? ?(?:#|no\b|number)|\bs\.?s\.?n\b|\bsoc(?:ial)?\.? sec(?:urity)?\.? (?:no\b|number|#)/,
