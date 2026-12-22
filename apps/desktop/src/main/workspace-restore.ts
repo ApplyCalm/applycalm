@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { listApplications } from "@applycalm/core/applications";
 import { removeFilesSync, writePrivateFile } from "@applycalm/core/private-file";
+import { waitForContinue } from "@applycalm/core/resume";
 import { endWorkingRuns } from "@applycalm/core/runs";
 import { DATABASE_FILE, MIGRATION_NAMES, storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
@@ -187,7 +188,7 @@ async function opens(data: string, folder: string): Promise<string[]> {
     const whole = await inLook(data, (fresh) => inDatabaseOf(fresh, partsOf));
     const has = await inDatabaseOf(folder, partsOf);
     if (!whole.isSubsetOf(has)) throw new BackupRefused("damaged");
-    await inDatabaseOf(folder, endWorkingRuns);
+    await inDatabaseOf(folder, Effect.andThen(endWorkingRuns, waitForContinue));
     await inDatabaseOf(folder, listApplications);
     return onDatabase(folder, pathsIn);
   } catch (error) {

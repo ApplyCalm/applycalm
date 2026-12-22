@@ -319,6 +319,8 @@ export const FeedEventSchema = Schema.Union([
     reason: RunEndReason,
     said: Schema.optionalKey(Schema.String),
     sentForm: Schema.optionalKey(Schema.Literal(true)),
+    /** The app closed on this turn, with the tab the agent's or the person's. */
+    cutOff: Schema.optionalKey(Schema.Literals(["agent", "person"])),
     ...at,
   }),
   /** An end a newer build saved, for a reason this build doesn't know, as core reads it. */
@@ -464,6 +466,8 @@ export const JobViewSchema = Schema.Struct({
   fillDue: Schema.Boolean,
   /** Whether any turn is due, which Try again starts while no turn works. */
   turnDue: Schema.Boolean,
+  /** Whether the due turn never started before the app last closed, so the feed offers Continue. */
+  leftOver: Schema.Boolean,
   /**
    * What the person wrote to the agent, the first first, each with when they sent it and the
    * pictures they attached to it, by number and name. A picture's bytes are asked for one by one.

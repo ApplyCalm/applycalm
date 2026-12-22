@@ -1,0 +1,96 @@
+// What the app goes on with after a quit or a crash (ROADMAP, Phase 2), as T3 Code continues a
+// thread its restart cut short (RestartContinuation.ts). The record says what is due, so nothing
+// kept is done again. A turn the app can't start safely by itself waits for the person's Continue.
+import { Clock, Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import { AT_WORK } from "./applications.ts";
+import { type DueTurn, dueTurn } from "./fit.ts";
+import { needsHandBack } from "./questions.ts";
+import { endedEarly, runsOf, type StoredRun } from "./runs.ts";
+
+/** Whose tab the last event of `run` says it was as the app closed on it, if the app cut it off. */
+export function cutOff(run: Pick<StoredRun, "events"> | undefined): "agent" | "person" | undefined {
+  const last = run?.events.at(-1);
+  if (last?.kind !== "ended" || !("cutOff" in last)) return undefined;
+  return last.cutOff === "agent" ? "agent" : "person";
+}
+
+// T3 Code's bound: a turn that keeps closing the app would otherwise start it again without end.
+const MOST_IN_A_ROW = 4;
+const IN_A_ROW_MS = 5 * 60_000;
+
+/** Whether the app closed on the last runs of an application again and again within minutes. */
+function keepsClosing(runs: readonly StoredRun[]): boolean {
+  const since = Date.parse(runs.at(-1)?.endedAt ?? "") - IN_A_ROW_MS;
+  const whole = runs.findLastIndex(
+    (run) => cutOff(run) === undefined || Date.parse(run.startedAt) < since,
+  );
+  return runs.length - 1 - whole >= MOST_IN_A_ROW;
+}
+
+/**
+ * Whether the turn `due` may start with no press of the person's. A fill opens the form again, so
+ * it starts only when the form was still the agent's: handed over, taken or held on its line for
+ * Send it, it is the person's to go on with (ARCHITECTURE §4.3).
+ */
+function goesOnAlone(due: DueTurn, runs: readonly StoredRun[]): boolean {
+  const last = runs.at(-1);
+  if (due === "none" || due === "noCv" || cutOff(last) !== "agent" || keepsClosing(runs))
+    return false;
+  if (due !== "fill") return true;
+  const held = last?.events.some((event) => event.kind.startsWith("held")) === true;
+  return !needsHandBack(last) && !held;
+}
+
+/** An application that goes on, and its job link, which one still searching has none of. */
+export interface GoesOn {
+  readonly application: number;
+  readonly link: string | null;
+}
+
+/**
+ * The applications whose turn the app closed on and that go on by themselves, in the order those
+ * turns started. One snoozed now rests until it wakes.
+ */
+export const goesOn = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+  const rows = yield* sql<GoesOn>`
+    SELECT a.id AS application, a.source_url AS link
+    FROM applications a LEFT JOIN thread_state s ON s.application_id = a.id
+    WHERE ${sql.in("a.status", AT_WORK)} AND (s.snoozed_until IS NULL OR s.snoozed_until <= ${at})
+    ORDER BY (SELECT MAX(id) FROM agent_runs WHERE application_id = a.id)
+  `;
+  const going: GoesOn[] = [];
+  for (const { application, link } of rows) {
+    const runs = yield* runsOf(application);
+    if (cutOff(runs.at(-1)) === undefined) continue;
+    if (goesOnAlone(yield* dueTurn(application), runs)) going.push({ application, link });
+  }
+  return going;
+});
+
+/**
+ * Leaves every run the app closed on to the person's Continue, in a backup about to be restored. Its
+ * jobs may be months old, so none may start by itself. Text in an event has its quotes escaped.
+ */
+export const waitForContinue = Effect.flatMap(
+  SqlClient.SqlClient,
+  (sql) => sql`
+    UPDATE agent_runs
+    SET events_json = replace(events_json, '"cutOff":"agent"', '"cutOff":"person"')
+  `,
+);
+
+/**
+ * Whether `application` is due a turn that its last run led to and that never started, as when
+ * the app closed between the two. No run says why, so the feed offers Continue. A form's fill is
+ * left out, as the browser's bar offers Hand back for it.
+ */
+export const leftOver = (application: number) =>
+  Effect.gen(function* () {
+    const last = (yield* runsOf(application)).at(-1);
+    if (last === undefined || last.state === "working" || endedEarly(last)) return false;
+    const due = yield* dueTurn(application);
+    return due !== "none" && due !== "noCv" && due !== "fill";
+  });

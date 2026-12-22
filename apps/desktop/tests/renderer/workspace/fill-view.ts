@@ -28,6 +28,7 @@ interface Shape {
   readonly drives?: boolean;
   readonly personsTab?: boolean;
   readonly fillDue?: boolean;
+  readonly leftOver?: boolean;
   readonly status?: JobView["application"]["status"];
   readonly heldOpen?: readonly string[];
   readonly heldWaiting?: readonly string[];
@@ -46,6 +47,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   personsTab: shape.personsTab ?? false,
   fillDue: shape.fillDue ?? true,
   turnDue: true,
+  leftOver: shape.leftOver ?? false,
   messages: (shape.wrote ?? []).map((message) => ({ ...message, pictures: [] })),
   takesPictures: false,
   formPictures: shape.formPictures ?? [],

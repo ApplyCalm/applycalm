@@ -247,3 +247,28 @@ void test("Pi explains a refused level in the job instead of sending the person 
     note: { kind: "ended", reason: "piEffort" },
   });
 });
+
+// The app's quit stops the turn, whichever way its harness goes down (ROADMAP, Phase 2).
+void test("a turn the app quit on is marked as cut off, with whose tab it was", async () => {
+  const exits = [
+    await interrupted(),
+    await ended(Effect.succeed("interrupted")),
+    await ended(Effect.fail(new CodexGone({ message: "Codex stopped" }))),
+  ];
+  for (const closedOn of ["agent", "person"] as const)
+    for (const exit of exits)
+      assert.deepEqual(turnEnd(exit, undefined, closedOn), {
+        state: "failed",
+        note: { kind: "ended", reason: "stopped", cutOff: closedOn },
+      });
+});
+
+void test("a turn that finished or that the person stopped keeps its own end through a quit", async () => {
+  assert.deepEqual(turnEnd(await ended(Effect.succeed("completed")), undefined, "agent"), {
+    state: "ended",
+  });
+  assert.deepEqual(turnEnd(await interrupted(), "byPerson", "agent"), {
+    state: "ended",
+    note: { kind: "ended", reason: "byPerson" },
+  });
+});

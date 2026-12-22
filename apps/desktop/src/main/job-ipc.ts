@@ -11,6 +11,7 @@ import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit, languageGoingOut, NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
+import { leftOver } from "@applycalm/core/resume";
 import { AskChanged, NoSiteAsked, runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
@@ -60,6 +61,7 @@ import type { Current, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf, notePausedApproval } from "./job-next.ts";
+import { dueShown } from "./job-resume.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import { shownAgent, type RunAgent } from "./run-agent.ts";
@@ -113,6 +115,7 @@ const storedJob = (id: number) =>
       fit: yield* jobFit(id),
       cvs,
       due,
+      left: yield* leftOver(id),
       messages,
       takesPictures: yield* takesPictures(id),
       picked,
@@ -149,8 +152,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
       stored.runs.flatMap((run) => run.events),
     ),
     ...runs.activity(id),
-    fillDue: stored.due === "fill",
-    turnDue: stored.due !== "none",
+    ...dueShown(stored, runs.touched(id)),
     messages: stored.messages,
     takesPictures: stored.takesPictures,
     formPictures: await keptFormPictures(files.folder, id),

@@ -131,3 +131,24 @@ void test("an end that asks for a sign-in names the added Codex account that ran
   assert.deepEqual(accountsOf("codex-1a2b3c4d"), ["codex-1a2b3c4d"]);
   assert.deepEqual(accountsOf(null), [undefined]);
 });
+
+const cutOff: FeedEvent = { kind: "ended", reason: "stopped", cutOff: "agent", at: at(30) };
+
+void test("a run the app closed on offers Continue, whichever agent ran it", () => {
+  assert.deepEqual(endsOf(view([run([used(false), cutOff], "failed")])), ["cutOff"]);
+  assert.deepEqual(endsOf(view([run([used(true), cutOff], "failed")])), ["cutOff"]);
+});
+
+void test("a run the app closed on asks for no press once a later run went on", () => {
+  const runs = [run([used(false), cutOff], "failed"), run([used(false)], "working", 2)];
+  assert.deepEqual(endsOf(view(runs, { working: true })), ["wentOn"]);
+});
+
+void test("a next step that never started before the app closed offers Continue at the feed's end", () => {
+  const done = run([used(false)]);
+  const wrote = [{ text: "I can start in May.", sentAt: at(45) }];
+  const { feed } = applicationOf(view([done], { leftOver: true, wrote }), WORDS, NOW);
+  assert.deepEqual(feed.at(-1), { kind: "ended", at: new Date(at(45)), reason: "notStarted" });
+  assert.deepEqual(endsOf(view([done], { leftOver: true, working: true })), []);
+  assert.deepEqual(endsOf(view([done])), []);
+});

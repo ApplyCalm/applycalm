@@ -29,7 +29,7 @@ export type TurnEnd =
 const isRunEndReason = Schema.is(RunEndReason);
 
 /** What a failed turn keeps. An error of the app's own is no reason, and rises. */
-function failedWith(error: unknown): TurnEnd {
+function failedWith(error: unknown, closedOn?: ClosedOn): TurnEnd {
   if (error instanceof ProviderNotConfirmed) {
     const provider = providerAsked(error);
     return {
@@ -57,6 +57,7 @@ function failedWith(error: unknown): TurnEnd {
     return { state: "failed", note: { kind: "ended", reason: "tinyfishKey" } };
   const reason = reasonOf(error);
   if (!isRunEndReason(reason)) throw error;
+  if (reason === "stopped") return stoppedEnd(closedOn);
   return { state: "failed", note: { kind: "ended", reason } };
 }
 
@@ -94,12 +95,29 @@ export const stopNote = (by: StoppedBy): RunEndNote =>
     ? { kind: "ended", reason: "byPerson", sentForm: true }
     : { kind: "ended", reason: by };
 
+/** Whose tab a turn had as the app quit on it, which decides whether it goes on by itself (resume.ts). */
+export type ClosedOn = "agent" | "person";
+
+/** The end of a turn nothing asked to stop: `closedOn` when the app quit on it, else the harness's own. */
+export const stoppedEnd = (closedOn?: ClosedOn): TurnEnd => ({
+  state: "failed",
+  note: {
+    kind: "ended",
+    reason: "stopped",
+    ...(closedOn === undefined ? {} : { cutOff: closedOn }),
+  },
+});
+
 /**
  * The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed.
  * An interrupt is the person's when `by` names how they stopped it, the tools' when it names
- * them, and otherwise the app's, for another turn.
+ * them, and otherwise the app's, for another turn or, with `closedOn`, for its quit.
  */
-export function turnEnd(exit: Exit.Exit<string, unknown>, by?: StoppedBy): TurnEnd {
+export function turnEnd(
+  exit: Exit.Exit<string, unknown>,
+  by?: StoppedBy,
+  closedOn?: ClosedOn,
+): TurnEnd {
   // The tools ended the turn at a page off the public web, or its posting closed, so neither the
   // harness finishing first nor a call that end cut off failing is why it ended (Question 77). A
   // defect still rises.
@@ -109,17 +127,13 @@ export function turnEnd(exit: Exit.Exit<string, unknown>, by?: StoppedBy): TurnE
   )
     return { state: "ended", note: { kind: "ended", reason: by } };
   if (Exit.isSuccess(exit)) {
-    return exit.value === "completed"
-      ? { state: "ended" }
-      : { state: "failed", note: { kind: "ended", reason: "stopped" } };
+    return exit.value === "completed" ? { state: "ended" } : stoppedEnd(closedOn);
   }
   if (Cause.hasInterruptsOnly(exit.cause)) {
-    return by === undefined
-      ? { state: "failed", note: { kind: "ended", reason: "stopped" } }
-      : { state: "ended", note: stopNote(by) };
+    return by === undefined ? stoppedEnd(closedOn) : { state: "ended", note: stopNote(by) };
   }
   const error = Cause.findErrorOption(exit.cause);
-  if (Option.isSome(error)) return failedWith(error.value);
+  if (Option.isSome(error)) return failedWith(error.value, closedOn);
   // Task preparation runs through Effect.promise, so a rejected CV arrives as a defect.
   const defect = Cause.squash(exit.cause);
   if (defect instanceof EntryKeptOut)

@@ -1,6 +1,7 @@
 // What the last quit, crash or lost power left half done in the workspace, settled as the app starts.
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { type GoesOn, goesOn } from "@applycalm/core/resume";
 import { endWorkingRuns } from "@applycalm/core/runs";
 import { recoverApprovals } from "./cv-recover.ts";
 import { downloadingIn, keepWhole } from "./downloads.ts";
@@ -16,13 +17,13 @@ interface LastQuit {
   readonly failed: (error: unknown) => void;
 }
 
-/** Runs before the page asks for anything. */
+/** Runs before the page asks for anything, and answers which applications go on by themselves. */
 export async function settleLastQuit({
   workspace,
   folder,
   journal,
   failed,
-}: LastQuit): Promise<void> {
+}: LastQuit): Promise<readonly GoesOn[]> {
   // A run the app left at work when it last quit has no turn any more.
   await workspace(endWorkingRuns);
   // How a form ended that the database would not take. It follows its run's end.
@@ -33,6 +34,8 @@ export async function settleLastQuit({
   await keepWhole({ workspace, folder }, failed);
   // A download the app left half saved when it last quit is not kept.
   await rm(downloadingIn(folder), { recursive: true, force: true });
+  const going = await workspace(goesOn);
   // A workspace just restored works, as every step above ran on it.
   keepRestored(dirname(folder));
+  return going;
 }

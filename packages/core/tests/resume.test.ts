@@ -1,0 +1,209 @@
+// Which applications go on by themselves after a quit or a crash, and which wait for Continue
+// (ROADMAP, Phase 2).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect } from "effect";
+import { addApplication, type NewApplication } from "../src/applications.ts";
+import { handOff } from "../src/fill.ts";
+import { chooseCv, proposeCv } from "../src/fit.ts";
+import { keepMessage } from "../src/messages.ts";
+import { askQuestion } from "../src/questions.ts";
+import { goesOn, leftOver, waitForContinue } from "../src/resume.ts";
+import {
+  answerSite,
+  askSite,
+  endRun,
+  endWorkingRuns,
+  keepFound,
+  proposeRoute,
+  startRun,
+} from "../src/runs.ts";
+import { setSnoozed } from "../src/threads.ts";
+import { moveApplication } from "../src/tracking.ts";
+import { approved, atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
+import { FIT, ON_SITE, REASONS, recorded } from "./fit-job.ts";
+import { inFolder } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const WORDS: NewApplication = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: null,
+  status: "in_progress",
+};
+const LINK = "https://jobs.example.com/kestrel-maps/frontend";
+const LATER = NOW + 10 * MINUTE;
+
+/** The applications that go on by themselves when the app starts at `at`. */
+const goingOn = (folder: string, at = LATER) =>
+  atTime(folder, at, Effect.andThen(endWorkingRuns, goesOn));
+const next = (folder: string, application: number) => inStore(folder, leftOver(application));
+
+void test("a first turn the app left at work goes on at the next start, with its link", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    assert.deepEqual(await goingOn(folder), [{ application, link: LINK }]);
+  }));
+
+void test("a run that ended, or that the person stopped, goes on only by their press", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await recorded(folder, false);
+    await atTime(
+      folder,
+      NOW + MINUTE,
+      endRun(runId, "ended", { kind: "ended", reason: "byPerson" }),
+    );
+    assert.deepEqual(await goingOn(folder), []);
+    const failed = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 3 * MINUTE,
+      endRun(failed, "failed", { kind: "ended", reason: "stopped" }),
+    );
+    assert.deepEqual(await goingOn(folder), []);
+  }));
+
+void test("a turn cut off while a card waits on the person starts nothing", () =>
+  inFolder(async (folder) => {
+    const { runId } = await recorded(folder, false);
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+    await atTime(folder, NOW, askSite(runId, "apply.workable.example"));
+    assert.deepEqual(await goingOn(folder), []);
+  }));
+
+void test("a fill the app left at work goes on, and one that handed the form over does not", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    assert.deepEqual(await goingOn(folder), [{ application, link: LINK }]);
+    const fill = await atTime(folder, NOW + 20 * MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 21 * MINUTE,
+      handOff(fill, { reason: "login_required", message: "Sign in, then hand back." }),
+    );
+    assert.deepEqual(await goingOn(folder, NOW + 30 * MINUTE), []);
+  }));
+
+void test("a fill whose tab was the person's at the quit waits for Continue", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      endRun(fill, "failed", { kind: "ended", reason: "stopped", cutOff: "person" }),
+    );
+    assert.deepEqual(await goingOn(folder), []);
+  }));
+
+void test("a fill that waits on an answer starts nothing", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, askQuestion(fill, { question: "When can you start?" }));
+    assert.deepEqual(await goingOn(folder), []);
+  }));
+
+void test("a snoozed application and one out of work stay as they are", () =>
+  inFolder(async (folder) => {
+    const add = () => atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    const [snoozed, archived, woken] = [await add(), await add(), await add()];
+    for (const id of [snoozed, archived, woken]) await atTime(folder, NOW, startRun(id, "codex"));
+    await atTime(folder, NOW, setSnoozed(snoozed, iso(LATER + MINUTE)));
+    await atTime(folder, NOW, moveApplication(archived, "archived"));
+    await atTime(folder, NOW, setSnoozed(woken, iso(LATER - MINUTE)));
+    assert.deepEqual(await goingOn(folder), [{ application: woken, link: LINK }]);
+  }));
+
+void test("the applications go on in the order their runs started", () =>
+  inFolder(async (folder) => {
+    const add = () => atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    const [first, second] = [await add(), await add()];
+    await atTime(folder, NOW, startRun(second, "codex"));
+    await atTime(folder, NOW, startRun(first, "codex"));
+    assert.deepEqual(
+      (await goingOn(folder)).map(({ application }) => application),
+      [second, first],
+    );
+  }));
+
+void test("a turn cut off four times within five minutes waits for Continue", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    for (const minute of [0, 1, 2]) {
+      await atTime(folder, NOW + minute * MINUTE, startRun(application, "codex"));
+      assert.equal((await goingOn(folder, NOW + minute * MINUTE + 1)).length, 1);
+    }
+    await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    assert.deepEqual(await goingOn(folder, NOW + 3 * MINUTE + 1), []);
+    // Cut off again hours later, it is no loop.
+    await atTime(folder, NOW + 300 * MINUTE, startRun(application, "codex"));
+    assert.equal((await goingOn(folder, NOW + 301 * MINUTE)).length, 1);
+  }));
+
+void test("a search that kept its link and never started the next turn is left over", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(WORDS));
+    await atTime(folder, NOW, keepMessage(application, "Frontend at Kestrel Maps"));
+    const search = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, keepFound(application, search, LINK));
+    await atTime(folder, NOW + MINUTE, endRun(search, "ended"));
+    assert.equal(await next(folder, application), true);
+    // Nothing tells when the app closed, so the person presses Continue.
+    assert.deepEqual(await goingOn(folder), []);
+    const job = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 3 * MINUTE,
+      endRun(job, "failed", { kind: "ended", reason: "stopped" }),
+    );
+    assert.equal(await next(folder, application), false);
+  }));
+
+void test("a turn the person's choice made due and nothing started is left over", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
+    await atTime(folder, NOW, endRun(runId, "ended"));
+    assert.equal(await next(folder, application), false);
+    await atTime(folder, NOW + MINUTE, chooseCv(application, maps, "en"));
+    assert.equal(await next(folder, application), true);
+  }));
+
+void test("the person's yes on the site, and an approved CV with no fill yet, are left over", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await recorded(folder, false);
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+    await atTime(folder, NOW, askSite(runId, "apply.workable.example"));
+    await atTime(folder, NOW, endRun(runId, "ended"));
+    assert.equal(await next(folder, application), false);
+    await atTime(
+      folder,
+      NOW + MINUTE,
+      answerSite(application, {
+        domain: "apply.workable.example",
+        asked: iso(NOW),
+        confirmed: true,
+      }),
+    );
+    assert.equal(await next(folder, application), true);
+  }));
+
+void test("the form of a fill is the person's to hand back, so it is never left over", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    assert.equal(await next(folder, application), false);
+  }));
+
+void test("a run of a backup to be restored waits for Continue, and one cut off later goes on", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, LATER, Effect.andThen(endWorkingRuns, waitForContinue));
+    assert.deepEqual(await goingOn(folder), []);
+    await atTime(folder, LATER, startRun(application, "codex"));
+    assert.deepEqual(await goingOn(folder, LATER + MINUTE), [{ application, link: LINK }]);
+  }));
