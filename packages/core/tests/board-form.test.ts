@@ -123,6 +123,22 @@ void test("a yes to a board stays a board's when the agent then calls the page t
     assert.deepEqual(sites, []);
   }));
 
+void test("a yes to an employer's site is no yes to a board's form on the same host", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await recorded(folder, false);
+    const due = () => atTime(folder, NOW, dueTurn(application));
+    const employers = { ...ON_BOARD, kind: "employer_site" as const };
+    await atTime(folder, NOW, proposeRoute(runId, employers));
+    await atTime(folder, NOW, askSite(runId, HOST));
+    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    assert.equal(await due(), "fit");
+    await atTime(folder, NOW, proposeRoute(runId, ON_BOARD));
+    assert.equal(await due(), "job");
+    await atTime(folder, NOW, askSite(runId, HOST));
+    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    assert.equal(await due(), "fit");
+  }));
+
 void test("a no to an employer's site is remembered until another site is asked about, and a no to a board is not one", () =>
   inFolder(async (folder) => {
     const { application, runId } = await recorded(folder, false);

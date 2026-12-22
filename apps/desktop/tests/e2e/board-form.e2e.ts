@@ -85,6 +85,7 @@ async function boardCard(page: Page, say: Say, link: string) {
   const { host, pathname } = new URL(link);
   await shown(card.getByText(`${host}${pathname}`), { timeout: STEP_MS });
   await shown(card.getByText(say("site.board"), { exact: true }));
+  await shown(card.getByText(say("site.boardRisk"), { exact: true }));
   return card;
 }
 
@@ -177,6 +178,7 @@ for (const [language, appearance] of journeys)
           .locator("[data-part=feed] p")
           .filter({ hasText: say("feed.signInSite") });
         await shown(where.getByText(new URL(BOARD).host, { exact: true }));
+        await shown(where.getByText(say("feed.signInNext"), { exact: true }));
         await page.screenshot({ path: join(shots, `${language}-sign-in.png`) });
         await signIn(app, say);
         const card = await boardCard(page, say, BOARD);
@@ -250,6 +252,7 @@ for (const [language, appearance] of looks)
         await untilKind(page, "pack");
         await shown(page.locator('[data-part="pack-card"]'), { timeout: STEP_MS });
         await shown(page.getByText(say("site.boardRefused"), { exact: true }));
+        await page.locator('[data-part="pack-card"]').scrollIntoViewIfNeeded();
         await page.screenshot({ path: join(shots, `${name}-pack.png`) });
         // One turn read the board, and none looked for another site or filled a field.
         assert.equal(heard(userData, "ac_browser_navigate").length, 1);

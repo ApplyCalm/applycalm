@@ -111,7 +111,7 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 2. A card shows the board's address and asks whether to fill the form there. It asks the user to check that the address is the board they know, and says that some job boards, LinkedIn and Indeed among them, do not allow automated tools and may limit the account.
 3. After a yes, the journey is Journey B from step 4. The user opens the form with the board's own button, such as Easy Apply, and hands the tab back. The agent fills each step and stops at the end. The user presses the button that sends.
 
-After a no, or when the board's form cannot be filled, ApplyCalm prepares a pack (tailored CV and drafted answers), and the user applies on the board by hand, in a tab where the agent is switched off. The owner chose the board's own form on 2026-12-22, in place of the choice of 2026-12-08 that the agent fills nothing there.
+After a no, ApplyCalm prepares a pack (tailored CV and drafted answers), and the user applies on the board by hand, in a tab where the agent is switched off. The owner chose the board's own form on 2026-12-22, in place of the choice of 2026-12-08 that the agent fills nothing there.
 
 **C2. The employer asks for email.** ApplyCalm drafts the email and opens it in the user's own mail app, with the tailored CV shown in the file manager ready to attach. The user sends it. ApplyCalm does not connect to email accounts for sending.
 
