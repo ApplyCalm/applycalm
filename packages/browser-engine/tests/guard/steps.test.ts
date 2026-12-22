@@ -20,13 +20,6 @@ void test("a button that goes to the next step or adds a part of the form is a s
     "Add education",
     "Add another job",
     "Save and add another",
-    "التالي",
-    "الخطوة التالية",
-    "الصفحة التالية",
-    "متابعة",
-    "حفظ ومتابعة",
-    "إضافة",
-    "أضف وظيفة أخرى",
   ])
     assert.equal(namesStep(name), true, name);
 });
@@ -63,6 +56,11 @@ void test("a button that may send, sign in, agree, attach or do something else i
     "Add attachment",
     "Add CV",
     "Add resume",
+    "Add photos",
+    "Add videos",
+    "Add resumes",
+    "Add cards",
+    "Continue by submitting",
     "Add to favourites",
     "Add card",
     "Back",
@@ -73,12 +71,50 @@ void test("a button that may send, sign in, agree, attach or do something else i
     "Yes",
     "Discontinue",
     "Do not continue",
+  ])
+    assert.equal(namesStep(name), false, name);
+});
+
+void test("the Arabic names are read as the English ones are", () => {
+  for (const name of [
+    "التالي",
+    "الخطوة التالية",
+    "الصفحة التالية",
+    "متابعة",
+    "حفظ ومتابعة",
+    "إضافة",
+    "أضف وظيفة أخرى",
+    "اذهب إلى الصفحة التالية",
+    "الانتقال إلى الخطوة التالية",
+    "المتابعة للخطوة التالية",
+    "متابعة إلى الأسئلة",
+  ])
+    assert.equal(namesStep(name), true, name);
+  for (const name of [
     "إرسال",
     "تقديم",
     "إنهاء",
     "موافقة ومتابعة",
     "المتابعة باستخدام جوجل",
     "متابعة وإرسال",
+    "متابعة مع جوجل",
+    "المتابعة بحساب جوجل",
+    "المتابعة عبر لينكد إن",
+    "متابعة للتقديم",
+    "المتابعة لتقديم الطلب",
+    "المتابعة للدفع",
+    "المتابعة لتسجيل الدخول",
+    "متابعة للدخول",
+    "متابعة بالبريد الإلكتروني",
+    "متابعة بالإيميل",
+    "المتابعة عن طريق غوغل",
+    "إضافة فيديو",
+    "إضافة بطاقتك",
+    "إضافة سيرتك الذاتية",
+    "أضف للمفضلة",
+    "إضافة مرفقات",
+    "إضافة مستندات",
+    "إضافة الملفات",
     "إضافة ملف",
     "أضف إلى المفضلة",
     "رجوع",

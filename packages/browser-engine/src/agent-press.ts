@@ -20,8 +20,8 @@ export interface Sent {
 
 /** What the agent pressed. */
 export interface PressKind {
-  /** The address the button's form goes to with its fields in it, when it sends one by GET. */
-  readonly submitsTo?: string | undefined;
+  /** The names of the fields of the button's form, which its page may send in an address. */
+  readonly fields?: readonly string[];
   /** The button answers a question, so the page may save the answer as it saved the others. */
   readonly answers?: boolean;
 }
@@ -40,14 +40,18 @@ interface Press extends PressKind {
 }
 
 const presses = new WeakMap<object, Press>();
-// The presses that may still count, for a request no page owns, as one of a service worker.
-const live = new Set<Press>();
+// The pages whose press may still count, for a request no page owns, as one of a service worker.
+const live = new Set<object>();
+// The pages that closed since the agent pressed there, which the person can no longer act in.
+const gone = new Set<object>();
 // Which presses each request may belong to, until the request ends.
 const runs = new Map<number, readonly Press[]>();
 // The addresses each page saved to by itself, as a form that keeps each field as it is filled does.
 const saves = new WeakMap<object, Set<string>>();
 // The addresses each page was stopped from sending to, which are never such a save.
 const stopped = new WeakMap<object, Set<string>>();
+// When the person last let go what each page held. What it sends just after is no such save either.
+const letGo = new WeakMap<object, number>();
 
 /** `page` tried at `at` to send something and was stopped, so whatever it sends later is held too. */
 export function pressTried(page: object, at: number): void {
@@ -62,7 +66,7 @@ export function pressOn(page: object, at: number): boolean {
   if (press.tried || press.lasts) return true;
   const busy = press.running.size > 0 || at - press.last <= QUIET_MS;
   if (busy && at - press.from <= MOST_MS) return true;
-  presses.delete(page);
+  endIn(page);
   return false;
 }
 
@@ -81,19 +85,24 @@ export function pressSettled(page: object, at: number, quiet?: number): boolean 
 /** The agent acts on `page` again, which ends the hold of an answer it pressed before. */
 export function answerOver(page: object): void {
   const press = presses.get(page);
-  if (press?.answers === true && !press.tried && !press.lasts) presses.delete(page);
+  if (press?.answers === true && !press.tried && !press.lasts) endIn(page);
 }
 
-/** The presses that count at `at`. One is over once the person acts in the page it was in. */
-function pressesOn(at: number): readonly Press[] {
-  for (const press of live)
-    if (!pressOn(press.page, at) || presses.get(press.page) !== press) live.delete(press);
-  return [...live];
-}
-
-/** The pages with a press of the agent's that counts at `at`. */
+/** The pages in which a press of the agent's counts at `at`. */
 export const pressedPages = (at: number): readonly object[] =>
-  pressesOn(at).map(({ page }) => page);
+  [...live].filter((page) => pressOn(page, at));
+
+/** The agent's press counts in `page` no more. */
+function endIn(page: object): void {
+  presses.delete(page);
+  live.delete(page);
+}
+
+/** `press` counts in `page` from now on. */
+function countIn(page: object, press: Press): void {
+  presses.set(page, press);
+  live.add(page);
+}
 
 /** The page whose button the agent pressed for what `page` sends now, if it pressed one. */
 export const pressedFor = (page: object): object | undefined => presses.get(page)?.page;
@@ -116,49 +125,74 @@ export function agentPressed(
 ): void {
   const now = { page, from: at, last: at, tried: false, running: new Set<number>() };
   const press = { ...kind, ...now, lasts: stands(page) };
-  presses.set(page, press);
+  countIn(page, press);
   // A page with an unanswered try of its own keeps a hold that lasts, and lends this one none.
-  for (const each of reached) presses.set(each, stands(each) ? { ...press, lasts: true } : press);
-  live.add(press);
+  for (const each of reached) countIn(each, stands(each) ? { ...press, lasts: true } : press);
 }
 
 /** Gives `opened`, a page that `opener` opened, the agent's press in `opener`, if there is one. */
 export function pressCarried(opener: object, opened: object): void {
   const press = presses.get(opener);
-  if (press !== undefined) presses.set(opened, press);
+  if (press !== undefined) countIn(opened, press);
 }
 
-/** The person pressed in `page`, or let go what it holds, so what it sends now is theirs. */
+/** The person pressed in `page`, so what it sends now is theirs. */
 export function personActs(page: object): void {
-  presses.delete(page);
+  endIn(page);
+  // A page that is gone hears no press, so this one answers what its worker tried for it too.
+  for (const each of gone) {
+    if (stands(each)) endIn(each);
+    if (!presses.has(each)) gone.delete(each);
+  }
 }
 
-/** The agent has `page` again at `at`, whose last try to send was stopped: the next is held too. */
-export function pressRenewed(page: object, at: number): void {
-  if (!stands(page)) return;
-  presses.delete(page);
-  agentPressed(page, at);
+/** The person let go at `at` what `page` held, which counts as their press in it. */
+export function personLetsGo(page: object, at: number): void {
+  letGo.set(page, at);
+  personActs(page);
 }
 
-// The pages that talk to their own site over a socket, whose words show as no request.
+/** `page` closed. A worker it gave its form to can still send, so its press goes on counting. */
+export function pageGone(page: object): void {
+  if (presses.has(page)) gone.add(page);
+}
+
+// The pages ApplyCalm itself opens an address in now, and whether the person gave it the address.
+const loading = new WeakMap<object, boolean>();
+
+/**
+ * Runs `load`, which opens an address in `page`. Once it shows one the person gave the tab, as
+ * another job's link is, what the page before tried holds nothing more.
+ */
+export async function loadsIn<A>(
+  page: object,
+  persons: boolean,
+  load: () => Promise<A>,
+): Promise<A> {
+  loading.set(page, persons);
+  try {
+    return await load();
+  } finally {
+    loading.delete(page);
+  }
+}
+
+// The pages that talk over a socket, whose words show as no request.
 const talking = new WeakSet<object>();
 
 /** `page` shows another document, which saved nothing yet and opened no socket. */
 export function pageLeft(page: object): void {
   saves.delete(page);
   talking.delete(page);
+  if (loading.get(page) === true) personActs(page);
 }
 
-// The last two names of a host, so "live.orchard-lane.example" is of "www.orchard-lane.example".
-// Two sites that share a last name such as "co.uk" count as one, which only holds the agent back.
-const nearSite = (url: string) => URL.parse(url)?.hostname.split(".").slice(-2).join(".");
-
-/** `page` opens a socket to `url` from its frame at `frame`. A help desk's own is no concern. */
-export function noteSocket(page: object, url: string, frame: string): void {
-  if (nearSite(url) === nearSite(frame)) talking.add(page);
+/** `page` opens a socket to `url`. A help desk's or a counter's own takes no form. */
+export function noteSocket(page: object, url: string): void {
+  if (!isOf(HELP_DESKS, url) && !counts(url)) talking.add(page);
 }
 
-/** Whether what `page` tells its site may show as no request, so that nothing can hold it. */
+/** Whether what `page` sends may show as no request, so that nothing can hold it. */
 export const talksBySocket = (page: object): boolean => talking.has(page);
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -188,20 +222,38 @@ const COUNTERS = [
   "segment.io",
   "sentry.io",
 ];
+// Services whose chat a site shows in a corner of its page. Their sockets take no form of the site.
+const HELP_DESKS = [
+  "crisp.chat",
+  "drift.com",
+  "freshchat.com",
+  "intercom.io",
+  "livechatinc.com",
+  "tawk.to",
+  "tidio.co",
+  "zopim.com",
+];
 // Datadog's hosts have a name of their own for each region, as browser-intake-us5-datadoghq.com.
 const DATADOG = /^browser-intake-(?:[a-z0-9]+-)?datadoghq\.(?:com|eu)$/;
 
-/** Whether `url` goes to a service that counts visits or errors. */
-function counts(url: string): boolean {
-  const host = URL.parse(url)?.hostname ?? "";
-  return DATADOG.test(host) || COUNTERS.some((one) => host === one || host.endsWith(`.${one}`));
+const hostOf = (url: string): string => URL.parse(url)?.hostname ?? "";
+
+/** Whether `url` goes to one of `sites`, or to a host under one. */
+function isOf(sites: readonly string[], url: string): boolean {
+  const host = hostOf(url);
+  return sites.some((one) => host === one || host.endsWith(`.${one}`));
 }
 
-/** Whether `sent` is the form of `submitsTo`, whose fields go in its address. */
-function carriesFields({ url, type }: Sent, submitsTo: string | undefined): boolean {
-  const [to, form] = [URL.parse(url), URL.parse(submitsTo ?? "")];
-  if (to === null || form === null || !NAVIGATIONS.has(type) || to.search === "") return false;
-  return to.origin === form.origin && to.pathname === form.pathname;
+/** Whether `url` goes to a service that counts visits or errors. */
+const counts = (url: string): boolean => DATADOG.test(hostOf(url)) || isOf(COUNTERS, url);
+
+/**
+ * Whether `sent` takes `page` or a frame of it to an address that carries one of `fields`, as a
+ * form sent by GET does, wherever it goes. ApplyCalm's own opening of an address is none.
+ */
+function carriesFields(page: object, { url, type }: Sent, fields: readonly string[]): boolean {
+  if (!NAVIGATIONS.has(type) || (type === "mainFrame" && loading.has(page))) return false;
+  return [...(URL.parse(url)?.searchParams.keys() ?? [])].some((name) => fields.includes(name));
 }
 
 const sends = ({ method }: Sent): boolean => !READS.has(method.toUpperCase());
@@ -223,28 +275,36 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
   const press = pressOn(page, at) ? presses.get(page) : undefined;
   const saved = saves.get(page) ?? new Set();
   if (press === undefined) {
-    const own = sent.pressed !== true && stopped.get(page)?.has(sent.url) !== true;
+    const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
+    const own = !theirs && stopped.get(page)?.has(sent.url) !== true;
     if (sends(sent) && own) saves.set(page, saved.add(sent.url));
     return "pass";
   }
   if (sends(sent) && reports(sent)) return "drop";
-  const saving = (press.answers === true || press.page !== page) && saved.has(sent.url);
-  if (saving || !(sends(sent) || carriesFields(sent, press.submitsTo))) {
+  const saving = press.answers === true && saved.has(sent.url);
+  if (saving || !(sends(sent) || carriesFields(page, sent, press.fields ?? []))) {
     waitFor(sent.id, at, [press]);
     return "pass";
   }
   press.tried = true;
+  saved.delete(sent.url);
   stopped.set(page, (stopped.get(page) ?? new Set()).add(sent.url));
   return "hold";
 }
 
 /**
- * What happens to a request no page owns, as one of a service worker. While a press counts it may
- * be the pressed page's own. No tab can show one that would wait, so it is stopped and counts as a
- * try of each such page.
+ * What happens to a request no page owns, as one of a service worker. While a press counts in a
+ * page that `mayUse` the worker, it may be that page's own. No tab can show one that would wait, so
+ * it is stopped and counts as a try of each such page.
  */
-export function weighNobodys(sent: Sent, at: number): "pass" | "drop" | "hold" {
-  const on = pressesOn(at);
+export function weighNobodys(
+  sent: Sent,
+  at: number,
+  mayUse: (page: object) => boolean = () => true,
+): "pass" | "drop" | "hold" {
+  const on = pressedPages(at)
+    .filter(mayUse)
+    .flatMap((page) => presses.get(page) ?? []);
   if (on.length === 0) return "pass";
   if (!sends(sent)) {
     waitFor(sent.id, at, on);

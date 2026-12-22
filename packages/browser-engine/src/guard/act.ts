@@ -167,6 +167,10 @@ export function submitsForm(element: Element): boolean {
   return type !== "button" && type !== "reset" && element.inForm;
 }
 
+/** Whether only the browser's own press reaches `element`: a button of any type but "button". */
+export const pressedByBrowser = (element: Element): boolean =>
+  submitsForm(element) || (tagOf(element) === "button" && typeOf(element) !== "button");
+
 /** An element pressing does something with: a button, a link, or an input that acts as one. */
 function pressable(element: Element): boolean {
   const tag = tagOf(element);

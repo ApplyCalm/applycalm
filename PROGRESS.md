@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Lists and answer buttons are on `main`. On `hold-agent-presses`: Next, Continue and Add another, with what the page then sends held. Next action: its council, then score employers' own sites.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Lists and answer buttons are on `main`. On `hold-agent-presses`: Next, Continue and Add another, with what the page then sends held. Next action: its second council round, then score employers' own sites.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -19,7 +19,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 7. Done.
 8. For Phase 2 Codex sign-in, use T3 Code’s `CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts`. Settle eligibility, token storage, Codex home and button branding with the owner ([roadmap](./docs/ROADMAP.md)).
 9. Before the browser or the guard ships, look again at two settings of a person's build: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
-10. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them.
+10. Before the first message with a plural, teach the message check each language's plural keys from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic.
 11. Done.
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
 13. Done.
@@ -37,7 +37,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of PR 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
 27. Done.
-28. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
+28. Ask the owner whether the logical-layout check may pass Word's `w:pgMar`, which has only `w:left` and `w:right` (rule 20). Until then the DOCX has Word's default margins, not the PDF's.
 29. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02, once keeping both sides of PROGRESS.md (item 24) and once dropping dev mode's lines from `main.ts`.
 30. Record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
@@ -364,6 +364,7 @@ The stack holds 235 to 246.
 361. Send the provider the page showed with a new search, as Try again does, so a default picked meanwhile does not take it (PR 394).
 362. PR 394: a failed import names the sign-in of the provider now in Settings, Check again can show an older answer, the four new tools get no proxy variables, and Favorites shows no state of theirs.
 363. PR 397: read a native radio's plain-text question, refuse a tick once its node serves another question, and press an answer its own label wraps.
+364. PR 398: tell of a worker's send stopped between acts, and of one of several sent together that failed. Send a held request's retries once and none after their own press. Drop aborted ones. Open no file dialog for an answer.
 
 ## Questions
 
@@ -377,4 +378,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Hold what a site's worker and its other tabs send after the agent's press.
+- 2026-12-22 Close the gaps the council found in the hold after a press.

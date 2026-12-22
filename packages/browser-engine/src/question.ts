@@ -74,13 +74,18 @@ function itemsOnPage(_: unknown, { kit, selectors }: { kit: Kit; selectors: Sele
   const { call, listOf, charge, state } = kit;
   const is = (node: unknown, selector: string) =>
     call("Element", "matches", node, selector) === true;
-  // The label of a button that holds no words is that answer's own, and not the question's.
+  // A label that says what its button says, or that names a button with no words, is that answer's
+  // own, and not the question's.
   const namesButton = (node: unknown): boolean => {
     if (!is(node, "label")) return false;
     const control = call("HTMLLabelElement", "control", node);
     if (control === null || !is(control, selectors.buttons) || is(control, "input")) return false;
-    const held = call("Node", "textContent", control);
-    return typeof held === "string" && held.trim() === "";
+    const [says, holds] = [node, control].map((one) => {
+      const text = call("Node", "textContent", one);
+      return typeof text === "string" ? text.trim().toLowerCase() : undefined;
+    });
+    if (says === undefined || holds === undefined) return false;
+    return says.startsWith(holds) || holds.startsWith(says);
   };
   const itemsOf: ItemsOf = (node) => {
     charge(1);
@@ -113,7 +118,9 @@ function aroundOnPage(
   const { call, state } = kit;
   const nameOf = (block: unknown): string => {
     if (call("Node", "nodeType", block) !== 1) return "";
-    const by = kit.idRefs(block, "aria-labelledby").map((one) => call("Node", "textContent", one));
+    // An id no element has names nothing, and the block's own label then does.
+    const named = kit.idRefs(block, "aria-labelledby").filter((one) => (one ?? null) !== null);
+    const by = named.map((one) => call("Node", "textContent", one));
     const said = by.length > 0 ? by : [call("Element", "getAttribute", block, "aria-label")];
     const name = said.filter((one) => typeof one === "string").join(" ");
     kit.charge(name.length);

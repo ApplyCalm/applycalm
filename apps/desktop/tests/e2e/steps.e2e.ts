@@ -13,17 +13,39 @@ const ACTED = { acted: true };
 const PERSONS = { handoff: "button_needs_human" };
 const POSTED = { ...PERSONS, pagePosted: true };
 const SITE = new URL(forms.pageUrl("steps")).host;
+const OTHER = SITE.replace("127.0.0.1", "localhost");
 // What a press makes others send: a tab, a worker, and the site the person let a request go to.
 const BEYOND_THE_PAGE = {
   // A window the page opened before is held with it, as the page's scripts reach it.
   reaches: {
     script: { answer: POSTED, sites: [SITE] },
     form: { answer: POSTED, sites: [SITE] },
+    // The page wakes once what it waits for in the other window is dropped.
+    waits: { answer: POSTED, sites: [SITE] },
+    pressed: ["woke"],
   },
   // No tab can show what a worker sends, so it is stopped, and the agent hands the form over.
   works: { answer: POSTED, sites: [], pressed: ["stopped"], again: "stopped" },
-  // The person let go what goes to the site, so what the site moves elsewhere waits again.
-  moves: { answer: POSTED, sites: [SITE, SITE.replace("127.0.0.1", "localhost")] },
+  // A tab of the site that the page cannot reach still hears of the press.
+  tells: { sends: { answer: POSTED, sites: [SITE] }, live: PERSONS },
+  // A worker of another site is no part of the press.
+  elsewhere: { answer: POSTED, sent: "sent" },
+  // The person let go what goes to the site, so what the site moves elsewhere waits again, and so
+  // does what the page sent to another site with it.
+  moves: { answer: POSTED, sites: [SITE, OTHER] },
+  spreads: { answer: POSTED, sites: [SITE, OTHER] },
+};
+const REFUSED = {
+  submit: PERSONS,
+  google: PERSONS,
+  file: PERSONS,
+  link: PERSONS,
+  reset: PERSONS,
+  unconfirmed: { handoff: "site_not_confirmed" },
+  // What a page says over a socket shows as no request, so no press there can be held.
+  live: PERSONS,
+  hosted: PERSONS,
+  quiet: ACTED,
 };
 
 void test(
@@ -40,8 +62,9 @@ void test(
         // What counts visits is stopped, and asks nothing of the person.
         counts: ACTED,
         chooses: ACTED,
+        untyped: ACTED,
         held: 0,
-        pressed: ["next", "handled", "drawn", "uncounted", "chooses"],
+        pressed: ["next", "handled", "drawn", "uncounted", "chooses", "untyped"],
         added: 1,
         // No file dialog of this computer opens over the person's windows.
         intercepted: true,
@@ -55,41 +78,41 @@ void test(
         after: ["saved", "saved again"],
       },
       asks: { answer: POSTED, sites: [SITE] },
-      retries: { answer: POSTED, sites: [SITE, SITE] },
+      retries: { answer: POSTED, sites: [SITE, SITE], holds: true },
       opens: { answer: POSTED, sites: [SITE] },
       // The page wakes unsent, and the person presses its button themselves.
       freezes: { answer: POSTED, sites: [SITE], pressed: ["woke"] },
       floods: { answer: POSTED, sites: [SITE], sent: true, after: ["flooded", "over"] },
       ...BEYOND_THE_PAGE,
+      // The draft goes with the form the page sent after it, on the form's line.
+      drafts: { answer: POSTED, sites: [SITE, SITE], sent: true },
       posts: { answer: POSTED, sites: [SITE], stays: true },
       carries: { answer: POSTED, sites: [SITE], stays: true },
-      refused: {
-        submit: PERSONS,
-        google: PERSONS,
-        file: PERSONS,
-        link: PERSONS,
-        reset: PERSONS,
-        unconfirmed: { handoff: "site_not_confirmed" },
-        // What a page says over a socket shows as no request, so no press there can be held.
-        live: PERSONS,
-      },
+      turned: { answer: POSTED, sites: [SITE], stays: true },
+      refused: REFUSED,
       // The page saved to this address by itself before, and sent nothing to the other.
       answers: { saved: ACTED, held: 0, sends: POSTED, sites: [SITE] },
+      // A stopped turn waits for no answer of the site.
+      stops: { soon: true, held: 0 },
       // The person's own press sends at once, just after the agent's.
       person: { held: 0 },
       // The next act waits until the press can no longer be what sends.
       typed: { answer: ACTED, waited: true },
+      goesElsewhere: { held: true, anew: false },
     });
     const sent = forms.requests.filter(({ method }) => method !== "GET");
     const paths = sent
       .map(({ method, path }) => `${method} ${path}`)
-      .filter((one) => !/\/(?:saves|flood)$/.test(one));
-    // The four of Send it, and the one of the person's own press. None came to /moved-off.
+      .filter((one) => !/\/(?:saves|parts|flood|silent)$/.test(one));
+    // Those of Send it, the other site's worker's and the person's own. None came to /moved-off.
     assert.deepEqual(paths.toSorted(), [
       "POST /applications",
       "POST /applications",
       "POST /applications",
+      "POST /applications",
+      "POST /applications",
       "POST /moves-off",
+      "PUT /draft",
       "PUT /draft",
     ]);
     assert.equal(

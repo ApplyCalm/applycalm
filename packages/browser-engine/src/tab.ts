@@ -16,7 +16,7 @@ import {
   type WindowOpenHandlerResponse,
   webContents as contents,
 } from "electron";
-import { pageLeft, pressCarried, pressTried } from "./agent-press.ts";
+import { pageLeft, personActs, pressCarried, pressTried } from "./agent-press.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
@@ -470,6 +470,8 @@ function lockPage(tabs: Tabs, page: WebContents): void {
 async function openIn(tabs: Tabs, page: WebContents, address: URL | undefined): Promise<void> {
   // Reloading the temporary blank page would cancel the requested site.
   if (address === undefined && preparing(page)) return;
+  // The person opens it, so what the page before tried for the agent's press is over.
+  personActs(page);
   if (address === undefined) return page.reload();
   return openAddress(page, address, { window: tabs.window, limit: LOAD_LIMIT_MS }, (reason) => {
     if (reason) tabs.failed.set(page, { reason, retry: address });
@@ -510,6 +512,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   failedLoadOf(page);
   const onShown = <T>(act: (shown: WebContents) => T) => {
     const shown = shownPage(tabs);
+    if (shown !== undefined) personActs(shown);
     return shown === undefined ? undefined : act(shown);
   };
   return {

@@ -3,7 +3,7 @@
 // change here is the owner's to read line by line (rule 28).
 import { randomUUID } from "node:crypto";
 import type { OnBeforeRequestListenerDetails, Session, WebContents } from "electron";
-import { personActs, requestOver } from "./agent-press.ts";
+import { personLetsGo, requestOver } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { siteOf as webSiteOf } from "./guard/site.ts";
 
@@ -179,18 +179,18 @@ function stopOthers(holding: Holding): void {
 }
 
 /**
- * Lets go of the form `page`'s tab held, since its frame `frame` sent a newer one, and answers
- * with that form's id.
+ * Ends `prior`, which the tab held, since its frame `frame` sent a newer form, and gives what its
+ * scripts sent. That goes on with the newer one, as a page saves a draft and then sends its form.
  */
-function replace(page: WebContents, frame: number | undefined): string | undefined {
-  const prior = heldIn.get(page.id);
-  if (prior === undefined) return undefined;
+function replace(prior: Holding, frame: number | undefined): Also[] {
   forget(prior);
-  stopOthers(prior);
+  const { request, url, answer } = prior;
+  const others = prior.also.splice(0);
+  if (prior.script) return [{ request, url, answer }, ...others];
   // A newer form from the same frame has already ended the older one's navigation.
-  if (prior.frame === frame) prior.answer({ cancel: true });
+  if (prior.frame === frame) answer({ cancel: true });
   else stopIn(prior);
-  return prior.form.id;
+  return others;
 }
 
 /** The last form `page`'s tab held that ended unsent, which its next form replaces, once. */
@@ -211,36 +211,59 @@ export function holdForm(
   watch: FormWatch,
 ): void {
   const script = !loadsPage(details);
-  const prior = script ? heldIn.get(page.id) : undefined;
-  if (prior !== undefined) {
+  const prior = heldIn.get(page.id);
+  const one = { request: details.id, url: details.url, answer };
+  if (script && prior !== undefined) {
     if (prior.also.length >= MOST_TOGETHER) return answer({ cancel: true });
-    prior.also.push({ request: details.id, url: details.url, answer });
+    prior.also.push(one);
     return;
   }
   const frame = details.frame?.frameTreeNodeId;
-  const replaced = replace(page, frame) ?? lapsedIn(page);
-  const form = { id: randomUUID(), tab: page.id, site: siteOf(details.url) };
-  const sent = { form, page, request: details.id, url: details.url, frame, answer, watch };
-  const holding = { ...sent, script, also: [] };
-  held.set(form.id, holding);
-  heldRequests.set(details.id, holding);
-  heldIn.set(page.id, holding);
-  watch.held(form, replaced);
+  const also = prior === undefined ? [] : replace(prior, frame);
+  show({ page, watch, frame, script, ...one, also }, prior?.form.id ?? lapsedIn(page));
 }
 
-/** The person's Send it: lets the form `id` go, once. False when no form `id` is held. */
+/** Holds `sent` on a line of its own, or on the line of the form `replaced`. */
+function show(sent: Omit<Holding, "form">, replaced?: string): void {
+  const form = { id: randomUUID(), tab: sent.page.id, site: siteOf(sent.url) };
+  const holding = { ...sent, form };
+  held.set(form.id, holding);
+  heldRequests.set(sent.request, holding);
+  heldIn.set(form.tab, holding);
+  sent.watch.held(form, replaced);
+}
+
+/** Holds `others` again, which go to sites that the line of `sent`, just let go, did not name. */
+function waitAgain(sent: Holding, others: readonly Also[]): void {
+  const [first, ...also] = others;
+  if (first === undefined) return;
+  if (!sent.page.isDestroyed() && sent.watch.takes(sent.form.tab))
+    return show({ ...sent, ...first, script: true, also });
+  for (const { answer } of others) answer({ cancel: true });
+}
+
+/**
+ * The person's Send it: lets the form `id` go, once, with what its page sent to the same site. False
+ * when no form `id` is held.
+ */
 export function sendForm(id: string): boolean {
   const holding = held.get(id);
   if (holding === undefined) return false;
   forget(holding);
-  const others = holding.also.splice(0).map((one) => ({ ...holding, ...one, watch: UNSEEN }));
+  const all = holding.also.splice(0);
+  const others = all
+    .filter(({ url }) => sameSite(holding.url, url))
+    .map((one) => ({ ...holding, ...one, watch: UNSEEN }));
+  const elsewhere = all.filter(({ url }) => !sameSite(holding.url, url));
   for (const each of [holding, ...others]) {
     released.add(each.request);
     sending.set(each.request, each);
   }
   // What the page sends next goes on the person's press too, as after their press of its button.
-  personActs(holding.page);
+  personLetsGo(holding.page, Date.now());
   for (const { answer } of [holding, ...others]) answer({ cancel: false });
+  // Their line opens once whoever called has noted that this one went.
+  queueMicrotask(() => waitAgain(holding, elsewhere));
   return true;
 }
 
@@ -260,10 +283,11 @@ export function dropForms(forms?: ReadonlySet<string>): void {
   }
 }
 
-/** Drops what a script of `page` sent and its tab holds, for a page that stands still until then. */
+/** Drops what scripts of `page` sent and its tab holds, for a page that stands still until then. */
 export function dropScriptOf(page: WebContents): void {
-  const holding = heldIn.get(page.id);
+  const holding = page.isDestroyed() ? undefined : heldIn.get(page.id);
   if (holding?.script === true) dropForms(new Set([holding.form.id]));
+  else if (holding !== undefined) stopOthers(holding);
 }
 
 /** The request `request` reached its site, so a form Send it let go was sent. */

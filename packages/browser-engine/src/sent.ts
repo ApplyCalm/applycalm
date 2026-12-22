@@ -3,7 +3,7 @@
 import type { OnBeforeRequestListenerDetails, WebContents } from "electron";
 import {
   noteSocket,
-  personActs,
+  pageGone,
   pressedPages,
   type Sent,
   weighNobodys,
@@ -15,19 +15,36 @@ import { mayPost } from "./presses.ts";
 import { watchReach } from "./reach.ts";
 
 const watching = new WeakMap<WebContents, FormWatch>();
+// The origins the frames of each tab have shown, whose workers may still send for it.
+const shown = new WeakMap<object, Set<string>>();
 
 /** Shows what `page` may not send by itself through `watch`, from now on. */
 export function watchSent(page: WebContents, watch: FormWatch): void {
   watching.set(page, watch);
   watchReach(page);
-  // A page that is gone sends nothing, so its press stops no worker's request any more.
-  page.once("destroyed", () => personActs(page));
+  const origins = new Set<string>();
+  shown.set(page, origins);
+  page.on("did-frame-navigate", (_event, url) => {
+    const origin = URL.parse(url)?.origin;
+    if (origin !== undefined) origins.add(origin);
+  });
+  page.once("destroyed", () => pageGone(page));
+}
+
+/**
+ * Whether the worker that sends a request with `referrer` may be one of `page`. A worker can name
+ * no other site's address there, so one that names none may be any page's.
+ */
+function mayUse(page: object, referrer: string): boolean {
+  const from = URL.parse(referrer)?.origin;
+  return from === undefined || shown.get(page)?.has(from) !== false;
 }
 
 /** Weighs a request of no page, and tells of a stopped one each page it may have come from. */
-function weighWorkers(sent: Sent, at: number): boolean {
-  const fate = weighNobodys(sent, at);
-  if (fate === "hold") for (const page of pressedPages(at)) refusePost(page);
+function weighWorkers(sent: Sent, at: number, referrer: string): boolean {
+  const of = (page: object) => mayUse(page, referrer);
+  const fate = weighNobodys(sent, at, of);
+  if (fate === "hold") for (const page of pressedPages(at).filter(of)) refusePost(page);
   return fate === "pass";
 }
 
@@ -56,8 +73,9 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   const [page, at] = [details.webContents, Date.now()];
   const { id, method, url, resourceType: type } = details;
   const sent: Sent = { id, method, url, type };
-  if (page === undefined) return answer({ cancel: !weighWorkers(sent, at) });
-  if (type === "webSocket") noteSocket(page, url, details.frame?.url ?? page.getURL());
+  // Electron tells of no socket a worker opens, so only a page's own are known.
+  if (type === "webSocket" && page !== undefined) noteSocket(page, url);
+  if (page === undefined) return answer({ cancel: !weighWorkers(sent, at, details.referrer) });
   const fate = weighSent(page, { ...sent, pressed: mayPost(page, at) }, at);
   if (fate !== "hold") return answer({ cancel: fate === "drop" });
   refusePost(page);
