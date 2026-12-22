@@ -8,7 +8,7 @@ import { framesOf } from "./frames.ts";
 import { siteOf as webSiteOf } from "./guard/site.ts";
 import { pressedAfter } from "./presses.ts";
 import { askOf, onceEach } from "./repeats.ts";
-import { sendAnswered, sendLeft, sendOver } from "./send-watch.ts";
+import { type Failed, heldLeft, sendAnswered, sendMoved, sendOver } from "./send-watch.ts";
 
 /** A form a tab holds: its id, which Send it names once, its tab, and the site it goes to. */
 export interface HeldForm {
@@ -53,8 +53,6 @@ export type Answer = (response: { readonly cancel: boolean }) => void;
 interface Holding extends Also {
   readonly form: HeldForm;
   readonly page: WebContents;
-  /** The frame that sent it, by its frame tree node, found again when it must stop. */
-  readonly frame: number | undefined;
   readonly watch: FormWatch;
   /** When it went on a line of its own, since a press sent only what another site gets. */
   readonly aside?: number | undefined;
@@ -72,6 +70,8 @@ interface Also {
   readonly method: string;
   /** The address it goes to, whose site alone Send it lets it go to. */
   readonly url: string;
+  /** The frame that sent it, by its frame tree node, found again when it must stop. */
+  readonly frame: number | undefined;
   readonly answer: Answer;
   /** When it was held. */
   readonly at: number;
@@ -220,7 +220,8 @@ function replace(prior: Holding, frame: number | undefined): Also[] {
   forget(prior);
   const { request, ask, script, method, url, answer, at } = prior;
   const others = prior.also.splice(0);
-  if (script) return [{ request, ask, script, method, url, answer, at }, ...others];
+  const { frame: from } = prior;
+  if (script) return [{ request, ask, script, method, url, frame: from, answer, at }, ...others];
   // A newer form from the same frame has already ended the older one's navigation.
   if (prior.frame === frame) answer({ cancel: true });
   else stopIn(prior);
@@ -247,15 +248,16 @@ export function holdForm(
   const script = !loadsPage(details);
   const prior = heldIn.get(page.id);
   const { id: request, method, url } = details;
-  const one = { request, ask: askOf(details), script, method, url, answer, at: Date.now() };
+  const frame = details.frame?.frameTreeNodeId;
+  const ask = askOf(details);
+  const one = { request, ask, script, method, url, frame, answer, at: Date.now() };
   if (script && prior !== undefined) {
     if (prior.also.length >= MOST_TOGETHER) return answer({ cancel: true });
     prior.also.push(one);
     return;
   }
-  const frame = details.frame?.frameTreeNodeId;
   const also = prior === undefined ? [] : replace(prior, frame);
-  show({ page, watch, frame, ...one, also }, prior?.form.id ?? lapsedIn(page));
+  show({ page, watch, ...one, also }, prior?.form.id ?? lapsedIn(page));
 }
 
 /** Holds `sent` on a line of its own, or on the line of the form `replaced`. */
@@ -344,10 +346,8 @@ export function sendForm(id: string): boolean {
   }
   // What the page sends next goes on the person's press too, as after their press of its button.
   personLetsGo(holding.page, Date.now());
-  // A page load's requests come of one form, which the frame that sent it names.
-  const frame = framesOf(holding.page).find((each) => each.frameTreeNodeId === holding.frame);
-  for (const { request, method, url } of going)
-    sendLeft(holding.page, { id: request, method, url, frame }, !holding.script);
+  const lefts = going.map((one) => ({ ...one, id: one.request }));
+  heldLeft(holding.page, lefts, holding.request, !holding.script);
   for (const { answer } of going) answer({ cancel: false });
   // Their line opens once whoever called has noted that this one went.
   queueMicrotask(() => {
@@ -423,6 +423,11 @@ const NEVER_LEFT: ReadonlySet<string> = new Set([
 export const neverLeft = (error: string): boolean =>
   NEVER_LEFT.has(error) || error.startsWith("net::ERR_CERT_");
 
+function howFailed(error: string): Failed {
+  if (neverLeft(error)) return "neverLeft";
+  return error === "net::ERR_ABORTED" ? "dropped" : "noAnswer";
+}
+
 /**
  * The request `request` ended with `error`, without its site's answer: a form held is gone, and
  * one Send it let go had no answer, as the owner chose on 2026-12-04, since the site may have had
@@ -454,7 +459,10 @@ export function followForms(tabs: Session): void {
     if (!SENDS_AGAIN.has(details.statusCode)) {
       reached(details.id);
       sendAnswered(details.id, details.statusCode);
-    } else if (sending.has(details.id)) movedOn.add(details.id);
+    } else {
+      sendMoved(details.id);
+      if (sending.has(details.id)) movedOn.add(details.id);
+    }
   });
   tabs.webRequest.onResponseStarted((details) => {
     reached(details.id);
@@ -462,13 +470,13 @@ export function followForms(tabs: Session): void {
   });
   tabs.webRequest.onCompleted((details) => {
     requestOver(details.id, Date.now());
-    sendOver(details.id);
+    void sendOver(details.id);
     released.delete(details.id);
     movedOn.delete(details.id);
   });
   tabs.webRequest.onErrorOccurred((details) => {
     requestOver(details.id, Date.now());
-    sendOver(details.id);
+    void sendOver(details.id, howFailed(details.error));
     failed(details.id, details.error);
   });
 }

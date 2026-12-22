@@ -32,6 +32,7 @@ const statusNow = (page: Page) =>
   page.evaluate(async () => (await window.applycalm.listApplications())[0]?.status);
 /** Pictures of the feed's line in both looks, for the eye. */
 async function pictures(page: Page, name: string) {
+  await line(page).last().scrollIntoViewIfNeeded();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.screenshot({ path: join(shots, `${name}-${colorScheme}.png`) });

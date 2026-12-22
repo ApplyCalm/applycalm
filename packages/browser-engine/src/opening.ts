@@ -62,6 +62,9 @@ export function openedNothing(page: object): void {
   if (one !== undefined && unwaited.has(one)) opening.delete(page);
 }
 
+/** Whether ApplyCalm opens an address in `page` now, for the person or the agent. */
+export const opensNow = (page: object): boolean => opening.has(page);
+
 /** Whether `sent` asks for the address ApplyCalm opens in `page`, or where its site sent it on. */
 export function opensIt(page: object, { id, url, type }: Asked): boolean {
   const one = type === "mainFrame" ? opening.get(page) : undefined;

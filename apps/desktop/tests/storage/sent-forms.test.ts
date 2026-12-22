@@ -7,7 +7,7 @@ import { test } from "node:test";
 import type { SendEnd } from "@applycalm/browser-engine/send-watch";
 import { statusOf } from "@applycalm/core/applications";
 import { runsOf } from "@applycalm/core/runs";
-import { moveApplication } from "@applycalm/core/tracking";
+import { keptRecord, moveApplication } from "@applycalm/core/tracking";
 import { otherPosting, sentForms } from "../../src/main/sent-forms.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { approvedFill } from "./approved-fill.ts";
@@ -18,20 +18,28 @@ const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
 const SITE = "apply.orchard-lane.example";
 const runs = testFolder("sent-forms");
 
-/** Tells the watch that the form of an application ended as `end`, and gives what it kept. */
-async function after(end: Partial<SendEnd>, before?: "archived") {
+type Moves = readonly Parameters<typeof moveApplication>[1][];
+
+/**
+ * Tells the watch that the form of an application ended as `end`, and gives what it kept. The
+ * person moved the application `before` it left, and `meanwhile`, as it was on its way.
+ */
+async function after(end: Partial<SendEnd>, before: Moves = [], meanwhile: Moves = []) {
   const folder = mkdtempSync(join(runs, "sent-forms-"));
   const workspace = openWorkspace(folder);
   const application = await approvedFill(workspace, folder, [FORM]);
-  if (before !== undefined) await workspace(moveApplication(application, before));
+  const chooses = async (to: Moves) => {
+    for (const one of to) await workspace(moveApplication(application, one));
+  };
+  await chooses(before);
   const left: number[] = [];
+  const returned: number[] = [];
   const settled = Promise.withResolvers<void>();
-  const reading = Promise.withResolvers<unknown>();
+  const reads: Promise<unknown>[] = [];
   const watch = sentForms({
-    // Tells once the watch has read what it asked first, the application's status.
     workspace: (effect) => {
       const read = workspace(effect);
-      reading.resolve(read);
+      reads.push(read);
       return read;
     },
     runs: () => ({
@@ -41,12 +49,16 @@ async function after(end: Partial<SendEnd>, before?: "archived") {
         await move();
         return true;
       },
+      returnToWork: (id) => void returned.push(id),
     }),
     changed: () => settled.resolve(),
     failed: settled.reject,
   });
   assert.equal(watch.begins(4), undefined, "a tab no application has tells no one");
-  watch.begins(3)?.({ outcome: "applied", site: SITE, from: [FORM], ...end });
+  const tell = watch.begins(3);
+  await reads[0];
+  await chooses(meanwhile);
+  tell?.({ outcome: "applied", site: SITE, from: [FORM], shownAt: [FORM], ...end });
   const kept = async () => ({
     status: await workspace(statusOf(application)),
     noted: (await workspace(runsOf(application)))
@@ -54,7 +66,14 @@ async function after(end: Partial<SendEnd>, before?: "archived") {
       .flatMap(({ kind }) => (kind === "applied" || kind === "maybeSent" ? [kind] : [])),
     stopped: left.length,
   });
-  return { settled: settled.promise, reads: reading.promise, kept };
+  const moves = async () =>
+    (await workspace(keptRecord(folder, application))).moves.map(({ status }) => status);
+  // The watch reads the last move as the form leaves, and the status as its end comes.
+  const readStatus = async () => {
+    while (reads.length < 2) await new Promise((done) => setImmediate(done));
+    await reads[1];
+  };
+  return { settled: settled.promise, readStatus, kept, moves };
 }
 
 void test("a form its page said arrived moves the application and stops its turn", async () => {
@@ -64,9 +83,17 @@ void test("a form its page said arrived moves the application and stops its turn
 });
 
 void test("a form of an application the person moved out of work moves nothing and stops nothing", async () => {
-  const { reads, kept } = await after({}, "archived");
-  await reads;
+  const { readStatus, kept } = await after({}, ["archived"]);
+  await readStatus();
   assert.deepEqual(await kept(), { status: "archived", noted: [], stopped: 0 });
+});
+
+void test("a status the person chose while the form was on its way stays, and its line asks", async () => {
+  const chosen = ["applied", "in_progress"] as const;
+  const { settled, kept, moves } = await after({}, [], chosen);
+  await settled;
+  assert.deepEqual(await kept(), ASKS);
+  assert.deepEqual(await moves(), chosen);
 });
 
 const ASKS = { status: "in_progress", noted: ["maybeSent"], stopped: 0 };
@@ -76,6 +103,12 @@ for (const [what, end] of Object.entries({
   "of another posting of the employer's": {
     from: ["https://apply.orchard-lane.example/jobs/1234567/apply"],
   },
+  "in a frame of another posting's": {
+    from: [FORM, "https://apply.orchard-lane.example/embed?job=1234567"],
+  },
+  "whose thanks are on another posting's page": {
+    shownAt: ["https://apply.orchard-lane.example/jobs/1234567/thanks"],
+  },
   "of a site the person did not confirm": { from: ["https://jobs.example.org/apply"] },
 } satisfies Record<string, Partial<SendEnd>>))
   void test(`a form ${what} moves nothing, and its line asks`, async () => {
@@ -84,7 +117,7 @@ for (const [what, end] of Object.entries({
     assert.deepEqual(await kept(), ASKS);
   });
 
-void test("two addresses name two postings only when both give a number and none is the same", () => {
+void test("an address names another posting only when both give a number and none is the same", () => {
   const own = ["https://careers.example/jobs?gh_jid=4567890"];
   assert.equal(otherPosting(["https://careers.example/apply?token=4567890"], own), false);
   assert.equal(otherPosting(["https://careers.example/apply/step-2"], own), false);

@@ -44,6 +44,7 @@ import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startsOf } from "./job-start.ts";
 import { startAfterHandover, tabReaders } from "./job-handover.ts";
+import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
@@ -208,7 +209,7 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-export interface JobRuns extends Resumed, Endings {
+export interface JobRuns extends Resumed, Endings, TabUsers {
   readonly start: (sent: string, roleTitle?: string | null) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string) => Promise<StartResult>;
@@ -278,10 +279,6 @@ export interface JobRuns extends Resumed, Endings {
   readonly takeControl: (fill?: typeof FillTurnSchema.Type) => Promise<void>;
   readonly activity: (application: number) => ReturnType<typeof activityOf>;
   readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
-  /** The application owning `tabId` (child tab or primary), or undefined when none did since start. */
-  readonly tabUser: (tabId?: number) => number | undefined;
-  /** The application whose Send it may send a form held on `tabId` now. */
-  readonly sendsOn: (tabId: number) => number | undefined;
   /**
    * Whether no turn is at work, or the tab the one that drives it is the person's: they took it,
    * the agent handed it over, or a button the guard refused gave it to them. A turn that does not
@@ -547,9 +544,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       options.checkActivity?.();
       return browserActivityOf(runs);
     },
-    tabUser: readers.userOf,
+    ...tabUsers(readers),
     runForHold: (id) => heldRun(runs, id),
-    sendsOn: readers.sendsOn,
     personDrives: () => personDrives(runs),
     ...heldTabs(runs, () => readers.currentApplication()),
     ...endings(runs, starting),

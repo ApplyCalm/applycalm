@@ -22,8 +22,19 @@ const PAGES: Readonly<Record<string, string>> = {
     "<h1>Welcome back</h1><ul><li>Field engineer</li><li>Application submitted</li></ul>",
   ),
   "/sent/results": page("Results", "<h1>3 jobs</h1><p>Field engineer</p>"),
-  "/sent/saved": page("Step 2", "<h1>Step 2 of 3</h1><p>Your answers are saved.</p>"),
+  "/sent/saved": page(
+    "Step 2",
+    '<h1>Step 2 of 3</h1><p>Your answers are saved.</p><a href="/sent/thanks">Baker, sent in May</a>',
+  ),
+  // The form was only saved, and the page tells of an application of another day.
+  "/sent/mine": page(
+    "My applications",
+    "<h1>My applications</h1><h2>Baker</h2><p>Your application has been submitted.</p>",
+  ),
 };
+
+/** How long the site takes to refuse a form its page already gave thanks for. */
+const REFUSES_AFTER_MS = 1500;
 
 /** Answers a form or a page of the made-up sites, and gives whether `path` is one of theirs. */
 export function answerSent(path: string, response: ServerResponse): boolean {
@@ -34,6 +45,8 @@ export function answerSent(path: string, response: ServerResponse): boolean {
     response.writeHead(200, { "content-type": "application/json" }).end('{"ok":true}');
   else if (path === "/sent/broken")
     response.writeHead(500, { "content-type": "application/json" }).end('{"ok":false}');
+  else if (path === "/sent/late-refusal")
+    setTimeout(() => response.writeHead(422).end(), REFUSES_AFTER_MS);
   else return false;
   return true;
 }

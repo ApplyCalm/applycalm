@@ -1,0 +1,109 @@
+// What a tab showed as the person pressed in it, or as the guard held a form of it, which the
+// watch of sent forms (send-watch.ts) compares with what the tab shows once the site answered.
+import { Option, Schema } from "effect";
+import type { WebContents, WebFrameMain } from "electron";
+import { framesOf } from "./frames.ts";
+import type { PageSaid } from "./outcome.ts";
+import { finderOnPage, type PressedBy, saidOnPage, SELECTORS } from "./said-page.ts";
+import { kitOnPage } from "./written.ts";
+
+/** What each frame shows, by the frame's id. */
+export type Said = ReadonlyMap<number, PageSaid>;
+
+/** The page as it was when the person pressed. */
+export interface Look {
+  readonly page: WebContents;
+  readonly main: number | undefined;
+  readonly addresses: ReadonlyMap<number, string>;
+  readonly said: Promise<Said>;
+}
+
+// A page that stands still, or one that goes, gives no answer.
+const READ_LIMIT_MS = 2000;
+
+const looks = new WeakMap<WebContents, Look>();
+// The look of each held form, by its request, which nothing the person does in the tab before Send
+// it changes.
+const heldLooks = new Map<number, Look>();
+
+const readSaid = Schema.decodeUnknownOption(
+  Schema.Struct({
+    text: Schema.String,
+    fields: Schema.Array(Schema.String),
+    password: Schema.Boolean,
+    file: Schema.Boolean,
+    invalid: Schema.Boolean,
+    buttons: Schema.Array(Schema.String),
+    pressed: Schema.String,
+  }),
+);
+
+export const wait = (ms: number) =>
+  new Promise<undefined>((done) => setTimeout(done, ms, undefined));
+
+const nothing = () => undefined;
+
+/** What `frame` shows, or nothing when it cannot be read, as one that is leaving. */
+async function saidIn(frame: WebFrameMain, by: PressedBy): Promise<PageSaid | undefined> {
+  const finder = `(${String(finderOnPage)})((${String(kitOnPage)})())`;
+  const script = `(${String(saidOnPage)})(${finder}, "${by}", ${JSON.stringify(SELECTORS)})`;
+  const read = frame.executeJavaScript(script).then((said: unknown) => said, nothing);
+  return Option.getOrUndefined(readSaid(await Promise.race([read, wait(READ_LIMIT_MS)])));
+}
+
+/** What each of `frames` shows. */
+export async function saidBy(frames: readonly WebFrameMain[], by: PressedBy): Promise<Said> {
+  const each = frames.map(async (frame) => {
+    const id = frame.frameTreeNodeId;
+    const said = await saidIn(frame, by);
+    return said === undefined ? [] : [[id, said] as const];
+  });
+  return new Map((await Promise.all(each)).flat());
+}
+
+function lookNow(page: WebContents, by: PressedBy): Look {
+  const frames = framesOf(page);
+  return {
+    page,
+    main: frames[0]?.frameTreeNodeId,
+    addresses: new Map(frames.map((frame) => [frame.frameTreeNodeId, frame.url])),
+    said: saidBy(frames, by),
+  };
+}
+
+/** Notes what `page` shows now, as the person presses in it. */
+export const lookBefore = (page: WebContents, by: PressedBy): void =>
+  void looks.set(page, lookNow(page, by));
+
+/** The look of `page` as the person last pressed there. */
+export const lastLook = (page: WebContents): Look | undefined => looks.get(page);
+
+/** What `page` sends from now comes of no press, as what it saves while the person types. */
+export const forgetLook = (page: WebContents): void => void looks.delete(page);
+
+/** Gives `page`, which `opener` opened, what the opener showed as the person pressed there. */
+export function carryLook(opener: WebContents, page: WebContents): void {
+  const look = looks.get(opener);
+  if (look !== undefined) looks.set(page, look);
+}
+
+/** Gives `page`, which `opener` opened for a form the guard refused, what the opener shows now. */
+export const lookAtOpener = (opener: WebContents, page: WebContents): void =>
+  void looks.set(page, lookNow(opener, "held"));
+
+/**
+ * Keeps what `page` shows as the guard holds its request `request`. A tab opened only to send the
+ * form shows no page, so its look is of the page that opened it.
+ */
+export function lookHeld(page: WebContents, request: number): void {
+  const look = page.getURL() === "" ? looks.get(page) : lookNow(page, "held");
+  if (look !== undefined) heldLooks.set(request, look);
+}
+
+/** The person let the held `request` of `page` go, so what the page sends next has its look too. */
+export function lookLetGo(page: WebContents, request: number): void {
+  const look = heldLooks.get(request);
+  if (look !== undefined) looks.set(page, look);
+}
+
+export const heldLookOver = (request: number): void => void heldLooks.delete(request);

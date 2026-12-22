@@ -2,13 +2,18 @@
 // a line that asks (PRD, Journey B step 9).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect } from "effect";
 import { runsOf } from "../src/runs.ts";
-import { appliedByItself, noteMaybeSent } from "../src/sent-forms.ts";
+import { appliedByItself, lastMoveOf, noteMaybeSent } from "../src/sent-forms.ts";
 import { keptRecord, moveApplication } from "../src/tracking.ts";
 import { approved, atTime, inStore, iso, MINUTE, NOW, status } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
 const SITE = "apply.workable.example";
+
+/** Moves the application as its form's page said it arrived, with no move of the person's since. */
+const arrives = (application: number) =>
+  Effect.flatMap(lastMoveOf(application), (since) => appliedByItself(application, SITE, since));
 
 /** The events of the application's last run that this file is about. */
 const noted = async (folder: string, application: number) =>
@@ -19,7 +24,7 @@ const noted = async (folder: string, application: number) =>
 void test("a form its page said arrived moves the application to Applied, with the day and the status before", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
-    await atTime(folder, NOW + MINUTE, appliedByItself(application, SITE));
+    await atTime(folder, NOW + MINUTE, arrives(application));
     assert.deepEqual(await status(folder), [{ status: "applied" }]);
     assert.deepEqual(await noted(folder, application), [
       { kind: "applied", site: SITE, from: "in_progress", at: iso(NOW + MINUTE) },
@@ -33,10 +38,24 @@ void test("an application the person moved out of work first keeps the status th
   inFolder(async (folder) => {
     const application = await approved(folder);
     await atTime(folder, NOW + MINUTE, moveApplication(application, "archived"));
-    await atTime(folder, NOW + 2 * MINUTE, appliedByItself(application, SITE));
+    await atTime(folder, NOW + 2 * MINUTE, arrives(application));
     await atTime(folder, NOW + 2 * MINUTE, noteMaybeSent(application, SITE));
     assert.deepEqual(await status(folder), [{ status: "archived" }]);
     assert.deepEqual(await noted(folder, application), []);
+  }));
+
+void test("an application the person moved while its form was on its way keeps their choice, and its line asks", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const since = await inStore(folder, lastMoveOf(application));
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "applied"));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
+    const settling = appliedByItself(application, SITE, since);
+    assert.equal(await atTime(folder, NOW + 3 * MINUTE, settling), "maybeSent");
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    assert.deepEqual(await noted(folder, application), [
+      { kind: "maybeSent", site: SITE, at: iso(NOW + 3 * MINUTE) },
+    ]);
   }));
 
 void test("only the last form that may have been the application asks, and none once it is applied", () =>
@@ -48,7 +67,7 @@ void test("only the last form that may have been the application asks, and none 
     assert.deepEqual(await noted(folder, application), [
       { kind: "maybeSent", site: SITE, at: iso(NOW + 2 * MINUTE) },
     ]);
-    await atTime(folder, NOW + 3 * MINUTE, appliedByItself(application, SITE));
+    await atTime(folder, NOW + 3 * MINUTE, arrives(application));
     assert.deepEqual(
       (await noted(folder, application)).map(({ kind }) => kind),
       ["applied"],
@@ -58,7 +77,7 @@ void test("only the last form that may have been the application asks, and none 
 void test("the way back leaves both moves in the record, and only the first names the site", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
-    await atTime(folder, NOW + MINUTE, appliedByItself(application, SITE));
+    await atTime(folder, NOW + MINUTE, arrives(application));
     await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
     await atTime(folder, NOW + 3 * MINUTE, moveApplication(application, "applied"));
     const { moves } = await inStore(folder, keptRecord(folder, application));

@@ -1,22 +1,35 @@
 // Follows a form the person's own press sent, or their Send it, to what its site answered and what
 // the page says after, so the application can move to Applied by itself on any site (PRD, Journey B
 // step 9). It lets nothing go and holds nothing: the guard has decided before it is told.
-import { Option, Schema } from "effect";
-import type { WebContents, WebFrameMain } from "electron";
+import type { WebContents } from "electron";
 import { counts } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
-import { type Outcome, outcomeOf, type PageSaid, pressSends } from "./outcome.ts";
+import { type Outcome, outcomeOf, type PageSaid, pressSends, pressSubmits } from "./outcome.ts";
+import { opensNow } from "./opening.ts";
 import { agentActing, carryPress } from "./presses.ts";
-import { finderOnPage, type PressedBy, saidOnPage, SELECTORS } from "./said-page.ts";
-import { kitOnPage } from "./written.ts";
+import {
+  carryLook,
+  forgetLook,
+  heldLookOver,
+  lastLook,
+  lookAtOpener,
+  type Look,
+  lookBefore,
+  lookLetGo,
+  type Said,
+  saidBy,
+  wait,
+} from "./send-looks.ts";
 
 /** How a form the person sent ended, as far as the page tells. */
 export interface SendEnd {
   readonly outcome: Outcome;
   /** The host of the page that sent it. */
   readonly site: string;
-  /** The addresses of the page and of its frame that sent it. */
+  /** The addresses of the page and of its frames that sent it. */
   readonly from: readonly string[];
+  /** The addresses of the page that said it arrived, and of its frames. */
+  readonly shownAt: readonly string[];
 }
 
 /** Who hears how a form the person sent ended. */
@@ -26,121 +39,122 @@ export interface SendWatch {
 }
 
 /** A request the guard let go, as far as the watch needs it. */
-interface Left {
+export interface Left {
   readonly id: number;
   readonly url: string;
   readonly method: string;
-  readonly frame?: WebFrameMain | null | undefined;
+  /** The frame that sent it, by its frame tree node. */
+  readonly frame: number | undefined;
+  /** Chromium's name for what asked, as a beacon. */
+  readonly type?: string;
 }
 
-type Said = ReadonlyMap<number, PageSaid>;
-
-/** The page as it was when the person pressed. */
-interface Look {
-  readonly page: WebContents;
-  readonly main: number | undefined;
-  readonly addresses: ReadonlyMap<number, string>;
-  readonly said: Promise<Said>;
+/** How a request came to leave. */
+interface Leaving {
+  /** Whether the form itself loads a page, as no script's request does. */
+  readonly loads: boolean;
+  /** Whether the person's Send it let it go, which names a form whatever button began it. */
+  readonly letGo?: boolean;
+  /** Whether it left on the person's press. One that did not only joins what their press began. */
+  readonly pressed: boolean;
+  /** The page they pressed in, when it is another. */
+  readonly sender?: WebContents;
 }
 
 /** A form on its way, with every request the same press led to. */
 interface Sending {
   readonly page: WebContents;
   readonly before: Look;
-  readonly frame: number | undefined;
-  /** Whether the form itself loads a page, as no script's request does. */
+  readonly began: number;
+  readonly frames: Set<number>;
   loads: boolean;
+  letGo: boolean;
   readonly tell: (end: SendEnd) => void;
-  readonly waiting: Set<number>;
+  /** The requests no site has answered yet, and whether each left on the press. */
+  readonly open: Map<number, boolean>;
+  /** Whether a site had any of it. */
+  reached: boolean;
+  /** Whether a request of it never left this computer. */
+  lost: boolean;
   /** Until when the page is read, once its site answered. */
   until: number | undefined;
+  /** Whether the person pressed again since. */
+  pressedSince: boolean;
   over: boolean;
 }
 
 // How long a page may take to say thanks once its site answered, and how often it is read.
 const SAYS_WITHIN_MS = 10_000;
 const LOOK_EVERY_MS = 250;
-// A page that stands still, or one that goes, gives no answer.
-const READ_LIMIT_MS = 2000;
+// What the page sends by itself later keeps the watch no longer than this.
+const LATER_WITHIN_MS = 60_000;
+// The page must say it twice, so a word of thanks shown before a last request leaves counts for none.
+const TIMES_SAID = 2;
 
 const watches = new WeakMap<WebContents, SendWatch>();
-const looks = new WeakMap<WebContents, Look>();
 const sendings = new WeakMap<WebContents, Sending>();
 const byRequest = new Map<number, Sending>();
 
-const readSaid = Schema.decodeUnknownOption(
-  Schema.Struct({
-    text: Schema.String,
-    fields: Schema.Array(Schema.String),
-    password: Schema.Boolean,
-    file: Schema.Boolean,
-    invalid: Schema.Boolean,
-    buttons: Schema.Array(Schema.String),
-    pressed: Schema.String,
-  }),
-);
-
-const wait = (ms: number) => new Promise<undefined>((done) => setTimeout(done, ms, undefined));
-
-const nothing = () => undefined;
-
-/** What `frame` shows, or nothing when it cannot be read, as one that is leaving. */
-async function saidIn(frame: WebFrameMain, by: PressedBy): Promise<PageSaid | undefined> {
-  const finder = `(${String(finderOnPage)})((${String(kitOnPage)})())`;
-  const script = `(${String(saidOnPage)})(${finder}, "${by}", ${JSON.stringify(SELECTORS)})`;
-  const read = frame.executeJavaScript(script).then((said: unknown) => said, nothing);
-  return Option.getOrUndefined(readSaid(await Promise.race([read, wait(READ_LIMIT_MS)])));
-}
-
-/** What each frame of `page` shows, by the frame's id. */
-async function saidBy(page: WebContents, by: PressedBy): Promise<Said> {
-  const each = framesOf(page).map(async (frame) => {
-    const id = frame.frameTreeNodeId;
-    const said = await saidIn(frame, by);
-    return said === undefined ? [] : [[id, said] as const];
-  });
-  return new Map((await Promise.all(each)).flat());
-}
-
-/** Notes what `page` shows now, as the person presses in it or the guard holds a form of it. */
-export function lookBefore(page: WebContents, by: PressedBy): void {
-  const frames = framesOf(page);
-  looks.set(page, {
-    page,
-    main: frames[0]?.frameTreeNodeId,
-    addresses: new Map(frames.map((frame) => [frame.frameTreeNodeId, frame.url])),
-    said: saidBy(page, by),
-  });
-}
+const answered = ({ open, until }: Sending): boolean => until !== undefined && open.size === 0;
 
 /** Tells `watch` how each form the person sends from `page` ended, from now on. */
 export function watchSends(page: WebContents, watch: SendWatch): void {
   watches.set(page, watch);
-  page.on("before-mouse-event", (_event, { type }) => {
-    if (type === "mouseDown" && !agentActing()) lookBefore(page, "pointer");
+  // What the page shows after a newer press may be what that press opened.
+  const pressedAgain = () => {
+    const sending = sendings.get(page);
+    if (sending === undefined) return;
+    sending.pressedSince = true;
+    if (answered(sending)) void endAs(sending, "goesOn");
+  };
+  page.on("before-mouse-event", (_event, { type, clickCount = 1 }) => {
+    if (type !== "mouseDown" || agentActing()) return;
+    // The second press of a double click is the first one's.
+    if (clickCount > 1) return;
+    pressedAgain();
+    lookBefore(page, "pointer");
   });
   page.on("before-input-event", (_event, { type, key }) => {
     if (type !== "keyDown" || agentActing()) return;
-    if (key === "Enter" || key === " ") lookBefore(page, "key");
-    // What a page saves while the person types is no form they sent.
-    else looks.delete(page);
+    if (key !== "Enter" && key !== " ") return forgetLook(page);
+    pressedAgain();
+    lookBefore(page, key === " " ? "space" : "enter");
+  });
+  page.on("did-start-navigation", ({ isMainFrame, frame }) => {
+    const sending = sendings.get(page);
+    if (sending === undefined || !(sending.pressedSince || agentActing() || opensNow(page))) return;
+    const own = frame !== null && sending.frames.has(frame.frameTreeNodeId);
+    if (isMainFrame || own) void endAs(sending, "goesOn");
   });
 }
 
 /**
- * Gives `page`, which `opener` opened, the person's press there and what the opener showed, as its
- * form may leave from the new tab.
+ * Gives `page`, which `opener` opened, what the opener showed, as its form may leave from the new
+ * tab, and the person's press there when it `carries` one.
  */
-export function carrySend(opener: WebContents, page: WebContents): void {
+export function carrySend(opener: WebContents, page: WebContents, carries: boolean): void {
+  if (!carries) return lookAtOpener(opener, page);
   carryPress(opener, page);
-  const look = looks.get(opener);
-  if (look !== undefined) looks.set(page, look);
+  carryLook(opener, page);
 }
 
-/** The frames of `look` whose words count: the page, and the one that sent, or all from another tab. */
-function countsIn(look: Look, page: WebContents, frame: number | undefined): readonly number[] {
-  const all = [...look.addresses.keys()];
-  return look.page === page ? all.filter((id) => id === look.main || id === frame) : all;
+const isPartOf = ({ fields, file, pressed = "" }: PageSaid): boolean =>
+  fields.length > 0 || file || pressed !== "";
+
+/**
+ * The frames of `sending` whose words count: the page, and each that showed a part of the form and
+ * sent something or was pressed in. From another tab, no request tells which frame sent it.
+ */
+function countsIn(
+  { before: { page: looked, main, addresses }, page, frames }: Sending,
+  said: Said,
+) {
+  return [...addresses.keys()].filter((id) => {
+    if (id === main) return true;
+    const shown = said.get(id);
+    if (shown === undefined || !isPartOf(shown)) return false;
+    return looked !== page || frames.has(id) || (shown.pressed ?? "") !== "";
+  });
 }
 
 /** What `ids` say, as one page, or nothing when none could be read. */
@@ -158,81 +172,165 @@ function together(said: Said, ids: readonly number[]): PageSaid | undefined {
   };
 }
 
+const hostOf = (address: string): string => URL.parse(address)?.host ?? "";
+
+/**
+ * How the watch of a form ends: its page said it arrived, it did not, the person went on to
+ * something else, or no site ever had it.
+ */
+type Ending = "applied" | "unclear" | "goesOn" | "neverLeft";
+
 /** Ends `sending`, and tells of it unless it is only what a page saved after some other press. */
-function end(sending: Sending, outcome: Outcome, before: PageSaid | undefined): void {
+async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[] = []) {
   if (sending.over) return;
   sending.over = true;
-  for (const id of sending.waiting) byRequest.delete(id);
+  for (const [id, one] of byRequest) if (one === sending) byRequest.delete(id);
   if (sendings.get(sending.page) === sending) sendings.delete(sending.page);
-  const sent = sending.loads || (before !== undefined && pressSends(before));
-  if (outcome === "unclear" && !sent) return;
-  const { addresses } = sending.before;
-  const ids = countsIn(sending.before, sending.page, sending.frame);
+  if (ending === "neverLeft") return;
+  const { addresses, said } = sending.before;
+  const seen = await said;
+  const ids = countsIn(sending, seen);
+  const before = together(seen, ids);
+  const sends = before !== undefined && pressSends(before);
+  // A step the person already went on from needs no word of its own.
+  const step = ending === "goesOn" && sends && !pressSubmits(before);
+  if (ending !== "applied" && (step || !(sending.loads || sending.letGo || sends))) return;
   const from = ids.flatMap((id) => addresses.get(id) ?? []);
-  const own = (sending.frame === undefined ? undefined : addresses.get(sending.frame)) ?? from[0];
-  sending.tell({ outcome, from, site: URL.parse(own ?? "")?.host ?? "" });
+  // A frame the page wrote itself has no host, and is the page's.
+  const site = [...from.slice(1), ...from].map(hostOf).find((host) => host !== "") ?? "";
+  sending.tell({ outcome: ending === "applied" ? "applied" : "unclear", from, site, shownAt });
 }
+
+/** The addresses of the page of `sending` once it says that the form arrived, or nothing. */
+async function saysNow(sending: Sending, seen: Said): Promise<readonly string[] | undefined> {
+  const before = together(seen, countsIn(sending, seen));
+  if (before === undefined) return undefined;
+  const [main, ...others] = framesOf(sending.page);
+  if (main === undefined) return undefined;
+  const ids = new Set(countsIn(sending, seen));
+  const frames = [main, ...others.filter(({ frameTreeNodeId }) => ids.has(frameTreeNodeId))];
+  const at = frames.map(({ url }) => url);
+  const after = together(
+    await saidBy(frames, "held"),
+    frames.map(({ frameTreeNodeId }) => frameTreeNodeId),
+  );
+  return after !== undefined && outcomeOf(before, after) === "applied" ? at : undefined;
+}
+
+/** Whether a site has yet to answer what the press sent, or the page has time left to say thanks. */
+const goesOn = ({ open, until = 0 }: Sending): boolean =>
+  [...open.values()].some(Boolean) || Date.now() < until;
 
 /** Reads the page of `sending` until it says thanks, or its time is up. */
 async function follow(sending: Sending): Promise<void> {
-  const { page, frame, before: look } = sending;
-  const before = together(await look.said, countsIn(look, page, frame));
-  if (before === undefined) return end(sending, "unclear", before);
-  while (!sending.over && Date.now() < (sending.until ?? 0) && !page.isDestroyed()) {
-    const [main] = framesOf(page);
-    const ids = [main?.frameTreeNodeId, frame].flatMap((id) => id ?? []);
-    const after = together(await saidBy(page, "key"), [...new Set(ids)]);
-    if (after !== undefined && outcomeOf(before, after) === "applied")
-      return end(sending, "applied", before);
+  const seen = await sending.before.said;
+  let times = 0;
+  while (!sending.over && goesOn(sending) && !sending.page.isDestroyed()) {
+    const at = answered(sending) ? await saysNow(sending, seen) : undefined;
+    // A request that left while the page was read may still fail.
+    times = at !== undefined && answered(sending) ? times + 1 : 0;
+    if (at !== undefined && times === TIMES_SAID) return endAs(sending, "applied", at);
     await wait(LOOK_EVERY_MS);
   }
-  end(sending, "unclear", before);
+  return endAs(sending, "unclear");
 }
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
+// A page hears no answer to these, so none tells of a form.
+const REPORTS = new Set(["ping", "cspReport"]);
+
+function joins(sending: Sending, { id, frame }: Left, how: Leaving): void {
+  sending.open.set(id, how.pressed);
+  if (frame !== undefined) sending.frames.add(frame);
+  sending.loads ||= how.loads;
+  sending.letGo ||= how.letGo === true;
+  byRequest.set(id, sending);
+}
 
 /**
- * The guard let the request `left` of `page` go on the person's press in `sender`, or on their
- * Send it. A request that asks only for a page, or tells a counter of the visit, sends no form.
+ * The guard let the request `left` of `page` go. A request that asks only for a page, or tells a
+ * counter of the visit, sends no form.
  */
-export function sendLeft(page: WebContents, left: Left, loads: boolean, sender = page): void {
-  if (READS.has(left.method) || counts(left.url)) return;
-  const before = looks.get(sender);
-  if (before === undefined) return;
+export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void {
+  if (READS.has(left.method) || REPORTS.has(left.type ?? "") || counts(left.url)) return;
+  // A site that moves a request on has it asked about again.
+  if (byRequest.has(left.id)) return;
   const known = sendings.get(page);
-  if (known !== undefined && known.before === before) {
-    known.waiting.add(left.id);
-    known.loads ||= loads;
-    byRequest.set(left.id, known);
-    return;
-  }
+  const before = leaving.pressed ? lastLook(leaving.sender ?? page) : known?.before;
+  if (before === undefined) return;
+  if (known?.before === before) return joins(known, left, leaving);
+  // A newer press tells more than the one before it.
+  if (known !== undefined) void endAs(known, "goesOn");
   const tell = watches.get(page)?.begins(page.id);
   if (tell === undefined) return;
-  // A newer press tells more than the one before it.
-  if (known !== undefined) known.over = true;
-  const frame = left.frame?.frameTreeNodeId;
-  const waiting = new Set([left.id]);
-  const sending = { page, before, frame, loads, tell, waiting, until: undefined, over: false };
+  const sending: Sending = {
+    page,
+    before,
+    began: Date.now(),
+    frames: new Set(),
+    loads: false,
+    letGo: false,
+    tell,
+    open: new Map(),
+    reached: false,
+    lost: false,
+    until: undefined,
+    pressedSince: false,
+    over: false,
+  };
   sendings.set(page, sending);
-  byRequest.set(left.id, sending);
+  joins(sending, left, leaving);
+}
+
+/** The person's Send it let `lefts` of `page` go, which the guard held on the line of `named`. */
+export function heldLeft(
+  page: WebContents,
+  lefts: readonly Left[],
+  named: number,
+  loads: boolean,
+): void {
+  lookLetGo(page, named);
+  for (const left of lefts) sendLeft(page, left, { loads, pressed: true, letGo: true });
 }
 
 /** The site of the request `id` answered with `status`, a redirect to another page among them. */
 export function sendAnswered(id: number, status: number): void {
   const sending = byRequest.get(id);
-  if (sending === undefined || status >= 400) return;
+  if (sending === undefined) return;
+  const pressed = sending.open.get(id) !== false;
+  sending.open.delete(id);
+  sending.reached = true;
+  // One request of the press that failed leaves in doubt what the page says of the others.
+  if (status >= 400 || sending.lost) return void endAs(sending, "unclear");
   const first = sending.until === undefined;
-  sending.until = Date.now() + SAYS_WITHIN_MS;
+  const until = Date.now() + SAYS_WITHIN_MS;
+  const most = pressed ? until : Math.min(until, sending.began + LATER_WITHIN_MS);
+  sending.until = Math.max(sending.until ?? 0, most);
   if (first) void follow(sending);
 }
 
-/** The request `id` is over, with or without an answer. */
-export function sendOver(id: number): void {
+/** The site of the request `id` had it, and moved it on whole to another address. */
+export function sendMoved(id: number): void {
   const sending = byRequest.get(id);
+  if (sending !== undefined) sending.reached = true;
+}
+
+/** How a request ended that no site answered: it never left, its page dropped it, or it failed. */
+export type Failed = "neverLeft" | "dropped" | "noAnswer";
+
+/** The request `id` is over, as `failed` says when its site gave no answer. */
+export async function sendOver(id: number, failed?: Failed): Promise<void> {
+  heldLookOver(id);
+  const sending = byRequest.get(id);
+  if (sending?.open.has(id) !== true || failed === undefined) return void byRequest.delete(id);
+  // A second click on Submit drops the form's first page load for one just like it.
+  const again = failed === "dropped" && sending.loads;
+  if (again) await wait(LOOK_EVERY_MS);
+  sending.open.delete(id);
   byRequest.delete(id);
-  sending?.waiting.delete(id);
-  if (sending === undefined || sending.waiting.size > 0 || sending.until !== undefined) return;
-  void sending.before.said.then((said) =>
-    end(sending, "unclear", together(said, countsIn(sending.before, sending.page, sending.frame))),
-  );
+  if (again && sending.open.size > 0) return;
+  sending.lost = true;
+  if (failed !== "neverLeft") sending.reached = true;
+  if (sending.reached) void endAs(sending, "unclear");
+  else if (sending.open.size === 0) void endAs(sending, "neverLeft");
 }
