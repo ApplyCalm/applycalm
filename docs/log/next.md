@@ -376,5 +376,4 @@ The stack holds 235 to 246.
 381. Done.
 382. Give longer words room at the nine places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows and the browser's toolbar, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
 383. Read a journey's languages from the loop around it alone. `checks/journeys.ts` can take a list of the same name in another test, every string of a list of pairs, or a loop without braces that ends early or late. `checks/messages.ts` takes `count` between commas in any call for `{ count }` (council on the CI gates).
-381. Have the scripted agent try to submit the Lever and Ashby pages of the local form server in an end-to-end test. Both have a submit address, and no test opens either, so the guard release suite misses them (council on the installers).
-382. `boxes.e2e.ts` fails now and then, on main too. A lead, not proven: an answered box stays in `waiting` until `setImmediate` (`over` in boxes.ts), so a move that asks `boxWaits` in that gap is refused with `page_box` (council on the field guard).
+384. `boxes.e2e.ts` fails now and then, on main too. A lead, not proven: an answered box stays in `waiting` until `setImmediate` (`over` in boxes.ts), so a move that asks `boxWaits` in that gap is refused with `page_box` (council on the field guard).
