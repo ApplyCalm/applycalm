@@ -131,6 +131,7 @@ void test("a read tells a hidden choice of the person's as the guard does", () =
   assert.equal(onlyTheirs(born), true);
   assert.equal(verdictOf(CHECK, born), "refuse:sensitive_field");
   assert.equal(onlyTheirs({ ...RADIO, name: "January", written: ["Start date: January"] }), false);
+  assert.equal(onlyTheirs({ ...born, written: ["January", "Date of birth: January"] }), true);
   assert.equal(onlyTheirs({ ...BOX, name: "Number", groups: ["Passport"] }), true);
 });
 

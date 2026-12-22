@@ -121,6 +121,7 @@ void test("one whose own words ask for the same file, or for none, may be", () =
     ["Upload resume", "resume_file", ".pdf, image/*"],
     ["Attach CV", "applicantCv", null],
     ["Attach CV", "file-input", "application/pdf"],
+    ["Attach CV", "file-input", ".png, .pdf"],
     ["Choose file", "profilePhoto", "image/*"],
     ["Resume* Choose file", "upload", ""],
     ["Upload resume or photo", "photo", "image/*"],

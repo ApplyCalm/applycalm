@@ -11,16 +11,9 @@ export { inputDirection } from "./input-direction.ts";
 export { SearchField } from "./SearchField.tsx";
 export { useInertBehind } from "./inert-behind.ts";
 export { type PickerWords, SearchBox, typesLetter, useSearch } from "./picker-search.tsx";
-export { type PickerChoice, type PickerGroup, SearchPicker } from "./SearchPicker.tsx";
+export { type PickerChoice, SearchPicker } from "./SearchPicker.tsx";
 export { TextField } from "./TextField.tsx";
-export {
-  type Dock,
-  Frame,
-  type SidebarNames,
-  SidebarButton,
-  useHideSidebar,
-  useFrame,
-} from "./frame/Frame.tsx";
+export { type Dock, Frame, SidebarButton, useHideSidebar, useFrame } from "./frame/Frame.tsx";
 export { PageHeader } from "./frame/PageHeader.tsx";
 export { PersonMenu } from "./frame/PersonMenu.tsx";
 export { type NavigationItem, NavigationList } from "./frame/NavigationList.tsx";
