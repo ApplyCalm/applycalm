@@ -4,7 +4,7 @@
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { cvSkills } from "./cv-skills.ts";
-import { EntryKeptOut, listCvs } from "./cvs.ts";
+import { EntryKeptOut, everyCv } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
 import type { KeptPatch } from "./run-events.ts";
 import { append, changeStatus, RunNotFound, runsOf } from "./runs.ts";
@@ -58,7 +58,7 @@ const chosenCv = (application: number) =>
 // original words in the task and the printed CV. Both callers read inside their transaction.
 export const cvForTailoring = (id: number) =>
   Effect.gen(function* () {
-    const cv = (yield* listCvs).find((found) => found.id === id);
+    const cv = (yield* everyCv).find((found) => found.id === id);
     if (cv === undefined) return yield* Effect.die(new Error(`No CV ${id} to tailor.`));
     const entries = yield* listEntries;
     for (const entryId of cv.entryIds) {

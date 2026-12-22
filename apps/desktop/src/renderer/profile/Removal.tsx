@@ -1,8 +1,8 @@
 // Removing a row of My profile: the Remove at a form's foot, and the dialog that asks first. The
 // owner chose on 2026-12-02 that the dialog names what goes and the CVs that lose it, and that a
-// removal cannot be undone.
+// removal cannot be undone. A CV's form removes the CV with the same button and dialog.
 import { Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CvUse } from "../../shared/profile.ts";
 import { Button, ConfirmDialog } from "@applycalm/ui";
@@ -47,22 +47,29 @@ export function Names({ named }: { readonly named: Named }) {
   );
 }
 
+interface AskedRemovalProps {
+  readonly label: string;
+  readonly title: string;
+  /** Undefined on a preview page, which removes nothing. */
+  readonly remove: (() => Promise<void>) | undefined;
+  readonly asked: boolean;
+  /** What goes and what stays, which the dialog says. */
+  readonly children: ReactNode;
+}
+
 /** The Remove at the foot of an edit form, which asks in a dialog before it removes. */
-export function Removal({ removing, id, label, title, entries = [] }: RemovalProps) {
+export function AskedRemoval({ label, title, remove, asked, children }: AskedRemovalProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(removing.asked);
+  const [open, setOpen] = useState(asked);
   const [failed, setFailed] = useState(false);
   // A second Remove while the first still runs would ask the main process twice.
   const busy = useRef(false);
-  const rows = new Set([id, ...entries.map((entry) => entry.id)]);
-  const losing = removing.cvs.filter((cv) => cv.rows.some((row) => rows.has(row)));
   function confirm(): void {
     setOpen(false);
-    if (removing.remove === undefined || busy.current) return;
+    if (remove === undefined || busy.current) return;
     busy.current = true;
     setFailed(false);
-    removing
-      .remove(id)
+    remove()
       .catch((error: unknown) => {
         // The person sees that nothing was removed. The cause goes to the developer console.
         console.error(error);
@@ -90,22 +97,40 @@ export function Removal({ removing, id, label, title, entries = [] }: RemovalPro
         cancel={t("remove.cancel")}
         onConfirm={confirm}
       >
-        {entries.length === 0 ? null : (
-          <div>
-            <p>{t("remove.entries")}</p>
-            <Names named={entries} />
-          </div>
-        )}
-        {losing.length === 0 ? (
-          <p>{t("remove.noCvs")}</p>
-        ) : (
-          <div>
-            <p>{t("remove.cvs")}</p>
-            <Names named={losing} />
-          </div>
-        )}
+        {children}
         <p className="text-ink-muted">{t("remove.final")}</p>
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** The Remove of a row of My profile, whose dialog names what goes with it. */
+export function Removal({ removing, id, label, title, entries = [] }: RemovalProps) {
+  const { t } = useTranslation();
+  const { remove, asked } = removing;
+  const rows = new Set([id, ...entries.map((entry) => entry.id)]);
+  const losing = removing.cvs.filter((cv) => cv.rows.some((row) => rows.has(row)));
+  return (
+    <AskedRemoval
+      label={label}
+      title={title}
+      remove={remove === undefined ? undefined : () => remove(id)}
+      asked={asked}
+    >
+      {entries.length === 0 ? null : (
+        <div>
+          <p>{t("remove.entries")}</p>
+          <Names named={entries} />
+        </div>
+      )}
+      {losing.length === 0 ? (
+        <p>{t("remove.noCvs")}</p>
+      ) : (
+        <div>
+          <p>{t("remove.cvs")}</p>
+          <Names named={losing} />
+        </div>
+      )}
+    </AskedRemoval>
   );
 }

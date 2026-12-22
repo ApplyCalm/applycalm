@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { Fragment, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { count } from "../format.ts";
+import { count, isolated } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { type FeedItem, type Local, wordsIn } from "../preview/model.ts";
@@ -164,6 +164,26 @@ interface CvChoiceProps {
   readonly choose: (cv: string) => void;
 }
 
+/** The person removed the CV the agent proposed, so they choose another, or add one first. */
+function ProposedGone({ name, left }: { readonly name: string; readonly left: number }) {
+  const { t } = useTranslation();
+  const cv = isolated(name);
+  if (left > 0) return <p className="mt-1 mb-2 text-body">{t("fit.proposedGone", { cv })}</p>;
+  return (
+    <div className="mt-1 flex flex-col items-start gap-2">
+      <p className="text-body">{t("fit.noneLeft", { cv })}</p>
+      <Button
+        icon={Plus}
+        onClick={() => {
+          location.hash = "cv/import";
+        }}
+      >
+        {t("cvs.add")}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The person's CVs as one choice, the one the agent proposes chosen at first, and why it
  * proposes that one. "Tailor and fill" confirms the choice (PRD, Journey B step 4).
@@ -173,18 +193,22 @@ function CvChoice({ item, chosen, choose }: CvChoiceProps) {
   const language = useLanguage();
   const label = useId();
   const proposed = item.cvs.find((cv) => cv.id === item.cv);
+  const offered = item.cvs.filter((cv) => cv.removed !== true);
   return (
     <>
       <h3 id={label} className={`mt-3 ${SUBHEADING}`}>
         {t("fit.cv")}
       </h3>
+      {proposed?.removed === true ? (
+        <ProposedGone name={proposed.name} left={offered.length} />
+      ) : null}
       <RadioGroup
         aria-labelledby={label}
         value={chosen}
         onValueChange={(value) => choose(value)}
         className="mt-1 flex flex-col gap-1"
       >
-        {item.cvs.map((cv) => (
+        {offered.map((cv) => (
           <Radio.Root
             key={cv.id}
             value={cv.id}
@@ -209,10 +233,12 @@ function CvChoice({ item, chosen, choose }: CvChoiceProps) {
           </Radio.Root>
         ))}
       </RadioGroup>
-      {proposed === undefined ? null : (
-        <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.why", { cv: proposed.name })}</h3>
+      {proposed === undefined || proposed.removed === true ? null : (
+        <>
+          <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.why", { cv: proposed.name })}</h3>
+          <Reasons reasons={item.reasons} />
+        </>
       )}
-      <Reasons reasons={item.reasons} />
     </>
   );
 }
@@ -287,16 +313,18 @@ function FitChoices({ item, chosen, choose }: FitChoiceProps) {
 }
 
 /** Tailor and fill, with the CV and the language the person kept, and Skip. */
-function FitButtons({ chosen: { cv, language } }: { readonly chosen: FitChoice }) {
+function FitButtons({ item, chosen }: Omit<FitChoiceProps, "choose">) {
   const { t } = useTranslation();
   const actions = useRunActions();
+  const { cv, language } = chosen;
+  const offered = item.cvs.some((other) => other.id === cv && other.removed !== true);
   const tailor =
     actions === undefined || language === undefined
       ? undefined
       : () => actions.chooseCv(cv, language);
   return (
     <div className="mt-4 flex flex-wrap gap-2">
-      <Button kind="main" icon={FilePen} onClick={tailor}>
+      <Button kind="main" icon={FilePen} onClick={tailor} disabled={!offered}>
         {t("fit.tailor")}
       </Button>
       <Button onClick={actions?.skip}>{t("fit.skip")}</Button>
@@ -328,7 +356,7 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
       {item.chosen || skipped ? (
         <FitAnswer skipped={skipped} />
       ) : item.closed === true ? null : (
-        <FitButtons chosen={chosen} />
+        <FitButtons item={item} chosen={chosen} />
       )}
     </article>
   );

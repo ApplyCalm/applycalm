@@ -91,7 +91,9 @@ export const cvsForAgent = Effect.gen(function* () {
 const cvExists = (cv: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql<{ id: number }>`SELECT id FROM cvs WHERE id = ${cv}`;
+    const rows = yield* sql<{ id: number }>`
+      SELECT id FROM cvs WHERE id = ${cv} AND removed_at IS NULL
+    `;
     if (rows.length === 0) yield* new CvNotFound({ id: cv });
   });
 

@@ -8,7 +8,7 @@ import {
   ApplicationStatus,
   storedRoute,
 } from "./applications.ts";
-import { listCvs } from "./cvs.ts";
+import { everyCv } from "./cvs.ts";
 import { messagesOf } from "./messages.ts";
 import { givenAnswers, waitingQuestions } from "./questions.ts";
 import { isKnownEvent, SavedEventsJson } from "./run-events.ts";
@@ -106,7 +106,7 @@ export const buildHandoverBrief = (application: number) =>
     if (Option.isNone(found)) return yield* new ApplicationNotFound({ id: application });
     const app = found.value;
     const runs = yield* runsOf(application);
-    const cvs = yield* listCvs;
+    const cvs = yield* everyCv;
     const approved = runs
       .flatMap((run) => run.events)
       .flatMap((event) => (event.kind === "tailorApproved" ? [event] : []))

@@ -1,7 +1,7 @@
 // The tailoring turn the person's Tailor and fill starts (ARCHITECTURE §7, step 3): the agent reads
 // the job, the CV the person chose and the entries it may cite, and proposes changes through the
 // turn's one tool. The changes of its last call that passed the checks wait on the person.
-import { listCvs } from "@applycalm/core/cvs";
+import { everyCv } from "@applycalm/core/cvs";
 import { recordedJob } from "@applycalm/core/fit";
 import { listEntries } from "@applycalm/core/profile";
 import { keepTailoring, tailoringOf } from "@applycalm/core/tailor";
@@ -19,7 +19,7 @@ import { toldAfterSiteTo } from "./job-told.ts";
 const tailoringSource = (application: number) =>
   Effect.gen(function* () {
     const tailoring = yield* tailoringOf(application);
-    const cv = (yield* listCvs).find((found) => found.id === tailoring.cv);
+    const cv = (yield* everyCv).find((found) => found.id === tailoring.cv);
     if (cv === undefined) return yield* Effect.die(new Error(`No CV ${tailoring.cv} to tailor.`));
     const citable = (yield* listEntries).filter((entry) => tailoring.citable.includes(entry.id));
     return { tailoring, cv, citable };

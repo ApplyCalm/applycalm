@@ -122,14 +122,24 @@ function importView(part: string | undefined): ImportView {
 /** The CVs page on Maya's CVs. The view stays the same object while the address does. */
 function PreviewCvs({ route, path, state }: MadeUpProps) {
   const { i18n } = useTranslation();
-  const [, id, part] = path;
+  const [, id, part, asked] = path;
   const view = useMemo(
     () => previewCvsView(id, (language) => i18n.getFixedT(language)),
     [id, i18n],
   );
   const edited = part === "edit" ? previewCvToEdit(id) : undefined;
   if (edited !== undefined)
-    return <CvForm key={route} route={route} cv={edited} state={state} save={undefined} />;
+    return (
+      <CvForm
+        key={route}
+        route={route}
+        cv={edited}
+        state={state}
+        save={undefined}
+        remove={undefined}
+        asked={asked === "remove"}
+      />
+    );
   return <Cvs route={route} view={view} now={NOW} state={state} />;
 }
 

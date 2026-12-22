@@ -429,13 +429,17 @@ export const JobViewSchema = Schema.Struct({
   ),
   /** The language the application goes out in, or null for a job an earlier build recorded. */
   language: Schema.NullOr(Schema.String),
-  /** The person's CVs, which the fit card offers, the one used last first. */
+  /**
+   * The person's CVs, which the fit card offers, the one used last first, and any they removed that
+   * this application names.
+   */
   cvs: Schema.Array(
     Schema.Struct({
       id: Schema.String,
       name: Schema.String,
       language: Schema.String,
       title: Schema.String,
+      removed: Schema.optionalKey(Schema.Literal(true)),
     }),
   ),
   /** The card of the CV the last tailoring changed, once one did. */

@@ -12,6 +12,7 @@
     "./profile": "./src/profile.ts",
     "./preferences": "./src/preferences.ts",
     "./remove": "./src/remove.ts",
+    "./remove-cv": "./src/remove-cv.ts",
     "./keep-out": "./src/keep-out.ts",
     "./applications": "./src/applications.ts",
     "./runs": "./src/runs.ts",
