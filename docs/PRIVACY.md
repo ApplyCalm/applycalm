@@ -70,4 +70,6 @@ A copy you made with **Export workspace** stays where you saved it. What reached
 
 ApplyCalm never deletes the workspaces it kept from a restore. When you no longer need one, quit ApplyCalm and delete that folder.
 
-You can remove a saved answer, a profile entry or a confirmed site in the app. There is no button yet that deletes one application with its files.
+You can remove a saved answer, a profile entry or a confirmed site in the app.
+
+To delete an application, open its menu in the list and press **Delete**. This removes its messages, activity, tailored CV, answers for that job, attachments and downloads from the folder, and it cannot be undone. Your profile, CVs and saved answers stay. The text is gone from the database file once you quit ApplyCalm. The browser's cookies and sign-ins for that site stay, and so can a line in the log of errors. A copy you exported or a workspace kept from a restore still has the application.

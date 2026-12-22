@@ -64,6 +64,8 @@ const settings = (filename: string) =>
       const sql = yield* SqlClient.SqlClient;
       yield* sql`PRAGMA foreign_keys = ON`;
       yield* sql`PRAGMA journal_mode = WAL`;
+      // SQLite otherwise leaves the words of a deleted row in the file until it reuses the space.
+      yield* sql`PRAGMA secure_delete = ON`;
       // Tighten the database and any WAL sidecars to 0600 on Unix.
       yield* Effect.promise(() =>
         restrictExistingFiles([filename, `${filename}-wal`, `${filename}-shm`]),
