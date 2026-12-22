@@ -31,6 +31,18 @@ class Tab extends EventEmitter {
     getActiveIndex: () => this.active,
   };
   getURL = () => this.entries[this.active]?.url ?? "";
+  /** A load of `url` starts, and the site sends it on to each of `sentOn`. */
+  starts(url: string, ...sentOn: string[]): this {
+    this.emit("did-start-navigation", { url, isMainFrame: true, isSameDocument: false });
+    for (const next of sentOn)
+      this.emit("did-redirect-navigation", { url: next, isMainFrame: true });
+    return this;
+  }
+  /** ApplyCalm opens `url` for `by`, and the page there shows. */
+  opens(url: string, by: "agent" | "person", replaces = false): void {
+    opensPage(this, url, by);
+    this.starts(url).goes(url, replaces);
+  }
   /** The page goes on to `url`, as by a link, or in place of its own address. */
   goes(url: string, replaces = false): void {
     if (!replaces) this.active += 1;
@@ -48,8 +60,7 @@ function filling(owner: number): Tab {
   const tab = new Tab();
   followPages(tab);
   tabOwners.bindPrimary(tab.id, owner);
-  opensPage(tab, APPLY, "agent");
-  tab.goes(APPLY);
+  tab.opens(APPLY, "agent");
   return tab;
 }
 
@@ -65,8 +76,9 @@ void test("a job page its site sent the tab on to, with a slash at its end, is t
   const tab = new Tab();
   followPages(tab);
   tabOwners.bindPrimary(tab.id, 1);
+  const roles = "https://jobs.example.com/roles/4021/";
   opensPage(tab, "https://jobs.example.com/j/4021", "agent");
-  tab.goes("https://jobs.example.com/roles/4021/");
+  tab.starts("https://jobs.example.com/j/4021", roles).goes(roles);
   assert.equal(ownPage(tab, 1, ["https://jobs.example.com/j/4021"]), true);
   assert.equal(ownPage(tab, 2, []), false);
 });
@@ -79,16 +91,46 @@ void test("a turn reads no page of another application until its own opens", () 
   assert.deepEqual([readableFor(tab, 1), readableFor(tab, 2)], [true, false]);
   opensPage(tab, OTHER, "agent");
   assert.equal(readableFor(tab, 2), false);
-  tab.goes(OTHER);
+  tab.starts(OTHER).goes(OTHER);
   assert.deepEqual([readableFor(tab, 1), readableFor(tab, 2)], [false, true]);
   assert.equal(ownPage(tab, 1, []), false);
+});
+
+void test("a move the page before had begun shows a page of its own, not of the one opening", () => {
+  const tab = filling(1);
+  tabOwners.bindPrimary(tab.id, 2);
+  tab.starts(REVIEW);
+  opensPage(tab, OTHER, "agent");
+  tab.goes(REVIEW);
+  assert.deepEqual([readableFor(tab, 1), readableFor(tab, 2)], [true, false]);
+  tab.starts(OTHER).goes(OTHER);
+  assert.deepEqual([readableFor(tab, 1), readableFor(tab, 2)], [false, true]);
+});
+
+void test("a move of the page's own in place of the one opening shows a page of its own", () => {
+  const tab = filling(1);
+  tabOwners.bindPrimary(tab.id, 2);
+  opensPage(tab, OTHER, "agent");
+  tab.starts(OTHER).starts(APPLY, REVIEW).goes(REVIEW);
+  assert.deepEqual([readableFor(tab, 1), readableFor(tab, 2)], [true, false]);
+});
+
+void test("an address Chromium writes another way is the one opened, and the job's own", () => {
+  const link = "https://careers.example.org/fern|oak^1";
+  const tab = new Tab();
+  followPages(tab);
+  tabOwners.bindPrimary(tab.id, 1);
+  opensPage(tab, link, "person");
+  tab.starts("https://careers.example.org/fern%7Coak%5E1");
+  tab.goes("https://careers.example.org/fern%7Coak%5E1");
+  assert.equal(readableFor(tab, 1), true);
+  assert.equal(ownPage(tab, 1, [link]), true);
 });
 
 void test("Back brings the page of the application before, and Forward the other's", () => {
   const tab = filling(1);
   tabOwners.bindPrimary(tab.id, 2);
-  opensPage(tab, OTHER, "agent");
-  tab.goes(OTHER);
+  tab.opens(OTHER, "agent");
   // The tab's name drops the empty page it began with.
   tab.entries.shift();
   tab.active -= 1;
@@ -107,8 +149,7 @@ void test("Back brings the page of the application before, and Forward the other
 
 void test("a page the person took the tab to is not the application's to close", () => {
   const tab = filling(1);
-  opensPage(tab, OTHER, "person");
-  tab.goes(OTHER);
+  tab.opens(OTHER, "person");
   tab.goes("https://careers.example.org/fern/apply");
   assert.equal(ownPage(tab, 1, [APPLY]), false);
   // Its next turn may read it, as the person hands the tab back with it.
@@ -119,8 +160,7 @@ void test("a page the person took the tab to is not the application's to close",
 
 void test("the person's reload of the application's page leaves it the application's", () => {
   const tab = filling(1);
-  opensPage(tab, APPLY, "person");
-  tab.goes(APPLY, true);
+  tab.opens(APPLY, "person", true);
   assert.equal(ownPage(tab, 1, []), true);
 });
 
@@ -138,6 +178,7 @@ void test("a load that failed shows no page of the application before", () => {
   const tab = filling(1);
   tabOwners.bindPrimary(tab.id, 2);
   opensPage(tab, OTHER, "agent");
+  tab.starts(OTHER);
   tab.emit("did-fail-load", {}, -3, "ERR_ABORTED", APPLY, true);
   assert.equal(readableFor(tab, 2), false);
   tab.active += 1;
@@ -160,8 +201,7 @@ void test("a tab of no application closes at the job's full address alone", () =
   const tab = new Tab();
   followPages(tab);
   const at = (address: string) => {
-    opensPage(tab, address, "person");
-    tab.goes(address);
+    tab.opens(address, "person");
     return ownPage(tab, 1, [link, arabic]);
   };
   assert.equal(at(link), true);
@@ -180,8 +220,7 @@ void test("another application's page stays, also at the same job link", () => {
 void test("Hand back gives an application the page the person opened, and no other's", () => {
   const tab = new Tab();
   followPages(tab);
-  opensPage(tab, APPLY, "person");
-  tab.goes(APPLY);
+  tab.opens(APPLY, "person");
   assert.equal(readableFor(tab, 3), false);
   handedTo(tab, 3);
   assert.equal(readableFor(tab, 3), true);
