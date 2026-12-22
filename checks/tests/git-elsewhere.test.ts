@@ -24,7 +24,10 @@ function state(): Map<string, string> {
   );
 }
 
-void test("red-check and its tests leave the repository a hook names as it was", () => {
+// The run inside is a whole test file, which passes Bun's 5 seconds on a busy machine.
+const LIMIT = { timeout: 120_000 };
+
+void test("red-check and its tests leave the repository a hook names as it was", LIMIT, () => {
   gitIn(bystander, ["init", "--quiet"]);
   const who = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
   gitIn(bystander, [...who, "commit", "--quiet", "--allow-empty", "-m", "Planted"]);

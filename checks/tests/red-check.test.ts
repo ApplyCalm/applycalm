@@ -48,7 +48,20 @@ void test("a test that fails without the change passes the check", async () => {
   const verdict = await verdictOn({ [SOURCE]: FIXED, [TEST]: testOf(4) });
   assert.deepEqual(verdict, {
     ok: true,
-    message: "The 1 changed test files fail without the change, as they must.",
+    message: "Changed test files: 1. One or more fails without the change, as the rule asks.",
+  });
+});
+
+void test("the message does not say that a test beside the failing one fails too", async () => {
+  const verdict = await verdictOn({
+    [SOURCE]: FIXED,
+    [TEST]: testOf(4),
+    "packages/sum/tests/one.test.ts":
+      'import { test, expect } from "bun:test";\ntest("one", () => expect(1).toBe(1));\n',
+  });
+  assert.deepEqual(verdict, {
+    ok: true,
+    message: "Changed test files: 2. One or more fails without the change, as the rule asks.",
   });
 });
 
