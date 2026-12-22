@@ -12,6 +12,8 @@ interface Catalog {
   readonly namespace: string;
   readonly path: string;
   readonly keys: ReadonlySet<string>;
+  /** The keys of plural messages, which a call names with a count. */
+  readonly plurals: ReadonlySet<string>;
 }
 
 // English is the source language (ARCHITECTURE §12.2). A key without "namespace:" is in "app".
@@ -75,7 +77,13 @@ function readCatalog(file: TextFile, findings: Finding[]): Catalog | undefined {
   const entries = new Map<string, unknown>();
   leaves(value, "", entries);
   findings.push(...textFaults(file.path, entries));
-  return { app, language, namespace, path: file.path, keys: new Set(entries.keys()) };
+  return {
+    app,
+    language,
+    namespace,
+    path: file.path,
+    ...namedKeys(file.path, language, entries.keys(), findings),
+  };
 }
 
 function compare(source: Catalog, other: Catalog): Finding[] {
@@ -115,6 +123,36 @@ function usedKeys(sources: readonly TextFile[], findings: Finding[]): Set<string
   return used;
 }
 
+/** The text of a call from `from`, just after its key, to the bracket that closes it. */
+function restOfCall(code: string, from: number): string {
+  let depth = 1;
+  let at = from;
+  for (; at < code.length && depth > 0; at += 1) {
+    if (code[at] === "(") depth += 1;
+    else if (code[at] === ")") depth -= 1;
+  }
+  return code.slice(from, at);
+}
+
+/** A fault for each call of a plural message with no count, since i18next then shows its bare key. */
+function countlessCalls(sources: readonly TextFile[], english: readonly Catalog[]): Finding[] {
+  const plurals = new Set(
+    english.flatMap((one) => [...one.plurals].map((key) => `${one.namespace}:${key}`)),
+  );
+  return sources.flatMap(({ path, text }) => {
+    const code = withoutComments(text);
+    return [...code.matchAll(quotedCall)].flatMap((call) => {
+      const key = call[2] ?? "";
+      const name = key.includes(":") ? key : `${DEFAULT_NAMESPACE}:${key}`;
+      // The match ends on the comma before the options, or on the bracket of a call with none.
+      const rest = call[0].endsWith(")") ? "" : restOfCall(code, call.index + call[0].length);
+      if (!plurals.has(name) || /\bcount\b/.test(rest)) return [];
+      const message = `The message "${key}" is plural, and a call of it gives no count.`;
+      return [fault(path, message, `Write \`t("${key}", { count })\`.`)];
+    });
+  });
+}
+
 function usageFaults(english: readonly Catalog[], used: ReadonlySet<string>): Finding[] {
   const findings: Finding[] = [];
   const known = new Set(
@@ -141,6 +179,43 @@ function usageFaults(english: readonly Catalog[], used: ReadonlySet<string>): Fi
     );
   }
   return findings;
+}
+
+// i18next adds the form to the key: "jobs" with a count reads "jobs_one" or "jobs_other".
+const pluralKey = /^(.+)_(zero|one|two|few|many|other)$/;
+
+/**
+ * The keys the code names, with a plural message once and without its forms. A language has the
+ * forms Intl.PluralRules gives it and no others: two in English, six in Arabic (ARCHITECTURE §12.2).
+ */
+function namedKeys(path: string, language: string, keys: Iterable<string>, findings: Finding[]) {
+  const plain = new Set<string>();
+  const plural = new Map<string, Set<string>>();
+  for (const key of keys) {
+    const [, base, form] = pluralKey.exec(key) ?? [];
+    if (base === undefined || form === undefined) plain.add(key);
+    else plural.set(base, (plural.get(base) ?? new Set()).add(form));
+  }
+  const needed: readonly string[] = new Intl.PluralRules(language).resolvedOptions()
+    .pluralCategories;
+  for (const [base, forms] of plural) {
+    const lacks = ["zero", "one", "two", "few", "many", "other"].filter(
+      (form) => needed.includes(form) && !forms.has(form),
+    );
+    if (lacks.length > 0) {
+      const message = `The message "${base}" lacks the plural forms ${lacks.join(", ")}.`;
+      findings.push(fault(path, message, `Add ${base}_${lacks[0]} and the others.`));
+    }
+    for (const form of [...forms].filter((has) => !needed.includes(has))) {
+      const message = `The message "${base}" has the plural form ${form}, which "${language}" does not use.`;
+      findings.push(fault(path, message, `Remove ${base}_${form}.`));
+    }
+    if (plain.has(base)) {
+      const message = `The key "${base}" is a plain message and a plural one.`;
+      findings.push(fault(path, message, "Rename one of them."));
+    }
+  }
+  return { keys: new Set([...plain, ...plural.keys()]), plurals: new Set(plural.keys()) };
 }
 
 /** A fault for each English namespace that a language has no file for. A file that cannot be read still counts as there. */
@@ -191,6 +266,7 @@ export function findMessageFaults(
     }
     const appSources = sources.filter((file) => sourcePath.exec(file.path)?.[1] === app);
     findings.push(...usageFaults(english, usedKeys(appSources, findings)));
+    findings.push(...countlessCalls(appSources, english));
   }
   return findings;
 }

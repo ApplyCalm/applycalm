@@ -1,12 +1,14 @@
 // ENGINEERING §3.2: a pull request that changes source changes a test too, unless a maintainer's
 // label exempts it. The labels and the reason come from GitHub's event file, so no shell reads them.
 import { existsSync, readFileSync } from "node:fs";
-import { gitIn, lines, printFindings, type Finding } from "./lib.ts";
+import { gitIn, printFindings, type Finding } from "./lib.ts";
 
 /** One file a pull request adds, changes or removes. */
 export interface Change {
   readonly path: string;
   readonly removed: boolean;
+  /** Whether it gains a line. A test that only loses some has nothing new that can fail. */
+  readonly adds: boolean;
   /** Whether a playbook keeps the settings above its text, which the guard reads. */
   readonly sameSettings: boolean;
 }
@@ -69,6 +71,9 @@ const fault = (file: string, message: string, fix: string): Finding => ({
   fix,
 });
 
+/** A test that only loses lines, as one does whose code is gone. */
+const onlyLoses = (change: Change): boolean => kindOf(change) === "test" && !change.adds;
+
 // What each label may not go with, since the exemption would then cover more than it says.
 const REFUSED: Readonly<Record<Exemption, readonly Kind[]>> = {
   refactor: ["test", "support"],
@@ -82,7 +87,11 @@ function exemptionFaults(
   changes: readonly Change[],
   body: string,
 ): Finding[] {
-  const outside = changes.find((change) => REFUSED[exemption].includes(kindOf(change)));
+  // Code that is gone takes its tests with it. With no code changed, a lost test is no refactor.
+  const lost = exemption === "refactor" && changes.some((change) => kindOf(change) === "source");
+  const outside = changes.find(
+    (change) => REFUSED[exemption].includes(kindOf(change)) && !(lost && onlyLoses(change)),
+  );
   return [
     ...(outside === undefined
       ? []
@@ -119,7 +128,7 @@ export function findTestsChangedFaults(changes: readonly Change[], pull: PullReq
   }
   if (exemption !== undefined) return exemptionFaults(exemption, changes, pull.body);
   const source = changes.find((change) => ["source", "spike", "words"].includes(kindOf(change)));
-  const tested = changes.some((change) => kindOf(change) === "test" && !change.removed);
+  const tested = changes.some((change) => kindOf(change) === "test" && change.adds);
   if (source === undefined || tested) return [];
   return [
     fault(
@@ -135,13 +144,24 @@ const settingsOf = (text: string): string => /^---\n[\s\S]*?\n---\n/.exec(text)?
 /** Every file `head` changes since it left `base`, in the repository at `root`. */
 export function changesBetween(root: string, base: string, head: string): Change[] {
   const from = gitIn(root, ["merge-base", base, head]).trim();
-  const changed = gitIn(root, ["diff", "--name-status", "--no-renames", from, head]);
-  return lines(changed).map((line) => {
-    const [status = "", path = ""] = line.split("\t");
+  // With -z git writes each path as it is. Otherwise it quotes one with a letter outside ASCII.
+  const diff = (form: string) =>
+    gitIn(root, ["diff", form, "-z", "--no-renames", from, head]).split("\0").slice(0, -1);
+  const added = new Map(
+    diff("--numstat").map((row) => {
+      const [count = "", , path = ""] = row.split("\t");
+      return [path, count !== "0"];
+    }),
+  );
+  const named = diff("--name-status");
+  return named.flatMap((status, at) => {
+    const path = named[at + 1];
+    if (at % 2 === 1 || path === undefined) return [];
     const settings = (commit: string) => settingsOf(gitIn(root, ["show", `${commit}:${path}`]));
     const sameSettings =
       status === "M" && path.startsWith("playbooks/") && settings(from) === settings(head);
-    return { path, removed: status === "D", sameSettings };
+    const adds = status === "A" || added.get(path) === true;
+    return [{ path, removed: status === "D", adds, sameSettings }];
   });
 }
 

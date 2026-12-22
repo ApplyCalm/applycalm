@@ -1,0 +1,85 @@
+# The guard, fill, hold and takeover tests on the built app, with a whole journey in English and in
+# Arabic (fill.e2e.ts). It is no required check: the first runs show how steady it is on a runner.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", PROGRESS.md]
+  pull_request:
+    paths-ignore: ["docs/**", PROGRESS.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: end-to-end on macOS
+    runs-on: macos-26
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Cache Bun packages and Electron download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/electron
+          key: ${{ runner.os }}-bun-electron-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-electron-
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build the test app
+        run: |
+          mkdir -p "$HOME/.cache/electron"
+          export electron_config_cache="$HOME/.cache/electron"
+          bun apps/desktop/node_modules/electron/install.js
+          bun apps/desktop/scripts/build.ts --test
+      # Each test file asks macOS which app is in front, and a Mac with no trackpad draws wide
+      # scrollbars, which the design review would measure.
+      - name: Show the app in front, and set scrollbars as on a laptop
+        run: |
+          defaults write -g AppleShowScrollBars -string WhenScrolling
+          lsappinfo front
+      # One file at a time: an app that quits under load can take longer than the 10 s it is given.
+      - name: Guard, fill, hold and takeover
+        timeout-minutes: 65
+        shell: bash
+        env:
+          APPLYCALM_E2E_JOBS: "1"
+          APPLYCALM_E2E_PICTURES: "1"
+        run: |
+          mkdir -p apps/desktop/dist/e2e
+          bun apps/desktop/scripts/e2e.ts \
+            fill ats-fill own-form steps holds public-web turn-person off-web electron-security \
+            boxes fill-boxes fill-odd-fields fill-odd-sources fill-person-fields fill-person-kept \
+            fill-bar fill-posted fill-repeated fill-stays ready-card snapshot labelled \
+            labelled-cases covered any-lists button-lists slow-lists picks pick-ends settles \
+            kept-focus held held-line held-other-start held-turn-stop shared-tab take-error \
+            turn-stops browser-activity 2>&1 | tee apps/desktop/dist/e2e/run.log
+      # The data in every picture and file is made up (AGENTS.md, rule 8).
+      - name: Keep what the failed tests saw
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-tests
+          path: |
+            apps/desktop/dist/e2e/run.log
+            apps/desktop/dist/e2e/**/*.png
+            apps/desktop/dist/e2e/run-*/*-closed-*.txt
+            apps/desktop/dist/e2e/run-*/**/logs/errors.log
+            apps/desktop/dist/e2e/run-*/**/fake-*.json*
+            apps/desktop/dist/e2e/run-*/**/result.json
+          if-no-files-found: ignore
+          retention-days: 7

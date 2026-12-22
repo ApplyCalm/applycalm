@@ -93,13 +93,17 @@ export function planShards(files: readonly string[], workers: number): TestShard
   return planned;
 }
 
+/** The arguments of `bun` that run `shard`. */
+export const shardArgs = (shard: TestShard): string[] => [
+  "test",
+  ...(shard.concurrent ? ["--concurrent"] : []),
+  ...shard.files,
+];
+
 async function runShard(
   shard: TestShard,
 ): Promise<{ readonly code: number; readonly output: string }> {
-  const args = shard.concurrent
-    ? ["bun", "test", "--concurrent", ...shard.files]
-    : ["bun", "test", ...shard.files];
-  const child = Bun.spawn(args, {
+  const child = Bun.spawn(["bun", ...shardArgs(shard)], {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
