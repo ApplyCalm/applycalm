@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync } from "node
 import { join } from "node:path";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
-import type { FeedEvent } from "../../src/shared/job.ts";
 import { fakeRepliesFile, fakeTasksFile, shown, STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
 
@@ -93,12 +92,19 @@ export const endings = async (page: Page) =>
     return last?.kind === "ended" ? `${run.state}: ${last.reason}` : run.state;
   });
 
-/** The kinds of the events of the application the page shows, the last ones last. */
+/**
+ * The kinds of the events of the application the page shows, the last ones last. The calls between
+ * them are the detailed view's, which activity-view.e2e.ts reads.
+ */
 export const kindsShown = async (page: Page) =>
-  (await runsShown(page)).flatMap((run) => run.events.map((event) => event.kind));
+  (await runsShown(page))
+    .flatMap((run) => run.events.map((event) => event.kind))
+    .filter((kind) => kind !== "call");
+
+type StepKind = Awaited<ReturnType<typeof kindsShown>>[number];
 
 /** Reads the application the page shows until its runs hold an event of `kind`. */
-export async function untilKind(page: Page, kind: FeedEvent["kind"]): Promise<void> {
+export async function untilKind(page: Page, kind: StepKind): Promise<void> {
   const deadline = Date.now() + STEP_MS;
   const held = async (): Promise<void> => {
     if ((await kindsShown(page)).includes(kind)) return;

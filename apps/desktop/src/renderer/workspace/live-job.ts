@@ -5,8 +5,9 @@ import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import type { Language } from "../../shared/languages.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
-import type { Application, FeedItem, StepRow } from "../preview/model.ts";
+import type { Application, FeedItem, RunRow, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
+import { detailedRows } from "./live-calls.ts";
 import { linkOnly, tookOverLine, usedIn } from "./live-agent.ts";
 import { endOf, type EndingRun, withLeftOver } from "./live-end.ts";
 import {
@@ -19,15 +20,19 @@ import {
 } from "./live-cv.ts";
 import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
-import { isSent, sentLine } from "./live-sent.ts";
+import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { sourceOf } from "./pending-picks.ts";
 import { isCodexSource } from "./picker-models.ts";
 import { answeredCard, questionCard, unansweredQuestions } from "./live-questions.ts";
 
-/** What the feed takes from the page: the name of a job not read yet, and the page's language. */
+/**
+ * What the feed takes from the page: the name of a job not read yet, the page's language, and
+ * whether each run shows the agent's calls too, as the detailed view does.
+ */
 export interface FeedWords {
   readonly newApplication: string;
   readonly language: Language;
+  readonly detailed?: boolean;
 }
 
 const date = (iso: string) => new Date(iso);
@@ -58,23 +63,27 @@ function stepOf(event: FeedEvent): StepRow[] {
 /** The steps of a run's line, where the fields filled one after another share one row. */
 const stepsOf = (run: JobRun): StepRow[] => [
   ...run.events.reduce<Rows>(
-    (lines, event) =>
-      event.kind === "filled"
+    (lines, event) => {
+      // Only the detailed view shows a call, so here one between two fields parts them no more.
+      if (event.kind === "call") return lines;
+      return event.kind === "filled"
         ? withFilled(lines, event)
-        : { rows: [...lines.rows, ...stepOf(event)], fields: undefined },
+        : { rows: [...lines.rows, ...stepOf(event)], fields: undefined };
+    },
     { rows: [], fields: undefined },
   ).rows,
 ];
 
 /** One run's line: how long it worked, with its steps, live while it works. */
-function lineOf(run: JobRun, now: Date | null): FeedItem {
+function lineOf(run: JobRun, now: Date | null, detailed: boolean): FeedItem {
+  const steps: readonly RunRow[] = detailed ? detailedRows(run.events, stepOf) : stepsOf(run);
   const started = date(run.startedAt);
   const ended = run.endedAt === null ? now : date(run.endedAt);
   // Activity tells us a turn is running, but cannot identify it as this saved run.
-  if (ended === null) return { kind: "run", at: started, seconds: null, steps: stepsOf(run) };
+  if (ended === null) return { kind: "run", at: started, seconds: null, steps };
   const seconds = Math.max(0, Math.round((ended.getTime() - started.getTime()) / 1000));
   const live = run.state === "working" ? { live: true } : {};
-  return { kind: "run", at: started, seconds, steps: stepsOf(run), ...live };
+  return { kind: "run", at: started, seconds, steps, ...live };
 }
 
 /** What the feed is built from: the run whose events are read, the page's language and more. */
@@ -251,11 +260,6 @@ function closingOf({ application }: JobView): string | undefined {
     : undefined;
 }
 
-// A download or a form a page sent is the tab's, not the agent's, so it is no word after the
-// provider question.
-const TABS_OWN = new Set<FeedEvent["kind"]>(["download", "held", "heldLetGo", "heldEnded"]);
-const tabsOwn = (event: FeedEvent) => TABS_OWN.has(event.kind) || isSent(event);
-
 /**
  * What the person started the application with, which the feed opens with: the link they sent, or
  * the words they named the job in, their first message. A link a search found is the agent's step.
@@ -283,11 +287,11 @@ function startOf(view: JobView): Placed {
  */
 function feedOf(
   view: JobView,
-  language: Language,
+  { language, detailed = false }: FeedWords,
   now: Date | null,
   unanswered: ReadonlySet<number>,
 ): FeedItem[] {
-  const said = view.runs.at(-1)?.events.filter((event) => !tabsOwn(event));
+  const said = view.runs.at(-1)?.events.filter(isWord);
   const last = said?.at(-1);
   const closing = closingOf(view);
   const retryRefusal =
@@ -321,7 +325,7 @@ function feedOf(
         return { items: withEvent(items, event, feeding), shown };
       },
       {
-        items: [...before.items, ...tookOverLine(view.runs, index), lineOf(run, now)],
+        items: [...before.items, ...tookOverLine(view.runs, index), lineOf(run, now, detailed)],
         shown: before.shown,
       },
     );
@@ -428,6 +432,6 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
       ? {}
       : { postingClosed: date(application.postingClosedAt) }),
     tabs: [],
-    feed: feedOf(view, words.language, now, unanswered),
+    feed: feedOf(view, words, now, unanswered),
   });
 }

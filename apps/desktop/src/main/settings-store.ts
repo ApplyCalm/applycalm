@@ -91,6 +91,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const piEffort = change.piModel ? change.piEffort : current.piEffort;
   const ownSetup = change.ownSetup ?? current.ownSetup;
   const digits = change.digits ?? current.digits;
+  const activity = change.activity ?? current.activity;
   const browserLook = change.browserLook ?? current.browserLook;
   const notices = change.notices ?? current.notices;
   const keepAwake = change.keepAwake ?? current.keepAwake;
@@ -103,6 +104,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     appearance: change.appearance ?? current.appearance,
     ...(digits === undefined ? {} : { digits }),
     ...(setup === undefined || setup === "done" ? {} : { setup }),
+    ...(activity === undefined ? {} : { activity }),
     ...(browserLook === undefined ? {} : { browserLook }),
     ...(notices === undefined ? {} : { notices }),
     ...(keepAwake === undefined ? {} : { keepAwake }),

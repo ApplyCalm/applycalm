@@ -1,6 +1,6 @@
 import { ListChecks, Monitor, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Appearance, Digits, Language } from "../../shared/settings.ts";
+import type { ActivityView, Appearance, Digits, Language } from "../../shared/settings.ts";
 import { ChoiceGroup, FOCUS, Icon } from "@applycalm/ui";
 import { offersDigits } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
@@ -94,6 +94,31 @@ function DigitsRow({ state }: RowProps) {
   );
 }
 
+/** How much each run in an application's activity shows, as T3 Code's tool-call display. */
+function ActivityRow({ state }: RowProps) {
+  const { t } = useTranslation();
+  const { settings, choose } = state;
+  return (
+    <SettingsRow
+      heading="h3"
+      title={t("settings.activity.label")}
+      description={t("settings.activity.description")}
+      control={
+        <ChoiceGroup<ActivityView>
+          hideLabel
+          label={t("settings.activity.label")}
+          value={settings.activity ?? "simple"}
+          choices={[
+            { value: "simple", label: t("settings.activity.simple") },
+            { value: "detailed", label: t("settings.activity.detailed") },
+          ]}
+          onChange={(activity) => choose({ activity })}
+        />
+      }
+    />
+  );
+}
+
 /** The way back to the steps a new data folder opens on (PRD, Journey A). */
 function SetupRow() {
   const { t } = useTranslation();
@@ -117,7 +142,10 @@ function SetupRow() {
   );
 }
 
-/** Settings' General: the language of the app's screens, their appearance (rule 24), their digits and the set-up. */
+/**
+ * Settings' General: the language of the app's screens, their appearance (rule 24), their digits,
+ * the set-up and how much of the agent's activity shows.
+ */
 export function GeneralSettings({ state }: RowProps) {
   const { t } = useTranslation();
   return (
@@ -126,6 +154,7 @@ export function GeneralSettings({ state }: RowProps) {
       <AppearanceRow state={state} />
       <DigitsRow state={state} />
       <SetupRow />
+      <ActivityRow state={state} />
     </SettingsSection>
   );
 }

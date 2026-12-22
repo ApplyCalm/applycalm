@@ -1,0 +1,124 @@
+// The calls a run keeps for the detailed activity view: what the agent did and what came of it,
+// by name alone, whatever the call held.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
+import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
+import { browserCalls, toolCalls } from "../../src/main/job-calls.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { testFolder } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const link = "https://orchard-lane.example/jobs/1";
+const TYPED = "Seven red kites over Lisbon";
+
+async function setup() {
+  const workspace = openWorkspace(testFolder("job-calls"));
+  const application = await workspace(
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: link,
+      status: "in_progress",
+    }),
+  );
+  const run = await workspace(startRun(application, "codex"));
+  const changed: number[] = [];
+  const kept = { workspace, changed: (id: number) => void changed.push(id) };
+  const calls = async () => {
+    const [found] = await workspace(runsOf(application));
+    return (found?.events ?? []).flatMap((event) =>
+      event.kind === "call" ? [[event.did, event.came]] : [],
+    );
+  };
+  return { workspace, application, run, kept, changed, calls };
+}
+
+const unused = () => assert.fail("This test makes no such call");
+const browser = (part: Partial<BrowserRun>): BrowserRun => ({
+  handsOver: false,
+  snapshot: unused,
+  navigate: unused,
+  act: unused,
+  ...part,
+});
+
+const ACTS = [
+  [{ kind: "type", ref: "e1", text: TYPED }, { acted: true }, ["type", "done"]],
+  [
+    { kind: "select", ref: "e2", option: TYPED },
+    { refused: "no_such_option" },
+    ["choose", "noOption"],
+  ],
+  [{ kind: "check", ref: "e3", checked: true }, { acted: true }, ["tick", "done"]],
+  [
+    { kind: "check", ref: "e3", checked: false },
+    { refused: "field_changed" },
+    ["untick", "notHeld"],
+  ],
+  [
+    { kind: "type", ref: "e4", text: TYPED },
+    { refused: "sensitive_field" },
+    ["type", "personsField"],
+  ],
+  [
+    { kind: "click", ref: "e5" },
+    { handoff: "button_needs_human" },
+    ["pressButton", "personsButton"],
+  ],
+  [{ kind: "scroll", direction: "down" }, { failed: TYPED }, ["scroll", "failed"]],
+] as const;
+
+void test("a browser call answers the agent as before, and the run keeps what it did and what came of it, not what it held", async () => {
+  const { workspace, application, run, kept, changed, calls } = await setup();
+  for (const [act, result] of ACTS) {
+    const base = browser({ act: async () => result });
+    assert.equal(await browserCalls(kept, { application, run }, base).act(act), result);
+  }
+  assert.deepEqual(
+    await calls(),
+    ACTS.map(([, , expected]) => expected),
+  );
+  assert.deepEqual(
+    changed,
+    ACTS.map(() => application),
+  );
+  assert.doesNotMatch(JSON.stringify(await workspace(runsOf(application))), /kites/);
+});
+
+void test("a read and a move are kept with why they did not happen", async () => {
+  const { application, run, kept, calls } = await setup();
+  const base = browser({
+    snapshot: async () => ({ refused: "page_changed" }),
+    navigate: async () => ({ refused: "not_public" }),
+  });
+  const made = browserCalls(kept, { application, run }, base);
+  await made.snapshot();
+  await made.navigate({ kind: "job-link" });
+  assert.deepEqual(await calls(), [
+    ["readPage", "readAgain"],
+    ["openPage", "notPublic"],
+  ]);
+});
+
+void test("another tool's call is kept once, and the browser's own is left to its result", async () => {
+  const { application, run, kept, calls } = await setup();
+  const heard = toolCalls(kept, { application, run });
+  await heard("ac_profile_get", true);
+  await heard("ac_resume_propose", false);
+  await heard("ac_browser_act", true);
+  await heard("a_tool_of_another_server", true);
+  assert.deepEqual(await calls(), [
+    ["readProfile", "done"],
+    ["suggestCv", "failed"],
+  ]);
+});
+
+void test("a call that ends after its run did leaves the run as it ended", async () => {
+  const { workspace, application, run, kept, calls } = await setup();
+  await workspace(endRun(run, "ended"));
+  await toolCalls(kept, { application, run })("ac_profile_get", true);
+  assert.deepEqual(await calls(), []);
+});

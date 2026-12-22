@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { storageLayer } from "@applycalm/core/storage";
-import { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
@@ -27,11 +27,35 @@ import { resumeHandlers, ResumeToolkit } from "./resume.ts";
 import { routeHandlers, RouteToolkit } from "./route.ts";
 import { type TailorRun, tailorHandlers, TailorToolkit } from "./tailor.ts";
 
+type Registrations = Layer.Layer<never, never, McpServer.McpServer>;
+
 export interface ToolServer {
   readonly url: string;
   /** The header a request must carry, which the harness gets in the thread's settings. */
   readonly authorization: string;
+  /** Has `heard` told of each call before its answer goes out, such as for the run's record. */
+  readonly onCall: (heard: CallHeard) => void;
   readonly stop: () => Promise<void>;
+}
+
+/** Hears the name of a tool the agent called, and whether the call did what it asked. */
+export type CallHeard = (tool: string, done: boolean) => Promise<void>;
+
+/** The tools of `registrations`, each telling `heard` its name and its end, and nothing it holds. */
+function telling(registrations: Registrations, heard: CallHeard): Registrations {
+  const told = Effect.map(McpServer.McpServer, (server) => ({
+    ...server,
+    addTool: (options: Parameters<typeof server.addTool>[0]) => {
+      const tell = (done: boolean) => Effect.promise(() => heard(options.tool.name, done));
+      const handle: typeof options.handle = (payload) =>
+        options.handle(payload).pipe(
+          Effect.tap((result) => tell(!("isError" in result && result.isError === true))),
+          Effect.tapError(() => tell(false)),
+        );
+      return server.addTool({ ...options, handle });
+    },
+  }));
+  return registrations.pipe(Layer.provide(Layer.effect(McpServer.McpServer, told)));
 }
 
 // node:http to a web Request, so a closed connection aborts the request's handler.
@@ -65,16 +89,17 @@ async function send(response: Response, res: ServerResponse): Promise<void> {
  * it has sent each answer, it calls `answered`, so the app can show what a call changed at once.
  */
 export function serveTools(
-  registrations: Layer.Layer<never, never, McpServer.McpServer>,
+  registrations: Registrations,
   answered?: () => void,
 ): Promise<ToolServer> {
+  let hears: CallHeard | undefined;
   const { handler, dispose } = HttpRouter.toWebHandler(
     McpServer.layerHttp({
       name: "applycalm",
       version: "0.0.1",
       path: "/mcp",
       protocols: [McpProtocol.v2025_06_18, McpProtocol.v2025_03_26],
-      registrations,
+      registrations: telling(registrations, async (tool, done) => hears?.(tool, done)),
     }),
     { disableLogger: true },
   );
@@ -104,6 +129,9 @@ export function serveTools(
       resolve({
         url: `http://127.0.0.1:${port}/mcp`,
         authorization,
+        onCall: (heard) => {
+          hears = heard;
+        },
         stop: async () => {
           server.closeAllConnections();
           await new Promise<void>((done) => server.close(() => done()));

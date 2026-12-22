@@ -1,6 +1,7 @@
 // What an application's runs keep for the Workspace's feed: the agent's steps and words, the cards
 // that wait on the person and their answers, and why a run ended early (ARCHITECTURE §6.2).
 import { Schema } from "effect";
+import { CallCame, CallDid } from "./run-calls.ts";
 
 /** A step of the agent's that the feed names. A search turn's is the posting it found (§5). */
 export const RunStep = Schema.Literals([
@@ -47,8 +48,11 @@ const AgentUsed = Schema.Struct({
   serviceTier: Schema.NullOr(Schema.String),
 });
 
+/** A call the agent made of one of ApplyCalm's tools, which only the detailed view shows. */
+const Call = Schema.Struct({ kind: Schema.Literal("call"), did: CallDid, came: CallCame });
+
 /** What a run's host adds to its feed. A route, a site ask and its answer have calls of their own. */
-export const RunEventInput = Schema.Union([Step, Said, OwnSetup, AgentUsed]);
+export const RunEventInput = Schema.Union([Step, Said, OwnSetup, AgentUsed, Call]);
 export type RunEventInput = typeof RunEventInput.Type;
 
 /**
@@ -198,6 +202,7 @@ export const NewRunEvent = Schema.Union([
   Schema.Struct({ ...Said.fields, ...at }),
   Schema.Struct({ ...OwnSetup.fields, ...at }),
   Schema.Struct({ ...AgentUsed.fields, ...at }),
+  Schema.Struct({ ...Call.fields, ...at }),
   /** The address the agent is about to fill, and the host the person confirms or not. */
   Schema.Struct({
     kind: Schema.Literal("site"),

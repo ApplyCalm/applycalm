@@ -330,11 +330,16 @@ function useAttachmentDialogs() {
   };
 }
 
-function useLiveApplication(view: JobView | undefined, stale: boolean, readAt: Date | undefined) {
+function useLiveApplication(
+  { view, activity, readAt }: ReturnType<typeof useJob>,
+  settings: SettingsState["settings"],
+) {
+  const stale = activity !== undefined;
+  const detailed = settings.activity === "detailed";
   const { t } = useTranslation();
   const now = useNow(!stale && view?.working === true, readAt);
   const language = useLanguage();
-  const words = { newApplication: t("start.newApplication"), language };
+  const words = { newApplication: t("start.newApplication"), language, detailed };
   return view === undefined ? undefined : applicationOf(view, words, stale ? null : now);
 }
 
@@ -354,8 +359,9 @@ function useRunActionsFor(id: string, view: JobView | undefined, handBack: boole
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
-  const { view, activity, readAt, reload, retry, off, attach } = useJob(id, state.settings);
-  const application = useLiveApplication(view, activity !== undefined, readAt);
+  const job = useJob(id, state.settings);
+  const { view, activity, reload, retry, off, attach } = job;
+  const application = useLiveApplication(job, state.settings);
   const turn = activity === undefined ? view : activity;
   const working = turn?.working === true;
   const covered = useContext(CoveredContext);

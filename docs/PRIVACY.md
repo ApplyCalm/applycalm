@@ -18,6 +18,7 @@ The folder holds:
 
 - your profile, CVs, saved answers, applications and messages, with the files you attached
 - a copy of each job description, and the tailored CV and answers you used for it
+- the steps the agent took on each application, by name, without what it typed
 - pictures of forms as the agent handed them to you, which can show what was typed
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins

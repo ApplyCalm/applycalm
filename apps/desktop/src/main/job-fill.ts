@@ -21,6 +21,7 @@ import { normalize } from "node:path";
 import { Effect } from "effect";
 import { fileWriters } from "./file-writers.ts";
 import { type Place, placeOf } from "./filled-place.ts";
+import { browserCalls } from "./job-calls.ts";
 import type { NextTurns } from "./job-next.ts";
 import { toldAfterSiteTo } from "./job-told.ts";
 import type { TurnScope } from "./job-run.ts";
@@ -219,7 +220,7 @@ export async function fillingTurn(
       };
       // A question's card shows at once, as the agent ends its turn.
       const asked = () => next.changed(application);
-      const browsing = filling(next, scope, await browser(), owner);
+      const browsing = browserCalls(next, scope, filling(next, scope, await browser(), owner));
       return startFillTools(scope, browsing, { handedOver, asked }, next.playbooks);
     },
   };

@@ -223,6 +223,18 @@ void test("how the app tells of what waits, and the computer's sleep, are saved 
   assert.equal(settleDaysOf(saved), 0);
 });
 
+void test("the activity view is saved, stays through another change, and only a known view is kept", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  const expected = { language: "en", appearance: "system", activity: "detailed" };
+  assert.deepEqual(await keeper.change({ activity: "detailed" }), expected);
+  await keeper.change({ appearance: "dark" });
+  assert.deepEqual(await readSettings(file, ["en"]), {
+    settings: { ...expected, appearance: "dark" },
+  });
+  assert.throws(() => parseSettings({ ...expected, activity: "raw" }));
+});
+
 void test("OpenCode keeps the source and exact model across edits and restarts", async () => {
   const file = freshFile();
   const keeper = settingsKeeper(file, { language: "en", appearance: "dark", codexModel: "saved" });
