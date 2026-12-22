@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { NotPrivate } from "../../src/main/private-folder.ts";
+import { SignInsEncrypted } from "../../src/main/kept-sign-ins.ts";
+import { NoSandbox } from "../../src/main/sandbox.ts";
 import { startFailureWords } from "../../src/main/start-failure.ts";
 
 // A made-up folder and log file (AGENTS.md, rule 8).
@@ -31,6 +33,20 @@ for (const language of ["en", "ar"] as const) {
     assert.notEqual(text.t("errors.startNoFolder"), "errors.startNoFolder");
     assert.notEqual(text.t("errors.startNotPrivate"), "errors.startNotPrivate");
     assert.notEqual(text.t("errors.startNoFolder"), text.t("errors.startNotPrivate"));
+  });
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(`in ${language}, the box says which package opens when this one may not`, async () => {
+    const text = await startMainI18n(language);
+    const log = { written: true, file: LOG };
+    const where = `${text.t("errors.logged")}\n${LOG}`;
+    const unsigned = startFailureWords(new SignInsEncrypted(FOLDER), text, log);
+    assert.equal(unsigned, `${text.t("errors.startUnsigned")}\n\n${where}`);
+    assert.match(unsigned, /Releases/);
+    const open = startFailureWords(new NoSandbox(), text, log);
+    assert.equal(open, `${text.t("errors.startNoSandbox")}\n\n${where}`);
+    assert.match(open, /\.deb/);
   });
 }
 

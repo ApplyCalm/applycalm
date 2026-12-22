@@ -222,6 +222,21 @@ void test("findTool starts the program behind npm's command file on Windows, wit
   assert.deepEqual(findTool(SPEC, roots, null), { path: join(bin, "madeup.cmd"), foundIn: "path" });
 });
 
+void test("on Windows, a command file nothing can start gives way to a program found after it", () => {
+  const base = rootsIn("windows-stale");
+  const localAppData = join(base.home, "AppData", "Local");
+  const later = join(base.home, "later");
+  const pathDirs = [...base.pathDirs, later];
+  const roots = { ...base, pathDirs, localAppData, platform: "win32" } as const;
+  const spec = { ...SPEC, windowsDirs: ["Programs/Madeup/bin"] };
+  const stale = plantTool(join(roots.pathDirs[0] ?? "", "madeup.cmd"), "madeup 1.0.0");
+  assert.deepEqual(findTool(spec, roots, null), { path: stale, foundIn: "path" });
+  const vendor = plantTool(join(localAppData, "Programs/Madeup/bin/madeup.exe"), "madeup 2.0.0");
+  assert.deepEqual(findTool(spec, roots, null), { path: vendor, foundIn: "vendor" });
+  const onPath = plantTool(join(later, "madeup.exe"), "madeup 2.0.0");
+  assert.deepEqual(findTool(spec, roots, null), { path: onPath, foundIn: "path" });
+});
+
 void test("a path the person saved counts on Windows only when it names an .exe", () => {
   const roots = { ...rootsIn("windows-saved"), platform: "win32" } as const;
   const saved = plantTool(join(root, "saved", "codex.cmd"), "codex 1.0.0");

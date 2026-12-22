@@ -53,6 +53,9 @@ function install(file: string, folder: string): string {
     run("sudo", "apt-get", "install", "--yes", file);
     return "/opt/ApplyCalm/applycalm";
   }
+  // The app refuses to start where Ubuntu blocks the sandbox of a program that no package
+  // installed. The .deb comes first, so it starts with the block on, as on a person's computer.
+  run("sudo", "sysctl", "-w", "kernel.apparmor_restrict_unprivileged_userns=0");
   chmodSync(file, 0o755);
   return file;
 }

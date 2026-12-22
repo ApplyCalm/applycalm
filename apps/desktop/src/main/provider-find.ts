@@ -169,20 +169,46 @@ function vendorFolders(spec: ToolSpec, roots: SearchRoots): readonly string[] {
   return [...(spec.windowsDirs ?? []).map((dir) => join(localAppData, dir)), ...inHome];
 }
 
-function firstIn(dirs: readonly string[], names: readonly string[], roots: SearchRoots) {
+type Accepts = (path: string) => boolean;
+
+function firstIn(
+  dirs: readonly string[],
+  names: readonly string[],
+  roots: SearchRoots,
+  accepts: Accepts = () => true,
+) {
   for (const dir of dirs) {
     for (const name of names) {
       const candidate = join(dir, name);
-      if (isRunnable(candidate, roots.platform)) return { dir, path: startable(candidate, roots) };
+      if (!isRunnable(candidate, roots.platform)) continue;
+      const path = startable(candidate, roots);
+      if (accepts(path)) return { dir, path };
     }
   }
   return undefined;
 }
 
+/** The first `accepts` takes on the PATH, then in the vendor's folder, then in the desktop app. */
+function firstOf(spec: ToolSpec, roots: SearchRoots, accepts: Accepts): Found | null {
+  const names = namesOf(spec, roots.platform);
+  const vendorDirs = vendorFolders(spec, roots);
+  const onPath = firstIn(roots.pathDirs, names, roots, accepts);
+  if (onPath !== undefined) {
+    return { path: onPath.path, foundIn: vendorDirs.includes(onPath.dir) ? "vendor" : "path" };
+  }
+  const inVendor = firstIn(vendorDirs, names, roots, accepts);
+  if (inVendor !== undefined) return { path: inVendor.path, foundIn: "vendor" };
+  const inApp = spec.desktopClis(roots).find((path) => isRunnable(path, roots.platform));
+  return inApp === undefined ? null : { path: inApp, foundIn: "desktopApp" };
+}
+
+const isProgram: Accepts = (path) => path.toLowerCase().endsWith(".exe");
+
 /**
  * The tool at the absolute path the person set, when they set one, and otherwise the first found on the PATH, then in
  * the vendor's folder, then inside the desktop app. A PATH folder that is the vendor's own folder
- * counts as the vendor's.
+ * counts as the vendor's. On Windows a command file that nothing here can start, such as one an
+ * old install left, counts only when no program is found anywhere.
  */
 export function findTool(
   spec: ToolSpec,
@@ -192,21 +218,13 @@ export function findTool(
   const chosen = configured?.trim() ?? "";
   if (chosen !== "") {
     // Windows starts any other file, such as a .cmd, only through a shell.
-    const starts = roots.platform !== "win32" || chosen.toLowerCase().endsWith(".exe");
+    const starts = roots.platform !== "win32" || isProgram(chosen);
     const absolute = isAbsoluteOn(roots.platform, chosen);
     const runs = starts && absolute && isRunnable(chosen, roots.platform);
     return runs ? { path: chosen, foundIn: "configured" } : null;
   }
-  const names = namesOf(spec, roots.platform);
-  const vendorDirs = vendorFolders(spec, roots);
-  const onPath = firstIn(roots.pathDirs, names, roots);
-  if (onPath !== undefined) {
-    return { path: onPath.path, foundIn: vendorDirs.includes(onPath.dir) ? "vendor" : "path" };
-  }
-  const inVendor = firstIn(vendorDirs, names, roots);
-  if (inVendor !== undefined) return { path: inVendor.path, foundIn: "vendor" };
-  const inApp = spec.desktopClis(roots).find((path) => isRunnable(path, roots.platform));
-  return inApp === undefined ? null : { path: inApp, foundIn: "desktopApp" };
+  const program = roots.platform === "win32" ? firstOf(spec, roots, isProgram) : null;
+  return program ?? firstOf(spec, roots, () => true);
 }
 
 /** True when one of the vendor's desktop apps is in an application folder. */
