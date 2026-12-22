@@ -107,11 +107,80 @@ async function pendingClick(reader: PageReader, tab: WebContents, page: Page, sc
   }
 }
 
+async function privateValue(reader: PageReader, page: Page) {
+  await page.evaluate(() => {
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Reference");
+    field.setAttribute("autocomplete", "one-time-code");
+    field.value = "made-up-private-value";
+    document.body.replaceChildren(field);
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "getAttribute")?.value;
+    if (typeof original !== "function") throw new Error("Missing attribute reader");
+    Element.prototype.getAttribute = function (name) {
+      return name === "autocomplete" ? null : original.call(this, name);
+    };
+  });
+  const read = await reader.snapshot();
+  if (!("read" in read)) throw new Error("Missing private field snapshot");
+  return read.read.tree;
+}
+
+function mountPicker() {
+  const field = document.createElement("input");
+  field.setAttribute("role", "combobox");
+  field.setAttribute("aria-label", "Office");
+  field.setAttribute("aria-controls", "offices");
+  field.setAttribute("aria-expanded", "true");
+  const list = document.createElement("div");
+  list.id = "offices";
+  list.setAttribute("role", "listbox");
+  list.style.marginTop = "200vh";
+  const option = document.createElement("div");
+  option.setAttribute("role", "option");
+  option.textContent = "Paris";
+  option.addEventListener("click", () => {
+    field.value = option.textContent ?? "";
+  });
+  list.append(option);
+  document.body.replaceChildren(field, list);
+  window.scrollTo(0, 0);
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry?.isIntersecting) return;
+    observer.disconnect();
+    option.textContent = "Lyon";
+  });
+  observer.observe(option);
+}
+
+async function reusedOption(reader: PageReader, page: Page) {
+  await page.evaluate(mountPicker);
+  const read = await reader.snapshot();
+  const tree = "read" in read ? read.read.tree : "";
+  const ref = [...elementsOf(tree)].find(([, seen]) => seen.name === "Office")?.[0];
+  if (!ref) throw new Error("Missing fixture combobox");
+  const answer = await actTab(
+    reader,
+    {
+      ended: new AbortController().signal,
+      folder: "",
+      confirmedSites: [page.url()],
+      playbookFor: () => book,
+    },
+    { kind: "select", ref, option: "Paris" },
+  );
+  return {
+    answer,
+    shown: await page.getByRole("option").textContent(),
+    value: await page.getByRole("combobox").inputValue(),
+  };
+}
+
 export async function pendingClicks(reader: PageReader, tab: WebContents) {
   const page = await reader.inRead(async (current) => current);
   if (!page) throw new Error("Missing form page");
+  const reused = await reusedOption(reader, page);
   const results: unknown[] = [];
   const scenarios: Scenario[] = ["take", "abort", "submit", "shadow"];
   for (const scenario of scenarios) results.push(await pendingClick(reader, tab, page, scenario));
-  return results;
+  return { results, reused, snapshot: await privateValue(reader, page) };
 }

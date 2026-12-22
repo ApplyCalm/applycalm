@@ -15,7 +15,11 @@ after(async () => {
 });
 
 const ResultSchema = Schema.Struct({
-  pending: Schema.Unknown,
+  pending: Schema.Struct({
+    results: Schema.Unknown,
+    reused: Schema.Unknown,
+    snapshot: Schema.String,
+  }),
   incomplete: Schema.Unknown,
   keyDuringPoll: Schema.Unknown,
   draftReveal: Schema.Unknown,
@@ -258,7 +262,7 @@ void test(
     const raw = await atsInHost(freshFolder("ats-fill"), forms.pageUrl("greenhouse-custom"));
     const outcome = Schema.decodeUnknownSync(ResultSchema)(raw);
     assert.deepEqual(
-      [outcome.pending, outcome.keyDuringPoll, outcome.incomplete],
+      [outcome.pending.results, outcome.keyDuringPoll, outcome.incomplete],
       [
         [
           { answer: { refused: "persons_tab" }, events: {} },
@@ -271,6 +275,11 @@ void test(
       ],
     );
 
+    assert.match(outcome.pending.snapshot, /Reference/);
+    assert.deepEqual(
+      [outcome.pending.snapshot.includes("made-up-private-value"), outcome.pending.reused],
+      [false, { answer: { refused: "drawn_list" }, shown: "Lyon", value: "" }],
+    );
     assert.deepEqual(outcome.draftReveal, { handoff: "button_needs_human" });
     assert.deepEqual(outcome.unconfirmedReveal, { handoff: "site_not_confirmed" });
     assert.deepEqual(outcome.testedReveal, { acted: true });

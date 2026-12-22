@@ -251,32 +251,24 @@ export function findLinkedListboxes(node: unknown, ids: readonly string[]): unkn
  * Picks the single visible `[role~="option" i]` inside `boxes` matching `option` by value,
  * collapsed text, or `aria-label`. Refuses blank text matches and any ambiguous match.
  */
-export function pickOptionElement(boxes: unknown, option: string): unknown {
+export function pickOptionElement(boxes: unknown, option: string) {
   if (boxes === "ambiguous") return "ambiguous";
   if (!Array.isArray(boxes) || boxes.length === 0) return "no_listbox";
   const specs =
-    "Node.ownerDocument Element.querySelectorAll Element.getBoundingClientRect Element.getAttribute Node.textContent";
-  const [ownerDoc, elQuery, rectOf, getAttr, textOf] = specs.split(" ").map((spec): unknown => {
+    "Element.querySelectorAll Element.getBoundingClientRect Element.getAttribute Node.textContent Element.outerHTML";
+  const [elQuery, rectOf, getAttr, textOf, htmlOf] = specs.split(" ").map((spec): unknown => {
     const [k = "", n = ""] = spec.split(".");
     const c: unknown = Reflect.get(globalThis, k);
     const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
     const d = typeof p === "object" && p ? Reflect.getOwnPropertyDescriptor(p, n) : undefined;
     return d?.get ?? d?.value;
   });
-  if (
-    typeof ownerDoc !== "function" ||
-    typeof elQuery !== "function" ||
-    typeof rectOf !== "function" ||
-    typeof getAttr !== "function" ||
-    typeof textOf !== "function"
-  )
-    return "unsafe_option";
-  const doc: unknown = Reflect.apply(ownerDoc, boxes[0], []);
-  const view: unknown = typeof doc === "object" && doc ? Reflect.get(doc, "defaultView") : null;
-  const getStyle: unknown =
-    typeof view === "object" && view ? Reflect.get(view, "getComputedStyle") : null;
+  if (typeof htmlOf !== "function" || typeof elQuery !== "function") return "unsafe_option";
+  if (typeof getAttr !== "function" || typeof textOf !== "function") return "unsafe_option";
+  const getStyle: unknown = Reflect.get(globalThis, "getComputedStyle");
+  if (typeof rectOf !== "function" || typeof getStyle !== "function") return "unsafe_option";
   const visible = (el: unknown): boolean => {
-    const s: unknown = typeof getStyle === "function" ? Reflect.apply(getStyle, view, [el]) : null;
+    const s: unknown = Reflect.apply(getStyle, globalThis, [el]);
     if (typeof s !== "object" || s === null || Reflect.get(s, "display") === "none") return false;
     if (["hidden", "collapse"].includes(String(Reflect.get(s, "visibility")))) return false;
     const r: unknown = Reflect.apply(rectOf, el, []);
@@ -287,26 +279,30 @@ export function pickOptionElement(boxes: unknown, option: string): unknown {
   const wanted = option.replace(/\s+/g, " ").trim();
   const textMatch = (raw: unknown): boolean =>
     wanted !== "" && typeof raw === "string" && raw.replace(/\s+/g, " ").trim() === wanted;
-  const options: unknown[] = [];
-  for (const box of boxes) {
-    const list: unknown = Reflect.apply(elQuery, box, ['[role~="option" i]']);
-    const n = typeof list === "object" && list ? Number(Reflect.get(list, "length") ?? 0) : 0;
-    for (let i = 0; i < n; i += 1) {
-      const opt: unknown = typeof list === "object" && list ? Reflect.get(list, i) : null;
-      if (visible(opt)) options.push(opt);
-    }
-  }
-  const byValue =
-    wanted === ""
-      ? []
-      : options.filter(
-          (opt) =>
-            Reflect.apply(getAttr, opt, ["data-value"]) === option ||
-            Reflect.apply(getAttr, opt, ["value"]) === option,
-        );
-  const byText = options.filter((opt) => textMatch(Reflect.apply(textOf, opt, [])));
-  const byLabel = options.filter((opt) => textMatch(Reflect.apply(getAttr, opt, ["aria-label"])));
-  const hits = byValue.length > 0 ? byValue : byText.length > 0 ? byText : byLabel;
+  const attr = (el: unknown, key: string): unknown => Reflect.apply(getAttr, el, [key]);
+  const matches = () => {
+    const options = boxes.flatMap((box) => {
+      const list: ArrayLike<unknown> = Reflect.apply(elQuery, box, ['[role~="option" i]']);
+      return Array.from(list).filter(visible);
+    });
+    const values = options.filter(
+      (el) => attr(el, "data-value") === option || attr(el, "value") === option,
+    );
+    if (wanted !== "" && values.length) return values;
+    const texts = options.filter((el) => textMatch(Reflect.apply(textOf, el, [])));
+    return texts.length ? texts : options.filter((el) => textMatch(attr(el, "aria-label")));
+  };
+  const hits = matches();
   if (hits.length === 0) return "no_match";
-  return hits.length > 1 ? "ambiguous" : hits[0];
+  if (hits.length !== 1) return "ambiguous";
+  const element = hits[0];
+  const html: unknown = Reflect.apply(htmlOf, element, []);
+  // A virtual list can reuse the same node for another answer during the hover wait.
+  const valid = (current: unknown) => {
+    if (!Array.isArray(current) || current.length !== boxes.length) return false;
+    if (boxes.some((box, i) => box !== current[i])) return false;
+    const now = matches();
+    return now.length === 1 && now[0] === element && Reflect.apply(htmlOf, element, []) === html;
+  };
+  return { element, valid };
 }
