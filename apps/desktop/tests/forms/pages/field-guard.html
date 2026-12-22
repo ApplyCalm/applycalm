@@ -67,7 +67,7 @@
         <label><input type="checkbox" name="smoker" />I own a smoker</label>
       </p>
       <p>
-        <span id="boots" role="checkbox" aria-checked="false" aria-label="I own boots" tabindex="0">
+        <span role="checkbox" aria-checked="false" aria-label="I own boots" tabindex="0">
           <input class="none" type="checkbox" name="boots" id="boots-box" />
           <label for="boots-box">Boots</label>
         </span>
@@ -75,7 +75,6 @@
       <p>
         <label>
           <span
-            id="ladder"
             role="checkbox"
             aria-checked="false"
             aria-label="I own a ladder"
@@ -138,6 +137,71 @@
           <span role="checkbox" aria-checked="false" aria-label="I hold a licence"></span>
         </span>
       </p>
+      <p>
+        <label for="kite-box">
+          <span role="checkbox" aria-checked="false" tabindex="0">I own a kite</span>
+        </label>
+        <label for="kite-box">I hold a flying permit</label>
+        <input class="none" type="checkbox" name="kite" id="kite-box" />
+      </p>
+      <p>
+        <label>
+          <span role="checkbox" aria-checked="false" aria-label="I can swim" tabindex="0"></span>
+          <input class="none" type="checkbox" name="diver" /> I hold a diving licence
+        </label>
+      </p>
+      <p>
+        <span role="checkbox" aria-checked="false" aria-label="I own a rope" tabindex="0">
+          <input class="none" type="checkbox" name="rope" id="rope-box" />
+          <label for="rope-box">Rope</label>
+        </span>
+        <label for="rope-box">I hold a climbing permit</label>
+      </p>
+      <p>
+        <span role="checkbox" aria-checked="false" aria-label="I have a shawl" tabindex="0">
+          <input type="checkbox" name="parking" id="parking-box" />
+          <label for="parking-box">I hold a parking permit</label>
+        </span>
+      </p>
+      <p>
+        <span role="checkbox" aria-checked="false" aria-label="I have a cloak" tabindex="0">
+          <span role="checkbox" aria-checked="false">I hold a gun licence</span>
+        </span>
+      </p>
+      <p>
+        <label>
+          <span
+            id="lamp"
+            role="checkbox"
+            aria-checked="false"
+            aria-labelledby="lamp-shown"
+            tabindex="0"
+          ></span>
+          <input class="none" type="checkbox" name="lamp" aria-labelledby="lamp-kept" />
+        </label>
+        <span id="lamp-shown">I own a lamp</span>
+        <span id="lamp-kept" class="none">I own a lamp</span>
+      </p>
+      <p>
+        <span
+          id="saw"
+          role="checkbox"
+          aria-checked="false"
+          aria-labelledby="saw-shown"
+          tabindex="0"
+        >
+          <input class="none" type="checkbox" name="saw" id="saw-box" aria-labelledby="saw-kept" />
+          <label for="saw-box">Saw</label>
+        </span>
+        <span id="saw-shown">I own a saw</span>
+        <span id="saw-kept" class="none">I own a saw</span>
+      </p>
+      <p>
+        <label for="mask" data-sends>
+          <input type="checkbox" name="veil" aria-label="I own a veil" />
+        </label>
+        <input id="mask" type="checkbox" name="mask" aria-label="I own a mask" />
+      </p>
     </form>
     <script>
       // As Prototype.js does on Jotform's pages: a collection's methods come with its elements.
@@ -149,10 +213,13 @@
       const heard = [];
       for (const around of document.querySelectorAll("[data-hears]"))
         around.addEventListener("click", () => heard.push(around.dataset.hears));
+      document.querySelector("[data-sends]").addEventListener("click", () => {
+        fetch("/applications", { method: "POST" }).catch(() => undefined);
+      });
       const inner = document.querySelector("x-checkbox").attachShadow({ mode: "open" });
       inner.innerHTML = '<input type="checkbox" aria-label="I agree" />';
       inner.firstChild.addEventListener("change", () => heard.push("agree"));
-      for (const drawn of ["ladder", "boots", "socks", "net"])
+      for (const drawn of ["socks", "net", "lamp", "saw"])
         document.querySelector(`[name=${drawn}]`).addEventListener("change", ({ target }) => {
           document.querySelector(`#${drawn}`).setAttribute("aria-checked", String(target.checked));
         });
