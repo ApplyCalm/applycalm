@@ -40,5 +40,13 @@
         <button type="submit">Submit application</button>
       </form>
     </main>
+    <script>
+      window.kept = () => {
+        const form = document.querySelector("form");
+        const filled = [...new FormData(form)].map(([name, value]) => [name, value.name ?? value]);
+        const fields = Object.fromEntries(filled.filter(([, value]) => value !== ""));
+        return { ready: form.checkValidity(), fields };
+      };
+    </script>
   </body>
 </html>

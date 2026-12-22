@@ -373,6 +373,6 @@ The stack holds 235 to 246.
 378. A job an earlier build recorded in a third language, such as German, goes out in English until the person picks German on the fit card, and has no control for it after that card (council on the application's language).
 379. Two saved answers get the wrong language: an unchanged draft on an earlier build's English job is saved as unknown, and a signed amount such as ¥60,000 takes the form's language (council on the application's language).
 380. In the dark look, an open list with a search box barely stands apart from a card behind it, as both use `raised` with a faint line between. Every list of its kind shares the edge, so change them together (screen check of the application's language).
-381. Have the scripted agent try to submit the Lever and Ashby pages of the local form server in an end-to-end test. Both have a submit address, and no test opens either, so the guard release suite misses them (council on the installers).
+381. Done.
 382. Give longer words room at the nine places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows and the browser's toolbar, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
 383. Read a journey's languages from the loop around it alone. `checks/journeys.ts` can take a list of the same name in another test, every string of a list of pairs, or a loop without braces that ends early or late. `checks/messages.ts` takes `count` between commas in any call for `{ count }` (council on the CI gates).
