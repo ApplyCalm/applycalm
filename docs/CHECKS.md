@@ -21,16 +21,16 @@ The owner approved an exception for GHSA-rwwr-mcmf-whxp on 2026-12-22. The locke
 
 ## Where the checks run
 
-| Place           | What runs                                                                                                                                                                                  |
-| :-------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pre-commit hook | `bun run check`: format, lint, types, tests and repository rules                                                                                                                           |
-| Commit-msg hook | The commit rules: the `Verified:` line, the judge rule and the handover rule                                                                                                               |
-| CI, `Check`     | `bun run check`, then the commit rules on every commit of the pull request                                                                                                                 |
-| CI, `Security`  | `bun audit`, gitleaks (PR commits on pull requests, full history on `main` pushes and the weekly schedule; owner approved 2026-12-21), zizmor on the workflow files, and dependency review |
-| CI, `CodeQL`    | GitHub's code scanner on the TypeScript code and the workflow files                                                                                                                        |
-| CI, `Release`   | On a version tag or by hand: the tag names the app's version, each finished Mac app passes `checkMacApp`, and each installer is installed and started once on its own system               |
-| GitHub          | Secret scanning with push protection, Dependabot alerts and updates, and the branch rules on `main`                                                                                        |
-| CodeRabbit      | A review on every pull request. It advises and blocks nothing ([ENGINEERING §5.2](./ENGINEERING.md))                                                                                       |
+| Place           | What runs                                                                                                                                                                                                                                                      |
+| :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pre-commit hook | `bun run check`: format, lint, types, tests and repository rules                                                                                                                                                                                               |
+| Commit-msg hook | The commit rules: the `Verified:` line, the judge rule and the handover rule                                                                                                                                                                                   |
+| CI, `Check`     | `bun run check`, then the commit rules on every commit of the pull request                                                                                                                                                                                     |
+| CI, `Security`  | `bun audit`, gitleaks (PR commits on pull requests, full history on `main` pushes and the weekly schedule; owner approved 2026-12-21), zizmor on the workflow files, and dependency review                                                                     |
+| CI, `CodeQL`    | GitHub's code scanner on the TypeScript code and the workflow files                                                                                                                                                                                            |
+| CI, `Release`   | On a version tag or by hand: the tag names the app's version, sits on `main` and has a lockdown probe recorded, each finished Mac app passes `checkMacApp`, each installer is installed and started once on its own system, and the guard release suite passes |
+| GitHub          | Secret scanning with push protection, Dependabot alerts and updates, and the branch rules on `main`                                                                                                                                                            |
+| CodeRabbit      | A review on every pull request. It advises and blocks nothing ([ENGINEERING §5.2](./ENGINEERING.md))                                                                                                                                                           |
 
 A hook can be skipped with `--no-verify`. CI runs the same commands, and the branch rules on `main` require its jobs.
 
