@@ -225,6 +225,10 @@ async function onMessages(
     await setPageSize(app.page, SMALLEST);
     await openScreen(app.page, "workspace/kestrel/messages");
     await shown(app.page.locator("[data-from=person]").first());
+    // On a slow machine a message shows before the feed's first move to its end. A scroll to the
+    // start before that move changes nothing, and the feed then leaves for its end.
+    await shownWhen(app.page, scrolls);
+    await shownWhen(app.page, atEnd);
     await steps(app.page, messagesOf(language));
   } finally {
     await app.close();
