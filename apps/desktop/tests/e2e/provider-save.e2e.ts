@@ -86,7 +86,6 @@ for (const [language, appearance] of [
       const say = messagesOf(language);
       const { page } = app;
       try {
-        await setPageSize(page, { width: 1280, height: 800 });
         await send(page, say, forms.pageUrl("employer"));
         const yes = page.getByRole("button", { name: say("import.providerYes") });
         await shown(yes, { timeout: STEP_MS });
