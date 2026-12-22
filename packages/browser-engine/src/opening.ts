@@ -53,6 +53,9 @@ export function personOpens(page: object, url: string): void {
   opening.set(page, one);
 }
 
+/** What opens in `page` now, so a load can tell once something else opens in its place. */
+export const openingIn = (page: object): object | undefined => opening.get(page);
+
 /** What the person opened in `page` showed no page, as one its page before asked to stay on. */
 export function openedNothing(page: object): void {
   const one = opening.get(page);

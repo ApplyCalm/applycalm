@@ -7,6 +7,7 @@ import type { WebContents } from "electron";
 import type { ConnectOverCDPTransport } from "playwright-core";
 import { answersBoxes } from "./boxes.ts";
 import { relayHolds, relayLeaves, relayTakes, toPage } from "./look.ts";
+import { sendsInput } from "./presses.ts";
 import { paramsToTab } from "./scheme.ts";
 
 /** What the relay needs of a tab: its debugger, and the facts a browser gives of its page. */
@@ -52,7 +53,8 @@ export function relayTabOf(page: WebContents): RelayTab {
     send: (method, params, sessionId) => {
       const sent =
         sessionId === undefined ? toPage(page, method, params) : paramsToTab(method, params);
-      return debuggee.sendCommand(method, sent, sessionId);
+      const send = () => debuggee.sendCommand(method, sent, sessionId);
+      return method.startsWith("Input.") ? sendsInput(page, send) : send();
     },
     onMessage: (listener) => {
       const heard = (_event: unknown, method: string, params: unknown, sessionId: string) => {

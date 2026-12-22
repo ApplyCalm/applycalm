@@ -352,25 +352,34 @@ export async function checkedPage(
   return off;
 }
 
+/**
+ * What `step` reads within `limit` milliseconds. A read that runs out of time, or whose `stops`
+ * aborts, ends at once, and `cleanup` then ends what it still does.
+ */
 export async function readWithin(
   limit: number,
   step: (late: ReadTime) => Promise<SnapshotResult | undefined>,
   cleanup: () => Promise<void>,
+  stops?: AbortSignal,
 ): Promise<SnapshotResult> {
+  if (stops?.aborted) return { refused: "page_changed" };
   const late: ReadTime = { over: false, checking: false };
   const { promise: expired, resolve: expire } = Promise.withResolvers<undefined>();
-  const timer = setTimeout(() => {
+  const end = () => {
     late.over = true;
     expire(undefined);
-  }, limit);
+  };
+  const timer = setTimeout(end, limit);
+  stops?.addEventListener("abort", end, { once: true });
   try {
     const result = await Promise.race([step(late), expired]);
     if (result !== undefined) return result;
     const refused = late.checking ? "not_public" : "read_timed_out";
     await cleanup();
-    return { refused };
+    return { refused: stops?.aborted ? "page_changed" : refused };
   } finally {
     clearTimeout(timer);
+    stops?.removeEventListener("abort", end);
   }
 }
 
@@ -473,7 +482,7 @@ export function pageReaderFor(
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
   const { held, free } = boxesOn(page, playwright, application);
-  const read = async (late: ReadTime, stops?: AbortSignal): Promise<SnapshotResult | undefined> => {
+  const read = async (late: ReadTime): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await Promise.all([frames.wait(limit, closing.signal), free()]);
     if (late.over || closed()) return undefined;
@@ -484,16 +493,15 @@ export function pageReaderFor(
     const reading = state.documents;
     const found = await readStill(open.tab, state, { ...watching, time: late }, READS);
     if (late.over) return undefined;
-    if (stops?.aborted) return { refused: "page_changed" };
     return applyRead(state, named, state.documents === reading, found);
+  };
+  const drop = async () => {
+    resetSnapshot(state);
+    await playwright.end();
   };
   const readInTime = async (stops?: AbortSignal): Promise<SnapshotResult> => {
     if (closed()) throw new Error("The page reader is closed");
-    const step = (late: ReadTime) => read(late, stops);
-    const result = await readWithin(limit, step, async () => {
-      resetSnapshot(state);
-      await playwright.end();
-    });
+    const result = await readWithin(limit, read, drop, stops);
     return unlessBox(held, result);
   };
   return {

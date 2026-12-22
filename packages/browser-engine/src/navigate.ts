@@ -11,7 +11,7 @@ import {
   type Target,
 } from "./guard/navigate.ts";
 import { lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
-import { loadsIn } from "./opening.ts";
+import { loadsIn, openingIn } from "./opening.ts";
 import { agentMoves } from "./presses.ts";
 import { resolverOf } from "./resolver.ts";
 import type { PageReader } from "./snapshot.ts";
@@ -57,14 +57,17 @@ type Ended =
  * load fails. The page before keeps loading, and may be parsed, until then, and its events settle
  * Electron's loadURL, so only the tab's events after the start count.
  */
-function followLoad(page: WebContents) {
+function followLoad(page: WebContents, address: string) {
   const { promise: ended, resolve: end } = Promise.withResolvers<Ended>();
   let started = false;
   let committed = false;
+  let replaced = false;
   // A newer load before the commit is followed in this one's place. After the commit, the page's
   // own script may try another address, and the document committed is still the one opened.
-  const start = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
-    if (details.isMainFrame && !details.isSameDocument) started = true;
+  const start = (details: { isMainFrame: boolean; isSameDocument: boolean; url: string }) => {
+    if (!details.isMainFrame || details.isSameDocument) return;
+    replaced = started && details.url !== address;
+    started = true;
   };
   const commit = () => {
     committed = started;
@@ -100,7 +103,9 @@ function followLoad(page: WebContents) {
     page.off("did-stop-loading", stopped);
     unfollow();
   };
-  return { ended, end, committed: () => committed, stop };
+  // Whether the load of `address` is still on its way, with none started in its place.
+  const pending = () => !committed && !replaced;
+  return { ended, end, committed: () => committed, pending, stop };
 }
 
 /**
@@ -114,12 +119,18 @@ async function load(
   limit: number,
   stops?: AbortSignal,
 ): Promise<Ended> {
-  const loading = followLoad(page);
-  // The tab is the person's before a page they open starts to load, so this stops the agent's.
+  const loading = followLoad(page, address);
+  const own = openingIn(page);
+  // A page the person opened meanwhile is theirs, so only the load this began is stopped.
+  const stopOwn = () => {
+    const now = openingIn(page);
+    // A tab closed while it loaded has nothing to stop, and its WebContents throws on any call.
+    if ((now === undefined || now === own) && !page.isDestroyed()) page.stop();
+  };
   const left = () => {
-    const replaces = !loading.committed();
+    const pending = loading.pending();
     loading.end({ failed: "ERR_ABORTED" });
-    if (replaces && !page.isDestroyed()) page.stop();
+    if (pending) stopOwn();
   };
   stops?.addEventListener("abort", left, { once: true });
   // A page with changes not yet saved asks to stay, and the load never starts.
@@ -129,8 +140,7 @@ async function load(
   page.on("will-prevent-unload", asksToStay);
   const timer = setTimeout(() => {
     loading.end(loading.committed() ? { parsed: true } : { failed: "ERR_TIMED_OUT" });
-    // A tab closed while it loaded has nothing to stop, and its WebContents throws on any call.
-    if (!page.isDestroyed()) page.stop();
+    stopOwn();
   }, limit);
   try {
     // Electron marks loadURL's promise as handled. The tab's events tell how the load ended.

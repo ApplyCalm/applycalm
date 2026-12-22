@@ -15,10 +15,15 @@ void test("what the agent began changes nothing once the person takes the tab", 
   const saw = await takesInHost(freshFolder("takes"), forms.pageUrl("takes"));
   const taken = { answer: { refused: "persons_tab" }, kept: EMPTY };
   const ended = { answer: "The turn has ended.", kept: EMPTY };
+  const moved = { answer: "persons_tab", stays: true };
   assert.deepEqual(saw, {
     read: { read: false, hosts: 0, links: 0 },
     taken: [taken, taken, taken],
+    pressed: [taken, taken, taken],
+    held: [taken, taken, taken],
     ended: [ended, ended, ended],
-    moved: { answer: "persons_tab", stays: true },
+    moved: [moved, moved],
+    persons: ["/links", "/links"],
+    framed: { read: { refused: "page_changed" }, next: "next" },
   });
 });

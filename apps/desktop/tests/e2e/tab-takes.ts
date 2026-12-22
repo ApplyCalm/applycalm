@@ -9,7 +9,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import { navigateTab, navigateWithin } from "@applycalm/browser-engine/navigate";
 import { agentDrives, PersonsTab } from "@applycalm/browser-engine/owner";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
-import { openTab } from "@applycalm/browser-engine/tab";
+import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
 
 const SIZE = { width: 1000, height: 800 };
@@ -45,8 +45,20 @@ interface Host {
   readonly form: string;
 }
 
+/** A press of the person's in `page`, once the tab heard it. */
+async function personPresses(page: WebContents) {
+  const heard = once(page, "before-mouse-event");
+  const at = { x: SIZE.width - 20, y: SIZE.height - 20, button: "left", clickCount: 1 } as const;
+  page.sendInputEvent({ type: "mouseDown", ...at });
+  await heard;
+  page.sendInputEvent({ type: "mouseUp", ...at });
+}
+
+/** How the tab leaves the agent, or its turn ends: `held` is a press once a form was held. */
+type How = "take" | "press" | "held" | "end";
+
 /** `waits` on a field that takes no answer until the tab was taken, or the turn ended, as `how` says. */
-async function actWaits(host: Host, { role, name, ...act }: Waits, how: "take" | "end") {
+async function actWaits(host: Host, { role, name, ...act }: Waits, how: How) {
   const { page, reader, folder, form } = host;
   await navigateTab(page, reader, form, { kind: "job-link" });
   const read = await reader.snapshot();
@@ -74,7 +86,9 @@ async function actWaits(host: Host, { role, name, ...act }: Waits, how: "take" |
     seen.asked = asked;
   }
   if (how === "take") owner.toPerson();
-  else turn.abort();
+  if (how === "end") turn.abort();
+  if (how === "held") owner.toPerson("held");
+  if (how === "held" || how === "press") await personPresses(page);
   await page.executeJavaScript("window.wakes()");
   const answer = await acting;
   owner.stop();
@@ -83,14 +97,14 @@ async function actWaits(host: Host, { role, name, ...act }: Waits, how: "take" |
 }
 
 /** Each of `WAITS` in turn, on a page of its own. */
-async function everyWait(host: Host, how: "take" | "end") {
+async function everyWait(host: Host, how: How) {
   const outcomes = [];
   for (const one of WAITS) outcomes.push(await actWaits(host, one, how));
   return outcomes;
 }
 
-/** The agent's move to a page that never answers, as the person takes the tab. */
-async function moveWaits({ page, reader, form }: Host) {
+/** The agent's move to a page that never answers, as the person takes the tab as `how` says. */
+async function moveWaits({ page, reader, form }: Host, how: "take" | "held") {
   await navigateTab(page, reader, form, { kind: "job-link" });
   const owner = agentDrives(page, () => undefined);
   const never = new URL("/never", form).href;
@@ -98,12 +112,55 @@ async function moveWaits({ page, reader, form }: Host) {
   const starts = once(page, "did-start-navigation");
   const moving = outcomeOf(move(page, reader, never, { kind: "job-link" }));
   await starts;
-  owner.toPerson();
+  if (how === "take") owner.toPerson();
+  else {
+    owner.toPerson("held");
+    await personPresses(page);
+  }
   const answer = await moving;
   // The move left no load of its own behind, which would replace the person's page once answered.
   if (page.isLoadingMainFrame()) await once(page, "did-stop-loading");
   owner.stop();
   return { answer, stays: page.getURL() === form };
+}
+
+/**
+ * The page the person opens from the browser bar while the agent's page still loads, in a turn that
+ * drives no tab and ends then: before their page starts to load, or once it has.
+ */
+async function personsPageOpens({ page, reader, form }: Host, tab: BrowserTab, starts: boolean) {
+  await navigateTab(page, reader, form, { kind: "job-link" });
+  const turn = new AbortController();
+  const never = new URL("/never", form).href;
+  const move = navigateWithin(LOAD_MS, { mayMove: () => undefined, stops: turn.signal });
+  const agents = once(page, "did-start-navigation");
+  const moving = outcomeOf(move(page, reader, never, { kind: "job-link" }));
+  await agents;
+  const persons = once(page, "did-start-navigation");
+  const opens = tab.open(new URL("/links", form));
+  if (starts) await persons;
+  turn.abort();
+  await Promise.all([opens, moving]);
+  if (page.isLoadingMainFrame()) await once(page, "did-stop-loading");
+  return new URL(page.getURL()).pathname;
+}
+
+/**
+ * A read cancelled while it waits for a frame that never answers frees the reader for the next
+ * step, and ends as cancelled, not as out of time.
+ */
+async function readWaitsFrame({ page, reader, form }: Host) {
+  await navigateTab(page, reader, form, { kind: "job-link" });
+  const starts = once(page, "did-start-navigation");
+  await page.executeJavaScript(
+    "document.body.append(Object.assign(document.createElement('iframe'), { src: '/never' })); 0",
+  );
+  await starts;
+  const turn = new AbortController();
+  const reading = reader.snapshot(turn.signal);
+  turn.abort();
+  const next = await reader.inTurn(async () => "next");
+  return { read: await reading, next };
 }
 
 /** A read of a page of links under way as the person takes the tab, and the hosts it named. */
@@ -123,7 +180,7 @@ export async function takesOfTab(run: { page: string; result: string }): Promise
     ...SIZE,
     webPreferences: { backgroundThrottling: false },
   });
-  const { page, place } = openTab(window, {
+  const tab = openTab(window, {
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
@@ -131,14 +188,26 @@ export async function takesOfTab(run: { page: string; result: string }): Promise
     noMoreBoxes: () => "",
     forms: { takes: () => false, held: () => undefined, ended: () => undefined },
   });
-  place({ x: 0, y: 0, ...SIZE });
+  const { page } = tab;
+  tab.place({ x: 0, y: 0, ...SIZE });
   const reader = pageReaderFor(page);
   const host = { page, reader, folder: dirname(run.result), form: run.page };
   try {
     const read = await readWaits(host);
     const taken = await everyWait(host, "take");
+    const pressed = await everyWait(host, "press");
+    const held = await everyWait(host, "held");
     const ended = await everyWait(host, "end");
-    writeFileSync(run.result, JSON.stringify({ read, taken, ended, moved: await moveWaits(host) }));
+    const moved = [await moveWaits(host, "take"), await moveWaits(host, "held")];
+    const persons = [
+      await personsPageOpens(host, tab, false),
+      await personsPageOpens(host, tab, true),
+    ];
+    const framed = await readWaitsFrame(host);
+    writeFileSync(
+      run.result,
+      JSON.stringify({ read, taken, pressed, held, ended, moved, persons, framed }),
+    );
   } finally {
     await reader.close();
     window.destroy();
