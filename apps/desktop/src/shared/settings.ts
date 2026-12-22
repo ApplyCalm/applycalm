@@ -8,6 +8,8 @@ import { type Language, LANGUAGES, languageOfTag, SOURCE_LANGUAGE } from "./lang
 export const LanguageSchema = Schema.Literals(LANGUAGES);
 /** The digits of the app's numbers and dates: 0123 or ٠١٢٣ (ARCHITECTURE §12.2). */
 export const DigitsSchema = Schema.Literals(["latn", "arab"]);
+/** How much each run of the agent shows: its steps, or each call it made too (T3_FEATURES). */
+export const ActivityViewSchema = Schema.Literals(["simple", "detailed"]);
 export const AppearanceSchema = Schema.Literals(["light", "dark", "system"]);
 export const SafeSingleLine = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
@@ -164,6 +166,8 @@ export const SettingsSchema = Schema.Struct({
   appearance: AppearanceSchema,
   /** The look every tab of the browser starts with. Omitted, its pages look as the app does. */
   digits: Schema.optionalKey(DigitsSchema),
+  /** How much each run of the agent shows. Omitted, it shows its steps alone. */
+  activity: Schema.optionalKey(ActivityViewSchema),
   browserLook: Schema.optionalKey(LookSchema),
   /** Explicit user opt-out from Codex lockdown (ARCHITECTURE §3.3). Off by default. */
   ownSetup: Schema.optionalKey(Schema.Boolean),
@@ -216,6 +220,7 @@ export const SettingsChangeSchema = Schema.Struct({
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
   digits: Schema.optionalKey(DigitsSchema),
+  activity: Schema.optionalKey(ActivityViewSchema),
   browserLook: Schema.optionalKey(LookSchema),
   ownSetup: Schema.optionalKey(Schema.Boolean),
   codexPath: Schema.optionalKey(SafeSingleLine(1024)),
@@ -226,6 +231,7 @@ export const SettingsChangeSchema = Schema.Struct({
 
 export type { Language };
 export type Digits = typeof DigitsSchema.Type;
+export type ActivityView = typeof ActivityViewSchema.Type;
 export type Appearance = typeof AppearanceSchema.Type;
 export type Settings = typeof SettingsSchema.Type;
 export type CodexAccount = typeof CodexAccountSchema.Type;

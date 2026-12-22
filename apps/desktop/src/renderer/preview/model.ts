@@ -1,4 +1,5 @@
 // The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
+import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
@@ -84,6 +85,19 @@ export interface StepRow {
   readonly links?: readonly string[];
 }
 
+/**
+ * A call the agent made of one of ApplyCalm's tools, in the detailed view: what it did, what came
+ * of it, and the name of the field it filled.
+ */
+export interface CallRow {
+  readonly at: Date;
+  readonly did: CallDid;
+  readonly came: CallCame;
+  readonly detail?: string;
+  readonly links?: undefined;
+}
+export type RunRow = StepRow | CallRow;
+
 export interface CvLine {
   readonly text: string;
   /** The line this one replaces, for a rewritten line. */
@@ -108,7 +122,7 @@ export type FeedItem =
       readonly kind: "run";
       readonly at: Date;
       readonly seconds: number | null;
-      readonly steps: readonly StepRow[];
+      readonly steps: readonly RunRow[];
       readonly live?: boolean;
     }
   | { readonly kind: "agent"; readonly at: Date; readonly text: Local }

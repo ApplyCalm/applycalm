@@ -17,5 +17,6 @@ void test("a stale feed keeps the steps but only shows durations for completed r
     [25, null],
   );
   assert.equal(lines[1]?.live, undefined);
-  assert.equal(lines[1]?.steps[0]?.step, "openedJob");
+  const [row] = lines[1]?.steps ?? [];
+  assert.equal(row !== undefined && "step" in row ? row.step : undefined, "openedJob");
 });

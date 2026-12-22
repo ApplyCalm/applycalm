@@ -14,8 +14,9 @@ import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { latestMoves } from "../latest.ts";
-import type { FeedItem, StepRow } from "../preview/model.ts";
+import type { FeedItem, RunRow } from "../preview/model.ts";
 import { FOCUS, Icon } from "@applycalm/ui";
+import { callWords } from "./call-words.ts";
 import { When } from "./When.tsx";
 import { FeedPosition } from "./feed-follow.ts";
 import { KeepPlace } from "./feed-follow.ts";
@@ -115,13 +116,17 @@ function useCut(open: boolean, text: string | undefined) {
 const keepOpen = (event: MouseEvent<HTMLElement>) => event.stopPropagation();
 
 interface StepProps {
-  readonly row: StepRow;
+  readonly row: RunRow;
   readonly live: boolean;
   readonly open: boolean;
   readonly onToggle: () => void;
 }
 
-function useStepButton({ row, open, onToggle }: StepProps, cut: boolean) {
+function useStepButton(
+  { row, open, onToggle }: StepProps,
+  detail: string | undefined,
+  cut: boolean,
+) {
   // Refocusing an open step on pointer down must leave the label under the pointer.
   const [reading, setReading] = useState(false);
   const toggle = () => {
@@ -129,7 +134,7 @@ function useStepButton({ row, open, onToggle }: StepProps, cut: boolean) {
     onToggle();
   };
   // A step that shows all it has on its line opens nothing, so it is no button.
-  const opens = row.links !== undefined || (row.detail !== undefined && (cut || open));
+  const opens = row.links !== undefined || (detail !== undefined && (cut || open));
   const byKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " "))
       return;
@@ -143,10 +148,14 @@ function useStepButton({ row, open, onToggle }: StepProps, cut: boolean) {
 }
 
 function Step(props: StepProps) {
-  const { row, live, open } = props;
+  const { row, live } = props;
   const { t } = useTranslation();
-  const { detail, cut } = useCut(open, row.detail);
-  const { button, opens, reading, onBlur } = useStepButton(props, cut);
+  const words =
+    "did" in row ? callWords(t, row) : { label: stepWords(t, row.step), detail: row.detail };
+  // The reason a call was refused is what its row is for, so it stands whole from the start.
+  const open = props.open || ("did" in row && row.came !== "done");
+  const { detail, cut } = useCut(open, words.detail);
+  const { button, opens, reading, onBlur } = useStepButton(props, words.detail, cut);
   const layout = open ? "col-span-full grid grid-cols-subgrid gap-y-1" : "flex";
   // A question can follow even a live step. Leave room for its gap, padding and heading.
   return (
@@ -173,14 +182,14 @@ function Step(props: StepProps) {
             />
           ) : null}
         </span>
-        <span className="shrink-0">{stepWords(t, row.step)}</span>
-        {row.detail === undefined ? null : (
+        <span className="shrink-0">{words.label}</span>
+        {words.detail === undefined ? null : (
           <bdi
             ref={detail}
             onClick={open ? keepOpen : undefined}
             className={`min-w-0 text-ink-muted ${open ? "col-start-3 row-start-2 cursor-text break-words whitespace-pre-wrap select-text [text-align:-webkit-match-parent]" : "truncate"}`}
           >
-            {row.detail}
+            {words.detail}
           </bdi>
         )}
         {opens ? (
@@ -257,7 +266,7 @@ export function Run({ item, fold }: RunProps) {
         <ol className="flex flex-col gap-1 pt-1">
           {item.steps.map((row, index) => (
             <Step
-              key={`${row.step}-${index}`}
+              key={`${"did" in row ? row.did : row.step}-${index}`}
               row={row}
               live={item.live === true && index === last}
               open={open.has(index)}

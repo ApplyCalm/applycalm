@@ -235,3 +235,32 @@ void test("startFitTools rejects browser, job and route calls while answering CV
     );
     assert.deepEqual(events, ["agent", "fit"]);
   }));
+
+void test("a tool server tells of each call by its name and whether it did what was asked, before the answer goes out", () =>
+  withFitRun(async ({ server, cv }) => {
+    const heard: [string, boolean][] = [];
+    server.onCall(async (tool, done) => void heard.push([tool, done]));
+    const client = await connect(server);
+    const calls = [
+      { name: "ac_experience_search", arguments: { query: "maps" } },
+      {
+        name: "ac_resume_propose",
+        arguments: { cv, reasons: ["Leads with map rendering."], fit: FIT },
+      },
+      // No CV has this number, and the last call leaves out what the tool needs.
+      { name: "ac_resume_propose", arguments: { cv: cv + 1, reasons: ["Leads."], fit: FIT } },
+      { name: "ac_resume_propose", arguments: {} },
+    ];
+    const lengths: number[] = [];
+    for (const call of calls) {
+      await client.call("tools/call", call);
+      lengths.push(heard.length);
+    }
+    assert.deepEqual(heard, [
+      ["ac_experience_search", true],
+      ["ac_resume_propose", true],
+      ["ac_resume_propose", false],
+      ["ac_resume_propose", false],
+    ]);
+    assert.deepEqual(lengths, [1, 2, 3, 4]);
+  }));

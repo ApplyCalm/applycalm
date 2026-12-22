@@ -10,6 +10,12 @@ type Sent = Extract<FeedEvent, { kind: "applied" | "maybeSent" }>;
 export const isSent = (event: FeedEvent): event is Sent =>
   event.kind === "applied" || event.kind === "maybeSent";
 
+// A download or a form a page sent is the tab's, not the agent's, so it is no word after the
+// provider question. Nor is a call, which only the detailed view shows.
+const NO_WORD = new Set<FeedEvent["kind"]>(["download", "held", "heldLetGo", "heldEnded", "call"]);
+/** Whether `event` is a word of the agent's or the person's in the feed. */
+export const isWord = (event: FeedEvent) => !NO_WORD.has(event.kind) && !isSent(event);
+
 const WORK: Readonly<Record<Extract<Sent, { kind: "applied" }>["from"], Status>> = {
   in_progress: "inProgress",
   needs_you: "needsYou",

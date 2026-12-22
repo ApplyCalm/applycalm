@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Show each call the agent made and what came of it, for a person who picks the detailed activity in Settings.
 - 2026-12-23 Find words on the page in the browser, with Cmd+F or Ctrl+F or from More.
 - 2026-12-23 A no to a frame's card says Ready also when the person had taken the tab of a form handed over.
 - 2026-12-23 A yes to a frame's card that came before the agent handed over the rest fills the frame too, and a no after it leaves the tab with the person.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Hold a form that sends itself in every way the council found: through a service worker, as the focus leaves, from drawn boxes and from web components.
 - 2026-12-23 Hold a form that its page sends by itself once the agent has typed the last answer it requires.
 - 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
-- 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.

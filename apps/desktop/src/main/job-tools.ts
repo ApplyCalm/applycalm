@@ -12,6 +12,7 @@ import { Effect, type Fiber } from "effect";
 import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job.ts";
 import { providerStore } from "./codex-provider.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
+import { browserCalls, toolCalls } from "./job-calls.ts";
 import { goingTurns } from "./job-going.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { ReaderManager } from "./job-readers.ts";
@@ -390,7 +391,8 @@ async function toolsOf(
   };
   const reach = oneReach({ browser: openPages, drive, helpers: startHelpers, page: options.tab });
   if (scope.tools === undefined) {
-    return startRunTools({ folder: options.folder, application, run }, await reach.browser(), {
+    const browsing = browserCalls(options, scope, await reach.browser());
+    return startRunTools({ folder: options.folder, application, run }, browsing, {
       answered: () => options.changed(application),
       handedOver: () => firstHandedOver(runs, scope, made),
       site: () => hostOf(options.tab().getURL()),
@@ -506,6 +508,7 @@ async function turnWork(
     typeof turn === "function" ? Effect.promise((signal) => turn(signal)) : Effect.succeed(turn);
   const { workspace, changed } = runs.options;
   made.tools = await toolsOf(runs, scope, made);
+  made.tools.onCall(toolCalls(runs.options, scope));
   const server = { ...made.tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
   // Each answer the agent gives shows in the feed as it comes (PROGRESS, Questions 21).
   const said = async (words: string) => {

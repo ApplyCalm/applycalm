@@ -1,6 +1,7 @@
 // The run a job link starts, as the page shows it, and what the page sends about it (ARCHITECTURE
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
 import { LanguageCode } from "@applycalm/core/languages";
+import { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
@@ -227,6 +228,8 @@ export const FeedEventSchema = Schema.Union([
     serviceTier: Schema.NullOr(Schema.String),
     ...at,
   }),
+  /** A call the agent made of a tool, and what came of it, which only the detailed view shows. */
+  Schema.Struct({ kind: Schema.Literal("call"), did: CallDid, came: CallCame, ...at }),
   Schema.Struct({
     kind: Schema.Literal("site"),
     address: Schema.String,

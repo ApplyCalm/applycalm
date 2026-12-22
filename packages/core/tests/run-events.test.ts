@@ -11,6 +11,7 @@ import {
   pauseQuestions,
   waitingQuestions,
 } from "../src/questions.ts";
+import { isKnownEvent } from "../src/run-events.ts";
 import { addRunEvent, changeStatus, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { status } from "./filling.ts";
@@ -230,4 +231,16 @@ void test("a question takes a number of its own after one this build can't show"
       waiting.map((question) => question.number),
       [2],
     );
+  }));
+
+void test("a run keeps a call the agent made by name and end alone, and a word of neither is refused", () =>
+  inFolder(async (folder) => {
+    const { application, id } = await savedBy(folder, []);
+    await inStore(folder, addRunEvent(id, { kind: "call", did: "type", came: "personsField" }));
+    const [kept] = await inStore(folder, runsOf(application));
+    assert.deepEqual(kept?.events, [
+      { kind: "call", did: "type", came: "personsField", at: kept?.events[0]?.at },
+    ]);
+    assert.ok(!isKnownEvent({ kind: "call", did: "ac_browser_act", came: "done", at: AT }));
+    assert.ok(!isKnownEvent({ kind: "call", did: "type", came: "Typed 1990-01-02", at: AT }));
   }));
