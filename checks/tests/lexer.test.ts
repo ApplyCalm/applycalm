@@ -27,10 +27,31 @@ void test("a template inside a template ends where it ends", () => {
   assert.deepEqual(texts("`a ${b ? `c}` : '}'} d`; next"), ["a ${b ? `c}` : '}'} d", ";", "next"]);
 });
 
+void test("a quote or a brace in a hole's pattern or comment hides no code after the template", () => {
+  const after = ["import", "(", "electron", ")"];
+  for (const hole of [
+    String.raw`v.replaceAll(/"/g, "'")`,
+    "v.split(/[`}]/)",
+    "/'/.test(v)",
+    "/* don't } */ v",
+    "v // it's }\n",
+    "{ a: /}/ }.a",
+  ])
+    assert.deepEqual(
+      texts(`\`"\${${hole}}"\`; import("electron")`).slice(1),
+      [";", ...after],
+      hole,
+    );
+});
+
 void test("comments become blanks, and a comment's marks inside a string stay", () => {
   assert.equal(blankComments('a = "*/*"; // b\n/* c\nd */ e'), 'a = "*/*";     \n    \n     e');
   assert.equal(
     blankComments('"https://a.example" /** Doc. */ + b'),
     '"https://a.example"             + b',
+  );
+  assert.equal(
+    blankComments("`a ${b /* } `c` */ + `${d // e }\n}`} // f` // g"),
+    "`a ${b             + `${d       \n}`} // f`     ",
   );
 });

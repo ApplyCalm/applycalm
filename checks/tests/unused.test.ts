@@ -103,6 +103,19 @@ void test("a default export passes when another file names its path", () => {
   assert.deepEqual(unused(plugin, build), []);
 });
 
+void test("an import of a helper is no use of the same file's default export", () => {
+  const plugin = file(
+    "packages/core/src/plugin.ts",
+    "export const helper = 1;",
+    "export default () => {};",
+  );
+  const user = (line: string) => file("packages/core/tests/plugin.test.ts", line);
+  const spare = ['packages/core/src/plugin.ts Nothing uses "default".'];
+  assert.deepEqual(unused(plugin, user('import { helper } from "../src/plugin.ts";')), spare);
+  assert.deepEqual(unused(plugin, user('export { helper } from "../src/plugin.ts";')), spare);
+  assert.deepEqual(unused(plugin, user('import main, { helper } from "../src/plugin.ts";')), []);
+});
+
 const peersOf = (_folder: string, name: string) => (name === "sdk" ? ["zod"] : []);
 
 void test("a dependency no file names is refused, unless another one asks for it", () => {

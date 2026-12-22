@@ -5,11 +5,14 @@ export interface Token {
   readonly text: string;
 }
 
+type OnComment = (start: number, end: number) => void;
+
 function readQuoted(
   source: string,
   start: number,
-  quote: string,
+  onComment?: OnComment,
 ): { readonly end: number; readonly value: string } {
+  const quote = source[start] ?? "";
   let out = "";
   let i = start + 1;
   while (i < source.length) {
@@ -21,7 +24,7 @@ function readQuoted(
     }
     if (ch === quote) return { end: i + 1, value: out };
     if (quote === "`" && ch === "$" && source[i + 1] === "{") {
-      const end = endOfHole(source, i + 2);
+      const end = read(source, { start: i + 2, inHole: true, onComment }).end;
       out += source.slice(i, end);
       i = end;
       continue;
@@ -30,22 +33,6 @@ function readQuoted(
     i += 1;
   }
   return { end: source.length, value: out };
-}
-
-/** The offset after the brace that closes a template's `${`, whose code starts at `start`. */
-function endOfHole(source: string, start: number): number {
-  let depth = 1;
-  let i = start;
-  while (i < source.length && depth > 0) {
-    const ch = source[i] ?? "";
-    if (QUOTE.test(ch)) i = readQuoted(source, i, ch).end;
-    else {
-      if (ch === "{") depth += 1;
-      else if (ch === "}") depth -= 1;
-      i += 1;
-    }
-  }
-  return i;
 }
 
 /** A slash after one of these starts a pattern. After a name, a number or a bracket it divides. */
@@ -76,10 +63,18 @@ const QUOTE = /["'`]/;
 const WORD_START = /[A-Za-z_$]/;
 const WORD_CHAR = /[A-Za-z0-9_$]/;
 
+interface Reading {
+  readonly start?: number;
+  /** Stop after the brace that closes a template's `${`, whose code starts at `start`. */
+  readonly inHole?: boolean;
+  readonly onComment?: OnComment | undefined;
+}
+
 /** Reads `source` into tokens, and tells `onComment` where each comment starts and ends. */
-function read(source: string, onComment?: (start: number, end: number) => void): Token[] {
+function read(source: string, { start = 0, inHole = false, onComment }: Reading = {}) {
   const tokens: Token[] = [];
-  let i = 0;
+  let depth = inHole ? 1 : Infinity;
+  let i = start;
   while (i < source.length) {
     const ch = source[i] ?? "";
     if (/\s/.test(ch)) {
@@ -99,7 +94,7 @@ function read(source: string, onComment?: (start: number, end: number) => void):
       continue;
     }
     if (QUOTE.test(ch)) {
-      const { end, value } = readQuoted(source, i, ch);
+      const { end, value } = readQuoted(source, i, onComment);
       tokens.push({ kind: "string", text: value });
       i = end;
       continue;
@@ -113,19 +108,24 @@ function read(source: string, onComment?: (start: number, end: number) => void):
     }
     tokens.push({ kind: "punct", text: ch });
     i += 1;
+    if (ch === "{") depth += 1;
+    else if (ch === "}") depth -= 1;
+    if (depth === 0) break;
   }
-  return tokens;
+  return { tokens, end: i };
 }
 
-export const tokenize = (source: string): Token[] => read(source);
+export const tokenize = (source: string): Token[] => read(source).tokens;
 
 /** Blanks out each comment and keeps every offset and line. Comment marks in a string stay. */
 export function blankComments(source: string): string {
   let out = "";
   let from = 0;
-  read(source, (start, end) => {
-    out += source.slice(from, start) + source.slice(start, end).replaceAll(/[^\n]/g, " ");
-    from = end;
+  read(source, {
+    onComment: (start, end) => {
+      out += source.slice(from, start) + source.slice(start, end).replaceAll(/[^\n]/g, " ");
+      from = end;
+    },
   });
   return out + source.slice(from);
 }
