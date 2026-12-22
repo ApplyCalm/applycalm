@@ -18,24 +18,47 @@ const box = (name: string) => ({
   checked: true,
 });
 
+const radio = (name: string) => ({ ...box(name), role: "radio" });
+
+const REFUSED = [
+  "I have a hat",
+  "I have a van",
+  "I have gloves",
+  "I am ready",
+  "Any day",
+  "I am on time",
+  "I am early",
+  "I have a cap",
+  "I have a scarf",
+  "I have a coat",
+].map(box);
+// Chromium's label leaves a click on a native box or radio to that field, whichever it names.
+const TICKED = [
+  ...[
+    "Weekly news",
+    "I own a smoker",
+    "I own boots",
+    "I own a ladder",
+    "I own socks",
+    "I own a net",
+  ].map(box),
+  radio("I cannot work here"),
+  ...["I own hives", "I agree"].map(box),
+];
+
 void test("a box is ticked only when nothing around it takes the click too", LIMIT, async () => {
   const { answers, kept } = await actsInHost(
     freshFolder("field-guard-around"),
     forms.pageUrl("field-guard"),
-    [
-      box("I have a hat"),
-      box("I have a van"),
-      box("I have gloves"),
-      box("Weekly news"),
-      box("I am ready"),
-      box("Any day"),
-      box("I am on time"),
-      box("I am early"),
-      box("I own a smoker"),
-      box("I own boots"),
-      box("I own a ladder"),
-    ],
+    [...REFUSED, ...TICKED],
   );
-  assert.deepEqual(answers, [...Array.from({ length: 8 }, () => ELSEWHERE), ACTED, ACTED, ACTED]);
-  assert.deepEqual(kept, { heard: [], ticked: ["smoker", "boots", "ladder"] });
+  const wanted = [...REFUSED.map(() => ELSEWHERE), ...TICKED.map(() => ACTED)];
+  assert.deepEqual(
+    [...REFUSED, ...TICKED].map(({ name }, at) => [name, answers[at]]),
+    [...REFUSED, ...TICKED].map(({ name }, at) => [name, wanted[at]]),
+  );
+  assert.deepEqual(kept, {
+    heard: ["label", "agree"],
+    ticked: ["weekly", "smoker", "boots", "ladder", "socks", "net", "work: no", "hives"],
+  });
 });
