@@ -8,6 +8,7 @@ import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
 import { forgetHands, personsUses } from "./box-owner.ts";
 import { frameIdOf, framesOf } from "./frames.ts";
+import { pressOnOk } from "./presses.ts";
 
 /** Electron's names for a box a page asks for, and for its boxes going as the page leaves. */
 const ASKED = "-run-dialog";
@@ -18,6 +19,7 @@ const ABORTED = -3;
 type Answer = (accept: boolean, words: string) => void;
 
 const Box = Schema.Struct({
+  dialogType: Schema.String,
   messageText: Schema.String,
   frame: Schema.Struct({
     origin: Schema.String,
@@ -144,15 +146,17 @@ async function draw(
   asked: unknown,
   answer: Answer,
 ): Promise<void> {
-  const process = Option.match(readBox(asked), {
-    onNone: () => page.getOSProcessId(),
-    onSome: ({ frame }) => frame.osProcessId,
-  });
+  const read = Option.getOrUndefined(readBox(asked));
+  const process = read?.frame.osProcessId ?? page.getOSProcessId();
   const box: Open = { page, process, over: false };
   waiting.add(box);
+  // An alert asks nothing, and Escape closes it as its OK does.
+  const counts = read?.dialogType === "confirm" ? pressOnOk(page, Date.now) : undefined;
   // Chromium takes one answer, so none goes to a box that has one or went with its page.
   const answerOnce: Answer = (accept, words) => {
-    if (over(box)) answer(accept, words);
+    if (!over(box)) return;
+    if (accept) counts?.();
+    answer(accept, words);
   };
   try {
     await Promise.all(draws.map((each) => Reflect.apply(each, page, [asked, answerOnce])));

@@ -14,6 +14,8 @@ interface Press {
 }
 
 const pressed = new WeakMap<WebContents, Press>();
+/** How many times the person's presses in a page ended at once, by Hand back or a fill turn's start. */
+const ended = new WeakMap<WebContents, number>();
 const actingOn = new WeakMap<WebContents, number>();
 // The tabs the agent drives, each with the watch that drives it, and each press that took a tab
 // from the agent: such a press only takes it, as the owner chose on 2026-12-04.
@@ -57,13 +59,18 @@ export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Prom
   }
 }
 
+function endPresses(page: WebContents): void {
+  pressed.delete(page);
+  ended.set(page, (ended.get(page) ?? 0) + 1);
+}
+
 /**
  * The agent drives `page` from now, under the watch `by`, as after Hand back: a press the person
  * made before no longer counts, as the owner chose on 2026-12-04.
  */
 export function agentDrivesPresses(page: WebContents, by: object): void {
   driven.set(page, by);
-  pressed.delete(page);
+  endPresses(page);
 }
 
 /**
@@ -71,7 +78,7 @@ export function agentDrivesPresses(page: WebContents, by: object): void {
  * moment, before the agent's turn drives the tab, as the owner chose on 2026-12-04.
  */
 export function personHandsBack(page: WebContents): void {
-  pressed.delete(page);
+  endPresses(page);
 }
 
 /**
@@ -117,4 +124,17 @@ export function mayPost(page: WebContents, at: number): boolean {
   const last = pressed.get(page);
   if (last === undefined) return false;
   return postMayLeave(at - last.at, agentActing() || last.acts !== started);
+}
+
+/**
+ * Gives what to run when the person says OK to a question `page` asks in a box now. It counts as a
+ * press, as the owner chose on 2026-12-22, only when a press of theirs counted as the box opened,
+ * and no Hand back or fill turn's start there, nor a step of the agent's on any tab, came since.
+ */
+export function pressOnOk(page: WebContents, now: () => number): () => void {
+  if (!mayPost(page, now())) return () => undefined;
+  const [acts, over] = [started, ended.get(page)];
+  return () => {
+    if (started === acts && ended.get(page) === over) pressed.set(page, { at: now(), acts });
+  };
 }

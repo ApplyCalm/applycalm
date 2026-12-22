@@ -41,7 +41,8 @@ async function runHost(
     | "picks"
     | "boxes"
     | "box-owners"
-    | "box-words",
+    | "box-words"
+    | "box-oks",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -137,10 +138,11 @@ export const picksInHost = (folder: string, address: string) => runHost(folder, 
 
 /**
  * Runs tab-host.ts's boxes a page puts on the screen, as confirm() does, on `address`: `run` says
- * whether as they come, whose they are while a turn works, or what the agent hears of them.
+ * whether as they come, whose they are while a turn works, what the agent hears of them, or which
+ * answer counts as the person's press.
  */
 export const boxesInHost = (
   folder: string,
   address: string,
-  run: "boxes" | "box-owners" | "box-words" = "boxes",
+  run: "boxes" | "box-owners" | "box-words" | "box-oks" = "boxes",
 ) => runHost(folder, address, run);

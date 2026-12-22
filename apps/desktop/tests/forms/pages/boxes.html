@@ -18,6 +18,7 @@
         >
         <button type="button" id="clear">Clear the form</button>
         <button type="button" id="next">Next</button>
+        <button type="button" id="told">Help</button>
         <button type="submit">Submit application</button>
       </form>
       <p>Answer: <output>none</output></p>
@@ -59,6 +60,9 @@
       document
         .querySelector("#next")
         .addEventListener("click", () => ask("Go on without a phone number?"));
+      document
+        .querySelector("#told")
+        .addEventListener("click", () => alert("Write to jobs@orchard.example."));
       document.querySelector("#apply").addEventListener("submit", (event) => {
         if (confirm("Send your application to Orchard Lane?")) return;
         event.preventDefault();
