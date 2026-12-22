@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Support engineer - Orchard Lane</title>
+    <style>
+      .none {
+        display: none;
+      }
+      .unseen {
+        visibility: hidden;
+        position: absolute;
+      }
+      .nothing {
+        width: 0;
+        height: 0;
+        margin: 0;
+        opacity: 0;
+        position: absolute;
+      }
+      .untouched {
+        pointer-events: none;
+        opacity: 0;
+        position: absolute;
+      }
+      .away {
+        position: absolute;
+        inset-inline-start: -9999px;
+      }
+      .drawn {
+        display: inline-flex;
+        gap: 6px;
+        cursor: pointer;
+        padding: 4px;
+      }
+      .dot {
+        width: 14px;
+        height: 14px;
+        border: 1px solid;
+        border-radius: 50%;
+      }
+      .whole {
+        position: absolute;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Support engineer</h1>
+      <form id="apply" action="/applications" method="post" target="sent">
+        <fieldset>
+          <legend>Can you start in March?</legend>
+          <label class="drawn"
+            ><input id="yes" class="none" type="radio" name="march" /><span class="dot"></span
+            ><span>Yes, in March</span></label
+          >
+          <label class="drawn"
+            ><input id="no" class="none" type="radio" name="march" checked /><span
+              class="dot"
+            ></span
+            ><span>No, later</span></label
+          >
+        </fieldset>
+        <fieldset dir="rtl" lang="ar">
+          <legend>هل يمكنك السفر؟</legend>
+          <input id="often" class="unseen" type="radio" name="travel" />
+          <label class="drawn" for="often"><span class="dot"></span>كثيرا</label>
+          <input id="seldom" class="unseen" type="radio" name="travel" />
+          <label class="drawn" for="seldom"><span class="dot"></span>نادرا</label>
+        </fieldset>
+        <p>
+          <input id="nights" class="nothing" type="checkbox" required /><label for="nights"
+            >I can work at night</label
+          >
+        </p>
+        <p>
+          <input id="weekends" class="untouched" type="checkbox" checked /><label for="weekends"
+            >I can work at weekends</label
+          >
+        </p>
+        <p>
+          <label class="drawn"
+            ><input id="agree" class="none" type="checkbox" /><span
+              >I agree to
+              <a id="notice" href="/employer">the long privacy notice of Orchard Lane</a></span
+            ></label
+          >
+        </p>
+        <div id="shadowed"></div>
+
+        <p><input type="text" aria-label="Full name" /></p>
+
+        <div>
+          <label for="cv">Resume*</label>
+          <div>
+            <a href="#" class="drawn">Attach resume</a> or
+            <a href="#" class="drawn">Paste resume</a>
+          </div>
+          <div class="none"><input id="cv" type="file" required /></div>
+        </div>
+        <p><input type="text" aria-label="City" /></p>
+        <div dir="rtl" lang="ar">
+          <label for="letter">خطاب التقديم</label>
+          <label class="drawn"
+            ><input id="letter" type="file" class="none" /><span>اختر الملف</span></label
+          >
+        </div>
+        <p><input type="text" aria-label="Street" /></p>
+        <div>
+          <p>Certificate*</p>
+          <div>
+            <div><button type="button">Choose File*</button></div>
+            <input id="certificate" type="file" class="nothing" aria-label="file-input" />
+          </div>
+        </div>
+        <p><input type="text" aria-label="Phone" /></p>
+        <div><a href="#" class="drawn">إرفاق نموذج العمل</a></div>
+        <div>
+          <div><input id="sample" type="file" class="none" /></div>
+        </div>
+        <p><input type="text" aria-label="Email" /></p>
+        <p><input id="transcript" type="file" class="away" aria-label="Transcript" /></p>
+
+        <div>
+          <button type="button">Upload two files</button>
+          <input id="first" type="file" class="none" />
+          <input id="second" type="file" class="none" />
+        </div>
+        <p><input type="text" aria-label="Website" /></p>
+        <div>
+          <a href="/employer">Upload your photo here</a>
+          <input id="photo" type="file" class="none" />
+        </div>
+        <p><input type="text" aria-label="Languages" /></p>
+        <div>
+          <label for="passport">Upload a copy of your passport number page</label>
+          <input id="passport" type="file" class="none" />
+        </div>
+        <p><input type="text" aria-label="Country" /></p>
+
+        <div class="none">
+          <label><input id="trapInNone" type="checkbox" />Trap in a hidden part</label>
+        </div>
+        <div class="away">
+          <label><input id="trapAway" class="none" type="checkbox" />Trap off the page</label>
+        </div>
+        <input id="trapAlone" class="none" type="checkbox" aria-label="Trap with no label" />
+        <input id="trapFile" class="none" type="file" aria-label="Trap file with no label" />
+        <label class="drawn"
+          ><input id="wordless" class="none" type="checkbox" /><span class="dot"></span
+        ></label>
+        <p><input type="text" aria-label="Postcode" /></p>
+
+        <a href="/employer"
+          ><label for="inLink">Trap in a link</label
+          ><input id="inLink" class="none" type="checkbox"
+        /></a>
+        <button type="submit">
+          <label for="inButton">Trap in a button</label
+          ><input id="inButton" class="none" type="checkbox" />
+        </button>
+        <label class="drawn" style="padding: 0"
+          ><input id="allLink" class="none" type="checkbox" /><a href="/employer"
+            >All of it a link</a
+          ></label
+        >
+        <label for="hiddenSubmit">Label of a submit</label>
+        <input id="hiddenSubmit" type="submit" class="none" value="Send" />
+        <label for="hiddenText">Label of a text field</label>
+        <input id="hiddenText" type="text" class="none" />
+        <label class="drawn"
+          ><input id="sends" class="none" type="checkbox" />Submit application</label
+        >
+        <fieldset>
+          <legend>Date of birth</legend>
+          <label class="drawn"
+            ><input id="january" class="none" type="radio" name="born" checked />January</label
+          >
+          <label class="drawn"
+            ><input id="february" class="none" type="radio" name="born" />February</label
+          >
+        </fieldset>
+        <ul role="listbox" aria-label="Skills">
+          <li role="option">
+            <label class="drawn"><input id="listed" class="none" type="checkbox" />Repairs</label>
+          </li>
+        </ul>
+        <div role="radio" aria-checked="false" tabindex="0">
+          <label><input id="drawnRole" class="none" type="radio" name="own" />Its own radio</label>
+        </div>
+
+        <label class="drawn"><input id="undone" class="none" type="checkbox" />Undone</label>
+        <label class="drawn"><input id="off" class="none" type="checkbox" disabled />Closed</label>
+        <label class="drawn"><input id="renamed" class="none" type="checkbox" />Mornings</label>
+        <label class="drawn"><input id="gone" class="none" type="checkbox" />Afternoons</label>
+        <div style="position: relative">
+          <label class="drawn"
+            ><input id="covered" class="none" type="checkbox" />Under a notice</label
+          >
+          <div class="whole" id="cookies">We use cookies</div>
+        </div>
+        <label class="drawn" role="button"
+          ><input id="drawnButton" class="none" type="checkbox" />Drawn as a button</label
+        >
+        <label class="drawn"><input id="tells" class="none" type="checkbox" />Tells its site</label>
+        <label class="drawn"><input id="posts" class="none" type="checkbox" />Posts the form</label>
+        <button type="submit">Submit application</button>
+      </form>
+      <iframe src="/labelled-inside" title="More questions" width="600" height="120"></iframe>
+      <iframe name="sent" title="Sent" width="10" height="10"></iframe>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const root = byId("shadowed").attachShadow({ mode: "open" });
+      root.innerHTML =
+        '<label><input id="shifts" type="checkbox" style="display: none" />I can work in shifts</label>';
+      window.clicked = [];
+      addEventListener("click", (event) => {
+        window.clicked.push(`${event.target.localName}${event.isTrusted ? "" : " by script"}`);
+        if (event.target.closest("a")) event.preventDefault();
+      });
+      byId("undone").addEventListener("change", () =>
+        setTimeout(() => {
+          byId("undone").checked = false;
+        }),
+      );
+      byId("tells").addEventListener("change", () => {
+        void fetch("/applications", { method: "POST", body: "told" }).catch(() => undefined);
+      });
+      byId("posts").addEventListener("change", () => byId("apply").submit());
+    </script>
+  </body>
+</html>

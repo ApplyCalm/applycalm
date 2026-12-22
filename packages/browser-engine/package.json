@@ -11,6 +11,7 @@
     "./elements": "./src/elements.ts",
     "./frames": "./src/frames.ts",
     "./held": "./src/held.ts",
+    "./links": "./src/links.ts",
     "./look": "./src/look.ts",
     "./navigate": "./src/navigate.ts",
     "./owner": "./src/owner.ts",

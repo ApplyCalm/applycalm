@@ -3,6 +3,7 @@
 import { type ActResult, actTab } from "@applycalm/browser-engine/act";
 import { elementLinesOf, type Seen } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
+import { withElement } from "@applycalm/browser-engine/links";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { holds, optionFor, pickFor, plain, textFor } from "./answers.ts";
 
@@ -55,15 +56,17 @@ async function shownIn(reader: PageReader, field: Wanted): Promise<string> {
   const ref = againIn(await treeOf(reader), field)?.ref;
   if (ref === undefined) return "";
   const shows = await reader.inRead((tab) =>
-    tab.locator(`aria-ref=${ref}`).evaluate((node) => {
-      if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) return "";
-      const list = node.getAttribute("role") === "combobox" && node.closest(".select__control");
-      return list instanceof HTMLElement
-        ? (list.querySelector(".select__value-container")?.textContent ?? "")
-        : node.value;
-    }),
+    withElement(tab, ref, (element) =>
+      element.evaluate((node) => {
+        if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) return "";
+        const list = node.getAttribute("role") === "combobox" && node.closest(".select__control");
+        return list instanceof HTMLElement
+          ? (list.querySelector(".select__value-container")?.textContent ?? "")
+          : node.value;
+      }),
+    ),
   );
-  return (shows ?? "").trim();
+  return shows === undefined || shows.gone ? "" : shows.value.trim();
 }
 
 /** What to ask of the field, or nothing when the form's public questions name no option for it. */

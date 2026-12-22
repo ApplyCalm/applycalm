@@ -1,0 +1,154 @@
+// The refs a read gives the controls their page hides, which Playwright gives none, and the
+// controls they name (labelled.ts).
+import type { ElementHandle, Frame, JSHandle, Page } from "playwright-core";
+import type { Lookup } from "./links.ts";
+import type { Pair } from "./labelled-page.ts";
+
+/** What a read found of a control its page hides: how it shows, and what the page says of it. */
+export interface Hidden {
+  readonly role: string;
+  readonly name: string;
+  /** The words a person sees on what the page draws for it. */
+  readonly drawn: string;
+  /** The words the page gave the control itself: its id, its name and its label for readers. */
+  readonly words: string;
+  /** The names of the groups the page has it in, the outermost first. */
+  readonly groups: readonly string[];
+  readonly type: string | null;
+  readonly autocomplete: string | null;
+  readonly placeholder: string | null;
+  /** Whether an attribute of its own says that it is on or off, as a drawn control's does. */
+  readonly saysState: boolean;
+}
+
+/** The hidden controls of one frame, as a read found them. */
+export interface InFrame {
+  readonly frame: Frame;
+  readonly pairs: JSHandle<Pair[]>;
+  readonly said: readonly Hidden[];
+}
+
+/** A control one ref names: its place among those of its frame, and what the read found of it. */
+export interface Own {
+  readonly frame: Frame;
+  readonly pairs: JSHandle<Pair[]>;
+  readonly at: number;
+  readonly said: Hidden;
+  /** Whether only the person fills it, once the guard was asked. */
+  readonly theirs?: boolean | undefined;
+}
+
+const own = new WeakMap<Page, ReadonlyMap<string, Own>>();
+// No ref is given twice, so an old one never names another control. Playwright's start with e or f.
+let given = 0;
+const OWN_REF = /^h\d+$/;
+
+/** Whether `ref` names a control its page hides. */
+export const isOwnRef = (ref: string): boolean => OWN_REF.test(ref);
+
+/** The control `ref` names in the last read of `tab`. */
+export const ownOf = (tab: Page, ref: string): Own | undefined => own.get(tab)?.get(ref);
+
+/** The place in `before` of the control at each place of `now`, or -1. */
+const placesIn = (now: Pair[], before: Pair[]): number[] =>
+  now.map(({ input }) => before.findIndex((each) => each.input === input));
+
+/** Whether `found` still holds the control `own`, with the same role and name. */
+export async function sameIn({ pairs, at, said }: Own, found: InFrame): Promise<boolean> {
+  const places = await found.pairs.evaluate(placesIn, pairs);
+  const now = found.said[places.indexOf(at)];
+  return now?.role === said.role && now.name === said.name;
+}
+
+/** The refs the last read gave those of `found` that it showed too, each by its place. */
+async function keptRefs(
+  before: ReadonlyMap<string, Own>,
+  { frame, pairs, said }: InFrame,
+): Promise<(string | undefined)[]> {
+  const known = [...before].filter(([, each]) => each.frame === frame);
+  const first = known[0]?.[1];
+  if (first === undefined) return [];
+  // The frame may show another document since, whose controls are all new.
+  const places = await pairs.evaluate(placesIn, first.pairs).catch(() => []);
+  return places.map((place, at) => {
+    const same = known.find(([, each]) => each.at === place);
+    if (same === undefined) return undefined;
+    const [ref, { said: old }] = same;
+    return old.role === said[at]?.role && old.name === said[at]?.name ? ref : undefined;
+  });
+}
+
+const wordsOf = ({ groups, words, type, autocomplete, placeholder }: Hidden): string =>
+  JSON.stringify([groups, words, type, autocomplete, placeholder]);
+
+/**
+ * What the guard said of `before`, which `said` is now. One found the person's stays theirs, and
+ * another is asked about again only once its page says something else of it, as a page may hide
+ * hundreds. What the read shows of one that is on, and each act, ask the guard anew.
+ */
+const judgedOf = (before: Own | undefined, said: Hidden): boolean | undefined =>
+  before?.theirs === true || (before !== undefined && wordsOf(before.said) === wordsOf(said))
+    ? before.theirs
+    : undefined;
+
+/**
+ * Gives each control of `found`, the hidden ones a read of `tab` found, its ref, by its frame's
+ * place and its own. One the read before showed keeps its ref while its role and name stay.
+ */
+export async function giveRefs(tab: Page, found: readonly InFrame[]): Promise<string[][]> {
+  const before = own.get(tab) ?? new Map<string, Own>();
+  const kept = await Promise.all(found.map((each) => keptRefs(before, each)));
+  const next = new Map<string, Own>();
+  const refs = found.map(({ frame, pairs, said }, index) =>
+    said.map((each, at) => {
+      const ref = kept[index]?.[at] ?? `h${(given += 1)}`;
+      const theirs = judgedOf(before.get(ref), each);
+      next.set(ref, { frame, pairs, at, said: each, theirs });
+      return ref;
+    }),
+  );
+  own.set(tab, next);
+  const old = new Set([...before.values()].map(({ pairs }) => pairs));
+  await Promise.all([...old].map((pairs) => pairs.dispose()));
+  return refs;
+}
+
+/** Notes what the guard said of controls the last read of `tab` found, each by its ref. */
+export function keepJudged(tab: Page, judged: ReadonlyMap<string, boolean>): void {
+  const now = [...(own.get(tab) ?? [])];
+  own.set(
+    tab,
+    new Map(now.map(([ref, each]) => [ref, { ...each, theirs: judged.get(ref) ?? each.theirs }])),
+  );
+}
+
+/** The control at `at`, while the page still holds it. */
+function inputAt(pairs: Pair[], at: number): unknown {
+  const input = pairs[at]?.input;
+  const shape: unknown = Reflect.get(globalThis, "Node");
+  const node: unknown = typeof shape === "function" ? Reflect.get(shape, "prototype") : undefined;
+  const connected =
+    typeof node === "object" && node !== null
+      ? Reflect.getOwnPropertyDescriptor(node, "isConnected")?.get
+      : undefined;
+  return connected !== undefined && Reflect.apply(connected, input, []) === true ? input : null;
+}
+
+/** Uses the hidden control `ref` names, and lets it go after, as `withElement` does another. */
+export async function withOwn<A>(
+  tab: Page,
+  ref: string,
+  use: (element: ElementHandle) => Promise<A>,
+): Promise<Lookup<A>> {
+  const named = ownOf(tab, ref);
+  if (named === undefined) return { gone: true };
+  // A frame that moved on took its controls with it.
+  const handle = await named.pairs.evaluateHandle(inputAt, named.at).catch(() => undefined);
+  if (handle === undefined) return { gone: true };
+  try {
+    const element = handle.asElement();
+    return element === null ? { gone: true } : { gone: false, value: await use(element) };
+  } finally {
+    await handle.dispose();
+  }
+}

@@ -1,6 +1,7 @@
 // The links of a read, each with the address it points to, by which the guard opens a link
 // (ARCHITECTURE §4.4, layer 1). ApplyCalm loads a link's address and never clicks it.
 import type { ElementHandle, Page } from "playwright-core";
+import { isOwnRef, withOwn } from "./labelled-refs.ts";
 
 // A link's own line in Playwright's tree, in single quotes when its name holds ": ", " #", a brace
 // or a backtick. Its name is quoted before its ref, and text on a page cannot start a line.
@@ -22,6 +23,7 @@ export async function withElement<A>(
   ref: string,
   use: (element: ElementHandle) => Promise<A>,
 ): Promise<Lookup<A>> {
+  if (isOwnRef(ref)) return withOwn(tab, ref, use);
   let element: ElementHandle;
   try {
     element = await tab.locator(`aria-ref=${ref}`).elementHandle({ timeout: LOOKUP_MS });

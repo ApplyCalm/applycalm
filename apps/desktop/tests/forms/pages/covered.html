@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Driver - Orchard Lane</title>
+    <style>
+      .choice {
+        position: relative;
+        display: block;
+        margin: 12px 0;
+        padding: 8px;
+        padding-inline-start: 40px;
+      }
+      .choice input {
+        position: absolute;
+        inset-block-start: 8px;
+        inset-inline-start: 8px;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+      }
+      .see-through input {
+        opacity: 0;
+      }
+      .over {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        box-sizing: border-box;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        background: silver;
+      }
+      .whole {
+        position: absolute;
+        inset: 0;
+        background: silver;
+      }
+      .clipped input {
+        clip: rect(1px, 1px, 1px, 1px);
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      .away input {
+        inset-inline-start: -9999px;
+      }
+      .above input {
+        inset-block-start: -9999px;
+      }
+      .panel {
+        position: relative;
+        margin-block-start: -60px;
+        height: 60px;
+        background: gold;
+      }
+      main {
+        padding-block-end: 1200px;
+      }
+      header {
+        position: sticky;
+        inset-block-start: 0;
+        height: 60px;
+        background: white;
+        z-index: 1;
+      }
+      #notice {
+        position: fixed;
+        inset: auto 0 0 0;
+        height: 160px;
+        background: gold;
+        z-index: 1;
+      }
+      #under {
+        position: fixed;
+        inset-block-end: 60px;
+        inset-inline-start: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>Orchard Lane</header>
+    <main>
+      <h1>Apply for Driver</h1>
+      <form method="post" action="/applications">
+        <h2>Where can you drive?</h2>
+        <label class="choice see-through">
+          <input type="checkbox" id="town" /><span class="over"></span>In town
+        </label>
+        <h2>Do you hold a licence?</h2>
+        <div class="choice">
+          <input type="radio" name="licence" id="licence-yes" value="yes" />
+          <label class="whole" for="licence-yes">Yes, I do</label>
+        </div>
+        <div class="choice">
+          <input type="radio" name="licence" id="licence-no" value="no" />
+          <label class="whole" for="licence-no">Not yet</label>
+        </div>
+        <h2>When can you start?</h2>
+        <div class="choice clipped">
+          <input type="radio" name="start" id="start-now" value="now" />
+          <label for="start-now">الآن</label>
+        </div>
+        <label class="choice see-through">
+          <input type="checkbox" id="rules" />
+          <a class="over" href="/links"></a>I read the rules
+        </label>
+        <label class="choice see-through">
+          <input type="checkbox" id="linked" aria-label="Linked rules" />
+          <a class="whole" href="/links">Linked rules</a>
+        </label>
+        <label class="choice see-through">
+          <input type="checkbox" id="sending" aria-label="Send me offers" />
+          <button class="over" type="submit" aria-label="Send"></button>Send me offers
+        </label>
+        <label class="choice see-through">
+          <input type="checkbox" id="framed" aria-label="Framed terms" />
+          <iframe class="over" src="/covered-inside?terms" title="Terms"></iframe>Framed terms
+        </label>
+        <div class="choice see-through">
+          <input type="checkbox" id="drawn" aria-label="Night shifts" />
+          <span class="over"></span>Night shifts
+        </div>
+        <div class="choice see-through">
+          <input type="checkbox" id="pictured" aria-label="Early shifts" />
+          <svg class="over" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" /></svg>Early shifts
+        </div>
+        <label class="choice away"><input type="checkbox" id="away" />Weekends</label>
+        <div class="choice above">
+          <input type="checkbox" id="above" /><label for="above">الإجازات</label>
+        </div>
+        <label class="choice see-through">
+          <input type="checkbox" id="sends" /><span class="over"></span>Submit application
+        </label>
+        <label class="choice see-through">
+          <input type="checkbox" id="sends-ar" /><span class="over"></span>إرسال الطلب
+        </label>
+        <label class="choice see-through">
+          <input type="checkbox" id="says" aria-label="News" /><span class="over"></span>Next step
+        </label>
+        <div class="choice see-through">
+          <input type="checkbox" id="pressed-by-looks" aria-label="Updates" />
+          <span class="over">Submit</span>
+        </div>
+        <label class="choice away"><input type="checkbox" id="away-sends" />Send my form</label>
+        <label class="choice"><input type="checkbox" id="plain" />Apply for more jobs</label>
+        <label class="choice see-through">
+          <input type="checkbox" id="tells" /><span class="over"></span>Tells its site
+        </label>
+        <div class="choice">
+          <input type="checkbox" id="lent" aria-label="Lent box" />
+          <label class="whole" for="other">Another box</label>
+        </div>
+        <input type="checkbox" id="other" aria-label="Other box" />
+        <div class="choice">
+          <input type="checkbox" id="pressed" aria-label="Under a button" />
+          <button class="whole" type="button">Read more</button>
+        </div>
+        <label class="choice see-through">
+          <input type="checkbox" id="springs" /><span class="over"></span>Springs back
+        </label>
+        <label class="choice see-through">
+          <input type="checkbox" id="off" disabled /><span class="over"></span>Switched off
+        </label>
+        <label id="under" class="choice see-through">
+          <input type="checkbox" id="hidden-box" /><span class="over"></span>Under the notice
+        </label>
+        <div class="choice away">
+          <input type="checkbox" id="nowhere" aria-label="Nowhere" />
+        </div>
+        <div class="choice away">
+          <input type="checkbox" id="trap" />
+          <label for="trap" style="opacity: 0">Leave this empty</label>
+        </div>
+        <label class="choice see-through">
+          <input type="checkbox" id="behind" /><span class="over"></span>Behind a panel
+        </label>
+      </form>
+      <div class="panel">Sign in to answer the last question.</div>
+      <div class="choice">
+        <iframe src="/covered-inside" title="Shown" width="300" height="100"></iframe>
+      </div>
+      <div class="choice">
+        <iframe src="/covered-inside?two" title="Hidden" width="300" height="100"></iframe>
+        <div class="whole">Loading</div>
+      </div>
+    </main>
+    <div id="notice" role="dialog" aria-label="Cookies">
+      <button id="answer" type="button">Decline</button>
+    </div>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      // The notice keeps the focus until it is answered, as a cookie notice does.
+      const notice = byId("notice");
+      const keep = ({ target }) => {
+        if (!notice.contains(target)) byId("answer").focus();
+      };
+      document.addEventListener("focusin", keep);
+      byId("answer").addEventListener("click", () => {
+        document.removeEventListener("focusin", keep);
+        notice.remove();
+      });
+      byId("springs").addEventListener("change", ({ target }) => (target.checked = false));
+      byId("tells").addEventListener("change", () => {
+        void fetch("/applications", { method: "POST", body: "told" }).catch(() => undefined);
+      });
+      const changed = [];
+      document.addEventListener("change", ({ target }) => changed.push(target.id));
+      window.kept = () => ({
+        on: [...document.querySelectorAll("input:checked")].map(({ id }) => id),
+        inside: [...document.querySelectorAll("main > .choice > iframe")].map(
+          ({ contentDocument }) => contentDocument.querySelector("input").checked,
+        ),
+        changed,
+        notice: notice.isConnected,
+        at: location.pathname,
+      });
+    </script>
+  </body>
+</html>

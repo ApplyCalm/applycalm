@@ -2,15 +2,15 @@
 // (ARCHITECTURE §4.2). Playwright connects through the relay at the first read.
 import type { WebContents } from "electron";
 import type { Browser, Page } from "playwright-core";
-import { elementsOf, type Seen } from "./elements.ts";
+import type { Seen } from "./elements.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
+import { readLabelled } from "./labelled.ts";
 import { linksOf } from "./links.ts";
 import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 import { resolverOf } from "./resolver.ts";
-import { readSettled } from "./settled.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 import { type Found, hideValues } from "./values-page.ts";
 
@@ -317,13 +317,13 @@ async function readOnce(
   );
   if (off === "retry") return undefined;
   if (off !== undefined) return { result: { refused: off }, links: new Map() };
-  const shown = await readSettled(() => tab.ariaSnapshot({ mode: "ai" }), state.seen);
-  if (changed()) return undefined;
   // A lookup in a frame that went fails, and then the page is read again.
   const moved = (cause: unknown) => {
     if (changed()) return undefined;
     throw cause;
   };
+  const shown = await readLabelled(tab, state.seen).catch(moved);
+  if (shown === undefined || changed()) return undefined;
   // What the person put in a field only they fill is hidden before anything uses the read.
   const tree = await hideValues(tab, shown, state.found).catch(moved);
   if (tree === undefined) return undefined;
@@ -336,7 +336,7 @@ async function readOnce(
   // The title is read before the frames are checked, so it is the title of the page read.
   const title = await tab.title().catch(moved);
   if (title === undefined || changed()) return undefined;
-  return { result: { read: { address, title, tree } }, links, seen: elementsOf(shown) };
+  return { result: { read: { address, title, tree } }, links, seen: shown.seen };
 }
 
 interface Read {

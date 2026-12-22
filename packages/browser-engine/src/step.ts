@@ -38,7 +38,7 @@ const leaveClosed = (): void => undefined;
  * Runs `press` with no file dialog of this computer able to open for it over the person's windows:
  * Playwright tells the page's own file field that nothing was chosen while it hears of one.
  */
-async function withNoDialog<A>(element: ElementHandle, press: () => Promise<A>): Promise<A> {
+export async function withNoDialog<A>(element: ElementHandle, press: () => Promise<A>): Promise<A> {
   const tab = (await element.ownerFrame())?.page();
   tab?.on("filechooser", leaveClosed);
   try {

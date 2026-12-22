@@ -9,7 +9,7 @@ import { talksBySocket } from "./agent-press.ts";
 import { chooseCombobox, type FocusNode, isFocused } from "./combobox.ts";
 import type { Offered } from "./combobox-probe.ts";
 import { pressAnswer } from "./answer.ts";
-import { controlOf } from "./control.ts";
+import { drawnOver } from "./covered.ts";
 import type { Seen } from "./elements.ts";
 import {
   type Act,
@@ -21,6 +21,9 @@ import {
   pressedByBrowser,
 } from "./guard/act.ts";
 import { onConfirmedSite } from "./guard/site.ts";
+import { controlOfRef } from "./labelled-control.ts";
+import { stillDrawn } from "./labelled.ts";
+import { isOwnRef } from "./labelled-refs.ts";
 import { withElement } from "./links.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused } from "./posts.ts";
@@ -28,6 +31,7 @@ import { agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
+import { tick } from "./tick.ts";
 import { keyOf } from "./values.ts";
 
 /** What one application allows its acts. */
@@ -243,6 +247,7 @@ const PRESSED_ROLES = ["button", "checkbox", "combobox", "radio", "switch"] as c
  * would make every other ref of the read name nothing.
  */
 async function stillNamed({ tab, seen }: OnElement, ref: string): Promise<boolean> {
+  if (isOwnRef(ref)) return stillDrawn(tab, ref);
   const role = PRESSED_ROLES.find((one) => one === seen.role);
   if (role === undefined) return false;
   // A read leaves out a name past 900 characters, so one it shows none of has none or a long one.
@@ -272,14 +277,8 @@ function handedOver(
     : { handoff: reason };
 }
 
-async function actOnElement(
-  element: ElementHandle,
-  on: OnElement,
-  ready = false,
-): Promise<ActResult> {
-  const frame = await element.ownerFrame();
-  if (frame === null) return { refused: "unknown_element" };
-  const control = { ...(await controlOf(element, on.seen)), persons: on.persons };
+/** What the act answers when the guard does not let the agent take it on `control` of `frame`. */
+function notAllowed(on: OnElement, control: Control, frame: Frame): ActResult | undefined {
   const matched = on.playbookFor?.(frame.url());
   // Layer 3 holds what follows any press, so no request a playbook names lets another submit through.
   const playbook = matched === undefined ? undefined : { ...matched, submitRequests: [] };
@@ -292,7 +291,22 @@ async function actOnElement(
     bySocket: [on.page, ...reachedFrom(on.page)].some(talksBySocket),
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
-  if (decision.verdict === "handoff") return handedOver(decision.reason, frame, on.confirmedSites);
+  return decision.verdict === "handoff"
+    ? handedOver(decision.reason, frame, on.confirmedSites)
+    : undefined;
+}
+
+async function actOnElement(
+  element: ElementHandle,
+  on: OnElement,
+  ready = false,
+): Promise<ActResult> {
+  const frame = await element.ownerFrame();
+  if (frame === null) return { refused: "unknown_element" };
+  const read = await controlOfRef(on.tab, on.act.ref, element, on.seen);
+  const control = { ...read, persons: on.persons };
+  const refused = notAllowed(on, control, frame);
+  if (refused !== undefined) return refused;
   const presses = on.act.kind === "click" || (on.act.kind === "check" && answerButton(control));
   if (presses && !ready) {
     stillAtWork(on.ended, on.mayDrive);
@@ -305,11 +319,27 @@ async function actOnElement(
     on.act.kind === "select" &&
     control.role === "combobox" &&
     control.tag.toLowerCase() !== "select";
-  const needsLiveCheck = presses || opens;
-  if (needsLiveCheck && !(await stillNamed(on, on.act.ref))) return { refused: "unknown_element" };
+  const hidden = control.hidden === true;
+  const checks = on.act.kind === "check" && !presses;
+  if (checks) stillAtWork(on.ended, on.mayDrive);
+  const drawn = checks && !hidden ? await drawnOver(element, ACT_MS) : undefined;
+  // What is drawn over a box may read as a button that sends, as over one the page hides.
+  const sends = drawn === undefined ? undefined : notAllowed(on, { ...control, drawn }, frame);
+  if (sends !== undefined) return sends;
+  // No press can reach a box its page hides or draws over, so the tick goes to the control itself.
+  const ticks = checks && (hidden || drawn !== undefined);
+  if ((presses || opens || hidden || ticks) && !(await stillNamed(on, on.act.ref)))
+    return { refused: "unknown_element" };
   stillAtWork(on.ended, on.mayDrive);
+  // The person may take the tab while a press or a tick waits for its page.
+  if (on.act.kind === "check" && ticks)
+    return tick(element, on.act.checked, {
+      page: on.page,
+      ended: on.ended,
+      stillAtWork: () => stillAtWork(on.ended, on.mayDrive),
+    });
   const act = () => perform(element, control, on.act, on);
-  return needsLiveCheck ? act() : asAgent(on.page, act);
+  return presses || opens ? act() : asAgent(on.page, act);
 }
 
 async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
