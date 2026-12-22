@@ -561,6 +561,7 @@
     "filling": "Filling the form",
     "postingClosed": "The posting closed, so the agent stopped. Nothing was sent.",
     "signInSite": "Sign in only if you know this site:",
+    "signInNext": "Once you're signed in, press Hand back. The agent then reads the page, and its text goes to your AI provider.",
     "hiddenEvents": "This version of ApplyCalm can't show everything saved in this run. A newer version may have saved it. What it can't show is kept.",
     "downloaded": "Downloaded to this application's folder",
     "notDownloaded": "Download not saved",
@@ -588,12 +589,13 @@
     "reject": "Not this site",
     "confirmed": "Employer's site confirmed",
     "refused": "Not the employer's site",
-    "boardQuestion": "Fill the form on this job board?",
-    "board": "Check that this is the address of the job board you know. Some job boards, LinkedIn and Indeed among them, do not allow automated tools and may limit your account. If you apply yourself, the agent prepares your CV and answers for you.",
-    "boardConfirm": "Fill the form here",
+    "boardQuestion": "Let the agent fill this job board's form?",
+    "board": "Check that this is the address of the job board you know. If you don't know it, choose “I'll apply myself”. The agent prepares your CV and answers either way.",
+    "boardRisk": "Some job boards, LinkedIn and Indeed among them, do not allow automated tools and may limit your account.",
+    "boardConfirm": "Fill it for me",
     "boardReject": "I'll apply myself",
     "boardConfirmed": "Job board confirmed",
-    "boardRefused": "You apply on this job board yourself"
+    "boardRefused": "You're applying yourself"
   },
   "fit": {
     "title": "How you fit",

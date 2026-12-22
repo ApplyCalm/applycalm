@@ -64,6 +64,7 @@ function SignIn({ item }: { readonly item: Extract<FeedItem, { kind: "signIn" }>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
         <span>{t("feed.signInSite")}</span>
         <bdi className="min-w-0 font-medium break-all">{item.site}</bdi>
+        <span className="basis-full text-ink-muted">{t("feed.signInNext")}</span>
       </span>
     </p>
   );

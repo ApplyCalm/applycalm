@@ -119,12 +119,23 @@ const Routed = Schema.Struct({
   address: Schema.NullOr(Schema.String),
 });
 
-/** Fails unless the person confirmed the host of the form's page at `address`. */
-const siteConfirmed = (application: number, address: string | null) =>
+/** Whether the last site card of `application` about `host` asked to fill a job board's form. */
+const askedAsBoard = (application: number, host: string) =>
+  Effect.map(runsOf(application), (runs) => {
+    const events = runs.flatMap((run) => run.events);
+    const card = events.findLast((event) => event.kind === "site" && event.domain === host);
+    return card?.kind === "site" && card.board === true;
+  });
+
+/**
+ * Fails unless the person confirmed the host of the form's page at `address`. A job board's form
+ * needs a yes to the board's own card, as a yes to an employer's site allows no board.
+ */
+const siteConfirmed = (application: number, address: string | null, board: boolean) =>
   Effect.gen(function* () {
     const host = address === null ? undefined : URL.parse(address)?.hostname;
-    const confirmed = yield* confirmedHosts(application);
-    if (host === undefined || !confirmed.includes(host))
+    const held = host !== undefined && (yield* confirmedHosts(application)).includes(host);
+    if (!held || (board && !(yield* askedAsBoard(application, host))))
       yield* new SiteNotConfirmed({ id: application });
   });
 
@@ -144,7 +155,7 @@ const routeReady = (application: number) =>
     });
     const { route, address } = yield* find(application);
     if (route === null) yield* new NoRouteYet({ id: application });
-    else if (fillsForm(route)) yield* siteConfirmed(application, address);
+    else if (fillsForm(route)) yield* siteConfirmed(application, address, route === "board_form");
   });
 
 /** The last event of `application`'s fit card, a proposal or the person's answer, with its run. */

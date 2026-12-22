@@ -11,6 +11,7 @@ import {
   Plus,
   ScanSearch,
   ShieldCheck,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import { Fragment, useId, useState } from "react";
@@ -31,6 +32,20 @@ export const HEADING = "text-heading font-medium";
 const SUBHEADING = "text-small font-medium text-ink-muted";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
+
+/** What a job board's card asks the person to check, and what a yes can cost them there. */
+function BoardWords() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="mt-3 text-body text-pretty">{t("site.board")}</p>
+      <p className="mt-3 flex gap-2 text-body">
+        <Icon icon={TriangleAlert} className="mt-1 text-attention" />
+        <span className="min-w-0 text-pretty">{t("site.boardRisk")}</span>
+      </p>
+    </>
+  );
+}
 
 /** The site of the form the agent is about to fill, which the person confirms once per application. */
 export function SiteCard({ item }: { readonly item: Item<"site"> }) {
@@ -70,10 +85,10 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
       >
         {item.address}
       </div>
-      {item.board ? <p className="mt-3 text-body text-pretty">{t("site.board")}</p> : null}
+      {item.board ? <BoardWords /> : null}
       {item.ashby ? <p className="mt-3 text-body text-pretty">{t("site.ashby")}</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button kind="main" icon={ShieldCheck} onClick={answer(true)}>
+        <Button kind="main" icon={item.board ? FilePen : ShieldCheck} onClick={answer(true)}>
           {words.confirm}
         </Button>
         <Button onClick={answer(false)}>{words.reject}</Button>

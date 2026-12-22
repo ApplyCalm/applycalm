@@ -2,6 +2,7 @@
 import { createContext, useContext } from "react";
 import type { JobView, OpenEmailResult } from "../../shared/job.ts";
 import { linkOnly } from "./live-agent.ts";
+import { pageWaits } from "./live-fill.ts";
 import type { Status } from "../preview/model.ts";
 
 export interface RunActions {
@@ -49,10 +50,11 @@ export interface RunActions {
 
 /**
  * Whether Try again would start no turn: the main process starts none while no turn is due, and some
- * agents can't search for a job with no link.
+ * agents can't search for a job with no link. While the page waits for the person, as at a sign-in,
+ * only their Hand back goes on, so an earlier run's Try again can't take the tab from them.
  */
-export const retryOffFor = ({ agent, application, turnDue }: JobView): boolean =>
-  !turnDue || (linkOnly(agent) && application.sourceUrl === null);
+export const retryOffFor = (view: JobView): boolean =>
+  !view.turnDue || pageWaits(view) || (linkOnly(view.agent) && view.application.sourceUrl === null);
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);
 

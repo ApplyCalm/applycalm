@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent } from "../../../src/shared/job.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import { retryOffFor } from "../../../src/renderer/workspace/run-actions.ts";
 import { approval, attached, at, filled, NOW, run, view, WORDS } from "./fill-view.ts";
 
 const FILLING: readonly FeedEvent[] = [
@@ -268,6 +269,39 @@ void test("a job link's turn that asked the person to sign in waits on them, wit
   // Any other turn that is due, such as one that failed, has Try again and no Hand back.
   const failed = applicationOf(view([run([])], { fillDue: false }), WORDS, NOW);
   assert.deepEqual([failed.waiting, failed.handBack], [undefined, undefined]);
+});
+
+void test("a job link's turn that a Hand back started and that read nothing leaves Hand back to try once more", () => {
+  const handed = {
+    kind: "handoff",
+    reason: "login_required",
+    message: "Sign in on this job board, then press Hand back.",
+    at: at(30),
+  } as const;
+  const words = { kind: "agent", text: "The board still asks for a sign-in.", at: at(40) } as const;
+  const again = view([run([handed]), run([words])], { fillDue: false });
+  const shown = applicationOf(again, WORDS, NOW);
+  assert.deepEqual([shown.waiting, shown.handBack], ["page", true]);
+  // One that failed has Try again, and one that is still at work has neither.
+  const ended = { kind: "ended", reason: "stopped", at: at(41) } as const;
+  const failed = applicationOf(view([run([handed]), run([ended])], { fillDue: false }), WORDS, NOW);
+  assert.deepEqual([failed.waiting, failed.handBack], [undefined, undefined]);
+  const working = applicationOf({ ...again, working: true }, WORDS, NOW);
+  assert.deepEqual([working.waiting, working.handBack], [undefined, undefined]);
+});
+
+void test("an earlier failed run offers no Try again while the page waits for Hand back", () => {
+  const failed = run([{ kind: "ended", reason: "stopped", at: at(20) }]);
+  assert.equal(retryOffFor(view([failed], { fillDue: false })), false);
+  const handed = {
+    kind: "handoff",
+    reason: "login_required",
+    message: "Sign in on this job board, then press Hand back.",
+    at: at(30),
+  } as const;
+  assert.equal(retryOffFor(view([failed, run([handed])], { fillDue: false })), true);
+  // The turn that Hand back started failed, so its own end offers Try again.
+  assert.equal(retryOffFor(view([failed, run([handed]), failed], { fillDue: false })), false);
 });
 
 void test("the person's Take control ends the turn with its note, and Hand back goes on", () => {
