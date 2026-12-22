@@ -10,7 +10,7 @@ Run focused tests while editing and one final verification pass. Keep the requir
 
 Later on 2026-12-22 the owner read Claude's comparison of the project with the post [Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/) and made seven choices.
 
-- Merging. The agent merges ordinary pull requests on green CI. The owner merges the security-sensitive ones listed in AGENTS.md, rule 31. This replaces the answers of 2026-12-17 and 2026-12-20.
+- Merging. The agent merges ordinary pull requests on green CI. The owner merges the security-sensitive ones listed in AGENTS.md, rule 31. Guard-related changes in ENGINEERING §4.5 already needed the owner's review, so the owner merges those too. This replaces the answers of 2026-12-17 and 2026-12-20.
 - Real forms. After the walkthrough, score ApplyCalm on local copies of 10 public Greenhouse forms with made-up data. Count the required fields filled correctly, with zero submissions. The owner's own applications follow.
 - Council. Two rounds at most for a security-sensitive pull request.
 - Backlog. Freeze the items under Next until the Greenhouse flow works on real forms, except one that blocks it or risks an unwanted submission, data loss or a privacy leak.
