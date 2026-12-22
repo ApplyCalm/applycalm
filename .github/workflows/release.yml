@@ -44,6 +44,8 @@ jobs:
     permissions:
       contents: read
     strategy:
+      # One run shows what fails on each system.
+      fail-fast: false
       matrix:
         include:
           - { system: mac, runner: macos-15 }
