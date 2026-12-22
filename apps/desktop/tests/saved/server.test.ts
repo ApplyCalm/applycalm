@@ -94,6 +94,14 @@ void test("a CV the page stores on a choice counts as stored, not sent, and Leve
     served.stored.map(({ address }) => address),
     ["https://jobs.lever.co/parseResume"],
   );
+  // A host that only starts as the store's does is another site.
+  await ask(served, "cv-store.example", "/", "POST");
+  await ask(served, "cv-store.example.other.example", "/", "POST");
+  assert.equal(served.stored.length, 2);
+  assert.deepEqual(
+    served.sent.map(({ address }) => address),
+    ["https://cv-store.example.other.example/"],
+  );
   const cities = await ask(served, "jobs.lever.co", "/searchLocations?text=Dublin%2C%20I");
   assert.deepEqual(JSON.parse(cities.body), [{ name: "Dublin, Ireland" }]);
   await served.close();

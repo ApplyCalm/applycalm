@@ -55,7 +55,7 @@ const LEVER_READ = {
 
 /** The answer of the store a page sends a chosen CV to, or nothing for any other address. */
 export function storedBy(address: string): { status: number; body: string } | undefined {
-  if (address.startsWith(CV_STORE)) return { status: 201, body: "" };
+  if (new URL(address).origin === CV_STORE) return { status: 201, body: "" };
   if (address === "https://jobs.lever.co/parseResume")
     return { status: 200, body: JSON.stringify(LEVER_READ) };
   return undefined;
