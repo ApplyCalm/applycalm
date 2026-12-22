@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Beekeeper - Orchard Lane</title>
+    <style>
+      .none {
+        display: none;
+      }
+      [role="checkbox"] {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border: 1px solid;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Beekeeper</h1>
+    <form action="/applications" method="post">
+      <p>
+        <button type="button" data-hears="button">
+          <input type="checkbox" name="hat" aria-label="I have a hat" />
+        </button>
+      </p>
+      <p>
+        <a href="#gone" data-hears="link">
+          <input type="checkbox" name="van" aria-label="I have a van" />
+        </a>
+      </p>
+      <details>
+        <summary data-hears="summary">
+          <input type="checkbox" name="gloves" aria-label="I have gloves" />
+        </summary>
+        <p>Size</p>
+      </details>
+      <p>
+        <label for="daily" data-hears="label">
+          <input type="checkbox" name="weekly" aria-label="Weekly news" />
+        </label>
+        <input id="daily" type="checkbox" name="daily" aria-label="Daily news" />
+      </p>
+      <p>
+        <label>
+          <span role="checkbox" aria-checked="false" aria-label="I am ready" tabindex="0"></span>
+          <button data-hears="send">Send application</button>
+        </label>
+      </p>
+      <p>
+        <label><input type="checkbox" name="smoker" />I own a smoker</label>
+      </p>
+      <p>
+        <label>
+          <span
+            id="ladder"
+            role="checkbox"
+            aria-checked="false"
+            aria-label="I own a ladder"
+            tabindex="0"
+          ></span>
+          <input class="none" type="checkbox" name="ladder" />
+        </label>
+      </p>
+    </form>
+    <script>
+      const heard = [];
+      for (const around of document.querySelectorAll("[data-hears]"))
+        around.addEventListener("click", () => heard.push(around.dataset.hears));
+      document.querySelector("[name=ladder]").addEventListener("change", ({ target }) => {
+        document.querySelector("#ladder").setAttribute("aria-checked", String(target.checked));
+      });
+      window.kept = () => ({
+        heard,
+        ticked: [...document.querySelectorAll("input:checked")].map(({ name }) => name),
+      });
+    </script>
+  </body>
+</html>
