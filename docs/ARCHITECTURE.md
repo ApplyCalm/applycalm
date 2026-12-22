@@ -779,8 +779,8 @@ A user can run ApplyCalm in Arabic and apply in English, or the reverse. Changes
 
 - The interface language, the digits (`latn | arab`) and the appearance are settings of this computer, not of the profile. The main process keeps them in `settings.json` in Electron's app data folder, as the owner chose on 2026-12-01. When the app cannot read that file, it renames it to `settings.damaged.json`, starts from the defaults, and says so on the page with the file's path, as the owner chose the same day.
 - `experience_items.language`
-- `qa_memory.language`
-- `applications.language`
+- `qa_memory.language` and `qa_memory.language_code`: `en` or `ar` by the answer's letters, and the code of its own language, such as `pt-BR`. An answer from before the code has only the first.
+- `applications.language`: the posting's language as the agent recorded it, or the one the person picked on the fit card. An application from before the field has none, and its turns take the language of the posting's letters.
 
 ### 12.6 Testing
 

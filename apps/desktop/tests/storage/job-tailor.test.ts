@@ -44,6 +44,7 @@ async function choose(folder: string, workspace: Workspace) {
       company: "Kestrel Maps",
       role: "Cartographer",
       description: "Draw maps.",
+      language: "en",
     }),
   );
   const run = await workspace(startRun(application, "codex"));
@@ -78,7 +79,7 @@ async function choose(folder: string, workspace: Workspace) {
       fit: { strengths: [], gaps: [] },
     }),
   );
-  await workspace(chooseCv(application, cv));
+  await workspace(chooseCv(application, cv, "en"));
   return application;
 }
 

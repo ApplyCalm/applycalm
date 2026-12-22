@@ -16,6 +16,7 @@ export const questionCard = (event: Asked): FeedItem => ({
   saved: false,
   ...(event.saveable ? {} : { saveable: false as const }),
   ...(event.yesNo === true ? { yesNo: true as const } : {}),
+  ...(event.original === undefined ? {} : { original: event.original }),
   ...(event.options === undefined ? {} : { options: event.options }),
 });
 

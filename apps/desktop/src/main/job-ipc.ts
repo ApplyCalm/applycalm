@@ -137,6 +137,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
       ...(hidden === undefined ? {} : { hidden }),
     })),
     fit: stored.fit,
+    language: stored.application.language,
     cvs: stored.cvs,
     tailored: await tailoredView(
       files,
@@ -322,13 +323,13 @@ async function answer(services: JobServices, { application, ...given }: SiteAnsw
  */
 async function tailorAndFill(
   services: JobServices,
-  { application, cv }: CvChoice,
+  { application, cv, language }: CvChoice,
   current: Current,
 ) {
   const id = Number(application);
   const { link } = await linkOf(services, id);
   if (!current()) return;
-  await services.runs.chooseCv(id, Number(cv));
+  await services.runs.chooseCv(id, Number(cv), language);
   if (!services.runs.working(id)) void services.runs.goOnUnlessAtWork(id, link, current);
 }
 

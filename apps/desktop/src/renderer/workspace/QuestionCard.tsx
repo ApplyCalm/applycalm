@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
+import { nameOfLanguage } from "../language-names.ts";
 import { useAnswerDraft } from "./answer-draft.ts";
 import { CARD, HEADING } from "./Cards.tsx";
 import { pressOnce } from "./choice-press.ts";
@@ -51,6 +52,25 @@ function Answered({ item }: QuestionProps) {
         ) : null}
       </p>
     </>
+  );
+}
+
+/** The saved answer the draft translates, so the person can compare the two before they send. */
+function Original({ text, language: code }: NonNullable<QuestionProps["item"]["original"]>) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  return (
+    <div data-part="original" className="mt-3">
+      <h3 className="text-small font-medium text-ink-muted">
+        {t("question.original", { language: nameOfLanguage(code, language) })}
+      </h3>
+      <div className="mt-1 border-s-2 border-line-strong ps-3">
+        <ContentText lang={code} className="text-body wrap-anywhere">
+          {text}
+        </ContentText>
+      </div>
+      <p className="mt-2 text-small text-ink-muted">{t("question.translated")}</p>
+    </div>
   );
 }
 
@@ -194,6 +214,7 @@ function PendingQuestion({ item }: QuestionProps) {
         {item.question}
       </ContentText>
       <div id={body} hidden={!open}>
+        {item.original === undefined ? null : <Original {...item.original} />}
         {item.yesNo === true ? (
           <ChoiceForm item={item} />
         ) : (

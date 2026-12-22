@@ -22,6 +22,7 @@ export const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
+  language: "en",
 };
 export const FIT = { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] };
 /** A fit unlike FIT, which a refused second proposal must not keep. */

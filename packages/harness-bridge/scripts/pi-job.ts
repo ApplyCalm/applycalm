@@ -12,7 +12,12 @@ import { piCommand } from "../src/pi/lockdown.ts";
 import { scriptedModel } from "./scripted-model.ts";
 
 const sourceUrl = "https://sample.example/jobs/7";
-const record = { company: "Sample Shop", role: "Support", description: "Help customers." };
+const record = {
+  company: "Sample Shop",
+  role: "Support",
+  description: "Help customers.",
+  language: "en",
+};
 const create = Effect.gen(function* () {
   const application = yield* addApplication({
     sourceUrl,

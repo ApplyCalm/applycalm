@@ -31,6 +31,7 @@ const JOB = {
   company: "Orchard Lane",
   role: "Support Engineer",
   description: "# Support Engineer\n\nAnswer questions from community gardeners.",
+  language: "en",
 };
 
 /** A workspace with two applications, and the tool server of a run of the second one. */

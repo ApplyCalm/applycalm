@@ -6,6 +6,7 @@ import {
   AlreadyAnswered,
   AlreadyAsked,
   askQuestion,
+  NoSuchSavedAnswer,
   QuestionAsk,
   type SavedAnswer,
   savedAnswers,
@@ -22,7 +23,7 @@ const ToolFailure = Schema.Struct({ message: Schema.String });
 
 const QaLookup = Tool.make("ac_qa_lookup", {
   description:
-    "Search the answers the person saved for questions forms ask again and again, such as when they can start or whether they need a visa. Matches any word of the question in a saved question, the one with the most words first, each with its answer and its language, en or ar. An empty question lists every saved answer. Type a saved answer only when it answers the form's question as it is asked, in the form's language. One in another language goes to ac_ask_user as the draft, translated.",
+    "Search the answers the person saved for questions forms ask again and again, such as when they can start or whether they need a visa. Matches any word of the question in a saved question, the one with the most words first, each with its answer and its language as a code, such as en or ar. An empty question lists every saved answer. Type a saved answer only when it answers the form's question as it is asked, in the form's language. One in another language goes to ac_ask_user as the draft, translated, with its id as fromSaved.",
   parameters: Schema.Struct({ question: Schema.String.check(Schema.isMaxLength(1000)) }),
   success: Schema.Struct({
     answers: Schema.Array(
@@ -30,7 +31,7 @@ const QaLookup = Tool.make("ac_qa_lookup", {
         id: Schema.Int,
         question: Schema.String,
         answer: Schema.String,
-        language: Schema.Literals(["en", "ar"]),
+        language: Schema.String,
       }),
     ),
   }),
@@ -42,7 +43,7 @@ const QaLookup = Tool.make("ac_qa_lookup", {
 // It changes the application, so it is not read-only. The person answers on the card.
 const AskUser = Tool.make("ac_ask_user", {
   description:
-    "Ask the person a question of the form that neither their profile nor their saved answers answer, in the form's own words. Give a draft answer in the form's language when the profile and experience hold what it needs, inventing nothing, or give none. When the field takes one option of a list of at most 12, give all of them as options, in the form's own words, so the person presses one; they can still type other words. Give no options for a longer list or a field that takes several. Set saveable to false for a question about this job or employer only, such as why the person wants to work there, so its answer is not saved for other applications. Never ask for a government ID, a date of birth, bank details or a password, and write none of their words in a question or a draft, even in passing, as 'a bank' or 'card' and 'number' far apart: those fields are the person's, and you name them in ac_handoff with sensitive_field once no question is left. A question only whether the person holds a thing whose words name none of them, such as 'Do you have a passport?', is asked: the person answers it with Yes or No alone, and sees no draft. ApplyCalm shows the person a card and answers at once. Ask every question the form needs in this turn, then end your turn without ac_handoff: the person's answers start your next turn. Fails on a question the application already has, and gives the person's answer once they gave one: type that answer.",
+    "Ask the person a question of the form that neither their profile nor their saved answers answer, in the form's own words. Give a draft answer in the form's language when the profile and experience hold what it needs, inventing nothing, or give none. When the draft is a saved answer put in the form's language, give that answer's id as fromSaved: the person sees the answer they saved beside your draft. When the field takes one option of a list of at most 12, give all of them as options, in the form's own words, so the person presses one; they can still type other words. Give no options for a longer list or a field that takes several. Set saveable to false for a question about this job or employer only, such as why the person wants to work there, so its answer is not saved for other applications. Never ask for a government ID, a date of birth, bank details or a password, and write none of their words in a question or a draft, even in passing, as 'a bank' or 'card' and 'number' far apart: those fields are the person's, and you name them in ac_handoff with sensitive_field once no question is left. A question only whether the person holds a thing whose words name none of them, such as 'Do you have a passport?', is asked: the person answers it with Yes or No alone, and sees no draft. ApplyCalm shows the person a card and answers at once. Ask every question the form needs in this turn, then end your turn without ac_handoff: the person's answers start your next turn. Fails on a question the application already has, and gives the person's answer once they gave one: type that answer.",
   parameters: QuestionAsk,
   success: Schema.Struct({ asked: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -75,6 +76,8 @@ const REFUSALS: Record<Refusal, string> = {
 
 const WAITING =
   "The person has not answered this question yet. End your turn: their answer starts the next one.";
+const NOT_SAVED =
+  "No saved answer has the id you gave as fromSaved. Take the id from ac_qa_lookup, or ask this question again without fromSaved.";
 const answered = (answer: string) =>
   `The person answered this question already: ${JSON.stringify(answer)}. Type that answer into its field.`;
 
@@ -82,6 +85,7 @@ const answered = (answer: string) =>
 const refusal = (error: unknown) => {
   if (error instanceof AlreadyAsked) return Effect.fail({ message: WAITING });
   if (error instanceof AlreadyAnswered) return Effect.fail({ message: answered(error.answer) });
+  if (error instanceof NoSuchSavedAnswer) return Effect.fail({ message: NOT_SAVED });
   return Effect.die(error);
 };
 

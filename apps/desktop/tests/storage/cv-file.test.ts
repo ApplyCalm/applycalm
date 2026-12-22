@@ -44,6 +44,7 @@ void test("showCvFile reveals resume.pdf inside the application folder and refus
         company: "Orchard Lane",
         role: "Designer",
         description: "Design workflows.",
+        language: "en",
       }),
     );
     await assert.rejects(() =>
@@ -73,7 +74,12 @@ void test("savedPdf reads resume.pdf's bytes, and refuses one missing, past the 
       }),
     );
     const dir = await workspace(
-      recordJob(folder, id, { company: "Orchard Lane", role: "Designer", description: "Design." }),
+      recordJob(folder, id, {
+        company: "Orchard Lane",
+        role: "Designer",
+        description: "Design.",
+        language: "en",
+      }),
     );
     await assert.rejects(() => savedPdf(workspace, folder, id));
     const pdf = join(folder, dir, "resume.pdf");
@@ -106,7 +112,12 @@ void test("savedPdf refuses a link in place of a folder above the PDF, and a pip
       }),
     );
     const dir = await workspace(
-      recordJob(folder, id, { company: "Orchard Lane", role: "Designer", description: "Design." }),
+      recordJob(folder, id, {
+        company: "Orchard Lane",
+        role: "Designer",
+        description: "Design.",
+        language: "en",
+      }),
     );
     const at = join(folder, dir);
     const elsewhere = join(folder, "elsewhere");

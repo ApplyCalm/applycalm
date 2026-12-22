@@ -21,6 +21,7 @@ import attachments from "./migrations/0014_attachments.ts";
 import documentCharacters from "./migrations/0015_document_characters.ts";
 
 import boardForm from "./migrations/0019_board_form.ts";
+import applicationLanguage from "./migrations/0020_application_language.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -47,6 +48,7 @@ const migrations = SqliteMigrator.fromRecord({
   "0017_pi_model": piModel,
   "0018_cli_model": cliModel,
   "0019_board_form": boardForm,
+  "0020_application_language": applicationLanguage,
 });
 
 // Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.

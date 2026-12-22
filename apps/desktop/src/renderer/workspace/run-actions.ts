@@ -17,7 +17,7 @@ export interface RunActions {
   /** The person sends the run to the provider their Codex names (ARCHITECTURE §3.3). */
   readonly sendToProvider: () => void;
   /** Tailor and fill on the fit card, with the CV the person kept. */
-  readonly chooseCv: (cv: string) => void;
+  readonly chooseCv: (cv: string, language: string) => void;
   /** Skip on the fit card. */
   readonly skip: () => void;
   /**

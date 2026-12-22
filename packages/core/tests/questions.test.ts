@@ -14,6 +14,7 @@ import {
   lastRunAsked,
   pauseQuestions,
   NoSuchQuestion,
+  NoSuchSavedAnswer,
   QuestionAnswered,
   savedAnswers,
   waitingQuestions,
@@ -379,4 +380,56 @@ void test("whether the application's latest run asked a question, answered or no
     await atTime(folder, NOW, endRun(fill, "ended"));
     await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
     assert.equal(await inStore(folder, lastRunAsked(application)), false);
+  }));
+
+void test("an answer is saved in the application's language, and a yes in the app's own words", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder, undefined, "de");
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, askQuestion(fill, { question: START }));
+    await atTime(folder, NOW, askQuestion(fill, { question: WHY }));
+    await atTime(folder, NOW, askQuestion(fill, { question: BANK }, true));
+    await replySaving(folder, application, 1, "Ab dem 1. März");
+    await replySaving(folder, application, 2, "لأنني أحب الخرائط");
+    const yes = { number: 3, choice: "yes" as const, words: WORDS, save: true };
+    await atTime(folder, NOW + MINUTE, answerQuestion(application, yes));
+    assert.deepEqual(
+      (await inStore(folder, savedAnswers)).map(({ answer, language }) => [answer, language]),
+      [
+        ["Ab dem 1. März", "de"],
+        ["لأنني أحب الخرائط", "ar"],
+        ["Yes", "en"],
+      ],
+    );
+  }));
+
+void test("a draft put in the form's language keeps the saved answer it came from beside it", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder, { question: START });
+    await replySaving(folder, application, 1, "من أول مارس");
+    const [saved] = await inStore(folder, savedAnswers);
+    if (saved === undefined) throw new Error("The answer was not saved.");
+    const ask = { question: "Your start date", draft: "From 1 March", fromSaved: saved.id };
+    await atTime(folder, NOW, askQuestion(fill, ask));
+    const [waiting] = await inStore(folder, waitingQuestions(application));
+    assert.equal(waiting?.draft, "From 1 March");
+    assert.deepEqual(waiting.original, { text: "من أول مارس", language: "ar" });
+    // The person's yes to the draft saves it under the form's words, and the first answer stays.
+    await replySaving(folder, application, 2, "From 1 March");
+    assert.deepEqual(
+      (await inStore(folder, savedAnswers)).map(({ answer, language }) => [answer, language]),
+      [
+        ["من أول مارس", "ar"],
+        ["From 1 March", "en"],
+      ],
+    );
+  }));
+
+void test("a draft from a saved answer that is gone is refused, and asks nothing", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder);
+    const ask = { question: START, draft: "From 1 March", fromSaved: 41 };
+    const refused = await failure(folder, askQuestion(fill, ask));
+    assert.ok(refused instanceof NoSuchSavedAnswer);
+    assert.deepEqual(await inStore(folder, waitingQuestions(application)), []);
   }));

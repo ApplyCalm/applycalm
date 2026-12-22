@@ -68,7 +68,11 @@ export async function packTurnScope(
   const tools = ({ run }: TurnTools) =>
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
   const savedNow = async () =>
-    (await next.workspace(listSavedAnswers)).map(({ question, answer }) => ({ question, answer }));
+    (await next.workspace(listSavedAnswers)).map(({ question, answer, language }) => ({
+      question,
+      answer,
+      language,
+    }));
   const told = () => toldAfterSiteTo(next, application);
   // An answer the person removed or changed while the reader read is not told.
   const turn = async (signal: AbortSignal) =>

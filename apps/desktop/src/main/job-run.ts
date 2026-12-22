@@ -251,8 +251,8 @@ export interface JobRuns {
     application: number,
     answer: { readonly domain: string; readonly confirmed: boolean },
   ) => Promise<void>;
-  /** The person's Tailor and fill on the fit card, with the CV they kept. */
-  readonly chooseCv: (application: number, cv: number) => Promise<void>;
+  /** The person's Tailor and fill on the fit card, with the CV and the language they kept. */
+  readonly chooseCv: (application: number, cv: number, language: string) => Promise<void>;
   /** The person's Skip on the fit card. */
   readonly skip: (application: number) => Promise<void>;
   /** A button names its fill. Browser navigation takes the tab from its current driver. */
@@ -532,7 +532,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     anyWorking,
     asked: (application) => runs.asked.get(application),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
-    chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),
+    chooseCv: (application, cv, language) => kept(application, chooseCv(application, cv, language)),
     skip: (application) => kept(application, skipFit(application)),
     takeControl: (fill) => takeControl(runs, fill),
     activity: (application) => activityOf(runs, application),

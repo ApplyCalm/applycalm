@@ -19,7 +19,12 @@ import { call, withRun } from "./fill-run.ts";
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = "https://kestrelmaps.example/careers/frontend";
 const FORM = "https://boards.greenhouse.example/kestrelmaps/jobs/4021";
-const JOB = { company: "Kestrel Maps", role: "Frontend Engineer, Maps", description: "Maps." };
+const JOB = {
+  company: "Kestrel Maps",
+  role: "Frontend Engineer, Maps",
+  description: "Maps.",
+  language: "en",
+};
 const CV = {
   language: "en",
   title: "Frontend Engineer",
@@ -28,6 +33,7 @@ const CV = {
   entries: [],
 };
 const ANSWERS = [{ question: "When can you start?", answer: "In May." }];
+const SAVED = [{ question: "When can you start?", answer: "In May.", language: "en" }];
 
 /** Every job turn, for a person who wrote nothing, in an app set to `appLanguage`. */
 async function turnsIn(appLanguage: "en" | "ar") {
@@ -39,7 +45,7 @@ async function turnsIn(appLanguage: "en" | "ar") {
     fitTurn(JOB, told),
     tailorTurn(JOB, CV, [], told),
     fillTurn({ job: JOB, form: FORM, cv: "resume.pdf", answers: ANSWERS, ...told }),
-    await packTurn({ ...made, savedAnswers: ANSWERS }),
+    await packTurn({ ...made, savedAnswers: SAVED }),
     emailTurn(made),
   ];
 }
@@ -127,7 +133,12 @@ void test("the words for the employer keep the language each turn's steps give t
 });
 
 void test("an English interface keeps an Arabic posting and form alongside the chosen English CV", () => {
-  const job = { company: "خرائط الصقر", role: "مهندس واجهات", description: "تطوير خرائط تفاعلية." };
+  const job = {
+    company: "خرائط الصقر",
+    role: "مهندس واجهات",
+    description: "تطوير خرائط تفاعلية.",
+    language: "ar",
+  };
   const answers = [{ question: "متى يمكنك البدء؟", answer: "في مايو." }];
   const appLanguage = "en";
   const told: ToldAfterSite = { messages: [], newMessages: [], pictures: [], appLanguage };
@@ -170,4 +181,33 @@ void test("the search turn writes the person nothing, so it is told no language"
   const { prompt, task } = searchTurn("Kestrel Maps, frontend engineer");
   assert.deepEqual(languageOf(task), {});
   assert.doesNotMatch(prompt, /appLanguage|person's language/);
+});
+
+// The posting's language, or the one the person picked on the fit card, goes with the job to each
+// turn that writes for the employer (ARCHITECTURE §12.1 and §12.5).
+void test("each turn after the job is read hands on the application's language and says what it is for", async () => {
+  const [, , ...later] = await turnsIn("ar");
+  assert.equal(later.length, 5);
+  for (const { prompt, compactPrompt, task } of later) {
+    assert.match(task, /"job":\{[^}]*"language":"en"/);
+    assert.match(prompt, /The application's language is under language in the job, as a code/);
+    assert.match(prompt, /unless a field asks for another\./);
+    assert.match(compactPrompt, /Copy the job's language from the data as it is\./);
+  }
+});
+
+void test("the first turn gives the posting's language with the job", async () => {
+  const [job] = await turnsIn("ar");
+  assert.match(job?.prompt ?? "", /Give that language as its code, such as en, ar or pt-BR\./);
+});
+
+void test("the fill asks for the person's yes to a saved answer it translated, and a pack and an email are written in the application's language", async () => {
+  const [, , , , fill, pack, email] = await turnsIn("ar");
+  assert.match(
+    fill?.prompt ?? "",
+    /When it answers it in another language, ask with ac_ask_user, with it translated as the draft and its id as fromSaved/,
+  );
+  assert.match(pack?.task ?? "", /"answer":"In May\.","language":"en"/);
+  assert.match(pack?.prompt ?? "", /translate a saved answer that is in another/);
+  assert.match(email?.prompt ?? "", /Write both in the application's language\./);
 });

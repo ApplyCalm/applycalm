@@ -136,7 +136,7 @@ void test("a document reaches tailoring before the next action, in send order", 
         const [sent] = await Promise.all([
           window.applycalm.sendJobPictures({ application, pictures, text: "First message" }),
           window.applycalm.sendJobMessage({ application, text: "Second message" }),
-          window.applycalm.chooseCv({ application, cv: "2" }),
+          window.applycalm.chooseCv({ application, cv: "2", language: "en" }),
         ]);
         const { messages } = await window.applycalm.getJob(application);
         return { sent, texts: messages.map(({ text }) => text) };
@@ -167,7 +167,7 @@ for (const later of ["archive", "another job"] as const)
           const api = window.applycalm;
           const pictures = [{ name: "Proof.docx", bytes: new Uint8Array(bytes) }];
           const sent = api.sendJobPictures({ application, pictures, text: "Review this." });
-          const choice = api.chooseCv({ application, cv: "2" });
+          const choice = api.chooseCv({ application, cv: "2", language: "en" });
           const other =
             action === "archive"
               ? await api.moveApplication({ application, status: "archived" })

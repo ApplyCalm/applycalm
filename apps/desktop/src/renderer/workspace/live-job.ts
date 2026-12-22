@@ -6,10 +6,11 @@ import type { Language } from "../../shared/settings.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
 import { listed } from "../format.ts";
-import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
+import type { Application, CvSection, FeedItem, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
 import { linkOnly, tookOverLine, usedIn } from "./live-agent.ts";
 import { endOf, type EndingRun } from "./live-end.ts";
+import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
 import { sourceOf } from "./pending-picks.ts";
 import { isCodexSource } from "./picker-models.ts";
@@ -66,24 +67,6 @@ function lineOf(run: JobRun, now: Date | null): FeedItem {
   const seconds = Math.max(0, Math.round((ended.getTime() - started.getTime()) / 1000));
   const live = run.state === "working" ? { live: true } : {};
   return { kind: "run", at: started, seconds, steps: stepsOf(run), ...live };
-}
-
-// The agent's words are in the person's language, so both languages show them as written.
-const asWritten = (text: string): Local => ({ en: text, ar: text });
-
-/** The fit card of the CV the agent proposed, with the job's fit and every CV of the person's. */
-function fitCard(event: Extract<FeedEvent, { kind: "fit" }>, view: JobView): FeedItem {
-  return {
-    kind: "fit",
-    at: date(event.at),
-    cv: String(event.cv),
-    cvs: view.cvs.map(({ id, name, language, title }) => ({ id, name, language, headline: title })),
-    reasons: event.reasons.map(asWritten),
-    strengths: (view.fit?.strengths ?? []).map(asWritten),
-    gaps: (view.fit?.gaps ?? []).map(asWritten),
-    chosen: false,
-    ...(closingOf(view) === undefined ? {} : { closed: true as const }),
-  };
 }
 
 /** The tailored CV's card, each change kept until the person drops it on the card. */
@@ -153,7 +136,7 @@ interface Feeding extends EndingRun {
 function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   const { view, language } = feeding;
   const at = date(event.at);
-  if (event.kind === "fit") return [fitCard(event, view)];
+  if (event.kind === "fit") return [fitCard(event, view, closingOf(view) !== undefined)];
   if (event.kind === "tailor")
     return view.tailored === null
       ? [{ kind: "ended", at, reason: feeding.workOn ? "excludedCvCard" : "excludedCvLeftWork" }]

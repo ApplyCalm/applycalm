@@ -39,6 +39,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   runs,
   working: shape.working ?? false,
   fit: null,
+  language: "en",
   cvs: [],
   tailored: null,
   drives: shape.drives ?? false,

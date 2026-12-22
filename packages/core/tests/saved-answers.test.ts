@@ -117,3 +117,19 @@ void test("an edit begun under a saved question's words fails once a card saves 
     assert.deepEqual([moved?.question, moved?.answer], [later, "From 8 March"]);
     assert.notEqual(moved?.id, start.id);
   }));
+
+void test("an edited answer stays in its language while its letters are that language's", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder, undefined, "de");
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, askQuestion(fill, { question: START }));
+    const given = { number: 1, text: "Ab dem 1. März", save: true };
+    await atTime(folder, NOW, answerQuestion(application, given));
+    const languageAfter = async (text: string) => {
+      const [saved] = await inStore(folder, listSavedAnswers);
+      await inStore(folder, editSavedAnswer(saved?.id ?? 0, text));
+      return (await inStore(folder, listSavedAnswers))[0]?.language;
+    };
+    assert.equal(await languageAfter("Ab dem 1. April"), "de");
+    assert.equal(await languageAfter("من أول أبريل"), "ar");
+  }));

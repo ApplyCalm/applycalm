@@ -14,8 +14,8 @@ export const SavedAnswerSchema = Schema.Struct({
   /** The question as a card last saved it. */
   question: Schema.String,
   answer: Schema.String,
-  /** The language of the answer's letters. */
-  language: Schema.Literals(["en", "ar"]),
+  /** The answer's language, by its code. */
+  language: Schema.String,
   /** When the person last saved or changed it. */
   changedAt: Schema.String,
 });

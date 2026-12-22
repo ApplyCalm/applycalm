@@ -101,12 +101,13 @@ async function waiting(language: "en" | "ar" = "en") {
       company: "Sample Maps",
       role: "Cartographer",
       description: "Draw maps.",
+      language: "en",
     }),
   );
   const run = await workspace(startRun(application, "codex"));
   await workspace(proposeRoute(run, { kind: "board_only", evidence: "Only on the board." }));
   await workspace(proposeCv(run, { cv, reasons: ["Maps"], fit: { strengths: [], gaps: [] } }));
-  await workspace(chooseCv(application, cv));
+  await workspace(chooseCv(application, cv, "en"));
   await workspace(keepTailoring(run, []));
   await workspace(endRun(run, "ended"));
   return { folder, workspace, application, messages, cv, role, exclude };

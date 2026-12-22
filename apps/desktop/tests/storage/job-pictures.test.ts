@@ -1,6 +1,5 @@
-// The pictures the person attached to a message go to each turn after the site is confirmed, and
-// to no turn before it (PROGRESS, Questions 68): a picture goes to the AI provider, and a turn
-// before the person's yes opens pages they have not confirmed.
+// The pictures the person attached go to each turn after the site is confirmed, and to none before
+// it (PROGRESS, Questions 68): they go to the AI provider, and such a turn opens unconfirmed pages.
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,6 +44,7 @@ const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
+  language: "en",
 };
 const ENTRY = {
   type: "role" as const,
@@ -58,7 +58,7 @@ const ENTRY = {
   roleId: null,
 };
 const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
-const BY_EMAIL = { kind: "email" as const, evidence: "The posting gives an address." };
+const BY_EMAIL = { kind: "email" as const, evidence: "It gives an address." };
 const ON_BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 const NAME = "question-on-the-form.png";
 const PICTURE = {
@@ -67,13 +67,10 @@ const PICTURE = {
 };
 const SENT = [{ ...PICTURE, kind: "png" }];
 const ASKS = "The form asks this.";
+const FIXTURES = join(import.meta.dirname, "../../../../packages/resume-engine/tests/fixtures");
 const documentFile = (name: string) => ({
   name,
-  bytes: new Uint8Array(
-    readFileSync(
-      join(import.meta.dirname, "../../../../packages/resume-engine/tests/fixtures", name),
-    ),
-  ),
+  bytes: new Uint8Array(readFileSync(join(FIXTURES, name))),
 });
 
 /** What a turn tells the agent, read as the turn reads it once it is at work. */
@@ -129,7 +126,7 @@ async function approve(workspace: Workspace, application: number, cv: number) {
   await workspace(
     proposeCv(run, { cv, reasons: ["It shows the map work"], fit: { strengths: [], gaps: [] } }),
   );
-  await workspace(chooseCv(application, cv));
+  await workspace(chooseCv(application, cv, "en"));
   await workspace(keepTailoring(run, []));
   await workspace(approveTailoring(application, [], "resume.pdf"));
   await workspace(endRun(run, "ended"));
@@ -173,7 +170,7 @@ void test("the fit, tailoring and fill turns on a confirmed site are each sent t
     await workspace(
       proposeCv(run, { cv, reasons: ["It shows the map work"], fit: { strengths: [], gaps: [] } }),
     );
-    await workspace(chooseCv(application, cv));
+    await workspace(chooseCv(application, cv, "en"));
     const tailoring = await tailoringTurn(next, application, LINK);
     await workspace(keepTailoring(run, []));
     await workspace(approveTailoring(application, [], "resume.pdf"));

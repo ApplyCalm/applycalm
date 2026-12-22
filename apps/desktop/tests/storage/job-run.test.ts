@@ -22,7 +22,12 @@ import type { Workspace } from "../../src/main/workspace.ts";
 
 type Route = Parameters<typeof proposeRoute>[1];
 
-const JOB = { company: "Orchard Lane", role: "Product Designer", description: "Design." };
+const JOB = {
+  company: "Orchard Lane",
+  role: "Product Designer",
+  description: "Design.",
+  language: "en",
+};
 const BOARD: Route = { kind: "board_only", evidence: "Only a board lists it." };
 const EMAIL: Route = { kind: "email", evidence: "The posting says to email the CV." };
 const siteAt = (url: string): Route => ({ kind: "employer_site", url, evidence: "Its careers." });

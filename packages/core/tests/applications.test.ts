@@ -44,6 +44,7 @@ void test("an application keeps the job as given, and last changed when it was m
         id,
         ...KESTREL,
         route: null,
+        language: null,
         postingState: "unchecked",
         postingClosedAt: null,
         createdAt: at,
@@ -102,6 +103,7 @@ const JOB: JobRecord = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "# Frontend Engineer, Maps\n\nYou will build the map views of our planning app.",
+  language: "en",
 };
 const UNREAD = { ...KESTREL, company: null, roleTitle: null, location: null };
 

@@ -7,7 +7,8 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { applicationFolder, ApplicationStatus, statusOf } from "./applications.ts";
 import { recordedJob } from "./fit.ts";
-import { givenAnswers, languageOf } from "./questions.ts";
+import { languageOf } from "./languages.ts";
+import { givenAnswers } from "./questions.ts";
 import { changeApplication, confirmedHosts, keepMove, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());

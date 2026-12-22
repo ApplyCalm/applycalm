@@ -38,6 +38,7 @@ const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
+  language: "en",
 };
 const ROLE: Entry = {
   type: "role",
@@ -109,7 +110,7 @@ const proposed = async (folder: string) => {
 /** As `proposed`, with the person's Tailor and fill on that CV, and a tailoring run at work. */
 const chosen = async (folder: string) => {
   const shown = await proposed(folder);
-  await atTime(folder, NOW, chooseCv(shown.application, shown.cv));
+  await atTime(folder, NOW, chooseCv(shown.application, shown.cv, "en"));
   const tailoring = await atTime(folder, NOW, startRun(shown.application, "codex"));
   return { ...shown, tailoring };
 };
@@ -164,7 +165,7 @@ void test("once the person chose a CV, tailoring is due until its changes are ke
   inFolder(async (folder) => {
     const { application, cv, role } = await proposed(folder);
     assert.equal(await inStore(folder, dueTurn(application)), "none");
-    await atTime(folder, NOW, chooseCv(application, cv));
+    await atTime(folder, NOW, chooseCv(application, cv, "en"));
     assert.equal(await inStore(folder, dueTurn(application)), "tailor");
     const tailoring = await atTime(folder, NOW, startRun(application, "codex"));
     await atTime(folder, NOW, keepTailoring(tailoring, PATCHES(role)));

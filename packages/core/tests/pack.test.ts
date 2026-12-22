@@ -35,6 +35,7 @@ const JOB = {
   company: "Cedar Loom",
   role: "Frontend Engineer",
   description: "Apply via email to careers@cedarloom.example or through the regional board.",
+  language: "en",
 };
 const ENTRY = {
   type: "role" as const,
@@ -96,7 +97,7 @@ async function setup(folder: string, kind: "board_only" | "email", approved = tr
       fit: { strengths: ["Matches TypeScript work"], gaps: [] },
     }),
   );
-  await atTime(folder, NOW + 3000, chooseCv(application, cv));
+  await atTime(folder, NOW + 3000, chooseCv(application, cv, "en"));
   await atTime(folder, NOW + 4000, keepTailoring(firstRun, []));
   if (approved) await atTime(folder, NOW + 5000, approveTailoring(application, [], "resume.pdf"));
   await atTime(folder, NOW + 6000, endRun(firstRun, "ended"));

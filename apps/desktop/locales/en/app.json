@@ -608,7 +608,10 @@
     "reopened": "You chose Skip, then moved the application out of Archived",
     "cv": "CV for this job",
     "proposed": "Proposed",
-    "why": "Why {{cv}}"
+    "why": "Why {{cv}}",
+    "language": "Application language",
+    "postingLanguage": "As in the posting",
+    "languageHelp": "The agent writes your answers and any email in this language. Your CV keeps its own language."
   },
   "cv": {
     "title": "CV changes",
@@ -628,6 +631,8 @@
     "title": "A question for you",
     "fold": "Collapse question",
     "expand": "Expand question",
+    "original": "Your saved answer in {{language}}",
+    "translated": "The draft is the agent's translation. Check it before you send it.",
     "answer": "Your answer",
     "other": "Or type your own answer",
     "send": "Send answer",

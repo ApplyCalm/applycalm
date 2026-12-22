@@ -46,6 +46,7 @@ const JOB = {
   company: "Cedar Loom",
   role: "Frontend Engineer",
   description: "Email careers@cedarloom.example with your CV.",
+  language: "en",
 };
 const ENTRY = {
   type: "role" as const,
@@ -102,7 +103,7 @@ async function setupApp(
   await workspace(
     proposeCv(first, { cv, reasons: ["Fits"], fit: { strengths: ["TypeScript"], gaps: [] } }),
   );
-  await workspace(chooseCv(application, cv));
+  await workspace(chooseCv(application, cv, "en"));
   await workspace(keepTailoring(first, []));
   await workspace(approveTailoring(application, [], "resume.pdf"));
   await workspace(endRun(first, "ended"));
@@ -280,7 +281,7 @@ void test("a CV choice made during fit starts tailoring even if the fit tools fa
     const fit = (await workspace(runsOf(application))).at(-1);
     assert.ok(fit);
     await workspace(proposeCv(fit.id, { cv, reasons: ["Fits"], fit: { strengths: [], gaps: [] } }));
-    await workspace(chooseCv(application, cv));
+    await workspace(chooseCv(application, cv, "en"));
   };
   assert.equal(await failedClose(folder, workspace, application, choose), 2);
   assert.deepEqual((await workspace(waitingTailoring(application)))?.patches, []);
@@ -394,6 +395,6 @@ void test("the pack turn tells no answer the person removed or changed while the
     assert.equal(last?.status, "rejected");
     const { task } = await reading;
     assert.deepEqual(JSON.parse(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [
-      { question: "Earliest start date", answer: "From 1 March" },
+      { question: "Earliest start date", answer: "From 1 March", language: "en" },
     ]);
   }));

@@ -4,6 +4,8 @@
 // while the owner was away (PROGRESS, Questions 14).
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { applicationLanguage } from "./applications.ts";
+import { languageIn, languageOf } from "./languages.ts";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
 import { append, atWork, changeStatus, rewriteEvents, runsOf } from "./runs.ts";
 
@@ -23,6 +25,8 @@ export const QuestionAsk = Schema.Struct({
       Schema.isMaxLength(12),
     ),
   ),
+  /** The saved answer `draft` puts in the form's language, which the card shows beside it. */
+  fromSaved: Schema.optionalKey(Schema.Int),
   /** False for a question about this job only, whose answer the person may not save. */
   saveable: Schema.optionalKey(Schema.Boolean),
 });
@@ -34,6 +38,11 @@ export class AlreadyAsked extends Data.TaggedError("AlreadyAsked")<{ readonly nu
 /** The person already answered this question for the application, with `answer`. */
 export class AlreadyAnswered extends Data.TaggedError("AlreadyAnswered")<{
   readonly answer: string;
+}> {}
+
+/** No saved answer has the id a draft was said to come from. */
+export class NoSuchSavedAnswer extends Data.TaggedError("NoSuchSavedAnswer")<{
+  readonly id: number;
 }> {}
 
 export class NoSuchQuestion extends Data.TaggedError("NoSuchQuestion")<{
@@ -144,6 +153,14 @@ const applicationOf = (id: number) =>
     return rows[0]?.application ?? (yield* Effect.die(new Error(`Run ${id} has no application.`)));
   });
 
+/** Saved answer `id`, which a draft came from, as its card shows it. */
+const originalOf = (id: number) =>
+  Effect.gen(function* () {
+    const found = (yield* savedAnswers).find((saved) => saved.id === id);
+    if (found === undefined) return yield* new NoSuchSavedAnswer({ id });
+    return { text: found.answer, language: found.language };
+  });
+
 /**
  * Asks the person `question` for run `id`'s application, and answers with its number there. The
  * application waits on the person. A question the application has already is refused. A question
@@ -152,7 +169,7 @@ const applicationOf = (id: number) =>
  */
 export const askQuestion = (
   id: number,
-  { question, draft, options = [], saveable }: QuestionAsk,
+  { question, draft, options = [], saveable, fromSaved }: QuestionAsk,
   yesNo = false,
 ) =>
   Effect.gen(function* () {
@@ -170,6 +187,7 @@ export const askQuestion = (
       // too, and the number is no answer's already (Next 339).
       const hidden = (yield* runsOf(application)).reduce((sum, run) => sum + (run.hidden ?? 0), 0);
       const number = asked.length + hidden + 1;
+      const original = fromSaved === undefined ? undefined : yield* originalOf(fromSaved);
       const event: NewRunEvent = {
         kind: "question",
         number,
@@ -177,6 +195,7 @@ export const askQuestion = (
         draft: yesNo ? "" : (draft ?? ""),
         saveable: saveable ?? true,
         ...(yesNo ? { yesNo } : {}),
+        ...(yesNo || original === undefined ? {} : { original }),
         ...(yesNo || options.length === 0 ? {} : { options: [...new Set(options)] }),
         at: happened,
       };
@@ -187,23 +206,33 @@ export const askQuestion = (
     return yield* sql.withTransaction(asking);
   });
 
-/** The language of `text`: Arabic when it has an Arabic letter, else English. */
-export const languageOf = (text: string): "ar" | "en" =>
-  /\p{Script=Arabic}/u.test(text) ? "ar" : "en";
+/** What a saved answer keeps: its words, and the language they are in. */
+interface KeptAnswer {
+  readonly text: string;
+  readonly language: string;
+}
+
+/** The columns `answer` fills: its language by its letters, as older builds read it, and its code. */
+export const answerColumns = ({ text, language }: KeptAnswer, at: string) => ({
+  answer_text: text,
+  language: languageOf(text),
+  language_code: language,
+  updated_at: at,
+});
 
 /**
  * Keeps `answer` to `question` for later applications, in place of an answer saved to it before,
  * under the words it was given to, as what reads it reads the question with it. New words take a
  * new row, so an edit begun in Saved answers under the old words finds no row to change.
  */
-const saveAnswer = (question: string, answer: string, at: string) =>
+const saveAnswer = (question: string, answer: KeptAnswer, at: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{ id: number; question: string }>`
       SELECT id, question_canonical AS question FROM qa_memory
     `;
     const same = rows.find((row) => plainOf(row.question) === plainOf(question));
-    const kept = { answer_text: answer, language: languageOf(answer), updated_at: at };
+    const kept = answerColumns(answer, at);
     if (same?.question === question) {
       yield* sql`UPDATE qa_memory SET ${sql.update(kept)} WHERE id = ${same.id}`;
       return;
@@ -212,9 +241,9 @@ const saveAnswer = (question: string, answer: string, at: string) =>
       // Added before the old row goes, as SQLite would give a new last row the id of a deleted one.
       yield* sql`
         INSERT INTO qa_memory (question_canonical, question_variants_json, category, auto_fill,
-          answer_text, language, updated_at)
+          answer_text, language, language_code, updated_at)
         SELECT ${question}, question_variants_json, category, auto_fill, ${kept.answer_text},
-          ${kept.language}, ${kept.updated_at}
+          ${kept.language}, ${kept.language_code}, ${kept.updated_at}
         FROM qa_memory WHERE id = ${same.id}
       `;
       yield* sql`DELETE FROM qa_memory WHERE id = ${same.id}`;
@@ -280,6 +309,15 @@ const answerText = (asked: Asked, given: GivenAnswer) => {
 };
 
 /**
+ * The language of the answer `text` to a card of `application`: a Yes or a No is in the app's own
+ * words, and words of the person's are in the application's language when its letters are theirs.
+ */
+const answerLanguage = (application: number, given: GivenAnswer, text: string) =>
+  Effect.map(applicationLanguage(application), (language) =>
+    "choice" in given || language === null ? languageOf(text) : languageIn(text, language),
+  );
+
+/**
  * Keeps the person's answer to question `number` of `application`, and saves it for later
  * applications when they asked and the question allows it. A paused job still needs Hand back.
  */
@@ -293,7 +331,10 @@ export const answerQuestion = (application: number, given: GivenAnswer) =>
       const found = yield* waitingOne(questions, number);
       const text = yield* answerText(found.asked, given);
       const saved = save && found.asked.saveable;
-      if (saved) yield* saveAnswer(found.asked.question, text, happened);
+      if (saved) {
+        const language = yield* answerLanguage(application, given, text);
+        yield* saveAnswer(found.asked.question, { text, language }, happened);
+      }
       yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);
       if (questions.every((question) => question === found || question.answer !== undefined)) {
         const latest = (yield* runsOf(application)).at(-1);
@@ -307,7 +348,7 @@ const SavedAnswer = Schema.Struct({
   id: Schema.Int,
   question: Schema.String,
   answer: Schema.String,
-  language: Schema.Literals(["en", "ar"]),
+  language: Schema.String,
 });
 export type SavedAnswer = typeof SavedAnswer.Type;
 
@@ -318,7 +359,8 @@ export const savedAnswers = Effect.gen(function* () {
     Request: Schema.Void,
     Result: SavedAnswer,
     execute: () => sql`
-      SELECT id, question_canonical AS question, answer_text AS answer, language
+      SELECT id, question_canonical AS question, answer_text AS answer,
+        COALESCE(language_code, language) AS language
       FROM qa_memory WHERE auto_fill = 1 ORDER BY id
     `,
   });

@@ -58,6 +58,7 @@ const JOB = {
   company: "Harbor Grid",
   role: "Staff UI Engineer",
   description: "Build accessible dispatch dashboards for harbor crews.",
+  language: "en",
 };
 const ROLE: Entry = {
   type: "role",
@@ -108,7 +109,7 @@ async function seedApplication(folder: string) {
       fit: { strengths: ["Design systems"], gaps: ["No maritime telemetry"] },
     }),
   );
-  await store(folder, chooseCv(application, cvId));
+  await store(folder, chooseCv(application, cvId, "en"));
   await store(folder, keepTailoring(run, []));
   await store(folder, approveTailoring(application, [], "/tmp/private/harbor-grid-cv.pdf"));
   const q1 = await store(
