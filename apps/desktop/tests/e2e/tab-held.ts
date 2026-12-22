@@ -176,8 +176,12 @@ async function pressedAfterOpen(tab: Tab) {
  */
 async function cancelledAtOpening(tab: Tab) {
   tab.heard.linesLeft = 1;
+  // The tab can close before the script that sent its form answers, so its close is heard from the start.
+  const closed = new Promise<void>((resolve) => {
+    app.once("web-contents-created", (_event, made) => made.once("destroyed", resolve));
+  });
   const opened = await sendToNewWindow(tab, "blank");
-  await once(opened, "destroyed");
+  await closed;
   const { linesLeft } = tab.heard;
   tab.heard.linesLeft = undefined;
   return { closed: opened.isDestroyed(), linesLeft };

@@ -140,6 +140,8 @@ async function keys(page: Page, say: Say) {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await shownWhen(page, () => location.hash === "#preview/workspace/new");
+  // The app hears of the new address after it changes, and closes the palette then.
+  await shown(page.getByText(say("start.title")));
   await toggle(page);
   await shown(palette(page));
   await palette(page).fill(say("settings.general.title"));
