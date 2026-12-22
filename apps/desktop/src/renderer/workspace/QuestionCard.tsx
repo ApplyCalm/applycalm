@@ -1,3 +1,4 @@
+import { UNKNOWN_LANGUAGE } from "@applycalm/core/languages";
 import { Button, CheckboxField, ContentText, FOCUS, Icon, TextField } from "@applycalm/ui";
 import { Bookmark, ChevronDown, ChevronUp, Send } from "lucide-react";
 import { useContext, useEffect, useId, useRef, useState } from "react";
@@ -55,21 +56,26 @@ function Answered({ item }: QuestionProps) {
   );
 }
 
-/** The saved answer the draft translates, so the person can compare the two before they send. */
+/** The saved answer the draft came from, so the person can compare the two before they send. */
 function Original({ text, language: code }: NonNullable<QuestionProps["item"]["original"]>) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const known = code !== UNKNOWN_LANGUAGE;
   return (
     <div data-part="original" className="mt-3">
       <h3 className="text-small font-medium text-ink-muted">
-        {t("question.original", { language: nameOfLanguage(code, language) })}
+        {known
+          ? t("question.original", { language: nameOfLanguage(code, language) })
+          : t("question.originalUnknown")}
       </h3>
       <div className="mt-1 border-s-2 border-line-strong ps-3">
         <ContentText lang={code} className="text-body wrap-anywhere">
           {text}
         </ContentText>
       </div>
-      <p className="mt-2 text-small text-ink-muted">{t("question.translated")}</p>
+      <p className="mt-2 text-small text-ink-muted">
+        {known ? t("question.translated") : t("question.maybeTranslated")}
+      </p>
     </div>
   );
 }

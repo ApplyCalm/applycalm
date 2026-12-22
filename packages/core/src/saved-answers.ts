@@ -39,7 +39,7 @@ export const listSavedAnswers = Effect.gen(function* () {
 const changedOne = (id: number, changed: readonly unknown[]) =>
   changed.length === 0 ? Effect.fail(new SavedAnswerNotFound({ id })) : Effect.void;
 
-/** Keeps `text` as saved answer `id`'s answer, in its language while the letters are that one's. */
+/** Keeps `text` as saved answer `id`'s answer, in the language its letters settle, if any. */
 export const editSavedAnswer = (id: number, text: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

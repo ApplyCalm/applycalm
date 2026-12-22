@@ -15,10 +15,15 @@ export const screenLanguages = () =>
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 
-/** Every two-letter code the platform names, once for each language: an old code gives its new one. */
+// Languages a job may ask for that have no two-letter code. The platform names hundreds more, old
+// ones among them, so the list names these alone.
+const LONGER = "ast bho ceb ckb fil gsw haw kab kea kok mai mni nso pcm sat tet yue zgh".split(" ");
+
+/** Every code of two letters or of LONGER the platform names, once for each language: no old code. */
 function namedCodes(language: Language): string[] {
   const names = new Intl.DisplayNames(language, { type: "language", fallback: "none" });
-  return LETTERS.flatMap((first) => LETTERS.map((second) => first + second)).filter(
+  const short = LETTERS.flatMap((first) => LETTERS.map((second) => first + second));
+  return [...short, ...LONGER].filter(
     (code) => canonicalCode(code) === code && names.of(code) !== undefined,
   );
 }

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Schema } from "effect";
 import {
   preferenceFacts,
-  type Preferences,
+  Preferences,
   preferencesOf,
   withPreferences,
 } from "../src/preferences.ts";
@@ -34,6 +35,20 @@ void test("a preference the person takes back is gone, and one of another name s
   const kept = withPreferences({ ...KEPT, shift: "nights" }, next);
   assert.deepEqual(kept, { shift: "nights", targetRoles: "Editor" });
   assert.deepEqual(preferencesOf(kept), next);
+});
+
+void test("a role or a place with a line break is refused, as each is kept on a line of its own", () => {
+  const taken = Schema.is(Preferences);
+  assert.ok(taken(GIVEN));
+  for (const line of ["Editor\nWriter", "Editor\rWriter", "Editor\r\nWriter", "Editor\n"]) {
+    assert.ok(!taken({ ...GIVEN, roles: [line] }), JSON.stringify(line));
+    assert.ok(!taken({ ...GIVEN, places: [line] }), JSON.stringify(line));
+  }
+});
+
+void test("lines kept with any kind of break are read one by one", () => {
+  const read = preferencesOf({ targetRoles: "Editor\r\nWriter\rTranslator" });
+  assert.deepEqual(read?.roles, ["Editor", "Writer", "Translator"]);
 });
 
 void test("a salary may have one end", () => {

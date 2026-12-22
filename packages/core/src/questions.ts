@@ -5,7 +5,7 @@
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { applicationLanguage } from "./applications.ts";
-import { languageIn, languageOf } from "./languages.ts";
+import { languageIn, languageOf, mayBeIn } from "./languages.ts";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
 import { append, atWork, changeStatus, rewriteEvents, runsOf } from "./runs.ts";
 
@@ -40,7 +40,7 @@ export class AlreadyAnswered extends Data.TaggedError("AlreadyAnswered")<{
   readonly answer: string;
 }> {}
 
-/** No saved answer has the id a draft was said to come from. */
+/** The agent looked up no saved answer with this id, or the person changed or removed it since. */
 export class NoSuchSavedAnswer extends Data.TaggedError("NoSuchSavedAnswer")<{
   readonly id: number;
 }> {}
@@ -153,24 +153,30 @@ const applicationOf = (id: number) =>
     return rows[0]?.application ?? (yield* Effect.die(new Error(`Run ${id} has no application.`)));
   });
 
-/** Saved answer `id`, which a draft came from, as its card shows it. */
-const originalOf = (id: number) =>
+/** The saved answers a run's agent was given, as it read them, by their ids. */
+export type SeenAnswers = ReadonlyMap<number, Pick<SavedAnswer, "question" | "answer">>;
+
+/** Saved answer `id`, which a draft came from, as its card shows it, while it is as `seen`. */
+const originalOf = (id: number, seen: SeenAnswers) =>
   Effect.gen(function* () {
-    const found = (yield* savedAnswers).find((saved) => saved.id === id);
-    if (found === undefined) return yield* new NoSuchSavedAnswer({ id });
-    return { text: found.answer, language: found.language };
+    const read = seen.get(id);
+    const kept = (yield* savedAnswers).find((saved) => saved.id === id);
+    if (kept === undefined || kept.question !== read?.question || kept.answer !== read.answer)
+      return yield* new NoSuchSavedAnswer({ id });
+    return { text: kept.answer, language: kept.language };
   });
 
 /**
  * Asks the person `question` for run `id`'s application, and answers with its number there. The
  * application waits on the person. A question the application has already is refused. A question
  * that takes only Yes or No (`yesNo`) keeps no draft and no options, as its card shows none
- * (Question 79).
+ * (Question 79). A draft may come only from a saved answer the agent was given (`seen`).
  */
 export const askQuestion = (
   id: number,
   { question, draft, options = [], saveable, fromSaved }: QuestionAsk,
   yesNo = false,
+  seen: SeenAnswers = new Map(),
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -187,7 +193,7 @@ export const askQuestion = (
       // too, and the number is no answer's already (Next 339).
       const hidden = (yield* runsOf(application)).reduce((sum, run) => sum + (run.hidden ?? 0), 0);
       const number = asked.length + hidden + 1;
-      const original = fromSaved === undefined ? undefined : yield* originalOf(fromSaved);
+      const original = fromSaved === undefined ? undefined : yield* originalOf(fromSaved, seen);
       const event: NewRunEvent = {
         kind: "question",
         number,
@@ -309,13 +315,18 @@ const answerText = (asked: Asked, given: GivenAnswer) => {
 };
 
 /**
- * The language of the answer `text` to a card of `application`: a Yes or a No is in the app's own
- * words, and words of the person's are in the application's language when its letters are theirs.
+ * The language of the answer `text` to `asked` of `application`: a Yes or a No is in the app's own
+ * words, a draft sent as the agent wrote it is in the application's language, and typed words are
+ * in the one their letters settle, if any.
  */
-const answerLanguage = (application: number, given: GivenAnswer, text: string) =>
-  Effect.map(applicationLanguage(application), (language) =>
-    "choice" in given || language === null ? languageOf(text) : languageIn(text, language),
-  );
+const answerLanguage = (application: number, asked: Asked, given: GivenAnswer, text: string) =>
+  Effect.map(applicationLanguage(application), (language) => {
+    if ("choice" in given) return languageOf(text);
+    const drafted = text.trim() === asked.draft.trim();
+    return drafted && language !== null && mayBeIn(text, language)
+      ? language
+      : languageIn(text, language);
+  });
 
 /**
  * Keeps the person's answer to question `number` of `application`, and saves it for later
@@ -332,7 +343,7 @@ export const answerQuestion = (application: number, given: GivenAnswer) =>
       const text = yield* answerText(found.asked, given);
       const saved = save && found.asked.saveable;
       if (saved) {
-        const language = yield* answerLanguage(application, given, text);
+        const language = yield* answerLanguage(application, found.asked, given, text);
         yield* saveAnswer(found.asked.question, { text, language }, happened);
       }
       yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);

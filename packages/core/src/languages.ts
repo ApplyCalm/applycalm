@@ -15,7 +15,10 @@ export const canonicalCode = (code: string): string => Intl.getCanonicalLocales(
 
 const ARABIC = /\p{Script=Arabic}/u;
 
-/** The language of `text`: Arabic when it has an Arabic letter, else English. */
+/** The standard code for a text whose language nobody knows. */
+export const UNKNOWN_LANGUAGE = "und";
+
+/** The language of `text` by its letters alone: Arabic when it has an Arabic letter, else English. */
 export const languageOf = (text: string): "ar" | "en" => (ARABIC.test(text) ? "ar" : "en");
 
 /** The kind of letters `text` is in. */
@@ -29,9 +32,25 @@ const lettersIn = (code: string) => {
   return script === "Arab" || script === "Latn" ? script : "other";
 };
 
+const hasLetters = (text: string) => /\p{L}/u.test(text);
+// A letter Arabic's own alphabet lacks, as Persian, Urdu and Kurdish have.
+const BEYOND_ARABIC = /(?![\u0621-\u063A\u0641-\u064A])(?=\p{L})\p{Script=Arabic}/u;
+
+/** Whether `text` may be in the language with `code`: its letters are that one's, or it has none. */
+export const mayBeIn = (text: string, code: string): boolean =>
+  !hasLetters(text) || lettersOf(text) === lettersIn(code);
+
 /**
- * The language of `text`, which the person wrote where `expected` is written: that one when the
- * text's letters are its own, as German's are Latin ones, else what the letters say alone.
+ * The language of `text`, which the person typed where `expected` is asked for. People answer in
+ * English on a German form too, so Latin letters are known only on an English one, and Arabic's
+ * letters anywhere but on a form in another language written with them.
  */
-export const languageIn = (text: string, expected: string): string =>
-  lettersOf(text) === lettersIn(expected) ? expected : languageOf(text);
+export function languageIn(text: string, expected: string | null): string {
+  if (!hasLetters(text)) return expected ?? UNKNOWN_LANGUAGE;
+  const asked = expected === null ? undefined : new Intl.Locale(expected).language;
+  const letters = lettersOf(text);
+  if (letters === "Latn" && expected !== null && asked === "en") return expected;
+  if (letters !== "Arab" || BEYOND_ARABIC.test(text.normalize("NFKC"))) return UNKNOWN_LANGUAGE;
+  if (expected === null || lettersIn(expected) !== "Arab") return "ar";
+  return asked === "ar" ? expected : UNKNOWN_LANGUAGE;
+}

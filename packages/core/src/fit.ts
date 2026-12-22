@@ -457,6 +457,13 @@ export const recordedJob = (workspace: string, application: number) =>
     return { ...(yield* decodeHead(head)), description, language };
   });
 
+/** The language `application` goes out in, as recordedJob gives it, or null before the job is recorded. */
+export const languageGoingOut = (workspace: string, application: number) =>
+  recordedJob(workspace, application).pipe(
+    Effect.map(({ language }): string | null => language),
+    Effect.catchTags({ JobNotRecorded: () => Effect.succeed(null) }),
+  );
+
 const FitJson = Schema.NullOr(Schema.fromJsonString(JobFit));
 
 /** How the person fits the job of `application`, as the agent's proposal gave it, or null before. */

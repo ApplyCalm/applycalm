@@ -23,7 +23,7 @@ const ToolFailure = Schema.Struct({ message: Schema.String });
 
 const QaLookup = Tool.make("ac_qa_lookup", {
   description:
-    "Search the answers the person saved for questions forms ask again and again, such as when they can start or whether they need a visa. Matches any word of the question in a saved question, the one with the most words first, each with its answer and its language as a code, such as en or ar. An empty question lists every saved answer. Type a saved answer only when it answers the form's question as it is asked, in the form's language. One in another language goes to ac_ask_user as the draft, translated, with its id as fromSaved.",
+    "Search the answers the person saved for questions forms ask again and again, such as when they can start or whether they need a visa. Matches any word of the question in a saved question, the one with the most words first, each with its answer and its language as a code, such as en or ar, or und when ApplyCalm does not know it. An empty question lists every saved answer. Type a saved answer only when it answers the form's question as it is asked, in the form's language. One in another language, or in und, goes to ac_ask_user as the draft, in the form's language, with its id as fromSaved, whatever language you read it as.",
   parameters: Schema.Struct({ question: Schema.String.check(Schema.isMaxLength(1000)) }),
   success: Schema.Struct({
     answers: Schema.Array(
@@ -77,7 +77,7 @@ const REFUSALS: Record<Refusal, string> = {
 const WAITING =
   "The person has not answered this question yet. End your turn: their answer starts the next one.";
 const NOT_SAVED =
-  "No saved answer has the id you gave as fromSaved. Take the id from ac_qa_lookup, or ask this question again without fromSaved.";
+  "The id you gave as fromSaved is of no saved answer ac_qa_lookup gave you in this turn, or the person changed or removed that answer since. Look it up again with ac_qa_lookup, then ask this question again with a draft of what it says now, or without fromSaved.";
 const answered = (answer: string) =>
   `The person answered this question already: ${JSON.stringify(answer)}. Type that answer into its field.`;
 
@@ -115,6 +115,7 @@ export const questionHandlers = (run: number, asked: () => void) =>
   QuestionToolkit.toLayer(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      const seen = new Map<number, SavedAnswer>();
       return {
         ac_qa_lookup: ({ question }) =>
           Effect.gen(function* () {
@@ -122,13 +123,15 @@ export const questionHandlers = (run: number, asked: () => void) =>
             // A call Codex drops, or the server's stop, ends the read, so the next waits for none.
             const handed = yield* Effect.promise((signal) => savedForAgent(found, signal));
             // An answer the person removed or changed while the reader read is not handed on.
-            return { answers: stillSaved(handed, lookup(yield* savedAnswers, question)) };
+            const answers = stillSaved(handed, lookup(yield* savedAnswers, question));
+            for (const answer of answers) seen.set(answer.id, answer);
+            return { answers };
           }).pipe(Effect.provideService(SqlClient.SqlClient, sql), Effect.orDie),
         ac_ask_user: (question) =>
           Effect.promise((signal) => askRead(question, signal)).pipe(
             Effect.flatMap(({ refusal: refused, yesNo }) =>
               refused === undefined
-                ? askQuestion(run, question, yesNo).pipe(
+                ? askQuestion(run, question, yesNo, seen).pipe(
                     Effect.provideService(SqlClient.SqlClient, sql),
                     Effect.tap(() => Effect.sync(asked)),
                     Effect.as(ASKED),

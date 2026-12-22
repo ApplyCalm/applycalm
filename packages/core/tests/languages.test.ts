@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { canonicalCode, LanguageCode, languageIn } from "../src/languages.ts";
+import { canonicalCode, LanguageCode, languageIn, UNKNOWN_LANGUAGE } from "../src/languages.ts";
 
 const isCode = Schema.is(LanguageCode);
 
@@ -17,15 +17,24 @@ void test("two spellings of one code are one language", () => {
   assert.deepEqual(["EN", "pt-br", "ZH-hant"].map(canonicalCode), ["en", "pt-BR", "zh-Hant"]);
 });
 
-void test("a text is in the language it was asked for in when its letters are that language's", () => {
-  assert.equal(languageIn("Ab dem 1. März", "de"), "de");
-  assert.equal(languageIn("С 1 марта", "ru"), "ru");
-  assert.equal(languageIn("من أول مارس", "fa"), "fa");
+void test("English on an English form, Arabic letters and bare digits have a known language", () => {
+  assert.equal(languageIn("From 1 March", "en-GB"), "en-GB");
+  assert.equal(languageIn("من أول مارس", "ar-EG"), "ar-EG");
+  assert.equal(languageIn("من أول مارس", "de"), "ar");
   assert.equal(languageIn("60000", "de"), "de");
 });
 
-void test("a text whose letters are another language's takes its own", () => {
-  assert.equal(languageIn("من أول مارس", "de"), "ar");
-  assert.equal(languageIn("From 1 March", "ar"), "en");
-  assert.equal(languageIn("From 1 March", "ja"), "en");
+void test("a text many languages could have written has no known language", () => {
+  for (const [text, expected] of [
+    ["From 1 March", "de"],
+    ["Ab dem 1. März", "de"],
+    ["À partir du 1er mars", "ar"],
+    ["From 1 March", null],
+    ["С 1 марта", "ru"],
+    ["С 1 марта", "en"],
+    ["من أول مارس", "fa"],
+    ["از یکم مارس", "ar"],
+    ["60000", null],
+  ] as const)
+    assert.equal(languageIn(text, expected), UNKNOWN_LANGUAGE, `${text} in ${expected}`);
 });

@@ -207,6 +207,11 @@ void test("the fill asks for the person's yes to a saved answer it translated, a
     fill?.prompt ?? "",
     /When it answers it in another language, ask with ac_ask_user, with it translated as the draft and its id as fromSaved/,
   );
+  assert.match(
+    fill?.prompt ?? "",
+    /Do the same when its language is und, .*even when it reads as the form's\./,
+  );
+  assert.match(pack?.prompt ?? "", /whose language is und is in one ApplyCalm does not know/);
   assert.match(pack?.task ?? "", /"answer":"In May\.","language":"en"/);
   assert.match(pack?.prompt ?? "", /translate a saved answer that is in another/);
   assert.match(email?.prompt ?? "", /Write both in the application's language\./);

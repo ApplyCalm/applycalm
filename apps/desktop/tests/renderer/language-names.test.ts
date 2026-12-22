@@ -11,6 +11,13 @@ void test("a language is named in the app's language, and one with no code of it
   assert.equal(nameOfLanguage("Plain English", "en"), "Plain English");
 });
 
+void test("the choices hold the languages with a three-letter code that people apply in", () => {
+  const named = new Map(languageChoices(["en"], "en").map(({ code, name }) => [name, code]));
+  assert.equal(named.get("Cantonese"), "yue");
+  assert.equal(named.get("Filipino"), "fil");
+  assert.equal(named.get("Central Kurdish"), "ckb");
+});
+
 void test("the choices open with the languages given, each once, then every other by name", () => {
   const choices = languageChoices(["pt-br", "en", "pt-BR", "ar", "Plain English"], "en");
   assert.deepEqual(
