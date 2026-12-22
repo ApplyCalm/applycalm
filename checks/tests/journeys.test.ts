@@ -23,6 +23,10 @@ const SOURCES = [
     text: 'if (id === "contact") a();\nconst asked = path[1] === "keep-out";',
   },
   { path: `${RENDERER}/answers/AnswersPages.tsx`, text: 'const asked = more === "remove";' },
+  {
+    path: `${RENDERER}/setup/SetupScreen.tsx`,
+    text: '{step === "welcome" ? a : null}\n{step === "ai" ? b : null}',
+  },
 ];
 
 const both = { file: "a.e2e.ts", title: "in ${language}, it works" };
@@ -35,6 +39,8 @@ const JOURNEYS = {
   "profile/contact": both,
   "profile/<id>/keep-out": both,
   "answers/<id>/remove": both,
+  setup: both,
+  "setup/ai": both,
 };
 
 const loop = (languages: string, body = "const app = await startApp(folder, { language });") =>
