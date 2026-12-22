@@ -158,10 +158,10 @@ const unmarked = (text: string) => text.replaceAll(/\p{Mn}|[*✱ـ]/gu, "").trim
 const bracketed = (words: string) => /^\([^()]*\)$/.test(unmarked(words));
 
 /** Whether `words` say only how to answer. */
-const tellsHow = (words: string) => HOW.test(unmarked(words).replace(/[.…]+$/, ""));
+export const tellsHow = (words: string) => HOW.test(unmarked(words).replace(/[.…]+$/, ""));
 
 /** Whether `words` ask for nothing: a mark, a part of an answer, as "DD/MM/YYYY", or how to answer. */
-function asksNothing(words: string): boolean {
+export function asksNothing(words: string): boolean {
   const parts = unmarked(words).match(/[\p{L}\p{N}]+/gu) ?? [];
   return bracketed(words) || tellsHow(words) || parts.every((one) => PART.test(one));
 }

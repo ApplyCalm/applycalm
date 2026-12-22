@@ -71,6 +71,9 @@ async function answerIn(reader: PageReader, page: WebContents, run: Run, forms: 
     private: await tick("Current"),
     // The question stands in plain text over the buttons, in no group.
     privateBeside: await tick("January"),
+    privatePastHow: await tick("Later"),
+    privatePastLabel: await tick("Sole"),
+    unread: await tick("Paper"),
     alone: await tick("Keep me posted"),
     sends: await tick("Submit application"),
     noAnswer: await tick("Next"),

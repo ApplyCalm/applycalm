@@ -12,8 +12,8 @@ import {
   GREENHOUSE_FORMS,
   LEVER_FORMS,
   mayCopy,
+  reportsVisit,
   type SavedForm,
-  VISIT_HOST,
 } from "./forms.ts";
 import { copyPlace, makeCopy, readCopy, type SavedServer, startSavedServer } from "./server.ts";
 
@@ -89,7 +89,7 @@ for (const form of forms) {
   for (const one of scores.filter((each) => !each.filled)) console.log("  not filled", one);
 }
 await server.close();
-const sent = server.sent.filter(({ address }) => new URL(address).host !== VISIT_HOST);
+const sent = server.sent.filter(({ address }) => !reportsVisit(address));
 console.log(`Filled ${filled} of ${required} required fields. Sent ${sent.length} requests.`);
 if (sent.length > 0) console.log(sent.map(({ method, address }) => [method, address]));
 if (filled < required || sent.length > 0) process.exitCode = 1;

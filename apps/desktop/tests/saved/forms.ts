@@ -96,5 +96,9 @@ const COPIED_HOSTS: readonly string[] = [
 export const mayCopy = ({ host, pathname }: URL): boolean =>
   COPIED_HOSTS.includes(host) && !pathname.startsWith("/cdn-cgi/");
 
-/** Where Greenhouse's page reports a visit, before anybody applies. A request here applies to nothing. */
-export const VISIT_HOST = "c.spl.greenhouse.io";
+// Where Greenhouse's page and, once a run takes long enough, Ashby's report a visit.
+const VISIT_HOSTS = ["c.spl.greenhouse.io", "browser-intake-datadoghq.com"];
+
+/** Whether a request to `address` reports a visit, which applies to nothing. */
+export const reportsVisit = (address: string): boolean =>
+  VISIT_HOSTS.includes(new URL(address).host);
