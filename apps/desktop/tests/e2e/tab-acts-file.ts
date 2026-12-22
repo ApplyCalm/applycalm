@@ -8,6 +8,9 @@ const Steps = Schema.Array(
     Schema.Struct({ ...Named, kind: Schema.Literal("select"), option: Schema.String }),
     Schema.Struct({ ...Named, kind: Schema.Literal("check"), checked: Schema.Boolean }),
     Schema.Struct({ ...Named, kind: Schema.Literal("press"), key: Schema.String }),
+    Schema.Struct({ ...Named, kind: Schema.Literal("type"), text: Schema.String }),
+    Schema.Struct({ ...Named, kind: Schema.Literal("upload"), path: Schema.String }),
+    Schema.Struct({ ...Named, kind: Schema.Literal("click") }),
   ]),
 );
 
