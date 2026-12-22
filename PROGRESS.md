@@ -2,7 +2,7 @@
 
 ## Now
 
-PR 381. Cache tests and three desktop suites passed. Verify the full desktop run and reviews.
+PRs 381 and 382. Verify the audit exception, CI and final reviews. The owner merges each PR.
 
 See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md). Next 1 still needs the owner.
 
@@ -367,4 +367,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Hash opened files, track workspace exports, resolve relative Codex paths and restore 100 ms focus sampling.
+- 2026-12-22 Limit the plist audit exception to the verified XML parser.
