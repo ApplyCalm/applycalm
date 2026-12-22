@@ -41,7 +41,10 @@ export function questionFrom(
 }
 
 /** What the fields of `question` show a person: a text, a list's choice or the choices ticked. */
-async function shownBy(reader: PageReader, { controls }: Question): Promise<string> {
+export async function shownBy(
+  reader: PageReader,
+  { controls }: Pick<Question, "controls">,
+): Promise<string> {
   const shown: string[] = [];
   for (const { ref, seen } of controls) {
     const one = await reader.inRead((tab) =>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type IncomingHttpHeaders } from "node:http";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,21 +16,27 @@ interface Answer {
   readonly body: string;
 }
 
+interface Asked {
+  readonly method?: string;
+  readonly sends?: string;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
 /** Asks the server on `port` for `path` of `host`, as a browser sent there by a resolver rule does. */
-const ask = (
+const askAll = (
   { port, certificate }: SavedServer,
   host: string,
   path: string,
-  { method = "GET", sends = "first_name=Rana" } = {},
+  { method = "GET", sends = "first_name=Rana", headers = {} }: Asked = {},
 ) =>
-  new Promise<Answer>((resolve, reject) => {
+  new Promise<Answer & { readonly headers: IncomingHttpHeaders }>((resolve, reject) => {
     const sent = request(
       {
         host: "127.0.0.1",
         port,
         path,
         method,
-        headers: { host },
+        headers: { ...headers, host },
         ca: certificate,
         servername: "saved-forms.example",
       },
@@ -39,13 +45,23 @@ const ask = (
         answer.setEncoding("utf8");
         answer.on("data", (part: string) => (body += part));
         answer.on("end", () =>
-          resolve({ status: answer.statusCode ?? 0, type: answer.headers["content-type"], body }),
+          resolve({
+            status: answer.statusCode ?? 0,
+            type: answer.headers["content-type"],
+            body,
+            headers: answer.headers,
+          }),
         );
       },
     );
     sent.once("error", reject);
     sent.end(method === "POST" ? sends : undefined);
   });
+
+async function ask(...asked: Parameters<typeof askAll>): Promise<Answer> {
+  const { status, type, body } = await askAll(...asked);
+  return { status, type, body };
+}
 
 /** A stand-in for the employer's site, which counts what reaches it. */
 async function startSite(page = "<h1>Support engineer</h1>") {
@@ -110,6 +126,50 @@ void test("a CV the page stores on a choice counts as stored, not sent, and Leve
   );
   const cities = await ask(served, "jobs.lever.co", "/searchLocations?text=Dublin%2C%20I");
   assert.deepEqual(JSON.parse(cities.body), [{ name: "Dublin, Ireland" }]);
+  await served.close();
+});
+
+void test("a copy is asked for as the browser asks, with no cookie, sign-in or page of the person's", async () => {
+  const told: string[][] = [];
+  const site = createServer((asked, answer) => {
+    told.push(Object.keys(asked.headers).toSorted());
+    assert.equal(asked.headers["user-agent"], "Made-up browser");
+    answer.end("copied");
+  });
+  await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
+  const at = site.address();
+  if (at === null || typeof at === "string") throw new Error("The site has no port");
+  const saving = await startSavedServer({ folder, from: () => `http://127.0.0.1:${at.port}` });
+  const headers = {
+    "user-agent": "Made-up browser",
+    accept: "text/html",
+    cookie: "session=one",
+    authorization: "Bearer one",
+    referer: "https://forms.example/me",
+  };
+  assert.equal((await ask(saving, "forms.example", "/asked", { headers })).body, "copied");
+  const known = ["accept", "accept-encoding", "accept-language", "connection", "host"];
+  assert.deepEqual(
+    told[0]?.filter((name) => !known.includes(name) && !name.startsWith("sec-")),
+    ["user-agent"],
+  );
+  await saving.close();
+  await new Promise<void>((resolve) => site.close(() => resolve()));
+});
+
+void test("a page may ask whether it can send across its hosts, which counts as nothing sent", async () => {
+  const served = await startSavedServer({ folder });
+  const headers = {
+    origin: "https://forms.example",
+    "access-control-request-method": "PUT",
+    "access-control-request-headers": "x-made-up",
+  };
+  const asked = await askAll(served, "api.example", "/answers", { method: "OPTIONS", headers });
+  assert.equal(asked.status, 204);
+  assert.equal(asked.headers["access-control-allow-origin"], "https://forms.example");
+  assert.equal(asked.headers["access-control-allow-headers"], "x-made-up");
+  assert.match(String(asked.headers["access-control-allow-methods"]), /\bPUT\b/);
+  assert.deepEqual([served.sent, served.stored, served.missed], [[], [], []]);
   await served.close();
 });
 
@@ -225,4 +285,20 @@ void test("Ashby's page is answered as its server would, and only an application
   assert.deepEqual(site.seen, ["POST /api/non-user-graphql?op=ApiJobPosting"]);
   await saving.close();
   await site.stop();
+});
+
+void test("a copy answers for its address whatever time jQuery adds to it", async () => {
+  const site = await startSite("var words = [];");
+  const from = () => site.origin;
+  const saving = await startSavedServer({ folder, from });
+  await ask(saving, "forms.example", "/words.js?lang=en&_=1797947774672");
+  await saving.close();
+  await site.stop();
+  const served = await startSavedServer({ folder });
+  const again = await ask(served, "forms.example", "/words.js?lang=en&_=1797950000000");
+  assert.equal(again.body, "var words = [];");
+  // Only a time is left out, as any other value can change the answer.
+  assert.equal((await ask(served, "forms.example", "/words.js?lang=en&_=2")).status, 404);
+  assert.equal((await ask(served, "forms.example", "/words.js?lang=ar&_=1")).status, 404);
+  await served.close();
 });
