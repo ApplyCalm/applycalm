@@ -35,7 +35,10 @@ export function viewOf(
   if (stopped || result.kind === "cancelled") return { step: "ready", files };
   if (result.kind === "found") return { step: "review", review: result.review };
   if (result.kind === "nothing") return { step: "nothing", files };
-  if (result.kind === "provider") return { step: "provider", files, provider: result.provider };
+  if (result.kind === "provider") {
+    const { provider, eachTime } = result;
+    return { step: "provider", files, provider, ...(eachTime ? { eachTime } : {}) };
+  }
   const { reason } = result;
   // The main process asks its question about a provider; it never refuses a run over one.
   if (reason === "provider") throw new Error("A run was refused over its provider");

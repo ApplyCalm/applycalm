@@ -154,21 +154,36 @@ export interface ProviderAsk {
   readonly file: string;
 }
 
+/** What a person's yes to a provider gives the next turn. */
+export interface Agreed {
+  /** What stopped the save of the provider, which ends the turn as one that read it would. */
+  readonly unsaved?: TurnStop | undefined;
+  /** The provider the yes covers for the next run alone, as ApplyCalm cannot tell its address. */
+  readonly once?: ConfirmedProvider | undefined;
+}
+
 /**
  * Keeps the provider the person confirmed for the account whose turn asked, if one asked. An
  * account removed since keeps none, as its folder went with it, and the next turn asks again. A
  * save that meets a changed folder gives it back, for the next turn to end with, as ApplyCalm's
- * own for an account that names its Codex home.
+ * own for an account that names its Codex home. A yes for one run is kept in no file.
  */
 export async function confirmAsk(
   ask: ProviderAsk | undefined,
   settings: Settings,
-): Promise<TurnStop | undefined> {
-  if (ask === undefined) return undefined;
+): Promise<Agreed> {
+  if (ask === undefined) return {};
   const account = (settings.codexAccounts ?? []).find(({ id }) => id === ask.account);
-  if (ask.account !== null && account === undefined) return undefined;
+  if (ask.account !== null && account === undefined) return {};
+  if (ask.provider.service !== undefined) return { once: ask.provider };
   const use = { home: account?.home, providerFile: ask.file };
-  return stopFor(use, await saveForTurn(ask.file, ask.provider));
+  return { unsaved: stopFor(use, await saveForTurn(ask.file, ask.provider)) };
+}
+
+/** The provider the person confirmed for a turn of `agent`, or what stops the turn. */
+export async function confirmedFor(agent: RunAgent, once: ConfirmedProvider | undefined) {
+  const saved = stopFor(agent, await providerForTurn(agent.providerFile));
+  return saved instanceof Error ? saved : (once ?? saved);
 }
 
 /** A provider's read or save for a turn, where a named account's changed folder is ApplyCalm's own. */

@@ -50,7 +50,7 @@ export interface HelperRunnerOptions {
   readonly runs: string;
   readonly harnessId: HarnessId;
   readonly harness: (confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
-  readonly providers: ProviderStore | undefined;
+  readonly providers: Pick<ProviderStore, "read"> | undefined;
   readonly application: number;
   readonly parentRun: number;
   readonly ended: AbortSignal;

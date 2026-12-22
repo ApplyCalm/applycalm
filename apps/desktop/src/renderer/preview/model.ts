@@ -268,7 +268,13 @@ export type FeedItem =
       readonly ending?: true;
     }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
-  | { readonly kind: "provider"; readonly at: Date; readonly provider: string }
+  | {
+      readonly kind: "provider";
+      readonly at: Date;
+      readonly provider: string;
+      /** ApplyCalm cannot tell the provider's address, so it asks before every run. */
+      readonly eachTime?: true;
+    }
   /** The prepared pack for a job-board-only application (PRD, Journey C1). */
   | {
       readonly kind: "pack";

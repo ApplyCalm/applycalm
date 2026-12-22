@@ -6,6 +6,7 @@ import { delimiter, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
+import { providerAt } from "@applycalm/harness-bridge/codex/provider";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import {
@@ -36,11 +37,14 @@ const Calls = Schema.Array(FakeCallSchema);
  * ends once the file `stopsWhen` names exists, as Codex takes a while to exit. A turn with
  * `failsWith` fails after its calls, as Codex ends a turn as failed and says those words. A turn
  * with `startsWhen` makes the file `startAsked` names as its harness starts, so the test knows
- * the turn's tools are up, and starts once the file `startsWhen` names exists.
+ * the turn's tools are up, and starts once the file `startsWhen` names exists. A turn with
+ * `unconfirmedProvider`, an address, or `unconfirmedService`, the service of one ApplyCalm cannot
+ * tell the address of, fails as Codex's check of a provider nobody confirmed does.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
   unconfirmedProvider: Schema.optionalKey(Schema.String),
+  unconfirmedService: Schema.optionalKey(Schema.String),
   textOnly: Schema.optionalKey(Schema.Boolean),
   finds: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
   says: Schema.optionalKey(Schema.String),
@@ -340,11 +344,12 @@ export function importHarness(
   const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]]) => {
     const turn = fakes[Math.min(made, fakes.length - 1)] ?? fakes[0];
     made += 1;
-    if (turn.unconfirmedProvider !== undefined)
-      return fakeHarness([], {
-        fails: new ProviderNotConfirmed({ name: null, address: turn.unconfirmedProvider }),
-      });
-    const { calls, ...script } = turn;
+    const { calls, unconfirmedProvider: address, unconfirmedService: service, ...script } = turn;
+    if (address !== undefined || service !== undefined) {
+      const to = { name: null, address: address ?? null, ...(service ? { service } : {}) };
+      const provider = Effect.runSync(providerAt(to));
+      return fakeHarness([], { fails: new ProviderNotConfirmed(provider) });
+    }
     return fakeHarness(calls, fakeEnd(script, callbacks.quitting), callbacks.told, callbacks.heard);
   };
   return (confirmed, ownSetup = false, picked) => {

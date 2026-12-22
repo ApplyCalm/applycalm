@@ -159,7 +159,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
   if (event.kind === "site") return [{ ...event, at, address: withoutScheme(event.address) }];
   if (event.kind === "ended") return endOf(event, feeding);
-  if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
+  if (event.kind === "provider") return [{ ...event, at }];
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];
   if (event.kind === "held") return [heldLine(event, view)];

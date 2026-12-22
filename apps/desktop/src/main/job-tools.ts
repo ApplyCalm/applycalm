@@ -10,7 +10,7 @@ import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
 import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job.ts";
-import { providerForTurn, providerStore } from "./codex-provider.ts";
+import { providerStore } from "./codex-provider.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { ReaderManager } from "./job-readers.ts";
@@ -18,7 +18,7 @@ import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
-import { type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
+import { confirmedFor, type ProviderAsk, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import { agentTakes } from "./tab-driver.ts";
 import { cleanup, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
@@ -355,7 +355,11 @@ const hostOf = (address: string) =>
   (URL.canParse(address) ? new URL(address).host : "") || undefined;
 
 /** The turn's own tools, or every tool of the run, on the application's tab. */
-async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServer> {
+async function toolsOf(
+  runs: Runs,
+  scope: TurnRun & Partial<Confirmed>,
+  made: Made,
+): Promise<ToolServer> {
   const { options } = runs;
   const { application, run } = scope;
   // A turn that drives the tab moves it only while the tab is still the agent's.
@@ -369,6 +373,9 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     const reader = await runs.readers.readerFor(application);
     return browserRun(options, reader, scope, { owner, offWeb, theirs });
   };
+  // A yes for this run alone is in no file, and its helpers are part of the run.
+  const readProvider = async () =>
+    scope.once ?? (await providerStore(scope.agent.providerFile).read());
   const startHelpers = () => {
     const runner = createHelperRunner({
       workspace: options.workspace,
@@ -377,8 +384,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
       // A helper sends the application's text through the account its turn runs with.
       harnessId: harnessOf(scope.agent),
       harness: (confirmed) => options.harness(confirmed, false, setupOf(scope.agent)),
-      providers:
-        harnessOf(scope.agent) === "codex" ? providerStore(scope.agent.providerFile) : undefined,
+      providers: harnessOf(scope.agent) === "codex" ? { read: readProvider } : undefined,
       application,
       parentRun: run,
       ended: scope.ended,
@@ -462,9 +468,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   const work = await turnWork(runs, scope, made);
   // Read once the tools are up, so a confirmation that went with a removed account confirms nothing.
   const confirmed =
-    made.owner?.stopped !== undefined || !codex
-      ? undefined
-      : stopFor(agent, await providerForTurn(agent.providerFile));
+    made.owner?.stopped !== undefined || !codex ? undefined : await confirmedFor(agent, scope.once);
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   if (sentToLink(scope)) return interrupted("sentForm");
   // A turn with the tab's tools takes the tab once its harness hands the agent the task, so it drops

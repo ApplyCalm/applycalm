@@ -201,7 +201,9 @@ export function ProviderCard({ item }: { readonly item: Item<"provider"> }) {
         {t("import.providerTitle")}
       </h2>
       <p className="mt-2 text-body">{t("run.providerAsk", { provider: item.provider })}</p>
-      <p className="mt-1 text-small text-ink-muted">{t("import.providerOnce")}</p>
+      <p className="mt-1 text-small text-ink-muted">
+        {item.eachTime ? t("import.providerEachTime") : t("import.providerOnce")}
+      </p>
       <div className="mt-4">
         <Button kind="main" onClick={actions?.sendToProvider}>
           {t("import.providerYes")}

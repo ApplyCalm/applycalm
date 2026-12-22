@@ -97,8 +97,15 @@ export const FindResultSchema = Schema.Union([
     kind: Schema.Literal("refused"),
     reason: RefusedReasonSchema,
   }),
-  /** The person's Codex sends runs to another provider, named here, which they have not confirmed. */
-  Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String }),
+  /**
+   * The person's Codex sends runs to another provider, named here, which they have not confirmed.
+   * `eachTime` says ApplyCalm cannot tell its address, so it asks before every run.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("provider"),
+    provider: Schema.String,
+    eachTime: Schema.optionalKey(Schema.Literal(true)),
+  }),
   /** The person pressed Stop, and the run kept nothing. */
   Schema.Struct({ kind: Schema.Literal("cancelled") }),
 ]);

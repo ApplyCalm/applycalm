@@ -69,6 +69,12 @@ void test("each answer of a run becomes the page's step, with the files beside i
     files,
     provider: "https://llm.example.com/v1",
   });
+  const each = { provider: "Amazon Bedrock", eachTime: true } as const;
+  assert.deepEqual(viewOf({ kind: "provider", ...each }, files), {
+    step: "provider",
+    files,
+    ...each,
+  });
   assert.deepEqual(viewOf({ kind: "refused", reason: "signedOut" }, files), {
     step: "refused",
     files,

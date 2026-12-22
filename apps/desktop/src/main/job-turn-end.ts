@@ -10,7 +10,12 @@ import { PicturesUnsupported } from "@applycalm/harness-bridge/codex/traits";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
-import { type ConfirmedProvider, providerAsked, providerLabel, reasonOf } from "./cv-import-run.ts";
+import {
+  type ConfirmedProvider,
+  providerAsked,
+  providerQuestion,
+  reasonOf,
+} from "./cv-import-run.ts";
 
 export type TurnEnd =
   | { readonly state: "ended"; readonly note?: RunEndNote }
@@ -29,7 +34,7 @@ function failedWith(error: unknown): TurnEnd {
     const provider = providerAsked(error);
     return {
       state: "failed",
-      note: { kind: "provider", provider: providerLabel(provider) },
+      note: providerQuestion(provider),
       provider,
     };
   }

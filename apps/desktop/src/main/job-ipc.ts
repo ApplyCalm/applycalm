@@ -415,8 +415,8 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
       const job = await services.workspace(storedJob(Number(id)));
       const agent = services.agentOf(job.picked);
       if (harnessOf(agent) !== "codex" || (ask && agent.providerFile !== ask.file)) return;
-      const unsaved = await confirmAsk(ask, services.settings());
-      const confirmed = { recipient: agent.providerFile, unsaved };
+      const agreed = await confirmAsk(ask, services.settings());
+      const confirmed = { recipient: agent.providerFile, ...agreed };
       if (current()) void runs.goOn(Number(id), job.application.sourceUrl, confirmed, current);
     }).catch(services.actionFailed);
   });
