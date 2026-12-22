@@ -132,7 +132,7 @@ export function guardPlaybookOf(playbook: Playbook): GuardPlaybook {
   return {
     status: playbook.status,
     allowedButtons: buttonNames(playbook.allowed_buttons),
-    // Layer 3 request hold is not built yet (PROGRESS Next 23), so submit-type clicks stay held.
+    // Layer 3 holds what follows any press, so no request named here lets another submit through.
     submitRequests: [],
     multiStep: playbook.form_shape === "multi_step",
   };

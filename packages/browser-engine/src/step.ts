@@ -1,0 +1,101 @@
+// Presses a button the guard allowed, such as Next, while what its page then sends is held
+// (agent-press.ts). A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import { setTimeout } from "node:timers/promises";
+import type { WebContents } from "electron";
+import type { ElementHandle } from "playwright-core";
+import { agentPressed, answerOver, pressSettled } from "./agent-press.ts";
+import { clickSubmitter, dispatchClick, submitsTo } from "./click.ts";
+import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
+import { dropScriptOf } from "./held.ts";
+import { PersonsTab } from "./owner.ts";
+
+// A page that sent and asked nothing for this long after a press shows what the press did.
+const SHOWN_MS = 500;
+// How long a press waits at most for that, as a page may ask its site for something without end.
+const MOST_SHOWN_MS = 5000;
+const POLL_MS = 50;
+// A press that has not ended this long after its page was stopped waits for that same request.
+const FROZEN_MS = 1000;
+
+type Working = Pick<WaitState, "ended" | "stillAtWork">;
+
+/** Whether the person has the tab, as they do once the press made the page send its form. */
+export function personsNow({ stillAtWork }: Pick<Working, "stillAtWork">): boolean {
+  try {
+    stillAtWork();
+    return false;
+  } catch (cause) {
+    if (cause instanceof PersonsTab) return true;
+    throw cause;
+  }
+}
+
+const leaveClosed = (): void => undefined;
+
+/**
+ * Runs `press` with no file dialog of this computer able to open for it over the person's windows:
+ * Playwright tells the page's own file field that nothing was chosen while it hears of one.
+ */
+async function withNoDialog<A>(element: ElementHandle, press: () => Promise<A>): Promise<A> {
+  const tab = (await element.ownerFrame())?.page();
+  tab?.on("filechooser", leaveClosed);
+  try {
+    return await press();
+  } finally {
+    tab?.off("filechooser", leaveClosed);
+  }
+}
+
+/**
+ * Ends as `press` does. An old page can send with all of itself waiting for the answer, so the press
+ * would last as long as the hold: what it sent is dropped then, and the person can press it again.
+ */
+export async function pressEnded<A>(page: WebContents, press: Promise<A>): Promise<A> {
+  const ended = press.then(
+    () => true,
+    () => true,
+  );
+  let stopped = 0;
+  while (!(await Promise.race([ended, setTimeout(POLL_MS, false)]))) {
+    if (pressSettled(page, Date.now())) stopped += POLL_MS;
+    if (stopped > FROZEN_MS) dropScriptOf(page);
+  }
+  return press;
+}
+
+/** Presses `element`, a button that sends its form when it `submits`, and waits for its page. */
+export async function pressStep(
+  element: ElementHandle,
+  submits: boolean,
+  page: WebContents,
+  state: Working,
+): Promise<boolean> {
+  const to = submits ? await element.evaluate(submitsTo) : undefined;
+  return withNoDialog(element, async () => {
+    state.stillAtWork();
+    agentPressed(page, Date.now(), { submitsTo: to });
+    const pressed = await pressEnded(
+      page,
+      submits ? element.evaluate(clickSubmitter) : element.evaluate(dispatchClick, null),
+    );
+    if (!pressed) return false;
+    const deadline = Date.now() + MOST_SHOWN_MS;
+    while (Date.now() < deadline && !pressSettled(page, Date.now(), SHOWN_MS)) {
+      if (personsNow(state)) break;
+      await waitNodeSlice(POLL_MS, state.ended);
+    }
+    return true;
+  });
+}
+
+/**
+ * Waits until what `page` sends can no longer come of the agent's last press, so a page that saves
+ * each field as it is filled is not held for the agent's next act.
+ */
+export async function pressOver(page: WebContents, state: Working): Promise<void> {
+  answerOver(page);
+  while (!pressSettled(page, Date.now())) {
+    state.stillAtWork();
+    await waitNodeSlice(POLL_MS, state.ended);
+  }
+}

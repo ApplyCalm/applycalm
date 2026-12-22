@@ -163,13 +163,13 @@ void test("file inputs, reset controls, and multi-step buttons without request h
   );
   const multiNoHold: GuardPlaybook = {
     status: "tested",
-    allowedButtons: ["Next"],
+    allowedButtons: ["Review"],
     submitRequests: [],
     multiStep: true,
   };
   for (const el of [
-    { role: "button", name: "Next", tag: "button", type: "button", inForm: true },
-    { role: "button", name: "Next", tag: "div", inForm: true },
+    { role: "button", name: "Review", tag: "button", type: "button", inForm: true },
+    { role: "button", name: "Review", tag: "div", inForm: true },
   ]) {
     assert.deepEqual(decideAct(click, el, { ...CONTEXT, playbook: multiNoHold }), {
       verdict: "handoff",

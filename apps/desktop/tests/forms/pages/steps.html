@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <label>Full name <input id="name" name="name" /></label>
+      <button type="button" id="next">Next</button>
+      <form id="handled"><button>Continue</button></form>
+      <button type="button" id="adds">Add another job</button>
+      <div role="button" tabindex="0" id="drawn">Next: Questions</div>
+      <button type="button" id="counts">Next page</button>
+      <button type="button" id="saves">Save and continue</button>
+      <button type="button" id="asks">Proceed</button>
+      <button type="button" id="retries">Next section</button>
+      <button type="button" id="opens">Add education</button>
+      <button type="button" id="freezes">Next question</button>
+      <button type="button" id="floods">Next part</button>
+      <form action="/applications" method="post">
+        <input type="hidden" name="step" value="1" />
+        <button type="submit">Continue application</button>
+      </form>
+      <form action="/links">
+        <input type="hidden" name="step" value="1" />
+        <button>Continue to questions</button>
+      </form>
+      <button type="button" id="chooses">Add proof</button>
+      <button type="button" class="sends">Submit application</button>
+      <button type="button" class="sends">Continue with Google</button>
+      <button type="button" class="sends">Add file</button>
+      <a role="button" href="/links">Continue reading</a>
+      <form><button type="reset">Add</button></form>
+      <fieldset>
+        <legend>Do you have a licence?</legend>
+        <button type="button" aria-pressed="false" data-to="/saves">Yes</button>
+        <button type="button" aria-pressed="false" data-to="/applications">No</button>
+      </fieldset>
+    </main>
+    <script>
+      // What each press did, so a test sees a press that should not have come.
+      window.pressed = [];
+      const on = (id, act) => document.getElementById(id).addEventListener("click", act);
+      const post = (to, more) => fetch(to, { method: "POST", body: "{}", ...more });
+      on("next", () => window.pressed.push("next"));
+      on("drawn", () => window.pressed.push("drawn"));
+      document.getElementById("handled").addEventListener("submit", (event) => {
+        event.preventDefault();
+        window.pressed.push("handled");
+      });
+      on("adds", () => document.querySelector("main").append(document.createElement("input")));
+      // Two services that count visits, by the two ways they are told.
+      on("counts", () => {
+        navigator.sendBeacon("/visit", "{}");
+        void post("https://www.google-analytics.com/g/collect", { mode: "no-cors" }).catch(() =>
+          window.pressed.push("uncounted"),
+        );
+      });
+      on("saves", async () => {
+        await Promise.all([post("/applications"), fetch("/draft", { method: "PUT" })]);
+        window.pressed.push("saved");
+        await post("/applications");
+        window.pressed.push("saved again");
+      });
+      // A page that asks its site whether the step is right, and then sends it.
+      on("asks", async () => {
+        await fetch("/late/links");
+        await post("/applications");
+      });
+      on("retries", () => post("/applications").catch(() => undefined));
+      // An old page that waits for its site with all of itself.
+      on("freezes", () => {
+        const request = new XMLHttpRequest();
+        request.open("POST", "/applications", false);
+        try {
+          request.send("{}");
+        } catch {
+          window.pressed.push("woke");
+        }
+      });
+      on("floods", async () => {
+        await Promise.allSettled(Array.from({ length: 30 }, () => post("/flood")));
+        window.pressed.push("flooded", "over");
+      });
+      on("opens", () => open("/steps#opened"));
+      on("chooses", () => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.click();
+        window.pressed.push("chooses");
+      });
+      for (const button of document.querySelectorAll(".sends"))
+        button.addEventListener("click", () => post("/applications"));
+      for (const answer of document.querySelectorAll("[data-to]"))
+        answer.addEventListener("click", () => {
+          answer.setAttribute("aria-pressed", "true");
+          void post(answer.dataset.to).catch(() => undefined);
+        });
+      // The page saves by itself, as one that keeps each field does.
+      void post("/saves");
+      if (location.hash === "#opened") void post("/applications");
+      if (location.hash === "#live") new WebSocket(`ws://${location.host}/live`);
+    </script>
+  </body>
+</html>

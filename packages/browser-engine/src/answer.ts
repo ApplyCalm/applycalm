@@ -1,16 +1,20 @@
 // Presses a button that answers a question, such as Yes or No, and sees that the page shows the
 // answer. A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
+import { agentPressed, pressSettled } from "./agent-press.ts";
 import { dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import type { Seen } from "./elements.ts";
 import type { Element } from "./guard/act.ts";
-import { PersonsTab } from "./owner.ts";
 import { aroundOf } from "./question.ts";
+import { personsNow, pressEnded } from "./step.ts";
 
 // How long the page may take to show an answer, as one that saves it to its site first does.
 const KEEP_MS = 3000;
 const POLL_MS = 50;
+// A request reaches the hold a moment after the press, and the agent's next act ends the hold.
+const HEARD_MS = 250;
 
 /** The attribute by which a button of `role` says that it is on or off. */
 const answerAttribute = (role: string) => (role === "button" ? "aria-pressed" : "aria-checked");
@@ -39,31 +43,23 @@ export async function answerOf(
   return { showsAnswer: true, ...(words === "" ? {} : { beside: words }) };
 }
 
-/** Whether the person has the tab, as they do once the press made the page send its form. */
-function personsNow({ stillAtWork }: Pick<WaitState, "stillAtWork">): boolean {
-  try {
-    stillAtWork();
-    return false;
-  } catch (cause) {
-    if (cause instanceof PersonsTab) return true;
-    throw cause;
-  }
-}
-
 /**
  * Presses `element` once unless it already shows `checked`, since a second press can clear the
- * answer. The press is a plain event, so the browser itself sends no form for it.
+ * answer. The press is a plain event, so the browser itself sends no form for it, and what a script
+ * of the page sends is held unless the page saved to that address by itself before.
  */
 export async function pressAnswer(
   element: ElementHandle,
   role: string,
   checked: boolean,
-  state: Pick<WaitState, "ended" | "stillAtWork">,
+  state: Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents },
 ): Promise<{ readonly acted: true } | { readonly refused: "answer_not_kept" }> {
   const shows = async () => (await element.getAttribute(answerAttribute(role))) === String(checked);
   if (await shows()) return { acted: true };
   state.stillAtWork();
-  if (!(await element.evaluate(dispatchClick, null))) return { refused: "answer_not_kept" };
+  agentPressed(state.page, Date.now(), { answers: true });
+  if (!(await pressEnded(state.page, element.evaluate(dispatchClick, null))))
+    return { refused: "answer_not_kept" };
   // The press may take the page away, and the button with it, so no answer shows any more.
   const showsStill = () => shows().catch(() => "gone" as const);
   const deadline = Date.now() + KEEP_MS;
@@ -72,5 +68,7 @@ export async function pressAnswer(
       return { refused: "answer_not_kept" };
     await waitNodeSlice(POLL_MS, state.ended);
   }
+  while (Date.now() < deadline && !pressSettled(state.page, Date.now(), HEARD_MS))
+    await waitNodeSlice(POLL_MS, state.ended);
   return { acted: true };
 }

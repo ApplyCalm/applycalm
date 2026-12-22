@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Lists and answer buttons are on `main`. On `hold-agent-presses`: hold what a page sends after an agent's press, then press Next, Continue and Add another. Then score employers' own sites.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Lists and answer buttons are on `main`. On `hold-agent-presses`: Next, Continue and Add another, with what the page then sends held. Next action: its council, then score employers' own sites.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -32,7 +32,7 @@ See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owne
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
-23. Add layer 3's network hold to browser tools and child tabs once a playbook records a submitting request (rule 28). A Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
+23. Move the application to Applied once the person's Submit leaves (PRD, Journey B step 9).
 24. Done.
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of PR 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
@@ -377,4 +377,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 Let a group's name ask only when it is a question.
+- 2026-12-22 Press Next, Continue and Add another on any site, and hold what the page then sends.

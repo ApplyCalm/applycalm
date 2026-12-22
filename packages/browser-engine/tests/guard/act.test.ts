@@ -18,12 +18,12 @@ const FIELD: Element = {
 };
 const SUBMIT: Element = {
   role: "button",
-  name: "Continue",
+  name: "Save",
   tag: "button",
   type: "submit",
   inForm: true,
 };
-const UNTYPED: Element = { role: "button", name: "Continue", tag: "button", inForm: true };
+const UNTYPED: Element = { role: "button", name: "Save", tag: "button", inForm: true };
 const REVEAL: Element = {
   role: "button",
   name: "Apply for this job",
@@ -149,7 +149,7 @@ void test("a draft playbook, or none, allows no click at all", () => {
 });
 
 void test("a submit control is refused even when the playbook lists its name", () => {
-  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Continue"] } };
+  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Save"] } };
   for (const element of [SUBMIT, UNTYPED, { ...SUBMIT, tag: "input", type: "image" }])
     assert.equal(
       verdictOf({ kind: "click", ref: "e7" }, element, listed),
@@ -158,7 +158,7 @@ void test("a submit control is refused even when the playbook lists its name", (
 });
 
 void test("a submit control is found whatever the case of its tag and type", () => {
-  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Continue"] } };
+  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Save"] } };
   const capitals: readonly Element[] = [
     { ...SUBMIT, tag: "BUTTON", type: "Submit" },
     { ...SUBMIT, tag: "INPUT", type: "SUBMIT" },
@@ -175,7 +175,7 @@ void test("a submit control is found whatever the case of its tag and type", () 
 });
 
 void test("a button whose type HTML does not know submits its form, as a browser does", () => {
-  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Continue"] } };
+  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Save"] } };
   assert.equal(
     verdictOf({ kind: "click", ref: "e7" }, { ...SUBMIT, type: "sumbit" }, listed),
     "handoff:button_needs_human",
@@ -185,7 +185,7 @@ void test("a button whose type HTML does not know submits its form, as a browser
 void test("a multi-step advance button is allowed only behind a tested playbook's network hold", () => {
   const steps: GuardPlaybook = {
     status: "tested",
-    allowedButtons: ["Continue"],
+    allowedButtons: ["Save"],
     submitRequests: ["POST /applications"],
     multiStep: true,
   };

@@ -62,12 +62,13 @@ void test(
         linked: { refused: "acts_elsewhere" },
         // A click could clear the answer a tick keeps.
         clicked: { refused: "answer_button" },
-        next: { handoff: "button_needs_human" },
+        // Next goes a step on, and what its page then sends would wait (steps.e2e.ts).
+        next: { acted: true },
         list: { refused: "drawn_list" },
         dead: { refused: "answer_not_kept" },
         unconfirmed: { handoff: "site_not_confirmed" },
       },
-      after: ["dead"],
+      after: ["next", "dead"],
       renamed: { refused: "unknown_element" },
       // The page sent its form on the press, and the tab stopped it. It shows no answer.
       posts: { handoff: "button_needs_human", pagePosted: true, kept: false },

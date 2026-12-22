@@ -4,6 +4,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { isPersonsField } from "./odd.ts";
 import { namesSending } from "./sends.ts";
 import { onConfirmedSite } from "./site.ts";
+import { namesStep } from "./steps.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
 export interface Element {
@@ -54,6 +55,8 @@ export interface ActContext {
   readonly playbook: GuardPlaybook | undefined;
   /** The application's own folder, the one place a file may be uploaded from, less `downloads`. */
   readonly applicationFolder: string;
+  /** Whether the page tells its site things over a socket, which no hold of layer 3 can stop. */
+  readonly bySocket?: boolean;
 }
 
 export type Act =
@@ -155,7 +158,7 @@ const tagOf = (element: Element): string => element.tag.toLowerCase();
 const typeOf = (element: Element): string | undefined => element.type?.toLowerCase();
 
 /** Layer 2: a control that submits its form when pressed. */
-function submitsForm(element: Element): boolean {
+export function submitsForm(element: Element): boolean {
   const type = typeOf(element);
   if (tagOf(element) === "input") return type === "submit" || type === "image";
   if (tagOf(element) !== "button") return false;
@@ -208,25 +211,35 @@ function inAList(element: Element): boolean {
   return LIST_ROLES.has(element.role) || element.inList === true;
 }
 
+/**
+ * Whether the agent may press `element` by its name alone, as Next is on any form (steps.ts). What
+ * its page then sends waits for the person, so a button that says Next and submits sends nothing.
+ */
+const goesOn = (element: Element): boolean => element.role === "button" && namesStep(element.name);
+
 /** Layers 1, 2 and 6 for a click. */
 function decideClick(element: Element, context: ActContext): ActDecision {
   const tag = tagOf(element);
   const { playbook } = context;
   const listed =
     drawnList(element) || (element.inList === true && tag !== "select" && tag !== "option");
+  const step = goesOn(element);
   const multiStepAdvance =
     playbook?.status === "tested" && playbook.multiStep && playbook.submitRequests.length > 0;
-  // A submit control hands over immediately, even inside a custom list, unless a held step covers it.
-  if (submitsForm(element) && (!multiStepAdvance || listed)) return NEEDS_HUMAN;
+  // A submit control hands over immediately, even inside a custom list, unless it goes a step on.
+  if (submitsForm(element) && (!(step || multiStepAdvance) || listed)) return NEEDS_HUMAN;
   // Refused as choosing in it is, so the tab stays the agent's, as the owner chose on 2026-12-04.
   if (listed) return refuse("drawn_list");
   if (answerButton(element)) return refuse("answer_button");
-  if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
-    return NEEDS_HUMAN;
-  // Multi-step advance buttons require layer 3 request holds behind them (ATS_PLAYBOOKS.md).
-  if (playbook.multiStep && playbook.submitRequests.length === 0) return NEEDS_HUMAN;
+  if (!step) {
+    if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
+      return NEEDS_HUMAN;
+    // Multi-step advance buttons require layer 3 request holds behind them (ATS_PLAYBOOKS.md).
+    if (playbook.multiStep && playbook.submitRequests.length === 0) return NEEDS_HUMAN;
+  }
   const type = typeOf(element);
   if (
+    context.bySocket === true ||
     element.role !== "button" ||
     BLOCKED_CLICK_TAGS.has(tag) ||
     (tag === "input" && type !== "button" && type !== "submit" && type !== "image") ||
