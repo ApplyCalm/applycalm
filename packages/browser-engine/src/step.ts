@@ -8,6 +8,7 @@ import { clickSubmitter, dispatchClick, submitsTo } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { dropScriptOf } from "./held.ts";
 import { PersonsTab } from "./owner.ts";
+import { reachedFrom } from "./reach.ts";
 
 // A page that sent and asked nothing for this long after a press shows what the press did.
 const SHOWN_MS = 500;
@@ -73,7 +74,7 @@ export async function pressStep(
   const to = submits ? await element.evaluate(submitsTo) : undefined;
   return withNoDialog(element, async () => {
     state.stillAtWork();
-    agentPressed(page, Date.now(), { submitsTo: to });
+    agentPressed(page, Date.now(), { submitsTo: to }, reachedFrom(page));
     const pressed = await pressEnded(
       page,
       submits ? element.evaluate(clickSubmitter) : element.evaluate(dispatchClick, null),

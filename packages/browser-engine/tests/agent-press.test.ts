@@ -1,14 +1,16 @@
 // What a page may send after the agent pressed a button of it (ARCHITECTURE §4.4, layer 3). The
 // requests of a real tab are tested in apps/desktop/tests/e2e/steps.e2e.ts.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import {
   agentPressed,
   MOST_MS,
   personActs,
   pressCarried,
+  pressedPages,
   pressOn,
   pressRenewed,
+  pressSettled,
   QUIET_MS,
   requestOver,
   type Sent,
@@ -17,6 +19,10 @@ import {
 } from "../src/agent-press.ts";
 
 const SITE = "https://orchard-lane.example";
+// A worker's send counts for every press at once, so no test leaves one to the next.
+beforeEach(() => {
+  for (const page of pressedPages(0)) personActs(page);
+});
 let ids = 0;
 const sent = (more: Partial<Sent> = {}): Sent => ({
   id: (ids += 1),
@@ -140,12 +146,80 @@ void test("an address counts as a save only when the page used it without the pe
   assert.equal(weighSent(page, sent(), 110), "hold");
 });
 
-void test("a request no page owns is stopped only while a press counts", () => {
+void test("a send no page owns is stopped while a press counts, and is a try of the pressed page", () => {
   const page = pressed();
-  assert.equal(weighNobodys(sent(), 10), "drop");
+  assert.equal(weighNobodys(sent({ type: "ping" }), 10), "drop");
+  assert.equal(pressOn(page, MOST_MS + 1), false);
+  const tries = pressed();
   assert.equal(weighNobodys(sent({ method: "GET" }), 10), "pass");
+  assert.equal(weighNobodys(sent(), 10), "hold");
+  assert.deepEqual(pressedPages(10), [tries]);
+  // Its worker tries again once the hold would have ended, and so does the page itself.
+  assert.equal(weighNobodys(sent(), 60 * 60_000), "hold");
+  assert.equal(weighSent(tries, sent(), 60 * 60_000), "hold");
+  personActs(tries);
+  assert.deepEqual(pressedPages(60 * 60_000), []);
+  assert.equal(weighNobodys(sent(), 60 * 60_000), "pass");
+});
+
+void test("what a page's worker asks for keeps the page's hold, as what the page asks for does", () => {
+  const page = pressed();
+  const asks = sent({ method: "GET" });
+  assert.equal(weighNobodys(asks, 100), "pass");
+  requestOver(asks.id, QUIET_MS + 3000);
+  assert.equal(weighSent(page, sent(), 2 * QUIET_MS + 3000), "hold");
   personActs(page);
-  assert.equal(weighNobodys(sent(), 10), "pass");
+});
+
+void test("a worker's send is stopped for a press in one page while another page's press is over", () => {
+  const first = pressed();
+  const second = pressed();
+  personActs(second);
+  assert.equal(weighNobodys(sent(), 10), "hold");
+  personActs(first);
+});
+
+void test("the agent's next press lets nothing go that the page was stopped from sending", () => {
+  const page = pressed();
+  weighSent(page, sent(), 10);
+  agentPressed(page, 1000);
+  // The page still gets its time to show what this press did, and holds up no later act.
+  assert.equal(pressSettled(page, 1010, 500), false);
+  assert.equal(pressSettled(page, 1500, 500), true);
+  assert.equal(pressSettled(page, 1010), true);
+  assert.equal(weighSent(page, sent(), 60 * 60_000), "hold");
+  personActs(page);
+});
+
+void test("a try another page made stays that page's, and holds up no press in this one", () => {
+  const opened = {};
+  agentPressed(opened, 0);
+  weighSent(opened, sent(), 10);
+  const page = {};
+  agentPressed(page, 1000, { submitsTo: `${SITE}/apply` }, [opened]);
+  assert.equal(pressSettled(page, 1010, 500), false);
+  // The form this press sends into the other page is held there too.
+  const form = { method: "GET", url: `${SITE}/apply?name=Mira`, type: "mainFrame" };
+  assert.equal(weighSent(opened, sent(form), 1010), "hold");
+  assert.equal(pressOn(page, 1000 + QUIET_MS + 1), false);
+  assert.equal(weighSent(opened, sent(), 60 * 60_000), "hold");
+  personActs(opened);
+});
+
+void test("a page the pressed one can reach is held too, but for what it saved by itself before", () => {
+  const opener = {};
+  const beats = `${SITE}/api/beat`;
+  weighSent(opener, sent({ url: beats }), 0);
+  const page = {};
+  agentPressed(page, 100, {}, [opener]);
+  assert.equal(weighSent(opener, sent({ url: beats }), 110), "pass");
+  assert.equal(weighSent(opener, sent(), 120), "hold");
+  // The pressed page itself may send its form where it saved before.
+  assert.equal(weighSent(page, sent({ url: beats }), 130), "hold");
+  personActs(opener);
+  assert.equal(weighSent(opener, sent(), 140), "pass");
+  assert.equal(weighSent(page, sent(), 60 * 60_000), "hold");
+  personActs(page);
 });
 
 void test("an address the page was stopped from sending to is never one it saves to by itself", () => {

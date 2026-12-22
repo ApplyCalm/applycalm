@@ -19,6 +19,13 @@
       <button type="button" id="opens">Add education</button>
       <button type="button" id="freezes">Next question</button>
       <button type="button" id="floods">Next part</button>
+      <button type="button" id="reaches">Next step</button>
+      <form action="/links" target="helper">
+        <input type="hidden" name="step" value="1" />
+        <button>Continue in the other window</button>
+      </form>
+      <button type="button" id="works">Next stage</button>
+      <button type="button" id="moves">Next chapter</button>
       <form action="/applications" method="post">
         <input type="hidden" name="step" value="1" />
         <button type="submit">Continue application</button>
@@ -85,6 +92,17 @@
         window.pressed.push("flooded", "over");
       });
       on("opens", () => open("/steps#opened"));
+      // A page that sends through the scripts of a window it opened before.
+      on("reaches", () => window.helper.fetch("/applications", { method: "POST", body: "{}" }));
+      // A page whose worker sends for it.
+      on("works", () =>
+        post("/applications?by=worker").catch(() => window.pressed.push("stopped")),
+      );
+      // Two requests, of which the site moves the second to another site.
+      on("moves", () => {
+        void post("/saves");
+        void post("/moves-off", { mode: "no-cors" }).catch(() => undefined);
+      });
       on("chooses", () => {
         const input = document.createElement("input");
         input.type = "file";

@@ -113,6 +113,12 @@ const AFTER_PARSING = "<!doctype html><title>After parsing</title><p>The next pa
 const WHO_ASKS_WORKER = `onconnect = ({ ports }) =>
   fetch("/said/worker/" + encodeURIComponent(navigator.userAgent))
     .then(() => ports[0].postMessage("asked"));`;
+// The service worker of the steps page sends what the page asks it to, as an app that works offline
+// does, so the request is of no page.
+const STEPS_WORKER = `addEventListener("activate", (event) => event.waitUntil(clients.claim()));
+addEventListener("fetch", (event) => {
+  if (event.request.url.endsWith("?by=worker")) event.respondWith(fetch(event.request));
+});`;
 const RECEIVED = "<!doctype html><title>Application received</title><p>Application received</p>";
 
 async function readPages(): Promise<ReadonlyMap<string, string>> {
@@ -178,6 +184,8 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   if (path === "/no-content" || path.startsWith("/said/")) response.writeHead(204).end();
   else if (path === "/who-asks-worker.js")
     response.writeHead(200, { "content-type": "text/javascript" }).end(WHO_ASKS_WORKER);
+  else if (path === "/steps-worker.js")
+    response.writeHead(200, { "content-type": "text/javascript" }).end(STEPS_WORKER);
   // A link of the links page that leads on to LinkedIn, which tests map to this server.
   else if (path === "/to-linkedin")
     response.writeHead(302, { location: `http://www.linkedin.com:${port}/account` }).end();
