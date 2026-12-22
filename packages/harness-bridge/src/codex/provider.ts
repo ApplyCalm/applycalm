@@ -1,15 +1,21 @@
 // Where the person's Codex sends its runs, read from their config before each thread, so ApplyCalm
 // can ask about it (ARCHITECTURE §3.3). Which setting Codex follows is from its source at 0.179.0:
 // core/src/config/mod.rs and model-provider-info/src/lib.rs.
+import { createHash } from "node:crypto";
 import { Data, Effect, Option, Schema } from "effect";
 
-/** Where a person's Codex sends its runs. All of it is OpenAI's own when nothing here is set. */
+/**
+ * Where a person's Codex sends its runs. All of it is OpenAI's own when nothing here is set. An
+ * address can hold a token, and this goes to the page, the history and a file, so it holds origins.
+ */
 export interface Provider {
   readonly name: string | null;
-  /** The address of the runs, or null for the named provider's own, or OpenAI's with no name. */
+  /** The origin of the runs' address, or null for the named provider's own, or OpenAI's. */
   readonly address: string | null;
-  /** Their `chatgpt_base_url`, left out when it is ChatGPT's own or no run asks it. */
+  /** The origin of their `chatgpt_base_url`, left out when it is ChatGPT's own or no run asks it. */
   readonly backend?: string;
+  /** SHA-256 of the whole addresses. An answer kept before 2026-12-23 has none, and holds no more. */
+  readonly hash?: string;
 }
 
 /** What `account/read` answers of the person's sign-in. */
@@ -35,10 +41,14 @@ export class ConfigUnread extends Data.TaggedError("ConfigUnread")<{
   readonly message: string;
 }> {}
 
-// Codex carries this one and always sends it to one host of Google's (model-provider/src/gcp).
-const GOOGLE = "gcp";
-// Codex makes Amazon's addresses from a region, by the entry's own name for a provider the person
-// adds. It does not check the region of the second (model-provider/src/amazon_bedrock).
+// Codex always sends this one to one host of Google's (model-provider/src/gcp).
+const GOOGLE = {
+  id: "gcp",
+  name: "Google Cloud Vertex AI",
+  address: "https://aiplatform.googleapis.com",
+};
+// Codex makes Amazon's addresses from a region. It picks Amazon and Google by the entry's own name
+// for a provider the person adds. It does not check the region of the second (model-provider/src/amazon_bedrock).
 const AMAZON = [
   {
     id: "amazon-bedrock",
@@ -115,6 +125,37 @@ const amazonAddress = (
   return Effect.succeed(own === undefined ? null : provider.address(own));
 };
 
+/** Where the runs go, whole, with the `title` a person's entry with no address gives itself. */
+interface Destination {
+  readonly name: string | null;
+  readonly address: string | null;
+  readonly backend?: string | undefined;
+  readonly title?: string | null | undefined;
+}
+
+const originOf = (address: string | null | undefined) =>
+  Effect.gen(function* () {
+    if (address === null || address === undefined) return null;
+    const origin = URL.canParse(address) ? new URL(address).origin : "null";
+    return origin === "null" ? yield* unread("provider's address") : origin;
+  });
+
+/** The provider as ApplyCalm shows and keeps it, for the whole addresses in `to`. */
+export const providerAt = (to: Destination) =>
+  Effect.gen(function* () {
+    const address = yield* originOf(to.address);
+    const backend = yield* originOf(to.backend);
+    const whole = JSON.stringify([to.name, to.address, to.backend ?? null, to.title ?? null]);
+    const hash = createHash("sha256").update(whole).digest("hex");
+    const provider: Provider = {
+      name: to.name,
+      address,
+      ...(backend === null ? {} : { backend }),
+      hash,
+    };
+    return provider;
+  });
+
 /** The person's own entry for the provider `name`, and its address. */
 const entryOf = (settings: typeof Settings.Type, name: string) =>
   Effect.gen(function* () {
@@ -127,20 +168,26 @@ const entryOf = (settings: typeof Settings.Type, name: string) =>
     return { listed: true, address, entry: entry.value };
   });
 
-const addressOf = (settings: typeof Settings.Type, name: string, start: CodexStart) =>
+const destinationOf = (settings: typeof Settings.Type, name: string, start: CodexStart) =>
   Effect.gen(function* () {
     const { listed, address, entry } = yield* entryOf(settings, name);
     // Codex takes an empty `openai_base_url` as none. It refuses a config that changes its `openai`
     // entry, up to 0.179.0 at least, so that address counts only if a later version takes one.
-    if (name === "openai")
-      return (yield* checked("openai_base_url", settings.openai_base_url || null)) ?? address;
+    if (name === "openai") {
+      const own = yield* checked("openai_base_url", settings.openai_base_url || null);
+      return { name: null, address: own ?? address };
+    }
+    if (address !== null) return { name, address };
     const port = LOCAL_PORTS.get(name);
-    if (address !== null) return address;
-    if (port !== undefined) return localAddress(port, start);
+    if (port !== undefined) return { name, address: localAddress(port, start) };
     const amazon = AMAZON.find((one) => one.id === name || one.name === entry.name);
-    if (amazon !== undefined) return yield* amazonAddress(amazon, entry.aws?.region, start);
-    // Codex sends a listed provider with no address to OpenAI's.
-    return listed || name === GOOGLE ? null : yield* unread(`model_providers.${name}`);
+    if (amazon !== undefined)
+      return { name, address: yield* amazonAddress(amazon, entry.aws?.region, start) };
+    if (name === GOOGLE.id || entry.name === GOOGLE.name) return { name, address: GOOGLE.address };
+    // Codex sends a listed provider with no address to OpenAI's, unless its title names a service.
+    return listed
+      ? { name, address: null, title: entry.name }
+      : yield* unread(`model_providers.${name}`);
   });
 
 // Only a ChatGPT sign-in asks `chatgpt_base_url`. Codex answers no account for one it could not
@@ -156,14 +203,8 @@ const asksChatgpt = ({ account }: CodexStart) =>
 export const readProvider = (settings: typeof Settings.Type, start: CodexStart = {}) =>
   Effect.gen(function* () {
     const name = settings.model_provider ?? "openai";
-    const address = yield* addressOf(settings, name, start);
+    const to = yield* destinationOf(settings, name, start);
     const backend = yield* checked("chatgpt_base_url", settings.chatgpt_base_url);
-    const provider: Provider = {
-      name: name === "openai" ? null : name,
-      address,
-      ...(backend === null || backend.replace(/\/+$/, "") === CHATGPT || !asksChatgpt(start)
-        ? {}
-        : { backend }),
-    };
-    return provider;
+    const own = backend === null || backend.replace(/\/+$/, "") === CHATGPT;
+    return yield* providerAt(own || !asksChatgpt(start) ? to : { ...to, backend });
   });

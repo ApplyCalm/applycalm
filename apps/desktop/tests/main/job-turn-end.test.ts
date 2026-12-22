@@ -95,11 +95,11 @@ void test("a locked turn whose model is not in Codex's own list fails the run, s
 });
 
 void test("another provider fails the run with its address, and the provider to confirm", async () => {
-  const asked = new ProviderNotConfirmed({ name: "example", address: "https://llm.example/v1" });
-  assert.deepEqual(turnEnd(await ended(Effect.fail(asked))), {
+  const provider = { name: "example", address: "https://llm.example", hash: "made-up" };
+  assert.deepEqual(turnEnd(await ended(Effect.fail(new ProviderNotConfirmed(provider)))), {
     state: "failed",
-    note: { kind: "provider", provider: "https://llm.example/v1" },
-    provider: { name: "example", address: "https://llm.example/v1" },
+    note: { kind: "provider", provider: "https://llm.example" },
+    provider,
   });
 });
 

@@ -187,10 +187,9 @@ export const checkProvider = (
   setup: UserSetup,
   confirmed: Provider | undefined,
 ): Effect.Effect<void, ProviderNotConfirmed> => {
-  const { name, address, backend } = setup.provider;
+  const { name, address, backend, hash } = setup.provider;
   const elsewhere = name !== null || address !== null || backend !== undefined;
-  const same =
-    confirmed?.name === name && confirmed.address === address && confirmed.backend === backend;
+  const same = hash !== undefined && confirmed?.hash === hash;
   return elsewhere && !same ? Effect.fail(new ProviderNotConfirmed(setup.provider)) : Effect.void;
 };
 
