@@ -22,8 +22,8 @@ import { kitOnPage } from "./written.ts";
 const Shows = Schema.Struct({
   role: Schema.Literals(["radio", "checkbox", "switch", "button"]),
   name: Schema.String,
-  /** The words of what the page draws for it, without the question before a file field's. */
-  drawn: Schema.String,
+  /** The words of each part the page draws for it, without the question before a file field's. */
+  drawn: Schema.Array(Schema.String),
   marks: Schema.Array(Schema.Literals(["checked", "checked=mixed", "disabled", "required"])),
   /** Whether Playwright's tree holds the control itself, with no ref. */
   inTree: Schema.Boolean,

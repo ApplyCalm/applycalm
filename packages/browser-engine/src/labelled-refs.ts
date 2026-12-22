@@ -8,8 +8,8 @@ import type { Pair } from "./labelled-page.ts";
 export interface Hidden {
   readonly role: string;
   readonly name: string;
-  /** The words a person sees on what the page draws for it. */
-  readonly drawn: string;
+  /** The words a person sees on each part the page draws for it. */
+  readonly drawn: readonly string[];
   /** The words the page gave the control itself: its id, its name and its label for readers. */
   readonly words: string;
   /** The names of the groups the page has it in, the outermost first. */
