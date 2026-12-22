@@ -5,6 +5,7 @@ import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
 import { answerOf } from "./answer.ts";
 import { opensList } from "./opens-list.ts";
+import { tickMeetsOther } from "./tick-tree.ts";
 import { writtenOf } from "./written.ts";
 
 interface TagAndForm {
@@ -164,13 +165,12 @@ function retargetsOnPage(node: unknown, tag: string): boolean {
 
 /**
  * Whether clicking a button `node` activates an enclosing interactive control (submit button, link,
- * outer button, or HTML `<label>` whose target is not `node`), traversing open shadow roots. A box
- * that `ticks` may stand in a label of nothing, or in one with the hidden box it is drawn for.
+ * outer button, or HTML `<label>` whose target is not `node`), traversing open shadow roots.
  */
-function hasInteractiveAncestor(node: unknown, ticks: boolean): boolean {
+function hasInteractiveAncestor(node: unknown): boolean {
   const specs =
-    "Element.closest Element.matches Element.namespaceURI Element.localName Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host HTMLLabelElement.control";
-  const [closest, matches, nsGet, localGet, slot, parent, rootOf, host, labelCtrl] = specs
+    "Element.matches Element.namespaceURI Element.localName Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host HTMLLabelElement.control";
+  const [matches, nsGet, localGet, slot, parent, rootOf, host, labelCtrl] = specs
     .split(" ")
     .map((spec): unknown => {
       const [k = "", n = ""] = spec.split(".");
@@ -180,7 +180,6 @@ function hasInteractiveAncestor(node: unknown, ticks: boolean): boolean {
       return d?.get ?? d?.value;
     });
   if (
-    typeof closest !== "function" ||
     typeof matches !== "function" ||
     typeof nsGet !== "function" ||
     typeof localGet !== "function" ||
@@ -191,17 +190,8 @@ function hasInteractiveAncestor(node: unknown, ticks: boolean): boolean {
     typeof labelCtrl !== "function"
   )
     return true;
-  const interactive = ticks
-    ? 'button, a, area, summary, [role~="button" i], [role~="link" i]'
-    : 'button, a, area, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
-  const native = "input[type=checkbox i], input[type=radio i]";
-  // The hidden box a drawn one stands for has no name of its own, only the label's.
-  const twin = `:is(${native}):not([aria-label], [aria-labelledby], [title])`;
-  const spares = (label: unknown, control: unknown): boolean =>
-    control === null ||
-    (Reflect.apply(matches, node, [native]) !== true &&
-      Reflect.apply(matches, control, [twin]) === true &&
-      Reflect.apply(closest, control, ["label"]) === label);
+  const interactive =
+    'button, a, area, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
   const stepUp = (el: unknown): unknown => {
     const r: unknown = Reflect.apply(rootOf, el, []);
     const w: unknown = Reflect.apply(rootOf, el, [{ composed: true }]);
@@ -217,28 +207,25 @@ function hasInteractiveAncestor(node: unknown, ticks: boolean): boolean {
     steps += 1, at = stepUp(at)
   ) {
     if (steps > 1000) return true;
+    if (Reflect.apply(matches, at, [interactive]) === true) return true;
     const isHtmlLabel =
       Reflect.apply(nsGet, at, []) === "http://www.w3.org/1999/xhtml" &&
       Reflect.apply(localGet, at, []) === "label";
-    const control: unknown = isHtmlLabel ? Reflect.apply(labelCtrl, at, []) : node;
-    // A box's own label may be drawn as a button.
-    if (ticks && isHtmlLabel && control === node) continue;
-    if (Reflect.apply(matches, at, [interactive]) === true) return true;
-    if (control !== node && !(ticks && spares(at, control))) return true;
+    if (isHtmlLabel && Reflect.apply(labelCtrl, at, []) !== node) return true;
   }
   return false;
 }
 
 /**
  * Whether a button `node` wraps an interactive descendant (such as a submit button, link, or
- * label), traversing open shadow roots and slotted elements (`assignedElements`). A drawn box that
- * `ticks` may hold the hidden box it stands for, with a label of that box or of nothing.
+ * label), traversing open shadow roots and slotted elements (`assignedElements`).
  */
-function hasInteractiveDescendant(node: unknown, ticks: boolean): boolean {
+function hasInteractiveDescendant(node: unknown): boolean {
   const specs =
-    "Element.matches Element.namespaceURI Element.localName Element.children Element.shadowRoot DocumentFragment.children HTMLSlotElement.assignedElements HTMLLabelElement.control";
-  const [matches, nsGet, localGet, childrenOf, shadowOf, fragChildren, assignedEls, labelCtrl] =
-    specs.split(" ").map((spec): unknown => {
+    "Element.matches Element.namespaceURI Element.localName Element.children Element.shadowRoot DocumentFragment.children HTMLSlotElement.assignedElements";
+  const [matches, nsGet, localGet, childrenOf, shadowOf, fragChildren, assignedEls] = specs
+    .split(" ")
+    .map((spec): unknown => {
       const [k = "", n = ""] = spec.split(".");
       const c: unknown = Reflect.get(globalThis, k);
       const p: unknown = typeof c === "function" ? Reflect.get(c, "prototype") : undefined;
@@ -252,25 +239,17 @@ function hasInteractiveDescendant(node: unknown, ticks: boolean): boolean {
     typeof childrenOf !== "function" ||
     typeof shadowOf !== "function" ||
     typeof fragChildren !== "function" ||
-    typeof assignedEls !== "function" ||
-    typeof labelCtrl !== "function"
+    typeof assignedEls !== "function"
   )
     return true;
-  const native = "input[type=checkbox i], input[type=radio i]";
-  const forwards = (label: unknown): boolean => {
-    const control: unknown = Reflect.apply(labelCtrl, label, []);
-    return control !== null && Reflect.apply(matches, control, [native]) !== true;
-  };
-  const isHtml = (el: unknown, name: string): boolean =>
-    Reflect.apply(nsGet, el, []) === "http://www.w3.org/1999/xhtml" &&
-    Reflect.apply(localGet, el, []) === name;
-  const interactive = ticks
-    ? 'button, a, area, summary, iframe, object, embed, [role~="button" i], [role~="link" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i]'
-    : 'button, a, area, label, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
+  const interactive =
+    'button, a, area, label, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
   const stack: unknown[] = [];
   const enqueue = (el: unknown) => {
     const shadow: unknown = Reflect.apply(shadowOf, el, []);
-    const isSlot = isHtml(el, "slot");
+    const isSlot =
+      Reflect.apply(nsGet, el, []) === "http://www.w3.org/1999/xhtml" &&
+      Reflect.apply(localGet, el, []) === "slot";
     const lists = [
       Reflect.apply(childrenOf, el, []),
       shadow !== null && shadow !== undefined ? Reflect.apply(fragChildren, shadow, []) : null,
@@ -289,7 +268,6 @@ function hasInteractiveDescendant(node: unknown, ticks: boolean): boolean {
     if (visited > 2000) return true;
     const next = stack.pop();
     if (Reflect.apply(matches, next, [interactive]) === true) return true;
-    if (ticks && isHtml(next, "label") && forwards(next)) return true;
     enqueue(next);
   }
   return false;
@@ -321,9 +299,10 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
   // A tick is a click too, which a button, a link, a summary or a label around the box takes.
   const ticks = !baseElsewhere && !isButton && TICKED_ROLES.has(seen.role);
   const clickInterferes =
-    (checkClickTree || ticks) &&
-    ((await element.evaluate(hasInteractiveAncestor, ticks)) ||
-      (await element.evaluate(hasInteractiveDescendant, ticks)));
+    (checkClickTree &&
+      ((await element.evaluate(hasInteractiveAncestor)) ||
+        (await element.evaluate(hasInteractiveDescendant)))) ||
+    (ticks && (await tickMeetsOther(element, seen.name)));
   const listed = await element.evaluate(listedOnPage);
   const written = await writtenOf(element, seen.role);
   return {

@@ -84,18 +84,83 @@
           <input class="none" type="checkbox" name="ladder" />
         </label>
       </p>
+      <p>
+        <span id="socks" role="checkbox" aria-checked="false" aria-label="I own socks" tabindex="0">
+          <input
+            class="none"
+            type="checkbox"
+            name="socks"
+            id="socks-box"
+            aria-label="I own socks"
+          />
+          <label for="socks-box">Socks</label>
+        </span>
+      </p>
+      <p>
+        <input class="none" type="checkbox" name="net" id="net-box" />
+        <label for="net-box">
+          <span id="net" role="checkbox" aria-checked="false" tabindex="0">I own a net</span>
+        </label>
+      </p>
+      <p>
+        <label>
+          Can you work here?
+          <input type="radio" name="work" value="yes" aria-label="I can work here" /> Yes
+          <input type="radio" name="work" value="no" aria-label="I cannot work here" /> No
+        </label>
+      </p>
+      <p>
+        <label for="hive">
+          Hives
+          <label><input type="checkbox" name="hives" aria-label="I own hives" /></label>
+        </label>
+        <input id="hive" type="checkbox" name="hive" aria-label="I rent a hive" />
+      </p>
+      <p>
+        <label>
+          <x-checkbox></x-checkbox> I agree
+          <input type="checkbox" name="calls" aria-label="Call me" />
+        </label>
+      </p>
+      <p>
+        <span role="checkbox" aria-checked="false" aria-label="I have a cap" tabindex="0">
+          <input type="checkbox" name="permit" aria-label="I hold a permit" />
+        </span>
+      </p>
+      <p>
+        <span role="checkbox" aria-checked="false" aria-label="I have a scarf" tabindex="0">
+          <label for="visa">Scarf</label>
+        </span>
+        <input id="visa" type="checkbox" name="visa" aria-label="I hold a visa" />
+      </p>
+      <p>
+        <span role="checkbox" aria-checked="false" aria-label="I have a coat" tabindex="0">
+          <span role="checkbox" aria-checked="false" aria-label="I hold a licence"></span>
+        </span>
+      </p>
     </form>
     <script>
+      // As Prototype.js does on Jotform's pages: a collection's methods come with its elements.
+      Object.values = (from) => {
+        const all = [];
+        for (const key in from) all.push(from[key]);
+        return all;
+      };
       const heard = [];
       for (const around of document.querySelectorAll("[data-hears]"))
         around.addEventListener("click", () => heard.push(around.dataset.hears));
-      for (const drawn of ["ladder", "boots"])
+      const inner = document.querySelector("x-checkbox").attachShadow({ mode: "open" });
+      inner.innerHTML = '<input type="checkbox" aria-label="I agree" />';
+      inner.firstChild.addEventListener("change", () => heard.push("agree"));
+      for (const drawn of ["ladder", "boots", "socks", "net"])
         document.querySelector(`[name=${drawn}]`).addEventListener("change", ({ target }) => {
           document.querySelector(`#${drawn}`).setAttribute("aria-checked", String(target.checked));
         });
       window.kept = () => ({
         heard,
-        ticked: [...document.querySelectorAll("input:checked")].map(({ name }) => name),
+        ticked: [...document.querySelectorAll("input:checked")].map(({ name, type, value }) =>
+          type === "radio" ? `${name}: ${value}` : name,
+        ),
       });
     </script>
   </body>
