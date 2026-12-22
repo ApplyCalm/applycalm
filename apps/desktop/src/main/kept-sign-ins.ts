@@ -22,8 +22,8 @@ export function keepSignIns(
 ): void {
   if (platform !== "darwin") return;
   const mark = join(folder, ENCRYPTED_MARK);
-  const marked = statSync(mark, { throwIfNoEntry: false }) !== undefined;
-  if (marked && !encrypts) throw new SignInsEncrypted(folder);
   // On the disk before the first sign-in is encrypted, whatever ends the app next.
-  if (!marked && encrypts) writeFileSync(mark, "", { mode: 0o600, flush: true });
+  if (encrypts) writeFileSync(mark, "", { flag: "a", mode: 0o600, flush: true });
+  else if (statSync(mark, { throwIfNoEntry: false }) !== undefined)
+    throw new SignInsEncrypted(folder);
 }

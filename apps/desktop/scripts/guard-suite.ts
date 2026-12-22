@@ -1,5 +1,6 @@
-// Prints the end-to-end files of the guard release suite (ENGINEERING §2.1): each one that opens
-// the local form server's pages, where the scripted agent tries to submit.
+// Prints the end-to-end files of the guard release suite (ENGINEERING §2.1): each one that starts
+// the local form server itself. Together they hold every try to submit. No file opens the Lever
+// or the Ashby page yet (Next 381).
 //   bun apps/desktop/scripts/guard-suite.ts 1/4   the first of four parts, for one of four runners
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

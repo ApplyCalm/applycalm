@@ -369,13 +369,14 @@ const askedByBrowser = (
 async function start(): Promise<void> {
   if (fail === "start") throw new Error("A made-up failure as the app starts");
   const { platform } = process;
-  needSandbox({ platform, switchedOff: app.commandLine.hasSwitch("no-sandbox") });
   // Beside the workspace, the data folder holds the settings, the tab's sign-ins and the runs.
   keepPrivate(app.getPath("userData"));
-  keepSignIns(app.getPath("userData"), { platform, encrypts: APPLYCALM_ENCRYPTS_COOKIES });
   const file = join(app.getPath("userData"), "settings.json");
   const loaded = await readSettings(file, app.getPreferredSystemLanguages());
+  // Read first, so the box of a start refused below is in the person's language.
   startLanguage = loaded.settings.language;
+  needSandbox({ platform, switchedOff: app.commandLine.hasSwitch("no-sandbox") });
+  keepSignIns(app.getPath("userData"), { platform, encrypts: APPLYCALM_ENCRYPTS_COOKIES });
   const settings = settingsKeeper(file, loaded.settings);
   nativeTheme.themeSource = settings.current().appearance;
   const text = await startMainI18n(settings.current().language);

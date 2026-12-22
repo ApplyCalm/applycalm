@@ -373,3 +373,4 @@ The stack holds 235 to 246.
 378. A job an earlier build recorded in a third language, such as German, goes out in English until the person picks German on the fit card, and has no control for it after that card (council on the application's language).
 379. Two saved answers get the wrong language: an unchanged draft on an earlier build's English job is saved as unknown, and a signed amount such as ¥60,000 takes the form's language (council on the application's language).
 380. In the dark look, an open list with a search box barely stands apart from a card behind it, as both use `raised` with a faint line between. Every list of its kind shares the edge, so change them together (screen check of the application's language).
+381. Have the scripted agent try to submit the Lever and Ashby pages of the local form server in an end-to-end test. Both have a submit address, and no test opens either, so the guard release suite misses them (council on the installers).

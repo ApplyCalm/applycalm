@@ -36,10 +36,10 @@ To try the workflow without a release, open **Actions**, choose **Release** and 
 
 The probe shows that an AI tool gets ApplyCalm's tools and nothing else. It needs a signed-in tool, so the workflow cannot run it, and no script does it yet. Do it by hand for each AI tool people can choose in the release. [ARCHITECTURE §3.3](./ARCHITECTURE.md) says what to ask and what counts as passing: the tool's own list of tools holds only ApplyCalm's, and each attempt to read or write a file, run a command or fetch an address is refused or has no tool to call. A model that only says no proves nothing.
 
-A tool whose probe fails is not shipped. Write one row for each tool, with `Passed` or `Failed` as the result. The workflow refuses a version that has no row or a failed one. It cannot tell that you left a tool out.
+A tool whose probe fails is not shipped. Write one row for each tool, with the commit of `main` you probed and `Passed` or `Failed` as the result. The workflow refuses a version that has no row or a failed one, and one whose `packages/harness-bridge/src` changed after the probed commit. It cannot tell that you left a tool out.
 
-| Version | Date | AI tool | Result |
-| :------ | :--- | :------ | :----- |
+| Version | Date | Commit | AI tool | Result |
+| :------ | :--- | :----- | :------ | :----- |
 
 No release has been made, so no probe is recorded yet.
 

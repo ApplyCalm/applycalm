@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { checkOnMain, checkProbe, checkTag, outsideHook } from "../../scripts/release-tag.ts";
 
@@ -57,23 +57,53 @@ void test("a check that cannot see main fails, and never passes the tag", () => 
   }
 });
 
-const GUIDE = `
-| Version | Date       | AI tool        | Result |
-| :------ | :--------- | :------------- | :----- |
-| v1.2.3  | 2026-01-02 | Example 1.0.0  | Passed |
-| v1.2.4  | 2026-01-03 | Example 1.0.0  | Passed |
-| v1.2.4  | 2026-01-03 | Other 2.0.0    | Failed |
-`;
+const row = (version: string, commit: string, tool = "Example 1.0.0", result = "Passed") =>
+  `| ${version} | 2026-01-02 | ${commit} | ${tool} | ${result} |\n`;
 
 void test("a release needs a lockdown probe recorded for its version, and none that failed", () => {
-  assert.doesNotThrow(() => checkProbe("v1.2.3", GUIDE));
-  assert.throws(() => checkProbe("v1.2.4", GUIDE), /Other 2\.0\.0/);
-  // The dots of a version stand for themselves.
-  for (const tag of ["v1.2.5", "v1.2", "v1a2.3", ""])
-    assert.throws(() => checkProbe(tag, GUIDE), /no lockdown probe/, tag);
+  const { folder, commit } = madeRepository();
+  try {
+    const probed = commit("First");
+    const guide =
+      row("v1.2.3", probed) +
+      row("v1.2.4", probed) +
+      row("v1.2.4", probed, "Other 2.0.0", "Failed");
+    assert.doesNotThrow(() => checkProbe("v1.2.3", guide, folder));
+    assert.throws(() => checkProbe("v1.2.4", guide, folder), /Other 2\.0\.0/);
+    // The dots of a version stand for themselves.
+    for (const tag of ["v1.2.5", "v1.2", "v1a2.3", ""])
+      assert.throws(() => checkProbe(tag, guide, folder), /no lockdown probe/, tag);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
+
+void test("a probe counts only while the code that locks the AI tools is what it probed", () => {
+  const { folder, git, commit } = madeRepository();
+  const save = (file: string, message: string) => {
+    mkdirSync(dirname(join(folder, file)), { recursive: true });
+    writeFileSync(join(folder, file), message);
+    git("add", file);
+    return commit(message);
+  };
+  try {
+    const probed = save("packages/harness-bridge/src/lockdown.ts", "First");
+    const guide = row("v1.2.3", probed.slice(0, 9));
+    save("docs/RELEASING.md", "The version and the probe's row");
+    assert.doesNotThrow(() => checkProbe("v1.2.3", guide, folder));
+    save("packages/harness-bridge/src/lockdown.ts", "Another lockdown");
+    assert.throws(() => checkProbe("v1.2.3", guide, folder), /changed since/);
+    git("checkout", "--quiet", "-b", "elsewhere", probed);
+    const elsewhere = save("packages/harness-bridge/src/lockdown.ts", "Never merged");
+    git("checkout", "--quiet", "main");
+    for (const unknown of [elsewhere, "0123456789", "main", "--help", ""])
+      assert.throws(() => checkProbe("v1.2.3", row("v1.2.3", unknown), folder), /commit/, unknown);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });
 
 void test("the release guide keeps the table the check reads", () => {
   const guide = readFileSync(new URL("../../../../docs/RELEASING.md", import.meta.url), "utf8");
-  assert.match(guide, /^\| Version +\| Date +\| AI tool +\| Result +\|$/m);
+  assert.match(guide, /^\| Version +\| Date +\| Commit +\| AI tool +\| Result +\|$/m);
 });
