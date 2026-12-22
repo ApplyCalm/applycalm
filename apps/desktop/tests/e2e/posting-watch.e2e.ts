@@ -290,6 +290,14 @@ void test(
         view.runs.map((run) => run.state),
         ["ended"],
       );
+      // It rests in Settled for good, so its record offers no snooze, as its row's menu does not.
+      await page.evaluate((id) => {
+        location.hash = `#applications/${id}`;
+      }, settled);
+      const record = page.locator("[data-part=record]");
+      await shown(record.getByRole("button", { name: say("record.pin"), exact: true }));
+      const snooze = record.getByRole("combobox", { name: say("record.snooze") });
+      assert.equal(await snooze.count(), 0);
     } finally {
       await app.close();
     }

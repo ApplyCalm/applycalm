@@ -39,8 +39,9 @@ function goesOnAlone(due: DueTurn, runs: readonly StoredRun[]): boolean {
   if (due === "none" || due === "noCv" || due === "search") return false;
   if (cutOff(last) !== "agent" || keepsClosing(runs)) return false;
   if (due !== "fill") return true;
-  const held = last?.events.some((event) => event.kind.startsWith("held")) === true;
-  return !needsHandBack(last) && !held;
+  // A form ready to submit needs no Hand back, and is the person's all the same.
+  const given = last?.events.some(({ kind }) => kind === "handoff" || kind.startsWith("held"));
+  return !needsHandBack(last) && given !== true;
 }
 
 /** An application that goes on, and its job link, which one still searching has none of. */
@@ -74,14 +75,17 @@ export const goesOn = Effect.gen(function* () {
 
 /**
  * Ends every run still at work as failed, cut off as the app closed. Run it when the app starts:
- * a run the app left at work, as when it crashed mid-turn, has no turn any more. The events of a
- * run whose tab was the person's say so themselves (`cutOff`).
+ * a run the app left at work, as when it crashed mid-turn, has no turn any more. A handoff or a
+ * held form says itself that the tab was the person's, and `tabWithPerson` the rest.
  */
 export const endWorkingRuns = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ id: number }>`SELECT id FROM agent_runs WHERE state = 'working'`;
-  for (const { id } of rows)
-    yield* endRun(id, "failed", { kind: "ended", reason: "stopped", cutOff: "agent" });
+  const rows = yield* sql<{ id: number; tab: "agent" | "person" }>`
+    SELECT id, CASE pause_reason WHEN 'person' THEN 'person' ELSE 'agent' END AS tab
+    FROM agent_runs WHERE state = 'working'
+  `;
+  for (const { id, tab } of rows)
+    yield* endRun(id, "failed", { kind: "ended", reason: "stopped", cutOff: tab });
 });
 
 /**
@@ -95,6 +99,16 @@ export const waitForContinue = Effect.flatMap(
     SET events_json = replace(events_json, '"cutOff":"agent"', '"cutOff":"person"')
   `,
 );
+
+/**
+ * Keeps that the person has the tab of run `id`, which is still ending, as after a button the
+ * guard refused: a crash before its end is kept then leaves the form to them.
+ */
+export const tabWithPerson = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE agent_runs SET pause_reason = 'person' WHERE id = ${id}`;
+  });
 
 /**
  * Whether `application` is due a turn that its last run led to and that never started, as when

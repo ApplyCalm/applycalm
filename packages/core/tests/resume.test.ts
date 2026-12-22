@@ -8,7 +8,14 @@ import { handOff } from "../src/fill.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { keepMessage } from "../src/messages.ts";
 import { askQuestion } from "../src/questions.ts";
-import { endWorkingRuns, goesOn, leftOver, waitForContinue } from "../src/resume.ts";
+import {
+  cutOff,
+  endWorkingRuns,
+  goesOn,
+  leftOver,
+  tabWithPerson,
+  waitForContinue,
+} from "../src/resume.ts";
 import {
   answerSite,
   askSite,
@@ -236,4 +243,24 @@ void test("at start, a run the app left at work ends as cut off, and a run that 
       [ended?.state, ended?.endedAt, ended?.events],
       ["ended", iso(NOW + MINUTE), []],
     );
+  }));
+
+void test("a form handed over as ready stays the person's when the app closes before its turn ends", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    const ready = { reason: "ready_to_submit" as const, message: "Read it, then press Submit." };
+    await atTime(folder, NOW + 2 * MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + 3 * MINUTE, keepMessage(application, "Is the phone number right?"));
+    assert.deepEqual(await goingOn(folder), []);
+  }));
+
+void test("a fill whose tab the person had when the app crashed waits for Continue", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 2 * MINUTE, tabWithPerson(fill));
+    assert.deepEqual(await goingOn(folder), []);
+    const run = (await inStore(folder, runsOf(application))).at(-1);
+    assert.equal(cutOff(run), "person");
   }));

@@ -269,6 +269,8 @@ export interface ThreadActions {
   readonly snoozed: boolean;
   /** Whether the application is settled, or undefined for one that is not at work. */
   readonly settled: boolean | undefined;
+  /** Whether it rests in Settled or is out of work, so there is nothing to snooze. */
+  readonly rests: boolean;
   readonly onTogglePin: () => void;
   /** Snoozes until this moment, or ends the snooze with null. */
   readonly onSnooze: (until: string | null) => void;
@@ -292,7 +294,7 @@ function DeleteButton({ job }: { readonly job: NamedJob }) {
 /** Pin, Settle, Snooze and Delete, as the sidebar's row menu offers them. */
 function Organize({ job, actions }: { readonly job: NamedJob; readonly actions: ThreadActions }) {
   const { t } = useTranslation();
-  const { pinned, snoozed, settled, onTogglePin, onSnooze, onSettle } = actions;
+  const { pinned, snoozed, settled, rests, onTogglePin, onSnooze, onSettle } = actions;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button kind="plain" size="small" onClick={onTogglePin}>
@@ -303,7 +305,7 @@ function Organize({ job, actions }: { readonly job: NamedJob; readonly actions: 
           {settled ? t("record.unsettle") : t("record.settle")}
         </Button>
       )}
-      {settled === true ? null : snoozed ? (
+      {rests ? null : snoozed ? (
         <Button kind="plain" size="small" onClick={() => onSnooze(null)}>
           {t("record.unsnooze")}
         </Button>

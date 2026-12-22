@@ -18,6 +18,7 @@ import { startFillTools } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { normalize } from "node:path";
 import { Effect } from "effect";
+import { fileWriters } from "./file-writers.ts";
 import { type Place, placeOf } from "./filled-place.ts";
 import type { NextTurns } from "./job-next.ts";
 import { toldAfterSiteTo } from "./job-told.ts";
@@ -163,7 +164,9 @@ async function keepReadyPicture(next: NextTurns, key: FormPictureKey, page: WebC
   const events = (await next.workspace(runsOf(application))).find((one) => one.id === run)?.events;
   const handed = events?.filter((one) => one.kind === "handoff")[handoff];
   if (handed?.kind !== "handoff" || handed.reason !== "ready_to_submit") return;
-  await keepFormPicture(next.folder, key, Buffer.from(picture, "base64"));
+  await fileWriters.write(application, () =>
+    keepFormPicture(next.folder, key, Buffer.from(picture, "base64")),
+  );
   next.changed(application);
 }
 

@@ -1,7 +1,7 @@
 // Deleting an application with everything kept of it (T3_FEATURES §2). Made-up data only
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
@@ -14,12 +14,13 @@ import {
 } from "../src/applications.ts";
 import { chooseAgent } from "../src/agent-choices.ts";
 import { keepPictures } from "../src/attachments.ts";
-import { deleteApplication } from "../src/delete.ts";
+import { deletedIn, deleteApplication, ownAddresses, putBackKept } from "../src/delete.ts";
 import { startHelperRun } from "../src/helpers.ts";
-import { startRun } from "../src/runs.ts";
+import { addRunEvent, askSite, proposeRoute, startRun } from "../src/runs.ts";
 import { setPinned } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { approved, atTime, failure, inStore, NOW } from "./filling.ts";
+import { ON_SITE } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -156,4 +157,54 @@ void test("an application already gone answers that it is not there", () =>
   inFolder(async (folder) => {
     const error = await failure(folder, deleteApplication(folder, 7, aside(folder)));
     assert.ok(error instanceof ApplicationNotFound);
+  }));
+
+void test("the next start puts back what a delete the app closed on had set aside", () =>
+  inFolder(async (folder) => {
+    const id = await full(folder);
+    const staging = join(folder, "downloading");
+    const own = await inStore(folder, applicationFolder(id));
+    assert.ok(own);
+    const files = filesOf(folder);
+    // The app closed with both folders moved and the rows not yet gone.
+    const moved = deletedIn(staging, id);
+    mkdirSync(moved, { recursive: true });
+    renameSync(join(folder, own), join(moved, "0"));
+    renameSync(join(folder, "attachments", String(id)), join(moved, "1"));
+    await inStore(folder, putBackKept(folder, staging));
+    assert.deepEqual(
+      filesOf(folder).filter((file) => !file.startsWith("downloading")),
+      files,
+    );
+    assert.deepEqual(
+      readdirSync(staging, { recursive: true, withFileTypes: true }).filter((at) => at.isFile()),
+      [],
+    );
+  }));
+
+void test("the next start brings back no file of an application that is gone", () =>
+  inFolder(async (folder) => {
+    const id = await full(folder);
+    const staging = join(folder, "downloading");
+    await inStore(folder, putBackKept(folder, staging));
+    await inStore(folder, deleteApplication(folder, id, deletedIn(staging, id)));
+    await inStore(folder, putBackKept(folder, staging));
+    assert.equal(existsSync(join(folder, "attachments", String(id))), false);
+    assert.equal(existsSync(join(deletedIn(staging, id), "1")), true);
+  }));
+
+void test("a job's own addresses are its link, its form and each site the person was asked about", () =>
+  inFolder(async (folder) => {
+    const id = await approved(folder);
+    const before = await inStore(folder, ownAddresses(id));
+    const run = await atTime(folder, NOW, startRun(id, "codex"));
+    const form = "https://apply.kestrel.example/forms/7";
+    const opened = "jobs.kestrel.example/7";
+    for (const detail of ["jobs.kestrel.example/apply", opened])
+      await atTime(folder, NOW, addRunEvent(run, { kind: "step", step: "openedJob", detail }));
+    await atTime(folder, NOW, proposeRoute(run, { ...ON_SITE, url: form }));
+    await atTime(folder, NOW, askSite(run, "apply.kestrel.example"));
+    const after = await inStore(folder, ownAddresses(id));
+    assert.ok(before.length > 0);
+    assert.deepEqual(new Set(after), new Set([...before, form, `http://${opened}`]));
   }));

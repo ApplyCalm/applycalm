@@ -7,6 +7,8 @@ import { addApplication } from "@applycalm/core/applications";
 import { endWorkingRuns, goesOn } from "@applycalm/core/resume";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
+import { setSettled } from "@applycalm/core/settle";
+import { setSnoozed } from "@applycalm/core/threads";
 import { moveApplication } from "@applycalm/core/tracking";
 import { ManagedRuntime } from "effect";
 import type { NextTurns } from "../../src/main/job-next.ts";
@@ -55,9 +57,17 @@ const takeFailed = (error: unknown) => {
 function appOn(workspace: Workspace) {
   const steps: string[] = [];
   // The application whose turn last had the tab, and those whose fill drove it.
-  const tab: { user?: number; during?: (application: number) => Promise<void> } = {};
+  const tab: {
+    user?: number;
+    queued?: (application: number) => Promise<void>;
+    during?: (application: number) => Promise<void>;
+  } = {};
   const control = new Map<number, unknown>();
-  const runIfIdle = async ({ application }: AnyScope) => {
+  const runIfIdle = async (scope: AnyScope) => {
+    const { application } = scope;
+    await tab.queued?.(application);
+    // The run starter asks so right before the turn would start (job-run.ts).
+    if ("stands" in scope && !(await scope.stands())) return false;
     steps.push(`starts ${String(application)}`);
     tab.user = application;
     const run = await workspace(startRun(application, "codex"));
@@ -127,4 +137,19 @@ void test("once a fill has its form in the tab, no other application's turn take
       (await workspace(goesOn)).map(({ application }) => application),
       [waiting],
     );
+  }));
+
+void test("a turn that waits to start does not once the person snoozed or settled the application", () =>
+  restarted("put-aside", async ({ workspace, steps, tab, goOnAfterRestart }) => {
+    const snoozed = await cutOffJob(workspace, "snoozed");
+    const settled = await cutOffJob(workspace, "settled");
+    const last = await cutOffJob(workspace, "last");
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
+    tab.queued = async (application) => {
+      if (application === snoozed) await workspace(setSnoozed(snoozed, tomorrow));
+      if (application === settled) await workspace(setSettled(settled, true));
+    };
+    await workspace(endWorkingRuns);
+    await goOnAfterRestart(await workspace(goesOn));
+    assert.deepEqual(steps, wholeTurns(last));
   }));

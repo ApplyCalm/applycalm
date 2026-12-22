@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { Effect, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
+import { join } from "node:path";
 import { addApplication, type NewApplication, statusOf } from "../src/applications.ts";
+import { deleteApplication } from "../src/delete.ts";
 import { noteHeld, noteHeldEnded, noteLetGo, takeBackLetGo } from "../src/held-forms.ts";
 import { askQuestion } from "../src/questions.ts";
 import { changeStatus, endRun, runsOf, startRun } from "../src/runs.ts";
@@ -279,4 +281,17 @@ void test("a form's end is noted on the run that noted it held, though a newer r
       { kind: "heldEnded", form: "4f0c", sent: false, at: iso(NOW + 3 * MINUTE) },
     ]);
     assert.deepEqual(second?.events, []);
+  }));
+
+void test("a form that ends once its application was deleted is noted nowhere", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, noteHeld(application, { form: "4f0c", site: SITE }));
+    await atTime(folder, NOW, deleteApplication(folder, application, join(folder, "aside")));
+    await atTime(folder, NOW, noteLetGo(application, "4f0c"));
+    await atTime(folder, NOW, noteHeldEnded(application, { form: "4f0c", sent: true }));
+    // One that is there and has no run still says that something went wrong.
+    const other = await atTime(folder, NOW, addApplication(ORCHARD));
+    await assert.rejects(atTime(folder, NOW, noteHeld(other, { form: "9a1b", site: SITE })));
   }));

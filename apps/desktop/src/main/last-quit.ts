@@ -1,6 +1,7 @@
 // What the last quit, crash or lost power left half done in the workspace, settled as the app starts.
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { putBackKept } from "@applycalm/core/delete";
 import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
 import { recoverApprovals } from "./cv-recover.ts";
 import { downloadingIn, keepWhole } from "./downloads.ts";
@@ -19,6 +20,20 @@ interface LastQuit {
   readonly failed: (error: unknown) => void;
 }
 
+/**
+ * Puts back the files a delete set aside when their application is still there. When one cannot go
+ * back, it answers no, and everything set aside stays where it is.
+ */
+async function putsBack({ workspace, folder, failed }: Omit<LastQuit, "journal">) {
+  try {
+    await workspace(putBackKept(folder, downloadingIn(folder)));
+    return true;
+  } catch (error) {
+    failed(error);
+    return false;
+  }
+}
+
 /** Runs before the page asks for anything, and answers which applications go on by themselves. */
 export async function settleLastQuit({
   workspace,
@@ -26,6 +41,8 @@ export async function settleLastQuit({
   journal,
   failed,
 }: LastQuit): Promise<readonly GoesOn[]> {
+  // First, so each step below finds the files.
+  const back = await putsBack({ workspace, folder, failed });
   // A run the app left at work when it last quit has no turn any more.
   await workspace(endWorkingRuns);
   // How a form ended that the database would not take. It follows its run's end.
@@ -34,8 +51,8 @@ export async function settleLastQuit({
   for (const error of await workspace(recoverApprovals(folder))) failed(error);
   // A file that came whole and was not kept yet is kept now.
   await keepWhole({ workspace, folder }, failed);
-  // A download the app left half saved when it last quit is not kept.
-  await rm(downloadingIn(folder), { recursive: true, force: true });
+  // A download left half saved is not kept, nor what a delete set aside.
+  if (back) await rm(downloadingIn(folder), { recursive: true, force: true });
   const going = await workspace(goesOn);
   // A workspace just restored works, as every step above ran on it.
   keepRestored(dirname(folder));
