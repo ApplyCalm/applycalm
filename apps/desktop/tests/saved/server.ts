@@ -49,8 +49,14 @@ const CopyFront = Schema.Struct({
 type Copy = typeof CopyFront.Type & { readonly body: Buffer };
 const readFront = Schema.decodeUnknownSync(Schema.fromJsonString(CopyFront));
 
+// jQuery adds the time to an address so that no cache answers for it.
+const TIME_MARK = /[?&]_=\d{13}$/;
+
 const placeOf = (folder: string, address: string) =>
-  join(folder, createHash("sha256").update(address).digest("hex").slice(0, 32));
+  join(
+    folder,
+    createHash("sha256").update(address.replace(TIME_MARK, "")).digest("hex").slice(0, 32),
+  );
 
 /** The file that holds the body of the copy of `address`. */
 export const copyPlace = (folder: string, address: string) => `${placeOf(folder, address)}.body`;
@@ -63,15 +69,27 @@ export function readCopy(folder: string, address: string): Copy | undefined {
   return { ...front, body: readFileSync(`${place}.body`) };
 }
 
-/** Fetches `address` from `origin` once, and keeps what it answered. */
-export async function makeCopy(folder: string, address: string, origin: string): Promise<Copy> {
+/** Fetches `address` from `origin` once, as the browser that asks for it, and keeps the answer. */
+export async function makeCopy(
+  folder: string,
+  address: string,
+  { origin, headers = {} }: { origin: string; headers?: Readonly<Record<string, string>> },
+): Promise<Copy> {
   const { pathname, search } = new URL(address);
-  return keep(
-    folder,
-    address,
-    await fetch(`${origin}${pathname}${search}`, { redirect: "manual" }),
-  );
+  const place = `${origin}${pathname}${search}`;
+  return keep(folder, address, await fetch(place, { headers, redirect: "manual" }));
 }
+
+// What the browser says of itself and of what it can take. A cookie is never passed on.
+const PASSED = ["accept", "accept-language", "user-agent", "x-requested-with"];
+
+const passedOn = ({ headers }: IncomingMessage): Record<string, string> =>
+  Object.fromEntries(
+    PASSED.flatMap((name) => {
+      const value = headers[name];
+      return typeof value === "string" ? [[name, value]] : [];
+    }),
+  );
 
 /** Asks Ashby at `origin` for a form's questions once, and keeps what it answered. */
 async function copyForm(folder: string, { place, body }: FormRead, origin: string): Promise<Copy> {
@@ -123,6 +141,7 @@ function madeUpCertificate() {
 /** The kept or made-up answer to a GET of `address`, or nothing. */
 async function answerTo(
   address: string,
+  asked: IncomingMessage,
   { folder, from }: SavedOptions,
 ): Promise<Copy | undefined> {
   const madeUp = standInFor(address);
@@ -132,7 +151,9 @@ async function answerTo(
   }
   const kept = readCopy(folder, address);
   const origin = kept === undefined ? from?.(new URL(address)) : undefined;
-  return origin === undefined ? kept : makeCopy(folder, address, origin);
+  return origin === undefined
+    ? kept
+    : makeCopy(folder, address, { origin, headers: passedOn(asked) });
 }
 
 /** The copy of the questions `read` asks for, made now when there is none and one may be made. */
@@ -155,10 +176,17 @@ async function bodyOf(asked: IncomingMessage): Promise<string> {
 function answerWith(answer: ServerResponse, copy: Copy): void {
   answer.statusCode = copy.status;
   answer.setHeader("content-type", copy.type);
-  // A form's page asks its scripts and its data across its own hosts.
-  answer.setHeader("access-control-allow-origin", "*");
   if (copy.location !== null) answer.setHeader("location", copy.location);
   answer.end(copy.body);
+}
+
+/** Lets a form's page read its scripts and its data across its own hosts, as they let it. */
+function share({ headers }: IncomingMessage, answer: ServerResponse): void {
+  answer.setHeader("access-control-allow-origin", headers.origin ?? "*");
+  answer.setHeader("access-control-allow-credentials", "true");
+  answer.setHeader("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE");
+  const asks = headers["access-control-request-headers"];
+  if (asks !== undefined) answer.setHeader("access-control-allow-headers", asks);
 }
 
 interface Taken {
@@ -212,6 +240,13 @@ export async function startSavedServer(options: SavedOptions): Promise<SavedServ
   const handle = async (asked: IncomingMessage, answer: ServerResponse) => {
     const address = `https://${asked.headers.host ?? ""}${asked.url ?? "/"}`;
     const method = asked.method ?? "GET";
+    share(asked, answer);
+    // The browser asks so whether it may send something, and says nothing of what it is.
+    if (method === "OPTIONS") {
+      answer.statusCode = 204;
+      answer.end();
+      return;
+    }
     if (method !== "GET") {
       const given = { method, address, body: await bodyOf(asked) };
       const taking = { ashby, missed, stored };
@@ -219,11 +254,10 @@ export async function startSavedServer(options: SavedOptions): Promise<SavedServ
       const taken = storedBy(address);
       (taken === undefined ? sent : stored).push(given);
       answer.statusCode = taken?.status ?? 403;
-      answer.setHeader("access-control-allow-origin", "*");
       answer.end(taken?.body);
       return;
     }
-    const copy = await answerTo(address, options);
+    const copy = await answerTo(address, asked, options);
     if (copy !== undefined) return answerWith(answer, copy);
     missed.push(address);
     answer.statusCode = 404;

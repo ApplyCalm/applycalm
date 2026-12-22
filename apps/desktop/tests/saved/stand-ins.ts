@@ -99,6 +99,9 @@ function uploadsFor(fields: readonly string[]) {
   return { url: CV_STORE, ...Object.fromEntries(each) };
 }
 
+/** The countries BambooHR's page loads as it opens, too late for the copy to hold them. */
+const COUNTRIES = { success: true, data: { "1": "Egypt", "2": "Ireland", "3": "Qatar" } };
+
 /** The made-up answer to a GET of `address`, or nothing when a copy or a miss answers it. */
 export function standInFor(address: string): unknown {
   const url = new URL(address);
@@ -106,6 +109,7 @@ export function standInFor(address: string): unknown {
     return placesFor(url.searchParams.get("text") ?? "");
   if (url.host === "jobs.lever.co" && url.pathname === "/searchLocations")
     return citiesFor(url.searchParams.get("text") ?? "").map((one) => ({ name: labelOf(one) }));
+  if (url.pathname === "/ajax/get_countries") return COUNTRIES;
   if (url.pathname === "/uncacheable_attributes/presigned_fields")
     return uploadsFor(url.searchParams.getAll("fields[]"));
   return undefined;

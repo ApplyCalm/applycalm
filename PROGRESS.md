@@ -2,7 +2,7 @@
 
 ## Now
 
-Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). Step buttons and the hold after them are on `main` (PR 398). Next action: score employers' own sites.
+Fill forms on any site the person confirms, with or without a playbook (the owner, 2026-12-22). The [score](./docs/ENGINEERING.md) on twenty forms without one is 226 of 263. Next action: fix the misses.
 
 Grok Build and Kiro need the owner's sign-in for a real run.
 
@@ -380,4 +380,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-22 The site card says Ashby saves each answer.
+- 2026-12-22 Twenty forms with no playbook are scored.

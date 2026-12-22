@@ -1,9 +1,12 @@
 // An Electron main of its own for score.ts, never shown. It opens one saved form in a tab as the
 // app does, fills its required fields and writes the score. Every host leads to the saved server.
+import type { EventEmitter } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { app, BrowserWindow } from "electron";
+import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import { app, BrowserWindow, type WebContents } from "electron";
 import type { FieldScore, FillScope } from "./fill.ts";
+import type { AnyFill } from "./fill-any.ts";
 
 const fail = (cause: unknown): void => {
   console.error(cause);
@@ -28,10 +31,26 @@ app.commandLine.appendSwitch(
 // The saved server's certificate is made up for the run, and no other server can be reached.
 app.commandLine.appendSwitch("ignore-certificate-errors");
 
+// Electron draws a page's alert on the owner's screen, and the page stands still until a press.
+// Its own event for that is the one way to answer it here, as the relay holds the tab's debugger.
+app.on("web-contents-created", (_event, page) => {
+  const events: EventEmitter = page;
+  events.removeAllListeners("-run-dialog");
+  events.on("-run-dialog", (box: unknown, answer: (pressed: boolean, words: string) => void) => {
+    console.log("The page opened a box, answered with Cancel", box);
+    answer(false, "");
+  });
+});
+
 const SIZE = { width: 1000, height: 800 };
 
 /** Fills the form `scope` shows. Only Greenhouse gives a form's questions by GET. */
-async function fill(scope: FillScope): Promise<readonly FieldScore[]> {
+async function fill(scope: FillScope): Promise<AnyFill> {
+  if (process.env["APPLYCALM_WAY"] === "any") return (await import("./fill-any.ts")).fillAny(scope);
+  return { scores: await fillKnown(scope) };
+}
+
+async function fillKnown(scope: FillScope): Promise<readonly FieldScore[]> {
   const questions = process.env["APPLYCALM_QUESTIONS"];
   if (new URL(address).host === "jobs.ashbyhq.com")
     return (await import("./fill-ashby.ts")).fillAshby(scope);
@@ -42,9 +61,53 @@ async function fill(scope: FillScope): Promise<readonly FieldScore[]> {
   return [await attachCv(scope), ...(await fillRequired(scope, options))];
 }
 
-async function score(): Promise<void> {
+/** Lets the tab read each frame's page, as every host leads to the saved server of this computer. */
+async function allowFrames(page: WebContents): Promise<void> {
   const { allowLocalSites } = await import("@applycalm/browser-engine/guard/public");
-  allowLocalSites([new URL(address).origin]);
+  const origins = new Set([new URL(address).origin]);
+  allowLocalSites([...origins]);
+  page.on("did-start-navigation", ({ url }) => {
+    if (!URL.canParse(url)) return;
+    origins.add(new URL(url).origin);
+    allowLocalSites([...origins]);
+  });
+}
+
+// How long a page may take to ask for the last of its files before its picture is taken.
+const QUIET_MS = 30_000;
+
+/** Writes what the agent reads of the page, and a picture of all of it, as `name`. */
+async function keep(reader: PageReader, name: string): Promise<void> {
+  const { treeOf } = await import("./fill.ts");
+  writeFileSync(join(dirname(result), `${name}.txt`), await treeOf(reader));
+  const picture = await reader.inRead((tab) =>
+    tab.screenshot({ fullPage: true, animations: "disabled" }),
+  );
+  if (picture !== undefined) writeFileSync(join(dirname(result), `${name}.png`), picture);
+}
+
+/** Lets the page ask for all it needs, and keeps what it shows with nothing filled. */
+async function look(reader: PageReader): Promise<void> {
+  const { treeOf } = await import("./fill.ts");
+  await treeOf(reader);
+  const quiet = await reader.inRead((tab) =>
+    tab.waitForLoadState("networkidle", { timeout: QUIET_MS }).then(
+      () => true,
+      // A page that never stops asking is kept as it is by then.
+      () => false,
+    ),
+  );
+  if (quiet !== true) console.log("The page still asked for files when its picture was taken");
+  await keep(reader, "page");
+}
+
+/** Presses the button that shows the form, as the person does when the guard gives it to them. */
+async function open(reader: PageReader, name: string): Promise<void> {
+  await reader.inRead((tab) => tab.getByRole("button", { name }).click());
+  await look(reader);
+}
+
+async function score(): Promise<void> {
   const { openTab } = await import("@applycalm/browser-engine/tab");
   const { navigateTab } = await import("@applycalm/browser-engine/navigate");
   const { pageReaderFor } = await import("@applycalm/browser-engine/snapshot");
@@ -63,10 +126,17 @@ async function score(): Promise<void> {
     forms: { takes: () => false, held: () => undefined, ended: () => undefined },
   });
   place({ x: 0, y: 0, ...SIZE });
+  await allowFrames(page);
   const reader = pageReaderFor(page);
   const moved = await navigateTab(page, reader, address, { kind: "job-link" });
   if (!("opened" in moved)) throw new Error(`The form did not open: ${JSON.stringify(moved)}`);
-  writeFileSync(result, JSON.stringify(await fill({ reader, folder, address })));
+  if (process.env["APPLYCALM_WAY"] !== "known") await look(reader);
+  const opens = process.env["APPLYCALM_OPENS"];
+  if (opens !== undefined) await open(reader, opens);
+  if (process.env["APPLYCALM_WAY"] !== "look") {
+    writeFileSync(result, JSON.stringify(await fill({ reader, folder, address })));
+    await keep(reader, "filled");
+  }
   await reader.close();
   window.destroy();
 }
