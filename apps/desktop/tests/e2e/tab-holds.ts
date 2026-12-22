@@ -10,7 +10,7 @@ import {
   HOUR_MS,
   inPage,
   openApart,
-  personClicks,
+  personSubmits,
   pressesOf,
   type Run,
   sitesOf,
@@ -126,7 +126,7 @@ async function submits(tab: Tab) {
   const other = await openApart(tab, tab.run.page);
   await inPage(tab.page, WORKS);
   const answer = await click(tab, "Next stage");
-  await personClicks(tab.page, "#submits");
+  await personSubmits(tab.page);
   const sent = await inPage(tab.page, "window.submitted");
   personActs(tab.page);
   other.close();

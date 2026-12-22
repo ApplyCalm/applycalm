@@ -84,6 +84,7 @@ async function answerIn(reader: PageReader, page: WebContents, run: Run, forms: 
     privateInLabel: await tick("By transfer"),
     privateByInput: await tick("March"),
     pastField: await tick("June"),
+    unasked: await tick("Weekly"),
     choicePastField: await tick("November"),
     unread: await tick("Paper"),
     alone: await tick("Keep me posted"),
