@@ -4,6 +4,12 @@ The questions that waited in [PROGRESS.md](../../PROGRESS.md), each as it stood,
 
 ## Delivery and review
 
+On 2026-12-22 the owner chose one complete Greenhouse application flow first. Show the first working version with made-up data, from opening a job to handing the filled form to the person before Submit. Use a screenshot or a short walkthrough so the owner can mark what needs to change.
+
+Run focused tests while editing and one final verification pass. Keep the required hooks, CI and security review. After “finish and stop”, reopen work only for a failed required check or a confirmed serious bug.
+
+On PR 381, the owner kept the five-second saved-answer budget. The pack and lookup tests now check that the first call includes the short answer, all four safe answers arrive within five calls, and no call includes the sensitive answer. All 26 pack and lookup tests passed locally.
+
 On 2026-12-17 the owner chose manual merges. Finish and verify each feature on main before starting another. For the open backlog only, the owner asked to combine the changes, verify them, merge the integration pull request and close superseded requests after checking main.
 
 ## Attachments in Phase 1
