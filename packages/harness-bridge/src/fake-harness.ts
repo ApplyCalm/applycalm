@@ -3,7 +3,7 @@
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { Effect, Option, Schema } from "effect";
 import { PicturesUnsupported } from "./codex/traits.ts";
-import { type FakeAsk, makeAsks } from "./fake-asks.ts";
+import { byTime, type FakeAsk, makeAsks } from "./fake-asks.ts";
 import type { Harness, HarnessTurn } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
 import { steersOf } from "./steer.ts";
@@ -32,8 +32,8 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * is stopped ends once `halted` resolves, as Codex takes a while to exit. A turn with `starts`
  * waits for it before it starts, as a harness still starting. One with `reads` takes words while it
  * works, and its agent has them once `reads` resolves, unless the turn ended first. `cued` resolves
- * once the file a call waits for exists. A turn makes the requests of `asks` before its calls. Only
- * one with the person's `ownSetup` hands them to the person, and any other refuses them.
+ * once the file a call waits for exists. A turn makes the requests of `asks` before its calls, or
+ * after them where one says `afterCalls`. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
  */
 export interface FakeEnd {
   readonly asks?: readonly FakeAsk[];
@@ -72,6 +72,13 @@ const treeOf = Schema.decodeUnknownOption(
     result: Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) }),
   }),
 );
+
+/** The tree `reply` shows, or the one `before` it where it shows none. */
+const treeAfter = (reply: McpReply, before: string): string =>
+  Option.match(treeOf(reply), {
+    onNone: () => before,
+    onSome: (read) => read.result.structuredContent.tree,
+  });
 
 /** The ref `tree` shows for the element `ref` names by `{ refOf: { role, name, nth } }`, if it names one. */
 function refIn(ref: unknown, tree: string): string | undefined {
@@ -210,7 +217,9 @@ export function fakeHarness(
     runTurn: (turn) =>
       scripted(turn, async (signal) => {
         const connection = await connect(turn.server);
-        await makeAsks(end.asks ?? [], end.ownSetup ? turn.asks : undefined, signal, heard);
+        const person = end.ownSetup ? turn.asks : undefined;
+        const asks = byTime(end.asks);
+        await makeAsks(asks.first, person, signal, heard);
         let tree = "";
         // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
         // Calls sent together are each heard as their answer comes.
@@ -218,15 +227,13 @@ export function fakeHarness(
           const asked = withRefs(withAnswers({ name, arguments: given }, turn.task), tree);
           const reply = await connection.call("tools/call", asked);
           await heard?.({ tool: name, reply });
-          tree = Option.match(treeOf(reply), {
-            onNone: () => tree,
-            onSome: (read) => read.result.structuredContent.tree,
-          });
+          tree = treeAfter(reply, tree);
         };
         for (const call of calls) {
           if (call.when !== undefined) await end.cued?.(call.when, signal);
           await Promise.all([send(call), ...(call.alongside ? [send(call.alongside)] : [])]);
         }
+        await makeAsks(asks.last, person, signal, heard);
       }),
     runSearch: (turn) =>
       scripted(turn, async () => {

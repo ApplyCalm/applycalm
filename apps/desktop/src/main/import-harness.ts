@@ -42,7 +42,7 @@ const Calls = Schema.Array(FakeCallSchema);
  * the turn's tools are up, and starts once the file `startsWhen` names exists. A turn with
  * `unconfirmedProvider`, an address, or `unconfirmedService`, the service of one ApplyCalm cannot
  * tell the address of, fails as Codex's check of a provider nobody confirmed does. A turn makes the
- * requests of `asks`, in Codex's own shapes, before its calls.
+ * requests of `asks`, in Codex's own shapes, before its calls, or after them with `afterCalls`.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,

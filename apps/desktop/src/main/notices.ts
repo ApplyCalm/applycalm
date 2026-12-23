@@ -64,7 +64,8 @@ function twice({ later, failed }: NoticeOptions, check: Check): Notices["changed
 export function notices(options: NoticeOptions): Notices {
   const { workspace } = options;
   const told = new Map<number, Set<string>>();
-  const banners = new Map<number, Banner>();
+  // Each banner with the key of the wait it tells of.
+  const banners = new Map<number, Banner & { readonly key: string }>();
   // Reads are answered in the order of the changes, so an older one never tells of a card answered since.
   let last: Promise<void> = Promise.resolve();
   const close = (application: number) => {
@@ -73,7 +74,7 @@ export function notices(options: NoticeOptions): Notices {
   };
   const count = (application: number, key: string) =>
     told.set(application, (told.get(application) ?? new Set<string>()).add(key));
-  const tell = async (application: number, kind: Attention["kind"]) => {
+  const tell = async (application: number, { kind, key }: Attention) => {
     const mode = options.mode();
     const sound = mode === "sound" || mode === "both";
     close(application);
@@ -88,7 +89,8 @@ export function notices(options: NoticeOptions): Notices {
     };
     const named = (await workspace(listApplications)).find(({ id }) => id === application);
     const about = { role: named?.roleTitle ?? null, company: named?.company ?? null };
-    banners.set(application, options.banner({ application, kind, sound, ...about }, press));
+    const { close: shut } = options.banner({ application, kind, sound, ...about }, press);
+    banners.set(application, { key, close: shut });
   };
   const look = async (application: number) => {
     const waits = await workspace(attentionOf(application));
@@ -96,10 +98,14 @@ export function notices(options: NoticeOptions): Notices {
       close(application);
       return;
     }
-    if (told.get(application)?.has(waits.key) === true) return;
+    if (told.get(application)?.has(waits.key) === true) {
+      // It waits on something older again, so a banner of what is answered goes.
+      if (banners.get(application)?.key !== waits.key) close(application);
+      return;
+    }
     // What it waited on before it was put aside never wakes it, as T3 Code's sidebar has it.
     if (await workspace(wake(application))) options.woke(application);
-    await tell(application, waits.kind);
+    await tell(application, waits);
     // Counted last, so a check that failed on the way tells of it the next time.
     count(application, waits.key);
   };

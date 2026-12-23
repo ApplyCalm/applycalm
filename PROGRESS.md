@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
 - 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
 - 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Close a notification about the agent's request once it is answered, also when a helper told of before still waits for a yes.
 - 2026-12-24 Say in the feed that a yes to a file change came too late when a file had appeared where it writes, and that ApplyCalm refused it.
 - 2026-12-24 Refuse a file change of Codex after the yes when a file came to stand where it writes while the card waited.
 - 2026-12-24 Refuse a file change of Codex on another computer before its path is looked up.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 A last read of the phone's calls found two small gaps, items 513 and 515 of next.md. Neither can submit anything.
 - 2026-12-23 Tell a phone which waiting things only the computer answers: a form in the tab, a helper's question, the AI provider and the first CV.
 - 2026-12-23 A phone's Try again asks who has the tab again once the turn at work made way. It starts nothing when that turn handed over a form or a page, or the person used the tab as it stopped, and a refused turn leaves Try again on the computer.
-- 2026-12-23 Fixed: the note that a turn did not start could wipe out the note that a form waits for Send it, when both were saved at the same moment.
