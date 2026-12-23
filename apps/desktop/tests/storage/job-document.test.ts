@@ -89,6 +89,7 @@ for (const kind of ["file", "folder"] as const) {
     const moved = join(folder, "moved");
     await rename(source, moved);
     await symlink(moved, source, kind === "file" ? "file" : "junction");
+    await workspace(startRun(id, "codex"));
     try {
       await assert.rejects(
         jobDocument(workspace, folder, ask, () => assert.fail("Unexpected copy")),
@@ -103,6 +104,7 @@ for (const kind of ["file", "folder"] as const) {
 
 void test("Preview refuses empty and oversized text", async () => {
   const { workspace, folder, id, ask } = await saved("document-size");
+  await workspace(startRun(id, "codex"));
   for (const value of ["", "a".repeat(20001)]) {
     await writeFile(join(folderOf(folder, id), "1.txt"), value);
     await assert.rejects(

@@ -5,7 +5,7 @@ import { Buffer } from "node:buffer";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { keepPictures, toldPictures } from "../src/attachments.ts";
+import { keepPictures, toldAfterSite } from "../src/attachments.ts";
 import { withoutCameraNotes } from "../src/camera-notes.ts";
 import { approved, atTime, inStore, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -213,7 +213,8 @@ void test("what is kept of a picture, and what a turn is told of one kept before
     const clean = jpegWith(exifSegment(only(6)));
     assert.deepEqual(readFileSync(join(dir, name)), clean);
     writeFileSync(join(dir, name), noted);
-    const [told] = await inStore(folder, toldPictures(folder, application));
+    const { pictures } = await inStore(folder, toldAfterSite(folder, application));
+    const [told] = pictures;
     assert.ok(told !== undefined);
     assert.deepEqual(Buffer.from(told.bytes), clean);
   }));
