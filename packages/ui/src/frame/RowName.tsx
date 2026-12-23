@@ -52,7 +52,7 @@ function NameField({ name, renaming }: { readonly name: string; readonly renamin
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={onKeyDown}
       onBlur={(event) => end(event.currentTarget.value)}
-      className="h-5 min-w-0 flex-1 rounded-control border border-accent bg-surface px-0.5 font-medium text-ink outline-none"
+      className="-my-px box-content h-[1lh] min-w-0 flex-1 rounded-control border border-accent bg-surface px-0.5 font-medium text-ink outline-none"
     />
   );
 }

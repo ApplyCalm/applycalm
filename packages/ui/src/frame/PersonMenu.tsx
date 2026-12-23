@@ -27,14 +27,15 @@ export function PersonMenu({ initial, name, groups, words }: PersonMenuProps) {
             {initial ?? <Icon icon={UserRound} />}
           </span>
           <span className="min-w-0 flex-1 truncate text-start">{name}</span>
-          <Icon icon={ChevronsUpDown} className="text-ink-muted" />
+          {/* A notice beside the name takes the arrows' place, so the name keeps its room. */}
+          <Icon icon={ChevronsUpDown} className="text-ink-muted group-data-notice/foot:hidden" />
         </>
       }
       groups={groups}
       words={words}
       side="top"
       align="start"
-      popupClass="w-(--anchor-width)"
+      popupClass="w-(--anchor-width) min-w-56"
     />
   );
 }

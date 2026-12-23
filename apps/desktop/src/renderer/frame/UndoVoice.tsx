@@ -10,7 +10,7 @@ export function UndoVoice() {
   const copied = useCopiedId();
   return (
     <span data-part="undo-said" aria-live="polite" className="sr-only">
-      {copied ?? undo}
+      {copied?.text ?? undo}
     </span>
   );
 }
