@@ -72,7 +72,8 @@ function changesOf(updates: readonly FileUpdate[]): readonly AskChange[] | undef
 export function writesOver({ change, path, movedTo }: AskChange): boolean {
   const target = change === "add" ? path : movedTo;
   if (target === undefined) return false;
-  if (!isAbsolute(target)) return true;
+  // Windows signs in to another computer to look up a path that starts with two slashes.
+  if (!isAbsolute(target) || /^[\\/]{2}/u.test(target)) return true;
   try {
     return lstatSync(target, { throwIfNoEntry: false }) !== undefined;
   } catch {
