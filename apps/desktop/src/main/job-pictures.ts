@@ -32,7 +32,12 @@ export async function keptPictures(
   const save = Effect.gen(function* () {
     const batch = yield* beforeDocuments(id, pictures);
     const files: SentAttachment[] = [];
-    for (const { name, bytes, kind } of batch) {
+    for (const file of batch) {
+      if (file.kind === "txt") {
+        files.push({ name: file.name, size: file.size, text: file.text });
+        continue;
+      }
+      const { name, bytes, kind } = file;
       if (kind === null) {
         files.push({ name, bytes });
         continue;

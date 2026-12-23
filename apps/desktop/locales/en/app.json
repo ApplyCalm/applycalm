@@ -496,6 +496,7 @@
       "inBrowser": "With the keyboard in the browser.",
       "send": "Send a message",
       "line": "Start a new line",
+      "paste": "Paste long text without making it a file",
       "enter": "Enter",
       "byLines": "{{one}} sends one line. Once there are two, {{other}} does."
     },
@@ -1094,6 +1095,8 @@
     "nextPicture": "Next picture",
     "pictureAt": "{{at}} of {{of}}",
     "pdfAbout": "The PDF you attached to this message.",
+    "textAbout": "This text goes to the agent with your message.",
+    "folded": "The text you pasted is long, so it is attached as {{name}}. To keep a long paste in the message, press {{shortcut}}.",
     "morePictures": "Show remaining pictures ({{remaining}})",
     "extraPictures": "+{{remaining}}",
     "refused": {
@@ -1115,6 +1118,8 @@
       "early": "You can attach files once you confirm the site",
       "unopened": "No files added. Attach them again once the application opens.",
       "notReady": "The pasted picture has not finished copying. Paste again in a moment",
+      "pasteLong": "The pasted text is too long to attach. An attachment holds up to {{max}} characters. Paste less of it.",
+      "pasteOver": "The pasted text is too long. A message holds up to {{max}} characters. Paste less of it.",
       "readFailed": "Couldn’t read “{{name}}”. Check that you can open it, then attach it again."
     },
     "notSent": "Your message was not sent. Send it again",

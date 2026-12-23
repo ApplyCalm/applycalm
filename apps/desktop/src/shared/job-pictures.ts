@@ -18,14 +18,25 @@ const SentPictureSchema = Schema.Struct({
   ),
 });
 
-const together = (pictures: readonly { readonly bytes: Uint8Array }[]) =>
-  pictures.reduce((sum, { bytes }) => sum + bytes.byteLength, 0);
+/** A text the page holds and no file does, such as a paste too long for the message. */
+const SentTextSchema = Schema.Struct({
+  name: SentPictureSchema.fields.name,
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(DOCUMENT_TEXT_MAX)),
+  size: Schema.Int.check(
+    Schema.isGreaterThanOrEqualTo(0),
+    Schema.isLessThanOrEqualTo(PICTURE_BYTES_MAX),
+  ),
+});
+type SentFile = typeof SentPictureSchema.Type | typeof SentTextSchema.Type;
+
+const together = (files: readonly SentFile[]) =>
+  files.reduce((sum, file) => sum + ("text" in file ? file.size : file.bytes.byteLength), 0);
 
 /** A message with its files. No more reaches the main process than an application may hold. */
 export const PicturedMessageSchema = Schema.Struct({
   application: ApplicationIdSchema,
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MESSAGE_MAX)),
-  pictures: Schema.Array(SentPictureSchema).check(
+  pictures: Schema.Array(Schema.Union([SentPictureSchema, SentTextSchema])).check(
     Schema.isMinLength(1),
     Schema.isMaxLength(PICTURES_MAX),
     Schema.makeFilter((pictures) => together(pictures) <= PICTURES_BYTES_MAX),

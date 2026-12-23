@@ -380,7 +380,7 @@ Each provider's page in Settings has a "Models in the agent menu" row. Its butto
 The shortcuts are fixed. Each one is T3 Code's key for the same action, and Settings lists them all under "Keyboard shortcuts". `mod` is Cmd on a Mac and Ctrl elsewhere.
 
 - **Anywhere:** `mod+K` opens the search, `mod+N` and `mod+Shift+O` a new application, `mod+,` Settings. `mod+B` shows or hides the sidebar. `mod+Shift+[` and `mod+Shift+]` go to the application before and after, and `mod+1` to `mod+9` to the first nine in the sidebar. F6 and Shift+F6, with or without `mod`, move the keyboard between the sidebar, the agent pane, the browser's bar and its page. When the control a part had last is off, the next one takes the keyboard.
-- **In an application:** `mod+L` the browser's address, `mod+Shift+M` the agent, `mod+Shift+E` its reasoning, `mod+F` find in the feed, or on the page with the keyboard in the browser pane.
+- **In an application:** `mod+L` the browser's address, `mod+Shift+M` the agent, `mod+Shift+E` its reasoning, `mod+F` find in the feed, or on the page with the keyboard in the browser pane. In the message box and on a question card, `mod+Shift+V` pastes long text without making it a file.
 - A letter counts by its key's place on an Arabic keyboard. A comma, minus, plus or equals sign counts by what it types, as it has a shortcut of its own.
 - Where `mod+Enter` sends, only Cmd does on a Mac and only Ctrl elsewhere.
 - In a narrow window `mod+B` opens the sidebar over the panes and gives it the keyboard, so Escape closes it. A menu or a dialog keeps the keys while it is open.

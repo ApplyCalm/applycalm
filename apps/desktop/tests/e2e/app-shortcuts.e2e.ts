@@ -153,10 +153,12 @@ for (const language of ["en", "ar"] as const)
           await setPageSize(page, { width, height });
           await openScreen(page, "settings/shortcuts");
           await shown(page.getByRole("heading", { name: say("settings.shortcuts.anywhere") }));
+          const paste = say("settings.shortcuts.paste");
+          await shown(page.getByRole("heading", { name: paste, exact: true }));
           const file = `${language}-${appearance}-${String(width)}.png`;
           await attachmentShot(page, join(shots, file));
         }
-        assert.equal(await page.locator("kbd").count(), 21);
+        assert.equal(await page.locator("kbd").count(), 22);
       } finally {
         await app.close();
       }

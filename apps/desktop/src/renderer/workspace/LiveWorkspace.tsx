@@ -231,7 +231,11 @@ async function sent(
     await window.applycalm.sendJobMessage({ application, text });
     return undefined;
   }
-  const sending = pictures.map(({ name, bytes }) => ({ name, bytes }));
+  const sending = pictures.map((file) =>
+    file.kind === "txt"
+      ? { name: file.name, text: file.text, size: file.size }
+      : { name: file.name, bytes: file.bytes },
+  );
   const answer = await window.applycalm.sendJobPictures({ application, text, pictures: sending });
   if (answer.kept) return undefined;
   const { reason, picture } = answer;

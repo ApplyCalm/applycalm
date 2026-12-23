@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  DOCUMENT_TEXT_MAX,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
   PICTURES_BYTES_MAX,
@@ -51,6 +52,17 @@ void test("a message's pictures stop at the size of one, at their count and at t
   const half = PICTURES_BYTES_MAX / 2;
   assert.ok(isMessage(message([picture(half), picture(half)])));
   assert.ok(!isMessage(message([picture(half), picture(half), picture(1)])));
+});
+
+void test("a pasted text comes as words within an attachment's length, with its size", () => {
+  const pasted = { name: "pasted-text.txt", text: "Example", size: 7 };
+  assert.ok(isMessage(message([pasted, picture(64)])));
+  assert.ok(isMessage(message([{ ...pasted, text: "a".repeat(DOCUMENT_TEXT_MAX) }])));
+  assert.ok(!isMessage(message([{ ...pasted, text: "a".repeat(DOCUMENT_TEXT_MAX + 1) }])));
+  assert.ok(!isMessage(message([{ ...pasted, text: "" }])));
+  assert.ok(!isMessage(message([{ ...pasted, size: -1 }])));
+  assert.ok(!isMessage(message([{ ...pasted, size: PICTURE_BYTES_MAX + 1 }])));
+  assert.ok(!isMessage(message([{ name: pasted.name, text: pasted.text }])), "no size");
 });
 
 void test("a preview needs both ids and a copy can name only bounded text", () => {

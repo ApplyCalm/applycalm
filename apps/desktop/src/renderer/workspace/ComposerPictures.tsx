@@ -15,6 +15,8 @@ import { cancelWaiting } from "./box-draft.ts";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { count, isolated, type Locale, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import { chordLabel, onMac, PASTE_INLINE } from "../shortcuts.ts";
+import { MESSAGE_MAX } from "../../shared/job.ts";
 export { PictureStrip } from "./PictureStrip.tsx";
 import { SOURCE_BYTES } from "./photo.ts";
 import { PHOTO_PIXELS } from "./photo-size.ts";
@@ -173,6 +175,8 @@ function refusedWords(t: TFunction, locale: Locale, refused: Refused): string {
     longText: t("composer.refused.longText", { name, max: count(DOCUMENT_TEXT_MAX, locale) }),
     textTotal: t("composer.refused.textTotal", { max: count(DOCUMENT_TEXT_MAX, locale) }),
     notReady: t("composer.refused.notReady"),
+    pasteLong: t("composer.refused.pasteLong", { max: count(DOCUMENT_TEXT_MAX, locale) }),
+    pasteOver: t("composer.refused.pasteOver", { max: count(MESSAGE_MAX, locale) }),
   };
   if ("readFailed" in refused)
     return t("composer.refused.header", { limit: words[refused.reason] });
@@ -207,6 +211,26 @@ export function DraftFilesNote({ attached }: { readonly attached: boolean }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** The line that says a long paste became a file, and the key that keeps the next one as it is. */
+export function FoldedNote({ name }: { readonly name: string | undefined }) {
+  const { t } = useTranslation();
+  const keys = { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") };
+  return (
+    <p
+      role="status"
+      data-part="paste-folded"
+      className={name === undefined ? "sr-only" : "text-small text-ink-muted"}
+    >
+      {name === undefined
+        ? null
+        : t("composer.folded", {
+            name: isolated(name),
+            shortcut: chordLabel(PASTE_INLINE, onMac(), keys),
+          })}
+    </p>
   );
 }
 

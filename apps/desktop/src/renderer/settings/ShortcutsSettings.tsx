@@ -12,6 +12,7 @@ import {
   NEW_APPLICATION_TOO,
   NEXT_APPLICATION,
   PALETTE,
+  PASTE_INLINE,
   PREVIOUS_APPLICATION,
   SETTINGS,
   SIDEBAR_TOGGLE,
@@ -126,6 +127,7 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
         />
         <Keys action={t("settings.shortcuts.send")} {...send[choicesOf(state.settings).sendKey]} />
         <Keys action={t("settings.shortcuts.line")} keys={held(enter, false, true)} />
+        <Keys action={t("settings.shortcuts.paste")} keys={chord(PASTE_INLINE)} />
       </SettingsSection>
     </>
   );

@@ -48,3 +48,8 @@ void test("the menu keeps copy, paste and quit, which macOS takes from the menu"
     assert.ok(roles.includes(role), role);
   }
 });
+
+void test("on macOS the paste that keeps a long text in the message has T3 Code's key", async () => {
+  const [item] = (await menuIn("en", "darwin")).filter(({ role }) => role === "pasteAndMatchStyle");
+  assert.equal(item?.accelerator, "Shift+Cmd+V");
+});
