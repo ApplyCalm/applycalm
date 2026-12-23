@@ -23,7 +23,7 @@ import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
 import { keepPictures } from "./kept-pictures.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
-import { type StartOptions, switchesOf, type SystemsCue } from "./start-options.ts";
+import { type Cues, type StartOptions, switchesOf } from "./start-options.ts";
 import { writeNew } from "./write-new.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
@@ -349,19 +349,6 @@ export const fakeRepliesFile = (userData: string): string => join(userData, "fak
  * A test plants made-up tools under its bin, home and Applications folders.
  */
 export const providerRootOf = (userData: string): string => join(userData, "providers");
-
-/** Where the test build fails on cue (test-run.ts). */
-export interface Cues extends SystemsCue {
-  /** Use a scripted CLI from the test's provider root for a complete turn. */
-  readonly APPLYCALM_FAKE_HARNESS?: "";
-  readonly HOME?: string;
-  readonly OPENAI_API_KEY?: "synthetic";
-  readonly MISTRAL_API_KEY?: "synthetic";
-  readonly APPLYCALM_FAIL?: "start" | "moves";
-  readonly CODEX_HOME?: string;
-  /** How long a provider's sign-in may take, in milliseconds. */
-  readonly APPLYCALM_SIGN_IN_MS?: string;
-}
 
 function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
   // A fake that makes no call, unless the test gave it calls of its own.

@@ -1,0 +1,52 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { PhonesView } from "../../../shared/phones.ts";
+import { latestReads } from "../../latest.ts";
+import { Phones } from "./Phones.tsx";
+
+const readPhones = (): Promise<PhonesView | "failed"> =>
+  window.applycalm.getPhones().catch(() => "failed" as const);
+
+/** Whether the code that lasts until `until` is too old, which it becomes while it shows. */
+function useEnded(until: number | undefined): boolean {
+  const [ended, setEnded] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (until === undefined) return undefined;
+    // A long timer stands still while the computer sleeps, and the code's time goes on.
+    const look = () => {
+      if (Date.now() >= until) setEnded(until);
+    };
+    look();
+    const timer = setInterval(look, 1000);
+    return () => clearInterval(timer);
+  }, [until]);
+  return until !== undefined && ended === until;
+}
+
+/** The person's phones, read again at each change the app tells of. */
+export function LivePhones({ visible }: { readonly visible: boolean }) {
+  const { t } = useTranslation();
+  const [view, setView] = useState<PhonesView | "failed" | undefined>(undefined);
+  const pairing = view === undefined || view === "failed" ? null : view.pairing;
+  const ended = useEnded(pairing?.state === "code" ? pairing.until : undefined);
+  useEffect(() => {
+    const reader = latestReads(setView);
+    const load = () => void reader.read(readPhones);
+    load();
+    const stop = window.applycalm.onPhonesChanged(load);
+    return () => {
+      stop();
+      reader.stop();
+    };
+  }, []);
+  // A code or a question nobody looks at any more is put away, and a phone that asks is refused.
+  useEffect(() => (visible ? () => void window.applycalm.stopPairing() : undefined), [visible]);
+  if (view === undefined) return null;
+  if (view === "failed")
+    return (
+      <p role="alert" className="px-4 text-small text-danger">
+        {t("settings.phones.loadFailed")}
+      </p>
+    );
+  return <Phones view={view} codeEnded={ended} actions={window.applycalm} />;
+}

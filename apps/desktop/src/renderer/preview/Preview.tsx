@@ -19,6 +19,7 @@ import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data
 import { AdvancedSettings } from "../settings/AdvancedSettings.tsx";
 import { Sites } from "../settings/BrowserSettings.tsx";
 import { type DataActions, DataSettings } from "../settings/DataSettings.tsx";
+import { type PhoneActions, Phones } from "../settings/phones/Phones.tsx";
 import { sectionInRoute } from "../settings/sections.ts";
 import { SettingsContent } from "../settings/SettingsContent.tsx";
 import { SettingsWindow } from "../settings/SettingsWindow.tsx";
@@ -37,6 +38,7 @@ import { ERRORS } from "./data/errors.ts";
 import { previewCvsView, previewCvToEdit } from "./data/cvs-view.ts";
 import { APPLICATIONS, NOW, PERSON, SETTLED, WORKING_ON } from "./data/index.ts";
 import { findKept } from "./data/others.ts";
+import { phonesView } from "./data/phones.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
 import { SITES } from "./data/sites.ts";
 
@@ -188,6 +190,16 @@ const MADE_UP_DATA: DataActions = {
   copyDiagnostics: () => Promise.resolve(""),
 };
 
+/** Phones' buttons in the preview, which change nothing. */
+const MADE_UP_PHONES: PhoneActions = {
+  turnPhoneAccess: () => Promise.resolve(),
+  otherPhonePort: () => Promise.resolve(),
+  showPhoneCode: () => Promise.resolve(),
+  stopPairing: () => Promise.resolve(),
+  answerPhone: () => Promise.resolve(),
+  removePhone: () => Promise.resolve(),
+};
+
 /** The person's settings as they are, with a choice that saves nothing. */
 const unsaved = (state: SettingsState): SettingsState => ({
   ...state,
@@ -202,6 +214,7 @@ const unsaved = (state: SettingsState): SettingsState => ({
 function PreviewSettings({ route, state, first }: PreviewProps & { readonly first: boolean }) {
   const behind = first ? "first" : "workspace/new";
   const section = sectionInRoute(route);
+  const phonesState = /^settings\/phones\/(.+)$/.exec(route)?.[1];
   const sites = <Sites view={{ sites: first ? [] : SITES }} onRevoke={keep} revokeFailed={false} />;
   return (
     <>
@@ -221,6 +234,13 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
           state={state}
           providers={<PreviewProviders route={route} first={first} />}
           sites={sites}
+          phones={
+            <Phones
+              view={phonesView(phonesState, first)}
+              codeEnded={phonesState === "ended"}
+              actions={MADE_UP_PHONES}
+            />
+          }
           data={<DataSettings actions={MADE_UP_DATA} />}
           advanced={
             // Each address draws its own first state, as a visit to it alone does.

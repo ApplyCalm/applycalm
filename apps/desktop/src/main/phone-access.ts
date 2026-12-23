@@ -19,7 +19,7 @@ const LOOK_MS = 10_000;
 const [FIRST_PORT, LAST_PORT] = [20_000, 32_000];
 const PORTS_TRIED = 20;
 
-interface PhoneAccessOptions {
+export interface PhoneAccessOptions {
   /** The app's data folder, which holds this computer's key. */
   readonly data: string;
   readonly workspace: Workspace;

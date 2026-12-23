@@ -29,6 +29,7 @@ import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
+import { LivePhones } from "./settings/phones/LivePhones.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
 import { failedInRoute, providerInRoute } from "./settings/providers/provider-route.ts";
 import { isSettings, sectionInRoute } from "./settings/sections.ts";
@@ -94,6 +95,7 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
           />
         }
         sites={<LiveSites />}
+        phones={<LivePhones visible={section === "phones"} />}
         data={<DataSettings actions={window.applycalm} />}
         advanced={<AdvancedSettings state={state} />}
       />

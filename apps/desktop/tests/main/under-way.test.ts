@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../../src/shared/follow-ups.ts";
 import { SCOUT_CHANNELS } from "../../src/shared/scout.ts";
+import { PHONE_CHANNELS } from "../../src/shared/phones.ts";
 import { allOver, pageWork, type UnderWay, untilOver, workOf } from "../../src/main/under-way.ts";
 
 void test("a quit waits for work that began while it waited, and a failure ends its own caller", async () => {
@@ -42,6 +43,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     SCOUT_CHANNELS.stop,
     SCOUT_CHANNELS.start,
     SCOUT_CHANNELS.dismiss,
+    PHONE_CHANNELS.removePhone,
   ])
     assert.equal(workOf(channel), pageWork);
   for (const channel of [CHANNELS.getJob, CHANNELS.chooseCvFiles, CHANNELS.sendHeldForm])

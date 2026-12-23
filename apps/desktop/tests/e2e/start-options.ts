@@ -1,6 +1,6 @@
 // What a test can ask of the app it starts, beside the values it reads from its environment.
 /** The test's own server, which answers in place of the systems whose job lists are read. */
-export interface SystemsCue {
+interface SystemsCue {
   readonly APPLYCALM_JOB_SYSTEMS?: string;
 }
 
@@ -28,3 +28,18 @@ export const switchesOf = (
   ...(siteHere === undefined ? [] : [resolverRules(siteHere)]),
   ...(withoutGpu === true ? ["--disable-gpu"] : []),
 ];
+
+/** Where the test build fails on cue (test-run.ts). */
+export interface Cues extends SystemsCue {
+  /** Use a scripted CLI from the test's provider root for a complete turn. */
+  readonly APPLYCALM_FAKE_HARNESS?: "";
+  readonly HOME?: string;
+  readonly OPENAI_API_KEY?: "synthetic";
+  readonly MISTRAL_API_KEY?: "synthetic";
+  readonly APPLYCALM_FAIL?: "start" | "moves";
+  readonly CODEX_HOME?: string;
+  /** Where phones reach the app. Without it the app is on no network. */
+  readonly APPLYCALM_PHONE_ADDRESSES?: "127.0.0.1";
+  /** How long a provider's sign-in may take, in milliseconds. */
+  readonly APPLYCALM_SIGN_IN_MS?: string;
+}

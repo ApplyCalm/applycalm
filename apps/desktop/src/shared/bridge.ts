@@ -8,7 +8,7 @@ import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { SheetInput } from "./cv-sheet.ts";
 import type { CvEditInput, CvRow, CvTemplateInput, CvToEdit } from "./cvs.ts";
-import type { ErrorsSeen } from "./errors.ts";
+import type { ErrorsBridge } from "./errors.ts";
 import type { JobLinkBridge } from "./job-link.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
@@ -95,6 +95,7 @@ import type {
   SavedSearch,
   SearchAgentPick,
 } from "./searches.ts";
+import type { PhonesBridge } from "./phones.ts";
 import { THREAD_CHANNELS, type ThreadsBridge } from "./threads.ts";
 import type { BackupBridge } from "./backup.ts";
 
@@ -244,7 +245,14 @@ export const CHANNELS = {
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge
-  extends BackupBridge, JobLinkBridge, JobStops, MessageCalls, ThreadsBridge {
+  extends
+    BackupBridge,
+    ErrorsBridge,
+    JobLinkBridge,
+    JobStops,
+    MessageCalls,
+    PhonesBridge,
+    ThreadsBridge {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;
   /** Saves one change and answers with the settings as saved. */
@@ -530,12 +538,4 @@ export interface ApplyCalmBridge
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
   /** Calls `listener` with the application of a notification the person pressed. */
   readonly onOpenApplication: (listener: (application: string) => void) => () => void;
-  /** The errors nothing caught since the app started or the person dismissed them, if any. */
-  readonly getErrors: () => Promise<ErrorsSeen | undefined>;
-  /** The person's Dismiss: the page shows none until the next error. */
-  readonly dismissErrors: () => Promise<void>;
-  /** The person's Show log file: the system's file manager opens its folder, with it chosen. */
-  readonly showErrorLog: () => Promise<void>;
-  /** Calls `listener` at each error nothing caught, and returns the way to stop. */
-  readonly onErrorsChanged: (listener: () => void) => () => void;
 }

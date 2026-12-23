@@ -25,6 +25,7 @@ The folder holds:
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins
 - your settings, and the sign-ins of Codex accounts you added beside your main one
+- the phones you allowed to connect, by the name each gave, its public key and when it last connected, and the key that phones know this computer by
 - the whole workspace you had before each time you restored a copy, in Settings or when ApplyCalm could not start, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
 - a log of errors, which can hold some of your data
 
@@ -70,6 +71,14 @@ On Windows and Linux, the spell checker downloads its dictionary from Google. Go
 
 If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor's own install script, which downloads the tool.
 
+## When you connect a phone
+
+Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is open, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network can see that something listens. You can turn Phone access off there. Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server.
+
+A phone needs the code you show in Settings and your **Allow**. You can remove it there at any time, which cuts it off at once. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
+
+A copy you made with **Export workspace** names your phones, without this computer's key. When you restore a copy, no phone is allowed any more, and you add each one again.
+
 ## Delete it all
 
 1. If you signed in to Codex or gave it an API key in ApplyCalm, open **Settings**, then **Providers**, and sign out there. Codex keeps your main sign-in in its own folder, usually `~/.codex`, so deleting ApplyCalm's folder leaves it. Signing out also signs out other programs that use that folder.
@@ -85,7 +94,7 @@ A copy you made with **Export workspace** stays where you saved it. What reached
 
 ApplyCalm never deletes the workspaces it kept from a restore. When you no longer need one, quit ApplyCalm and delete that folder.
 
-You can remove a saved answer, a profile entry or a confirmed site in the app.
+You can remove a saved answer, a profile entry, a confirmed site or a phone in the app.
 
 To delete an employer you follow, open **Applications**, then **Employers you follow**, and press **Stop following**. This removes the employer and the jobs found on its list. Applications you started stay.
 
