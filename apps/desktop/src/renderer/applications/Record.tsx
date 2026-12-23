@@ -17,6 +17,7 @@ import { closedBeforeApplying } from "./closed-posting.ts";
 import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
 import { JobSearchPicker, type SearchMoves } from "./JobSearchPicker.tsx";
+import { ApplicationCrumb } from "./SearchCrumb.tsx";
 import { SnoozePicker } from "./SnoozePicker.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
@@ -356,6 +357,7 @@ export function ApplicationRecord({
     >
       <header className="flex flex-col gap-3 border-b border-line px-6 pt-4 pb-4">
         <div className="min-w-0">
+          <ApplicationCrumb application={kept.id} />
           <h2 id={id} className="text-title leading-snug font-medium">
             <bdi>{kept.role}</bdi>
           </h2>
