@@ -1,4 +1,9 @@
 // What a test can ask of the app it starts, beside the values it reads from its environment.
+/** The test's own server, which answers in place of the systems whose job lists are read. */
+export interface SystemsCue {
+  readonly APPLYCALM_JOB_SYSTEMS?: string;
+}
+
 export interface StartOptions {
   readonly preserveTabScheme?: boolean;
   /** A site that is this computer, and no other site is found then. */
