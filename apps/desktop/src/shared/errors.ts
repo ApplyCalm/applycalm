@@ -7,6 +7,8 @@ export const ErrorsSeenSchema = Schema.Struct({
   openCodeCheckOnly: Schema.optionalKey(Schema.Literal(true)),
   /** Set when this start went back from a restored workspace to the one before it. */
   restoreUndone: Schema.optionalKey(Schema.Literal(true)),
+  /** Set when the window's page crashed or got stuck, and came back. */
+  windowBack: Schema.optionalKey(Schema.Literal(true)),
   /** How many came since the app started, or since the person last dismissed them. */
   count: Schema.Number,
   /** When the first and the latest came, as ISO times. */

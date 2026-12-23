@@ -69,6 +69,7 @@ import { activityCheck, hideSystem, noticesByFile, testRun } from "./test-run.ts
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { pageWork } from "./under-way.ts";
 import { windowPlace } from "./window-keep.ts";
+import { recoverWindow } from "./window-recovery.ts";
 import { SMALLEST } from "./window-place.ts";
 import type { ActiveTime } from "./active-time.ts";
 import { watchActive } from "./watch-active.ts";
@@ -416,6 +417,8 @@ async function start(): Promise<void> {
   stops.push(imports.quit, runs.quit, endVendors, active.leaves);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
+  // A page that crashes before this is a start that failed, which says so itself.
+  recoverWindow(window, text, caught.windowCrashed);
   void runs.goOnAfterRestart(going).catch(caught.actionFailed);
 }
 

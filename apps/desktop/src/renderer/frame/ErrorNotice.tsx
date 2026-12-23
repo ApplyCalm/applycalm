@@ -18,6 +18,7 @@ function useTitle(seen: ErrorsSeen): string {
   const { t } = useTranslation();
   if (seen.openCodeCleanup && !seen.openCodeCheckOnly) return t("errors.openCodeCleanup");
   if (seen.restoreUndone) return t("errors.restoreUndone");
+  if (seen.windowBack) return t("errors.windowBack");
   if (seen.openCodeCheckOnly) return t("errors.openCodeModelCleanup");
   return t("errors.title");
 }

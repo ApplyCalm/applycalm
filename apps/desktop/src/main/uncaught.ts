@@ -13,6 +13,8 @@ export interface CaughtErrors {
   readonly deletionFailed: (kind?: "openCodeCleanup" | "openCodeCleanupModels") => void;
   /** Says that a start went back from the restored workspace, which is now in the folder `kept`. */
   readonly restoreUndone: (kept: string) => void;
+  /** Says that the window's page ended, for the reason `why`, and is on its way back. */
+  readonly windowCrashed: (why: string) => void;
   /** Serves the page's calls behind the notice, and tells `window`'s page of each new error. */
   readonly serve: (window: BrowserWindow) => void;
 }
@@ -47,6 +49,10 @@ export function catchUncaught(log: ErrorLog): CaughtErrors {
     },
     restoreUndone: (kept) => {
       log.write(`The restored workspace is kept in ${kept}`, "restoreUndone", new Date());
+      tell();
+    },
+    windowCrashed: (why) => {
+      log.write(why, "windowBack", new Date());
       tell();
     },
     serve: (window) => {
