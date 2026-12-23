@@ -1,5 +1,6 @@
 import type { BrowserWindow, WebContents } from "electron";
 import { lookOf, setLook } from "./look.ts";
+import { ownLoad } from "./own-load.ts";
 import { opensPage, pageEmptied } from "./page-owners.ts";
 
 type Failure = { readonly failed: "ERR_FAILED" | "ERR_TIMED_OUT" };
@@ -92,7 +93,7 @@ export async function emptyPage(page: WebContents): Promise<void> {
   page.on("will-prevent-unload", leave);
   page.prependOnceListener("did-navigate", commit);
   try {
-    await page.loadURL(EMPTY);
+    await ownLoad(page, EMPTY);
   } finally {
     page.off("will-prevent-unload", leave);
     page.off("did-navigate", commit);

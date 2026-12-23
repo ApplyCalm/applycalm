@@ -54,6 +54,7 @@ void test(
         quiet: "Careers at Orchard Lane, quiet",
         quietSays: [],
         afterSwitch: { refused: "host_not_found" },
+        emptied: "about:blank",
       },
     ]);
     assert.ok(!forms.requests.some((request) => request.path === "/inside-only"));
