@@ -6,6 +6,7 @@ import type { OnBeforeRequestListenerDetails, Session, WebContents } from "elect
 import { personLetsGo, requestOver, waitsStill } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { siteOf as webSiteOf } from "./guard/site.ts";
+import { pressedAfter } from "./presses.ts";
 import { askOf, onceEach } from "./repeats.ts";
 
 /** A form a tab holds: its id, which Send it names once, its tab, and the site it goes to. */
@@ -54,8 +55,8 @@ interface Holding extends Also {
   /** The frame that sent it, by its frame tree node, found again when it must stop. */
   readonly frame: number | undefined;
   readonly watch: FormWatch;
-  /** Whether a script of the page sent it, so no page load waits on it. */
-  readonly script: boolean;
+  /** When it went on a line of its own, since a press sent only what another site gets. */
+  readonly aside?: number | undefined;
   /** The other requests the same press of the agent's led to, which go or stop with it. */
   readonly also: Also[];
 }
@@ -64,7 +65,9 @@ interface Holding extends Also {
 interface Also {
   readonly request: number;
   /** What it asks of its site, by which one the page sends again is known (repeats.ts). */
-  readonly ask: string | undefined;
+  readonly ask: string;
+  /** Whether a script of the page sent it, so no page load waits on it. */
+  readonly script: boolean;
   /** The address it goes to, whose site alone Send it lets it go to. */
   readonly url: string;
   readonly answer: Answer;
@@ -213,9 +216,9 @@ function stopOthers(holding: Holding, from = -Infinity): void {
  */
 function replace(prior: Holding, frame: number | undefined): Also[] {
   forget(prior);
-  const { request, ask, url, answer, at } = prior;
+  const { request, ask, script, url, answer, at } = prior;
   const others = prior.also.splice(0);
-  if (prior.script) return [{ request, ask, url, answer, at }, ...others];
+  if (script) return [{ request, ask, script, url, answer, at }, ...others];
   // A newer form from the same frame has already ended the older one's navigation.
   if (prior.frame === frame) answer({ cancel: true });
   else stopIn(prior);
@@ -243,8 +246,8 @@ export function holdForm(
   const prior = heldIn.get(page.id);
   const one = {
     request: details.id,
-    // A load the browser waits on is none a script can take the place of, so it goes too.
-    ask: script ? askOf(details) : undefined,
+    ask: askOf(details),
+    script,
     url: details.url,
     answer,
     at: Date.now(),
@@ -256,7 +259,7 @@ export function holdForm(
   }
   const frame = details.frame?.frameTreeNodeId;
   const also = prior === undefined ? [] : replace(prior, frame);
-  show({ page, watch, frame, script, ...one, also }, prior?.form.id ?? lapsedIn(page));
+  show({ page, watch, frame, ...one, also }, prior?.form.id ?? lapsedIn(page));
 }
 
 /** Holds `sent` on a line of its own, or on the line of the form `replaced`. */
@@ -269,14 +272,30 @@ function show(sent: Omit<Holding, "form">, replaced?: string): void {
   sent.watch.held(form, replaced);
 }
 
-/** Puts `others`, held with `sent`, which just went, on a line of their own, if one can show them. */
+/**
+ * Puts `others`, held with `sent`, which just went, on a line of their own, if one can show them. A
+ * press that sent `sent` is no yes to another site, so those that go to one wait for the next.
+ */
 function waitAgain(sent: Holding, others: readonly Also[]): boolean {
   const [first, ...also] = others;
   if (first === undefined) return false;
   const shows = !sent.page.isDestroyed() && sent.watch.takes(sent.form.tab);
-  if (shows) show({ ...sent, ...first, script: true, also });
+  if (shows) show({ ...sent, ...first, also, aside: Date.now() });
   else for (const { answer } of others) answer({ cancel: true });
   return shows;
+}
+
+/**
+ * Whether `page` holds something for the site of `url` that no press of the person's was a yes to: a
+ * press in the page is one to the page's own site and to the one its line names, and what waits on a
+ * line since another press needs a new one.
+ */
+export function forAnother(page: WebContents, url: string): boolean {
+  const holding = page.isDestroyed() ? undefined : heldIn.get(page.id);
+  if (holding === undefined || sameSite(page.getURL(), url)) return false;
+  const { aside } = holding;
+  if (sameSite(holding.url, url)) return aside !== undefined && !pressedAfter(page, aside);
+  return holding.also.some((one) => sameSite(one.url, url));
 }
 
 /**
@@ -290,15 +309,17 @@ export function sentByPerson(
   details: OnBeforeRequestListenerDetails,
 ): Promise<void> | undefined {
   const holding = heldIn.get(page.id);
+  if (holding === undefined) return undefined;
   const ask = askOf(details);
-  if (holding === undefined || ask === undefined) return undefined;
   const others = holding.also.splice(0).filter((one) => one.ask !== ask);
-  if (!holding.script || holding.ask !== ask) {
+  if (holding.ask !== ask) {
     holding.also.push(...others);
     return undefined;
   }
   forget(holding);
   sending.set(details.id, holding);
+  // A form the browser itself sent would keep its frame loading for ever.
+  if (!holding.script) stopIn(holding);
   // What the page sends next goes on the person's own press, whatever still waits.
   queueMicrotask(() => void waitAgain(holding, others));
   return holding.watch.letGo?.(holding.form);

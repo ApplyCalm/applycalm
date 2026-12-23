@@ -1,64 +1,46 @@
 // Whether a request a page sends is one it sent before: a page that hears no answer sends its form
 // again, and the site must get it once (ARCHITECTURE §4.4). A change here is the owner's to read
 // line by line (rule 28).
-
-/** A part of a body, as Electron gives it: its bytes, or none for a file, whose content it keeps. */
-interface Part {
-  readonly bytes?: Buffer;
-}
+import { type Body, formIn } from "./fields.ts";
 
 /** A request as the session tells of it, which leaves its body out when it has none. */
 interface Asked {
   readonly method: string;
   readonly url: string;
-  readonly uploadData?: readonly Part[];
+  readonly uploadData?: Body;
 }
-
-// Chromium parts the fields of a form by a mark of its own for each request.
-const BOUNDARY = /------WebKitFormBoundary[0-9A-Za-z]{16}/g;
 
 /**
- * What the request of `details` asks of its site: the same words as those of another request when
- * it only sends that one again. None for a body with a file or a stream in it: Electron tells
- * nothing of what that holds, so another file of the same name would look the same.
+ * What the request of `details` asks of its site: the same as another when it may only send that one
+ * again. A form asks the same whichever way it is written. Electron tells nothing of what a file
+ * holds, so two files of one name in one field are taken for one.
  */
-export function askOf({ method, url, uploadData = [] }: Asked): string | undefined {
-  const words = uploadData.flatMap(({ bytes }) => bytes?.toString("latin1") ?? []);
-  if (words.length < uploadData.length) return undefined;
-  return JSON.stringify([method, url, words.map((each) => each.replaceAll(BOUNDARY, ""))]);
+export function askOf({ method, url, uploadData = [] }: Asked): string {
+  const words = uploadData.map(({ bytes }) => bytes?.toString("latin1") ?? null);
+  return JSON.stringify([method, url, formIn(uploadData) ?? words]);
 }
 
-/** A request held for the person, with what it asks when that is known. */
+/** A request held for the person, with what it asks. */
 interface Held {
   readonly request: number;
-  readonly ask: string | undefined;
-  /** When the page sent it. */
-  readonly at: number;
+  readonly ask: string;
+  /** Whether a script of the page sent it. A load the browser waits on would else never end. */
+  readonly script: boolean;
 }
 
-// A page sends again only once it has heard nothing for a while. What it sends sooner than this
-// after the same request is no retry, as a page may save many alike at one moment.
-const AT_ONCE_MS = 500;
-
 /**
- * `all` in the order their page sent them, without those it sent again: only the newest try goes,
- * whose answer the page still waits for. The others get no answer, since a page told that one
- * failed would send it again. One sent again after another request is no repeat, as an answer
- * changed and changed back is not.
+ * `all` in the order their page sent them, each once, however often it was sent: one press sends one
+ * application. The newest try goes, whose answer the page still waits for, or the browser's own form
+ * in place of a script's. The others get no answer, since a page told that one failed would send it
+ * again.
  */
 export function onceEach<A extends Held>(all: readonly A[]): A[] {
-  const going: A[] = [];
-  // The newest try of the last request, which are several when they were sent at one moment.
-  let newest: A[] = [];
+  const going = new Map<string, A>();
   for (const one of all.toSorted((a, b) => a.request - b.request)) {
-    const before = newest.at(-1);
-    const again = before?.ask !== undefined && before.ask === one.ask;
-    if (again && one.at - before.at < AT_ONCE_MS) {
-      newest.push(one);
-      continue;
-    }
-    if (!again) going.push(...newest);
-    newest = [one];
+    if (one.script && going.get(one.ask)?.script === false) continue;
+    // Taken out first, so it stands where its newest try does.
+    going.delete(one.ask);
+    going.set(one.ask, one);
   }
-  return [...going, ...newest];
+  return [...going.values()];
 }

@@ -69,8 +69,20 @@ async function sendsOnce(tab: Tab) {
   return { sent, sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
 }
 
+/** Send it for an application its page sent on both sides of a draft. */
+async function sendsBetween(tab: Tab) {
+  await actOn(tab, { kind: "click", name: "Next page" });
+  await triesAll(tab.page);
+  const ended = nextEnd(tab);
+  sendForm(tab.held.at(-1)?.id ?? "");
+  await ended;
+  await settles(tab.page);
+  personActs(tab.page);
+  return { sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
+}
+
 /** Send it for two files its page sent apart, whose requests differ only in what the files hold. */
-async function sendsBoth(tab: Tab) {
+async function sendsAlike(tab: Tab) {
   await actOn(tab, { kind: "click", name: "Next part" });
   await triesAll(tab.page);
   const ended = nextEnd(tab);
@@ -114,6 +126,51 @@ async function submitsOnce(tab: Tab) {
     sites: sitesOf(tab).length,
     ends: tab.ends.splice(0),
   };
+}
+
+/** The person's own press of Submit once its page does `submits`, and what is left on the line. */
+async function submitsAs(tab: Tab, submits: string) {
+  const asks = (script: string) => tab.page.mainFrame.executeJavaScript(script);
+  await asks(`window.submits = ${submits}; null`);
+  const ended = nextEnd(tab);
+  await personSubmits(tab.page);
+  await asks('fetch("/links").then(() => null)');
+  // Nothing is left to send, and a line that still waits ends here.
+  const again = sendForm(tab.held.at(-1)?.id ?? "");
+  await ended;
+  dropForms();
+  personActs(tab.page);
+  return { again, sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
+}
+
+/** The browser's own form on the person's Submit, while a script's try of the same waits. */
+async function submitsForm(tab: Tab) {
+  await actOn(tab, { kind: "click", name: "Next room" });
+  return submitsAs(tab, '() => document.querySelector("form").requestSubmit()');
+}
+
+/** A script's form on the person's Submit, while the browser's own one of the same waits. */
+async function submitsOver(tab: Tab) {
+  await actOn(tab, { kind: "click", name: "Next topic" });
+  await tab.page.mainFrame.executeJavaScript("window.tried.then(() => null)");
+  return submitsAs(tab, "window.posts");
+}
+
+/** The person's Submit, while what the page tells another site waits for a yes of its own. */
+async function submitsApart(tab: Tab) {
+  await actOn(tab, { kind: "click", name: "Next floor" });
+  await settles(tab.page);
+  const apart = new Promise<void>((done) => tab.waiting.push(done));
+  await inPage(tab.page, "window.submits = applies; null");
+  const ended = nextEnd(tab);
+  await personSubmits(tab.page);
+  await Promise.all([ended, apart]);
+  // The page tries the other site again while the person's press still counts for it.
+  await inPage(tab.page, "window.tells(); null");
+  await settles(tab.page);
+  dropForms();
+  personActs(tab.page);
+  return { sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
 }
 
 /** Send it for two requests, of which the site leaves one without an answer. */
@@ -192,8 +249,12 @@ async function gapsIn(tab: Tab) {
   return {
     holdsKey: await holdsKey(tab),
     sendsOnce: await sendsOnce(tab),
-    sendsBoth: await sendsBoth(tab),
+    sendsBetween: await sendsBetween(tab),
+    sendsAlike: await sendsAlike(tab),
     submitsOnce: await submitsOnce(tab),
+    submitsForm: await submitsForm(tab),
+    submitsOver: await submitsOver(tab),
+    submitsApart: await submitsApart(tab),
     tellsOfBoth: await tellsOfBoth(tab),
     tellsOfForm: await tellsOfForm(tab),
     endsLoad: await endsLoad(tab),

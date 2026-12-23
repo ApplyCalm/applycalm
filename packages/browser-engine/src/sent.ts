@@ -6,6 +6,7 @@ import {
   noteSocket,
   pageGone,
   pressedPages,
+  sends,
   type Sent,
   weighNobodys,
   weighSent,
@@ -13,6 +14,7 @@ import {
 import {
   type Answer,
   cancelForm,
+  forAnother,
   type FormWatch,
   holdForm,
   loadsPage,
@@ -53,12 +55,16 @@ function mayUse(page: object, referrer: string): boolean {
 function weighWorkers(details: OnBeforeRequestListenerDetails, sent: Sent, at: number): boolean {
   const { referrer } = details;
   const of = (page: object) => mayUse(page, referrer);
+  const pages = openPages().filter(of);
+  // No line can show a worker's request, so what no press was a yes to is stopped.
+  const another = pages.filter((page) => sends(sent) && forAnother(page, sent.url));
+  for (const page of another) refuseWorkers(page);
+  if (another.length > 0) return false;
   // The person just pressed in a page the worker may send for, so what it sends is theirs, though
   // the agent's press may still count in another tab of its site.
-  if (openPages().some((page) => of(page) && (mayPost(page, at) || letGoJust(page, at))))
-    return true;
+  if (pages.some((page) => mayPost(page, at) || letGoJust(page, at))) return true;
   // A worker that passes on what its page asks sends the form the page sends for an answer.
-  const forms = openPages().filter((page) => of(page) && sendsForm(page, details, at));
+  const forms = pages.filter((page) => sendsForm(page, details, at));
   for (const page of forms) holdsForm(page, details, at);
   const fate = weighNobodys(sent, at, of);
   if (fate === "hold") for (const page of pressedPages(at).filter(of)) refuseWorkers(page);
@@ -82,6 +88,17 @@ export function refuse(
   else holdForm(page, details, answer, watch);
 }
 
+/** Lets the request of `details` go on the person's own press in `page`, once a note says so. */
+export function letGo(
+  page: WebContents,
+  details: OnBeforeRequestListenerDetails,
+  answer: Answer,
+): void {
+  const noted = sentByPerson(page, details);
+  if (noted === undefined) answer({ cancel: false });
+  else void noted.finally(() => answer({ cancel: false }));
+}
+
 /**
  * Weighs a request that is no posted form, as a script's or a form that carries its fields in its
  * address: what the agent's press led to waits for the person (agent-press.ts).
@@ -94,12 +111,12 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   if (type === "webSocket" && page !== undefined) noteSocket(page, url);
   if (page === undefined) return answer({ cancel: !weighWorkers(details, sent, at) });
   const pressed = mayPost(page, at);
+  const another = sends(sent) && forAnother(page, url);
   const form = !pressed && sendsForm(page, details, at);
   if (form) holdsForm(page, details, at);
   const weighed = weighSent(page, { ...sent, pressed }, at);
-  const fate = form && weighed === "pass" ? "hold" : weighed;
-  const noted = fate === "pass" && pressed ? sentByPerson(page, details) : undefined;
-  if (noted !== undefined) return void noted.finally(() => answer({ cancel: false }));
+  const fate = another || (form && weighed === "pass") ? "hold" : weighed;
+  if (fate === "pass" && pressed) return letGo(page, details, answer);
   if (fate !== "hold") return answer({ cancel: fate === "drop" });
   refusePost(page);
   refuse(page, details, answer);
