@@ -28,8 +28,8 @@ interface System {
   readonly feed: (board: string) => string;
   /** The jobs of a feed, unread, or undefined when the answer is no feed. */
   readonly list: (answer: unknown) => readonly unknown[] | undefined;
-  /** What one of them says, or undefined for one that is odd or that the system hides. */
-  readonly read: (job: unknown) => Told | undefined;
+  /** What one of them says, "hidden" for one the system keeps off its page, or undefined for an odd one. */
+  readonly read: (job: unknown) => Told | "hidden" | undefined;
   /** What stands before a job's id in the path of its page. */
   readonly before: readonly string[];
 }
@@ -54,8 +54,9 @@ const GREENHOUSE: System = {
   list: jobsOf,
   read: (job) => {
     const told = Option.getOrUndefined(Schema.decodeUnknownOption(GreenhouseJob)(job));
+    if (told === undefined) return undefined;
     // Null is a prospect post, which takes a CV for no job in particular.
-    if (told === undefined || told.internal_job_id === null) return undefined;
+    if (told.internal_job_id === null) return "hidden";
     const { id, title, location, absolute_url: address } = told;
     return { job: String(id), title, place: location?.name, address, elsewhere: true };
   },
@@ -95,7 +96,8 @@ const ASHBY: System = {
   list: jobsOf,
   read: (job) => {
     const told = Option.getOrUndefined(Schema.decodeUnknownOption(AshbyJob)(job));
-    if (told === undefined || told.isListed === false) return undefined;
+    if (told === undefined) return undefined;
+    if (told.isListed === false) return "hidden";
     return { title: told.title, place: told.location, address: told.jobUrl };
   },
   before: [],
@@ -200,7 +202,10 @@ export function jobsIn(board: Board, answer: string): readonly FoundJob[] | unde
   if (all === undefined) return undefined;
   const told = all.map(read).filter((job) => job !== undefined);
   if (all.length > 0 && told.length === 0) return undefined;
-  const jobs = told.map((job) => foundJob(board, job)).filter((job) => job !== undefined);
+  const jobs = told
+    .filter((job) => job !== "hidden")
+    .map((job) => foundJob(board, job))
+    .filter((job) => job !== undefined);
   return [...new Map(jobs.map((job) => [job.job, job])).values()];
 }
 

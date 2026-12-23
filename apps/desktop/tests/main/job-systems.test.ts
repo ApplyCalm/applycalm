@@ -144,6 +144,11 @@ void test("a title loses what could hide or turn round the words beside it, and 
 void test("an empty list is a list, and an answer in another shape is none", () => {
   assert.deepEqual(jobsIn(ORCHARD, '{"jobs":[]}'), []);
   assert.deepEqual(jobsIn(MILLPOND, "[]"), []);
+  // A list whose every job the system hides is empty too.
+  const prospects = { jobs: [greenhouse({ internal_job_id: null })] };
+  assert.deepEqual(jobsIn(ORCHARD, JSON.stringify(prospects)), []);
+  const unlisted = { jobs: [ashbyJob("8c1d-1", { isListed: false })] };
+  assert.deepEqual(jobsIn(KESTREL, JSON.stringify(unlisted)), []);
   for (const answer of ["", "<!doctype html>", "{}", "[]", '{"jobs":{}}', '{"jobs":[{"id":1}]}'])
     assert.equal(jobsIn(ORCHARD, answer), undefined, answer);
 });

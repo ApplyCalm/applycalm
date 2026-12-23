@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Read a list whose jobs are all hidden as empty, and find a word after a hyphen in a job's title.
 - 2026-12-23 Read the public job lists of followed employers about once a day, one at a time, and keep what is new.
 - 2026-12-23 Keep the employers a person follows and the new jobs of each one's public job list, for the job scout.
 - 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
@@ -53,14 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
 - 2026-12-23 A folded run hides its helpers that are over, and Stop on a helper is a red square level with its task.
 - 2026-12-23 Read a waiting step of the agent out before a helper's end, where the end dropped it.
-- 2026-12-23 Say when the app's quit cut a helper off, why one failed and when its end was not kept, and leave agents that never ran out of the record.
-- 2026-12-23 A helper stopped while it starts makes no folder and sends nothing to its AI.
-- 2026-12-23 Hold the person's Stop on a helper that is still starting, and let one that was not saved fail.
-- 2026-12-23 Show each helper an agent asked in the feed with its own Stop, list who worked in the record, and tell a screen reader of a helper's end.
-- 2026-12-23 Let a scripted call in a test wait for the person to act.
-- 2026-12-23 Keep what a helper was asked and how it ended, and let one be stopped while its turn goes on.
-- 2026-12-23 Give the app clean greys, an orange accent and colours for statuses and companies, and draw the agent picker as T3 Code does.
-- 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
-- 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
-- 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
-- 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
