@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `phone-link`, `waiting-line`, `helper-models`, `field-picker` and `own-setup-approvals`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `waiting-line`, `helper-models`, `field-picker` and `own-setup-approvals`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,8 +24,17 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
 - 2026-12-23 Shorten the words about a job's link, so its notice and the bookmark say what is lost and what to press.
 - 2026-12-23 Move the handlers of the settings out of main.ts, which had reached its line limit.
+- 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
+- 2026-12-23 Keep what is typed in Settings when a job's link comes, let a job wait while a message is being sent, and say when the bookmark could not be copied.
+- 2026-12-23 Start the app again without the job's link after a restore.
+- 2026-12-23 Let a job's link wait while an application or unsaved words are open, keep the first address that waits, and take the keyboard before the window comes forward.
+- 2026-12-23 Offer a bookmark in Settings that opens a job's page from the person's usual browser in ApplyCalm.
+- 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
+- 2026-12-23 Add the encrypted connection between a phone and the computer: the handshake, checked against published Noise vectors, whole messages in order, what each side may say, and the one-time code. Nothing uses it before Phones in Settings.
+- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, a second connection of a phone gets in when the newer one leaves, and the page says when Off was not saved or a port is taken on one network. The page says that the phone app is not out yet, and the phones stay connected when a new port cannot be saved.
 - 2026-12-23 An agent that starts to forget things in a long thread moves to a fresh one at once (the owner).
 - 2026-12-23 Mend what the council found in the job scout: a list of another employer's jobs is unreadable, a job taken down starts nothing, a hyphenated Arabic title matches, and a list never read says which jobs will be new.
 - 2026-12-23 Fixed: a search lost the words a person sent in the very moment they cleared the older ones.
@@ -34,17 +43,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Read a list whose jobs are all hidden as empty, and find a word after a hyphen in a job's title.
 - 2026-12-23 Read the public job lists of followed employers about once a day, one at a time, and keep what is new.
 - 2026-12-23 Keep the employers a person follows and the new jobs of each one's public job list, for the job scout.
-- 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
-- 2026-12-23 Keep what is typed in Settings when a job's link comes, let a job wait while a message is being sent, and say when the bookmark could not be copied.
-- 2026-12-23 Start the app again without the job's link after a restore.
-- 2026-12-23 Let a job's link wait while an application or unsaved words are open, keep the first address that waits, and take the keyboard before the window comes forward.
-- 2026-12-23 Offer a bookmark in Settings that opens a job's page from the person's usual browser in ApplyCalm.
-- 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
-- 2026-12-23 Add the encrypted connection between a phone and the computer: the handshake, checked against published Noise vectors, whole messages in order, what each side may say, and the one-time code. Nothing uses it before Phones in Settings.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, and the page never shows a phone as connected once it has gone.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, and it says when Off was not saved or a port is taken on one network.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, a second connection of a phone gets in when the newer one leaves, and the page says when Off was not saved or a port is taken on one network.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, a second connection of a phone gets in when the newer one leaves, and the page says when Off was not saved or a port is taken on one network. The page says that the phone app is not out yet, and the phones stay connected when a new port cannot be saved.
 - 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
 - 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.
 - 2026-12-23 Copy through the main process, as the app's page may not write to the clipboard, and mend five smaller faults a review found, most of them in undo and rename.
@@ -56,21 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Wait with a search on a page until its tab has a size, so a page that was only just opened never stays at 0/0.
 - 2026-12-23 Press a letter, and no longer Shift alone, where the form test expects the person to take the tab.
 - 2026-12-23 Name a due reminder's button by what it does, tick the day already set in the row's menu, and say in Settings that Notifications decides how a reminder shows.
-- 2026-12-23 Keep one follow-up reminder for each Applied application, as a day of the person's calendar that ends when the application moves on.
-- 2026-12-23 An application that becomes Applied gets a follow-up reminder a week later, and the app tells of it once with a notification that names no company or role
-- 2026-12-23 Follow-up reminders have their screens: a mark on due rows, a line on the record, menu commands and a setting.
-- 2026-12-23 Mark the words a search is told after a clear as read, so the person can clear them too.
-- 2026-12-23 Find a command in the "/" menu by the start of its name alone, say there what the agent stops reading, and show in full ink that a cleared search needs its words.
-- 2026-12-23 Tell a job search after a clear only the first message sent since, never a note that waited or a later one.
-- 2026-12-23 A helper in the feed stands on the side of a clear it started on.
-- 2026-12-23 Leave the draft after the caret alone when the person picks /clear.
-- 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
-- 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
-- 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
-- 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
-- 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
-- 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
-- 2026-12-23 A folded run hides its helpers that are over, and Stop on a helper is a red square level with its task.
-- 2026-12-23 Read a waiting step of the agent out before a helper's end, where the end dropped it.
-- 2026-12-23 Say when the app's quit cut a helper off, why one failed and when its end was not kept, and leave agents that never ran out of the record.
-- 2026-12-23 A helper stopped while it starts makes no folder and sends nothing to its AI.

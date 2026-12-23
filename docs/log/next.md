@@ -477,6 +477,10 @@ The numbers from 443 to 459 are left for other branches.
 502. Tell the page when what a followed list answered could not be saved. `readDue` in `apps/desktop/src/main/job-scout.ts` then ends without `changed()`, and the list waits a day.
 503. Decide whether a tab may take the keyboard when its page changes by itself. Electron gives a tab the keyboard as each page opens in the window the person is in (`focusOnNavigation`), so a redirect or the agent's next page can take an Enter meant for the message box. After a job's link the tabs give it back already (`main/job-links.ts`). Switched off, a sign-in window and an address the person typed need the keyboard given to them instead (`tab.ts`, review of `open-link`).
 504. Hold the window back while one of the app's own file pickers is open, as a job's link already does for a site's box (`main/job-links.ts`). On Windows and Linux an Enter meant for the browser may answer the picker. Five calls in four files of `src/main` open one, and the message box's file fields open Chromium's own (review of `open-link`).
+505. Keep `phone-access.key` from an AI that runs with the person's own setup. Such an AI can read every file of the person's, this key too, and could then answer a phone in the computer's name (`phone-key.ts`, builder of `phone-link`).
+506. Say on the Phones page what to do when the list of phones cannot be read. The message says only that it failed (`LivePhones.tsx`, builder of `phone-link`).
+507. Follow no employer without a name. `placeAt` takes a public list's address whose employer is blank or punctuation alone, such as `jobs.ashbyhq.com/%20` or `boards.greenhouse.io/---`, and keeps an empty name (council of `job-scout`).
+508. Take the Greenhouse jobs whose address is the framed form (`embed/job_app?for=…&token=…`). `foundJob` turns every one of them away, so such an employer's list shows none (council of `job-scout`).
 
 ## Crash recovery
 
