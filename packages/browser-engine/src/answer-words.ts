@@ -1,6 +1,8 @@
 // Words of a form that ask nothing, in the languages whose thank-you pages ApplyCalm reads
 // (ARCHITECTURE §12): which part of an answer goes in a field, how to answer, and "Choose your …".
 // Each only sends the search for a field's question further out, so more of them hide no question.
+// Words with an odd character are none of these, so the guard still sees it (guard/odd.ts).
+import { holdsOdd } from "./guard/odd.ts";
 
 /** `text` with no accents, vowel marks, direction marks or marks of a required field. */
 const bare = (text: string) =>
@@ -93,11 +95,12 @@ const CHOOSES = new RegExp(
 );
 
 /** Whether `word` names only a part of an answer, as "Monat" and "年" do. */
-export const isPart = (word: string) => PARTS.has(squashed(word));
+export const isPart = (word: string) => PARTS.has(squashed(word)) && !holdsOdd(word);
 
 /** Whether `words` as a whole say only how to answer, as "Bitte wählen" does. */
 export const onlyHow = (words: string) =>
+  !holdsOdd(words) &&
   HOW.has(squashed(words.replaceAll(/^[-–—\s(（【]+|[-–—\s.…。:：)）】]+$/gu, "")));
 
 /** Whether `words` say what to choose, as "Wählen Sie Ihr Jahr" under "Geburtsjahr" does. */
-export const saysChoose = (words: string) => CHOOSES.test(bare(words));
+export const saysChoose = (words: string) => CHOOSES.test(bare(words)) && !holdsOdd(words);

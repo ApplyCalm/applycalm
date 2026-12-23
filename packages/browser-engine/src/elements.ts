@@ -2,6 +2,7 @@
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
 import { isPart, onlyHow } from "./answer-words.ts";
+import { holdsOdd } from "./guard/odd.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
 export interface Seen {
@@ -77,6 +78,12 @@ const ESCAPES = new Map([
   ["t", "\t"],
 ]);
 
+// JavaScript counts three odd characters as spaces, which must not be lost with the plain ones.
+const SPACES = /[^\S\uFEFF\u2028\u2029]+/gu;
+
+/** `words` with one space between them and none around them, and each odd character kept. */
+export const spaced = (words: string) => words.replaceAll(SPACES, " ").replaceAll(/^ | $/g, "");
+
 /** The text Playwright wrote as `written`, with its spaces run together as a name's are. */
 export function textOf(written: string): string {
   const quoted = written.length > 1 && written.startsWith('"') && written.endsWith('"');
@@ -89,7 +96,7 @@ export function textOf(written: string): string {
             : (ESCAPES.get(code) ?? code),
         )
     : written;
-  return text.replaceAll(/\s+/g, " ").trim();
+  return spaced(text);
 }
 
 /** What `line` shows of an element, with its ref when it has one. */
@@ -158,21 +165,19 @@ const unmarked = (text: string) => text.replaceAll(/\p{Mn}|[*✱ـ]/gu, "").trim
 /** Whether `words` are all in brackets, as "(city, country)" under a question tells how to answer. */
 const bracketed = (words: string) => /^\([^()]*\)$/.test(unmarked(words));
 
-/** Whether `words` say only how to answer. */
+/** Whether `words` say only how to answer. Words with an odd character stay, for the guard to see. */
 export const tellsHow = (words: string) =>
-  HOW.test(unmarked(words).replace(/[.…]+$/, "")) || onlyHow(words);
+  !holdsOdd(words) && (HOW.test(unmarked(words).replace(/[.…]+$/, "")) || onlyHow(words));
 
-const isMark = (one: string) => !/[\p{L}\p{N}]/u.test(one);
+const namesPart = (part: string) =>
+  (part.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => PART.test(word));
 
 /** Whether `words` ask for nothing: a mark, a part of an answer, as "DD/MM/YYYY", or how to answer. */
 export function asksNothing(words: string): boolean {
-  // A vowel some scripts write as a mark of its own stands inside a word.
-  const parts = words.match(/[\p{L}\p{N}\p{M}\p{Cf}]+/gu) ?? [];
-  return (
-    bracketed(words) ||
-    tellsHow(words) ||
-    parts.every((one) => isMark(one) || PART.test(unmarked(one)) || isPart(one))
-  );
+  if (holdsOdd(words)) return false;
+  // A vowel some scripts write as a mark of its own stands inside a word of theirs.
+  const parts = unmarked(words).match(/[\p{L}\p{N}\p{M}\p{Cf}]+/gu) ?? [];
+  return bracketed(words) || tellsHow(words) || parts.every((one) => isPart(one) || namesPart(one));
 }
 
 /** The words `line` shows itself: its name and its text. A button's tell what it does. */
@@ -181,7 +186,7 @@ function wordsIn(line: string): string {
   if (parts === undefined || parts.key.startsWith("/")) return "";
   const text = parts.tail.startsWith(": ") ? textOf(parts.tail.slice(2)) : "";
   const { role, name } = elementOf(line)?.seen ?? { role: "", name: "" };
-  return role === "button" ? "" : `${name} ${text}`.trim();
+  return role === "button" ? "" : spaced(`${name} ${text}`);
 }
 
 const squashed = (text: string) => unmarked(text).replaceAll(/\s/g, "");
@@ -303,7 +308,7 @@ function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, Ask
   if (nameless && words.every(asksNothing)) {
     // Words in brackets may be the question, and "Number" the part it asks for.
     const own = words.filter((said) => unmarked(said) !== "" && !tellsHow(said));
-    const said = [inherited(asked.get(after), groups), ...own].join(" ").trim();
+    const said = spaced([inherited(asked.get(after), groups), ...own].join(" "));
     return asksNothing(said) && !own.some(bracketed) ? undefined : said;
   }
   const beside = words.filter((said) => !tellsHow(said)).join(" ");

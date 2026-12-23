@@ -41,6 +41,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say in the Allow question that a phone can replace saved answers and how to remove it, and send a phone only the lines of a CV that change.
 - 2026-12-23 Let an allowed phone answer what waits on the person: one list of calls through the desktop's own functions, a short view of an application and the "Needs you" list. A phone cannot submit or delete an application, or change the profile or settings.
 - 2026-12-23 The calls that a phone will share with the desktop's page know who asks, and do nothing more for a phone once the person removes it. One list names them, and a phone gets a short view of an application.
+- 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
 - 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
 - 2026-12-23 Fill forms in ten languages from end to end on made-up sites, with the lists, phone codes and dates of those countries. A search also matches words in Chinese, Japanese and Thai.
 - 2026-12-23 Tell the agent that a form and a job search may be in any language and from any country.
@@ -70,13 +71,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Add the encrypted connection between a phone and the computer: the handshake, checked against published Noise vectors, whole messages in order, what each side may say, and the one-time code. Nothing uses it before Phones in Settings.
 - 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, a second connection of a phone gets in when the newer one leaves, and the page says when Off was not saved or a port is taken on one network. The page says that the phone app is not out yet, and the phones stay connected when a new port cannot be saved.
 - 2026-12-23 An agent that starts to forget things in a long thread moves to a fresh one at once (the owner).
-- 2026-12-23 Mend what the council found in the job scout: a list of another employer's jobs is unreadable, a job taken down starts nothing, a hyphenated Arabic title matches, and a list never read says which jobs will be new.
-- 2026-12-23 Fixed: a search lost the words a person sent in the very moment they cleared the older ones.
-- 2026-12-23 Test the followed employers in the real app, in both languages and appearances.
-- 2026-12-23 Follow an employer and see the jobs its public list adds, under Applications, with words to limit them, Start and Dismiss.
-- 2026-12-23 Read a list whose jobs are all hidden as empty, and find a word after a hyphen in a job's title.
-- 2026-12-23 Read the public job lists of followed employers about once a day, one at a time, and keep what is new.
-- 2026-12-23 Keep the employers a person follows and the new jobs of each one's public job list, for the job scout.
-- 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
-- 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.
-- 2026-12-23 Copy through the main process, as the app's page may not write to the clipboard, and mend five smaller faults a review found, most of them in undo and rename.
