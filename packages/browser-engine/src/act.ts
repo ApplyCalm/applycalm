@@ -16,7 +16,7 @@ import { drawnOver } from "./covered.ts";
 import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
-import { heldChange, holdOnFile } from "./held-step.ts";
+import { heldChange, holdOnForm, typedChange } from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -280,8 +280,8 @@ async function perform(
   };
   // The page hears a tick, and its label's click, and may send its form for either.
   if (act.kind === "check") await heldChange(element, working, change);
-  else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
-  else await asAgent(state.page, change);
+  else if (act.kind === "upload") await heldChange(element, working, change, holdOnForm);
+  else await typedChange(element, working, change);
   return ACTED;
 }
 

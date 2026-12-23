@@ -89,6 +89,7 @@ const PAGES = {
   "file-covers": { action: "/applications" },
   "file-sends": { action: "/applications" },
   "file-sends-inside": {},
+  "typed-sends": { action: "/applications" },
   "covered-inside": {},
   "any-lists": { action: "/applications" },
   "field-guard": { action: "/applications" },
