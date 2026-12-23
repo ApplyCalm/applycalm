@@ -43,6 +43,7 @@ import { cleanup, jobUnderWay } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, startsOf } from "./job-start.ts";
+import { type Going, withGoing } from "./job-going.ts";
 import { startAfterHandover, tabReaders } from "./job-handover.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
@@ -209,7 +210,7 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-export interface JobRuns extends Resumed, Endings, TabUsers {
+export interface JobRuns extends Resumed, Endings, TabUsers, Going {
   readonly start: (sent: string, roleTitle?: string | null) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string) => Promise<StartResult>;
@@ -514,7 +515,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const turns = nextTurnsOf(runs, starting);
   const { next, unlessAtWork, stillCurrent, retry, anyWorking } = turns;
   const { kept, ...resumes } = resumed(runs, turns);
-  return {
+  return withGoing(options, {
     ...startsOf(next, options.agentOf),
     goOn: (application, link, confirmed, current = stillCurrent(application)) => {
       const again = retry(current);
@@ -552,5 +553,5 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     personDrives: () => personDrives(runs),
     ...heldTabs(runs, () => readers.currentApplication()),
     ...endings(runs, starting),
-  };
+  });
 }

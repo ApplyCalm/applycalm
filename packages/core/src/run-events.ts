@@ -234,6 +234,16 @@ export const NewRunEvent = Schema.Union([
     patches: Schema.Array(KeptPatch),
     ...at,
   }),
+  /**
+   * The person's comments on the changes that wait, by their place, and the changes they turned
+   * off: the agent is to propose its changes again (tailor-ask.ts).
+   */
+  Schema.Struct({
+    kind: Schema.Literal("tailorAsked"),
+    comments: Schema.Array(Schema.Struct({ index: Schema.Int, text: Schema.String })),
+    dropped: Schema.Array(Schema.Int),
+    ...at,
+  }),
   /** The person approved the CV with the changes at the places `kept`, saved as PDF `file`. */
   Schema.Struct({
     kind: Schema.Literal("tailorApproved"),

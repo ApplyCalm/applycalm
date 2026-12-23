@@ -43,6 +43,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     ),
     ...runs.activity(id),
     ...dueShown(stored, runs.touched(id)),
+    goingOn: runs.goingOn(id),
     messages: stored.messages,
     takesPictures: stored.takesPictures,
     formPictures: await keptFormPictures(files.folder, id),

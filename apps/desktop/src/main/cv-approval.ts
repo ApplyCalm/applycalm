@@ -26,7 +26,7 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import type { i18n } from "i18next";
-import type { TailoredCv } from "../shared/job.ts";
+import type { TailoredCv } from "../shared/tailored-cv.ts";
 import { languageOfTag } from "../shared/languages.ts";
 import { cvWords, printableCv } from "./cv-printable.ts";
 import { folderOf, SAVED, SAVED_PDF } from "./cv-saved.ts";

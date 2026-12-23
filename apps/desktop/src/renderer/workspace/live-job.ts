@@ -1,7 +1,8 @@
 // The Workspace's application from the run a job link started, in the shapes the approved parts
 // draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card,
 // tailored CV, the fill's handoff and ready card (live-fill.ts), held forms (live-held.ts), and notes.
-import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
+import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
+import type { TailoredCv } from "../../shared/tailored-cv.ts";
 import { isLanguageCode } from "@applycalm/core/languages";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
@@ -71,8 +72,25 @@ function lineOf(run: JobRun, now: Date | null): FeedItem {
   return { kind: "run", at: started, seconds, steps: stepsOf(run), ...live };
 }
 
+type CvItem = Extract<FeedItem, { kind: "cv" }>;
+
+const ON_TAILORING: readonly FeedEvent["kind"][] = ["tailor", "tailorAsked", "tailorApproved"];
+
+/** What came last of the changes proposed, the person's comments on them and their approval. */
+const lastOnTailoring = (view: JobView) =>
+  view.runs.flatMap((run) => run.events).findLast((event) => ON_TAILORING.includes(event.kind))
+    ?.kind;
+
+/** Whether the agent works on the person's comments, or is about to. */
+const revising = (view: JobView) =>
+  (view.working || view.goingOn) && lastOnTailoring(view) === "tailorAsked";
+
+/** How many times the agent proposed changes to the CV. */
+export const proposalsIn = (view: JobView | undefined): number =>
+  view?.runs.flatMap((run) => run.events).filter((event) => event.kind === "tailor").length ?? 0;
+
 /** The tailored CV's card, each change kept until the person drops it on the card. */
-function cvCard(at: Date, card: TailoredCv, language: Language): FeedItem {
+function cvCard(at: Date, card: TailoredCv, language: Language): CvItem {
   const sections: CvSection[] = card.sections.map(({ heading, lines }) => ({
     heading,
     lines: lines.map(({ text, was, change }) => ({
@@ -134,27 +152,29 @@ interface Feeding extends EndingRun {
   readonly language: Language;
 }
 
-/** The kind of the last step of the tailoring, if there was one. */
-const tailoringOf = (view: JobView) =>
-  view.runs
-    .flatMap((run) => run.events)
-    .findLast((event) => event.kind === "tailor" || event.kind === "tailorApproved")?.kind;
-
 /** Why the tailored CV has no card: its saved copy is gone, or it holds an excluded entry. */
 function noCardWhy({ view, workOn }: Feeding): RunEnd {
-  if (tailoringOf(view) === "tailorApproved") return "savedCvGone";
+  if (lastOnTailoring(view) === "tailorApproved") return "savedCvGone";
   return workOn ? "excludedCvCard" : "excludedCvLeftWork";
+}
+
+/** The card of the changes `event` kept. Later ones took the place of those the person commented on. */
+function tailoredNotes(event: FeedEvent, feeding: Feeding): FeedItem[] {
+  const { view, language } = feeding;
+  const at = date(event.at);
+  const latest = view.runs.flatMap((run) => run.events).findLast(({ kind }) => kind === "tailor");
+  if (event !== latest) return [];
+  if (view.tailored === null) return [{ kind: "ended", at, reason: noCardWhy(feeding) }];
+  const card = cvCard(at, view.tailored, language);
+  return [revising(view) ? { ...card, revising: true } : card];
 }
 
 /** What one event adds to the feed, besides the run's line. An answer changes its card instead. */
 function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
-  const { view, language } = feeding;
+  const { view } = feeding;
   const at = date(event.at);
   if (event.kind === "fit") return [fitCard(event, view, closingOf(view) !== undefined)];
-  if (event.kind === "tailor")
-    return view.tailored === null
-      ? [{ kind: "ended", at, reason: noCardWhy(feeding) }]
-      : [cvCard(at, view.tailored, language)];
+  if (event.kind === "tailor") return tailoredNotes(event, feeding);
   if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv" }];
   if (event.kind === "agent")
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
@@ -425,9 +445,9 @@ function fitWaits(view: JobView): boolean {
   return last?.kind === "skip" && atWork(view.application.status);
 }
 
-/** Whether the tailored CV waits on the person's approval. */
+/** Whether the tailored CV waits on the person's approval, and not on the agent for other changes. */
 const cvWaits = (view: JobView): boolean =>
-  view.tailored !== null && tailoringOf(view) === "tailor";
+  view.tailored !== null && lastOnTailoring(view) !== "tailorApproved" && !revising(view);
 
 /** The site the latest card asked about, and whether the person confirmed it, if they did. */
 function siteOf(view: JobView): Pick<Application, "site" | "siteConfirmed" | "waiting"> {

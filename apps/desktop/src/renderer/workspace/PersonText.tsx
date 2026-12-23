@@ -74,7 +74,9 @@ function Words({ text }: { readonly text: string }) {
         }
       >
         <div ref={words}>
-          <ContentText className="text-body">{text}</ContentText>
+          <ContentText className="text-body wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]">
+            {text}
+          </ContentText>
         </div>
       </div>
       {tall ? (

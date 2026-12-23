@@ -9,6 +9,7 @@ import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fi
 import { messagesOf } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, runsOf } from "@applycalm/core/runs";
+import { markAsked } from "@applycalm/core/tailor-ask";
 import { Clock, Effect } from "effect";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { fitTurn, jobTurn, lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -140,11 +141,12 @@ const noteIncomplete = (application: number, reason: "stopped" | "otherApplicati
     yield* append(last.id, [{ kind: "ended", reason, at }]);
   });
 
-// The employer form has Hand back. A pack or email needs Try again after the CV card closes.
+// The employer form has Hand back. Changes asked for again, a pack and an email need Try again.
 export const notePausedApproval = (application: number, otherJob: boolean) =>
   Effect.gen(function* () {
     const due = yield* dueTurn(application);
-    if (due === "pack" || due === "email")
+    yield* markAsked(application, "needs_you");
+    if (due === "tailor" || due === "pack" || due === "email")
       yield* noteIncomplete(application, otherJob ? "otherApplication" : "stopped");
   });
 

@@ -21,6 +21,7 @@
     "./record-job": "./src/record-job.ts",
     "./run-events": "./src/run-events.ts",
     "./tailor": "./src/tailor.ts",
+    "./tailor-ask": "./src/tailor-ask.ts",
     "./fit": "./src/fit.ts",
     "./fill": "./src/fill.ts",
     "./page-waits": "./src/page-waits.ts",

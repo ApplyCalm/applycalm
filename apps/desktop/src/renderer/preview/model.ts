@@ -171,6 +171,8 @@ export type FeedItem =
       readonly approvedAt?: Date;
       /** Approve CV was pressed, and the PDF was not saved. */
       readonly saveFailed?: true;
+      /** The agent is at work on the person's comments, and its next changes replace these. */
+      readonly revising?: true;
     }
   | {
       readonly kind: "question";

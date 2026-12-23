@@ -202,7 +202,7 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 
 | T3 Code                                                                                      | ApplyCalm                                                                                          | Decision                             |
 | :------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------- | :----------------------------------- |
-| Diff pane with inline review comments that become instructions                               | CV diff with a switch per change. Inline comments such as "shorter" become instructions            | **P1** for the diff, comments **P2** |
+| Diff pane with inline review comments that become instructions                               | CV diff with a switch per change. Inline comments such as "shorter" become instructions. Built     | **P1** for the diff, comments **P2** |
 | Activity log with expandable tool calls                                                      | Activity feed in plain language, with detail on request                                            | **P1**                               |
 | A finished turn's work folded into one line, "Worked for {time}"                             | Same, with each step under it as a plain sentence. A step whose line is cut opens to show it whole | **P1**                               |
 | Tool-call display modes                                                                      | One simple and one detailed view                                                                   | **P2**                               |
