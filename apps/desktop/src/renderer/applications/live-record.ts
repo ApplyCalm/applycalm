@@ -1,9 +1,9 @@
 // The live Applications page's rows and records, as the list and the record draw them (DESIGN.md,
 // A row of the Applications list, The record of an application; PROGRESS, Questions 16).
-import { cvFileShown, isOwnCv } from "@applycalm/core/approved-files";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
+import { namedCvFile } from "../cv-file.ts";
 import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
 import { wordsOf } from "../workspace/live-agent.ts";
 import { helperRow } from "../workspace/live-helpers.ts";
@@ -68,8 +68,8 @@ function eventsOf(record: KeptRecord): RecordEvent[] {
 
 /** The CV sent. A job is tailored once, so it is the first version made for it (Questions 13). */
 function sentOf({ id, name, file }: NonNullable<KeptRecord["cv"]>): NonNullable<Kept["cv"]> {
-  const own = isOwnCv(file) ? { own: true as const } : {};
-  return { from: id, name, version: 1, file: cvFileShown(file), ...own };
+  const sent = namedCvFile(file);
+  return { from: id, name, version: 1, file: sent.name, whose: sent.whose };
 }
 
 /** The record as the page draws it, with `untitled` for a job not read yet. */

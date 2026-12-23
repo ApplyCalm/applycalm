@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
 import { BlankSheet, Sheet } from "../cvs/Sheet.tsx";
+import { whoseWord } from "../cv-file.ts";
 import { dayMonth, minutesLong } from "../format.ts";
 import { AskJob, type NamedJob } from "../frame/job-changes.tsx";
 import { useLocale } from "../i18n.ts";
@@ -150,11 +151,34 @@ function SentActions({
   );
 }
 
-function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedCv | undefined }) {
+/** The file sent, whose it is and the CV it came from. The person's own file has no version. */
+function SentLine({ cv }: { readonly cv: NonNullable<Kept["cv"]> }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  return (
+    <p className="flex min-w-0 gap-2 text-body">
+      <Icon icon={FileText} className="mt-1 text-ink-muted" />
+      <span className="flex min-w-0 flex-col">
+        {/* Lines of a long name start at the page's start edge. Chromium has no other name for it. */}
+        <bdi dir="ltr" className="wrap-anywhere [text-align:-webkit-match-parent]">
+          {cv.file}
+        </bdi>
+        <span className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
+          <span>{whoseWord(t, cv.whose)}</span>
+          <Dot />
+          <span data-cv-version="" className="min-w-0 wrap-anywhere">
+            {cv.whose === "own" ? <bdi>{cv.name}</bdi> : cvVersion(t, cv, locale)}
+          </span>
+        </span>
+      </span>
+    </p>
+  );
+}
+
+function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedCv | undefined }) {
+  const { t } = useTranslation();
   const sheet = useId();
-  const [shown, setShown] = useState(savedCv?.shown === true && kept.cv?.own !== true);
+  const [shown, setShown] = useState(savedCv?.shown === true && kept.cv?.whose !== "own");
   // The sheet is drawn the first time it is shown, and kept while hidden, so it is drawn once.
   const [asked, setAsked] = useState(shown);
   const [fileFailed, setFileFailed] = useState(false);
@@ -172,17 +196,10 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
   return (
     <Section title={atWork(kept.status) ? t("fit.cv") : t("record.cvSent")}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="flex flex-wrap items-center gap-x-2 text-body">
-          <Icon icon={FileText} className="text-ink-muted" />
-          <bdi dir="ltr">{kept.cv.file}</bdi>
-          <Dot />
-          <span data-cv-version="" className="text-ink-muted">
-            {cvVersion(t, kept.cv, locale)}
-          </span>
-        </p>
+        <SentLine cv={kept.cv} />
         {savedCv === undefined ? null : (
           <SentActions
-            drawn={kept.cv.own !== true}
+            drawn={kept.cv.whose !== "own"}
             shown={shown}
             sheet={sheet}
             onToggle={() => {

@@ -4,6 +4,7 @@ import { proposalsIn, turnedOff } from "../../../src/renderer/workspace/live-cv.
 import { applicationOf, workOnIn } from "../../../src/renderer/workspace/live-job.ts";
 import { at, run, view, NOW, WORDS } from "./fill-view.ts";
 
+const TAILORED = { language: "en", name: "Rana Example", headline: "Engineer", sections: [] };
 const proposal = run([{ kind: "tailor", cv: 3, patches: [], at: at(28) }], "ended", 2);
 
 void test("a withheld CV explains how to correct it without asking for approval", () => {
@@ -44,13 +45,41 @@ void test("the person's approval of their own CV file says so, by the name they 
   });
 });
 
+void test("the approved CV card names the file that goes, and the one the form took once it holds another", () => {
+  const approval = {
+    kind: "tailorApproved",
+    kept: [],
+    file: "original/Rana Example CV.pdf",
+    at: at(30),
+  } as const;
+  const cardAfter = (...files: string[]) => {
+    const attached = files.map((file, index) => ({
+      kind: "attached" as const,
+      field: "Resume/CV",
+      file,
+      at: at(31 + index),
+    }));
+    const approved = run([
+      { kind: "tailor", cv: 3, patches: [], at: at(28) },
+      approval,
+      ...attached,
+    ]);
+    const shown = applicationOf({ ...view([approved]), tailored: TAILORED }, WORDS, NOW);
+    const card = shown.feed.find((item) => item.kind === "cv");
+    return card?.kind === "cv" ? card.file : undefined;
+  };
+  assert.deepEqual(cardAfter(), { name: "Rana Example CV.pdf", whose: "own" });
+  assert.deepEqual(cardAfter("resume.docx"), { name: "resume.docx", whose: "madeWord" });
+  assert.deepEqual(cardAfter("letter.pdf"), { name: "Rana Example CV.pdf", whose: "own" });
+});
+
 void test("a new tailoring attempt retires the earlier instruction to correct the CV", () => {
   const failure = run([{ kind: "ended", reason: "excludedCv", at: at(27) }], "failed");
   const job = view([failure, proposal], { fillDue: false, status: "needsYou" });
   const shown = applicationOf(
     {
       ...job,
-      tailored: { language: "en", name: "Rana Example", headline: "Engineer", sections: [] },
+      tailored: TAILORED,
     },
     WORDS,
     NOW,

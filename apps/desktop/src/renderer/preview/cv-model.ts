@@ -9,10 +9,16 @@ export interface UsedCv {
   readonly version: number;
 }
 
+/** A CV's file, by the name the employer sees, and whether the person or ApplyCalm made it. */
+export interface NamedCvFile {
+  readonly name: string;
+  readonly whose: "own" | "madePdf" | "madeWord";
+}
+
 /** The CV of an application whose files are saved. */
 export interface SentCv extends UsedCv {
   /** The name of the file the employer gets. */
   readonly file: string;
-  /** The file is the person's own, so the page draws nothing of it. */
-  readonly own?: true;
+  /** Who made the file. The page draws nothing of the person's own. */
+  readonly whose: NamedCvFile["whose"];
 }

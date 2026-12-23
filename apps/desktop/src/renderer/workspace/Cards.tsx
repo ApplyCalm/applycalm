@@ -16,9 +16,11 @@ import {
 } from "lucide-react";
 import { Fragment, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { whoseWord } from "../cv-file.ts";
 import { count, isolated } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
+import type { NamedCvFile } from "../preview/cv-model.ts";
 import { type FeedItem, type Local, wordsIn } from "../preview/model.ts";
 import { directionOf } from "../../shared/settings.ts";
 import { Button, CutText, Dot, FOCUS, Icon } from "@applycalm/ui";
@@ -373,6 +375,19 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
   );
 }
 
+/** The CV the form holds, whole at any width, as the person reads here which file it is. */
+function AttachedCv({ name, whose }: NamedCvFile) {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-3 text-small">
+      <p className="text-ink-muted">{t("ready.attached")}</p>
+      <p className="wrap-anywhere">
+        {t("sentFile.named", { whose: whoseWord(t, whose), file: isolated(name) })}
+      </p>
+    </div>
+  );
+}
+
 /** The second moment: the filled form waits for the person, with a folded corner from the logo. */
 export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
   const { t } = useTranslation();
@@ -406,15 +421,10 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
               </Fragment>
             ))}
           </dl>
-          {item.file === undefined ? null : (
-            <>
-              <p className="mt-3 text-small text-ink-muted">{t("ready.attached")}</p>
-              <CutText text={item.file} className="block text-small" />
-            </>
-          )}
         </div>
         <FormPicture at={item.picture} />
       </div>
+      {item.file === undefined ? null : <AttachedCv {...item.file} />}
       {/* Only the card of the form that waits now leads: an older one is a record of the run. */}
       <Button
         kind={item.waits ? "main" : "quiet"}

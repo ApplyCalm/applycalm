@@ -212,7 +212,12 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
   if (event.kind === "cvChoice") return settled(items, { cv: String(event.cv), chosen: true });
   if (event.kind === "skip")
     return settled(items, reopens(event, feeding) ? { reopened: true } : { skipped: true });
-  if (event.kind === "tailorApproved") return approvedCv(items, date(event.at), event.kept);
+  if (event.kind === "tailorApproved")
+    return approvedCv(
+      items,
+      event,
+      feeding.view.runs.flatMap((run) => run.events),
+    );
   if (event.kind === "answer") return answeredCard(items, event);
   if (event.kind === "approvalAnswer") return answeredApproval(items, event);
   // The question about a provider stays only while nothing came after it.

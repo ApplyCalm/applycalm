@@ -66,7 +66,7 @@ void test("a form ready to submit shows the agent's words and the ready card, an
       fromProfile: 4,
       fromSaved: 0,
       answered: 0,
-      file: "resume.pdf",
+      file: { name: "resume.pdf", whose: "madePdf" },
       // The picture the app kept of the form at run 1's first handoff, which the form waits on.
       picture: { run: 1, handoff: 0 },
       waits: true,
@@ -111,7 +111,7 @@ void test("a ready card shows the form as it was at its handoff, not as a later 
         fromProfile: 4,
         fromSaved: 0,
         answered: 0,
-        file: "resume.pdf",
+        file: { name: "resume.pdf", whose: "madePdf" },
         picture: { run: 4, handoff: 0 },
       },
     ],
@@ -191,7 +191,7 @@ void test("the ready card counts fields of one name apart, and names the approve
     fromProfile: 2,
     fromSaved: 1,
     answered: 0,
-    file: "resume.pdf",
+    file: { name: "resume.pdf", whose: "madePdf" },
     waits: true,
   });
 });
@@ -231,7 +231,7 @@ void test("a CV the agent then replaced in its field with another file names no 
 });
 
 // A form that takes no Word file gets ApplyCalm's PDF of the same CV (ARCHITECTURE §7).
-void test("the ready card names the person's own CV file, or ApplyCalm's when the form took that", () => {
+void test("the ready card names the CV file the form holds, and says whether it is the person's own or ApplyCalm's", () => {
   const own = "original/Rana Example CV.docx";
   const named = (...files: string[]) => {
     const put = files.map((file): FeedEvent => ({
@@ -249,8 +249,9 @@ void test("the ready card names the person's own CV file, or ApplyCalm's when th
     const ready = shown.feed.at(-1);
     return ready?.kind === "ready" ? ready.file : undefined;
   };
-  assert.equal(named(own), "Rana Example CV.docx");
-  assert.equal(named(own, "resume.pdf"), "resume.pdf");
+  assert.deepEqual(named(own), { name: "Rana Example CV.docx", whose: "own" });
+  assert.deepEqual(named(own, "resume.pdf"), { name: "resume.pdf", whose: "madePdf" });
+  assert.deepEqual(named(own, "resume.docx"), { name: "resume.docx", whose: "madeWord" });
   assert.equal(named(own, "letter.pdf"), undefined);
 });
 

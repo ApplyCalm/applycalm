@@ -3,9 +3,11 @@
 import { isLanguageCode } from "@applycalm/core/languages";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
+import { namedCvFile } from "../cv-file.ts";
 import { listed } from "../format.ts";
 import type { CvSection, FeedItem, RunEnd } from "../preview/model.ts";
 import { CONTINUES } from "./live-end.ts";
+import { heldCv } from "./live-fill.ts";
 
 type CvItem = Extract<FeedItem, { kind: "cv" }>;
 
@@ -72,20 +74,25 @@ const keptIn = (lines: CvLines, kept: readonly number[]): CvLines =>
       : { ...line, change: { ...line.change, kept: kept.includes(line.change.index ?? -1) } },
   );
 
-/** The person's approval settles the card that waits: each change kept or dropped, at its time. */
+/**
+ * The person's approval settles the card that waits: each change kept or dropped, at its time, and
+ * the file this employer gets, which is another of the CV's once the form took that one.
+ */
 export function approvedCv(
   items: readonly FeedItem[],
-  at: Date,
-  kept: readonly number[],
+  approval: Extract<FeedEvent, { kind: "tailorApproved" }>,
+  events: readonly FeedEvent[],
 ): FeedItem[] {
+  const { file = namedCvFile(approval.file) } = heldCv(events);
   return items.map((item) =>
     item.kind === "cv" && item.approvedAt === undefined
       ? {
           ...item,
-          approvedAt: at,
+          approvedAt: new Date(approval.at),
+          file,
           sections: item.sections.map((section) => ({
             ...section,
-            lines: keptIn(section.lines, kept),
+            lines: keptIn(section.lines, approval.kept),
           })),
         }
       : item,
