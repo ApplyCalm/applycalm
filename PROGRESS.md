@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `follow-up-reminders`, `open-link`, `slash-commands`, `sidebar-conveniences` and `phone-link`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `follow-up-reminders`, `open-link`, `sidebar-conveniences` and `phone-link`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,12 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 A helper in the feed stands on the side of a clear it started on.
+- 2026-12-23 Leave the draft after the caret alone when the person picks /clear.
+- 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
+- 2026-12-23 Open a workspace whose last migration has a higher number than the count of them.
+- 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
+- 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
 - 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
 - 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
@@ -35,11 +41,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Show each helper an agent asked in the feed with its own Stop, list who worked in the record, and tell a screen reader of a helper's end.
 - 2026-12-23 Let a scripted call in a test wait for the person to act.
 - 2026-12-23 Keep what a helper was asked and how it ended, and let one be stopped while its turn goes on.
-- 2026-12-23 Leave the draft after the caret alone when the person picks /clear.
-- 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
-- 2026-12-23 Open a workspace whose last migration has a higher number than the count of them.
-- 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
-- 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
 - 2026-12-23 Give the app clean greys, an orange accent and colours for statuses and companies, and draw the agent picker as T3 Code does.
 - 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
 - 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
@@ -47,35 +48,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
 - 2026-12-23 Delete OpenCode's session when it refuses a reasoning level, and list Grok Build's models when its levels can't be read.
 - 2026-12-23 Pass a reasoning level to Claude Code, Antigravity, Grok Build, Kiro and OpenCode, and read each model's levels from the tool.
-- 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
-- 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
 - 2026-12-23 End a turn of a stand-in tool after 10 seconds when the words sent to it never arrive.
 - 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
 - 2026-12-23 Keep how a turn's own tools end it in a file of its own, as the file it was in had grown past its limit.
 - 2026-12-23 Keep a finished turn finished when Antigravity cancels a second message unread.
 - 2026-12-23 Queue a message with Shift too when the agent at work takes no words.
 - 2026-12-23 Keep every file of a queued message when one of them can't be removed.
-- 2026-12-23 Explain in the contributor guide what each job asks for and how a change gets merged.
-- 2026-12-23 Take the pictures of waiting messages again, with the changed words, the narrow pane and the new shortcut.
-- 2026-12-23 Leave the bubble of a message the agent has read at the size it had, and keep a waiting one within it.
-- 2026-12-23 Queue a message with Shift too where Cmd or Ctrl with Enter sends, and list the key in Settings.
-- 2026-12-23 Tell the next turn what was read after a handoff as new.
-- 2026-12-23 Count words as read by Antigravity only when their own prompt ends.
-- 2026-12-23 Tell a turn only the pictures of messages it took.
-- 2026-12-23 End a Claude Code turn that is cut off with no words waiting.
-- 2026-12-23 Wait up to two seconds for Kiro's answer about words sent as its turn ends.
-- 2026-12-23 Start a Claude Code turn once however often it lists its tools.
-- 2026-12-23 Keep a message queued when its files cannot be removed.
-- 2026-12-23 Say more plainly what a waiting message waits for, with the shared small button.
-- 2026-12-23 Keep pictures of messages the agent has not read and of words sent to a turn at work.
-- 2026-12-23 Send a message into the turn at work from the message box or the queue, and show when the agent has read it.
-- 2026-12-23 Send the person's words into a running Codex turn, and count them only once Codex lists them.
-- 2026-12-23 Let Claude Code, Kiro, Antigravity and Pi take the person's words while a turn works.
-- 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
-- 2026-12-23 End a run whose first page a crash cuts off on its way, so it opens nothing again by itself.
-- 2026-12-23 Finish keeping an answer with a file before the app quits, say on the card where its files go, and tidy up after a closed PDF preview.
-- 2026-12-23 Fix the five marks of the attachments' screen review.
-- 2026-12-23 Read a PDF of a draft in a worker that ends after 15 seconds, and let an unlock that comes too late change nothing.
-- 2026-12-23 Leave the names of an answer's files out of answers.json, and read its documents before other answers wait.
-- 2026-12-23 Keep every paste and file a person adds while a message or an answer is on its way, and let the Edit menu paste long text as it is.
-- 2026-12-23 Attach files and pictures to the answer on a question card, and let the next turn read them.

@@ -32,12 +32,12 @@ void test("a helper stands where it started, among its own run's words and the p
 });
 
 void test("a helper stands on the side of a clear it started on", () => {
-  const feed = feedOf([run([said(5), said(20)])], {
-    helpers: [helper(10), helper(14)],
-    clears: [{ id: 1, at: at(12), run: 1, words: 1 }],
-  });
+  const job = view([run([said(5), said(20)])], { helpers: [helper(10), helper(14)] });
+  const clears = [{ id: 1, at: at(12), run: 1, words: 1 }];
   assert.deepEqual(
-    feed.slice(1).map((item) => (item.kind === "helper" ? item.id : item.kind)),
+    applicationOf({ ...job, clears }, WORDS, NOW)
+      .feed.slice(1)
+      .map((item) => (item.kind === "helper" ? item.id : item.kind)),
     ["run", "agent", 30, "cleared", 34, "agent"],
   );
 });
