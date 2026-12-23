@@ -1,6 +1,6 @@
 // A list the person puts in order, by dragging a row or with its Move up and Move down.
 import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
-import { type DragEvent, useRef, useState } from "react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, IconButton } from "@applycalm/ui";
 import { count, isolated } from "../format.ts";
@@ -30,11 +30,17 @@ const allowDrop = (event: globalThis.DragEvent) => event.preventDefault();
 function useRowDrag(ids: readonly string[], onOrder: (ids: string[]) => void) {
   const [dragged, setDragged] = useState<string | undefined>(undefined);
   const before = useRef<readonly string[]>(ids);
+  // A list that goes during a drag, as with its screen, hears no end of it.
+  useEffect(() => () => document.removeEventListener("dragover", allowDrop), []);
   return {
     dragged,
     start: (event: DragEvent<HTMLElement>, id: string) => {
       const row = event.currentTarget.closest("li");
-      if (row !== null) event.dataTransfer.setDragImage(row, 0, row.clientHeight / 2);
+      if (row !== null) {
+        // The row stays where the pointer took it, whichever side its grip is on.
+        const { left, top } = row.getBoundingClientRect();
+        event.dataTransfer.setDragImage(row, event.clientX - left, event.clientY - top);
+      }
       event.dataTransfer.effectAllowed = "move";
       before.current = ids;
       document.addEventListener("dragover", allowDrop);

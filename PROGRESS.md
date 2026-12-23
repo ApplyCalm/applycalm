@@ -31,6 +31,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
 - 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
 - 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
+- 2026-12-23 Send no comment from a box the person emptied, say when the last CV was removed during the fit turn, and keep a dragged row under the pointer in Arabic.
 - 2026-12-23 Never give a deleted CV's number out again, delete a removed CV with the last application that uses it, and forget skills no entry of a CV names.
 - 2026-12-23 Let the person comment on a proposed CV change, which asks the agent for its changes again.
 - 2026-12-23 Let the tailoring turn read the person's comments on the changes it proposed before.
@@ -60,4 +61,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tell of a worker's send stopped between acts, and of one of several that had no answer.
 - 2026-12-23 Send what a page tried again and again once.
 - 2026-12-23 Count no press for a form whose frame Electron does not name.
-- 2026-12-23 Keep a key held on Review the form out of the form.

@@ -126,6 +126,39 @@ async function writeTexts(page: Page, say: Say, language: "en" | "ar") {
   await page.getByLabel(say("cvs.summary"), { exact: true }).fill(summary);
 }
 
+const near = (one: number, other: number) => Math.abs(one - other) <= 4;
+
+/** Drags the last skill to the top, and checks its picture stays where the pointer took hold. */
+async function dragLastSkillFirst(page: Page, say: Say) {
+  await page.evaluate(() => {
+    const calls: {
+      setDragImage: (this: DataTransfer, row: Element, x: number, y: number) => void;
+    } = DataTransfer.prototype;
+    const { setDragImage } = calls;
+    calls.setDragImage = function (row, x, y) {
+      document.body.dataset["dragged"] = [x, y, row.clientWidth, row.clientHeight].join(" ");
+      setDragImage.call(this, row, x, y);
+    };
+  });
+  const rows = listOf(page, say, "cvs.skills").getByRole("listitem");
+  const grip = rows.nth(2).locator("[data-grip]");
+  const [row, held] = [await rows.nth(2).boundingBox(), await grip.boundingBox()];
+  assert.ok(row && held);
+  await grip.dragTo(rows.nth(0));
+  const told = await page.evaluate(() => document.body.dataset["dragged"] ?? "");
+  const [x = 0, y = 0] = told.split(" ").map(Number);
+  assert.ok(near(x, held.x + held.width / 2 - row.x), `The picture is held at ${told}`);
+  assert.ok(near(y, held.y + held.height / 2 - row.y), `The picture is held at ${told}`);
+}
+
+/** Whether the window would take what is dropped on it now. */
+const takesDrops = (page: Page) =>
+  page.evaluate(() => {
+    const over = new DragEvent("dragover", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(over);
+    return over.defaultPrevented;
+  });
+
 const SUPPORT = { name: "Support", language: "en" };
 const savedSupport = (page: Page) =>
   page.evaluate(async () => (await window.applycalm.listCvs()).find((cv) => cv.id === "2"));
@@ -148,8 +181,7 @@ async function changeCv(page: Page, say: Say, language: "en" | "ar") {
   assert.equal(await up.evaluate((button) => button === document.activeElement), true);
   // The skills follow the entries until the person orders them.
   assert.deepEqual(await namesIn(page, say, "cvs.skills"), ["Rust", "TypeScript", "WebGL"]);
-  const rows = listOf(page, say, "cvs.skills").getByRole("listitem");
-  await rows.nth(2).locator("[data-grip]").dragTo(rows.nth(0));
+  await dragLastSkillFirst(page, say);
   assert.deepEqual(await namesIn(page, say, "cvs.skills"), ["WebGL", "Rust", "TypeScript"]);
 }
 
@@ -252,5 +284,36 @@ void test("a CV with no name is not saved, and the form says what is missing", L
     await app.close();
   }
 });
+
+void test(
+  "a form that closes in the middle of a drag lets the window refuse drops again",
+  LIMIT,
+  async () => {
+    const app = await appWith("cv-edit-drag", "en", [importTurn("en")]);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await openForm(page, say, SUPPORT.name);
+      const before = await takesDrops(page);
+      await listOf(page, say, "cvs.skills")
+        .locator("[data-grip]")
+        .first()
+        .evaluate((grip) => {
+          const dataTransfer = new DataTransfer();
+          grip.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer }));
+        });
+      assert.equal(await takesDrops(page), true);
+      await page
+        .locator("[data-part=sidebar]")
+        .getByRole("link", { name: say("frame.cv") })
+        .click();
+      await shown(page.locator("[data-part=record]"), { timeout: STEP_MS });
+      assert.equal(await takesDrops(page), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
