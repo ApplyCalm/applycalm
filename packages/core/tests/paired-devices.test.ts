@@ -1,0 +1,69 @@
+// The phones the person allowed (ARCHITECTURE §7). Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect } from "effect";
+import {
+  findPhone,
+  forgetPhones,
+  listPhones,
+  pairPhone,
+  PhoneNotFound,
+  removePhone,
+  sawPhone,
+} from "../src/paired-devices.ts";
+import { atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
+import { inFolder } from "./folder.ts";
+
+const RANA = { name: "Rana’s phone", publicKey: new Uint8Array(32).fill(1) };
+const OLD = { name: "هاتف رنا القديم", publicKey: new Uint8Array(32).fill(2) };
+const STRANGER = new Uint8Array(32).fill(3);
+
+void test("a phone the person allowed is known by its key, and no other key is", () =>
+  inFolder(async (folder) => {
+    const id = await atTime(folder, NOW, pairPhone(RANA));
+    assert.deepEqual(await inStore(folder, findPhone(RANA.publicKey)), { id, removed: false });
+    assert.equal(await inStore(folder, findPhone(STRANGER)), undefined);
+    assert.equal(await inStore(folder, findPhone(new Uint8Array())), undefined);
+    assert.deepEqual(await inStore(folder, listPhones), [
+      { id, name: "Rana’s phone", lastSeenAt: iso(NOW) },
+    ]);
+  }));
+
+void test("the phones are listed by the time each was last seen, the latest first", () =>
+  inFolder(async (folder) => {
+    const rana = await atTime(folder, NOW, pairPhone(RANA));
+    const old = await atTime(folder, NOW + MINUTE, pairPhone(OLD));
+    const ids = Effect.map(listPhones, (phones) => phones.map((phone) => phone.id));
+    assert.deepEqual(await inStore(folder, ids), [old, rana]);
+    await atTime(folder, NOW + 2 * MINUTE, sawPhone(rana));
+    assert.deepEqual(await inStore(folder, ids), [rana, old]);
+    const [first] = await inStore(folder, listPhones);
+    assert.equal(first?.lastSeenAt, iso(NOW + 2 * MINUTE));
+  }));
+
+void test("a removed phone leaves the list, and its key never comes back", () =>
+  inFolder(async (folder) => {
+    const rana = await atTime(folder, NOW, pairPhone(RANA));
+    const old = await atTime(folder, NOW, pairPhone(OLD));
+    await atTime(folder, NOW + MINUTE, removePhone(rana));
+    const removed = { id: rana, removed: true };
+    assert.deepEqual(await inStore(folder, findPhone(RANA.publicKey)), removed);
+    assert.deepEqual(
+      (await inStore(folder, listPhones)).map((phone) => phone.id),
+      [old],
+    );
+    // Neither its last sight, a second press nor another pairing brings it back.
+    await atTime(folder, NOW + 2 * MINUTE, sawPhone(rana));
+    await failure(folder, pairPhone(RANA));
+    assert.deepEqual(await inStore(folder, findPhone(RANA.publicKey)), removed);
+    assert.ok((await failure(folder, removePhone(rana))) instanceof PhoneNotFound);
+    assert.ok((await failure(folder, removePhone(99))) instanceof PhoneNotFound);
+  }));
+
+void test("a store that forgets its phones knows none of their keys", () =>
+  inFolder(async (folder) => {
+    await inStore(folder, Effect.andThen(pairPhone(RANA), pairPhone(OLD)));
+    await inStore(folder, forgetPhones);
+    assert.deepEqual(await inStore(folder, listPhones), []);
+    assert.equal(await inStore(folder, findPhone(RANA.publicKey)), undefined);
+  }));

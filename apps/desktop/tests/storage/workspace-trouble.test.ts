@@ -51,6 +51,7 @@ void test("a workspace of a newer build is refused before anything of it changes
 
 void test("a migration this build does not know is refused wherever its number stands", async () => {
   for (const change of [
+    // Right after this build's newest.
     "INSERT INTO effect_sql_migrations (migration_id, name) SELECT MAX(migration_id) + 1, 'later' FROM effect_sql_migrations",
     "UPDATE effect_sql_migrations SET name = 'later' WHERE migration_id = 20",
   ]) {

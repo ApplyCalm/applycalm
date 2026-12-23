@@ -7,6 +7,7 @@ import { chmod, copyFile, mkdir, open, readdir, realpath, rename, rm } from "nod
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { listApplications } from "@applycalm/core/applications";
+import { forgetPhones } from "@applycalm/core/paired-devices";
 import { removeFilesSync, writePrivateFile } from "@applycalm/core/private-file";
 import { endWorkingRuns, waitForContinue } from "@applycalm/core/resume";
 import { DATABASE_FILE, MIGRATION_NAMES, storageLayer } from "@applycalm/core/storage";
@@ -197,7 +198,8 @@ async function opens(data: string, folder: string): Promise<string[]> {
     const whole = await inLook(data, (fresh) => inDatabaseOf(fresh, partsOf));
     const has = await inDatabaseOf(folder, partsOf);
     if (!whole.isSubsetOf(has)) throw new BackupRefused("damaged");
-    await inDatabaseOf(folder, Effect.andThen(endWorkingRuns, waitForContinue));
+    // A phone in the copy may be one the person removed since, so each pairs again.
+    await inDatabaseOf(folder, Effect.all([endWorkingRuns, waitForContinue, forgetPhones]));
     await inDatabaseOf(folder, listApplications);
     return onDatabase(folder, pathsIn);
   } catch (error) {
