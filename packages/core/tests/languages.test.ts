@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { Schema } from "effect";
 import {
   canonicalCode,
+  codeOfTag,
   LanguageCode,
   languageIn,
   mayBeIn,
@@ -50,4 +51,34 @@ void test("Arabic digits do not make a text Arabic", () => {
   assert.equal(languageIn("٣ Wochen", "de"), UNKNOWN_LANGUAGE);
   assert.ok(mayBeIn("٣ weeks", "en"));
   assert.equal(languageIn("٣ أسابيع", "ar"), "ar");
+});
+
+void test("a text may be in a language only when its letters are that language's", () => {
+  const texts = [
+    ["3月1日から", ["ja"], ["ru", "zh", "ko", "th", "he", "de", "ar"]],
+    ["データ", ["ja"], ["zh", "ko"]],
+    ["可以从三月开始", ["zh", "zh-Hant", "ja"], ["ru", "th", "en"]],
+    ["3월 1일부터", ["ko"], ["ja", "zh", "ru"]],
+    ["С 1 марта, 10 µm", ["ru", "uk", "bg", "sr"], ["ja", "el", "he", "sr-Latn"]],
+    ["Από 1 Μαρτίου", ["el"], ["ru", "ja"]],
+    ["מ-1 במרץ", ["he"], ["ru", "ar"]],
+    ["1 मार्च से", ["hi", "mr"], ["bn", "ja"]],
+    ["ตั้งแต่ 1 มีนาคม", ["th"], ["lo", "ja"]],
+    ["از یکم مارس", ["fa", "ar", "ur"], ["he", "ru"]],
+    ["SAP のチームで働きたい", ["ja"], ["en", "ru"]],
+    ["60000", ["ja", "ru", "de"], []],
+  ] as const;
+  for (const [text, may, not] of texts) {
+    for (const code of may) assert.ok(mayBeIn(text, code), `${text} in ${code}`);
+    for (const code of not) assert.ok(!mayBeIn(text, code), `${text} not in ${code}`);
+  }
+});
+
+void test("a tag that joins its parts with an underscore is read as its code", () => {
+  assert.deepEqual(["ar_EG", "zh_Hant_TW", "de-CH"].map(codeOfTag), [
+    "ar-EG",
+    "zh-Hant-TW",
+    "de-CH",
+  ]);
+  assert.deepEqual(["Arabic", "", "de_"].map(codeOfTag), [undefined, undefined, undefined]);
 });

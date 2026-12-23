@@ -122,6 +122,8 @@ void test("a value and a label in wide letters, with the mark of a required fiel
       ["希望年収", "600万円"],
       ["Gehaltsvorstellung", "60.000 EUR"],
       ["입사 가능일", "2031-03-01"],
+      ["เงินเดือนที่ต้องการ", "40000"],
+      ["ガス H₂ の経験", "2年"],
     ] as const;
     for (const [question] of saved) await atTime(folder, NOW, askQuestion(asked, { question }));
     for (const [at, [, text]] of saved.entries())
@@ -133,13 +135,16 @@ void test("a value and a label in wide letters, with the mark of a required fiel
       { field: "Gehaltsvorstellung (Pflichtfeld)", value: "60.000 EUR" },
       { field: "[필수] 입사 가능일", value: "2031-03-01" },
       { field: "希望年収（手取り）", value: "600万円" },
+      { field: "เงินเดือนที่ต้องการ (จำเป็น)", value: "40000" },
+      { field: "ｶﾞｽ H₂ の経験（必須）", value: "２年" },
+      { field: "ガス H2 の経験", value: "2年" },
       { field: "メール", value: "ｒａｎａ＠ｅｘａｍｐｌｅ．ｃｏｍ" },
     ];
     for (const filled of fields) await atTime(folder, NOW + MINUTE, keepFilled(fill, filled));
     const kept = await lastEvents(folder, second, fields.length);
     assert.deepEqual(
       kept?.map((event) => (event.kind === "filled" ? event.from : event.kind)),
-      ["saved", "saved", "saved", "other", "profile"],
+      ["saved", "saved", "saved", "other", "saved", "saved", "other", "profile"],
     );
   }));
 

@@ -139,3 +139,25 @@ void test("an edited answer keeps no language that its new letters leave open", 
     assert.equal(await languageAfter("From 1 April"), "und");
     assert.equal(await languageAfter("من أول أبريل"), "ar");
   }));
+
+void test("an answer saved to one question leaves the answer to one that only looks like it", () =>
+  inFolder(async (folder) => {
+    const pairs = [
+      ["Do you handle H₂?", "Do you handle H2?"],
+      ["Is the site 10² m away?", "Is the site 102 m away?"],
+      ["Which class, Ⅳ?", "Which class, IV?"],
+    ].flat();
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    for (const question of pairs) await atTime(folder, NOW, askQuestion(fill, { question }));
+    for (const at of pairs.keys())
+      await atTime(
+        folder,
+        NOW + MINUTE,
+        answerQuestion(application, { number: at + 1, text: `Answer ${at}`, save: true }),
+      );
+    assert.deepEqual(
+      (await inStore(folder, savedAnswers)).map(({ question, answer }) => [question, answer]),
+      pairs.map((question, at) => [question, `Answer ${at}`]),
+    );
+  }));

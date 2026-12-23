@@ -81,6 +81,7 @@ void test("a draft whose language the agent does not give, or gives against its 
       { draft: "From 1 April", draftLanguage: "en" },
       { draft: "3月1日から", draftLanguage: "ja" },
       { draft: "С 1 марта", draftLanguage: "de" },
+      { draft: "4月1日から", draftLanguage: "ru" },
       { draft: "60000" },
     ];
     for (const [at, draft] of drafts.entries()) {
@@ -94,6 +95,7 @@ void test("a draft whose language the agent does not give, or gives against its 
         ["From 1 April", "en"],
         ["3月1日から", "ja"],
         ["С 1 марта", "und"],
+        ["4月1日から", "und"],
         ["60000", "de"],
       ],
     );

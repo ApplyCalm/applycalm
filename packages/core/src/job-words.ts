@@ -7,11 +7,14 @@ const withoutArticle = (word: string): string => word.replace(/^ال(?=\p{L}{2})
 const JOINED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
 
+// The two marks of kana stay, as each makes another letter: ハ, バ and パ are three.
+const MARKS = /(?![\u3099\u309A])\p{M}/gu;
+
 /** The words of `text` as they compare: no marks, no letter case and no Arabic article. */
 const wordsOf = (text: string): string[] =>
   text
     .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
+    .replace(MARKS, "")
     .normalize("NFC")
     .toLowerCase()
     .split(/[\s()[\]/|:;,،、。・【】「」『』]+/u)
