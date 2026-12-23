@@ -275,6 +275,19 @@ While the application is Applied, a line of the header between the status and th
 
 When the posting closed before the person applied, the header shows "Posting closed" after the status. Activity lists the day the posting closed, whether the person had applied or not.
 
+### Employers you follow
+
+This page sits under Applications, whose header opens it with a quiet button before "Add job". The button says how many jobs are new, such as "15 new". The page's title follows "Applications" as the way back. "Follow an employer", with the `Plus` icon, is its main action. It asks for the address of the employer's job list and, if the person wants, a few words. An address it cannot use is refused under its field, which names the three systems.
+
+Each employer is a section, as on My profile, and the one followed last comes first:
+
+1. Its name at 16 px, and at the line's end "Limit by words", or "Change the words" once it has some, and "Stop following", which asks first.
+2. In the muted colour, when its list was last read and on which system. A list that could not be read says why in `attention`, and until when ApplyCalm waits.
+3. Its words, when it has some, with how many new jobs they leave out.
+4. Its new jobs, newest first, in rows with the title, the place, the day the job was found, Start and Dismiss. Ten show, and a button shows all of them. With none, it says "No new jobs to show.", or "No new job has these words." when the words left some out.
+
+The record of an application whose job is on Greenhouse, Lever or Ashby offers "Follow this employer" among its quiet buttons, and then the way to this page. Claude chose this on 2026-12-23 and the owner has not seen it.
+
 ### The CVs page
 
 The CVs page lists the person's CVs beside the open one, as the Applications list sits beside a record, and opens on the CV used last. "Add CV", with the `Plus` icon, is its main action, in the page header. From the top:
