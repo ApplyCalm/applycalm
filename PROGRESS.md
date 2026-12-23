@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
 - 2026-12-23 Add the encrypted connection between a phone and the computer: the handshake, checked against published Noise vectors, whole messages in order, what each side may say, and the one-time code. Nothing uses it before Phones in Settings.
 - 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, and the page never shows a phone as connected once it has gone.
+- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, and it says when Off was not saved or a port is taken on one network.
 - 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
 - 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.
 - 2026-12-23 Copy through the main process, as the app's page may not write to the clipboard, and mend five smaller faults a review found, most of them in undo and rename.
@@ -52,8 +53,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Scroll to Try again in the picture test, as a message the agent has not read yet now ends the feed.
 - 2026-12-23 Wait with a search on a page until its tab has a size, so a page that was only just opened never stays at 0/0.
 - 2026-12-23 Press a letter, and no longer Shift alone, where the form test expects the person to take the tab.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, and the page never shows a phone as connected once it has gone.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, and it says when Off was not saved or a port is taken on one network.
 - 2026-12-23 Name a due reminder's button by what it does, tick the day already set in the row's menu, and say in Settings that Notifications decides how a reminder shows.
 - 2026-12-23 Keep one follow-up reminder for each Applied application, as a day of the person's calendar that ends when the application moves on.
 - 2026-12-23 An application that becomes Applied gets a follow-up reminder a week later, and the app tells of it once with a notification that names no company or role

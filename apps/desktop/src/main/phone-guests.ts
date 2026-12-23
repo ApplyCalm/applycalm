@@ -12,6 +12,8 @@ import type { Caller, Visit } from "./phone-listener.ts";
 import type { Workspace } from "./workspace.ts";
 
 interface Guest {
+  /** Its place among all who called, so the newer of two connections is known. */
+  readonly call: number;
   readonly end: ComputerEnd;
   readonly known: () => void;
   /** The key it holds, once the connection is open. */
@@ -58,6 +60,7 @@ export class PhoneGuests {
   #pairing: Pairing | undefined;
   #asker: Guest | undefined;
   #asks = 0;
+  #calls = 0;
 
   constructor(options: GuestsOptions) {
     this.#options = options;
@@ -87,7 +90,9 @@ export class PhoneGuests {
         guest.gone = true;
       },
     });
-    const guest: Guest = { end, known, key: undefined, phone: undefined, gone: false };
+    this.#calls += 1;
+    const call = this.#calls;
+    const guest: Guest = { call, end, known, key: undefined, phone: undefined, gone: false };
     return {
       receive: async (frame) => {
         await end.receive(frame);
@@ -181,10 +186,14 @@ export class PhoneGuests {
 
   async #admit(guest: Guest, id: number): Promise<void> {
     if (guest.gone) return;
-    guest.known();
-    guest.phone = id;
     // A phone that lost its network calls again before the old connection is seen to be dead.
     const before = this.#here.get(id);
+    if (before !== undefined && before.call > guest.call) {
+      cut(guest);
+      return;
+    }
+    guest.known();
+    guest.phone = id;
     this.#here.set(id, guest);
     if (before !== undefined) cut(before);
     await this.#welcome(guest);

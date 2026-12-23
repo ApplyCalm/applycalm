@@ -9,7 +9,7 @@ import { PhoneAccess } from "../../src/main/phone-access.ts";
 import { readSettings, settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { PairingShown } from "../../src/shared/phones.ts";
-import { scriptedPhone } from "../scripted-phone.ts";
+import { inTime, scriptedPhone } from "../scripted-phone.ts";
 import { testFolder } from "./folder.ts";
 
 const desks: PhoneAccess[] = [];
@@ -24,6 +24,8 @@ export interface Desk {
   readonly workspace: Workspace;
   /** Makes each use of the workspace wait from now on, until what it answers is called. */
   readonly holdWorkspace: () => () => void;
+  /** Ends a wait a test began and did not end, as it failed first. */
+  readonly letGo: () => void;
   /** How often the page was told to read again. */
   readonly told: () => number;
   readonly faults: unknown[];
@@ -42,11 +44,12 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
   const faults: unknown[] = [];
   let news = Promise.withResolvers<void>();
   let told = 0;
-  let held: Promise<void> = Promise.resolve();
+  let hold = Promise.withResolvers<void>();
+  hold.resolve();
   const access = new PhoneAccess({
     data,
     workspace: async (effect) => {
-      await held;
+      await hold.promise;
       return workspace(effect);
     },
     settings: settingsKeeper(file, settings),
@@ -64,10 +67,10 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     data,
     workspace,
     holdWorkspace: () => {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      held = promise;
-      return resolve;
+      hold = Promise.withResolvers();
+      return hold.resolve;
     },
+    letGo: () => hold.resolve(),
     told: () => told,
     faults,
     addresses: [HERE],
@@ -76,7 +79,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
         const { promise } = news;
         const found = fits(await access.view());
         if (found !== undefined) return found;
-        await promise;
+        await inTime(promise);
       }
     },
   };
@@ -91,6 +94,7 @@ export async function withPhones(body: (desk: Desk) => Promise<void>): Promise<v
     await body(desk);
     assert.deepEqual(desk.faults, []);
   } finally {
+    desk.letGo();
     await desk.access.quit();
   }
 }

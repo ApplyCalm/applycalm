@@ -354,7 +354,7 @@ void test("no network, a port another program holds and a broken key are each sa
     await desk.until(({ access }) => (access.state === "on" ? true : undefined));
     const { port } = await newInvite(desk);
     await desk.access.turn(false);
-    const other = createServer();
+    const other = createServer().unref();
     other.listen(port, HERE);
     await once(other, "listening");
     await desk.access.turn(true);
