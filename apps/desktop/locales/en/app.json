@@ -1759,6 +1759,8 @@
     "form": "You have a form open. Save it first, because opening the job leaves the form.",
     "words": "The message box of your new application has words in it. They stay there unless you replace them.",
     "setup": "You can open it when you leave the set-up.",
+    "settings": "You can open it when you close Settings.",
+    "sending": "ApplyCalm is still sending your last message. You can open the job after that.",
     "later": "Another link came after this one, and ApplyCalm did not use it. When you are done with this one, press the bookmark on the other page again.",
     "open": "Open in a new application",
     "replace": "Replace my words",

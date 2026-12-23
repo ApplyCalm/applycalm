@@ -3,17 +3,20 @@
 // --open-url=<link> comes before the app is ready, as when the link started it, and a page asks for
 // the next with a line on its console. It also gives a tab the keyboard when asked, and writes the
 // address of each page the keyboard goes to in the file keys-at. A line can also press Enter, by
-// itself or right after its link, before the page took it. The window is never shown, so
-// Electron moves the keys inside it and leaves the owner's own window alone.
+// itself or right after its link, before the page took it, or take the bookmark's copy away, so
+// the call for it fails. The window is never shown, so Electron moves the keys inside it and
+// leaves the owner's own window alone.
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { app, BrowserWindow, type WebContents, webContents } from "electron";
+import { app, BrowserWindow, ipcMain, type WebContents, webContents } from "electron";
+import { LINK_CHANNELS } from "../../src/shared/job-link.ts";
 
 const AT_START = "--open-url=";
 const ASK = "open-url ";
 const ASK_ENTER = "open-url-enter ";
 const PRESS_ENTER = "press-enter";
 const KEYS = "keys-to ";
+const NO_COPY = "no-copy";
 
 const hand = (link: string): void => {
   let taken = false;
@@ -52,6 +55,7 @@ app.on("web-contents-created", (_event, page) => {
     }
     if (message === PRESS_ENTER) enter(page);
     if (message.startsWith(KEYS)) giveKeys(message.slice(KEYS.length));
+    if (message === NO_COPY) ipcMain.removeHandler(LINK_CHANNELS.copyBookmark);
   });
 });
 

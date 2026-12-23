@@ -223,7 +223,12 @@ for (const [language, appearance] of [
       await openLinks(userData, linkTo(OTHER));
       await shown(noticeOf(page).getByText(OTHER, { exact: true }));
       assert.equal(await routeOf(page), "settings/general");
+      await shown(noticeOf(page).getByText(say("jobLink.settings"), { exact: true }));
+      assert.equal(await noticeOf(page).getByRole("button").count(), 1);
       await shot(page, `${name}-settings`);
+      await page.keyboard.press("Escape");
+      await shown(page.getByRole("dialog"), { state: "detached" });
+      assert.equal(await routeOf(page), "profile/contact");
       await press(page, say, "jobLink.open");
       await boxReads(page, OTHER);
       await noticeGone(page);

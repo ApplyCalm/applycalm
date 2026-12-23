@@ -6,15 +6,17 @@ import { useTranslation } from "react-i18next";
 import { SENT_MAX } from "../../shared/sent-job.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import { type InTheWay, waitsFor } from "../workspace/arrived-link.ts";
+import { type InTheWay, mayOpen, waitsFor } from "../workspace/arrived-link.ts";
 import type { WaitingLink } from "./use-job-link.ts";
 
 function wayWords(t: TFunction, way: InTheWay): string {
   const words: Record<InTheWay, string> = {
     setup: t("jobLink.setup"),
+    settings: t("jobLink.settings"),
     application: t("jobLink.application"),
     form: t("jobLink.form"),
     words: t("jobLink.words"),
+    sending: t("jobLink.sending"),
   };
   return words[way];
 }
@@ -48,7 +50,7 @@ function Notice({ role, icon, title, children, buttons }: NoticeProps) {
  * A job's link that came from outside the app and waits for the person, or one the app refused. It
  * sits above every pane, so it covers no dialog and no draft (ARCHITECTURE §9).
  */
-export function JobLinkNotice({ link, route, draft, open, dismiss }: WaitingLink) {
+export function JobLinkNotice({ link, route, draft, open, dismiss, ...meanwhile }: WaitingLink) {
   const { t } = useTranslation();
   const locale = useLocale();
   const close = <Button onClick={dismiss}>{t("errors.dismiss")}</Button>;
@@ -66,7 +68,7 @@ export function JobLinkNotice({ link, route, draft, open, dismiss }: WaitingLink
       </Notice>
     );
   const { address } = link;
-  const ways = waitsFor(route, draft);
+  const ways = waitsFor(route, draft, meanwhile);
   return (
     <Notice
       role="status"
@@ -74,11 +76,11 @@ export function JobLinkNotice({ link, route, draft, open, dismiss }: WaitingLink
       title={t("jobLink.title")}
       buttons={
         <>
-          {ways.includes("setup") ? null : (
+          {mayOpen(ways) ? (
             <Button onClick={() => open(address)}>
               {draft ? t("jobLink.replace") : t("jobLink.open")}
             </Button>
-          )}
+          ) : null}
           {close}
         </>
       }

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { LINK_SCHEME } from "../../src/shared/job-link.ts";
-import { exitCodeOf, fakeTasksFile, shown } from "./app.ts";
+import { exitCodeOf, fakeTasksFile, type RunningApp, shown } from "./app.ts";
 import type { Say } from "./messages.ts";
 import { until } from "./until.ts";
 
@@ -32,6 +32,9 @@ const tell = (page: Page, line: string): Promise<void> =>
 
 /** Hands the app that MAIN runs a link, as macOS does. */
 export const openUrl = (page: Page, link: string) => tell(page, `open-url ${link}`);
+
+/** Makes the next call for the bookmark's copy fail. */
+export const breakCopy = (page: Page) => tell(page, "no-copy");
 
 /**
  * Presses Enter as a keyboard does, right behind `link` when there is one, and gives whether the
@@ -64,6 +67,18 @@ export const keysAt = (userData: string, address: string): Promise<true> =>
 export async function tabTakesKeys(page: Page, userData: string, address: string): Promise<void> {
   await tell(page, `keys-to ${address}`);
   await keysAt(userData, address);
+}
+
+/** The page of the tab at `address`. */
+export function tabAt({ page }: RunningApp, address: string): Page {
+  const pages = page
+    .context()
+    .browser()
+    ?.contexts()
+    .flatMap((context) => context.pages());
+  const found = pages?.find((each) => each.url() === address);
+  if (found === undefined) throw new Error(`No tab shows ${address}`);
+  return found;
 }
 
 export const noticeOf = (page: Page) => page.locator("[data-part=job-link]");

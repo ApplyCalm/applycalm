@@ -46,7 +46,13 @@ function HowToUse() {
 export function JobBookmark() {
   const { t } = useTranslation();
   const [copied, setCopied] = useState<boolean | undefined>(undefined);
-  const copy = () => void window.applycalm.copyJobBookmark().then(setCopied);
+  const copy = async () => {
+    try {
+      setCopied(await window.applycalm.copyJobBookmark());
+    } catch {
+      setCopied(false);
+    }
+  };
   return (
     <SettingsSection title={t("settings.jobBookmark.title")} part="job-bookmark">
       <SettingsRow
@@ -55,8 +61,8 @@ export function JobBookmark() {
         description={<HowToUse />}
         control={
           <>
-            <BookmarkLink onPress={copy} />
-            <Button size="small" onClick={copy}>
+            <BookmarkLink onPress={() => void copy()} />
+            <Button size="small" onClick={() => void copy()}>
               {t("settings.jobBookmark.copy")}
             </Button>
           </>
