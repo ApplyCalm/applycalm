@@ -331,7 +331,7 @@ function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefi
   const hold = stopsWhen === undefined && stopAsked === undefined ? {} : { halted };
   const failed =
     failsWith === undefined ? {} : { stops: new CodexTurnFailed({ message: failsWith }) };
-  return { ...end, ...cue, ...taking, ...late, ...hold, ...failed };
+  return { ...end, ...cue, ...taking, cued: fileAppears, ...late, ...hold, ...failed };
 }
 
 /**
