@@ -1755,9 +1755,11 @@
   },
   "jobLink": {
     "title": "A job’s page came from your browser",
+    "application": "You have an application open. Opening the job in a new one closes the pages you opened from its search results, and anything you typed there is lost.",
     "form": "You have a form open. Save it first, because opening the job leaves the form.",
     "words": "The message box of your new application has words in it. They stay there unless you replace them.",
-    "setup": "It goes in the message box when you leave the set-up.",
+    "setup": "You can open it when you leave the set-up.",
+    "later": "Another link came after this one, and ApplyCalm did not use it. When you are done with this one, press the bookmark on the other page again.",
     "open": "Open in a new application",
     "replace": "Replace my words",
     "refused": "ApplyCalm did not use a link from your browser",

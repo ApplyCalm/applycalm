@@ -7,6 +7,7 @@ import {
   JOB_BOOKMARK,
   type JobLink,
   jobLinkIn,
+  keepLink,
   LINK_SCHEME,
   parseJobLink,
   readJobLink,
@@ -116,11 +117,35 @@ void test("the words a program started with hold one link, more than one, or non
   assert.equal(jobLinkIn([program, "applycalm://app/index.html#settings", JOB]), undefined);
 });
 
+void test("an address that waits stays, and says when another link came after it", () => {
+  const first: JobLink = { kind: "address", address: JOB };
+  const other: JobLink = { kind: "address", address: "https://kestrel-maps.example/jobs/7" };
+  const followed: JobLink = { ...first, later: true };
+  assert.deepEqual(keepLink(undefined, first), first);
+  assert.deepEqual(keepLink(first, other), followed);
+  assert.deepEqual(keepLink(first, REFUSED), followed);
+  assert.deepEqual(keepLink(followed, other), followed);
+  // A second press on the same page brings nothing new.
+  assert.deepEqual(keepLink(first, first), first);
+  assert.deepEqual(keepLink(followed, first), followed);
+  // The main process kept two while the page loaded.
+  assert.deepEqual(keepLink(first, followed), followed);
+});
+
+void test("a refused link holds no address, so the next link takes its place", () => {
+  const first: JobLink = { kind: "address", address: JOB };
+  assert.deepEqual(keepLink(undefined, REFUSED), REFUSED);
+  assert.deepEqual(keepLink(REFUSED, REFUSED), REFUSED);
+  assert.deepEqual(keepLink(REFUSED, first), first);
+});
+
 void test("the page takes a link only as the main process reads one", () => {
   assert.deepEqual(parseJobLink({ kind: "address", address: JOB }), {
     kind: "address",
     address: JOB,
   });
+  const followed = { kind: "address", address: JOB, later: true };
+  assert.deepEqual(parseJobLink(followed), followed);
   assert.deepEqual(parseJobLink({ kind: "refused" }), REFUSED);
   assert.equal(parseJobLink(null), null);
   for (const raw of [undefined, JOB, { kind: "address" }, { kind: "send", address: JOB }])

@@ -1,12 +1,19 @@
 // The app's own main process, handed links as macOS hands them, in Electron's open-url event. The
 // system itself opens a link only in an installed app, and would bring it to the front. A word
 // --open-url=<link> comes before the app is ready, as when the link started it, and a page asks for
-// the next with a line on its console.
+// the next with a line on its console. It also gives a tab the keyboard when asked, and writes the
+// address of each page the keyboard goes to in the file keys-at. A line can also press Enter, by
+// itself or right after its link, before the page took it. The window is never shown, so
+// Electron moves the keys inside it and leaves the owner's own window alone.
+import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { app } from "electron";
+import { app, BrowserWindow, type WebContents, webContents } from "electron";
 
 const AT_START = "--open-url=";
 const ASK = "open-url ";
+const ASK_ENTER = "open-url-enter ";
+const PRESS_ENTER = "press-enter";
+const KEYS = "keys-to ";
 
 const hand = (link: string): void => {
   let taken = false;
@@ -15,9 +22,36 @@ const hand = (link: string): void => {
   if (!taken) throw new Error("The app left the link to the system");
 };
 
+/** Presses Enter in `page` and writes in the file enter whether the app kept it from the page. */
+const enter = (page: WebContents): void => {
+  // Heard after the app's own listener, which was there first.
+  page.once("before-input-event", ({ defaultPrevented }) => {
+    writeFileSync(join(app.getPath("userData"), "enter"), defaultPrevented ? "stopped" : "passed");
+  });
+  page.sendInputEvent({ type: "keyDown", keyCode: "Enter" });
+};
+
+const giveKeys = (address: string): void => {
+  // Electron would bring a shown window forward with them.
+  if (BrowserWindow.getAllWindows().some((window) => window.isVisible()))
+    throw new Error("The window is shown");
+  const tab = webContents.getAllWebContents().find((page) => page.getURL() === address);
+  if (tab === undefined) throw new Error(`No tab shows ${address}`);
+  tab.focus();
+};
+
 app.on("web-contents-created", (_event, page) => {
+  page.on("focus", () => {
+    appendFileSync(join(app.getPath("userData"), "keys-at"), `${page.getURL()}\n`);
+  });
   page.on("console-message", ({ message }) => {
     if (message.startsWith(ASK)) hand(message.slice(ASK.length));
+    if (message.startsWith(ASK_ENTER)) {
+      hand(message.slice(ASK_ENTER.length));
+      enter(page);
+    }
+    if (message === PRESS_ENTER) enter(page);
+    if (message.startsWith(KEYS)) giveKeys(message.slice(KEYS.length));
   });
 });
 

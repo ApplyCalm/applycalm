@@ -18,21 +18,26 @@ import {
   watchFront,
 } from "./app.ts";
 import { boxOf, boxReads } from "./draft-steps.ts";
+import { attachmentShot } from "./fit-steps.ts";
 import { messagesOf } from "./messages.ts";
 import {
   JOB,
   linkTo,
+  MAIN,
   noticeGone,
   noticeOf,
+  nothingFocused,
   nothingStarted,
   openLinks,
+  openUrl,
   OTHER,
   press,
   routeOf,
   settingsOf,
 } from "./open-link-steps.ts";
 
-const neverInFront = watchFront();
+// The test that runs MAIN starts Electron's own app.
+const neverInFront = [watchFront(), watchFront("com.github.Electron")];
 const shots = join(import.meta.dirname, "../../dist/e2e/open-link");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
@@ -41,7 +46,6 @@ const shot = (page: Page, name: string) => page.screenshot({ path: join(shots, `
 const ENGLISH = { language: "en", appearance: "light" } as const;
 const USUAL = { width: 1280, height: 800 };
 const SMALLEST = { width: 960, height: 640 };
-const MAIN = join(import.meta.dirname, "open-url-main.ts");
 
 for (const [language, appearance, words] of [
   ["en", "light", "Orchard Lane, support engineer"],
@@ -61,7 +65,7 @@ for (const [language, appearance, words] of [
         await boxReads(page, JOB);
         await noticeGone(page);
         // Send waits for the person, and an Enter typed as the window comes up goes nowhere.
-        assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+        assert.ok(await nothingFocused(page));
         await shown(page.getByRole("button", { name: say("composer.send"), exact: true }));
         await shot(page, `${name}-box`);
         await nothingStarted(page, userData);
@@ -74,7 +78,7 @@ for (const [language, appearance, words] of [
         await shot(page, `${name}-draft`);
         await setPageSize(page, SMALLEST);
         await shown(noticeOf(page));
-        await shot(page, `${name}-draft-smallest`);
+        await attachmentShot(page, join(shots, `${name}-draft-smallest.png`));
         await setPageSize(page, USUAL);
 
         await press(page, say, "errors.dismiss");
@@ -169,9 +173,7 @@ void test("macOS's links come before the app is ready and while it runs", LIMIT,
     await page.goto("applycalm://app/index.html#answers");
     await shown(page.locator("[data-screen=answers]"));
     // From a page with nothing unsaved, the link opens the new application by itself.
-    await page.evaluate((link) => {
-      console.log(`open-url ${link}`);
-    }, linkTo(OTHER));
+    await openUrl(page, linkTo(OTHER));
     await boxReads(page, OTHER);
     assert.equal(await routeOf(page), "workspace/new");
     await noticeGone(page);
@@ -199,6 +201,7 @@ for (const [language, appearance] of [
       await openLinks(userData, linkTo(JOB));
       await shownWhen(page, () => document.querySelector("[data-part=job-link]") !== null);
       assert.equal(await dialog.getByRole("textbox").inputValue(), "Orchard");
+      assert.ok(await nothingFocused(page));
       await page.keyboard.press("Escape");
       await shown(dialog, { state: "detached" });
       await shown(noticeOf(page));
@@ -253,4 +256,6 @@ void test("a link that comes with a first run is in the box after the set-up", L
   }
 });
 
-void test("the app never came to the front while the tests ran", neverInFront);
+void test("the app never came to the front while the tests ran", () => {
+  for (const check of neverInFront) check();
+});

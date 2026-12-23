@@ -54,6 +54,8 @@ An advanced setting runs Codex with your own setup, tools and skills. Those tool
 
 **Settings**, then **Browser**, has a bookmark for the browser you usually use. When you press it, it hands the address of the page you are on to ApplyCalm on this computer, and nothing else of the page. ApplyCalm puts the address in the message box of a new application. Your AI provider and the site get nothing until you press Send.
 
+On Linux, your browser hands over the address in the command that starts ApplyCalm, and other users of the computer can read that command while it runs.
+
 A web page can open ApplyCalm in the same way, after your browser asks you. All it can do is put an address in that box.
 
 ## What goes to websites

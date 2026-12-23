@@ -13,7 +13,13 @@ import { boxes, setSending } from "../../../src/renderer/workspace/box-draft.ts"
 
 // Made-up data only (AGENTS.md, rule 8).
 const JOB = "https://orchard-lane.example/careers/support";
-const FREE = { route: "workspace/new", popup: false, draft: false, came: true } as const;
+const FREE = {
+  route: "workspace/new",
+  busy: false,
+  typed: false,
+  draft: false,
+  came: true,
+} as const;
 const NEW = "new";
 const empty = boxes.get(NEW);
 const reset = () => boxes.change(NEW, () => empty);
@@ -21,13 +27,23 @@ const reset = () => boxes.change(NEW, () => empty);
 void test("a link that comes to an empty box goes in, and opens the box from another page", () => {
   for (const route of ["", "workspace", "workspace/new", "workspace/new/3"])
     assert.equal(moveFor({ ...FREE, route }), "fill", route);
-  for (const route of ["workspace/12", "applications", "applications/12", "cv", "cv/4", "profile"])
+  for (const route of ["applications", "applications/12", "cv", "cv/4", "profile"])
     assert.equal(moveFor({ ...FREE, route }), "open", route);
+});
+
+void test("a link waits while an application is open, as leaving one closes its search tabs", () => {
+  for (const route of ["workspace/12", "workspace/123456789"]) {
+    assert.equal(moveFor({ ...FREE, route }), "wait", route);
+    assert.equal(moveFor({ ...FREE, route, came: false }), "wait", route);
+  }
 });
 
 void test("a link waits while a draft, a dialog or a page that may hold a form is in the way", () => {
   assert.equal(moveFor({ ...FREE, draft: true }), "wait");
-  assert.equal(moveFor({ ...FREE, popup: true }), "wait");
+  assert.equal(moveFor({ ...FREE, busy: true }), "wait");
+  // The box on screen takes the link beside such a field. Another page would drop its words.
+  assert.equal(moveFor({ ...FREE, typed: true }), "fill");
+  assert.equal(moveFor({ ...FREE, typed: true, route: "cv/4" }), "wait");
   for (const route of [
     "setup",
     "setup/ai",
@@ -47,8 +63,11 @@ void test("a link that waited goes in as the person opens the box, and moves no 
 });
 
 void test("the notice says all that stands in the link's way", () => {
-  assert.deepEqual(waitsFor("workspace/12", false), []);
-  assert.deepEqual(waitsFor("workspace/12", true), ["words"]);
+  assert.deepEqual(waitsFor("applications", false), []);
+  assert.deepEqual(waitsFor("applications", true), ["words"]);
+  // Leaving it closes its search tabs, so the person reads that before the press.
+  assert.deepEqual(waitsFor("workspace/12", false), ["application"]);
+  assert.deepEqual(waitsFor("workspace/12", true), ["application", "words"]);
   assert.deepEqual(waitsFor("profile/contact", true), ["form", "words"]);
   // The set-up goes on, and the link is in the box after it.
   assert.deepEqual(waitsFor("setup/cvs", false), ["setup"]);

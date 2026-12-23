@@ -12,6 +12,7 @@ import type { WaitingLink } from "./use-job-link.ts";
 function wayWords(t: TFunction, way: InTheWay): string {
   const words: Record<InTheWay, string> = {
     setup: t("jobLink.setup"),
+    application: t("jobLink.application"),
     form: t("jobLink.form"),
     words: t("jobLink.words"),
   };
@@ -92,6 +93,9 @@ export function JobLinkNotice({ link, route, draft, open, dismiss }: WaitingLink
           {wayWords(t, way)}
         </p>
       ))}
+      {link.later === true ? (
+        <p className="text-small text-ink-muted">{t("jobLink.later")}</p>
+      ) : null}
     </Notice>
   );
 }
