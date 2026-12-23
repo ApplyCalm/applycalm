@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 A last read of the phone's calls found two small gaps, items 513 and 515 of next.md. Neither can submit anything.
 - 2026-12-23 Tell a phone which waiting things only the computer answers: a form in the tab, a helper's question, the AI provider and the first CV.
 - 2026-12-23 A phone's Try again asks who has the tab again once the turn at work made way. It starts nothing when that turn handed over a form or a page, or the person used the tab as it stopped, and a refused turn leaves Try again on the computer.
 - 2026-12-23 Fixed: the note that a turn did not start could wipe out the note that a form waits for Send it, when both were saved at the same moment.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Offer a bookmark in Settings that opens a job's page from the person's usual browser in ApplyCalm.
 - 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
 - 2026-12-23 Add the encrypted connection between a phone and the computer: the handshake, checked against published Noise vectors, whole messages in order, what each side may say, and the one-time code. Nothing uses it before Phones in Settings.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, a second connection of a phone gets in when the newer one leaves, and the page says when Off was not saved or a port is taken on one network. The page says that the phone app is not out yet, and the phones stay connected when a new port cannot be saved.
