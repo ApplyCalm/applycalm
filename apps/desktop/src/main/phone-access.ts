@@ -82,26 +82,40 @@ export class PhoneAccess {
     try {
       await this.#stopListening();
     } finally {
+      await this.#saveOff();
+    }
+  }
+
+  /** The settings of an Off that failed still say On, and the next start listens again. */
+  async #saveOff(): Promise<void> {
+    try {
       await this.#save({ ...this.#saved(), on: false });
+    } catch (error) {
+      this.#listening = { state: "offNotSaved" };
+      throw error;
     }
   }
 
   /** Leaves a port another program holds. The phones have to read a new code to find this one. */
   otherPort(): Promise<void> {
     return this.#turns.inTurn(async () => {
-      if (this.#listening.state !== "portTaken") return;
+      const listening = this.#listening;
+      if (listening.state !== "portTaken" && !("taken" in listening)) return;
       await this.#save({ on: true });
       await this.#look();
     });
   }
 
   /** Shows a code for a phone to read. It works while this computer can be reached. */
-  async showCode(): Promise<void> {
-    if (this.#listening.state === "on") await this.#guests.showCode();
+  showCode(): Promise<void> {
+    return this.#turns.inTurn(async () => {
+      if (this.#listening.state === "on") await this.#guests.showCode();
+    });
   }
 
+  /** In turn with the code it puts away, which can still be on its way. */
   stopPairing(): Promise<void> {
-    return this.#guests.stopPairing();
+    return this.#turns.inTurn(() => this.#guests.stopPairing());
   }
 
   answer(ask: number, allow: boolean): Promise<void> {
@@ -169,6 +183,8 @@ export class PhoneAccess {
       // Settings shows the state for as long as it lasts, and the log holds the error once.
       if (state !== "failed") this.#options.failed(error);
     }
+    // No phone can call with the code, and it must not come back with another network.
+    if (this.#listening.state !== "on") await this.#guests.stopPairing();
     if (this.#shown() !== before) this.#options.changed();
   }
 
@@ -207,17 +223,19 @@ export class PhoneAccess {
 
   #pairingShown(): PairingShown | null {
     const { pairing } = this.#guests;
-    // No phone can ask now, and no new code can be shown.
-    if (pairing === undefined || this.#listening.state !== "on") return null;
+    const { place } = this.#listener;
+    // No phone can ask now, and no new code can be shown. Between two networks it is nowhere yet.
+    if (pairing === undefined || this.#listening.state !== "on" || place.hosts.length === 0)
+      return null;
     if (pairing.state !== "code") return pairing;
     const { code, until } = pairing;
     // Another network can come while the code is on show, so its text is written each time.
-    const invite = { ...this.#listener.place, key: this.#ownKey().publicKey, code };
+    const invite = { ...place, key: this.#ownKey().publicKey, code };
     return { state: "code", text: writeInvite(invite), until };
   }
 }
 
 function listeningOf({ hosts, taken }: Opened, port: number): Listening {
-  if (hosts.length > 0) return { state: "on" };
+  if (hosts.length > 0) return taken.length > 0 ? { state: "on", taken: port } : { state: "on" };
   return taken.length > 0 ? { state: "portTaken", port } : { state: "noAddress" };
 }

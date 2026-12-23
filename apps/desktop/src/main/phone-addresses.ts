@@ -11,13 +11,14 @@ PRIVATE.addSubnet("10.0.0.0", 8);
 PRIVATE.addSubnet("172.16.0.0", 12);
 PRIVATE.addSubnet("192.168.0.0", 16);
 
-/** Whether only a device on the same network, or behind the same router, can hold `address`. */
+/** Whether `address` is of a private network, which no caller on the internet can hold. */
 export const isPrivateAddress = (address: string): boolean =>
   isIPv4(address) && PRIVATE.check(address);
 
 /**
- * Whether a caller at `from` is on the network of `address`, or is this computer. A router can
- * pass a call from outside on to a private address, and the caller then shows where it is from.
+ * Whether a caller at `from` is on a private network, the one of `address` or one linked to it, or
+ * is this computer. A router can pass a call from outside on to a private address, and the caller
+ * then shows where it is from.
  */
 export const isNearby = (from: string | undefined, address: string): boolean =>
   from !== undefined && (from === address || isPrivateAddress(from));

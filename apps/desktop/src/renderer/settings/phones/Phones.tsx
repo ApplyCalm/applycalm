@@ -37,32 +37,36 @@ function AccessNote({
 }): ReactNode {
   const { t } = useTranslation();
   const locale = useLocale();
-  if (access.state === "off" || (access.state === "on" && connected)) return null;
-  if (access.state === "on")
+  const port = "port" in access ? access.port : "taken" in access ? access.taken : undefined;
+  if (access.state === "off" || (access.state === "on" && port === undefined && connected))
+    return null;
+  if (access.state === "on" && port === undefined)
     return (
       <p className="text-small text-ink-muted">
         {onWindows() ? t("settings.phones.firewallWindows") : t("settings.phones.firewall")}
       </p>
     );
+  const taken = port === undefined ? "" : year(port, locale);
   const says = {
+    offNotSaved: t("settings.phones.offNotSaved"),
     noAddress: t("settings.phones.noAddress"),
     failed: t("settings.phones.notStarted"),
-    portTaken:
-      "port" in access ? t("settings.phones.portTaken", { port: year(access.port, locale) }) : "",
+    portTaken: t("settings.phones.portTaken", { port: taken }),
+    on: t("settings.phones.portTakenPartly", { port: taken }),
   };
   return (
     <div className="flex flex-col items-start gap-3">
       <p role="alert" className="text-small text-danger">
         {says[access.state]}
       </p>
-      {access.state === "portTaken" ? (
+      {port === undefined ? null : (
         <>
           <p className="text-small text-ink-muted">{t("settings.phones.portTakenHelp")}</p>
           <Button size="small" onClick={onOtherPort}>
             {t("settings.phones.otherPort")}
           </Button>
         </>
-      ) : null}
+      )}
     </div>
   );
 }

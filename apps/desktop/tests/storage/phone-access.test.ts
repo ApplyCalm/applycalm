@@ -1,7 +1,7 @@
 // Phone access from end to end inside the main process: a scripted phone on a real socket, a real
 // workspace and real settings. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import { join } from "node:path";
@@ -10,119 +10,20 @@ import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { PhoneAccess } from "../../src/main/phone-access.ts";
 import { PHONE_KEY_FILE } from "../../src/main/phone-key.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
-import { readSettings, settingsKeeper } from "../../src/main/settings-store.ts";
-import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
-import type { PairingShown } from "../../src/shared/phones.ts";
+import { readSettings } from "../../src/main/settings-store.ts";
 import { scriptedPhone } from "../scripted-phone.ts";
-import { testFolder } from "./folder.ts";
-
-const root = testFolder("phone-access");
-const HERE = "127.0.0.1";
-
-interface Desk {
-  readonly access: PhoneAccess;
-  readonly data: string;
-  readonly workspace: Workspace;
-  readonly faults: unknown[];
-  /** The view once `fits` says it is the one looked for. */
-  readonly until: <T>(
-    fits: (view: Awaited<ReturnType<PhoneAccess["view"]>>) => T | undefined,
-  ) => Promise<T>;
-  addresses: readonly string[];
-}
-
-/** One start of the app on the folder `data`. */
-async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<Desk> {
-  const file = join(data, "settings.json");
-  const { settings } = await readSettings(file, ["en"]);
-  const workspace = openWorkspace(join(data, "workspace"));
-  const faults: unknown[] = [];
-  let news = Promise.withResolvers<void>();
-  const access = new PhoneAccess({
-    data,
-    workspace,
-    settings: settingsKeeper(file, settings),
-    addresses: () => desk.addresses,
-    changed: () => {
-      news.resolve();
-      news = Promise.withResolvers();
-    },
-    failed: (error) => faults.push(error),
-  });
-  const desk: Desk = {
-    access,
-    data,
-    workspace,
-    faults,
-    addresses: [HERE],
-    until: async (fits) => {
-      for (;;) {
-        const { promise } = news;
-        const found = fits(await access.view());
-        if (found !== undefined) return found;
-        await promise;
-      }
-    },
-  };
-  return desk;
-}
-
-/** Runs `body` with Phone access on, and quits after it. */
-async function withPhones(body: (desk: Desk) => Promise<void>): Promise<void> {
-  const desk = await deskOn();
-  try {
-    await desk.access.turn(true);
-    await body(desk);
-    assert.deepEqual(desk.faults, []);
-  } finally {
-    await desk.access.quit();
-  }
-}
-
-const shows =
-  (state: PairingShown["state"]) =>
-  ({ pairing }: { readonly pairing: PairingShown | null }) =>
-    pairing?.state === state ? pairing : undefined;
-
-async function newInvite({ access, until }: Desk): Promise<Invite> {
-  await access.showCode();
-  const shown = await until(shows("code"));
-  assert.ok("text" in shown);
-  const invite = readInvite(shown.text);
-  assert.ok(invite !== undefined);
-  return invite;
-}
-
-async function asking({ until }: Desk) {
-  const shown = await until(shows("asking"));
-  assert.ok("ask" in shown);
-  return shown;
-}
-
-/** Pairs a phone called `name`, up to where the person has pressed Allow and it heard so. */
-async function paired(desk: Desk, name: string) {
-  const invite = await newInvite(desk);
-  const phone = scriptedPhone(invite);
-  assert.deepEqual(await phone.next(), { type: "opened" });
-  await phone.ask(name);
-  const { ask, ...question } = await asking(desk);
-  const { digits } = question;
-  assert.deepEqual(question, { state: "asking", name, digits });
-  assert.deepEqual(await phone.next(), { type: "pair", state: "waiting", digits });
-  await desk.access.answer(ask, true);
-  const place = { hosts: invite.hosts, port: invite.port };
-  assert.deepEqual(await phone.next(), { type: "pair", state: "allowed", ...place });
-  return { phone, invite };
-}
-
-const REFUSED = { type: "pair", state: "refused" };
-const isRefused = async (phone: ReturnType<typeof scriptedPhone>) => {
-  assert.deepEqual(await phone.next(), REFUSED);
-  assert.deepEqual(await phone.next(), { type: "closed" });
-};
+import {
+  asking,
+  deskOn,
+  HERE,
+  isRefused,
+  newInvite,
+  paired,
+  shows,
+  withPhones,
+} from "./phone-desk.ts";
 
 void test("a phone the person allows is listed, and is known when it calls again", () =>
   withPhones(async (desk) => {
@@ -319,20 +220,113 @@ void test("Phone access goes off though the time a phone was last here cannot be
   assert.equal(settings.phones?.on, false);
 });
 
-void test("On works after an Off that could not be saved", async () => {
+void test("an Off that could not be saved is said, as Phone access comes back at the next start", async () => {
   const desk = await deskOn();
   await desk.access.turn(true);
+  const { phone, invite } = await paired(desk, "Rana’s phone");
   // A folder where the settings are written first.
   const inTheWay = join(desk.data, "settings.json.next");
   mkdirSync(inTheWay);
-  const off = desk.until(({ access }) => (access.state === "off" ? true : undefined));
+  const told = desk.told();
   await assert.rejects(desk.access.turn(false));
-  await off;
+  assert.ok(desk.told() > told);
+  assert.deepEqual((await desk.access.view()).access, { state: "offNotSaved" });
+  // Nobody gets in for now.
+  assert.deepEqual(await phone.next(), { type: "closed" });
+  assert.deepEqual(await scriptedPhone(invite, phone.own).next(), { type: "closed" });
+  const next = await deskOn(desk.data);
+  await next.access.start();
+  assert.deepEqual((await next.access.view()).access, { state: "on" });
+  await next.access.quit();
+  // On works from there, and so does Off once more.
   rmdirSync(inTheWay);
   await desk.access.turn(true);
   assert.deepEqual((await desk.access.view()).access, { state: "on" });
-  await desk.access.quit();
+  mkdirSync(inTheWay);
+  await assert.rejects(desk.access.turn(false));
+  rmdirSync(inTheWay);
+  await desk.access.turn(false);
+  assert.deepEqual((await desk.access.view()).access, { state: "off" });
+  const last = await deskOn(desk.data);
+  await last.access.start();
+  assert.deepEqual((await last.access.view()).access, { state: "off" });
 });
+
+void test("a code asked for as Phone access goes off is not on show when it comes back", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    // Off cuts the phone, and then waits to save when it was last here.
+    const release = desk.holdWorkspace();
+    const off = desk.access.turn(false);
+    assert.deepEqual(await phone.next(), { type: "closed" });
+    const code = desk.access.showCode();
+    release();
+    await Promise.all([off, code]);
+    await desk.access.turn(true);
+    assert.equal((await desk.access.view()).pairing, null);
+    // Neither is one whose panel is closed before it is made.
+    await Promise.all([desk.access.showCode(), desk.access.stopPairing()]);
+    assert.equal((await desk.access.view()).pairing, null);
+  }));
+
+/** Runs `body` with the clock of the looks for a network in the test's hands. */
+function movingAbout(body: Parameters<typeof withPhones>[0]): Promise<void> {
+  mock.timers.enable({ apis: ["setInterval"] });
+  return withPhones(body).finally(() => mock.timers.reset());
+}
+
+void test("a code and a phone's call come through a move to another network without a fault", () =>
+  movingAbout(async (desk) => {
+    const { phone, invite } = await paired(desk, "Rana’s phone");
+    await newInvite(desk);
+    const release = desk.holdWorkspace();
+    const again = scriptedPhone(invite, phone.own);
+    assert.deepEqual(await again.next(), { type: "opened" });
+    desk.addresses = ["::1"];
+    mock.timers.tick(10_000);
+    // The old address is closed now, and the new one is not open yet.
+    release();
+    await desk.access.view();
+    const shown = await desk.until(({ pairing }) =>
+      pairing?.state === "code" && pairing.text.includes("::1") ? pairing.text : undefined,
+    );
+    assert.deepEqual(readInvite(shown)?.hosts, ["::1"]);
+    assert.deepEqual(await phone.next(), { type: "closed" });
+  }));
+
+void test("a code ends with the network and does not come back with another one", () =>
+  movingAbout(async (desk) => {
+    const invite = await newInvite(desk);
+    for (const [addresses, state] of [
+      [[], "noAddress"],
+      [[HERE], "on"],
+    ] as const) {
+      desk.addresses = addresses;
+      mock.timers.tick(10_000);
+      await desk.until(({ access }) => (access.state === state ? true : undefined));
+    }
+    assert.equal((await desk.access.view()).pairing, null);
+    await codeRefused(invite);
+  }));
+
+void test("a port taken on one network only is said, and another port is open on both", () =>
+  withPhones(async (desk) => {
+    const { port } = await newInvite(desk);
+    await desk.access.turn(false);
+    const other = createServer().unref();
+    other.listen(port, "::1");
+    await once(other, "listening");
+    desk.addresses = [HERE, "::1"];
+    await desk.access.turn(true);
+    assert.deepEqual((await desk.access.view()).access, { state: "on", taken: port });
+    assert.deepEqual((await newInvite(desk)).hosts, [HERE]);
+    await desk.access.otherPort();
+    assert.deepEqual((await desk.access.view()).access, { state: "on" });
+    const invite = await newInvite(desk);
+    assert.notEqual(invite.port, port);
+    assert.deepEqual(invite.hosts, [HERE, "::1"]);
+    other.close();
+  }));
 
 void test("no network, a port another program holds and a broken key are each said", async () => {
   const desk = await deskOn();
