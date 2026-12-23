@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>정원사 - 과수원길</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>정원사</h1>
+      <p>전주, 정규직. 마을 정원을 가꾸는 일입니다.</p>
+      <h2>지원서 작성</h2>
+      <form method="post" action="/applications?sent=ko">
+        <div class="field">
+          <label for="ireum">이름 *</label>
+          <input id="ireum" name="ireum" required />
+        </div>
+        <div class="field">
+          <label for="yeongmun">영문 이름 (성, 이름 순)</label>
+          <input id="yeongmun" name="yeongmun" />
+        </div>
+        <div class="field">
+          <label for="imeil">이메일 *</label>
+          <input id="imeil" name="imeil" type="email" required />
+        </div>
+        <div
+          class="field"
+          data-list="gukga"
+          data-label="국가 번호"
+          data-typed
+          data-short
+          data-options="대한민국 (+82)|일본 (+81)|이집트 (+20)"
+        ></div>
+        <div class="field">
+          <label for="hyudaepon">휴대폰 번호 *</label>
+          <input id="hyudaepon" name="hyudaepon" type="tel" placeholder="010-0000-0000" required />
+        </div>
+        <fieldset>
+          <legend>경력 구분 *</legend>
+          <label><input type="radio" name="gyeongnyeok" value="new" /> 신입</label>
+          <label><input type="radio" name="gyeongnyeok" value="old" /> 경력</label>
+        </fieldset>
+        <div class="field">
+          <label for="ipsa">입사 가능일</label>
+          <input id="ipsa" name="ipsa" placeholder="YYYY.MM.DD" />
+          <p class="error" data-error="ipsa"></p>
+        </div>
+        <div class="field">
+          <label for="yeonbong">희망 연봉 (만원)</label>
+          <input id="yeonbong" name="yeonbong" inputmode="numeric" />
+          <p class="error" data-error="yeonbong"></p>
+        </div>
+        <div
+          class="field"
+          data-list="gyeongno"
+          data-label="지원 경로"
+          data-empty="선택하세요"
+          data-options="채용 사이트|지인 추천|회사 홈페이지|기타"
+        ></div>
+        <button type="submit">지원서 제출</button>
+      </form>
+    </main>
+    <script>
+      document.querySelector("#hyudaepon").addEventListener("input", ({ target }) => {
+        target.value = target.value
+          .replaceAll(/\D/g, "")
+          .replace(/^(\d{3})(\d{4})(\d{4})$/, "$1-$2-$3");
+      });
+      document.addEventListener("parts", () => {
+        written("ipsa", (text) =>
+          /^\d{4}\.\d{2}\.\d{2}$/.test(text) ? text : ["", "날짜 형식을 확인하세요"],
+        );
+        written("yeonbong", (text) => Number(text.replaceAll(/\D/g, "")).toLocaleString("ko-KR"));
+      });
+    </script>
+  </body>
+</html>

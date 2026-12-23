@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let an allowed phone answer what waits on the person: one list of calls through the desktop's own functions, a short view of an application and the "Needs you" list. A phone cannot submit or delete an application, or change the profile or settings.
 - 2026-12-23 The calls that a phone will share with the desktop's page know who asks, and do nothing more for a phone once the person removes it. One list names them, and a phone gets a short view of an application.
 - 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
+- 2026-12-23 Fill forms in ten languages from end to end on made-up sites, with the lists, phone codes and dates of those countries. A search also matches words in Chinese, Japanese and Thai.
 - 2026-12-23 Tell the agent that a form and a job search may be in any language and from any country.
 - 2026-12-23 Print a CV's headings in its own language, in 34 more. Save a Word copy of every CV whose PDF loses letters, as in Hebrew, Hindi, Japanese and simplified Chinese.
 - 2026-12-23 See in 34 more languages that a page says an application arrived. Any doubt in the page's words still leaves it to the person.

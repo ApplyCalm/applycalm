@@ -170,14 +170,16 @@ function answerOnPage(
     : { ...shown, there, chosen, several, open };
 }
 
+// Wide letters, digits and marks, which Japanese and Chinese pages mix with narrow ones, as one.
+const plain = (words: string) => words.normalize("NFKC").toLowerCase();
 const lettersOf = (words: string) =>
-  words
-    .toLowerCase()
+  plain(words)
     .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+// A bracket or a wide mark parts two words with no space, as in "日本（+81）", and so does a code.
 const wordsOf = (words: string) =>
-  words
-    .toLowerCase()
+  plain(words.replaceAll(/[()（）、，；／・]|(?=\+\d)/g, " "))
+    .trim()
     .split(/\s+/)
     .map((word) => word.replaceAll(/^[(),;،؛]+|[(),;،؛]+$/g, ""));
 
@@ -192,7 +194,7 @@ function shortens(text: string, words: string): boolean {
 
 /** `text`, and each part of it when it lists several, as "Spade, Rake" does. */
 const partsOf = (text: string): readonly string[] => {
-  const parts = text.split(/\s*[,;،؛]\s*/);
+  const parts = text.split(/\s*[,;،؛、，；]\s*/);
   return parts.length > 1 ? [text, ...parts] : [text];
 };
 
@@ -222,7 +224,7 @@ function shownBy(words: string, was: Answer, offered: readonly string[]) {
   // A page may join an option's parts with a comma that the option itself does not write.
   const same = (one: string) =>
     words !== "" &&
-    (one.toLowerCase() === words.toLowerCase() ||
+    (plain(one) === plain(words) ||
       (alike && lettersOf(one) !== "" && lettersOf(one) === lettersOf(words)));
   const times = (texts: readonly string[]) => texts.flatMap(partsOf).filter(same).length;
   const beside = (now: Answer) =>

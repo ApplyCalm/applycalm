@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gärtner (m/w/d) - Obstgasse GmbH</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>Gärtner (m/w/d)</h1>
+      <p>Leipzig, unbefristet. Wir pflegen Gemeinschaftsgärten und suchen Verstärkung.</p>
+      <h2>Jetzt bewerben</h2>
+      <form method="post" action="/applications?sent=de">
+        <div class="field">
+          <label for="anrede">Anrede *</label>
+          <select id="anrede" name="anrede" required>
+            <option value="">Bitte wählen</option>
+            <option>Frau</option>
+            <option>Herr</option>
+            <option>Divers</option>
+            <option>Keine Angabe</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="vorname">Vorname *</label>
+          <input id="vorname" name="vorname" required />
+        </div>
+        <div class="field">
+          <label for="nachname">Nachname *</label>
+          <input id="nachname" name="nachname" required />
+        </div>
+        <div class="field">
+          <label for="mail">E-Mail-Adresse *</label>
+          <input id="mail" name="mail" type="email" required />
+        </div>
+        <div
+          class="field"
+          data-list="vorwahl"
+          data-label="Ländervorwahl"
+          data-short
+          data-empty="+49"
+          data-options="Deutschland (+49)|Österreich (+43)|Schweiz (+41)|Ägypten (+20)|Türkei (+90)"
+        ></div>
+        <div class="field">
+          <label for="telefon">Telefonnummer *</label>
+          <input id="telefon" name="telefon" type="tel" required />
+        </div>
+        <div class="field">
+          <label for="land">Land des Wohnsitzes *</label>
+          <select id="land" name="land" required>
+            <option value="">Bitte wählen</option>
+            <option value="EG">Ägypten</option>
+            <option value="DE">Deutschland</option>
+            <option value="AT">Österreich</option>
+            <option value="CH">Schweiz</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="eintritt">Frühestmöglicher Eintrittstermin *</label>
+          <input id="eintritt" name="eintritt" placeholder="TT.MM.JJJJ" required />
+          <p class="error" data-error="eintritt"></p>
+        </div>
+        <div class="field">
+          <label for="gehalt">Gehaltsvorstellung (brutto pro Jahr in EUR) *</label>
+          <input id="gehalt" name="gehalt" inputmode="numeric" required />
+          <p class="error" data-error="gehalt"></p>
+        </div>
+        <div
+          class="field"
+          data-list="deutsch"
+          data-label="Deutschkenntnisse"
+          data-empty="Bitte wählen"
+          data-options="Grundkenntnisse (A1/A2)|Gut (B1/B2)|Verhandlungssicher (C1)|Muttersprache"
+        ></div>
+        <fieldset>
+          <legend>Besitzen Sie eine gültige Arbeitserlaubnis für Deutschland? *</legend>
+          <label><input type="radio" name="erlaubnis" value="ja" required /> Ja</label>
+          <label><input type="radio" name="erlaubnis" value="nein" /> Nein</label>
+        </fieldset>
+        <div class="field">
+          <label for="motivation">Warum möchten Sie bei uns arbeiten? *</label>
+          <textarea id="motivation" name="motivation" required></textarea>
+        </div>
+        <div class="field">
+          <label for="lebenslauf">Lebenslauf hochladen (PDF) *</label>
+          <input id="lebenslauf" name="lebenslauf" type="file" accept=".pdf,.docx" required />
+        </div>
+        <button type="submit">Bewerbung absenden</button>
+      </form>
+    </main>
+    <script>
+      document.addEventListener("parts", () => {
+        written("eintritt", (text) =>
+          /^\d{2}\.\d{2}\.\d{4}$/.test(text) ? text : ["", "Bitte im Format TT.MM.JJJJ angeben."],
+        );
+        written("gehalt", (text) => {
+          const digits = text.replaceAll(/\D/g, "");
+          return `${Number(digits).toLocaleString("de-DE")} €`;
+        });
+      });
+    </script>
+  </body>
+</html>

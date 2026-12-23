@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>园艺师 - 果园巷</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>园艺师</h1>
+      <p>成都，全职。我们打理社区花园。</p>
+      <h2>投递简历</h2>
+      <form method="post" action="/applications?sent=zh">
+        <div class="field">
+          <label for="xingming">姓名 *</label>
+          <input id="xingming" name="xingming" placeholder="请输入姓名" required />
+        </div>
+        <div
+          class="field"
+          data-list="quhao"
+          data-label="区号"
+          data-short
+          data-empty="+86"
+          data-options="中国大陆 +86|中国香港 +852|埃及 +20"
+        ></div>
+        <div class="field">
+          <label for="shouji">手机号码 *</label>
+          <input id="shouji" name="shouji" type="tel" required />
+        </div>
+        <div class="field">
+          <label for="youxiang">电子邮箱 *</label>
+          <input id="youxiang" name="youxiang" type="email" required />
+        </div>
+        <div
+          class="field"
+          data-list="xueli"
+          data-label="最高学历"
+          data-empty="请选择"
+          data-options="大专|本科|硕士|博士"
+        ></div>
+        <div class="field">
+          <label for="sheng">所在省份</label>
+          <select id="sheng" name="sheng">
+            <option value="">请选择</option>
+            <option>四川省</option>
+            <option>广东省</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="shi">所在城市</label>
+          <select id="shi" name="shi" disabled>
+            <option value="">请先选择省份</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="xinzi">期望月薪</label>
+          <select id="xinzi" name="xinzi">
+            <option value="">请选择</option>
+            <option>8千-1万</option>
+            <option>1万-1.5万</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="daogang">最快到岗时间</label>
+          <input id="daogang" name="daogang" placeholder="例如 2031年3月1日" />
+          <p class="error" data-error="daogang"></p>
+        </div>
+        <fieldset>
+          <legend>是否接受出差？</legend>
+          <label><input type="radio" name="chuchai" value="shi" /> 是</label>
+          <label><input type="radio" name="chuchai" value="fou" /> 否</label>
+        </fieldset>
+        <button type="submit">提交申请</button>
+      </form>
+    </main>
+    <script>
+      const cities = { 四川省: ["成都市", "绵阳市"], 广东省: ["广州市", "深圳市"] };
+      document.querySelector("#sheng").addEventListener("change", ({ target }) => {
+        const city = document.querySelector("#shi");
+        city.replaceChildren(...(cities[target.value] ?? []).map((one) => new Option(one)));
+        city.disabled = false;
+      });
+      document.addEventListener("parts", () => {
+        written("daogang", (text) =>
+          /^\d{4}年\d{1,2}月\d{1,2}日$/.test(text) ? text : ["", "日期格式不正确"],
+        );
+      });
+    </script>
+  </body>
+</html>

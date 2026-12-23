@@ -64,6 +64,7 @@ Built in three steps, each usable on its own.
 - [x] Tailoring patches with citations, and the before-and-after view with a switch per change.
 - [x] One left-to-right and one right-to-left template, printed to PDF.
 - [x] The application language follows the job posting, separately from the interface language.
+- [x] Forms and CVs in any language, as [ARCHITECTURE §12.4](./ARCHITECTURE.md) says with its limits, tried on made-up forms in ten languages.
 
 ### Step 3: Routes and tracking
 

@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { answerSent } from "./sent-answers.ts";
+import { type WorldPage, worldAnswers } from "./world.ts";
 
 /** One request the server received. `submit` is true for a POST to a form's action. */
 export interface FormRequest {
@@ -23,7 +24,7 @@ export interface FormRequest {
 }
 
 export interface FormServer {
-  readonly pageUrl: (page: PageName) => string;
+  readonly pageUrl: (page: PageName | `world/${WorldPage}`) => string;
   readonly requests: readonly FormRequest[];
   /** Makes the page at `address`, its query too, answer 410 from now on, as a closed posting. */
   readonly closePosting: (address: string) => void;
@@ -411,8 +412,18 @@ const sitesAt = (port: number) => ({
   proxied: `http://proxied.example:${port}`,
 });
 
+/** Closes `server` with its connections, and `gone` when no form made it stop listening yet. */
+const closedAll = (server: Server, gone: Server) =>
+  new Promise<void>((resolve) => {
+    if (gone.listening) gone.close();
+    gone.closeAllConnections();
+    server.closeAllConnections();
+    server.close(() => resolve());
+  });
+
 export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
+  const answerWorld = await worldAnswers();
   const requests: FormRequest[] = [];
   const parsed: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
@@ -430,6 +441,7 @@ export async function startFormServer(): Promise<FormServer> {
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
     if (answerNothing(path, request) || answerMovesNowhere(path, response, places.nowhere)) return;
     if (held.answers(path, response) || answerSent(path, response)) return;
+    if (answerWorld(path + search, response)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {
@@ -467,12 +479,6 @@ export async function startFormServer(): Promise<FormServer> {
     },
     heldAsked: held.heldAsked,
     letHeldGo: held.letHeldGo,
-    close: () =>
-      new Promise((resolve) => {
-        if (gone.server.listening) gone.server.close();
-        gone.server.closeAllConnections();
-        server.closeAllConnections();
-        server.close(() => resolve());
-      }),
+    close: () => closedAll(server, gone.server),
   };
 }

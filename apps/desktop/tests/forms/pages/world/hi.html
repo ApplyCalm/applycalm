@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="utf-8" />
+    <title>माली - बगीचा गली</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>माली</h1>
+      <p>जयपुर, पूर्णकालिक। हम सामुदायिक बगीचों की देखभाल करते हैं।</p>
+      <h2>आवेदन करें</h2>
+      <form method="post" action="/applications?sent=hi">
+        <div class="field">
+          <label for="naam">पूरा नाम *</label>
+          <input id="naam" name="naam" required />
+        </div>
+        <div class="field">
+          <label for="email">ईमेल *</label>
+          <input id="email" name="email" type="email" required />
+        </div>
+        <div
+          class="field"
+          data-list="desh"
+          data-label="देश कोड"
+          data-short
+          data-options="भारत (+91)|नेपाल (+977)|मिस्र (+20)"
+        ></div>
+        <div class="field">
+          <label for="mobile">मोबाइल नंबर *</label>
+          <input id="mobile" name="mobile" type="tel" maxlength="10" required />
+        </div>
+        <div class="field">
+          <label for="rajya">राज्य *</label>
+          <select id="rajya" name="rajya" required>
+            <option value="">चुनें</option>
+            <option value="RJ">राजस्थान</option>
+            <option value="UP">उत्तर प्रदेश</option>
+            <option value="XX">भारत के बाहर</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="anubhav">कुल अनुभव (वर्ष)</label>
+          <input id="anubhav" name="anubhav" type="number" min="0" max="50" />
+        </div>
+        <div
+          class="field"
+          data-list="notice"
+          data-label="नोटिस अवधि"
+          data-empty="चुनें"
+          data-options="तुरंत|15 दिन|1 महीना|2 महीने"
+        ></div>
+        <fieldset>
+          <legend>क्या आप स्थानांतरण के लिए तैयार हैं? *</legend>
+          <label><input type="radio" name="sthan" value="haan" /> हाँ</label>
+          <label><input type="radio" name="sthan" value="nahin" /> नहीं</label>
+        </fieldset>
+        <div class="field">
+          <label for="kyon">आप हमारे साथ काम क्यों करना चाहते हैं?</label>
+          <textarea id="kyon" name="kyon"></textarea>
+        </div>
+        <button type="submit">आवेदन जमा करें</button>
+      </form>
+    </main>
+  </body>
+</html>

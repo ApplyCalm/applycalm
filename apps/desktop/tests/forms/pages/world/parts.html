@@ -1,0 +1,112 @@
+<style>
+  body {
+    font:
+      16px/1.5 system-ui,
+      sans-serif;
+    max-width: 40rem;
+    margin: 2rem auto;
+    padding: 0 1rem;
+  }
+  .field {
+    margin-block: 1rem;
+  }
+  label,
+  legend,
+  .name {
+    display: block;
+  }
+  fieldset label {
+    display: inline-block;
+    margin-inline-end: 1rem;
+  }
+  [role="combobox"] {
+    display: inline-block;
+    border: 1px solid #888;
+    min-width: 12rem;
+    padding: 0.25rem;
+  }
+  [role="listbox"] {
+    border: 1px solid #888;
+    max-width: 20rem;
+  }
+  .error {
+    color: #a00;
+  }
+</style>
+<script>
+  // Draws each list of `data-list`: a field that opens a list box, as most application systems draw
+  // theirs. `data-short` shows only the code of a dialling list once one is chosen.
+  addEventListener("DOMContentLoaded", () => {
+    for (const host of document.querySelectorAll("[data-list]")) {
+      const { list: name, label, options, short, typed, empty = "" } = host.dataset;
+      const made = (tag, attributes, text = "") => {
+        const one = document.createElement(tag);
+        for (const [key, value] of Object.entries(attributes)) one.setAttribute(key, value);
+        one.textContent = text;
+        return one;
+      };
+      const field = made(typed === undefined ? "div" : "input", {
+        id: name,
+        role: "combobox",
+        tabindex: "0",
+        "aria-labelledby": `${name}-name`,
+        "aria-expanded": "false",
+        "aria-controls": `${name}-list`,
+      });
+      const box = made("div", { id: `${name}-list`, role: "listbox" });
+      const value = made("input", { type: "hidden", name });
+      const show = (words) => {
+        if (typed === undefined) field.textContent = words;
+        else field.value = words;
+      };
+      const close = () => {
+        box.hidden = true;
+        field.setAttribute("aria-expanded", "false");
+      };
+      const open = () => {
+        box.replaceChildren();
+        const words = typed === undefined ? "" : field.value.trim().toLocaleLowerCase();
+        for (const option of options.split("|")) {
+          if (!option.toLocaleLowerCase().includes(words)) continue;
+          const item = made("div", { role: "option", tabindex: "-1" }, option);
+          item.addEventListener("click", () => {
+            value.value = option;
+            show(short === undefined ? option : /\+\d+/.exec(option)[0]);
+            close();
+          });
+          box.append(item);
+        }
+        box.hidden = false;
+        field.setAttribute("aria-expanded", "true");
+      };
+      show(empty);
+      close();
+      field.addEventListener("click", open);
+      field.addEventListener("input", open);
+      field.addEventListener("blur", close);
+      field.addEventListener("keydown", ({ key }) => {
+        if (key === "ArrowDown") open();
+        if (key === "Escape") close();
+      });
+      host.append(made("span", { id: `${name}-name`, class: "name" }, label), field, box, value);
+    }
+    // Writes what a field took the way its country writes it, once the field is left.
+    window.written = (name, write) => {
+      const field = document.querySelector(`[name="${name}"]`);
+      field.addEventListener("change", () => {
+        const [text, error = ""] = [write(field.value)].flat();
+        field.value = text;
+        field.setAttribute("aria-invalid", String(error !== ""));
+        document.querySelector(`[data-error="${name}"]`).textContent = error;
+      });
+    };
+    window.kept = () =>
+      Object.fromEntries(
+        [...new FormData(document.querySelector("form"))].map(([key, value]) => [
+          key,
+          typeof value === "string" ? value : value.name,
+        ]),
+      );
+    document.dispatchEvent(new Event("parts"));
+  });
+</script>
