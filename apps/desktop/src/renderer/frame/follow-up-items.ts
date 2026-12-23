@@ -1,5 +1,5 @@
 // The row menu's commands for the follow-up reminder of an application the person sent.
-import { Bell, BellOff, CalendarClock, CircleCheck, Clock } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarClock, Check, CircleCheck } from "lucide-react";
 import {
   followUpDays,
   followUpDue,
@@ -24,7 +24,7 @@ export function followUpItems({ t, locale, job, save }: Omit<RestAbout, "state" 
       label: followUpHeading(t, today, locale),
       items: followUpDays(t, today, locale).map(({ value, label, note }) => ({
         label,
-        icon: CalendarClock,
+        icon: value === job.followUpOn ? Check : CalendarClock,
         keepRow: true,
         ...(note === undefined ? {} : { detail: note }),
         run: set(value),
@@ -36,7 +36,7 @@ export function followUpItems({ t, locale, job, save }: Omit<RestAbout, "state" 
     return [choose, { label: t("followUp.remove"), icon: BellOff, keepRow: true, run: set(null) }];
   return [
     { label: t("followUp.done"), icon: CircleCheck, keepRow: true, run: set(null) },
-    { label: laterWords(t, locale), icon: Clock, keepRow: true, run: set(laterDay(today)) },
+    { label: laterWords(t, locale), icon: BellRing, keepRow: true, run: set(laterDay(today)) },
     choose,
   ];
 }

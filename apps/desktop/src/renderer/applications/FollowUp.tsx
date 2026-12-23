@@ -55,7 +55,7 @@ function DayPicker({ words, day, onSet }: { readonly words: string } & FollowUpA
 
 /**
  * The follow-up reminder on the record of an application that is Applied: its day, which the person
- * changes or removes, and once it comes due, Follow-up done and a few days more. Any other
+ * changes or removes, and once it comes due, Mark followed up and a few days more. Any other
  * application shows nothing here.
  */
 export function FollowUp({ actions }: { readonly actions: FollowUpActions | undefined }) {
@@ -72,7 +72,7 @@ export function FollowUp({ actions }: { readonly actions: FollowUpActions | unde
       className="flex flex-wrap items-center gap-x-3 gap-y-2"
     >
       {day === undefined ? null : due ? (
-        <FollowUpMark />
+        <FollowUpMark size="text-small" />
       ) : (
         <span className="text-small text-ink-muted">
           {t("followUp.on", { day: longDay(followUpDate(day), locale) })}

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createInstance } from "i18next";
+import { Check } from "lucide-react";
 import { listedOf } from "../../../src/renderer/applications/live-record.ts";
 import { followUpItems } from "../../../src/renderer/frame/follow-up-items.ts";
 import type { ListedApplication } from "../../../src/shared/applications.ts";
@@ -22,14 +23,15 @@ const ROW: ListedApplication = {
 
 const t = await createInstance().init({ lng: "cimode" });
 
-/** The commands' names for the made-up application with `row` changed. */
-const commandsOf = (row: Partial<ListedApplication>) =>
+const itemsOf = (row: Partial<ListedApplication>) =>
   followUpItems({
     t,
     locale: "en",
     job: listedOf({ ...ROW, ...row }, "New application"),
     save: () => assert.fail("No command ran"),
-  }).map(({ label }) => label);
+  });
+/** The commands' names for the made-up application with `row` changed. */
+const commandsOf = (row: Partial<ListedApplication>) => itemsOf(row).map(({ label }) => label);
 
 void test("an Applied application offers what its reminder can do now", () => {
   assert.deepEqual(commandsOf({}), ["followUp.set"]);
@@ -47,4 +49,15 @@ void test("an Applied application offers what its reminder can do now", () => {
 void test("an application in any other status offers none", () => {
   for (const status of ["inbox", "inProgress", "interview", "offer", "archived"] as const)
     assert.deepEqual(commandsOf({ status }), []);
+});
+
+/** How many of the days in the menu's list carry the tick, with the reminder on `followUpOn`. */
+const ticked = (followUpOn?: string) =>
+  itemsOf(followUpOn === undefined ? {} : { followUpOn })
+    .flatMap((item) => ("choices" in item ? (item.choices?.items ?? []) : []))
+    .filter(({ icon }) => icon === Check).length;
+
+void test("the list of days ticks the day already set, and no other", () => {
+  assert.equal(ticked(), 0);
+  assert.equal(ticked(dayAfter(new Date(), 7)), 1);
 });
