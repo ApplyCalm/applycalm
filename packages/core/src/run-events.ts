@@ -212,8 +212,11 @@ export const ApprovalKind = Schema.Literals([
 ]);
 export type ApprovalKind = typeof ApprovalKind.Type;
 
-/** The person's yes or no to a request, or that its turn ended or took it back before either. */
-export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered"]);
+/**
+ * The person's yes or no to a request, or that its turn ended or took it back before either. A yes
+ * to a file change is `overtaken` when a file came to stand where it writes, and the agent heard no.
+ */
+export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered", "overtaken"]);
 export type ApprovalAnswer = typeof ApprovalAnswer.Type;
 
 const at = { at: Schema.String };

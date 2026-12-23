@@ -97,7 +97,12 @@ async function answered(held: Set<Held>, shown: Omit<Held, "settle">, over: Abor
 export function approvals(options: JobRunOptions): Approvals {
   const { workspace } = options;
   const held = new Set<Held>();
-  const ask = async (turn: AskingTurn, wanted: HarnessAsk, over: AbortSignal) => {
+  const ask = async (
+    turn: AskingTurn,
+    wanted: HarnessAsk,
+    over: AbortSignal,
+    stands: () => boolean,
+  ) => {
     const { application, run, ended, onSite } = turn;
     if (over.aborted || !(await onSite())) return NO;
     const server = wanted.kind === "server" ? { server: wanted.server } : {};
@@ -108,18 +113,19 @@ export function approvals(options: JobRunOptions): Approvals {
     // The turn's own end keeps it as unanswered, with why the turn ended (core's endTurn).
     if (ended.aborted) return NO;
     // The person can take the site back between the page's last look and their press.
-    const stands = given?.allowed === true ? await onSite() : true;
-    const kept = stands && !over.aborted ? given : undefined;
-    await workspace(answerApproval(run, number, wordOf(kept)));
-    if (!over.aborted) return kept ?? NO;
+    const onIt = given?.allowed === true ? await onSite() : true;
+    const kept = onIt && !over.aborted ? given : undefined;
+    const overtaken = kept?.allowed === true && !stands();
+    await workspace(answerApproval(run, number, overtaken ? "overtaken" : wordOf(kept)));
+    if (!over.aborted) return overtaken || kept === undefined ? NO : kept;
     // The agent went while the yes was being kept, so it never heard it.
-    if (kept?.allowed === true) await workspace(yesNotHeard(run, number));
+    if (kept?.allowed === true && !overtaken) await workspace(yesNotHeard(run, number));
     return NO;
   };
   return {
-    asking: (turn) => async (wanted, gone) => {
+    asking: (turn) => async (wanted, gone, stands) => {
       try {
-        return await ask(turn, wanted, AbortSignal.any([turn.ended, gone]));
+        return await ask(turn, wanted, AbortSignal.any([turn.ended, gone]), stands);
       } catch (error) {
         // A turn that ended as this was kept has nothing to say of it.
         if (!turn.ended.aborted) options.takeFailed(error);

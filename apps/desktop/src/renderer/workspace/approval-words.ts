@@ -31,6 +31,7 @@ function outcomeWords(t: TFunction, { asks, answer }: ApprovalItem): string | un
   if (asks === "questions")
     return answer === "allowed" ? t("approval.answered") : t("approval.notAnswered");
   if (answer === "allowed") return t("approval.allowed");
+  if (answer === "overtaken") return t("approval.overtaken");
   return answer === "refused" ? t("approval.refused") : t("approval.unanswered");
 }
 
