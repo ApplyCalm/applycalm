@@ -1,7 +1,8 @@
 // Which applications go on with a due turn, from the request until that turn is over. The turn itself
 // is at work only once the one before it stopped and its tools started, which can take seconds.
 import { noteUnanswered } from "./job-next.ts";
-import type { Current, JobRunOptions, JobRuns } from "./job-run.ts";
+import type { Current, JobRuns } from "./job-run.ts";
+import type { Runs } from "./job-tools.ts";
 import { cleanup, type Step } from "./turn-ends.ts";
 import { untilOver } from "./under-way.ts";
 
@@ -52,17 +53,17 @@ export function goingTurns(changed: (application: number) => void) {
 
 /**
  * `runs`, which also tells the applications whose `goOn` or `goOnUnlessAtWork` is not over. One
- * that started no turn on the person's comments, or whose turn failed as it started, notes it.
+ * that started no turn on the person's comments, or whose turn failed as it started, notes it. A
+ * quit notes nothing, as the next start offers Continue for a turn that never started (resume.ts).
  */
 export function withGoing(
-  options: JobRunOptions,
-  { goingOn, through }: ReturnType<typeof goingTurns>,
+  { options, going: { goingOn, through }, quitting }: Pick<Runs, "options" | "going" | "quitting">,
   runs: Started,
 ): JobRuns {
   const noted = (application: number, turn: () => Promise<void>) => {
     const sameJob = runs.stillCurrent(application);
     const left = async () => {
-      if (!runs.working(application))
+      if (!quitting.now && !runs.working(application))
         await options.workspace(noteUnanswered(application, !sameJob()));
     };
     return untilOver(options.underWay, through(application, turn, left));

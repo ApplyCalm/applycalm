@@ -506,7 +506,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const turns = nextTurnsOf(runs, starting);
   const { next, unlessAtWork, stillCurrent, retry, anyWorking } = turns;
   const { kept, ...resumes } = resumed(runs, turns);
-  return withGoing(options, runs.going, {
+  return withGoing(runs, {
     ...startsOf(next, options.agentOf),
     goOn: (application, link, confirmed, current = stillCurrent(application)) => {
       const again = retry(current);
