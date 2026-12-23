@@ -13,7 +13,7 @@ import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playboo
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { FillTurnSchema } from "../shared/job.ts";
-import { firstSupportedLanguage, type Language, SettingsChangeSchema } from "../shared/settings.ts";
+import { type Language, SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { serveFilesOf } from "./app-files.ts";
 import { serveAnswers } from "./answers-ipc.ts";
@@ -31,7 +31,8 @@ import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { placeDownloads } from "./downloads.ts";
-import { described, errorLog } from "./error-log.ts";
+import { errorLog } from "./error-log.ts";
+import { failedToStart } from "./failed-start.ts";
 import { formWatches } from "./form-watches.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { heldJournal } from "./held-journal.ts";
@@ -52,7 +53,6 @@ import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
 import { settleStart } from "./last-quit.ts";
-import { startFailureWords } from "./start-failure.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { cliCatalog, cliSetup } from "./cli-catalog.ts";
@@ -73,7 +73,7 @@ import { SMALLEST } from "./window-place.ts";
 import type { ActiveTime } from "./active-time.ts";
 import { watchActive } from "./watch-active.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
-import { isRestoreTried, workspaceFolder } from "./workspace-restore.ts";
+import { refuseNewer, workspaceFolder } from "./workspace-restore.ts";
 
 const keys = takePiKeys(process.env);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -372,6 +372,7 @@ async function start(): Promise<void> {
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
   const folder = await workspaceFolder(app.getPath("userData"), caught.restoreUndone);
+  refuseNewer(folder);
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
@@ -418,20 +419,6 @@ async function start(): Promise<void> {
   void runs.goOnAfterRestart(going).catch(caught.actionFailed);
 }
 
-/**
- * A start that fails leaves no window, and the person has just opened the app, so the system's box
- * names the log file before the app quits. A test run shows no box (ARCHITECTURE §9).
- */
-async function failedToStart(cause: unknown): Promise<void> {
-  console.error(described(cause));
-  const log = errors.write(cause, "start", new Date());
-  if (inBackground) return;
-  const restored = isRestoreTried(app.getPath("userData"));
-  const language = startLanguage ?? firstSupportedLanguage(app.getPreferredSystemLanguages());
-  const text = await startMainI18n(language);
-  dialog.showErrorBox(text.t("errors.startTitle"), startFailureWords(cause, text, log, restored));
-}
-
 quitAfter(stops, (stopping) => finishForms?.(stopping) ?? stopping);
 app.on("window-all-closed", () => app.quit());
 // A second copy on the same data folder would write over this copy's settings, so it quits
@@ -443,7 +430,7 @@ if (app.requestSingleInstanceLock()) {
     .then(start)
     .catch(async (cause: unknown) => {
       try {
-        await failedToStart(cause);
+        await failedToStart(cause, { errors, language: startLanguage, hidden: inBackground });
       } finally {
         app.exit(1);
       }

@@ -10,6 +10,24 @@ export interface StartLog {
   readonly file: string;
 }
 
+/** Whether the start stopped before it reached the workspace, for a reason the box says. */
+export const stoppedBefore = (cause: unknown): boolean =>
+  cause instanceof SignInsEncrypted || cause instanceof NoSandbox || cause instanceof NotPrivate;
+
+/** Where the details of the failure are, or that they are lost. */
+const whereLogged = (text: i18n, log: StartLog): string =>
+  `${log.written ? text.t("errors.logged") : text.t("errors.startLost")}\n${log.file}`;
+
+/** The box of a start on a workspace that is damaged, or that a newer build of ApplyCalm wrote. */
+export function workspaceTroubleWords(trouble: "damaged" | "newer", text: i18n, log: StartLog) {
+  const damaged = trouble === "damaged";
+  const detail = damaged ? text.t("errors.startDamagedDetail") : text.t("errors.startNewerDetail");
+  return {
+    message: damaged ? text.t("errors.startDamaged") : text.t("errors.startNewer"),
+    detail: `${detail}\n\n${whereLogged(text, log)}`,
+  };
+}
+
 /**
  * The box's words: why the app stopped, when its data folder could not be made or not made the
  * person's alone, or when another package of ApplyCalm has to open here, then where the details
@@ -22,8 +40,7 @@ export function startFailureWords(
   log: StartLog,
   restored = false,
 ): string {
-  const said = log.written ? text.t("errors.logged") : text.t("errors.startLost");
-  const where = `${said}\n${log.file}`;
+  const where = whereLogged(text, log);
   if (cause instanceof SignInsEncrypted) return `${text.t("errors.startUnsigned")}\n\n${where}`;
   if (cause instanceof NoSandbox) return `${text.t("errors.startNoSandbox")}\n\n${where}`;
   if (!(cause instanceof NotPrivate))

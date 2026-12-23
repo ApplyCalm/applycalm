@@ -48,6 +48,7 @@ export class BackupRefused extends Error {
 const Migrations = Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String }));
 const readMigrations = Schema.decodeUnknownSync(Migrations);
 const readCount = Schema.decodeUnknownSync(Schema.Struct({ count: Schema.Int }));
+const readLast = Schema.decodeUnknownSync(Schema.Struct({ last: Schema.NullOr(Schema.Int) }));
 const readPaths = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ path: Schema.String })));
 const readSound = Schema.decodeUnknownSync(Schema.Struct({ quick_check: Schema.String }));
 // SQLite's own numbers for what the computer refuses, such as a full disk. The low byte of a longer
@@ -66,10 +67,15 @@ function asRefusal(error: unknown): unknown {
 
 const named = (id: number, name: string) => `${String(id).padStart(4, "0")}_${name}`;
 
+/** Whether a build of ApplyCalm ever opened the database. */
+function hasMigrations(database: DatabaseSync): boolean {
+  const table = "SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'effect_sql_migrations'";
+  return readCount(database.prepare(table).get()).count > 0;
+}
+
 /** Whether the database has exactly the first migrations this build knows, so the rest can run. */
 function madeByKnownBuild(database: DatabaseSync): boolean {
-  const table = "SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'effect_sql_migrations'";
-  if (readCount(database.prepare(table).get()).count === 0) throw new BackupRefused("notWorkspace");
+  if (!hasMigrations(database)) throw new BackupRefused("notWorkspace");
   const all = "SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id";
   const ran = readMigrations(database.prepare(all).all());
   return ran.length > 0 && ran.every(({ id, name }, at) => named(id, name) === MIGRATION_NAMES[at]);
@@ -218,6 +224,44 @@ export async function readBackup(data: string, chosen: string): Promise<Backup> 
     const missing = paths.filter((path) => !existsSync(join(folder, path))).length;
     return { folder, applications, missing };
   });
+}
+
+/**
+ * Refuses the workspace in `folder` when a newer build changed its database, which this one would
+ * open and misread. It only reads, so nothing of the workspace changes.
+ */
+export function refuseNewer(folder: string): void {
+  if (!existsSync(join(folder, DATABASE_FILE))) return;
+  const database = new DatabaseSync(join(folder, DATABASE_FILE), { readOnly: true });
+  try {
+    if (!hasMigrations(database)) return;
+    const last = "SELECT MAX(migration_id) AS last FROM effect_sql_migrations";
+    const ran = readLast(database.prepare(last).get()).last;
+    if (ran !== null && ran > MIGRATION_NAMES.length) throw new BackupRefused("otherVersion");
+  } finally {
+    database.close();
+  }
+}
+
+/**
+ * What is wrong with the workspace in `data` that a start failed on, or undefined when it is not
+ * at fault. Only the box of a failed start asks, so what keeps it from reading the workspace is
+ * no failure of its own here: the start's is logged. It reads a copy, as `readBackup` does.
+ */
+export async function workspaceTrouble(data: string): Promise<"damaged" | "newer" | undefined> {
+  const folder = join(data, WORKSPACE);
+  try {
+    const files = await databaseFilesIn(folder);
+    await inLook(data, async (look) => {
+      for (const name of files) await copyOne(join(folder, name), join(look, name));
+      await opens(data, look);
+    });
+  } catch (error) {
+    if (!(error instanceof BackupRefused)) return undefined;
+    if (error.reason === "damaged") return "damaged";
+    return error.reason === "otherVersion" ? "newer" : undefined;
+  }
+  return undefined;
 }
 
 /**

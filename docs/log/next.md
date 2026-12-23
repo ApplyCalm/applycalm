@@ -456,3 +456,9 @@ The numbers from 443 to 459 are left for other branches.
 481. In an Arabic CV, a name of Arabic and Latin words whose hyphenated Latin word is longer than 20 letters prints that word after the Latin words that follow it. Keep the whole Latin run in one box (`wholeWords` in `print.ts`).
 482. Give a message back its Edit and Remove when its run failed before the agent heard it. An agent of the Agent Client Protocol counts as started before its prompt goes out, a crash can come between `takeMessages` and the agent, and `0026_message_reads` gives an old failed start its messages. The next turn is still told each of them as new, as `toldMessages` does for a run that ended early (council on `steer-queue`).
 483. Find out whether Antigravity reports its usage after each step or only after each reply (`byPrompt` in `acp/steer.ts`). If it is after each step, words sent between two steps count as read before a handoff they came after, and the fill they ask for is not made due (council on `steer-queue`).
+
+## Crash recovery
+
+450. Let a person whose workspace is damaged and who has no copy start with an empty one, with the damaged one kept beside it. Today the box of the failed start only restores a copy or quits, so they cannot open the app.
+451. Keep what the person typed and had not sent when the app's window crashes. Drafts of messages and answers live in the page alone (`workspace/kept.ts`), so a crash loses them, and the notice says so.
+452. Say so when a workspace's file is damaged where no start reads it. The app opens then and fails at the page that reads the damaged part. A full check at each start costs time that grows with the workspace.

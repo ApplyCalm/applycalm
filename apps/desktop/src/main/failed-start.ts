@@ -1,0 +1,126 @@
+// A start that failed leaves no window, and the person has just opened the app, so the system's box
+// says why and names the log file before the app quits (ARCHITECTURE §9). On a workspace that is
+// damaged or from a newer build, the box also restores a copy, as Settings does.
+import { app, dialog } from "electron";
+import type { i18n } from "i18next";
+import { firstSupportedLanguage, type Language } from "../shared/settings.ts";
+import { described, type errorLog } from "./error-log.ts";
+import { startMainI18n } from "./main-i18n.ts";
+import { startFailureWords, stoppedBefore, workspaceTroubleWords } from "./start-failure.ts";
+import { stamp, stampedAt } from "./workspace-export.ts";
+import {
+  asideOf,
+  type Backup,
+  BackupRefused,
+  isRestoreTried,
+  readBackup,
+  stageBackup,
+  workspaceTrouble,
+} from "./workspace-restore.ts";
+
+interface FailedStart {
+  readonly errors: ReturnType<typeof errorLog>;
+  /** The person's language, once the start read it. */
+  readonly language: Language | undefined;
+  /** Whether a test runs the app, which shows no box of the system. */
+  readonly hidden: boolean;
+}
+
+/** Shows a box with `buttons`, the first of them the default, and gives the place of the pressed. */
+async function ask(message: string, detail: string, buttons: readonly string[]): Promise<number> {
+  const { response } = await dialog.showMessageBox({
+    type: "warning",
+    message,
+    detail,
+    buttons: [...buttons],
+    defaultId: 0,
+    cancelId: buttons.length - 1,
+    noLink: true,
+  });
+  return response;
+}
+
+/** What the person reads of `backup` before it takes the place of the workspace, kept at `aside`. */
+function copyWords(text: i18n, backup: Backup, aside: string): string {
+  const { language } = text;
+  const count = (value: number) => new Intl.NumberFormat(language).format(value);
+  const made = stampedAt(backup.folder);
+  const style = { dateStyle: "medium", timeStyle: "short" } as const;
+  const when = made && new Intl.DateTimeFormat(language, style).format(made);
+  const applications = count(backup.applications);
+  return [
+    `${text.t("settings.data.restoreFrom")}\n${backup.folder}`,
+    ...(when ? [text.t("settings.data.restoreMade", { when })] : []),
+    text.t("settings.data.restoreHolds", { applications }),
+    ...(backup.missing > 0
+      ? [text.t("settings.data.restoreMissing", { missing: count(backup.missing) })]
+      : []),
+    text.t("settings.data.restoreReplaces"),
+    `${text.t("errors.startKept")}\n${aside}`,
+  ].join("\n\n");
+}
+
+/** Lets the person pick a copy, and gives whether the next start is to use one. */
+async function restoredCopy(data: string, text: i18n): Promise<boolean> {
+  const picked = await dialog.showOpenDialog({
+    properties: ["openDirectory", "showHiddenFiles"],
+  });
+  const source = picked.filePaths[0];
+  if (picked.canceled || source === undefined) return false;
+  const backup = await readBackup(data, source);
+  const time = stamp(new Date());
+  const words = copyWords(text, backup, asideOf(data, time));
+  const buttons = [text.t("settings.data.restoreConfirm"), text.t("settings.data.restoreCancel")];
+  if ((await ask(text.t("settings.data.restoreAsk"), words, buttons)) !== 0) return false;
+  await stageBackup(data, backup.folder, time);
+  return true;
+}
+
+/** Tells the person why no copy was restored, after which they may pick another. */
+async function tellRefused(error: unknown, text: i18n, { errors }: FailedStart): Promise<void> {
+  const why = {
+    notWorkspace: text.t("settings.data.restoreRefused.notWorkspace"),
+    damaged: text.t("settings.data.restoreRefused.damaged"),
+    otherVersion: text.t("settings.data.restoreRefused.otherVersion"),
+    inUse: text.t("settings.data.restoreRefused.inUse"),
+  };
+  const refused = error instanceof BackupRefused;
+  if (!refused) errors.write(error, "start", new Date());
+  const said = refused ? why[error.reason] : text.t("settings.data.restoreFailed");
+  await ask(said, "", [text.t("errors.startBack")]);
+}
+
+/** Asks what to do about the workspace until the person restores a copy or quits. */
+async function offerCopy(
+  words: { readonly message: string; readonly detail: string },
+  text: i18n,
+  start: FailedStart,
+): Promise<void> {
+  const buttons = [
+    text.t("settings.data.restoreTitle"),
+    text.t("menu.quit", { product: text.t("product") }),
+  ];
+  if ((await ask(words.message, words.detail, buttons)) !== 0) return;
+  try {
+    if (await restoredCopy(app.getPath("userData"), text)) return app.relaunch();
+  } catch (error) {
+    await tellRefused(error, text, start);
+  }
+  return offerCopy(words, text, start);
+}
+
+/** Logs why the start failed, and says it to the person. */
+export async function failedToStart(cause: unknown, start: FailedStart): Promise<void> {
+  console.error(described(cause));
+  const log = start.errors.write(cause, "start", new Date());
+  const data = app.getPath("userData");
+  const restored = isRestoreTried(data);
+  const language = start.language ?? firstSupportedLanguage(app.getPreferredSystemLanguages());
+  const text = await startMainI18n(language);
+  // The start after this one goes back from a restored workspace by itself.
+  const trouble = restored || stoppedBefore(cause) ? undefined : await workspaceTrouble(data);
+  if (trouble !== undefined)
+    return offerCopy(workspaceTroubleWords(trouble, text, log), text, start);
+  if (start.hidden) return;
+  dialog.showErrorBox(text.t("errors.startTitle"), startFailureWords(cause, text, log, restored));
+}

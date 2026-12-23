@@ -1638,6 +1638,12 @@
     "startUnsigned": "You used a signed version of ApplyCalm on this Mac before. This version is not signed, and opening it would delete your sign-ins in the built-in browser, so it stopped. Your data is unchanged. Get the signed version from ApplyCalm’s Releases page on GitHub.",
     "startNoSandbox": "Linux is set up here so that ApplyCalm’s AppImage cannot keep web pages apart from your files. ApplyCalm opens no page that way, so it stopped. On Debian or Ubuntu, install the .deb package from ApplyCalm’s Releases page on GitHub instead.",
     "startRestored": "ApplyCalm could not open the workspace you restored. Open ApplyCalm again to go back to the workspace you had before.",
+    "startDamaged": "ApplyCalm cannot read your saved work",
+    "startDamagedDetail": "The file with your profile, CVs, answers and applications is damaged, so ApplyCalm could not start. Nothing was deleted.\n\nIf you exported your workspace before, you can restore that copy now. ApplyCalm keeps the damaged one too.",
+    "startNewer": "A newer version of ApplyCalm saved your work",
+    "startNewerDetail": "This version cannot read it, so ApplyCalm stopped and changed nothing.\n\nGet the newest version from ApplyCalm’s Releases page on GitHub, and your work opens in it. If you exported your workspace from this version before, you can restore that copy here instead.",
+    "startKept": "The workspace you have now is kept in this folder:",
+    "startBack": "Go back",
     "startLost": "The details could not be written to the log file, so they are lost:"
   },
   "setup": {

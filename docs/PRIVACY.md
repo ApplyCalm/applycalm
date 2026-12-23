@@ -23,7 +23,7 @@ The folder holds:
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins
 - your settings, and the sign-ins of Codex accounts you added beside your main one
-- the whole workspace you had before each time you pressed **Restore workspace**, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
+- the whole workspace you had before each time you restored a copy, in Settings or when ApplyCalm could not start, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
 - a log of errors, which can hold some of your data
 
 Settings can also show the email and plan of your ChatGPT account. ApplyCalm asks Codex for them only after you press “Show email and plan” on that account's page, and asks you again after you sign out or sign in there. Hiding them, or signing out or in, counts for every account in ApplyCalm that uses the same sign-in. It holds them in memory while the app is open and writes them to no file.

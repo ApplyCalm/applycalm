@@ -1,0 +1,74 @@
+// What a failed start finds wrong with its workspace, on real folders and SQLite (ARCHITECTURE §9).
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { DATABASE_FILE } from "@applycalm/core/storage";
+import {
+  BackupRefused,
+  refuseNewer,
+  stageBackup,
+  workspaceFolder,
+  workspaceTrouble,
+} from "../../src/main/workspace-restore.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { exported, inDatabase, links, root, TIME } from "./restore-setup.ts";
+
+/** A data folder whose workspace is the exported one, which nothing has open. */
+async function closed() {
+  const { copy } = await exported();
+  const data = mkdtempSync(join(root, "closed-"));
+  await stageBackup(data, copy, TIME);
+  return { data, folder: await workspaceFolder(data), copy };
+}
+
+void test("a start is told that its workspace is damaged, which stays as it was", async () => {
+  const { data, folder } = await closed();
+  const file = join(folder, DATABASE_FILE);
+  const damaged = Buffer.alloc(8192, "damaged ");
+  writeFileSync(file, damaged);
+  assert.equal(await workspaceTrouble(data), "damaged");
+  assert.deepEqual(readFileSync(file), damaged);
+  // Nothing of the look at it is left.
+  assert.deepEqual(readdirSync(data), ["workspace"]);
+});
+
+void test("a workspace of a newer build is refused before anything of it changes", async () => {
+  const { data, folder } = await closed();
+  refuseNewer(folder);
+  inDatabase(
+    folder,
+    "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9999, 'later')",
+  );
+  const before = readFileSync(join(folder, DATABASE_FILE));
+  assert.throws(
+    () => refuseNewer(folder),
+    (error) => error instanceof BackupRefused && error.reason === "otherVersion",
+  );
+  assert.equal(await workspaceTrouble(data), "newer");
+  assert.deepEqual(readFileSync(join(folder, DATABASE_FILE)), before);
+});
+
+void test("a workspace that is whole, new or missing is not why a start failed", async () => {
+  const { data } = await closed();
+  assert.equal(await workspaceTrouble(data), undefined);
+  const fresh = mkdtempSync(join(root, "fresh-"));
+  assert.equal(await workspaceTrouble(fresh), undefined);
+  const folder = join(fresh, "workspace");
+  mkdirSync(folder);
+  refuseNewer(folder);
+  assert.equal(await workspaceTrouble(fresh), undefined);
+  writeFileSync(join(folder, DATABASE_FILE), "");
+  refuseNewer(folder);
+});
+
+void test("a copy takes the place of a damaged workspace, which is set aside as it was", async () => {
+  const { data, folder, copy } = await closed();
+  const damaged = Buffer.alloc(8192, "damaged ");
+  writeFileSync(join(folder, DATABASE_FILE), damaged);
+  await stageBackup(data, copy, TIME);
+  await workspaceFolder(data);
+  assert.deepEqual(await links(openWorkspace(folder)), ["https://jobs.example.com/first"]);
+  const aside = join(data, `workspace-before-restore-${TIME}`, DATABASE_FILE);
+  assert.deepEqual(readFileSync(aside), damaged);
+});
