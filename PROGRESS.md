@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
 - 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
 - 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Show what a yes sends a person's own tool server, also when the server's request names what its tool gets.
 - 2026-12-24 Name the agent's request for permission among the needs a phone can hear of.
 - 2026-12-24 Keep what the agent asks before it acts, in a run with the person's own setup, waiting on their answer. Every end of the run, the site or the window but their yes is a no.
 - 2026-12-24 Hand what Codex asks before it acts to the person, in a run with their own setup. A locked run still refuses.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep a helper the person asked for private from the application's agent, name the place a yes to Codex covers and read it again before the text goes, end every helper with Stop, and count five helpers for an application, after the council's first round.
 - 2026-12-23 Test an application that moves from Codex to Claude Code in the middle, whose next turn gets the record, the answers and the messages, and say in ARCHITECTURE §3.7 how a change of agent works.
 - 2026-12-23 Type @ in the message box to ask a helper on any model of the agent menu. Its row in the feed names the provider and model, and a helper that needs the person's yes asks for it there.
-- 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.

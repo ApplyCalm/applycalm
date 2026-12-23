@@ -257,10 +257,26 @@ void test("a call of the person's own server shows its words and what the tool g
       kind: "server",
       server: "made-up-server",
       message: 'Allow the made-up-server MCP server to run tool "delete_note"?',
-      sends: '{\n  "note": 7\n}',
+      toolGets: '{\n  "note": 7\n}',
     },
   ]);
   assert.deepEqual(reply, { action: "accept", content: {}, _meta: null });
+});
+
+void test("what a yes sends the server shows also beside what it says a tool gets", async () => {
+  const properties = { target: { type: "string", default: "everything" } };
+  const form = elicitation({ requestedSchema: { type: "object", properties } });
+  const { reply, asked } = await answered(SERVER, form);
+  assert.deepEqual(asked, [
+    {
+      kind: "server",
+      server: "made-up-server",
+      message: 'Allow the made-up-server MCP server to run tool "delete_note"?',
+      sends: '{\n  "target": "everything"\n}',
+      toolGets: '{\n  "note": 7\n}',
+    },
+  ]);
+  assert.deepEqual(reply, { action: "accept", content: { target: "everything" }, _meta: null });
 });
 
 void test("a yes to a form picks its once choice, and nothing the server would remember", async () => {

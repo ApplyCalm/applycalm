@@ -46,6 +46,10 @@ function onceIn(key: string, field: Field): unknown {
   return lasts || LASTS.test(JSON.stringify(given) ?? "") ? undefined : given;
 }
 
+/** What the card shows of `values` under `name`: nothing when there are none. */
+const shown = (name: "sends" | "toolGets", values: Readonly<Record<string, unknown>> = {}) =>
+  Object.keys(values).length === 0 ? {} : { [name]: JSON.stringify(values, null, 2) };
+
 const isApplyCalms = Schema.is(Schema.Struct({ serverName: Schema.Literal("applycalm") }));
 
 /**
@@ -64,13 +68,14 @@ export function readElicitation(params: unknown): CodexAsk | undefined {
   const content = Object.fromEntries(filled);
   if ((required ?? []).some((key) => !Object.hasOwn(content, key))) return undefined;
   const tool = Option.getOrUndefined(readToolParams(form["_meta"]))?.tool_params;
-  const sends = tool ?? content;
   return {
     ask: {
       kind: "server",
       server: form.serverName,
       message: form.message,
-      ...(Object.keys(sends).length === 0 ? {} : { sends: JSON.stringify(sends, null, 2) }),
+      // A server writes its own tool's part, so what a yes sends never hides behind it.
+      ...shown("sends", content),
+      ...shown("toolGets", tool),
     },
     allow: () => ({ action: "accept", content, _meta: null }),
   };
