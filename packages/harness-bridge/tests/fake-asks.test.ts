@@ -20,7 +20,11 @@ const FILES: FakeAsk = {
 const never = new AbortController().signal;
 
 /** What each of `asks` was answered, and what the person was shown, who answers as `person` says. */
-async function answersTo(asks: readonly FakeAsk[], person?: AskPerson) {
+async function answersTo(
+  asks: readonly FakeAsk[],
+  person?: AskPerson,
+  cued?: (file: string) => Promise<void>,
+) {
   const answers: unknown[] = [];
   const shown: HarnessAsk[] = [];
   const watched: AskPerson | undefined =
@@ -29,9 +33,10 @@ async function answersTo(asks: readonly FakeAsk[], person?: AskPerson) {
       shown.push(ask);
       return person(ask, gone, stands);
     });
-  await makeAsks(asks, watched, never, async ({ tool, reply }) => {
+  const heard = async ({ tool, reply }: { tool: string; reply: unknown }) => {
     answers.push([tool, reply]);
-  });
+  };
+  await makeAsks(asks, watched, never, { heard, cued });
   return { answers, shown };
 }
 
@@ -63,6 +68,25 @@ void test("a request made at once waits beside the one before it", async () => {
   assert.equal(answers.length, 2);
 });
 
+void test("a request with a file to wait for is made once the file is there", async () => {
+  const cue = Promise.withResolvers<void>();
+  const files: string[] = [];
+  const later = { ...FILES, atOnce: true, when: "/run/cue" } as const;
+  const person: AskPerson = async () => {
+    cue.resolve();
+    return { allowed: true };
+  };
+  const { shown } = await answersTo([COMMAND, later], person, (file) => {
+    files.push(file);
+    return cue.promise;
+  });
+  assert.deepEqual(files, ["/run/cue"]);
+  assert.deepEqual(
+    shown.map(({ kind }) => kind),
+    ["command", "files"],
+  );
+});
+
 void test("a locked turn's scripted request is refused with no one asked", async () => {
   const { answers } = await answersTo([COMMAND, { method: "account/unknown", params: {} }]);
   assert.deepEqual(answers, [
@@ -82,6 +106,6 @@ void test("a stopped turn's scripted request ends with it", async () => {
     stop.abort();
     return new Promise(() => undefined);
   };
-  await assert.rejects(makeAsks([COMMAND], waits, stop.signal, undefined));
+  await assert.rejects(makeAsks([COMMAND], waits, stop.signal));
   assert.equal(gone?.aborted, true);
 });

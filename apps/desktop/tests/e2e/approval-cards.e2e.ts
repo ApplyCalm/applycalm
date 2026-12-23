@@ -1,9 +1,11 @@
 // How a permission card behaves as it comes, scrolls and goes (ARCHITECTURE §3.3), beside what each
 // asks and answers in approvals.e2e.ts. Codex is scripted. Pictures in dist/e2e/approvals.
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { assertNoErrorsLogged, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { assertNoErrorsLogged, freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import {
   ARABIC,
   COMMAND,
@@ -172,6 +174,35 @@ for (const look of LOOKS) {
     },
   );
 }
+
+void test(
+  "a yes is off again when another card comes and goes within a second",
+  LIMIT,
+  async () => {
+    const when = join(freshFolder("cards-brief-cue"), "second");
+    const asks = [COMMAND, { ...FILES, atOnce: true, when }] as const;
+    const { page, say, userData, close } = await askedApp("cards-brief", asks);
+    try {
+      const yes = yesOf(await asking(page, say("approval.command")), say);
+      await yes.click({ trial: true });
+      await stopClock(page);
+      writeFileSync(when, "");
+      const files = cardOf(page).filter({ hasText: say("approval.files") });
+      await shown(files, { timeout: STEP_MS });
+      await press(files, say("approval.refuse"));
+      await shown(page.getByText(say("approval.refused"), { exact: true }));
+      assert.equal(await cardOf(page).count(), 1);
+      await assertOffAtFirst(page, yes);
+      await yes.click();
+      await page.clock.resume();
+      await fitCard(page, say);
+      assert.deepEqual(heard(userData, COMMAND.method), [{ decision: "accept" }]);
+      assert.deepEqual(heard(userData, FILES.method), [{ decision: "decline" }]);
+    } finally {
+      await close();
+    }
+  },
+);
 
 const OTHER_LOOKS: readonly Look[] = [
   { language: "en", appearance: "dark" },

@@ -32,8 +32,8 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * is stopped ends once `halted` resolves, as Codex takes a while to exit. A turn with `starts`
  * waits for it before it starts, as a harness still starting. One with `reads` takes words while it
  * works, and its agent has them once `reads` resolves, unless the turn ended first. `cued` resolves
- * once the file a call waits for exists. A turn makes the requests of `asks` before its calls, or
- * after them where one says `afterCalls`. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
+ * once the file a call or a request waits for exists. A turn makes the requests of `asks` before its
+ * calls, or after them where one says `afterCalls`. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
  */
 export interface FakeEnd {
   readonly asks?: readonly FakeAsk[];
@@ -219,7 +219,7 @@ export function fakeHarness(
         const connection = await connect(turn.server);
         const person = end.ownSetup ? turn.asks : undefined;
         const asks = byTime(end.asks);
-        await makeAsks(asks.first, person, signal, heard);
+        await makeAsks(asks.first, person, signal, { heard, cued: end.cued });
         let tree = "";
         // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
         // Calls sent together are each heard as their answer comes.
@@ -233,7 +233,7 @@ export function fakeHarness(
           if (call.when !== undefined) await end.cued?.(call.when, signal);
           await Promise.all([send(call), ...(call.alongside ? [send(call.alongside)] : [])]);
         }
-        await makeAsks(asks.last, person, signal, heard);
+        await makeAsks(asks.last, person, signal, { heard, cued: end.cued });
       }),
     runSearch: (turn) =>
       scripted(turn, async () => {

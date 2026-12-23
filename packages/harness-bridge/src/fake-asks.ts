@@ -12,13 +12,18 @@ export const FakeAskSchema = Schema.Struct({
   starts: Schema.optionalKey(Schema.Unknown),
   /** Made while the one before still waits, as Codex can ask for two things at once. */
   atOnce: Schema.optionalKey(Schema.Literal(true)),
+  /** Made once the file it names exists, so the person can do something before it. */
+  when: Schema.optionalKey(Schema.String),
   /** Made once the turn's calls are answered, in place of before them. */
   afterCalls: Schema.optionalKey(Schema.Literal(true)),
 });
 export type FakeAsk = typeof FakeAskSchema.Type;
 
-/** What was answered, under the request's method. */
-type Hears = (reply: { readonly tool: string; readonly reply: McpReply }) => Promise<void>;
+/** Who hears what was answered, under the request's method, and what waits for a file to exist. */
+interface Around {
+  readonly heard?: ((reply: { tool: string; reply: McpReply }) => Promise<void>) | undefined;
+  readonly cued?: ((file: string, signal: AbortSignal) => Promise<void>) | undefined;
+}
 
 /** The requests of `asks` a turn makes before its calls, and those it makes after them. */
 export const byTime = (asks: readonly FakeAsk[] = []) => ({
@@ -34,7 +39,7 @@ export async function makeAsks(
   asks: readonly FakeAsk[],
   person: AskPerson | undefined,
   signal: AbortSignal,
-  heard: Hears | undefined,
+  { heard, cued }: Around = {},
 ): Promise<void> {
   const codex = ownSetupAnswers(person);
   const make = async (id: number, { method, params }: FakeAsk) => {
@@ -54,6 +59,7 @@ export async function makeAsks(
       await Promise.all(waiting);
       waiting = [];
     }
+    if (ask.when !== undefined) await cued?.(ask.when, signal);
     if (ask.starts !== undefined)
       Effect.runSync(codex.heard({ method: "item/started", params: { item: ask.starts } }));
     waiting.push(make(id, ask));
