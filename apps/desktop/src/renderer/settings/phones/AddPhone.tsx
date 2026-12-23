@@ -5,6 +5,7 @@ import { Button, Dialog } from "@applycalm/ui";
 import type { PairingShown } from "../../../shared/phones.ts";
 import { clock } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
+import { QrCode } from "./QrCode.tsx";
 
 /** A press meant for the button the question came over must not allow a phone. */
 const UNREAD_MS = 600;
@@ -58,7 +59,39 @@ function StepDialog({ title, description, footer, children, ...step }: StepDialo
   );
 }
 
-/** The code as text, which the person copies to the phone. */
+interface CodeToReadProps {
+  readonly code: Shown<"code">;
+  readonly copyFailed: boolean;
+}
+
+/**
+ * The code as a picture the phone scans, when it ends, and the text a person can copy. The text
+ * is last, as a small window with large text cuts the end of this off until it is scrolled.
+ */
+function CodeToRead({ code, copyFailed }: CodeToReadProps) {
+  const { t } = useTranslation();
+  const time = clock(new Date(code.until), useLocale());
+  return (
+    <>
+      <QrCode text={code.text} name={t("settings.phones.codePicture")} />
+      <p className="text-small text-ink-muted">{t("settings.phones.codeEnds", { time })}</p>
+      {copyFailed ? (
+        <p role="alert" className="text-small text-danger">
+          {t("settings.phones.copyFailed")}
+        </p>
+      ) : null}
+      <p
+        dir="ltr"
+        data-part="phone-code"
+        className="rounded-control bg-sunken px-3 py-2 text-small wrap-anywhere select-all"
+      >
+        {code.text}
+      </p>
+    </>
+  );
+}
+
+/** The code on show, which the person can copy too. */
 function CodeStep({
   code,
   ended,
@@ -68,7 +101,6 @@ function CodeStep({
   readonly ended: boolean;
 }) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const copies = useRef<HTMLButtonElement>(null);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const onCopy = () =>
@@ -76,16 +108,15 @@ function CodeStep({
       () => setCopy("copied"),
       () => setCopy("failed"),
     );
-  const main = ended ? (
+  const act = ended ? (
     <Button kind="main" onClick={step.onNewCode}>
       {t("settings.phones.newCode")}
     </Button>
   ) : (
-    <Button ref={copies} kind="main" icon={copy === "copied" ? Check : Copy} onClick={onCopy}>
+    <Button ref={copies} icon={copy === "copied" ? Check : Copy} onClick={onCopy}>
       {copy === "copied" ? t("pack.copied") : t("settings.phones.copyCode")}
     </Button>
   );
-  const time = clock(new Date(code.until), locale);
   return (
     <StepDialog
       {...step}
@@ -95,27 +126,11 @@ function CodeStep({
       footer={
         <>
           <Button onClick={step.onClose}>{t("settings.phones.close")}</Button>
-          {main}
+          {act}
         </>
       }
     >
-      {ended ? null : (
-        <>
-          <p
-            dir="ltr"
-            data-part="phone-code"
-            className="rounded-control bg-sunken px-3 py-2 text-small wrap-anywhere select-all"
-          >
-            {code.text}
-          </p>
-          <p className="text-small text-ink-muted">{t("settings.phones.codeEnds", { time })}</p>
-        </>
-      )}
-      {copy === "failed" ? (
-        <p role="alert" className="text-small text-danger">
-          {t("settings.phones.copyFailed")}
-        </p>
-      ) : null}
+      {ended ? null : <CodeToRead code={code} copyFailed={copy === "failed"} />}
     </StepDialog>
   );
 }
