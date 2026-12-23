@@ -68,7 +68,9 @@ function useLabels() {
     heldLabel({ key, mod, shift }, mac, words);
   const enter = t("settings.shortcuts.enter");
   const withMod = held(enter, true, false);
-  const send: Record<Choices["sendKey"], Pick<KeysProps, "keys" | "or" | "note">> = {
+  const withShift = held(enter, true, true);
+  type BySendKey = Record<Choices["sendKey"], Pick<KeysProps, "keys" | "or" | "note">>;
+  const send: BySendKey = {
     enter: { keys: enter },
     modEnterForLines: {
       keys: enter,
@@ -77,12 +79,23 @@ function useLabels() {
     },
     modEnter: { keys: withMod },
   };
-  return { chord: (of: Chord) => chordLabel(of, mac, words), held, enter, send };
+  // The key that queues takes Shift too where the one without it sends.
+  const queue: BySendKey = {
+    enter: { keys: withMod },
+    modEnterForLines: {
+      keys: withMod,
+      or: withShift,
+      note: t("settings.shortcuts.queueByLines", { one: withMod, other: withShift }),
+    },
+    modEnter: { keys: withShift },
+  };
+  return { chord: (of: Chord) => chordLabel(of, mac, words), held, enter, send, queue };
 }
 
 export function ShortcutsSettings({ state }: { readonly state: SettingsState }) {
   const { t } = useTranslation();
-  const { chord, held, enter, send } = useLabels();
+  const { chord, held, enter, send, queue } = useLabels();
+  const { sendKey } = choicesOf(state.settings);
   return (
     <>
       <SettingsSection
@@ -125,7 +138,8 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
           keys={chord(FIND)}
           note={t("settings.shortcuts.inBrowser")}
         />
-        <Keys action={t("settings.shortcuts.send")} {...send[choicesOf(state.settings).sendKey]} />
+        <Keys action={t("settings.shortcuts.send")} {...send[sendKey]} />
+        <Keys action={t("settings.shortcuts.queue")} {...queue[sendKey]} />
         <Keys action={t("settings.shortcuts.line")} keys={held(enter, false, true)} />
         <Keys action={t("settings.shortcuts.paste")} keys={chord(PASTE_INLINE)} />
       </SettingsSection>

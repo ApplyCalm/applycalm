@@ -5,7 +5,9 @@ import { test } from "node:test";
 import {
   asksOther,
   buttonsOf,
+  enterAsksOther,
   enterDoes,
+  needsMod,
   offReasonOf,
   sendStateOf,
   slipped,
@@ -204,6 +206,21 @@ void test("only the key Settings shows sends: Cmd on a Mac, and Ctrl elsewhere",
   assert.equal(enterDoes({ ...WITH_MOD, ctrlKey: true }, "modEnter", "One line", true), "leave");
   assert.equal(enterDoes(withCtrl, "modEnter", "One line", false), "send");
   assert.equal(enterDoes(WITH_MOD, "modEnter", "One line", false), "leave");
+});
+
+// T3 Code's rule (keybindings.ts, resolveShortcutForComposerModifier): the shortcut takes Shift too
+// where `mod` with Enter is what sends.
+void test("Cmd or Ctrl with Enter asks for the other way, with Shift where that key sends", () => {
+  const lines = "One line\nand another";
+  assert.deepEqual([needsMod("enter", lines), needsMod("modEnter", LINE)], [false, true]);
+  const byLines = [LINE, lines].map((text) => needsMod("modEnterForLines", text));
+  assert.deepEqual(byLines, [false, true]);
+  const withShift = { ...WITH_MOD, shiftKey: true };
+  const asks = (press: typeof ENTER, needs: boolean) => enterAsksOther(press, needs, true);
+  assert.deepEqual([asks(WITH_MOD, false), asks(withShift, false)], [true, false]);
+  assert.deepEqual([asks(WITH_MOD, true), asks(withShift, true)], [false, true]);
+  assert.deepEqual([asks(ENTER, false), asks({ ...ENTER, shiftKey: true }, true)], [false, false]);
+  assert.equal(enterAsksOther({ ...ENTER, ctrlKey: true }, false, false), true);
 });
 
 void test("where it sends messages of several lines, Enter still sends a message of one", () => {

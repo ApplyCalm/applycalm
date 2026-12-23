@@ -495,6 +495,8 @@
       "effort": "Choose how much it reasons",
       "inBrowser": "With the keyboard in the browser.",
       "send": "Send a message",
+      "queue": "Queue a message while the agent works",
+      "queueByLines": "{{one}} for one line, and {{other}} for two or more.",
       "line": "Start a new line",
       "paste": "Paste long text without making it a file",
       "enter": "Enter",
@@ -590,8 +592,7 @@
     "nothingInProgress": "Nothing in progress",
     "withShortcut": "{{name}} ({{shortcut}})",
     "keyCtrl": "Ctrl",
-    "keyShift": "Shift",
-    "keyEnter": "Enter"
+    "keyShift": "Shift"
   },
   "applications": {
     "addJob": "Add job",

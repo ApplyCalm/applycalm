@@ -2,7 +2,7 @@ import { ArrowUp, Check, CornerUpRight, ListPlus, LoaderCircle, Square } from "l
 import { type MouseEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@applycalm/ui";
-import { onMac } from "../shortcuts.ts";
+import { heldLabel, onMac } from "../shortcuts.ts";
 import { asksOther, buttonsOf, type OffReason, slipped } from "./composer-send.ts";
 import { useOffReason } from "./use-off-reason.ts";
 import { useStopPhase } from "./use-stop-phase.ts";
@@ -24,6 +24,8 @@ export interface ComposerButtonsProps {
   readonly editing: boolean;
   /** The turn at work takes what is written now, unless a press on the button asks for the queue. */
   readonly steers: boolean;
+  /** Cmd or Ctrl with Enter sends, so the key that asks for the queue takes Shift too. */
+  readonly modSends: boolean;
   /** Hears each press on the button before it submits, with whether it asks for the other way. */
   readonly onOther: (other: boolean) => void;
 }
@@ -34,11 +36,11 @@ const ICONS = { steer: CornerUpRight, send: ArrowUp, queue: ListPlus, update: Ch
 const inOrder = (keys: string) => `\u2066${keys}\u2069`;
 
 /** What the button that sends into the turn at work shows on hover: both ways, as T3 Code's does. */
-function useBothWays(): string {
+function useBothWays(shift: boolean): string {
   const { t } = useTranslation();
-  const mod = onMac() ? "⌘" : t("frame.keyCtrl");
-  const enter = inOrder([mod, t("frame.keyEnter")].join("+"));
-  return t("composer.bothWays", { mod: inOrder(mod), enter });
+  const [mac, words] = [onMac(), { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") }];
+  const enter = heldLabel({ key: t("settings.shortcuts.enter"), mod: true, shift }, mac, words);
+  return t("composer.bothWays", { mod: inOrder(mac ? "⌘" : words.ctrl), enter });
 }
 
 /** A stop that failed gives its button back, and the failure rises as every failed call's does. */
@@ -70,7 +72,7 @@ export function ComposerButtons(props: ComposerButtonsProps) {
     void asked(onStop(), fail);
   };
   const { submit, stop } = buttonsOf({ working, written, phase, editing, steers });
-  const bothWays = useBothWays();
+  const bothWays = useBothWays(props.modSends);
   const names = {
     send: t("composer.send"),
     steer: t("composer.steer"),
