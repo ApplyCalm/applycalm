@@ -38,15 +38,15 @@ interface MenuOf<O> {
   readonly focused: boolean;
   readonly options: readonly O[];
   readonly keyOf: (option: O) => string;
-  /** More options are on their way, so Enter sends no message yet. */
-  readonly waits?: boolean;
+  /** Enter sends no message while the menu is open, even when it found nothing. */
+  readonly holds?: boolean;
   readonly onPick: (option: O, at: Slash) => void;
 }
 
 export type ComposerMenu<O> = ReturnType<typeof useComposerMenu<O>>;
 
 export function useComposerMenu<O>(menu: MenuOf<O>) {
-  const { list, at, focused, options, keyOf, waits = false, onPick } = menu;
+  const { list, at, focused, options, keyOf, holds, onPick } = menu;
   // Escape closes the menu until the person has left that word, as in T3 Code.
   const [closed, setClosed] = useState(false);
   const [mark, setMark] = useState({ query: "", key: "", byKey: false });
@@ -67,13 +67,13 @@ export function useComposerMenu<O>(menu: MenuOf<O>) {
     const { key, shiftKey, altKey, metaKey, ctrlKey, keyCode } = event;
     const { isComposing } = event.nativeEvent;
     const press = { key, shiftKey, altKey, metaKey, ctrlKey, isComposing, keyCode };
-    const does = open ? menuKey(press, options.length || (waits ? 1 : 0)) : undefined;
+    const does = open ? menuKey(press, options.length, holds) : undefined;
     if (does === undefined) return false;
     event.preventDefault();
     if (does === "close") setClosed(true);
-    else if (active === undefined) return true;
     else if (does === "pick") pick();
-    else point(options[highlighted(options.indexOf(active), does, options.length)], true);
+    else if (does !== "hold" && active !== undefined)
+      point(options[highlighted(options.indexOf(active), does, options.length)], true);
     return true;
   };
   const listed = open && active !== undefined;

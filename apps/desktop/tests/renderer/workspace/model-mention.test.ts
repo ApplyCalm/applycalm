@@ -107,6 +107,23 @@ void test("the list holds each model that can be asked, and what a pick of it se
   );
 });
 
+void test("the models the person starred come first, and each model stands once", () => {
+  const starred = GROUPS.flatMap(({ items, ...group }) => {
+    const mine = items.filter(({ key }) =>
+      ["claude:claude/opus", "claude:claude/gone"].includes(key),
+    );
+    return mine.length > 0 ? [{ ...group, items: mine }] : [];
+  });
+  const models = askable(GROUPS, starred);
+  const keys = models.map(({ key }) => key);
+  assert.equal(keys[0], "claude:claude/opus");
+  assert.deepEqual(
+    keys.slice(1),
+    found("").filter((key) => key !== "claude:claude/opus"),
+  );
+  assert.equal(namedBy(models, "o")[0]?.key, "claude:claude/opus");
+});
+
 void test("a name finds a model by the start of its words or of its provider's", () => {
   assert.equal(found("").length, MODELS.length);
   assert.deepEqual(found("OPUS"), ["claude:claude/opus"]);

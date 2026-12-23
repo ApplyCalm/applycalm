@@ -46,15 +46,22 @@ function agentOf({ id, kind }: Source, model: string): HelperAsk["agent"] {
   return { account, model: model || null, effort: null, serviceTier: null };
 }
 
-/** The models of the agent menu that can be asked now, in the menu's order. */
-export const askable = (groups: readonly ItemGroup[]): AskedModel[] =>
-  groups.flatMap(({ items }) =>
-    items.flatMap(({ key, source, label, alias, value, kind, unavailable }) =>
-      kind === "account" || unavailable
-        ? []
-        : [{ key, source, label, alias, agent: agentOf(source, value) }],
+/** The models of the agent menu that can be asked now: the `starred` ones, then the menu's order. */
+export function askable(
+  groups: readonly ItemGroup[],
+  starred: readonly ItemGroup[] = [],
+): AskedModel[] {
+  const items = new Map(
+    [...starred, ...groups].flatMap((group) =>
+      group.items.map((item) => [item.key, item] as const),
     ),
   );
+  return [...items.values()].flatMap(({ key, source, label, alias, value, kind, unavailable }) =>
+    kind === "account" || unavailable
+      ? []
+      : [{ key, source, label, alias, agent: agentOf(source, value) }],
+  );
+}
 
 const plain = (text: string): string => text.normalize("NFKC").toLowerCase();
 const squashed = (text: string): string => plain(text).replaceAll(/[^\p{L}\p{M}\p{N}]/gu, "");

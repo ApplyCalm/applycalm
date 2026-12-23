@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { Schema } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { attachmentShot, FIT_TURN, IMPORT_TURN } from "./fit-steps.ts";
 import {
   connected,
@@ -108,11 +108,40 @@ async function namesNone(page: Page, say: Say, address: string) {
   await box(page).fill("");
 }
 
+/** Keeps a star on grok-two, as the agent menu does, while the message box is already drawn. */
+const star = (page: Page) =>
+  page.evaluate(() => {
+    const starred = [{ source: "grok", model: "grok/grok-two" }];
+    localStorage.setItem("applycalm.model.favorites", JSON.stringify(starred));
+  });
+
+/** Presses Enter in each way that sends a message, while the open list has found no model. */
+async function sendsNothing(page: Page) {
+  const [written, before] = [await box(page).inputValue(), await viewOf(page)];
+  for (const key of ["Enter", "Meta+Enter", "Control+Enter"]) await box(page).press(key);
+  assert.equal(await box(page).inputValue(), written);
+  assert.deepEqual(await viewOf(page), before);
+}
+
+/** Ends once the clock of the helper at work moved. */
+async function clockMoves(page: Page, row: Locator) {
+  const text = (await row.textContent()) ?? "";
+  await shownWhen(
+    page,
+    ({ was }) => document.querySelector("[data-part=helper]")?.textContent !== was,
+    { was: text },
+    { timeout: STEP_MS },
+  );
+}
+
 /** Finds a model by keys alone, with what a screen reader hears of the list. */
 async function worksByKeys(page: Page, say: Say, at: string) {
+  await star(page);
   await box(page).press("@");
   await shown(model(page, say, "Opus"), { timeout: STEP_MS });
   await shown(model(page, say, "grok-two"), { timeout: STEP_MS });
+  // The starred model leads the list.
+  await shown(menu(page, say).getByRole("option").first().getByText("grok-two"));
   await attachmentShot(page, join(shots, `${at}-list.png`));
   const active = () => box(page).getAttribute("aria-activedescendant");
   assert.equal(await box(page).getAttribute("aria-controls"), "composer-models");
@@ -127,6 +156,7 @@ async function worksByKeys(page: Page, say: Say, at: string) {
   await box(page).press("Backspace");
   await box(page).pressSequentially("@zzz");
   await shown(page.locator("[data-part=models]").getByText(say("composer.noModel")));
+  await sendsNothing(page);
   for (const _ of "@zzz") await box(page).press("Backspace");
   await box(page).pressSequentially("@OP");
   await shown(model(page, say, "Opus"));
@@ -183,6 +213,7 @@ for (const language of ["en", "ar"] as const)
           await shown(row.getByText(say("feed.helper.yours"), { exact: true }));
           await shown(row.getByText(GROK.name));
           await attachmentShot(page, join(shots, `${at}-working.png`));
+          await clockMoves(page, row);
           writeFileSync(ends, "");
           await stands(row, say, "feed.helper.finished");
           await shown(row.getByText(words.answer));
@@ -277,7 +308,7 @@ async function readRecord(page: Page, say: Say, language: Language) {
 
 for (const language of ["en", "ar"] as const)
   void test(
-    `in ${language}, a helper asked while the agent works answers, and the agent's turn goes on`,
+    `in ${language}, a helper asked while the agent works answers, and Stop in the box ends the agent and its helpers`,
     LIMIT,
     async () => {
       const say = messagesOf(language);
@@ -290,6 +321,7 @@ for (const language of ["en", "ar"] as const)
           { calls: firstTurnCalls(FORM) },
           { calls: [], waits: true },
           { calls: [], says: words.answer },
+          { calls: [], waits: true },
         ],
       );
       try {
@@ -298,11 +330,16 @@ for (const language of ["en", "ar"] as const)
         const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
         await shown(stop, { timeout: STEP_MS });
         const before = await viewOf(page);
-        await box(page).pressSequentially("@haiku");
-        await shown(model(page, say, "Haiku"), { timeout: STEP_MS });
-        await box(page).press("Tab");
-        await box(page).pressSequentially(words.first);
-        await shown(page.getByRole("button", { name: say("composer.ask"), exact: true }));
+        const writes = async (text: string) => {
+          await box(page).pressSequentially("@haiku");
+          await shown(model(page, say, "Haiku"), { timeout: STEP_MS });
+          await box(page).press("Tab");
+          await box(page).pressSequentially(text);
+          await shown(page.getByRole("button", { name: say("composer.ask"), exact: true }));
+          await shown(stop);
+        };
+        await writes(words.first);
+        await picture(page, page.locator("form[data-draft]"), join(shots, `${language}-stop`));
         await box(page).press("Enter");
         const row = rowOf(page, words.first);
         await stands(row, say, "feed.helper.finished");
@@ -310,6 +347,17 @@ for (const language of ["en", "ar"] as const)
         await shown(stop);
         assert.deepEqual(await viewOf(page), { ...before, helpers: 1 });
         assert.equal(before.working, true);
+
+        await writes(words.second);
+        await box(page).press("Enter");
+        await stands(rowOf(page, words.second), say, "feed.helper.working");
+        // Stop is in reach while the person writes to another helper, and their words stay.
+        await writes(words.third);
+        await stop.click();
+        await stands(rowOf(page, words.second), say, "feed.helper.stoppedWithRun");
+        await shown(stop, gone);
+        assert.equal(await box(page).inputValue(), words.third);
+        assert.equal((await viewOf(page)).working, false);
       } finally {
         await app.close();
       }

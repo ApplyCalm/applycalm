@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { CliProviderSchema, CodexAccountIdSchema, SafeSingleLine } from "../../shared/settings.ts";
 
 const KEY = "applycalm.model.favorites";
@@ -53,5 +53,6 @@ export function useFavorites() {
         ? entries.filter((entry) => entry.source !== model.source || entry.model !== model.model)
         : [...entries, model],
     );
-  return { entries, error, unreadable, has, toggle, save, retry: () => set(stored()) };
+  const retry = useCallback(() => set(stored()), []);
+  return { entries, error, unreadable, has, toggle, save, retry };
 }

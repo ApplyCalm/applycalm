@@ -16,7 +16,8 @@ const WHY = { limit: "helperLimit", noRun: "helperNoRun", changed: "helperChange
 
 /**
  * Asks a helper on `model` from the box `key`. The box empties at once, as its Send does. When no
- * helper started, the words come back with the model, so a second press tells no other provider.
+ * helper started, the words come back with their own model, whichever the person picked since, so
+ * a second press tells no other provider.
  */
 export async function sendAsk(key: string, { text, model }: Asked, ask: Ask): Promise<void> {
   if (boxes.get(key).sending) return;
@@ -24,7 +25,7 @@ export async function sendAsk(key: string, { text, model }: Asked, ask: Ask): Pr
     boxes.change(key, (now) => ({
       ...now,
       text: restoredText(now.text, text),
-      asks: now.asks ?? model,
+      asks: model,
       unsent,
     }));
   boxes.change(key, (now) => ({ ...now, text: "", asks: undefined, unsent: false }));

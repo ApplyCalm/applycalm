@@ -61,14 +61,19 @@ export interface MenuKeyPress {
 
 /**
  * What a key does to the open menu of `count` commands, or undefined where the box keeps the key,
- * as an input method's own keys. Chromium gives the key that ends its word the code 229.
+ * as an input method's own keys. Chromium gives the key that ends its word the code 229. A menu
+ * that `holds` Enter sends no message while it is open, whatever it found.
  */
 export function menuKey(
   press: MenuKeyPress,
   count: number,
-): "up" | "down" | "pick" | "close" | undefined {
+  holds = false,
+): "up" | "down" | "pick" | "close" | "hold" | undefined {
   const { key, shiftKey, altKey, metaKey, ctrlKey, isComposing, keyCode } = press;
-  if (isComposing || keyCode === 229 || shiftKey || altKey || metaKey || ctrlKey) return undefined;
+  if (isComposing || keyCode === 229) return undefined;
+  const mod = metaKey || ctrlKey;
+  if (holds && key === "Enter" && (mod || (count === 0 && !shiftKey && !altKey))) return "hold";
+  if (shiftKey || altKey || mod) return undefined;
   if (key === "Escape") return "close";
   if (count === 0) return undefined;
   if (key === "ArrowUp") return "up";
