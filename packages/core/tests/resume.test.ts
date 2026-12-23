@@ -8,28 +8,32 @@ import { addApplication, type NewApplication } from "../src/applications.ts";
 import { handOff } from "../src/fill.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { keepMessage } from "../src/messages.ts";
-import { askQuestion } from "../src/questions.ts";
+import { noteHeld } from "../src/held-forms.ts";
+import { askQuestion, pauseQuestions } from "../src/questions.ts";
 import {
   cutOff,
   endWorkingRuns,
   goesOn,
   leftOver,
+  leftToPerson,
   tabWithPerson,
   waitForContinue,
 } from "../src/resume.ts";
 import {
+  addRunEvent,
   answerSite,
   askSite,
   endRun,
   keepFound,
   proposeRoute,
+  rewrite,
   runsOf,
   startRun,
 } from "../src/runs.ts";
 import { noteMaybeSent } from "../src/sent-forms.ts";
 import { setSnoozed } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
-import { approved, atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
+import { approved, atTime, HOST, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { FIT, ON_SITE, REASONS, recorded } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
 
@@ -290,4 +294,84 @@ void test("a fill whose tab the person had when the app crashed waits for Contin
     assert.deepEqual(await goingOn(folder), []);
     const run = (await inStore(folder, runsOf(application))).at(-1);
     assert.equal(cutOff(run), "person");
+  }));
+
+type Step = (application: number, run: number) => Parameters<typeof inStore>[1];
+const stop: Step = (_application, run) =>
+  endRun(run, "ended", { kind: "ended", reason: "byPerson" });
+const well: Step = (_application, run) => endRun(run, "ended");
+const READY = { reason: "ready_to_submit", message: "Read the form and press Submit." } as const;
+const question = { question: "When can you start?", draft: "In March" };
+
+/** Whether a fill that went through `steps` left the tab to the person. */
+const LEAVES: readonly (readonly [string, boolean, ...Step[]])[] = [
+  ["ended well", false, well],
+  ["failed", false, (_id, run) => endRun(run, "failed", { kind: "ended", reason: "stopped" })],
+  ["was stopped", false, stop],
+  ["was stopped with a question asked", false, (_id, run) => askQuestion(run, question), stop],
+  // The guard refused a button, and the agent ended with no handoff.
+  ["was refused a button", true, tabWithPerson, well],
+  ["was refused a button and stopped", true, tabWithPerson, stop],
+  ["held a form", true, (id) => noteHeld(id, { form: "a", site: HOST }), well],
+  ["held a form and was stopped", true, (id) => noteHeld(id, { form: "a", site: HOST }), stop],
+  ["handed the form over", true, (_id, run) => handOff(run, READY), well],
+  ["handed the form over and was stopped", true, (_id, run) => handOff(run, READY), stop],
+  ["was taken", true, (_id, run) => endRun(run, "ended", { kind: "ended", reason: "tookControl" })],
+  [
+    "was stopped by Send it",
+    true,
+    (_id, run) => endRun(run, "ended", { kind: "ended", reason: "byPerson", sentForm: true }),
+  ],
+  [
+    "was stopped as its question waited",
+    true,
+    (_id, run) => askQuestion(run, question),
+    (id, run) => pauseQuestions(id, run),
+    stop,
+  ],
+];
+
+for (const [name, theirs, ...steps] of LEAVES)
+  void test(`a fill that ${name} leaves the tab to the ${theirs ? "person" : "agent"}`, () =>
+    inFolder(async (folder) => {
+      const application = await approved(folder);
+      const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+      for (const step of steps) await inStore(folder, step(application, run));
+      assert.equal(await inStore(folder, leftToPerson(application)), theirs);
+      // A turn that fails before it reads the page leaves the tab as it was.
+      const early = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+      await inStore(folder, endRun(early, "failed", { kind: "ended", reason: "stopped" }));
+      assert.equal(await inStore(folder, leftToPerson(application)), theirs);
+      const later = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+      await inStore(folder, addRunEvent(later, { kind: "call", did: "readPage", came: "done" }));
+      await inStore(folder, endRun(later, "failed", { kind: "ended", reason: "stopped" }));
+      assert.equal(await inStore(folder, leftToPerson(application)), false);
+    }));
+
+void test("a turn the person stopped took the form back only once it was on the page", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const ready = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await inStore(folder, handOff(ready, READY));
+    await inStore(folder, well(application, ready));
+    // A turn that compares CVs has no page, so the form is still the person's.
+    const early = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await inStore(folder, stop(application, early));
+    assert.equal(await inStore(folder, leftToPerson(application)), true);
+    const later = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    await inStore(folder, addRunEvent(later, { kind: "call", did: "readPage", came: "done" }));
+    await inStore(folder, stop(application, later));
+    assert.equal(await inStore(folder, leftToPerson(application)), false);
+  }));
+
+void test("a stopped fill that keeps an event of a newer build leaves the tab to the person", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await inStore(folder, stop(application, run));
+    await inStore(
+      folder,
+      rewrite(run, (saved) => [{ kind: "ofANewerBuild", at: iso(NOW) }, ...saved]),
+    );
+    assert.equal(await inStore(folder, leftToPerson(application)), true);
   }));

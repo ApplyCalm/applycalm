@@ -3,15 +3,14 @@
 // asks it.
 import { attentionOf } from "@applycalm/core/attention";
 import { waitingFit } from "@applycalm/core/fit";
-import { needsHandBack, pageWaitsAfter } from "@applycalm/core/page-waits";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { waitingQuestions } from "@applycalm/core/questions";
-import { runsOf, waitingAsk } from "@applycalm/core/runs";
+import { waitingAsk } from "@applycalm/core/runs";
 import { waitingTailoring } from "@applycalm/core/tailor";
 import { askedTailoring } from "@applycalm/core/tailor-ask";
 import { Effect } from "effect";
 import type { FeedEvent, JobView } from "../shared/job.ts";
-import { linkOnly } from "../shared/shown-agent.ts";
+import { phoneRetry, type TabNow } from "./phone-retry.ts";
 import type { Workspace } from "./workspace.ts";
 
 const NO_CARDS = {
@@ -88,37 +87,19 @@ function changesCard({ tailored }: JobView, off: readonly number[]): PhoneJob["c
   return { revision, language, sections, off };
 }
 
-/**
- * Whether the person took the tab of `application`, so only their Hand back goes on. After Stop,
- * which gives them the tab too, the page has Try again.
- */
-const tookTab = (application: number) =>
-  Effect.map(runsOf(application), (runs) => {
-    const last = runs.at(-1);
-    const stopped = last?.events.some(
-      (event) => event.kind === "ended" && event.reason === "byPerson",
-    );
-    return needsHandBack(last) && stopped !== true;
-  });
-
-/** The rules of the page's Try again, which starts nothing while the page waits for the person. */
-function retryOf(view: JobView, taken: boolean): PhoneJob["retry"] {
-  const { agent, application, turnDue, runs } = view;
-  const noLink = application.sourceUrl === null;
-  if (!turnDue || pageWaitsAfter(runs) || taken) return null;
-  if (noLink && linkOnly(agent)) return null;
-  return { searchModel: noLink && (agent.openCode || agent.cli) ? agent.model : null };
-}
-
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
   if (last?.kind !== "ended") return null;
   return { reason: last.reason, ...(last.said === undefined ? {} : { said: last.said }) };
 }
 
-export async function phoneJob(workspace: Workspace, view: JobView): Promise<PhoneJob> {
+/** What a phone gets of `view`, with `tab` as it is now. */
+export async function phoneJob(
+  workspace: Workspace,
+  view: JobView,
+  tab: TabNow,
+): Promise<PhoneJob> {
   const { application, runs, turnId } = view;
   const cards = await workspace(cardsOf(Number(application.id)));
-  const taken = await workspace(tookTab(Number(application.id)));
   const events = runs.flatMap((run) => run.events);
   const busy = view.working || view.goingOn;
   return {
@@ -128,7 +109,7 @@ export async function phoneJob(workspace: Workspace, view: JobView): Promise<Pho
     waits: cards.waits,
     busy,
     turn: (view.working ? turnId : undefined) ?? null,
-    retry: busy ? null : retryOf(view, taken),
+    retry: await phoneRetry(workspace, view, tab),
     questions: cards.questions.map(
       ({ number, question, draft, saveable, yesNo, original, options }) => ({
         number,

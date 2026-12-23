@@ -6,6 +6,7 @@ import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
 import { needsHandBack } from "./page-waits.ts";
+import type { CallDid } from "./run-calls.ts";
 import { endRun, leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
 import { markAsked } from "./tailor-ask.ts";
 
@@ -30,6 +31,16 @@ function keepsClosing(runs: readonly StoredRun[]): boolean {
 }
 
 /**
+ * Whether `run` left the form with the person. One ready to submit needs no Hand back, and is theirs
+ * all the same. So is one held for Send it, and one they sent themselves that may have arrived.
+ */
+const personHas = (run: StoredRun): boolean =>
+  needsHandBack(run) ||
+  run.events.some(
+    ({ kind }) => kind === "handoff" || kind === "maybeSent" || kind.startsWith("held"),
+  );
+
+/**
  * Whether the turn `due` may start with no press of the person's. A search waits for one, which
  * agrees to the model the page names for the person's words. A fill opens the form again, so
  * it starts only when the form was still the agent's: handed over, taken or held on its line for
@@ -40,12 +51,7 @@ function goesOnAlone(due: DueTurn, runs: readonly StoredRun[]): boolean {
   if (due === "none" || due === "noCv" || due === "search") return false;
   if (cutOff(last) !== "agent" || keepsClosing(runs)) return false;
   if (due !== "fill") return true;
-  // A form ready to submit needs no Hand back, and is the person's all the same.
-  // So is one they sent themselves that may have arrived.
-  const given = last?.events.some(
-    ({ kind }) => kind === "handoff" || kind === "maybeSent" || kind.startsWith("held"),
-  );
-  return !needsHandBack(last) && given !== true;
+  return last === undefined || !personHas(last);
 }
 
 /** An application that goes on, and its job link, which one still searching has none of. */
@@ -142,4 +148,45 @@ export const leftOver = (application: number) =>
     if (last === undefined || last.state === "working" || leftUndone(last)) return false;
     const due = yield* dueTurn(application);
     return due !== "none" && due !== "noCv" && due !== "fill";
+  });
+
+/** What the agent does in the tab. Its other calls need no page. */
+const IN_THE_TAB: ReadonlySet<CallDid> = new Set<CallDid>([
+  "readPage",
+  "openPage",
+  "type",
+  "choose",
+  "tick",
+  "untick",
+  "attach",
+  "scroll",
+  "pressButton",
+  "pressKey",
+]);
+
+const isPlainStop = (event: StoredRun["events"][number]) =>
+  event.kind === "ended" && event.reason === "byPerson" && event.sentForm !== true;
+
+/**
+ * Whether the runs of `application` left its tab to the person: the agent, the guard or their own
+ * press gave it to them, while a Stop alone does not. A run says so after its end too, as the feed
+ * names no refused button. One that never got to the page, as when it failed first or compared CVs,
+ * leaves the tab as the runs before it did.
+ */
+export const leftToPerson = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const given = yield* sql<{ id: number }>`
+      SELECT id FROM agent_runs WHERE application_id = ${application} AND pause_reason = 'person'
+    `;
+    const persons = new Set(given.map(({ id }) => id));
+    for (const run of (yield* runsOf(application)).toReversed()) {
+      const events = run.events.filter((event) => !isPlainStop(event));
+      if (persons.has(run.id) || personHas({ ...run, events })) return true;
+      const used = events.some(
+        (event) => event.kind === "call" && event.came === "done" && IN_THE_TAB.has(event.did),
+      );
+      if (used) return false;
+    }
+    return false;
   });

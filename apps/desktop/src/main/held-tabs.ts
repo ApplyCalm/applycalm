@@ -22,11 +22,31 @@ export function heldFor(
   return runs.working.size === 0 ? lastUser : undefined;
 }
 
+export interface HeldTabs {
+  /**
+   * The application whose line shows a form the guard refused now (ARCHITECTURE §4.4): the one
+   * whose turn drives the tab, or, while no turn works, the one whose turn last used it. Undefined
+   * while a turn that never drives the tab works, a fit or tailoring turn or a job link's before
+   * its handoff, so the form is cancelled.
+   */
+  readonly heldFor: (tabId?: number) => number | undefined;
+  /** Gives the person the tab `application`'s turn drives (or all when omitted), for a form on `tabId`. */
+  readonly givePersonTab: (application?: number, tabId?: number) => void;
+  /** Gives the person the tab of `application`'s turn still starting, as their Send it does. */
+  readonly sentByPerson: (application: number) => void;
+  /** Whether the person has `application`'s tab since its last turn, by more than their Stop. */
+  readonly personHasTab: (application: number) => boolean;
+}
+
 /** What the held lines ask of the turns, the last tab user read from `lastUser`. */
-export function heldTabs(runs: Runs, lastUser: () => number | undefined) {
+export function heldTabs(runs: Runs, lastUser: () => number | undefined): HeldTabs {
   return {
     heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId),
     givePersonTab: (id?: number, tabId?: number) => givePersonTab(runs, id, tabId),
     sentByPerson: (application: number) => sentByPerson(runs, application),
+    personHasTab: (application: number) => {
+      const control = runs.control.get(application);
+      return control?.owner === "person" && control.stopped !== true;
+    },
   };
 }

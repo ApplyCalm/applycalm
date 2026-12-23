@@ -7,8 +7,17 @@ import { listCvs } from "@applycalm/core/cvs";
 import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { handOff } from "@applycalm/core/fill";
 import { proposeCv } from "@applycalm/core/fit";
+import { keepMessage } from "@applycalm/core/messages";
 import { askQuestion } from "@applycalm/core/questions";
-import { askSite, endRun, proposeRoute, startRun, waitingAsk } from "@applycalm/core/runs";
+import {
+  addRunEvent,
+  askSite,
+  endRun,
+  proposeRoute,
+  startRun,
+  waitingAsk,
+} from "@applycalm/core/runs";
+import { tabWithPerson } from "@applycalm/core/resume";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { askForChanges } from "@applycalm/core/tailor-ask";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -22,9 +31,10 @@ import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
 import { viewOf } from "./phone-view.ts";
 
-/** The phone's view, which its own schema takes as it is. */
-async function phoneViewOf(workspace: Workspace, view: JobView): Promise<PhoneJob> {
-  const job = await phoneJob(workspace, view);
+/** The phone's view, which its own schema takes as it is. `user` had the tab last. */
+async function phoneViewOf(workspace: Workspace, view: JobView, user?: number, tab = {}) {
+  const now = { user, formHeld: false, persons: () => false, ...tab };
+  const job = await phoneJob(workspace, view, now);
   assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
   return job;
 }
@@ -177,7 +187,9 @@ void test("Try again is not there once the person took the tab, and is there aft
     const view = await viewOf(workspace, application);
     // The fill is still due, so the turn a Try again starts would take the tab back.
     assert.deepEqual([view.fillDue, (await seen()).retry], [true, null]);
+    // They handed it back, and stopped the turn once it was on the page.
     const stopped = await workspace(startRun(application, "codex"));
+    await workspace(addRunEvent(stopped, { kind: "call", did: "readPage", came: "done" }));
     await workspace(endRun(stopped, "failed", { kind: "ended", reason: "byPerson" }));
     assert.deepEqual((await seen()).retry, { searchModel: null });
   }));
@@ -202,4 +214,71 @@ void test("a job named in words is tried again with the model the page would nam
     // These work from a job link alone.
     assert.equal(await retryWith({ pi: true, model: "openai/gpt" }), null);
     assert.equal(await retryWith({ cli: "grok", model: "grok/build" }), null);
+  }));
+
+const READY = { reason: "ready_to_submit", message: "Read the form and press Submit." } as const;
+const STOPPED = { kind: "ended", reason: "byPerson" } as const;
+
+void test("Try again is not there while a form waits for Send it, also after the person's Stop", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const fill = await workspace(startRun(application, "codex"));
+    await workspace(endRun(fill, "ended", STOPPED));
+    const seen = async (parts: Partial<JobView>) =>
+      (await phoneViewOf(workspace, await viewOf(workspace, application, parts))).retry;
+    assert.deepEqual(await seen({}), { searchModel: null });
+    assert.equal(await seen({ heldOpen: ["a"] }), null);
+    assert.equal(await seen({ heldWaiting: ["a"] }), null);
+  }));
+
+void test("Try again is not there once the guard refused a button and the agent ended with no handoff", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const fill = await workspace(startRun(application, "codex"));
+    await workspace(tabWithPerson(application));
+    await workspace(endRun(fill, "ended"));
+    const view = await viewOf(workspace, application);
+    assert.deepEqual([view.fillDue, (await phoneViewOf(workspace, view)).retry], [true, null]);
+  }));
+
+void test("Try again is not there for a form handed over as ready, also after a message", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const fill = await workspace(startRun(application, "codex"));
+    await workspace(handOff(fill, READY));
+    await workspace(endRun(fill, "ended"));
+    await workspace(keepMessage(application, "Is the phone number right?"));
+    const view = await viewOf(workspace, application);
+    assert.deepEqual([view.fillDue, (await phoneViewOf(workspace, view)).retry], [true, null]);
+  }));
+
+void test("Try again takes the tab from no other application whose form the person has", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const failed = await workspace(startRun(application, "codex"));
+    await workspace(endRun(failed, "failed", { kind: "ended", reason: "stopped" }));
+    const { application: other } = await setup(workspace, folder, () => fakeHarness([]));
+    const seen = async () =>
+      (await phoneViewOf(workspace, await viewOf(workspace, application), other)).retry;
+    const run = await workspace(startRun(other, "codex"));
+    await workspace(handOff(run, READY));
+    await workspace(endRun(run, "ended"));
+    assert.equal(await seen(), null);
+    // Another application whose turn failed has nothing in the tab that waits on the person.
+    const next = await workspace(startRun(other, "codex"));
+    await workspace(addRunEvent(next, { kind: "call", did: "readPage", came: "done" }));
+    await workspace(endRun(next, "failed", { kind: "ended", reason: "stopped" }));
+    assert.deepEqual(await seen(), { searchModel: null });
+  }));
+
+void test("Try again is not there while any form is held or the person has the tab with no run", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const failed = await workspace(startRun(application, "codex"));
+    await workspace(endRun(failed, "failed", { kind: "ended", reason: "stopped" }));
+    const view = await viewOf(workspace, application);
+    const seen = async (tab = {}) => (await phoneViewOf(workspace, view, application, tab)).retry;
+    assert.deepEqual(await seen(), { searchModel: null });
+    assert.equal(await seen({ formHeld: true }), null);
+    assert.equal(await seen({ persons: () => true }), null);
   }));

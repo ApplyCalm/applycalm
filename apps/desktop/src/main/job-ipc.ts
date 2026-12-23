@@ -43,7 +43,7 @@ import {
   PicturedMessageSchema,
 } from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
-import { type Asker, checkStill, queueOf } from "./asker.ts";
+import { type Asker, checkStill, queueOf, THE_PAGE } from "./asker.ts";
 import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
@@ -65,6 +65,8 @@ import { startShown } from "./job-start.ts";
 import { jobView } from "./job-view.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf } from "./job-next.ts";
+import { phoneCalls } from "./phone-calls.ts";
+import { phoneTries, tabNow } from "./phone-retry.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import type { RunAgent } from "./run-agent.ts";
@@ -118,9 +120,12 @@ async function linkOf({ workspace }: JobServices, id: number) {
 async function again(
   services: JobServices,
   retry: typeof RetrySchema.Type,
-  current: Current,
+  asked: Current,
+  asker: Asker,
 ): Promise<void> {
   const id = Number(retry.application);
+  const current =
+    asker === THE_PAGE ? asked : await phoneTries(services, await jobView(services, id), asked);
   const { application } = await services.workspace(storedJob(id));
   const recipient = { searchModel: retry.searchModel };
   const confirmed = application.sourceUrl === null ? { recipient } : undefined;
@@ -373,7 +378,7 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
     services.held.send(Number(application), form).catch(services.actionFailed),
   );
   handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry, asker) =>
-    ordered(retry.application, (current) => again(services, retry, current), asker).catch(
+    ordered(retry.application, (current) => again(services, retry, current, asker), asker).catch(
       asker.failed(services.actionFailed),
     ),
   );
@@ -407,6 +412,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs } = services;
   const [answering, savingTab] = [oneAtATime(), oneAtATime()];
   const { ordered, stop } = requestOrder(runs, runs.moves);
+  phoneCalls.serveTab(() => tabNow(services));
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
   handle(window, CHANNELS.saveTabJob, Schema.NullOr(SearchIdSchema), (search) =>
     savingTab.inTurn(() =>

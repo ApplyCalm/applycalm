@@ -5,6 +5,7 @@ import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { sentToLink } from "./job-browser.ts";
 import { type NextTurns, noteNotStarted } from "./job-next.ts";
 import { type ReaderManager, readerManager } from "./job-readers.ts";
+import type { Asked } from "./fill-control.ts";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import {
   cancelledFill,
@@ -33,11 +34,15 @@ export function tabReaders(options: JobRunOptions): ReaderManager {
 
 /**
  * `next` for what a phone asked for. The turns that follow from its first start only while the
- * person allows the phone too.
+ * person allows the phone too, and those of its Try again only while the tab is free.
  */
-export const whileAllowed = (next: NextTurns, allowed: AnyScope["allowed"]): NextTurns => ({
+export const whileAllowed = (
+  next: NextTurns,
+  { allowed, stands, tabFree }: Partial<Asked>,
+): NextTurns => ({
   ...next,
-  runIfIdle: (scope) => next.runIfIdle({ ...scope, allowed }),
+  runIfIdle: (scope) =>
+    next.runIfIdle({ ...scope, allowed, tabFree, ...(stands === undefined ? {} : { stands }) }),
 });
 
 /**
@@ -56,7 +61,7 @@ export async function startAfterHandover<T>(
   start: Pick<HandoverChecks, "when" | "claim">,
   begin: (runs: Runs, scope: AnyScope, agent: RunAgent) => Promise<T>,
 ) {
-  const { application, recipient, allowed } = scope;
+  const { application, recipient, allowed, tabFree } = scope;
   const { workspace, agentOf, changed } = runs.options;
   let watching = "handBack" in scope ? scope.handBack : undefined;
   // A Send it since the turn was asked, or a move from the browser bar while a fill was queued, gave
@@ -99,7 +104,7 @@ export async function startAfterHandover<T>(
         : providerStop(agent, scope.unsaved).catch(() => undefined);
     const chosen = await agentAfterHandover(recipient, read, handover, {
       ...start,
-      allowed,
+      allowed: () => allowed?.() !== false && tabFree?.() !== false,
       claim,
       stops,
     });

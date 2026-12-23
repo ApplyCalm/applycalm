@@ -23,10 +23,18 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { tabPage, turnsIn, untilEnded } from "./fill-steps.ts";
+import {
+  choose,
+  handoff,
+  read as readPage,
+  tabPage,
+  turnsIn,
+  type,
+  untilEnded,
+} from "./fill-steps.ts";
 import { FIT_TURN, importCvs, importTurn, STRENGTH } from "./fit-steps.ts";
 import { firstTurnCalls, send, stopNote } from "./job-steps.ts";
-import { messagesOf } from "./messages.ts";
+import { messagesOf, type Say } from "./messages.ts";
 import { HERE, pairOne } from "./phone-steps.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, DRAFT, WHY } from "./question-steps.ts";
 
@@ -34,6 +42,8 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(() => forms.close());
 const FORM = forms.pageUrl("greenhouse");
+/** A form whose own script sends it once a start date is chosen, so ApplyCalm holds it. */
+const SENDS = forms.pageUrl("choice-posts-here");
 const readJob = Schema.decodeUnknownSync(PhoneJob);
 const readText = Schema.decodeUnknownSync(Schema.String);
 const submitted = () => forms.requests.filter((request) => request.submit);
@@ -91,10 +101,10 @@ async function withPhone(name: string, language: "en" | "ar", turns: readonly ob
 }
 
 /** Confirms the site the agent asks about, and gives the application's id. */
-async function confirmsSite({ call, waitsFor, job }: Person): Promise<string> {
+async function confirmsSite({ call, waitsFor, job }: Person, form = FORM): Promise<string> {
   const application = await waitsFor("site");
   const { site, company, waits } = await job(application);
-  const { host, hostname } = new URL(FORM);
+  const { host, hostname } = new URL(form);
   assert.ok(site !== null);
   assert.ok(site.address.includes(host));
   assert.deepEqual([company, waits, site.domain], ["Orchard Lane", "site", hostname]);
@@ -255,6 +265,83 @@ void test(
         assert.notEqual(heard.type, "answer");
       }
       assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** Takes an application on `form` up to its fill, all from the phone. */
+async function fillsFrom(person: Person, page: Page, say: Say, form: string): Promise<string> {
+  await send(page, say, form);
+  const application = await confirmsSite(person, form);
+  await choosesCv(person, application);
+  return application;
+}
+
+/** A phone's Try again is not there and is refused, though the agent still has the form to fill. */
+async function triesInVain({ call, job }: Person, page: Page, application: string) {
+  const read = () => page.evaluate((id) => window.applycalm.getJob(id), application);
+  await shownWhen(
+    page,
+    async ({ id }) => {
+      const { working, goingOn, turnDue } = await window.applycalm.getJob(String(id));
+      return !working && !goingOn && turnDue;
+    },
+    { id: application },
+  );
+  const before = await read();
+  assert.equal((await job(application)).retry, null);
+  assert.equal((await call("tryJobAgain", { application, searchModel: null })).done, false);
+  assert.deepEqual(await read(), before);
+}
+
+void test(
+  "a phone's Try again leaves a form that waits for Send it, though the agent handed nothing over",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("en", SENDS, [{ calls: [readPage, choose("Start date", "March")] }]);
+    const { app, say, person } = await withPhone("phone-held", "en", turns);
+    try {
+      const { page } = app;
+      const before = submitted().length;
+      const application = await fillsFrom(person, page, say, SENDS);
+      const site = new URL(SENDS).host;
+      const card = page.getByRole("article").filter({ hasText: say("feed.held", { site }) });
+      await shown(card, { timeout: STEP_MS });
+      await triesInVain(person, page, application);
+      assert.equal(submitted().length, before);
+      // The form is still there for the person, whose press sends it once.
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await shown(page.getByText(say("feed.heldSent", { site })), { timeout: STEP_MS });
+      assert.equal(submitted().length, before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a phone's Try again leaves a form that is ready to submit, also after the person's message",
+  LIMIT,
+  async () => {
+    const ready = "I filled the form. Read it, then submit.";
+    const fill = {
+      calls: [readPage, type("First name *", "Rana"), handoff("ready_to_submit", ready)],
+    };
+    const { app, say, person } = await withPhone("phone-ready", "en", turnsIn("en", FORM, [fill]));
+    try {
+      const { page } = app;
+      const application = await fillsFrom(person, page, say, FORM);
+      // The turns before the fill end the same way, so its handoff comes first.
+      await person.waitsFor("ready");
+      await untilEnded(page, "ended");
+      assert.equal((await person.job(application)).retry, null);
+      const name = tabPage(app, FORM).locator("#first_name");
+      await name.fill("Rana M.");
+      await send(page, say, "Is my first name right?");
+      await triesInVain(person, page, application);
+      assert.equal(await name.inputValue(), "Rana M.");
     } finally {
       await app.close();
     }

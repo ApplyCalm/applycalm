@@ -125,7 +125,9 @@ async function lateResponse(olderFailures: number) {
 void test("a form held while a line can show it is noted, gives the person the tab, and is open until it ends", async () => {
   const { application, held, told, given, untilTold, notes } = await lines((id) => id);
   assert.equal(held.watch.takes(), true);
+  assert.equal(held.any(), false);
   held.watch.held(form("4f0c"), undefined);
+  assert.equal(held.any(), true);
   assert.equal(given.times, 1, "the tab is the person's at once");
   await untilTold(1);
   assert.deepEqual(await notes(), [{ kind: "held", form: "4f0c", site: SITE }]);
@@ -137,6 +139,7 @@ void test("a form held while a line can show it is noted, gives the person the t
     { kind: "heldEnded", form: "4f0c", sent: true },
   ]);
   assert.deepEqual(held.open(application), []);
+  assert.equal(held.any(), false);
   assert.deepEqual(told, [application, application]);
 });
 

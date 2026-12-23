@@ -88,6 +88,7 @@ export class PhoneGuests {
   /** The phones removed since the start, and how often Phone access was turned off. */
   readonly #removed = new Set<number>();
   #turnedOff = 0;
+  #closed = false;
   /** How many calls of each phone are being carried out, also those of a connection it lost. */
   readonly #underWay = new Map<number, number>();
 
@@ -199,6 +200,14 @@ export class PhoneGuests {
   }
 
   /**
+   * Refuses every call from now on, as the app quits. The quit waits for the work it finds, and a
+   * call that came after it had looked would be cut off half done.
+   */
+  close(): void {
+    this.#closed = true;
+  }
+
+  /**
    * Ends every connection. The calls under way end too as Phone access is turned off. At a quit
    * they are kept, as the quit waits for them and for the page's own.
    */
@@ -300,7 +309,7 @@ export class PhoneGuests {
     const still = () => this.#turnedOff === turnedOff && !this.#removed.has(phone);
     const refused = { type: "answer", id, done: false } as const;
     const underWay = this.#underWay.get(phone) ?? 0;
-    if (underWay >= CALLS_AT_ONCE) return tell(guest, refused);
+    if (this.#closed || underWay >= CALLS_AT_ONCE) return tell(guest, refused);
     this.#underWay.set(phone, underWay + 1);
     try {
       const value = await this.#options.makeCall(call, phoneAsker(still));

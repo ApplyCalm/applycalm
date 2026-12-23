@@ -13,12 +13,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { PhoneCalls } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
-import {
-  ApplicationIdSchema,
-  RetrySchema,
-  StopJobSchema,
-  WrittenAnswerSchema,
-} from "../../src/shared/job.ts";
+import { ApplicationIdSchema, StopJobSchema, WrittenAnswerSchema } from "../../src/shared/job.ts";
 import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
@@ -100,25 +95,6 @@ void test("a phone reaches the calls of the list and no other, though the page h
         .toSorted((one, other) => String(one).localeCompare(String(other))),
       ALLOWED,
     );
-  }));
-
-void test("a phone's Try again starts nothing while the person holds the tab", () =>
-  withPhones(async ({ workspace, data }) => {
-    const calls = new PhoneCalls();
-    const application = await failedFill(workspace, data);
-    const tried: unknown[] = [];
-    serve(calls, CHANNELS.getJob, ApplicationIdSchema, (id) => viewOf(workspace, Number(id)));
-    serve(calls, CHANNELS.tryJobAgain, RetrySchema, (retry) => {
-      tried.push(retry);
-    });
-    const input = { application: String(application), searchModel: null };
-    const again = () => calls.make({ name: "tryJobAgain", input }, THE_PAGE, workspace);
-    await again();
-    assert.deepEqual(tried, [input]);
-    const taken = await workspace(startRun(application, "codex"));
-    await workspace(endRun(taken, "failed", { kind: "ended", reason: "tookControl" }));
-    await assert.rejects(again(), /cannot call tryJobAgain now/);
-    assert.equal(tried.length, 1);
   }));
 
 void test("a phone marks an application as applied and moves it nowhere else", () =>
@@ -279,6 +255,25 @@ void test("an answer that waits as the app quits is kept, as the page's own is",
     release();
     await answers.over();
     assert.deepEqual(await given(), [ANSWER]);
+  }));
+
+void test("a call that has not begun as the app quits does nothing", () =>
+  withPhones(async (desk) => {
+    let came = 0;
+    serve(desk.calls, CHANNELS.skipJob, ApplicationIdSchema, () => {
+      came += 1;
+    });
+    const { phone, invite } = await paired(desk, "Rana’s phone");
+    const letGo = desk.holdWorkspace();
+    // The look for who this is waits, and what comes after it waits behind it.
+    assert.deepEqual(await scriptedPhone(invite).next(), { type: "opened" });
+    await phone.send({ type: "call", id: 1, name: "skipJob", input: "1" });
+    // By the time another caller is through, the call has reached the computer too.
+    assert.deepEqual(await scriptedPhone(invite).next(), { type: "opened" });
+    const quitting = desk.access.quit();
+    letGo();
+    await quitting;
+    assert.equal(came, 0);
   }));
 
 void test("a phone that connects again has no more calls at once than before", () =>
