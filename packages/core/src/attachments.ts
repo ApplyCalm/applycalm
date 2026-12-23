@@ -23,8 +23,9 @@ import {
 import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
+import { withFields, type Written } from "./message-fields.ts";
 import { MessageRead, readColumns } from "./message-reads.ts";
-import { keepMessage, Message, type QueuedMessage, readerOf, takeMessages } from "./messages.ts";
+import { keepMessage, type QueuedMessage, MessageRow, readerOf, takeMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
   documentKind,
@@ -257,10 +258,10 @@ const keepFiles = <O extends Owner, E, R>(
 export const keepPictures = (
   workspace: string,
   application: number,
-  text: string,
+  said: string | Written,
   pictures: readonly SentAttachment[],
 ) => {
-  const message = keepMessage(application, text);
+  const message = keepMessage(application, said);
   if (pictures.length === 0) return message;
   const owner = Effect.map(message, (id) => ({ message_id: id }));
   return Effect.map(
@@ -381,7 +382,7 @@ export const removeMessage = (workspace: string, application: number, of: Queued
     return removed;
   });
 
-const Sent = Schema.Struct({ id: Schema.Int, ...Message.fields, ...MessageRead.fields });
+const Sent = Schema.Struct({ id: Schema.Int, ...MessageRow.fields, ...MessageRead.fields });
 const Named = Schema.Struct({ message: Schema.Int, ...AttachedRow.fields });
 
 /**
@@ -397,7 +398,7 @@ export const shownMessages = (application: number) =>
       Request: Schema.Int,
       Result: Sent,
       execute: (key) => sql`
-        SELECT id, text, sent_at AS sentAt, ${readColumns(sql)}
+        SELECT id, text, sent_at AS sentAt, fields, ${readColumns(sql)}
         FROM messages WHERE application_id = ${key} ORDER BY id
       `,
     });
@@ -414,6 +415,7 @@ export const shownMessages = (application: number) =>
     return (yield* sent(application)).map(({ id: message, text, sentAt, run, ...read }) => ({
       text,
       sentAt,
+      ...withFields(read.fields),
       ...shownFiles(files.filter((file) => file.message === message)),
       ...(run === null ? { queued: message } : {}),
       ...(run ? { run } : {}),

@@ -6,6 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
+import { FieldsColumn, type PointedField, withFields, type Written } from "./message-fields.ts";
 import { clearOf, type MessageRead, readsOf, searchMessage } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
@@ -39,14 +40,20 @@ const sentNow = (application: number) =>
     return cleared.length === 0 ? at : new Date(now + 1).toISOString();
   });
 
-/** Keeps the message the person sent about `application`, with when they sent it, and gives its id. */
-export const keepMessage = (application: number, text: string) =>
+/**
+ * Keeps the message the person sent about `application`, with the fields they pointed at and when
+ * they sent it, and gives its id.
+ */
+export const keepMessage = (application: number, said: string | Written) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* statusOf(application);
     const at = yield* sentNow(application);
+    const { text, fields }: Written = typeof said === "string" ? { text: said } : said;
+    const pointed = fields?.length ? JSON.stringify(fields) : null;
+    const sent = { application_id: application, text, sent_at: at, fields: pointed };
     const [kept] = yield* sql<{ id: number }>`
-      INSERT INTO messages ${sql.insert({ application_id: application, text, sent_at: at })}
+      INSERT INTO messages ${sql.insert(sent)}
       RETURNING id
     `;
     if (kept === undefined) return yield* Effect.die(new Error("No id for a message"));
@@ -76,6 +83,9 @@ export const startFromWords = (words: string) =>
     return yield* sql.withTransaction(adding);
   });
 
+/** A message as its row holds it. */
+export const MessageRow = Schema.Struct({ ...Message.fields, fields: FieldsColumn });
+
 /** The messages the person sent about `application`, the first first. */
 export const messagesOf = (application: number) =>
   Effect.gen(function* () {
@@ -83,12 +93,14 @@ export const messagesOf = (application: number) =>
     yield* statusOf(application);
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
-      Result: Message,
+      Result: MessageRow,
       execute: (key) => sql`
-        SELECT text, sent_at AS sentAt FROM messages WHERE application_id = ${key} ORDER BY id
+        SELECT text, sent_at AS sentAt, fields FROM messages
+        WHERE application_id = ${key} ORDER BY id
       `,
     });
-    return yield* findAll(application);
+    const stored = yield* findAll(application);
+    return stored.map(({ fields, ...message }) => ({ ...message, ...withFields(fields) }));
   });
 
 /**
@@ -104,6 +116,18 @@ export const tellable = (application: number, reader?: number) =>
       return told ? [{ ...message, ...read }] : [];
     });
   });
+
+/** A message whose fields the person pointed at, as a turn is told it. */
+export interface PointedMessage {
+  readonly words: string;
+  readonly fields: readonly PointedField[];
+}
+
+/** Each message of `sent` with fields, and no part of what is told when none has any. */
+function pointedIn(sent: readonly Written[]): { readonly pointed?: readonly PointedMessage[] } {
+  const pointed = sent.flatMap(({ text, fields }) => (fields ? [{ words: text, fields }] : []));
+  return pointed.length === 0 ? {} : { pointed };
+}
 
 /**
  * What the next turn of `application` reads: every message since the person's last clear
@@ -127,6 +151,7 @@ export const toldMessages = (application: number, reader?: number) =>
     return {
       messages: sent.map(({ text }) => text),
       newMessages: sent.filter(isNew).map(({ text }) => text),
+      ...pointedIn(sent),
     };
   });
 
@@ -242,10 +267,10 @@ export const startsOnMessage = (application: number) =>
  * Keeps the person's message and says whether it starts the turn `application` is due, in one
  * transaction: when either fails, no message is kept, so the box can give the words back unsent.
  */
-export const keepMessageStarts = (application: number, text: string) =>
+export const keepMessageStarts = (application: number, said: string | Written) =>
   Effect.gen(function* () {
     const keeping = Effect.gen(function* () {
-      yield* keepMessage(application, text);
+      yield* keepMessage(application, said);
       return yield* startsOnMessage(application);
     });
     return yield* whole(keeping);

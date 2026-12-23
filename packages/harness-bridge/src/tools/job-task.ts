@@ -4,6 +4,7 @@
 import type { JobRecord } from "@applycalm/core/applications";
 import type { ToldDocument, ToldPicture } from "@applycalm/core/attachments";
 import type { StoredEntry } from "@applycalm/core/profile";
+import { type ToldPointed, toldPointed } from "./job-pointed.ts";
 import { savedForAgent, stillSaved } from "./person-reader.ts";
 
 // Every turn reads what the person wrote to the agent in the message box (PROGRESS, Questions 19).
@@ -60,6 +61,8 @@ export interface ToldMessages {
   readonly messages: readonly string[];
   readonly newMessages: readonly string[];
   readonly appLanguage: string;
+  /** Those of the messages about fields they pointed at on the page, each with its fields. */
+  readonly pointed?: readonly ToldPointed[];
 }
 
 /**
@@ -73,8 +76,13 @@ export interface ToldAfterSite extends ToldMessages {
   readonly missingFiles?: readonly string[];
 }
 
-const asked = (data: object, lines: readonly string[]) =>
-  [...lines, "The data is one object:", JSON.stringify(data)].join("\n");
+type Data = Pick<ToldMessages, "pointed"> & { readonly [name: string]: unknown };
+
+const asked = ({ pointed, ...data }: Data, lines: readonly string[]) => {
+  const fields = toldPointed(pointed);
+  const all = JSON.stringify({ ...data, ...fields.data });
+  return [...lines, ...fields.lines, "The data is one object:", all].join("\n");
+};
 
 /**
  * What a turn at work is told of a message the person sent into it: the words as data, under the
@@ -89,17 +97,18 @@ export const steerTask = (text: string) =>
  * The task of a turn that reads the person's pictures, and those pictures for the turn's input.
  * The data names each one, in the order they follow the text, and holds none of their bytes.
  */
-const askedWith = (data: object, pictures: readonly ToldPicture[], lines: readonly string[]) => {
+const askedWith = (data: Data, pictures: readonly ToldPicture[], lines: readonly string[]) => {
   const names = pictures.map(({ name }) => name);
   return { task: asked(names.length === 0 ? data : { ...data, pictures: names }, lines), pictures };
 };
 
 // A turn before the site is confirmed reads the messages and nothing handed to it with them, so
 // attachments stay out of its data.
-const messagesOnly = ({ messages, newMessages, appLanguage }: ToldMessages): ToldMessages => ({
-  messages,
-  newMessages,
-  appLanguage,
+const messagesOnly = (told: ToldMessages): ToldMessages => ({
+  messages: told.messages,
+  newMessages: told.newMessages,
+  appLanguage: told.appLanguage,
+  ...(told.pointed === undefined ? {} : { pointed: told.pointed }),
 });
 
 /**
