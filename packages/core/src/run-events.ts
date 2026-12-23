@@ -309,6 +309,8 @@ export const NewRunEvent = Schema.Union([
     number: Schema.Int,
     question: Schema.String,
     draft: Schema.String,
+    /** The code of the language the agent said its draft is in, which older events lack. */
+    draftLanguage: Schema.optionalKey(Schema.String),
     saveable: Schema.Boolean,
     yesNo: Schema.optionalKey(Schema.Literal(true)),
     /** The saved answer `draft` puts in the form's language, as the person saved it. */

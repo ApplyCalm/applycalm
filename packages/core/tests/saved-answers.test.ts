@@ -122,7 +122,11 @@ void test("an edited answer keeps no language that its new letters leave open", 
   inFolder(async (folder) => {
     const application = await approved(folder, undefined, "de");
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
-    await atTime(folder, NOW, askQuestion(fill, { question: START, draft: "Ab dem 1. März" }));
+    await atTime(
+      folder,
+      NOW,
+      askQuestion(fill, { question: START, draft: "Ab dem 1. März", draftLanguage: "de" }),
+    );
     const given = { number: 1, text: "Ab dem 1. März", save: true };
     await atTime(folder, NOW, answerQuestion(application, given));
     assert.equal((await inStore(folder, listSavedAnswers))[0]?.language, "de");

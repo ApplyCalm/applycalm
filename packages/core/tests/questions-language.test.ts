@@ -51,12 +51,16 @@ void test("an answer typed on a German application is saved with no known langua
     );
   }));
 
-void test("a draft the person sends as the agent wrote it is saved in the application's language, and one they changed is not", () =>
+void test("a draft the person sends as the agent wrote it is saved in the language the agent gave it, and one they changed is not", () =>
   inFolder(async (folder) => {
     const application = await approved(folder, undefined, "de");
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
     for (const question of [START, WHY])
-      await atTime(folder, NOW, askQuestion(fill, { question, draft: "Ab dem 1. März" }));
+      await atTime(
+        folder,
+        NOW,
+        askQuestion(fill, { question, draft: "Ab dem 1. März", draftLanguage: "de" }),
+      );
     await replySaving(folder, application, 1, "Ab dem 1. März");
     await replySaving(folder, application, 2, "From 1 March");
     assert.deepEqual(
@@ -64,6 +68,33 @@ void test("a draft the person sends as the agent wrote it is saved in the applic
       [
         ["Ab dem 1. März", "de"],
         ["From 1 March", "und"],
+      ],
+    );
+  }));
+
+void test("a draft whose language the agent does not give, or gives against its letters, is saved with none known", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder, undefined, "de");
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const drafts = [
+      { draft: "From 1 March" },
+      { draft: "From 1 April", draftLanguage: "en" },
+      { draft: "3月1日から", draftLanguage: "ja" },
+      { draft: "С 1 марта", draftLanguage: "de" },
+      { draft: "60000" },
+    ];
+    for (const [at, draft] of drafts.entries()) {
+      await atTime(folder, NOW, askQuestion(fill, { question: `Question ${at}?`, ...draft }));
+      await replySaving(folder, application, at + 1, draft.draft);
+    }
+    assert.deepEqual(
+      (await inStore(folder, savedAnswers)).map(({ answer, language }) => [answer, language]),
+      [
+        ["From 1 March", "und"],
+        ["From 1 April", "en"],
+        ["3月1日から", "ja"],
+        ["С 1 марта", "und"],
+        ["60000", "de"],
       ],
     );
   }));

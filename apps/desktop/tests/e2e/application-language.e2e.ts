@@ -142,7 +142,10 @@ const FIRST_ASK = {
 const TRANSLATED_ASK = {
   calls: [
     { name: "ac_qa_lookup", arguments: { question: "" } },
-    { name: "ac_ask_user", arguments: { question: WHY, draft: TRANSLATED, fromSaved: 1 } },
+    {
+      name: "ac_ask_user",
+      arguments: { question: WHY, draft: TRANSLATED, draftLanguage: "en", fromSaved: 1 },
+    },
   ],
 };
 
