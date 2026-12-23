@@ -118,6 +118,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 22, name: "active_time" },
       { migration_id: 23, name: "cv_edits" },
       { migration_id: 24, name: "saved_searches" },
+      { migration_id: 25, name: "answer_files" },
     ]);
     assert.ok((await run(storageLayer(folder), columns("agent_choices"))).includes("pi_model"));
   }));

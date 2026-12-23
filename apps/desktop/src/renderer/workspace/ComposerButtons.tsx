@@ -2,9 +2,8 @@ import { ArrowUp, ListPlus, LoaderCircle, Square } from "lucide-react";
 import { type MouseEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@applycalm/ui";
-import { count } from "../format.ts";
-import { useLocale } from "../i18n.ts";
 import { buttonsOf, type OffReason, slipped } from "./composer-send.ts";
+import { useOffReason } from "./use-off-reason.ts";
 import { useStopPhase } from "./use-stop-phase.ts";
 
 export interface ComposerButtonsProps {
@@ -20,21 +19,6 @@ export interface ComposerButtonsProps {
   /** The most characters a message holds, which the reason for a long one names. */
   readonly max: number | undefined;
   readonly onStop: (() => Promise<void>) | undefined;
-}
-
-/** Why the send button is off, in the person's words. Each reason has a key of its own. */
-function useReason(why: OffReason | undefined, max: number | undefined): string | undefined {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  if (why === "loading") return t("composer.off.loading");
-  if (why === "unavailable") return t("composer.off.unavailable");
-  if (why === "sending") return t("composer.sending");
-  if (why === "reading") return t("composer.off.reading");
-  if (why === "interrupted") return t("composer.off.interrupted");
-  if (why === "locked") return t("composer.off.locked");
-  if (why === "long" && max !== undefined)
-    return t("composer.off.long", { max: count(max, locale) });
-  return why === "words" ? t("composer.placeholderPictures") : undefined;
 }
 
 /** A stop that failed gives its button back, and the failure rises as every failed call's does. */
@@ -56,7 +40,7 @@ export function ComposerButtons(props: ComposerButtonsProps) {
   const { working, run, written, sendOff, busy, onStop } = props;
   const { t } = useTranslation();
   const { phase, press, fail } = useStopPhase(run, working);
-  const reason = useReason(props.why, props.max);
+  const reason = useOffReason(props.why, props.max);
   // Stop stands where the queue button was, so the second press of a double press lands on it.
   const began = useRef<"submit" | "stop" | undefined>(undefined);
   const stopNow = (event: MouseEvent) => {

@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, CutText, Dialog, Icon, IconButton, TextField } from "@applycalm/ui";
 import type { LockedPreview } from "./attachment-preview.ts";
-import { COMPOSER_FIELD } from "./composer-send.ts";
+import { draftField } from "./draft-field.ts";
 import { unlock } from "./locked-pdf.ts";
 
 interface LockedRowProps {
@@ -94,7 +94,7 @@ export function UnlockDialog({
 }) {
   const { t } = useTranslation();
   const form = useId();
-  // The Unlock button of a file that opened is gone, so the message's field takes the focus.
+  // The Unlock button of a file that opened is gone, so the draft's field takes the focus.
   const after = useRef<HTMLElement | null>(null);
   // Enter in the field presses the button too, so its press says what closed the dialog.
   const press = useRef<Event>(undefined);
@@ -132,7 +132,7 @@ export function UnlockDialog({
           id={form}
           locked={locked}
           onDone={() => {
-            if (press.current) close(press.current, document.getElementById(COMPOSER_FIELD));
+            if (press.current) close(press.current, draftField(locked.draft));
           }}
         />
       )}

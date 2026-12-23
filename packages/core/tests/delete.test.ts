@@ -21,7 +21,7 @@ import {
 } from "../src/applications.ts";
 import { addActiveTime } from "../src/active-time.ts";
 import { chooseAgent } from "../src/agent-choices.ts";
-import { keepPictures } from "../src/attachments.ts";
+import { answerWithFiles, keepPictures } from "../src/attachments.ts";
 import {
   deletedIn,
   deleteApplication,
@@ -30,6 +30,7 @@ import {
   wipeDeleted,
 } from "../src/delete.ts";
 import { startHelperRun } from "../src/helpers.ts";
+import { askQuestion } from "../src/questions.ts";
 import { addRunEvent, proposeRoute, startRun } from "../src/runs.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { setPinned } from "../src/threads.ts";
@@ -52,6 +53,14 @@ async function full(folder: string): Promise<number> {
   await atTime(folder, NOW, addActiveTime(id, 60_000));
   const run = await atTime(folder, NOW, startRun(id, "codex"));
   await atTime(folder, NOW, startHelperRun(run, { harness: "codex" }));
+  const number = await atTime(
+    folder,
+    NOW,
+    askQuestion(run, { question: "Which garden is yours?" }),
+  );
+  const words = { number, text: "The one in the picture.", save: false };
+  const garden = [{ name: "garden.png", bytes: PNG }];
+  await atTime(folder, NOW, answerWithFiles(folder, id, words, garden));
   await atTime(folder, NOW, moveApplication(id, "applied"));
   return id;
 }
@@ -94,7 +103,10 @@ void test("the words of a deleted application are gone from the database file to
     const holding = () =>
       readdirSync(folder)
         .filter((name) => name.startsWith(DATABASE_FILE))
-        .filter((name) => readFileSync(join(folder, name)).includes("The form asks this."));
+        .filter((name) => {
+          const kept = readFileSync(join(folder, name));
+          return ["The form asks this.", "garden.png"].some((words) => kept.includes(words));
+        });
     assert.deepEqual(holding(), [DATABASE_FILE]);
     // The app keeps the store open until it exits, so the file it writes ahead to stays too.
     const open = ManagedRuntime.make(storageLayer(folder));
@@ -140,7 +152,7 @@ void test("a deleted application leaves no row and no file, and every other one 
     assert.deepEqual(readdirSync(join(folder, "attachments")), []);
     // Its own folder and its attachments wait there for the caller to remove.
     assert.equal(existsSync(join(aside(folder), "0", "job.md")), true);
-    assert.equal(readdirSync(join(aside(folder), "1")).length, 1);
+    assert.deepEqual(readdirSync(join(aside(folder), "1")).toSorted(), ["1.png", "1000000001.png"]);
   }));
 
 const OTHER = {
@@ -187,7 +199,7 @@ void test("a folder that cannot be set aside keeps the application", () =>
     assert.deepEqual(await inStore(folder, rowsKept), before);
     const dir = await inStore(folder, applicationFolder(id));
     assert.ok(dir !== null && existsSync(join(folder, dir, "job.md")));
-    assert.equal(readdirSync(join(folder, "attachments", String(id))).length, 1);
+    assert.equal(readdirSync(join(folder, "attachments", String(id))).length, 2);
   }));
 
 void test("an application already gone answers that it is not there", () =>

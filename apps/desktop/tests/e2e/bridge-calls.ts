@@ -6,6 +6,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   addCvFiles: true,
   addSearch: true,
   answerQuestion: true,
+  answerQuestionPictures: true,
   answerSite: true,
   approveCv: true,
   askCvChanges: true,

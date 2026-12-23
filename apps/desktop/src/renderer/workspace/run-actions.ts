@@ -4,7 +4,9 @@ import type { JobView, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
 import { linkOnly } from "./live-agent.ts";
 import { pageWaits } from "./live-fill.ts";
 import type { Status } from "../preview/model.ts";
-import type { SentPicture } from "./attachment-preview.ts";
+import type { PictureRefusal } from "../../shared/job-pictures.ts";
+import type { Preview, SentPicture } from "./attachment-preview.ts";
+import type { AttachmentBlock, DraftAttachment } from "./picture-draft.ts";
 
 export interface RunActions {
   /** The person's answer on the site card, about the host and the ask it showed. */
@@ -24,10 +26,20 @@ export interface RunActions {
   /** Skip on the fit card. */
   readonly skip: () => void;
   /**
-   * The person's answer on question card `number`, saved for later applications when asked. It
-   * fails when the answer was not kept.
+   * The person's answer on question card `number`, saved for later applications when asked, with
+   * the files attached to it. It gives why the files were refused, and fails when the answer was
+   * not kept.
    */
-  readonly answerQuestion: (number: number, text: string, save: boolean) => Promise<void>;
+  readonly answerQuestion: (
+    number: number,
+    text: string,
+    save: boolean,
+    files: readonly DraftAttachment[],
+  ) => Promise<PictureRefusal | undefined>;
+  /** Whether an answer takes files, or why the application takes none yet. */
+  readonly attach?: "on" | AttachmentBlock;
+  /** Opens the preview of a file of a draft. */
+  readonly openPreview?: (file: Preview) => void;
   /** The person's Yes or No on held question card `number` (Question 79). */
   readonly answerChoice: (number: number, choice: "yes" | "no", save: boolean) => Promise<void>;
   /** The person's Mark as applied or "Move to". */

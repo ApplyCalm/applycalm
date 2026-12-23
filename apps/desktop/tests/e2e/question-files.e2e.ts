@@ -1,0 +1,232 @@
+// Files and pictures in the answer to a question card (docs/t3/composer.md): the person attaches
+// them to the card, they are kept with the answer, and the next fill turn reads them. A test makes
+// the paste and the drop, and no test opens the system's file chooser.
+import assert from "node:assert/strict";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import type { Locator, Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
+import { appWith, attachmentShot } from "./fit-steps.ts";
+import { toldData } from "./job-steps.ts";
+import { messagesOf } from "./messages.ts";
+import type { Say } from "./messages.ts";
+import { drawnPng, feedPictures, png, type Sent } from "./picture-steps.ts";
+import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+const FORM = forms.pageUrl("greenhouse");
+const shots = join(import.meta.dirname, "../../dist/e2e/question-files");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+const fixtures = join(import.meta.dirname, "../../../../packages/resume-engine/tests/fixtures");
+const pdf = (name: string, fixture: string): Sent => ({
+  name,
+  type: "application/pdf",
+  bytes: [...readFileSync(join(fixtures, fixture))],
+});
+const NOTES = pdf("garden-notes.pdf", "cv.pdf");
+const LOCKED = pdf("certificate.pdf", "locked.pdf");
+// The password of a made-up fixture (AGENTS.md, rule 8).
+const PASSWORD = "orchard lane";
+const PLAN = "garden-plan.png";
+
+const cardOf = (page: Page) => page.locator("article").filter({ hasText: WHY });
+const sendOf = (page: Page, say: Say) =>
+  cardOf(page).getByRole("button", { name: say("question.send") });
+
+/** Picks `files` in the chooser of the card's paperclip, with no chooser opened. */
+const attach = (page: Page, files: readonly Sent[]) =>
+  cardOf(page)
+    .locator("[data-part=attach-input]")
+    .setInputFiles(
+      files.map(({ name, type, bytes }) => ({ name, mimeType: type, buffer: Buffer.from(bytes) })),
+    );
+
+/** Drops `file` on the card. */
+const dropOn = (page: Page, file: Sent) =>
+  cardOf(page)
+    .locator("[data-part=answer]")
+    .evaluate((form, sent) => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(sent.bytes)], sent.name, { type: sent.type }));
+      const once = { bubbles: true, cancelable: true, dataTransfer: data };
+      form.dispatchEvent(new DragEvent("dragover", once));
+      form.dispatchEvent(new DragEvent("drop", once));
+    }, file);
+
+/** How far a file's name stands from the icon before it, whichever way the page runs. */
+const nameGap = (row: Locator) =>
+  row.evaluate((button) => {
+    const icon = button.querySelector("svg")?.getBoundingClientRect();
+    const words = new Range();
+    words.selectNodeContents(button.querySelector("span[title]") ?? button);
+    const name = words.getBoundingClientRect();
+    if (icon === undefined) throw new Error("The row has no icon");
+    return Math.max(name.left - icon.right, icon.left - name.right);
+  });
+
+/** The app at a question card that waits, whose next turn types the answer. */
+async function atQuestion(name: string, language: "en" | "ar", look: "light" | "dark" = "light") {
+  const turns = turnsIn(language, FORM, [ASK_TURN, ANSWERED_TURN]);
+  const app = await appWith(`question-files-${name}`, language, turns, look);
+  const say = messagesOf(language);
+  try {
+    await toFill(app.page, say, FORM, "question");
+    await untilEnded(app.page, "ended");
+    await shown(cardOf(app.page));
+    return { app, page: app.page, say };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
+for (const [language, look] of [
+  ["en", "light"],
+  ["en", "dark"],
+  ["ar", "light"],
+  ["ar", "dark"],
+] as const) {
+  void test(
+    `in ${language} and ${look}, files attached to an answer are kept with it and the next turn reads them`,
+    LIMIT,
+    async () => {
+      const label = `${language}-${look}`;
+      const { app, page, say } = await atQuestion(label, language, look);
+      try {
+        const card = cardOf(page);
+        await attach(page, [png(PLAN, await drawnPng(page, "Garden plan"))]);
+        await shown(card.getByRole("img", { name: PLAN }), { timeout: STEP_MS });
+        await dropOn(page, NOTES);
+        const open = say("composer.previewPicture", { name: NOTES.name });
+        await shown(card.getByRole("button", { name: open }), { timeout: STEP_MS });
+        const row = card.getByRole("button", { name: open });
+        assert.ok((await nameGap(row)) <= 16, "The name must stand by its icon");
+        // The message box keeps files of its own.
+        const composer = page.locator("form").filter({ has: page.locator("#composer") });
+        assert.equal(await composer.locator("..").getByText(NOTES.name).count(), 0);
+        const field = card.getByRole("textbox");
+        await field.fill("");
+        await shown(card.getByText(say("composer.placeholderPictures")));
+        assert.equal(await sendOf(page, say).isDisabled(), true);
+        await field.fill(ANSWER);
+        await sendOf(page, say).scrollIntoViewIfNeeded();
+        await attachmentShot(page, join(shots, `${label}-draft.png`));
+        await setPageSize(page, { width: 960, height: 640 });
+        await sendOf(page, say).scrollIntoViewIfNeeded();
+        await shown(sendOf(page, say));
+        await attachmentShot(page, join(shots, `${label}-draft-small.png`));
+        await setPageSize(page, { width: 1280, height: 800 });
+        await sendOf(page, say).click();
+        const files = card.locator("[data-part=answer-files]");
+        await shown(files, { timeout: STEP_MS });
+        const ready = page.locator("article").filter({ hasText: say("ready.filled") });
+        await shown(ready, { timeout: STEP_MS });
+        await untilEnded(page, "ended");
+        assert.deepEqual(await feedPictures(page), [[{ name: PLAN, drawn: true }]]);
+        const sent = say("feed.previewDocument", { name: NOTES.name });
+        await shown(files.getByRole("button", { name: sent }));
+        await files.scrollIntoViewIfNeeded();
+        await attachmentShot(page, join(shots, `${label}-answered.png`));
+        const told = toldData(app.userData).at(-1) ?? "";
+        assert.ok(told.includes(NOTES.name) && told.includes(PLAN), "The turn missed a file");
+        const applications = join(app.userData, "workspace", "applications");
+        const [dir = ""] = readdirSync(applications);
+        assert.deepEqual(
+          JSON.parse(readFileSync(join(applications, dir, "answers.json"), "utf8")),
+          [{ question: WHY, answer: ANSWER, files: [PLAN, NOTES.name] }],
+        );
+        assert.deepEqual(
+          forms.requests.filter((request) => request.submit),
+          [],
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test(
+  "a locked PDF in an answer holds Send until its password opens it, and the focus goes back to the card",
+  LIMIT,
+  async () => {
+    const { app, page, say } = await atQuestion("locked", "en");
+    try {
+      const card = cardOf(page);
+      await card.getByRole("textbox").fill(ANSWER);
+      await attach(page, [LOCKED]);
+      const unlock = card.getByRole("button", {
+        name: say("composer.unlockNamed", { name: LOCKED.name }),
+      });
+      await shown(unlock, { timeout: STEP_MS });
+      assert.equal(await sendOf(page, say).isDisabled(), true);
+      assert.equal(await sendOf(page, say).getAttribute("title"), say("composer.off.locked"));
+      await unlock.scrollIntoViewIfNeeded();
+      await attachmentShot(page, join(shots, "en-locked.png"));
+      await unlock.click();
+      const dialog = page.getByRole("dialog", { name: LOCKED.name });
+      await dialog.getByLabel(say("composer.filePassword")).fill(PASSWORD);
+      await dialog.getByRole("button", { name: say("composer.unlock") }).click();
+      await shown(dialog, { state: "detached", timeout: STEP_MS });
+      await shownWhen(
+        page,
+        () => document.activeElement?.closest("[data-part=answer]") !== null,
+        undefined,
+        { timeout: STEP_MS },
+      );
+      await sendOf(page, say).click();
+      await shown(card.locator("[data-part=answer-files]"), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      const told = toldData(app.userData).at(-1) ?? "";
+      assert.ok(told.includes(LOCKED.name));
+      assert.ok(!told.includes(PASSWORD));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "files the app refuses stay on the card with the reason, and removing them lets the answer go",
+  LIMIT,
+  async () => {
+    const { app, page, say } = await atQuestion("refused", "en");
+    try {
+      const card = cardOf(page);
+      await card.getByRole("textbox").fill(ANSWER);
+      // A scan has no text to read, which only the main process finds.
+      await attach(page, [pdf("scan.pdf", "blank.pdf")]);
+      const remove = card.getByRole("button", {
+        name: say("composer.removePicture", { name: "scan.pdf" }),
+      });
+      await shown(remove, { timeout: STEP_MS });
+      await sendOf(page, say).click();
+      await shown(card.locator("[data-part=attach-refused]:not(:empty)"), { timeout: STEP_MS });
+      await shown(remove);
+      assert.equal(await card.getByRole("textbox").inputValue(), ANSWER);
+      await card.scrollIntoViewIfNeeded();
+      await attachmentShot(page, join(shots, "en-refused.png"));
+      await remove.click();
+      assert.ok(
+        await card.getByRole("textbox").evaluate((field) => field === document.activeElement),
+      );
+      await sendOf(page, say).click();
+      await shown(card.getByText(say("question.sentAt", { time: "" }).trim()), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await card.locator("[data-part=answer-files]").count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);

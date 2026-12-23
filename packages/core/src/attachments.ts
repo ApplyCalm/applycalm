@@ -5,6 +5,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import {
+  addAnswerFile,
+  type AnswerOf,
+  AttachedRow,
+  isPicture,
+  knownKind,
+  shownFiles,
+  type StoredKind,
+} from "./answer-files.ts";
 import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
@@ -14,12 +23,13 @@ import {
   documentKind,
   PICTURE_BYTES_MAX,
   PICTURE_NAME_MAX,
-  PictureKind,
+  type PictureKind,
   pictureKind,
   PICTURES_BYTES_MAX,
   PICTURES_MAX,
 } from "./picture-kind.ts";
 import { isMissing, removeFilesSync, writePrivateFileSync } from "./private-file.ts";
+import { answerQuestion, type WrittenAnswer } from "./questions.ts";
 import { append, runsOf } from "./runs.ts";
 
 /** A picture as the person sent it. Its name says nothing of what it is. */
@@ -39,7 +49,6 @@ export interface ToldDocument {
 }
 
 export type SentAttachment = SentPicture | (ToldDocument & { readonly size: number });
-const StoredKind = Schema.Union([PictureKind, Schema.Literal("txt")]);
 
 /**
  * The caller needs to distinguish a file the person can replace from a full application
@@ -88,6 +97,15 @@ const checked = (file: SentAttachment) =>
     return { name, size: bytes.length, bytes, kind, characters: 0 };
   });
 
+/** Every file of `application`: those of the person's messages, and those of their answers. */
+const filesOf = (sql: SqlClient.SqlClient, application: number) => sql`
+  SELECT a.id, a.name, a.kind, a.bytes, a.characters
+  FROM attachments a JOIN messages m ON m.id = a.message_id
+  WHERE m.application_id = ${application}
+  UNION ALL
+  SELECT id, name, kind, bytes, characters FROM answer_files WHERE application_id = ${application}
+`;
+
 const Held = Schema.Struct({ count: Schema.Int, bytes: Schema.Int, characters: Schema.Int });
 
 /** Fails when `application` would hold too many files, or too much, with `more`. */
@@ -101,10 +119,9 @@ const room = (
       Request: Schema.Int,
       Result: Held,
       execute: (key) => sql`
-        SELECT COUNT(*) AS count, COALESCE(SUM(a.bytes), 0) AS bytes,
-               COALESCE(SUM(a.characters), 0) AS characters
-        FROM attachments a JOIN messages m ON m.id = a.message_id
-        WHERE m.application_id = ${key}
+        SELECT COUNT(*) AS count, COALESCE(SUM(bytes), 0) AS bytes,
+               COALESCE(SUM(characters), 0) AS characters
+        FROM (${filesOf(sql, key)})
       `,
     });
     const held = yield* find(application);
@@ -160,20 +177,37 @@ const picturesFolder = (workspace: string, application: number) =>
     return folderOf(workspace, application);
   });
 
+/** The columns that name what a file came with: a message, or the answer to a question. */
+type Owner = { readonly message_id: number } | AnswerOf;
+
+interface Stored {
+  readonly name: string;
+  readonly kind: typeof StoredKind.Type;
+  readonly bytes: number;
+  readonly characters: number;
+}
+
+/** Adds the row of a file that came with `owner`, and gives its number. */
+const addRow = (sql: SqlClient.SqlClient, owner: Owner, file: Stored) =>
+  "question" in owner
+    ? addAnswerFile(sql, owner, file)
+    : sql<{ id: number }>`
+        INSERT INTO attachments ${sql.insert({ ...owner, ...file })} RETURNING id
+      `;
+
 /**
- * Keeps the message the person sent about `application` with its attachments, all or none, and
- * gives the message's id. Pictures and extracted text go to a file only the person reads, named by the
- * attachment's id so the name the person supplied never becomes a path.
+ * Keeps `pictures` with what they came with, which `keepOwner` keeps, all or none. Each goes to a
+ * file only the person reads, named by the attachment's id, so the name the person supplied never
+ * becomes a path.
  */
-export const keepPictures = (
+const keepFiles = <O extends Owner, E, R>(
   workspace: string,
   application: number,
-  text: string,
   pictures: readonly SentAttachment[],
+  keepOwner: Effect.Effect<O, E, R>,
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    if (pictures.length === 0) return yield* keepMessage(application, text);
     const written: string[] = [];
     // Whether it is ready is asked inside the transaction, so a yes to the site that the person
     // takes back meanwhile comes wholly before the message or wholly after it.
@@ -185,20 +219,17 @@ export const keepPictures = (
       if (pictures.length > PICTURES_MAX) return yield* new PictureRefused({ reason: "count" });
       const sent = yield* Effect.forEach(pictures, checked);
       yield* room(application, sent);
-      const message = yield* keepMessage(application, text);
+      const owner = yield* keepOwner;
       // The files are written without a turn of the event loop, as another connection of the app's
       // process that writes meanwhile would hold the process for 5 s, then fail.
       yield* Effect.sync(() => prepareFolder(workspace, dir));
       for (const { name, kind, bytes, size, characters } of sent) {
-        const row = { message_id: message, name, kind, bytes: size, characters };
-        const [added] = yield* sql<{ id: number }>`
-          INSERT INTO attachments ${sql.insert(row)} RETURNING id
-        `;
+        const [added] = yield* addRow(sql, owner, { name, kind, bytes: size, characters });
         if (added === undefined) return yield* Effect.die(new Error("No id for a picture"));
         const file = fileOf(dir, added.id, kind);
         yield* Effect.sync(() => writePrivateFileSync(file, bytes, "wx", () => written.push(file)));
       }
-      return message;
+      return owner;
     });
     // Undo a failed write while the transaction still holds the store. SQLite can also
     // refuse COMMIT itself. Each path belongs to this send and is removed at most once.
@@ -212,10 +243,37 @@ export const keepPictures = (
     );
   });
 
-// A newer version may have saved a kind this one can name but cannot open.
-const Row = Schema.Struct({ id: Schema.Int, name: Schema.String, kind: Schema.String });
-const knownKind = Schema.is(StoredKind);
-const isPicture = Schema.is(PictureKind);
+/**
+ * Keeps the message the person sent about `application` with its attachments, all or none, and
+ * gives the message's id.
+ */
+export const keepPictures = (
+  workspace: string,
+  application: number,
+  text: string,
+  pictures: readonly SentAttachment[],
+) => {
+  const message = keepMessage(application, text);
+  if (pictures.length === 0) return message;
+  const owner = Effect.map(message, (id) => ({ message_id: id }));
+  return Effect.map(
+    keepFiles(workspace, application, pictures, owner),
+    ({ message_id }) => message_id,
+  );
+};
+
+/** Keeps the person's words on a question card as `answerQuestion` does, with files, all or none. */
+export const answerWithFiles = (
+  workspace: string,
+  application: number,
+  given: WrittenAnswer,
+  files: readonly SentAttachment[],
+) => {
+  const answer = answerQuestion(application, given);
+  if (files.length === 0) return answer;
+  const owner = { application_id: application, question: given.number };
+  return Effect.asVoid(keepFiles(workspace, application, files, Effect.as(answer, owner)));
+};
 
 /** The bytes of `file`, or null when it is gone. Any other failure to read it rises. */
 export async function fileBytes(file: string): Promise<Uint8Array | null> {
@@ -228,9 +286,9 @@ export async function fileBytes(file: string): Promise<Uint8Array | null> {
 }
 
 /**
- * The attachments the next turn of `application` reads: every one the person sent, the first first,
- * or none while the job, its route or its site is not ready, as after the person took their yes
- * to the site back. `missing` names those whose file is gone, also when a later one has its name, as
+ * The files the next turn of `application` reads, those of messages before those of answers, or
+ * none while the job, its route or its site is not ready, as after the person took their yes to
+ * the site back. `missing` names those whose file is gone, also when a later one has its name, as
  * pasted pictures share one. A file replaced by a link or another file stops the turn.
  */
 const toldAttachments = (workspace: string, application: number) =>
@@ -243,10 +301,9 @@ const toldAttachments = (workspace: string, application: number) =>
     if (dir === null) return { pictures, documents, missing };
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
-      Result: Row,
+      Result: AttachedRow,
       execute: (key) => sql`
-        SELECT a.id, a.name, a.kind FROM attachments a JOIN messages m ON m.id = a.message_id
-        WHERE m.application_id = ${key} ORDER BY a.id
+        SELECT id, name, kind, bytes AS size FROM (${filesOf(sql, key)}) ORDER BY id
       `,
     });
     const rows = yield* findAll(application);
@@ -271,7 +328,7 @@ export const toldPictures = (workspace: string, application: number) =>
   Effect.map(toldAttachments(workspace, application), ({ pictures }) => pictures);
 
 const Sent = Schema.Struct({ id: Schema.Int, text: Schema.String, sentAt: Schema.String });
-const Named = Schema.Struct({ message: Schema.Int, ...Row.fields, size: Schema.Int });
+const Named = Schema.Struct({ message: Schema.Int, ...AttachedRow.fields });
 
 /**
  * The messages the person sent about `application` as its feed shows them, the first first, each
@@ -298,25 +355,11 @@ export const shownMessages = (application: number) =>
       `,
     });
     const files = yield* named(application);
-    return (yield* sent(application)).map(({ id: message, text, sentAt }) => {
-      const attached = files.filter((file) => file.message === message);
-      const pictures = attached
-        .filter(({ kind }) => isPicture(kind))
-        .map(({ id, name }) => ({ id, name }));
-      const documents = attached
-        .filter(({ kind }) => kind === "txt")
-        .map(({ id, name, size }) => ({ id, name, size }));
-      const otherFiles = attached
-        .filter(({ kind }) => !knownKind(kind))
-        .map(({ id, name }) => ({ id, name }));
-      return {
-        text,
-        sentAt,
-        pictures,
-        ...(documents.length ? { documents } : {}),
-        ...(otherFiles.length ? { otherFiles } : {}),
-      };
-    });
+    return (yield* sent(application)).map(({ id: message, text, sentAt }) => ({
+      text,
+      sentAt,
+      ...shownFiles(files.filter((file) => file.message === message)),
+    }));
   });
 
 /** The extracted text of one sent file. A picture or another application's file has no preview here. */
@@ -327,8 +370,7 @@ export const shownDocument = (workspace: string, application: number, id: number
       Request: Schema.Int,
       Result: Schema.Struct({ id: Schema.Int }),
       execute: (key) => sql`
-        SELECT a.id FROM attachments a JOIN messages m ON m.id = a.message_id
-        WHERE a.id = ${key} AND m.application_id = ${application} AND a.kind = 'txt'
+        SELECT id FROM (${filesOf(sql, application)}) WHERE id = ${key} AND kind = 'txt'
       `,
     });
     const found = yield* find(id);
@@ -348,8 +390,7 @@ export const shownPicture = (workspace: string, application: number, id: number)
       Request: Schema.Int,
       Result: Schema.Struct({ kind: Schema.String }),
       execute: (key) => sql`
-        SELECT a.kind FROM attachments a JOIN messages m ON m.id = a.message_id
-        WHERE a.id = ${key} AND m.application_id = ${application} AND a.kind <> 'txt'
+        SELECT kind FROM (${filesOf(sql, application)}) WHERE id = ${key} AND kind <> 'txt'
       `,
     });
     const found = yield* find(id);

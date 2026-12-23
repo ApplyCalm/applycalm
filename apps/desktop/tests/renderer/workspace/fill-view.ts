@@ -35,6 +35,7 @@ interface Shape {
   readonly heldOpen?: readonly string[];
   readonly heldWaiting?: readonly string[];
   readonly formPictures?: JobView["formPictures"];
+  readonly answerFiles?: NonNullable<JobView["answerFiles"]>;
 }
 
 export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
@@ -55,6 +56,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   messages: (shape.wrote ?? []).map((message) => ({ ...message, pictures: [] })),
   takesPictures: false,
   formPictures: shape.formPictures ?? [],
+  ...(shape.answerFiles === undefined ? {} : { answerFiles: shape.answerFiles }),
   heldOpen: shape.heldOpen ?? [],
   heldWaiting: shape.heldWaiting ?? [],
   agent: { account: null, model: null, effort: null, serviceTier: null },

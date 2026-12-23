@@ -30,7 +30,7 @@ function htmlPicture(html: string): HtmlPicture {
 /** The key that keeps a long paste in the message comes just before the paste it asks for. */
 const INLINE_MS = 1000;
 
-/** Folds a paste too long for a message of `max` characters into a file. */
+/** Folds a paste too long for a field of `max` characters into a file. */
 function foldsLong(
   draft: PictureDraft,
   event: ClipboardEvent<HTMLTextAreaElement>,

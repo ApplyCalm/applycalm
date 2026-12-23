@@ -1,7 +1,8 @@
-// The attachments of a message, between the page and the store: a message the page sent with
-// files is kept or refused whole, and the page is given a picture of its own application to
+// The attachments of a message or an answer, between the page and the store: what the page sent
+// with files is kept or refused whole, and the page is given a picture of its own application to
 // draw in the feed. Neither names a file's path (PROGRESS, Questions 68).
 import {
+  answerWithFiles,
   beforeDocuments,
   keepPictures,
   PictureRefused,
@@ -13,22 +14,26 @@ import { Effect } from "effect";
 import type {
   FormPictureAsk,
   PictureAsk,
+  PicturedAnswer,
   PicturedMessage,
   PicturesAnswer,
+  SentFiles,
 } from "../shared/job-pictures.ts";
 import type { Workspace } from "./workspace.ts";
 import { readAttachment } from "./document-reader.ts";
 
 /**
- * Keeps the message with all its files. What refuses an attachment is
+ * Reads `pictures` for application `id` and hands them to `keep`. What refuses an attachment is
  * the person's to read, so it comes back as its reason. Any other failure rises.
  */
-export async function keptPictures(
+function keptWith(
   workspace: Workspace,
-  folder: string,
-  { application, text, pictures }: PicturedMessage,
+  id: number,
+  pictures: SentFiles,
+  keep: (
+    files: readonly SentAttachment[],
+  ) => ReturnType<typeof keepPictures | typeof answerWithFiles>,
 ): Promise<PicturesAnswer> {
-  const id = Number(application);
   const save = Effect.gen(function* () {
     const batch = yield* beforeDocuments(id, pictures);
     const files: SentAttachment[] = [];
@@ -47,7 +52,7 @@ export async function keptPictures(
         return yield* new PictureRefused({ reason: read.reason, picture: name });
       files.push({ name, size: bytes.length, text: read.text });
     }
-    return yield* keepPictures(folder, id, text, files);
+    return yield* keep(files);
   });
   const kept: PicturesAnswer = { kept: true };
   return workspace(
@@ -61,6 +66,28 @@ export async function keptPictures(
         }),
       ),
     ),
+  );
+}
+
+/** Keeps the message with all its files, or says what refused one. */
+export function keptPictures(
+  workspace: Workspace,
+  folder: string,
+  { application, text, pictures }: PicturedMessage,
+): Promise<PicturesAnswer> {
+  const id = Number(application);
+  return keptWith(workspace, id, pictures, (files) => keepPictures(folder, id, text, files));
+}
+
+/** Keeps the person's answer on a question card with all its files, or says what refused one. */
+export function keptAnswer(
+  workspace: Workspace,
+  folder: string,
+  { application, number, text, save, pictures }: PicturedAnswer,
+): Promise<PicturesAnswer> {
+  const id = Number(application);
+  return keptWith(workspace, id, pictures, (files) =>
+    answerWithFiles(folder, id, { number, text, save }, files),
   );
 }
 

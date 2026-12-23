@@ -12,7 +12,7 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, CutText, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { cancelWaiting } from "./box-draft.ts";
-import { COMPOSER_FIELD } from "./composer-send.ts";
+import { draftField } from "./draft-field.ts";
 import { count, isolated, type Locale, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { chordLabel, onMac, PASTE_INLINE } from "../shortcuts.ts";
@@ -33,7 +33,8 @@ interface Chooser {
 
 interface AttachProps extends Chooser {
   readonly onFiles: (files: readonly File[]) => void;
-  readonly onFolder: (files: readonly File[]) => void;
+  /** Takes a folder too, by a menu. Without it, the paperclip opens the file chooser at once. */
+  readonly onFolder?: (files: readonly File[]) => void;
 }
 
 const ITEM =
@@ -43,7 +44,7 @@ export function AttachButton({ early, onEarly, onFiles, onFolder }: AttachProps)
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
-  const trigger = <IconButton icon={Paperclip} name={t("composer.attach")} />;
+  const name = onFolder ? t("composer.attach") : t("composer.attachFiles");
   return (
     <>
       <input
@@ -69,14 +70,18 @@ export function AttachButton({ early, onEarly, onFiles, onFolder }: AttachProps)
           const files = [...(event.target.files ?? [])];
           event.target.value = "";
           if (early) onEarly();
-          else onFolder(files);
+          else onFolder?.(files);
         }}
       />
-      {early ? (
-        <IconButton icon={Paperclip} name={t("composer.attach")} onClick={onEarly} />
+      {early || !onFolder ? (
+        <IconButton
+          icon={Paperclip}
+          name={name}
+          onClick={early ? onEarly : () => input.current?.click()}
+        />
       ) : (
         <Menu.Root>
-          <Menu.Trigger render={trigger} />
+          <Menu.Trigger render={<IconButton icon={Paperclip} name={name} />} />
           <Menu.Portal>
             <Menu.Positioner side="top" align="start" sideOffset={4} className="z-40">
               <Menu.Popup className="w-44 rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
@@ -99,11 +104,13 @@ export function AttachButton({ early, onEarly, onFiles, onFolder }: AttachProps)
 
 interface InterruptedProps extends Chooser {
   readonly name: string;
+  readonly draftKey: string;
   readonly replace: (file: File) => Promise<void>;
   readonly remove: () => void;
 }
 
-export function InterruptedFile({ name, replace, remove, early, onEarly }: InterruptedProps) {
+export function InterruptedFile(props: InterruptedProps) {
+  const { name, draftKey, replace, remove, early, onEarly } = props;
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -120,7 +127,7 @@ export function InterruptedFile({ name, replace, remove, early, onEarly }: Inter
           const file = event.target.files?.[0];
           event.target.value = "";
           if (file) {
-            document.getElementById(COMPOSER_FIELD)?.focus();
+            draftField(draftKey)?.focus();
             void replace(file);
           }
         }}
@@ -192,7 +199,7 @@ export function CancelWaiting({ draftKey }: { readonly draftKey: string }) {
       data-part="cancel-waiting"
       onClick={() => {
         cancelWaiting(draftKey);
-        document.getElementById(COMPOSER_FIELD)?.focus();
+        draftField(draftKey)?.focus();
       }}
     >
       {t("composer.cancelWaiting")}
@@ -200,12 +207,17 @@ export function CancelWaiting({ draftKey }: { readonly draftKey: string }) {
   );
 }
 
-export function DraftFilesNote({ attached }: { readonly attached: boolean }) {
+interface DraftFilesNoteProps {
+  readonly id: string;
+  readonly attached: boolean;
+}
+
+export function DraftFilesNote({ id, attached }: DraftFilesNoteProps) {
   const { t } = useTranslation();
   return (
     <div role="status" className={attached ? undefined : "sr-only"}>
       {attached ? (
-        <p id="draft-files-note" className="flex items-center gap-2 text-small text-ink-muted">
+        <p id={id} className="flex items-center gap-2 text-small text-ink-muted">
           <Icon icon={CircleAlert} className="text-attention" />
           {t("composer.draftFiles")}
         </p>

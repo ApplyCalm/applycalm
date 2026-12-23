@@ -5,20 +5,11 @@ import { useTranslation } from "react-i18next";
 import type { Choices } from "../../shared/choices.ts";
 import { ChoicesContext } from "../choices.ts";
 import { onMac } from "../shortcuts.ts";
-import { type BoxDraft, boxes, waiting } from "./box-draft.ts";
+import { type BoxDraft, boxes } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
-import {
-  AttachButton,
-  CancelWaiting,
-  DraftFilesNote,
-  FoldedNote,
-  InterruptedFile,
-  PictureStrip,
-  RefusedNote,
-} from "./ComposerPictures.tsx";
+import { AttachButton } from "./ComposerPictures.tsx";
 import type { Preview } from "./attachment-preview.ts";
-import { DocumentList } from "./DocumentList.tsx";
-import { LockedRow } from "./LockedPdf.tsx";
+import { DraftFiles } from "./DraftFiles.tsx";
 import { isLockedFile } from "./locked-pdf.ts";
 import {
   COMPOSER_FIELD,
@@ -29,10 +20,10 @@ import {
   writtenIn,
 } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
-import { type AttachmentBlock, sizeOf } from "./picture-draft.ts";
+import type { AttachmentBlock } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
-import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
-import { usePictureIntake } from "./use-picture-intake.ts";
+import { useDraftFiles } from "./use-draft-files.ts";
+import type { PictureDraft } from "./use-picture-draft.ts";
 
 /**
  * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
@@ -94,86 +85,6 @@ function fieldHeight(documents: number, pictures: number, warning: boolean) {
   return "max-h-52";
 }
 
-/** The draft's files that are no pictures, as the rows of a list. */
-function rowsOf(draft: PictureDraft, onPreview: ComposerProps["onPreview"]) {
-  return draft.pictures
-    .filter((file) => !("address" in file) && !isLockedFile(file))
-    .map((file) => {
-      const opens = file.kind === "pdf" || file.kind === "txt";
-      const row = { id: file.key, name: file.name, size: sizeOf(file) };
-      return opens && onPreview ? { ...row, onOpen: () => onPreview(file) } : row;
-    });
-}
-
-/** The locked PDFs of the draft, each with what asks for its password. */
-function lockedOf(draft: PictureDraft, draftKey: string, onPreview: ComposerProps["onPreview"]) {
-  return draft.pictures.filter(isLockedFile).map((file) => ({
-    file,
-    onUnlock: onPreview && (() => onPreview({ file, draft: draftKey })),
-  }));
-}
-
-/** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
-function usePictures(
-  {
-    attach,
-    dropsOf,
-    picker,
-    onPreview,
-    max,
-  }: Pick<ComposerProps, "attach" | "dropsOf" | "picker" | "onPreview" | "max">,
-  draftKey: string,
-) {
-  const { t } = useTranslation();
-  const block = attach === "on" ? undefined : attach;
-  const draft = usePictureDraft(block, draftKey);
-  const takes = attach !== undefined;
-  const [queued] = useKept(waiting, draftKey);
-  const { preparing } = draft;
-  const ready = draft.pictures.filter((file) => "address" in file);
-  const locked = lockedOf(draft, draftKey, onPreview);
-  const intake = usePictureIntake(
-    draft,
-    max,
-    takes ? dropsOf : undefined,
-    attach === "on" ? picker : undefined,
-  );
-  return {
-    draft,
-    field: useRef<HTMLTextAreaElement>(null),
-    picker,
-    onPreview,
-    chooser: {
-      onFiles: (picked: readonly File[]) => void draft.add(picked),
-      onFolder: (picked: readonly File[]) => picker?.choose({ picked }),
-      early: block !== undefined,
-      onEarly: () => block && draft.refuse({ reason: block }),
-    },
-    waiting: takes && queued > 0,
-    warning:
-      takes &&
-      (queued > 0 ||
-        draft.refused !== undefined ||
-        draft.folded !== undefined ||
-        draft.interrupted.length > 0 ||
-        locked.length > 0),
-    pictures: preparing ? [...ready, preparing] : ready,
-    documents: rowsOf(draft, onPreview),
-    locked,
-    takes,
-    remove: (key: string) => {
-      draft.remove(key);
-      document.getElementById(COMPOSER_FIELD)?.focus();
-    },
-    over: takes && intake.over,
-    drop: takes ? intake.drop : {},
-    onPaste: takes ? intake.onPaste : undefined,
-    onKeyDown: takes ? intake.onKeyDown : undefined,
-    // A message with files needs words, and the empty field says so.
-    asks: draft.pictures.length > 0 ? t("composer.placeholderPictures") : undefined,
-  };
-}
-
 /** The line that says the last message was not kept, over the box its words came back to. */
 function UnsentNote({ unsent }: { readonly unsent: BoxDraft["unsent"] }) {
   const { t } = useTranslation();
@@ -212,80 +123,43 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
   };
 }
 
-function DraftFiles({
-  files,
-  warning,
-}: {
-  readonly files: ReturnType<typeof usePictures>;
-  readonly warning: boolean;
-}) {
-  const { t } = useTranslation();
-  const { draft, pictures, documents, remove } = files;
-  return (
-    <>
-      <PictureStrip pictures={pictures} onRemove={remove} onPreview={files.onPreview} />
-      {files.picker ? (
-        <FolderDialog picker={files.picker} field={files.field} attach={files.chooser.onFiles} />
-      ) : null}
-      <DocumentList files={documents} onRemove={remove} compact={warning && pictures.length > 0}>
-        {[
-          ...draft.interrupted.map(({ key: id, name }) => (
-            <InterruptedFile
-              key={id}
-              {...files.chooser}
-              name={name}
-              replace={(file) => draft.replace(id, file)}
-              remove={() => remove(id)}
-            />
-          )),
-          ...files.locked.map(({ file: { key: id, name }, onUnlock }) => (
-            <LockedRow key={id} name={name} onUnlock={onUnlock} remove={() => remove(id)} />
-          )),
-        ]}
-      </DocumentList>
-      <p
-        role="alert"
-        className={draft.interrupted.length > 0 ? "text-small text-danger" : "sr-only"}
-      >
-        {draft.interrupted.length > 0 ? t("composer.off.interrupted") : null}
-      </p>
-      <p
-        role="status"
-        className={files.locked.length > 0 ? "text-small text-ink-muted" : "sr-only"}
-      >
-        {files.locked.length > 0 ? t("composer.off.locked") : null}
-      </p>
-    </>
-  );
+/** What a key does in the field. A paste's shortcut hears it, and Enter goes by the person's setting. */
+function useFieldKeys(pasteKey: ReturnType<typeof useDraftFiles>["onKeyDown"]) {
+  const { sendKey } = use(ChoicesContext);
+  return (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    pasteKey?.(event);
+    sendOnEnter(event, sendKey);
+  };
 }
 
 export function Composer(props: ComposerProps) {
-  const { working, placeholder, onSend, onStop, tools, run, max } = props;
+  const { working, placeholder, onSend, onStop, tools, run, max, picker } = props;
   const { t } = useTranslation();
-  const { sendKey } = use(ChoicesContext);
   const key = useDraftKey();
   const [{ text, unsent, sending: busy = false }, change] = useKept(boxes, key);
-  const files = usePictures(props, key);
-  const { draft, pictures, documents, takes, over } = files;
-  const rows = documents.length + draft.interrupted.length + files.locked.length;
-  const attached = files.waiting || pictures.length > 0 || rows > 0;
+  const files = useDraftFiles(props, key);
+  const onKeyDown = useFieldKeys(files.onKeyDown);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const { draft, pictures, rows, attached, takes, over } = files;
+  // A message with files needs words, and the empty field says so.
+  const asks = draft.pictures.length > 0 ? t("composer.placeholderPictures") : placeholder;
   const submit = useComposerSend({ key, send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   const warning = unsent !== false || files.warning;
   const height = fieldHeight(rows, pictures.length, warning);
   return (
     <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">
-      <DraftFiles files={files} warning={warning} />
-      <DraftFilesNote attached={attached} />
-      {files.waiting ? <CancelWaiting draftKey={key} /> : null}
-      {takes ? <FoldedNote name={draft.folded} /> : null}
-      {takes ? <RefusedNote refused={draft.refused} /> : null}
+      {picker ? (
+        <FolderDialog picker={picker} field={field} attach={files.chooser.onFiles} />
+      ) : null}
+      <DraftFiles files={files} warning={warning} note="draft-files-note" />
       <UnsentNote unsent={unsent} />
       <form
         onSubmit={(event) => {
           event.preventDefault();
           if (ready) submit(text.trim());
         }}
+        data-draft={key}
         data-over={over ? "" : undefined}
         className={`${BOX} ${over ? BOX_UNDER_FILES : BOX_AT_REST}`}
       >
@@ -293,17 +167,14 @@ export function Composer(props: ComposerProps) {
           {t("composer.label")}
         </label>
         <textarea
-          ref={files.field}
+          ref={field}
           id={COMPOSER_FIELD}
           dir={inputDirection(text)}
           aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
-          placeholder={files.asks ?? placeholder ?? t("composer.placeholder")}
+          placeholder={asks ?? t("composer.placeholder")}
           value={text}
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
-          onKeyDown={(event) => {
-            files.onKeyDown?.(event);
-            sendOnEnter(event, sendKey);
-          }}
+          onKeyDown={onKeyDown}
           onPaste={files.onPaste}
           className={`${FIELD} ${height}`}
         />

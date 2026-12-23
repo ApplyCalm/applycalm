@@ -1,5 +1,5 @@
 import { Field } from "@base-ui/react/field";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { FOCUS } from "./Button.tsx";
 import { inputDirection } from "./input-direction.ts";
 
@@ -26,9 +26,13 @@ interface TextFieldProps {
   readonly secret?: "empty" | "filled";
   /** The most characters the field takes. */
   readonly maxLength?: number;
+  /** Handlers of the box of several lines, for one that takes files. */
+  readonly area?: Pick<ComponentProps<"textarea">, "onPaste" | "onKeyDown">;
 }
 
 const BOX = `w-full rounded-control border border-line-strong bg-surface px-3 text-body data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`;
+
+const KEY_DIRECTION = { empty: undefined, filled: "ltr" } as const;
 
 /** A labelled text field. Its text may be in either language, so it takes its own direction. */
 export function TextField({
@@ -44,9 +48,9 @@ export function TextField({
   disabled = false,
   secret,
   maxLength,
+  area,
 }: TextFieldProps) {
   const [direction, setDirection] = useState(() => inputDirection(defaultValue));
-  const keyDirection = secret === "filled" ? "ltr" : undefined;
   const change = (value: string) => {
     if (!secret) setDirection(inputDirection(value));
     onChange?.(value);
@@ -67,12 +71,12 @@ export function TextField({
           dir={direction}
           defaultValue={defaultValue}
           onValueChange={change}
-          render={<textarea rows={rows} maxLength={maxLength} />}
+          render={<textarea rows={rows} maxLength={maxLength} {...area} />}
           className={`${BOX} resize-y py-2`}
         />
       ) : (
         <Field.Control
-          dir={secret ? keyDirection : direction}
+          dir={secret ? KEY_DIRECTION[secret] : direction}
           defaultValue={defaultValue}
           onValueChange={change}
           maxLength={maxLength}

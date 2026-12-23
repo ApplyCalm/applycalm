@@ -8,13 +8,24 @@ import { clock } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
 import { nameOfLanguage } from "../language-names.ts";
+import { ANSWER_MAX } from "../../shared/job.ts";
 import { useAnswerDraft } from "./answer-draft.ts";
 import { CARD, HEADING } from "./Cards.tsx";
 import { pressOnce } from "./choice-press.ts";
+import { offReasonOf } from "./composer-send.ts";
+import { AttachButton } from "./ComposerPictures.tsx";
+import { DraftFiles } from "./DraftFiles.tsx";
 import { KeepPlace } from "./feed-follow.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
+import { useDraftKey } from "./kept.ts";
+import { isLockedFile } from "./locked-pdf.ts";
 import { QuestionOptions } from "./QuestionOptions.tsx";
 import { useRunActions } from "./run-actions.ts";
+import { SentFiles } from "./SentFiles.tsx";
+import { useAnswerSend } from "./use-answer-send.ts";
+import { useDraftFiles } from "./use-draft-files.ts";
+import { useOffReason } from "./use-off-reason.ts";
+import type { PictureDraft } from "./use-picture-draft.ts";
 
 interface QuestionProps {
   readonly item: Extract<FeedItem, { kind: "question" }>;
@@ -40,6 +51,11 @@ function Answered({ item }: QuestionProps) {
     <>
       <div className="mt-3 border-s-2 border-line-strong ps-3">
         <ContentText className="text-body">{item.draft}</ContentText>
+        {item.files === undefined ? null : (
+          <div data-part="answer-files" className="mt-2 flex flex-col items-start gap-2">
+            <SentFiles {...item.files} inCard />
+          </div>
+        )}
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 text-small text-ink-muted">
         {item.sentAt === undefined
@@ -80,60 +96,137 @@ function Original({ text, language: code }: NonNullable<QuestionProps["item"]["o
   );
 }
 
+/** The files of the answer to question `number`, apart from those of the message box. */
+function useAnswerFiles(number: number | undefined) {
+  const actions = useRunActions();
+  const key = `${useDraftKey()}/question/${String(number)}`;
+  return useDraftFiles(
+    { attach: actions?.attach, onPreview: actions?.openPreview, max: ANSWER_MAX },
+    key,
+  );
+}
+
+type DraftFilesOf = ReturnType<typeof useDraftFiles>;
+
+/** The files that go with the answer, and where they go. */
+function AnswerFiles({ files }: { readonly files: DraftFilesOf }) {
+  const { t } = useTranslation();
+  const note = useId();
+  if (!files.takes) return null;
+  return (
+    <div data-part="answer-draft-files" className="flex flex-col gap-2">
+      <DraftFiles files={files} warning={files.warning} note={note} />
+      {files.attached ? (
+        <p className="text-small text-ink-muted">{t("composer.toProviderWithPictures")}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Why the answer cannot go now, for the hover text of its button. */
+function whyOff({ reading, interrupted, pictures }: PictureDraft, text: string) {
+  return offReasonOf(
+    {
+      off: undefined,
+      busy: false,
+      reading,
+      interrupted: interrupted.length > 0,
+      locked: pictures.some(isLockedFile),
+      pictured: pictures.length > 0,
+      max: ANSWER_MAX,
+    },
+    text,
+  );
+}
+
+interface AnswerButtonsProps {
+  readonly files: DraftFilesOf;
+  readonly text: string;
+  readonly off: boolean;
+}
+
+/** The paperclip, and the button that sends the answer. */
+function AnswerButtons({ files, text, off }: AnswerButtonsProps) {
+  const { t } = useTranslation();
+  const why = useOffReason(whyOff(files.draft, text), ANSWER_MAX);
+  return (
+    <div className="ms-auto flex items-center gap-2">
+      {files.takes ? <AttachButton {...files.chooser} /> : null}
+      <Button
+        type="submit"
+        kind="main"
+        icon={Send}
+        pointing
+        title={why}
+        disabled={off || why !== undefined || text.trim() === ""}
+      >
+        {t("question.send")}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The person's answer, the agent's draft at first, and whether to save it for later applications,
  * which a question about this job only does not offer. The header's Go to question finds it. Both
  * stay as the person left them when they open another application and come back. Where the form
- * offers options, a press on one sends it, and the field takes any other answer.
+ * offers options, a press on one sends it, and the field takes any other answer. The files the
+ * person attached go with either, as T3 Code's question panel sends them.
  */
 function AnswerForm({ item, prompt }: AnswerProps) {
   const { t } = useTranslation();
-  const actions = useRunActions();
   const { number, options = [] } = item;
   const { text, save, write, tick, sent } = useAnswerDraft(number, item.draft);
-  const [off, setOff] = useState(false);
-  const pressed = useRef(false);
-  const send = (answer: string) => {
-    if (actions === undefined || number === undefined) return;
-    // The draft goes once the answer is kept: one not kept stays, as the field still shows it.
-    void pressOnce(pressed, setOff, () =>
-      actions.answerQuestion(number, answer.trim(), save).then(sent),
-    );
-  };
+  const files = useAnswerFiles(number);
+  const { draft, draftKey } = files;
+  const { send, off } = useAnswerSend({ number, save, draft, draftKey, sent });
+  const unsaid = draft.pictures.length > 0 && text.trim() === "";
   return (
-    <form
-      data-part="answer"
-      onSubmit={(event) => {
-        event.preventDefault();
-        send(text);
-      }}
-      className="mt-3 flex flex-col gap-3"
+    <div
+      {...files.drop}
+      data-over={files.over ? "" : undefined}
+      className="mt-3 outline-offset-4 outline-accent data-over:rounded-control data-over:outline-2"
     >
-      {options.length === 0 ? null : (
-        <QuestionOptions
-          labelledBy={prompt}
-          options={options}
-          chosen={text}
-          disabled={off}
-          onPick={send}
-        />
-      )}
-      <TextField
-        label={options.length === 0 ? t("question.answer") : t("question.other")}
-        defaultValue={options.includes(text) ? "" : text}
-        multiline
-        rows={options.length === 0 ? 5 : 2}
-        onChange={write}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {item.saveable === false ? null : (
-          <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
+      <form
+        data-part="answer"
+        data-draft={draftKey}
+        onSubmit={(event) => {
+          event.preventDefault();
+          send(text);
+        }}
+        className="flex flex-col gap-3"
+      >
+        {options.length === 0 ? null : (
+          <QuestionOptions
+            labelledBy={prompt}
+            options={options}
+            chosen={text}
+            disabled={off}
+            onPick={send}
+          />
         )}
-        <Button type="submit" kind="main" icon={Send} pointing disabled={off || text.trim() === ""}>
-          {t("question.send")}
-        </Button>
-      </div>
-    </form>
+        <TextField
+          label={options.length === 0 ? t("question.answer") : t("question.other")}
+          defaultValue={options.includes(text) ? "" : text}
+          multiline
+          rows={options.length === 0 ? 5 : 2}
+          onChange={write}
+          area={{ onPaste: files.onPaste, onKeyDown: files.onKeyDown }}
+          {...(unsaid ? { description: t("composer.placeholderPictures") } : {})}
+        />
+        <AnswerFiles files={files} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {item.saveable === false ? null : (
+            <CheckboxField
+              label={t("question.save")}
+              defaultChecked={save}
+              onCheckedChange={tick}
+            />
+          )}
+          <AnswerButtons files={files} text={text} off={off} />
+        </div>
+      </form>
+    </div>
   );
 }
 

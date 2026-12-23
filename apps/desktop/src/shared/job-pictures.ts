@@ -1,4 +1,4 @@
-// The files the person attaches to a message in an application's message box: what the page
+// The files the person attaches to a message or to an answer on a question card: what the page
 // sends, and what it is given back. The main process checks each input with these schemas (rule
 // 26), and reads each file's kind from its bytes, never from what the page says of it.
 import {
@@ -9,7 +9,7 @@ import {
   PICTURES_MAX,
 } from "@applycalm/core/picture-kind";
 import { Schema } from "effect";
-import { ApplicationIdSchema, MESSAGE_MAX } from "./job.ts";
+import { ApplicationIdSchema, MESSAGE_MAX, WrittenAnswerSchema } from "./job.ts";
 
 const SentPictureSchema = Schema.Struct({
   name: Schema.String.check(Schema.isMaxLength(PICTURE_NAME_MAX)),
@@ -32,17 +32,28 @@ type SentFile = typeof SentPictureSchema.Type | typeof SentTextSchema.Type;
 const together = (files: readonly SentFile[]) =>
   files.reduce((sum, file) => sum + ("text" in file ? file.size : file.bytes.byteLength), 0);
 
-/** A message with its files. No more reaches the main process than an application may hold. */
+/** The files sent at once. No more reaches the main process than an application may hold. */
+const SentFilesSchema = Schema.Array(Schema.Union([SentPictureSchema, SentTextSchema])).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(PICTURES_MAX),
+  Schema.makeFilter((pictures) => together(pictures) <= PICTURES_BYTES_MAX),
+);
+export type SentFiles = typeof SentFilesSchema.Type;
+
+/** A message with its files. */
 export const PicturedMessageSchema = Schema.Struct({
   application: ApplicationIdSchema,
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MESSAGE_MAX)),
-  pictures: Schema.Array(Schema.Union([SentPictureSchema, SentTextSchema])).check(
-    Schema.isMinLength(1),
-    Schema.isMaxLength(PICTURES_MAX),
-    Schema.makeFilter((pictures) => together(pictures) <= PICTURES_BYTES_MAX),
-  ),
+  pictures: SentFilesSchema,
 });
 export type PicturedMessage = typeof PicturedMessageSchema.Type;
+
+/** The person's words on a question card with the files that go with them. */
+export const PicturedAnswerSchema = Schema.Struct({
+  ...WrittenAnswerSchema.fields,
+  pictures: SentFilesSchema,
+});
+export type PicturedAnswer = typeof PicturedAnswerSchema.Type;
 
 /**
  * Why pictures were not kept: one is no picture by its bytes, too large or named too long, the
@@ -67,7 +78,7 @@ export const PictureRefusalSchema = Schema.Struct({
 });
 export type PictureRefusal = typeof PictureRefusalSchema.Type;
 
-/** Whether the message was kept with its attachments. One that was not is kept in no part. */
+/** Whether a message or an answer was kept with its files. One that was not is kept in no part. */
 export const PicturesAnswerSchema = Schema.Union([
   Schema.Struct({ kept: Schema.Literal(true) }),
   Schema.Struct({ kept: Schema.Literal(false), ...PictureRefusalSchema.fields }),
