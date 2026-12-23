@@ -49,7 +49,7 @@ async function sendsAndRests(app: RunningApp, say: Say): Promise<string> {
   const { page } = app;
   await toFill(page, say, FORM, "handoff");
   await tabPage(app, FORM).getByRole("button", { name: "Submit application" }).click();
-  await shown(page.getByText(say("feed.applied", { site: SITE })), { timeout: STEP_MS });
+  await shown(line(page).getByText(say("feed.applied", { site: SITE })), { timeout: STEP_MS });
   const id = (await stored(page))?.id ?? assert.fail("The application is gone");
   await page.evaluate(async (application) => {
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();

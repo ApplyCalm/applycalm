@@ -662,9 +662,9 @@
     "heldSent": "Sent on your press: the form {{site}} tried to send",
     "heldNotSent": "Not sent: the form {{site}} tried to send",
     "heldNoAnswer": "No answer from the site: the form {{site}} tried to send",
-    "applied": "{{site}} said your application arrived, so it is now in Applied.",
+    "applied": "{{site}} said your application arrived, so it moved to Applied.",
     "moveBack": "Move back to {{status}}",
-    "maybeSent": "You sent a form on {{site}}. If that was your whole application, mark it as applied.",
+    "maybeSent": "You sent a form on {{site}}, but ApplyCalm can't tell whether your application arrived. Check the page. If it arrived, mark it as applied.",
     "formSent": "You sent a form on {{site}}.",
     "agentChanged": "Agent changed",
     "agentChangedTo": "to"

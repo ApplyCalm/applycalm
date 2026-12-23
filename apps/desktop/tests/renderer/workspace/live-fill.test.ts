@@ -2,7 +2,7 @@
 // who drives the tab, the agent's words when it handed the tab over, the ready card, and Hand back.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FeedEvent } from "../../../src/shared/job.ts";
+import type { FeedEvent, JobView } from "../../../src/shared/job.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import { retryOffFor } from "../../../src/renderer/workspace/run-actions.ts";
 import { approval, attached, at, filled, NOW, run, view, WORDS } from "./fill-view.ts";
@@ -115,6 +115,23 @@ void test("a ready card shows the form as it was at its handoff, not as a later 
       },
     ],
   );
+});
+
+/** Whether the ready card of an application in `status` leads. */
+const waitsIn = (status: JobView["application"]["status"]) => {
+  const sent = view([run([...FILLING, handoff("ready_to_submit", READY)])], {
+    fillDue: false,
+    status,
+  });
+  const card = applicationOf(sent, WORDS, NOW).feed.find((item) => item.kind === "ready");
+  return card?.kind === "ready" && card.waits;
+};
+
+void test("the ready card of an application that was sent leads no more, until it is worked on again", () => {
+  assert.equal(waitsIn("applied"), undefined);
+  assert.equal(waitsIn("interview"), undefined);
+  assert.equal(waitsIn("ready"), true);
+  assert.equal(waitsIn("inProgress"), true);
 });
 
 // Found by the council on #209: a held form's notes go when another form takes their line, which

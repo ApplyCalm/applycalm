@@ -1,7 +1,8 @@
 // The lines of a form the person sent themselves (PRD, Journey B step 9): the application moved to
 // Applied by itself, with the way back, or the site did not say, so the line offers Mark as applied.
 import { Send, Undo2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { Button, Icon } from "@applycalm/ui";
@@ -32,6 +33,37 @@ function Line({
       </p>
       {children}
     </div>
+  );
+}
+
+type Sent = Item<"applied"> | Item<"maybeSent">;
+
+const isSent = (item: FeedItem): item is Sent =>
+  item.kind === "applied" || item.kind === "maybeSent";
+
+/** What `item` tells of a form the person sent, or nothing once it asks no more. */
+function wordsOf(t: TFunction, item: Sent): string | undefined {
+  if (item.kind === "applied") return t("feed.applied", { site: item.site });
+  return item.asks === true ? t("feed.maybeSent", { site: item.site }) : undefined;
+}
+
+/**
+ * The newest line of a form the person sent, for a screen reader as it comes, since the status
+ * changes by itself. A line that was there as the application opened is old, and stays unsaid.
+ */
+export function SentSaid({ feed }: { readonly feed: readonly FeedItem[] }) {
+  const { t } = useTranslation();
+  const newest = feed.findLast(isSent);
+  const at = newest?.at.getTime();
+  const [old] = useState(at);
+  return (
+    <span data-part="sent-said" aria-live="polite" className="sr-only">
+      {newest === undefined || at === old ? null : (
+        <span key={at} className="block">
+          {wordsOf(t, newest)}
+        </span>
+      )}
+    </span>
   );
 }
 

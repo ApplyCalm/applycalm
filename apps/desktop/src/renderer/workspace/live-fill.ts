@@ -2,6 +2,7 @@
 // on one step row, the agent's words when it handed the tab over, the ready card once the form is
 // ready to submit, and who drives the tab.
 import { pageWaitsAfter } from "@applycalm/core/page-waits";
+import { atWork } from "../applications/live-record.ts";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import type { Application, FeedItem, StepRow } from "../preview/model.ts";
 
@@ -132,10 +133,10 @@ export function drivingOf(view: JobView): Driving {
 
 /**
  * `application` with its last ready card marked as the one the form waits on, while it waits as
- * ready, so the screen holds one main action (council on #209).
+ * ready, so the screen holds one main action (council on #209). One that was sent has none.
  */
 export function withReadyWaiting(application: Application): Application {
-  if (application.waiting !== "ready") return application;
+  if (application.waiting !== "ready" || !atWork(application.status)) return application;
   const last = application.feed.findLastIndex((item) => item.kind === "ready");
   const feed = application.feed.map((item, index) =>
     index === last && item.kind === "ready" ? { ...item, waits: true as const } : item,

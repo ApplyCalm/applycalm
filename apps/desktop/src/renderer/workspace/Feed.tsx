@@ -31,7 +31,7 @@ import { PersonText } from "./PersonText.tsx";
 import { Rail } from "./Rail.tsx";
 import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
-import { AppliedByItself, MaybeSent } from "./SentForm.tsx";
+import { AppliedByItself, MaybeSent, SentSaid } from "./SentForm.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
@@ -333,6 +333,7 @@ export function Feed({ application }: { readonly application: Application }) {
           </KeepPlace>
         </FeedPosition>
       </section>
+      <SentSaid feed={application.feed} />
       <Rail feed={scroller} marks={marks} onGo={goTo} />
       {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}
       {atEnd || finding ? null : <ToEnd scroller={scroller} onPress={toEnd} />}

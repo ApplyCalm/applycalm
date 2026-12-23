@@ -39,6 +39,8 @@ async function pictures(page: Page, name: string) {
   }
   await page.emulateMedia({ colorScheme: null });
 }
+/** What the feed tells a screen reader of the last form the person sent. */
+const said = (page: Page) => page.locator('[data-part="sent-said"]').textContent();
 const line = (page: Page) => page.locator('[data-part="sent-form"]');
 
 /** The person's own press on the form's Submit, once the agent handed the form over. */
@@ -58,8 +60,11 @@ for (const language of ["en", "ar"] as const) {
       try {
         const { page } = app;
         await submits(app, say, form);
-        await shown(page.getByText(say("feed.applied", { site: SITE })), { timeout: STEP_MS });
+        await shown(line(page).getByText(say("feed.applied", { site: SITE })), {
+          timeout: STEP_MS,
+        });
         assert.equal(await statusNow(page), "applied");
+        assert.equal(await said(page), say("feed.applied", { site: SITE }));
         await pictures(page, `applied-${language}`);
         const mark = page.getByRole("button", { name: say("workspace.markApplied") });
         assert.equal(await mark.count(), 0, "an application in Applied has nothing to mark");
@@ -75,6 +80,14 @@ for (const language of ["en", "ar"] as const) {
         await line(page).getByRole("button", { name: back }).click();
         await shown(line(page).getByRole("button"), { state: "detached", timeout: STEP_MS });
         assert.equal(await statusNow(page), "ready");
+        // Opened again, the application reads no old line out.
+        await page.evaluate(() => {
+          location.hash = "#applications";
+        });
+        await shown(page.locator('[data-screen="applications"]'), { timeout: STEP_MS });
+        await page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`).click();
+        await shown(line(page), { timeout: STEP_MS });
+        assert.equal(await said(page), "");
       } finally {
         await app.close();
       }
@@ -92,8 +105,9 @@ for (const language of ["en", "ar"] as const) {
         const { page } = app;
         await submits(app, say, form);
         const asks = say("feed.maybeSent", { site: SITE });
-        await shown(page.getByText(asks), { timeout: STEP_MS });
+        await shown(line(page).getByText(asks), { timeout: STEP_MS });
         assert.equal(await statusNow(page), "ready");
+        assert.equal(await said(page), asks);
         await pictures(page, `unclear-${language}`);
         const mark = page.getByRole("button", { name: say("workspace.markApplied") });
         assert.equal(await mark.count(), 1, "the header leaves the button to the line");
