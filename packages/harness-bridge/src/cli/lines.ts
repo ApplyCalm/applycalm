@@ -122,23 +122,27 @@ function listener(turn: CliTurn) {
   };
 }
 
+const ABOUT_WORDS: readonly Heard["kind"][] = ["read", "dropped", "cut"];
+
 /** The words sent into the turn `child` works on, and what its lines say of them. */
 function steersInto(child: ChildProcessWithoutNullStreams, command: CliCommand, turn: CliTurn) {
   const { steer } = command;
-  let sent = false;
-  const steers = steersOf("found" in turn ? undefined : turn.takesWords, async (id, words) => {
-    sent = true;
-    child.stdin.write(steer?.(id, words) ?? "");
-  });
+  let cut = false;
+  const steers = steersOf("found" in turn ? undefined : turn.takesWords, async (id, words) =>
+    child.stdin.write(steer?.(id, words) ?? ""),
+  );
   return {
     open: () => steer && steers.open(),
     end: steers.end,
-    /** Whether `heard` tells of sent words alone, so the turn goes on. */
+    /** Whether `heard` tells of sent words alone, so the turn goes on, or cuts the turn off. */
     heed(heard: Heard) {
       if (heard.kind === "read") for (const id of heard.ids) steers.read(id);
       if (heard.kind === "dropped") for (const id of heard.ids) steers.dropped(id);
-      // Sent words can cut a reply off, which ends that reply and not the turn.
-      return heard.kind === "read" || heard.kind === "dropped" || (heard.kind === "cut" && sent);
+      if (heard.kind !== "dropped") cut = heard.kind === "cut";
+      // As T3 Code recorded it, Claude Code cuts a reply off for words it has yet to read, then
+      // reads them. With none left to read nothing follows, so the turn is over.
+      if (cut && steers.waiting().length === 0) return "over";
+      return ABOUT_WORDS.includes(heard.kind) ? "goes on" : undefined;
     },
   };
 }
@@ -162,13 +166,14 @@ export const runLines = (
     // The workspace can fail to keep the words, which is no failure of the tool.
     const heed = async (heard: Heard) => {
       if (heard.kind === "failed") throw fail(heard.step);
-      if (steers.heed(heard)) return undefined;
+      const words = steers.heed(heard);
+      if (words === "over") throw fail(started ? "prompt" : "lockdown");
+      if (words === "goes on") return undefined;
       // Claude Code can say it again once it has words sent into the turn, which began once.
       if (started && heard.kind === "started") return undefined;
       // The first line says which tools the turn has, so nothing counts before it.
       started ||= heard.kind === "started";
       if (!started) throw fail("lockdown");
-      if (heard.kind === "cut") throw fail("prompt");
       const end = await hear(heard).catch((error: unknown) => ({ error }));
       if (heard.kind === "started") steers.open();
       return end;

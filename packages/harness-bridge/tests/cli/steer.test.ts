@@ -30,6 +30,22 @@ void test("a turn starts once, however often Claude Code lists its tools, and ea
   });
 });
 
+// The stand-in waits for more once it was cut off, so a turn that waits too never ends.
+void test(
+  "a reply cut off ends the turn unless words still wait for Claude Code to read them",
+  { timeout: 20_000 },
+  async () => {
+    for (const [scenario, told] of [
+      ["steer-read-cut", true],
+      ["steer-cut-dropped", false],
+    ] as const)
+      await withTool("claude", async (tool) => {
+        const { end, at } = await tool.steer(scenario, WORDS);
+        assert.deepEqual([end, at !== undefined], ["prompt", told], scenario);
+      });
+  },
+);
+
 void test("words Claude Code refuses, or has not read as its turn ends, are not told", async () => {
   for (const scenario of ["steer-refused", "steer-unread"])
     await withTool("claude", async (tool) => {
