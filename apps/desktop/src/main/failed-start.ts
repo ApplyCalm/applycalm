@@ -26,15 +26,22 @@ interface FailedStart {
   readonly hidden: boolean;
 }
 
-/** Shows a box with `buttons`, the first of them the default, and gives the place of the pressed. */
-async function ask(message: string, detail: string, buttons: readonly string[]): Promise<number> {
+/** Shows a box and gives the place of the button pressed, or -1 for a box closed with none. */
+async function ask(
+  message: string,
+  detail: string,
+  buttons: readonly string[],
+  defaultId = 0,
+): Promise<number> {
+  const last = buttons.length - 1;
   const { response } = await dialog.showMessageBox({
     type: "warning",
     message,
     detail,
     buttons: [...buttons],
-    defaultId: 0,
-    cancelId: buttons.length - 1,
+    defaultId,
+    // On macOS a button that is the default and Cancel too answers to Escape alone, not to Return.
+    cancelId: defaultId === last ? -1 : last,
     noLink: true,
   });
   return response;
@@ -92,7 +99,7 @@ async function tellRefused(error: unknown, text: i18n, { errors }: FailedStart):
 
 /** Asks what to do about the workspace until the person restores a copy or quits. */
 async function offerCopy(
-  words: { readonly message: string; readonly detail: string },
+  words: ReturnType<typeof workspaceTroubleWords>,
   text: i18n,
   start: FailedStart,
 ): Promise<void> {
@@ -100,7 +107,8 @@ async function offerCopy(
     text.t("settings.data.restoreTitle"),
     text.t("menu.quit", { product: text.t("product") }),
   ];
-  if ((await ask(words.message, words.detail, buttons)) !== 0) return;
+  const pressed = await ask(words.message, words.detail, buttons, words.quitFirst ? 1 : 0);
+  if (pressed !== 0) return;
   try {
     if (await restoredCopy(app.getPath("userData"), text)) return app.relaunch();
   } catch (error) {

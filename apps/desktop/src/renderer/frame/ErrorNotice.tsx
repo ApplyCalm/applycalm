@@ -14,13 +14,15 @@ interface ErrorNoticeProps {
 }
 
 /** What happened. The person's documents left in OpenCode come first, an empty check's last. */
-function useTitle(seen: ErrorsSeen): string {
+function useWords(seen: ErrorsSeen): { readonly title: string; readonly detail?: string } {
   const { t } = useTranslation();
-  if (seen.openCodeCleanup && !seen.openCodeCheckOnly) return t("errors.openCodeCleanup");
-  if (seen.restoreUndone) return t("errors.restoreUndone");
-  if (seen.windowBack) return t("errors.windowBack");
-  if (seen.openCodeCheckOnly) return t("errors.openCodeModelCleanup");
-  return t("errors.title");
+  if (seen.openCodeCleanup && !seen.openCodeCheckOnly)
+    return { title: t("errors.openCodeCleanup") };
+  if (seen.restoreUndone) return { title: t("errors.restoreUndone") };
+  if (seen.windowBack)
+    return { title: t("errors.windowBack"), detail: t("errors.windowBackDetail") };
+  if (seen.openCodeCheckOnly) return { title: t("errors.openCodeModelCleanup") };
+  return { title: t("errors.title") };
 }
 
 /**
@@ -30,9 +32,10 @@ function useTitle(seen: ErrorsSeen): string {
 export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const title = useTitle(seen);
+  const { title, detail } = useWords(seen);
   // The other notices say what they mean for the person. An error of the app's own needs this.
-  const general = !seen.openCodeCleanup && !seen.restoreUndone && !seen.openCodeCheckOnly;
+  const general =
+    !seen.openCodeCleanup && !seen.restoreUndone && !seen.windowBack && !seen.openCodeCheckOnly;
   const at = (time: string) => clock(new Date(time), locale);
   const when =
     seen.count === 1
@@ -51,6 +54,7 @@ export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
       <Icon icon={CircleAlert} className="mt-0.5 text-danger" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body font-medium">{title}</p>
+        {detail === undefined ? null : <p className="text-body">{detail}</p>}
         {general ? <p className="text-small">{t("errors.next")}</p> : null}
         {seen.written ? (
           <p className="flex flex-wrap gap-x-1 text-small text-ink-muted">

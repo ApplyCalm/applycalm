@@ -97,12 +97,16 @@ for (const language of ["en", "ar"] as const) {
     assert.deepEqual(damaged, {
       message: text.t("errors.startDamaged"),
       detail: `${text.t("errors.startDamagedDetail")}\n\n${where}`,
+      quitFirst: false,
     });
     assert.deepEqual(newer, {
       message: text.t("errors.startNewer"),
       detail: `${text.t("errors.startNewerDetail")}\n\n${where}`,
+      quitFirst: true,
     });
     assert.match(newer.detail, /Releases/);
+    // With no copy to restore, the person still reads where to turn.
+    assert.match(damaged.detail, /GitHub/);
   });
 }
 

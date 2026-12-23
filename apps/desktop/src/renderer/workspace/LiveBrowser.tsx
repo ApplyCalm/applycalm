@@ -15,6 +15,7 @@ import { useDragStill } from "./drag-still.ts";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
 import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
 import { canSavePage } from "./save-page.ts";
+import { tabWithPage } from "./tab-with-page.ts";
 import { type Control, useBrowserControl } from "./use-browser-control.ts";
 
 /**
@@ -144,26 +145,30 @@ const hasPlace = (state: TabState | undefined, trouble: boolean): boolean =>
 interface PageAreaProps extends PlacedProps {
   readonly state: TabState | undefined;
   readonly trouble: boolean;
+  /** Whether the Hand back on show has the agent fill the page again. */
+  readonly refills: boolean;
 }
 
 /** The page area: the native view's place once a page is open, or what the app says instead. */
-function PageArea({ state, trouble, ...placed }: PageAreaProps) {
+function PageArea({ state, trouble, refills, ...placed }: PageAreaProps) {
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
   if (state === undefined) return <NoPage />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
-  if (state.crashed === true) return <Crashed onTrouble={placed.onTrouble} />;
+  // The agent fills on the first tab alone.
+  if (state.crashed === true)
+    return <Crashed refills={refills && state.shown === 0} onTrouble={placed.onTrouble} />;
   return <Placed {...placed} />;
 }
 
 /** What the pane says of a page that crashed, and the Reload that opens it again. */
-function Crashed({ onTrouble }: Pick<PlacedProps, "onTrouble">) {
+function Crashed({ refills, onTrouble }: Pick<PageAreaProps, "refills" | "onTrouble">) {
   const { t } = useTranslation();
+  const line = "max-w-80 px-4 text-center text-small text-balance";
   return (
     <NoPage text={t("browser.crashed")}>
-      <p className="max-w-80 px-4 text-center text-small text-balance">
-        {t("browser.crashedDetail")}
-      </p>
+      <p className={line}>{t("browser.crashedDetail")}</p>
+      {refills ? <p className={line}>{t("browser.crashedRefill")}</p> : null}
       <Button
         icon={RotateCw}
         className="mt-2"
@@ -228,6 +233,9 @@ function Placed({ more, tab, onTrouble }: PlacedProps) {
     </div>
   );
 }
+
+const offersBack = (control: Control | undefined): boolean =>
+  control !== undefined && "handBack" in control;
 
 /** The button that gives the tab to the person, or back to the agent. */
 function ControlButton({ control }: { readonly control: Control }) {
@@ -294,6 +302,8 @@ function LiveTabs({ state, onTrouble }: LiveTabsProps) {
 interface PaneProps {
   /** Only a fresh view of the selected job can say its fill is due again. */
   readonly handBack?: string | undefined;
+  /** Whether that Hand back fills the form again (live-fill.ts). */
+  readonly refills?: boolean;
 }
 
 /** Saves the current tab as a job, at most one save in flight, without overriding navigation. */
@@ -371,20 +381,19 @@ function ActivityNotice() {
 }
 
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
-export function LiveBrowserPane({ handBack }: PaneProps) {
+export function LiveBrowserPane({ handBack, refills = false }: PaneProps) {
   const { agent, reads, busy, control, outage } = useBrowserControl(handBack);
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
   const onAnswer = useCallback(() => setTrouble(false), []);
   const tabs = useTabState(onTrouble);
-  // A result opened after launch can leave the first tab waiting for its first page.
-  const state =
-    tabs?.address === "" && !tabs.loading && tabs.failed === undefined ? undefined : tabs;
+  const state = tabWithPage(tabs);
   const tab = `${state?.shown ?? 0} ${state?.address ?? ""}`;
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
   const find = usePageFind(placed);
+  const area = { more, tab, onTrouble, refills: refills && offersBack(control) };
   return (
     <section
       data-part="browser"
@@ -428,7 +437,7 @@ export function LiveBrowserPane({ handBack }: PaneProps) {
         <MoreMenu look={state?.look} more={more} onFind={find.ask} onTrouble={onTrouble} />
       </div>
       {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}
-      <PageArea state={state} trouble={trouble} more={more} tab={tab} onTrouble={onTrouble} />
+      <PageArea state={state} trouble={trouble} {...area} />
     </section>
   );
 }

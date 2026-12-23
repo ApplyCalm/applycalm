@@ -26,7 +26,7 @@ const ANSWER_LOOK_MS = 20;
 /**
  * Stands in for the system's message boxes in a hidden run, which draws none (AGENTS.md, rule 1).
  * `folder` gets box-asked, what a box says and on a line of its own what its checkbox offers, and
- * the test writes box-answer, the place of the button it presses.
+ * the test writes box-answer, the place of the button it presses, or "return" for the Return key.
  */
 export function boxesByFile(folder: string) {
   const asked = join(folder, "box-asked");
@@ -37,9 +37,9 @@ export function boxesByFile(folder: string) {
       await setTimeout(ANSWER_LOOK_MS);
       return pressed(options);
     }
-    const response = Number(readFileSync(answer, "utf8"));
+    const given = readFileSync(answer, "utf8");
     rmSync(answer);
-    return response;
+    return given === "return" ? (options.defaultId ?? 0) : Number(given);
   };
   return async (
     ...box: readonly [MessageBoxOptions] | readonly [BaseWindow, MessageBoxOptions]

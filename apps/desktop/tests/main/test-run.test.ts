@@ -121,6 +121,12 @@ void test("a hidden run writes what a box says, and answers it as the test does"
     assert.equal(readFileSync(join(data, "box-asked"), "utf8"), offered);
     gone.abort();
     assert.deepEqual(await second, { response: 1, checkboxChecked: false });
+    // Return presses the default button, which is the first when the box names none.
+    for (const defaultId of [1, undefined]) {
+      const byReturn = draw(defaultId === undefined ? asked : { ...asked, defaultId });
+      writeFileSync(join(data, "box-answer"), "return");
+      assert.equal((await byReturn).response, defaultId ?? 0);
+    }
   } finally {
     rmSync(data, { recursive: true, force: true });
   }

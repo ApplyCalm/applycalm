@@ -18,8 +18,12 @@ function boxSays(userData: string): string | undefined {
   }
 }
 
-/** Waits for the box that says `message`, and presses its button at `place`. */
-export async function pressInBox(userData: string, message: string, place: number): Promise<void> {
+/** Waits for the box that says `message`, and presses its button at `place`, or the Return key. */
+export async function pressInBox(
+  userData: string,
+  message: string,
+  place: number | "return",
+): Promise<void> {
   assert.equal(await until("box", () => boxSays(userData)), message);
   writeFileSync(join(userData, "box-answer"), String(place));
   // The next box can be open before this looks again.

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent, JobView } from "../../../src/shared/job.ts";
+import { fillsAgain } from "../../../src/renderer/workspace/live-fill.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import { retryOffFor } from "../../../src/renderer/workspace/run-actions.ts";
 import { approval, attached, at, filled, NOW, run, view, WORDS } from "./fill-view.ts";
@@ -370,4 +371,38 @@ void test("a turn that reads, not fills, drives the tab only to read", () => {
   const reading = view([run([], "working")], { working: true, drives: false, fillDue: false });
   const shown = applicationOf(reading, WORDS, NOW);
   assert.deepEqual([shown.agentDriving, shown.agentReads, shown.handBack], [true, true, undefined]);
+});
+
+const HELD = { kind: "held", form: "f1", site: "jobs.kestrelmaps.example", at: at(20) } as const;
+const heldEnd = (end: { readonly sent: boolean; readonly noAnswer?: true }) =>
+  ({ kind: "heldEnded", form: "f1", at: at(25), ...end }) as const;
+const left = [filled("First name", 3), HELD, handoff("button_needs_human", NEXT)];
+const offers = (events: readonly FeedEvent[], shape: Parameters<typeof view>[1] = {}) =>
+  fillsAgain(applicationOf(view([run(events)], shape), WORDS, NOW));
+
+void test("Hand back fills a form again while none was sent", () => {
+  assert.equal(offers(left, { heldOpen: ["f1"] }), true);
+  assert.equal(offers([...left, heldEnd({ sent: false })]), true);
+});
+
+void test("Hand back is no way to fill a form again once one may have arrived", () => {
+  const maybe = { kind: "maybeSent", site: HELD.site, at: at(25) } as const;
+  assert.equal(offers([...left, heldEnd({ sent: true })]), false);
+  assert.equal(offers([...left, heldEnd({ sent: false, noAnswer: true })]), false);
+  assert.equal(offers([...left, maybe]), false);
+});
+
+void test("Hand back fills nothing at a sign-in, for a turn at work or for a form ready to submit", () => {
+  const signIn: FeedEvent = {
+    kind: "handoff",
+    reason: "login_required",
+    message: "Sign in, then hand the tab back.",
+    site: "jobs.harbor.example",
+    at: at(30),
+  };
+  const waits = applicationOf(view([run([signIn])], { fillDue: false }), WORDS, NOW);
+  assert.deepEqual([waits.waiting, waits.handBack], ["page", true]);
+  assert.equal(fillsAgain(waits), false);
+  assert.equal(offers(left, { working: true, drives: true }), false);
+  assert.equal(offers([handoff("ready_to_submit", READY)], { fillDue: false }), false);
 });

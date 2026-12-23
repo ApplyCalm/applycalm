@@ -41,6 +41,7 @@ const crashNotice = (page: Page, say: Say) => {
   return {
     text: place.getByText(say("browser.crashed"), { exact: true }),
     reload: place.getByRole("button", { name: say("browser.reload"), exact: true }),
+    refill: place.getByText(say("browser.crashedRefill"), { exact: true }),
   };
 };
 
@@ -84,8 +85,9 @@ for (const language of ["en", "ar"] as const) {
         await toFill(page, say, form, "handoff");
         await shown(page.getByText(say("feed.held", { site })), { timeout: STEP_MS });
         await endTabs(page);
-        const { text, reload } = crashNotice(page, say);
+        const { text, reload, refill } = crashNotice(page, say);
         await shown(text, { timeout: STEP_MS });
+        await shown(refill, { timeout: STEP_MS });
         await shown(page.getByText(say("feed.heldNotSent", { site })), { timeout: STEP_MS });
         await pictures(page, language);
         const asked = forms.requests.length;
@@ -169,6 +171,11 @@ void test("a form sent before the crash is not sent again by a reload", LIMIT, a
       if (answered) await shown(page.getByText(say(line, { site })), { timeout: STEP_MS });
       await endTabs(page);
       await shown(page.getByText(say(line, { site })), { timeout: STEP_MS });
+      // Hand back stays, but no word asks for a form that may have arrived to be filled again.
+      const { text, refill } = crashNotice(page, say);
+      await shown(text, { timeout: STEP_MS });
+      await shown(page.getByRole("button", { name: say("browser.handBack"), exact: true }));
+      assert.equal(await refill.count(), 0);
       const asked = forms.requests.length;
       await barReload(page, say).click();
       await until("page again", () => forms.requests.length > asked || undefined);
