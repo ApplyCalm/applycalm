@@ -24,13 +24,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-23 Count one tick of a marked group as its answer in the hold on typed forms, ignore fields that are off, and keep the hold through a reconnected reader, a frozen page and a tick that leaves the page.
-- 2026-12-23 Take no address that only heard the answer just typed for one a whole form may go to, count a worker's save for one tab alone, look past a drawn box no one sees, and leave a list the agent opens by a key alone.
-- 2026-12-23 Hold a form that sends itself in every way the council found: through a service worker, as the focus leaves, from drawn boxes and from web components.
-- 2026-12-23 Hold a form that its page sends by itself once the agent has typed the last answer it requires.
-- 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
-- 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
-- 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
 - 2026-12-23 Keep pictures of the saved CV form, its removal and the comments on CV changes.
 - 2026-12-23 Say in the removal dialog that a waiting application chooses another CV, and on a CV's page how its entries print.
 - 2026-12-23 Keep the person's comments on CV changes apart from the agent's lines, keep the switches of a sent card through a restart, and leave no application in progress when its turn never starts.
@@ -42,6 +35,13 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Measure the form of a saved CV and its removal dialog in the visual pass.
 - 2026-12-23 Let the person remove a saved CV, which the applications that use it keep with its file.
 - 2026-12-23 Let the person edit a saved CV: its name, title, summary, language, entries and the order of its skills.
+- 2026-12-23 Count one tick of a marked group as its answer in the hold on typed forms, ignore fields that are off, and keep the hold through a reconnected reader, a frozen page and a tick that leaves the page.
+- 2026-12-23 Take no address that only heard the answer just typed for one a whole form may go to, count a worker's save for one tab alone, look past a drawn box no one sees, and leave a list the agent opens by a key alone.
+- 2026-12-23 Hold a form that sends itself in every way the council found: through a service worker, as the focus leaves, from drawn boxes and from web components.
+- 2026-12-23 Hold a form that its page sends by itself once the agent has typed the last answer it requires.
+- 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
+- 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
+- 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
 - 2026-12-23 Take only a message of its own site in a test page.
 - 2026-12-23 Say when ApplyCalm can't tell whether an application arrived, read the line out, and keep the main button off a sent form.
 - 2026-12-23 Read Arabic thanks for going forward as no application.
@@ -54,10 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Read the parts of a request that name no field, and hold the tabs a page can reach for as long as the page after a CV.
 - 2026-12-23 Hold what follows a tick or a CV by the rule for presses, read the answers of every frame, and take a race out of the test of the person's own Submit.
 - 2026-12-23 Send each application once however often its page tried, and nothing to another site on a press meant for the first.
-- 2026-12-23 Keep the note of the person's own press when the app quits as they press Send it.
-- 2026-12-23 Give a file field no file when words that may lie over its ground say that it sends.
-- 2026-12-23 Hold a form its page sends once the agent ticks a box or a radio button the page shows.
-- 2026-12-23 Hold a form its page sends once it has a file, and give a CV to a field in a dialog.
-- 2026-12-23 Let Send it drop no request that may differ, and note the person's own Submit before it leaves.
-- 2026-12-23 Refuse a file to a see-through field drawn over a button that sends (Next 367, the first part).
-- 2026-12-23 Open no file dialog for an answer the agent presses.
