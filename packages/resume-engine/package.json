@@ -13,6 +13,8 @@
     "./print": "./src/print.ts",
     "./print-looks": "./src/print-looks.ts",
     "./templates": "./src/templates.ts",
+    "./pdf-lock": "./src/pdf-lock.ts",
+    "./pdf-text": "./src/pdf-text.ts",
     "./pdf-view": "./src/pdf-view.ts",
     "./line-direction": "./src/line-direction.ts"
   },

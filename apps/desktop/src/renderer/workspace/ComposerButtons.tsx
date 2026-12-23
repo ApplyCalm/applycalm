@@ -31,6 +31,7 @@ function useReason(why: OffReason | undefined, max: number | undefined): string 
   if (why === "sending") return t("composer.sending");
   if (why === "reading") return t("composer.off.reading");
   if (why === "interrupted") return t("composer.off.interrupted");
+  if (why === "locked") return t("composer.off.locked");
   if (why === "long" && max !== undefined)
     return t("composer.off.long", { max: count(max, locale) });
   return why === "words" ? t("composer.placeholderPictures") : undefined;

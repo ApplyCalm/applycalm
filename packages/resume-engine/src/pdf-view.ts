@@ -8,10 +8,11 @@ Object.assign(globalThis, { pdfjsWorker: { WorkerMessageHandler } });
 
 export { TextLayer, type PDFDocumentProxy, type PDFPageProxy } from "pdfjs-dist";
 
-/** Opens a PDF from its bytes. PDF.js takes the bytes it is given, so it gets a copy. */
-export function openPdf(bytes: Uint8Array): PDFDocumentLoadingTask {
+/** Opens a PDF from its bytes, with its password if it has one. PDF.js takes the bytes it is given, so it gets a copy. */
+export function openPdf(bytes: Uint8Array, password?: string): PDFDocumentLoadingTask {
   return getDocument({
     data: bytes.slice(),
+    ...(password === undefined ? {} : { password }),
     useWasm: false,
     useWorkerFetch: false,
     useSystemFonts: false,

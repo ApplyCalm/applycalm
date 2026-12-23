@@ -5,7 +5,7 @@
 // oxlint-disable-next-line typescript/triple-slash-reference
 /// <reference path="./pdf-worker.d.ts" />
 import mammoth from "mammoth";
-import { pdfReading, textItemsOf } from "./pdf-lines.ts";
+import { wordsOf } from "./pdf-text.ts";
 export { docxSize } from "./zip.ts";
 
 export type CvKind = "pdf" | "docx";
@@ -50,15 +50,7 @@ async function pdfText(bytes: Uint8Array): Promise<string> {
     stopAtErrors: true,
   });
   try {
-    const document = await task.promise;
-    const pages: string[] = [];
-    for (let number = 1; number <= document.numPages; number += 1) {
-      const { items } = await (await document.getPage(number)).getTextContent();
-      // NFKC turns Arabic presentation forms, which PDFs often hold, back into plain letters.
-      const pieces = pdfReading(textItemsOf(items));
-      pages.push(pieces.map((piece) => piece.text.normalize("NFKC")).join(""));
-    }
-    return pages.join("\n\n");
+    return await wordsOf(await task.promise);
   } finally {
     await task.destroy();
   }

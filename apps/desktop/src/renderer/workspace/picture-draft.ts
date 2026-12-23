@@ -31,6 +31,8 @@ export interface DraftDocument {
   readonly name: string;
   readonly kind: "pdf" | "docx" | "locked";
   readonly bytes: Uint8Array;
+  /** A PDF that waits for its password. */
+  readonly locked?: true;
 }
 
 /** A text of the draft that no file on disk holds, such as a long paste. */

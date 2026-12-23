@@ -2,8 +2,9 @@
 // before it keeps one (PROGRESS, Questions 68).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { documentKind, pictureKind } from "../src/picture-kind.ts";
+import { documentKind, namesEncryption, pictureKind } from "../src/picture-kind.ts";
 
+const bytesOf = (words: string) => new TextEncoder().encode(words);
 const archive = (path: string) =>
   new TextEncoder().encode(`PK\u0003\u0004[Content_Types].xml\0_rels/.rels\0${path}`);
 
@@ -52,4 +53,9 @@ void test("too few bytes of a kind's start tell no kind", () => {
   assert.equal(pictureKind(WEBP.slice(0, 12)), "webp");
   assert.equal(pictureKind(new Uint8Array(PNG_HEAD.slice(0, 7))), null);
   assert.equal(pictureKind(new Uint8Array([0xff, 0xd8])), null);
+});
+
+void test("a PDF names its encryption in the clear, so only such a file is opened to ask for a password", () => {
+  assert.equal(namesEncryption(bytesOf("%PDF-1.7\n1 0 obj\ntrailer << /Encrypt 9 0 R >>")), true);
+  assert.equal(namesEncryption(bytesOf("%PDF-1.7\n1 0 obj\ntrailer << /Root 1 0 R >>")), false);
 });

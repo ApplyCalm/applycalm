@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { type BoxDraft, boxes, reads, whileRead } from "./box-draft.ts";
 import { useKept } from "./kept.ts";
 import { heifHeader } from "./heic.ts";
+import { isLockedFile, lockChecked } from "./locked-pdf.ts";
 import { preparePhoto } from "./photo.ts";
 import {
   type AttachmentBlock,
@@ -132,7 +133,10 @@ async function read(
   if (!(data instanceof ArrayBuffer)) throw new Error("Missing attachment bytes");
   const bytes = new Uint8Array(data);
   const kind = documentKind(bytes);
-  if (kind !== null) return { name: file.name, key, kind, bytes };
+  if (kind !== null) {
+    const document = await lockChecked({ name: file.name, key, kind, bytes });
+    return stop.signal.aborted ? undefined : document;
+  }
   if (!shown && heifHeader(bytes)) show();
   const photo = await preparePhoto(file, bytes, stop.signal);
   if (stop.signal.aborted) return undefined;
@@ -196,7 +200,10 @@ function useReading(key: string) {
     [key],
   );
   const blocked = useCallback(
-    () => reads.get(key) > 0 || boxes.get(key).interrupted.length > 0,
+    () =>
+      reads.get(key) > 0 ||
+      boxes.get(key).interrupted.length > 0 ||
+      boxes.get(key).pictures.some(isLockedFile),
     [key],
   );
   return { reading: count > 0, blocked, during };

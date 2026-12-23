@@ -16,7 +16,10 @@ import {
   PictureStrip,
   RefusedNote,
 } from "./ComposerPictures.tsx";
+import type { Preview } from "./attachment-preview.ts";
 import { DocumentList } from "./DocumentList.tsx";
+import { LockedRow } from "./LockedPdf.tsx";
+import { isLockedFile } from "./locked-pdf.ts";
 import {
   COMPOSER_FIELD,
   enterDoes,
@@ -26,7 +29,7 @@ import {
   writtenIn,
 } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
-import { type AttachmentBlock, type DraftAttachment, sizeOf } from "./picture-draft.ts";
+import { type AttachmentBlock, sizeOf } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
@@ -53,7 +56,7 @@ interface ComposerProps {
   readonly run?: string | undefined;
   readonly attach?: "on" | AttachmentBlock;
   readonly picker?: FolderPicker;
-  readonly onPreview?: (file: DraftAttachment) => void;
+  readonly onPreview?: (file: Preview) => void;
   /** The application whose row in the sidebar hands the box the files dropped on it. */
   readonly dropsOf?: string | undefined;
   /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
@@ -94,12 +97,20 @@ function fieldHeight(documents: number, pictures: number, warning: boolean) {
 /** The draft's files that are no pictures, as the rows of a list. */
 function rowsOf(draft: PictureDraft, onPreview: ComposerProps["onPreview"]) {
   return draft.pictures
-    .filter((file) => !("address" in file))
+    .filter((file) => !("address" in file) && !isLockedFile(file))
     .map((file) => {
       const opens = file.kind === "pdf" || file.kind === "txt";
       const row = { id: file.key, name: file.name, size: sizeOf(file) };
       return opens && onPreview ? { ...row, onOpen: () => onPreview(file) } : row;
     });
+}
+
+/** The locked PDFs of the draft, each with what asks for its password. */
+function lockedOf(draft: PictureDraft, draftKey: string, onPreview: ComposerProps["onPreview"]) {
+  return draft.pictures.filter(isLockedFile).map((file) => ({
+    file,
+    onUnlock: onPreview && (() => onPreview({ file, draft: draftKey })),
+  }));
 }
 
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
@@ -120,6 +131,7 @@ function usePictures(
   const [queued] = useKept(waiting, draftKey);
   const { preparing } = draft;
   const ready = draft.pictures.filter((file) => "address" in file);
+  const locked = lockedOf(draft, draftKey, onPreview);
   const intake = usePictureIntake(
     draft,
     max,
@@ -143,9 +155,11 @@ function usePictures(
       (queued > 0 ||
         draft.refused !== undefined ||
         draft.folded !== undefined ||
-        draft.interrupted.length > 0),
+        draft.interrupted.length > 0 ||
+        locked.length > 0),
     pictures: preparing ? [...ready, preparing] : ready,
     documents: rowsOf(draft, onPreview),
+    locked,
     takes,
     remove: (key: string) => {
       draft.remove(key);
@@ -187,13 +201,12 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
   const sends = onSend !== undefined;
   const interrupted = draft.interrupted.length > 0;
   const pictured = draft.pictures.length > 0;
+  const locked = draft.pictures.some(isLockedFile);
   const { reading } = draft;
+  const held = busy || reading || interrupted || locked;
   return {
-    ...sendStateOf(
-      { off: off !== undefined || busy || reading || interrupted, sends, canSend },
-      text,
-    ),
-    why: offReasonOf({ off, busy, reading, interrupted, pictured, max }, text),
+    ...sendStateOf({ off: off !== undefined || held, sends, canSend }, text),
+    why: offReasonOf({ off, busy, reading, interrupted, locked, pictured, max }, text),
     // A draft cannot be queued until the job loads. Keep Stop within reach.
     written: off === undefined && writtenIn({ sends, pictured }, text),
   };
@@ -215,21 +228,32 @@ function DraftFiles({
         <FolderDialog picker={files.picker} field={files.field} attach={files.chooser.onFiles} />
       ) : null}
       <DocumentList files={documents} onRemove={remove} compact={warning && pictures.length > 0}>
-        {draft.interrupted.map(({ key: id, name }) => (
-          <InterruptedFile
-            key={id}
-            {...files.chooser}
-            name={name}
-            replace={(file) => draft.replace(id, file)}
-            remove={() => remove(id)}
-          />
-        ))}
+        {[
+          ...draft.interrupted.map(({ key: id, name }) => (
+            <InterruptedFile
+              key={id}
+              {...files.chooser}
+              name={name}
+              replace={(file) => draft.replace(id, file)}
+              remove={() => remove(id)}
+            />
+          )),
+          ...files.locked.map(({ file: { key: id, name }, onUnlock }) => (
+            <LockedRow key={id} name={name} onUnlock={onUnlock} remove={() => remove(id)} />
+          )),
+        ]}
       </DocumentList>
       <p
         role="alert"
         className={draft.interrupted.length > 0 ? "text-small text-danger" : "sr-only"}
       >
         {draft.interrupted.length > 0 ? t("composer.off.interrupted") : null}
+      </p>
+      <p
+        role="status"
+        className={files.locked.length > 0 ? "text-small text-ink-muted" : "sr-only"}
+      >
+        {files.locked.length > 0 ? t("composer.off.locked") : null}
       </p>
     </>
   );
@@ -243,7 +267,7 @@ export function Composer(props: ComposerProps) {
   const [{ text, unsent, sending: busy = false }, change] = useKept(boxes, key);
   const files = usePictures(props, key);
   const { draft, pictures, documents, takes, over } = files;
-  const rows = documents.length + draft.interrupted.length;
+  const rows = documents.length + draft.interrupted.length + files.locked.length;
   const attached = files.waiting || pictures.length > 0 || rows > 0;
   const submit = useComposerSend({ key, send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });

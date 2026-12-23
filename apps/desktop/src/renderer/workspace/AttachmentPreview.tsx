@@ -8,12 +8,14 @@ import { useLocale } from "../i18n.ts";
 import {
   arrowTurn,
   isDocument,
+  isLockedPreview,
   isSentPictures,
   isText,
   type Preview,
   turnedTo,
 } from "./attachment-preview.ts";
 import type { SentPicture, SentPictures } from "./attachment-preview.ts";
+import { UnlockDialog } from "./LockedPdf.tsx";
 import type { DraftDocument, DraftPicture, DraftText } from "./picture-draft.ts";
 import { useFeedPicture } from "./use-feed-picture.ts";
 
@@ -195,7 +197,7 @@ function TextPreview({
   );
 }
 
-/** The preview of one attachment over the Workspace: pictures one at a time, a PDF's pages or a text. */
+/** The preview of one attachment over the Workspace: pictures one at a time, a PDF's pages, a text or a locked PDF's password. */
 export function AttachmentPreview({
   preview,
   onClose,
@@ -205,13 +207,17 @@ export function AttachmentPreview({
 }) {
   const file = preview !== undefined && isDocument(preview) ? preview : undefined;
   const text = preview !== undefined && isText(preview) ? preview : undefined;
+  const locked = preview !== undefined && isLockedPreview(preview) ? preview : undefined;
   const pictures =
-    preview === undefined || isDocument(preview) || isText(preview) ? undefined : preview;
+    preview === undefined || isDocument(preview) || isText(preview) || isLockedPreview(preview)
+      ? undefined
+      : preview;
   return (
     <>
       <PicturePreview preview={pictures} onClose={onClose} />
       <PdfPreview file={file} onClose={onClose} />
       <TextPreview file={text} onClose={onClose} />
+      <UnlockDialog locked={locked} onClose={onClose} />
     </>
   );
 }

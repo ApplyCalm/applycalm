@@ -78,6 +78,13 @@ void test("a drawn box, which sends nothing, keeps Stop whatever is written in i
 
 const BOX = { off: undefined, busy: false, reading: false, pictured: false, max: 20 };
 
+void test("Send waits for a locked PDF, once every file is read", () => {
+  const locked = { ...BOX, locked: true };
+  assert.equal(offReasonOf(locked, LINE), "locked");
+  assert.equal(offReasonOf({ ...locked, interrupted: true }, LINE), "interrupted");
+  assert.equal(offReasonOf({ ...locked, off: "unavailable" }, LINE), "unavailable");
+});
+
 void test("Send explains an interrupted attachment even when the message has words", () => {
   const interrupted = { ...BOX, interrupted: true };
   assert.equal(offReasonOf(interrupted, LINE), "interrupted");
