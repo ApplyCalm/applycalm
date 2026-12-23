@@ -7,7 +7,7 @@ import { cleanup, type Step } from "./turn-ends.ts";
 import { untilOver } from "./under-way.ts";
 
 export interface Going {
-  /** Whether `goOn` or `goOnUnlessAtWork` of `application` is not over, its turn at work or not. */
+  /** Whether `goOn` or `goOnUnlessAtWork` of `application` is not over, at work or in the line. */
   readonly goingOn: (application: number) => boolean;
   /**
    * Runs the turn the application is due, as `goOn` does, unless a turn of it is at work as the
@@ -52,25 +52,45 @@ export function goingTurns(changed: (application: number) => void) {
 }
 
 /**
- * `runs`, which also tells the applications whose `goOn` or `goOnUnlessAtWork` is not over. One
- * that started no turn on the person's comments, or whose turn failed as it started, notes it. A
- * quit notes nothing, as the next start offers Continue for a turn that never started (resume.ts).
+ * Runs a request for the turn an application is due, and notes comments of the person's that no turn
+ * took up. A quit notes nothing, as the next start offers Continue for a turn that never started
+ * (resume.ts). Nor does one that waits in the line, as its turn is still to come.
  */
-export function withGoing(
-  { options, going: { goingOn, through }, quitting }: Pick<Runs, "options" | "going" | "quitting">,
-  runs: Started,
-): JobRuns {
-  const noted = (application: number, turn: () => Promise<void>) => {
+export const noting =
+  (
+    {
+      options,
+      going: { through },
+      quitting,
+    }: Pick<Runs, "going" | "quitting"> & {
+      readonly options: Pick<Runs["options"], "workspace" | "underWay">;
+    },
+    runs: Pick<JobRuns, "stillCurrent" | "working"> & {
+      readonly waits: (application: number) => boolean;
+    },
+  ) =>
+  (application: number, turn: () => Promise<void>) => {
     const sameJob = runs.stillCurrent(application);
     const left = async () => {
-      if (!quitting.now && !runs.working(application))
-        await options.workspace(noteUnanswered(application, !sameJob()));
+      if (quitting.now || runs.working(application) || runs.waits(application)) return;
+      await options.workspace(noteUnanswered(application, !sameJob()));
     };
     return untilOver(options.underWay, through(application, turn, left));
   };
+
+/**
+ * `runs`, which also tells the applications whose `goOn` or `goOnUnlessAtWork` is not over. One
+ * that started no turn on the person's comments, or whose turn failed as it started, notes it.
+ */
+export function withGoing(
+  shared: Pick<Runs, "options" | "going" | "quitting">,
+  runs: Started,
+): JobRuns {
+  const waits = (application: number) => runs.line?.waits(application) === true;
+  const noted = noting(shared, { ...runs, waits });
   return {
     ...runs,
-    goingOn,
+    goingOn: (application) => shared.going.goingOn(application) || waits(application),
     goOn: (application, ...rest) => noted(application, () => runs.goOn(application, ...rest)),
     goOnUnlessAtWork: (application, link, current = runs.stillCurrent(application)) =>
       noted(application, async () => {

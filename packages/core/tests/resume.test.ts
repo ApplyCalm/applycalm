@@ -375,3 +375,11 @@ void test("a stopped fill that keeps an event of a newer build leaves the tab to
     );
     assert.equal(await inStore(folder, leftToPerson(application)), true);
   }));
+
+void test("an application whose first turn never started offers Continue, until it leaves work", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    assert.equal(await next(folder, application), true);
+    await inStore(folder, moveApplication(application, "archived"));
+    assert.equal(await next(folder, application), false);
+  }));

@@ -64,9 +64,9 @@ export function shownOrder<R extends Row>(
   ];
 }
 
-/** The search the one at `at` moves before to go one place up or down, or none at that end. */
+/** What the one named `id` moves before to go one place up or down, or none at that end. */
 export function movedBefore(
-  searches: readonly SavedSearch[],
+  searches: readonly Pick<SavedSearch, "id">[],
   id: string,
   way: "up" | "down",
 ): { readonly before: string | null } | undefined {

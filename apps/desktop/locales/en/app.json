@@ -683,6 +683,24 @@
     "keyCtrl": "Ctrl",
     "keyShift": "Shift"
   },
+  "line": {
+    "title": "Waiting line",
+    "waits": "Waits its turn",
+    "waitsFor": "Waits for {{name}}",
+    "waitsForForm": "Waits until you finish an open form",
+    "waitsForYou": "Waits for you",
+    "afterRestart": "These waited when ApplyCalm closed.",
+    "goOn": "Go on",
+    "start": "Start now",
+    "startRole": "Start {{role}} now",
+    "startStops": "Start now. The agent stops working on {{name}}.",
+    "noRoom": "Too many filled forms are open. Finish one of them first.",
+    "moveUp": "Move {{role}} up",
+    "moveDown": "Move {{role}} down",
+    "remove": "Remove from the line",
+    "removeRole": "Remove {{role}} from the line",
+    "place": "{{role}}, place {{place}} of {{total}}"
+  },
   "applications": {
     "addJob": "Add job",
     "intro": "Each application is one job. The agent finds where to apply, tailors a CV and fills the form, and you press Submit.",

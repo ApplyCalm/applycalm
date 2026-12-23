@@ -1,6 +1,7 @@
 // The browser each application's page stays in. A page that waits for the person, as a filled form
 // does, stays as it is while the next application's turn works in another one (ARCHITECTURE §4.1).
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import type { WebContents } from "electron";
 
 /** The pages kept besides the one the agent works in. Each costs memory. */
 export const MOST_KEPT = 5;
@@ -11,19 +12,23 @@ export interface KeptPages {
   readonly take: (application: number) => void;
   /** Whether `take` finds such tabs without one more than the app keeps. */
   readonly room: (application: number) => boolean;
+  /** The first page of the tabs that are `application`'s, if it has some. */
+  readonly pageOf: (application: number) => WebContents | undefined;
   /** The tabs beside each other that the agent works in now. None before the first is made. */
   readonly agentTabs: () => readonly number[];
   /** Whether the pane shows the agent's tabs, and not those of an application that waits. */
   readonly showsAgents: () => boolean;
 }
 
+type Beside = Pick<KeptPages, "agentTabs">;
+
 /** Whether `tabId` is one of the tabs of an application that waits, beside no page of the agent's. */
-export const waitsApart = (kept: KeptPages | undefined, tabId: number): boolean =>
+export const waitsApart = (kept: Beside | undefined, tabId: number): boolean =>
   kept !== undefined && !kept.agentTabs().includes(tabId);
 
 /** What tells the kept tabs' forms from those on the agent's. */
 export interface KeptForms {
-  readonly kept?: KeptPages;
+  readonly kept?: Beside;
   readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
 }
 
@@ -48,7 +53,9 @@ interface Tabs {
   readonly page: Page;
 }
 
-export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents"> {
+export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" | "pageOf"> {
+  /** The first page of the tabs that are `application`'s, if it has some. */
+  readonly pageOf: (application: number) => T["page"] | undefined;
   /** The agent's tabs, made when first asked for. */
   readonly agents: () => T;
   /** The agent's tabs, once there are some. */
@@ -84,6 +91,10 @@ export function keptTabs<T extends Tabs>(
   const next = (application: number) =>
     of(application) ?? (agents !== undefined && free(agents) ? agents : tabs.find(free));
   return {
+    pageOf: (application) => {
+      const page = of(application)?.page;
+      return page?.isDestroyed() === true ? undefined : page;
+    },
     agents: () => (agents ??= add()),
     made: () => agents,
     of,

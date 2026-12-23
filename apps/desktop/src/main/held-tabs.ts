@@ -61,12 +61,22 @@ export const pagesKept = (runs: Runs): PagesKept => ({
   tabsSwitched: (application) => refresh(runs.options, application),
 });
 
-/** What the held lines ask of the turns, the last tab user read from `lastUser`. */
-export function heldTabs(runs: Runs, lastUser: () => number | undefined): HeldTabs {
+/**
+ * What the held lines ask of the turns, the last tab user read from `lastUser`. `used` hears that
+ * the page of an application is the person's again.
+ */
+export function heldTabs(
+  runs: Runs,
+  lastUser: () => number | undefined,
+  used?: (application: number) => void,
+): HeldTabs {
   return {
     heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId, runs.options.kept),
     givePersonTab: (id?: number, tabId?: number) => givePersonTab(runs, id, tabId),
-    sentByPerson: (application: number) => sentByPerson(runs, application),
+    sentByPerson: (application: number) => {
+      sentByPerson(runs, application);
+      used?.(application);
+    },
     personHasTab: (application: number) => {
       const control = runs.control.get(application);
       return control?.owner === "person" && control.stopped !== true;

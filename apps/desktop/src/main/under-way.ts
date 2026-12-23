@@ -4,6 +4,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
+import { LINE_CHANNELS } from "../shared/waiting-line.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
 export type UnderWay = Set<Promise<unknown>>;
@@ -43,6 +44,8 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.askCvChanges,
   CHANNELS.keepCvSwitches,
   CHANNELS.skipJob,
+  LINE_CHANNELS.move,
+  LINE_CHANNELS.leave,
   CHANNELS.handBack,
   CHANNELS.moveApplication,
   CHANNELS.undoArchive,

@@ -41,6 +41,7 @@ import type { Status } from "../preview/model.ts";
 import { agentWantedFor, type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
 import { sentAnswer, sendTo } from "./send-files.ts";
 import { useAttachmentDialogs } from "./use-attachment-dialogs.ts";
+import { WaitingNotice } from "./WaitingNotice.tsx";
 
 interface ReadFailure {
   readonly error: unknown;
@@ -340,7 +341,6 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const { view, activity, reload, retry, off, attach } = job;
   const application = useLiveApplication(job, state.settings);
   const turn = activity === undefined ? view : activity;
-  const working = turn?.working === true;
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
   const handBack = activity === undefined && application?.handBack === true;
@@ -363,11 +363,12 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                     <Feed key={id} application={application} />
                   </>
                 )}
+                <WaitingNotice application={id} />
                 <QueuedComposer
                   application={id}
                   view={view}
                   settings={state.settings}
-                  working={working}
+                  working={turn?.working === true}
                   takesWords={turn?.takesWords === true}
                   off={off}
                   canSend={sendable}

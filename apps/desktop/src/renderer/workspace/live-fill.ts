@@ -120,7 +120,8 @@ export function drivingOf(view: JobView): Driving {
   const formReady =
     !view.fillDue && ready?.kind === "handoff" && ready.reason === "ready_to_submit";
   const reading = !view.fillDue && pageWaits(view);
-  const idle = !view.working && (view.fillDue || reading);
+  // One that waits in the line has its Hand back, or needs none until its turn is over.
+  const idle = !view.working && view.waitsInLine !== true && (view.fillDue || reading);
   return {
     agentDriving: view.working && handed === undefined && !view.personsTab,
     ...(view.working && !view.drives ? { agentReads: true } : {}),

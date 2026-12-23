@@ -5,6 +5,8 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { AgentChoice } from "./agent-choices.ts";
 import { AT_WORK } from "./applications.ts";
+import { changeStatus } from "./runs.ts";
+import { wake } from "./settle.ts";
 
 /** What the page showed as the person asked for the turn, which it starts with. */
 const Asked = Schema.Struct({
@@ -70,10 +72,15 @@ export const waitingLine = Effect.gen(function* () {
   }));
 });
 
-/** Puts `application` in the line. One already in it keeps its place, and a Hand back it had. */
+/**
+ * Puts `application` in the line, awake and in progress as a run that starts makes it. One already
+ * in it keeps its place, and a Hand back it had.
+ */
 export const joinLine = (application: number, { front, handedBack, ...asked }: Joins) =>
   Effect.gen(function* () {
     yield* dropDone;
+    yield* wake(application);
+    yield* changeStatus(application, "in_progress", ["needs_you"]);
     const sql = yield* SqlClient.SqlClient;
     const place = front === true ? sql`MIN(position) - 1` : sql`MAX(position) + 1`;
     yield* sql`

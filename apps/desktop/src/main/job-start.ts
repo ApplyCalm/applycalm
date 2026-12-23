@@ -20,14 +20,14 @@ export type StartResult =
   | { readonly kind: "notLink" };
 
 /**
- * `next`, whose first turn runs with `agent` unless the person picked an agent for the
+ * `next`, whose first turn runs with `chosen` unless the person picked an agent for the
  * application. The turns after it follow Settings, as every turn with no pick does.
  */
-function firstTurnWith(next: NextTurns, agent: RunAgent): NextTurns {
-  const chosen = choiceOf(agent);
+export function firstTurnWith(next: NextTurns, chosen: AgentChoice): NextTurns {
   let first = true;
   return {
     ...next,
+    asks: { ...next.asks, chosen },
     runTurn: (scope) => {
       const asked = first ? { ...scope, chosen } : scope;
       first = false;
@@ -100,7 +100,7 @@ export async function startSent(
  * default picked while that turn waits does not take what the person sent before.
  */
 export function startsOf(next: NextTurns, agentOf: (picked: undefined) => RunAgent) {
-  const asSent = () => firstTurnWith(next, agentOf(undefined));
+  const asSent = () => firstTurnWith(next, choiceOf(agentOf(undefined)));
   return {
     start: (sent: string, as?: StartsAs) => startJob(asSent(), sent, as),
     send: (sent: string, search: number | null) => startSent(asSent(), sent, search),

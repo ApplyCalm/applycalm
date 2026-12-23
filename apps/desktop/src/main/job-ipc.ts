@@ -10,9 +10,6 @@ import { lastQueued } from "@applycalm/core/message-steer";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { needsHandBack } from "@applycalm/core/page-waits";
 import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
-import { dropForms } from "@applycalm/browser-engine/held";
-import { handedTo } from "@applycalm/browser-engine/page-owners";
-import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
@@ -54,6 +51,7 @@ import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { serveHelpers } from "./helper-ipc.ts";
 import { handle } from "./ipc.ts";
+import { serveLine } from "./line-ipc.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
 import { serveTailored } from "./job-cv-ipc.ts";
 import { jobDocument } from "./job-document.ts";
@@ -150,17 +148,10 @@ function againUnlessAtWork(services: JobServices, id: number, current: Current):
 
 export type Ordered = ReturnType<typeof requestOrder>["ordered"];
 
-/**
- * The person's Hand back: their presses in the tab before it count no more, and every form still
- * held is dropped immediately (ARCHITECTURE §4.4). Only the next fill waits for earlier messages.
- */
+/** The person's Hand back. It counts at once, and only the next fill waits for earlier messages. */
 function handedBack(services: JobServices, application: string, ordered: Ordered) {
   const id = Number(application);
   return services.runs.handBack(id, () => {
-    personHandsBack(services.tab());
-    handedTo(services.tab(), id);
-    // The other applications' forms wait in tabs of their own.
-    dropForms(services.held.formsOf(id));
     const saved = services.workspace(handBack(id)).then(() => services.changed(id));
     const ready = ordered(application, async (current) => {
       await saved;
@@ -454,4 +445,5 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   serveMessages(window, services, ordered);
   serveRecord(window, services);
   serveSearches(window, services);
+  if (runs.line !== undefined) serveLine(window, runs.line);
 }

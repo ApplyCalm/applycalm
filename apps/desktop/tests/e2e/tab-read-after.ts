@@ -248,7 +248,7 @@ async function sentWhileHandBackWaits(page: WebContents, folder: string) {
     const { unlessAtWork, stillCurrent } = nextTurnsOf(runs, oneAtATime());
     const ready = Promise.withResolvers<{ link: string; current: Current }>();
     const current = stillCurrent(application);
-    const waiting = watchHandBack(runs, application, () => ready.promise, unlessAtWork);
+    const waiting = watchHandBack(runs, application, () => ready.promise, { unlessAtWork });
     const driven = runs.driven.get(application);
     assert.ok(driven?.run === "waiting");
     sentByPerson(runs, application);

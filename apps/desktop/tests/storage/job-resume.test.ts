@@ -13,7 +13,7 @@ import { moveApplication } from "@applycalm/core/tracking";
 import { ManagedRuntime } from "effect";
 import { goingTurns } from "../../src/main/job-going.ts";
 import type { NextTurns } from "../../src/main/job-next.ts";
-import { resumed } from "../../src/main/job-resume.ts";
+import { dueShown, resumed } from "../../src/main/job-resume.ts";
 import type { AnyScope } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
@@ -155,3 +155,14 @@ void test("a turn that waits to start does not once the person snoozed or settle
     await goOnAfterRestart(await workspace(goesOn));
     assert.deepEqual(steps, wholeTurns(last));
   }));
+
+void test("an application in the line offers no Continue, and offers Continue once it leaves", () => {
+  const due = { due: "job", left: true } as const;
+  assert.equal(dueShown(due, false).leftOver, true);
+  assert.equal(dueShown(due, true).leftOver, false);
+  const waits = dueShown(due, false, "waits");
+  assert.deepEqual([waits.waitsInLine, waits.leftOver, waits.turnDue], [true, false, true]);
+  // The person took it out of the line, so its turn waits for them again.
+  assert.equal(dueShown(due, true, "out").leftOver, true);
+  assert.equal(dueShown({ due: "none", left: false }, true, "out").leftOver, false);
+});

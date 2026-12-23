@@ -482,8 +482,13 @@ export const JobViewSchema = Schema.Struct({
   fillDue: Schema.Boolean,
   /** Whether any turn is due, which Try again starts while no turn works. */
   turnDue: Schema.Boolean,
-  /** Whether the due turn never started before the app last closed, so the feed offers Continue. */
+  /**
+   * Whether the due turn never started before the app last closed or the application left the line,
+   * so the feed offers Continue.
+   */
   leftOver: Schema.Boolean,
+  /** Whether the application waits in the line for its turn (shared/waiting-line.ts). */
+  waitsInLine: Schema.optionalKey(Schema.Literal(true)),
   /**
    * What the person wrote to the agent, the first first, each with when they sent it and the
    * files they attached to it.

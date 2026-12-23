@@ -11,7 +11,6 @@ import {
   type FillOwner,
   freeFor,
   runBegan,
-  unsentSince,
 } from "./fill-control.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
@@ -46,7 +45,10 @@ import {
 import { cleanup, jobUnderWay } from "./turn-ends.ts";
 import type { PersonActs } from "./job-approvals.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
-import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
+import type { LineUp, NextTurns } from "./job-next.ts";
+import { type Confirmed, confirmedTurns, goOn, turnThenFit } from "./job-next.ts";
+import type { JobLine } from "./job-line.ts";
+import { linedTurns } from "./job-line-start.ts";
 import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import type { FieldReads } from "./job-pointed.ts";
 import { type Going, withGoing } from "./job-going.ts";
@@ -71,9 +73,10 @@ import {
   personDrives,
 } from "./job-tools.ts";
 import { type Endings, endings } from "./job-remove.ts";
-import { type Resumed, resumed } from "./job-resume.ts";
+import type { Resumed } from "./job-resume.ts";
 import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import type { KeptPages } from "./kept-tabs.ts";
+import { latestRequest } from "./current-request.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { ownSetupAsks } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
@@ -206,6 +209,10 @@ interface Begun {
 
 export interface JobRuns
   extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, PersonActs, Moves, PagesKept {
+  /** The applications that wait for the one the agent works on. None with one tab for all. */
+  readonly line?: JobLine | undefined;
+  /** The person pressed in a page of `application`, or moved it from the browser bar. */
+  readonly used: (application: number) => void;
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -412,16 +419,9 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
  * asked, when no turn works, or when no turn of its own application works. Each is asked in the
  * queue, as the turn would start, so a turn started since counts.
  */
-export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
+export function nextTurnsOf(runs: Runs, starting: OneAtATime, line?: LineUp) {
   const { options, working } = runs;
-  let latest: { application: number; continuing: boolean } | undefined;
-  const stillCurrent = (application: number): Current => {
-    const [before, control] = [latest, runs.control.get(application)];
-    const still = () =>
-      runs.control.get(application) === control &&
-      (latest === before || (latest?.application === application && !latest.continuing));
-    return Object.assign(still, { unsent: unsentSince(runs, application) });
-  };
+  const { stillCurrent, takes } = latestRequest(runs, line !== undefined);
   // A later turn may already have stopped by the time the old tools finish closing.
   const pending = new Map<number, { application: number }>();
   const queued = async (scope: AnyScope, when: () => boolean, continuing = false) => {
@@ -431,7 +431,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     const turn = queuedTurn(runs, starting, scope, {
       when,
       claim: () => {
-        latest = request;
+        takes(request);
         pending.set(application, request);
       },
     });
@@ -450,12 +450,13 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     playbooks: options.playbooks,
     appLanguage: options.appLanguage,
     underWay: runs.quitting.turns,
+    line,
     runTurn: (scope) => queued(scope, () => true),
     runIfIdle: (scope) =>
       queued(scope, () => idleFor(runs, scope, anyWorking), "sequence" in scope),
   };
   const unlessAtWork = (current: Current, handBack?: Driven): NextTurns => ({
-    ...whileAllowed(next, current),
+    ...whileAllowed({ ...next, asks: { front: true, stands: current } }, current),
     runTurn: (scope) => {
       const asked = { ...scope, unsent: current.unsent, allowed: current.allowed };
       const fill = handBack && "fillSite" in scope ? { ...asked, handBack } : asked;
@@ -463,7 +464,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     },
   });
   const retry = (current: Current): NextTurns => ({
-    ...whileAllowed(next, current),
+    ...whileAllowed({ ...next, asks: { front: true, stands: current, again: true } }, current),
     runTurn: (scope) => {
       const free = () => current() && !activityOf(runs, scope.application).working;
       const { ...asks } = current;
@@ -479,31 +480,36 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const readers = tabReaders(options);
   const runs = sharedRuns(options, readers);
   const starting = oneAtATime();
-  const turns = nextTurnsOf(runs, starting);
-  const { next, unlessAtWork, stillCurrent, retry, anyWorking } = turns;
-  const { kept, ...resumes } = resumed(runs, turns);
+  const turns = linedTurns(runs, starting);
+  const { next, unlessAtWork, retry, anyWorking, line } = turns;
+  const { kept, ...resumes } = turns.resumes;
   return withGoing(runs, {
+    line,
+    used: turns.used,
     ...startsOf(next, options.agentOf),
-    goOn: (application, link, confirmed, current = stillCurrent(application)) => {
+    goOn: (application, link, confirmed, current = resumes.stillCurrent(application)) => {
       const again = retry(current);
       return goOn(confirmed ? confirmedTurns(again, confirmed) : again, application, link);
     },
     goOnUnlessAtWork: (application, link, current) =>
       goOn(unlessAtWork(current), application, link),
     ...resumes,
-    handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
-    turnThenFit: (scope) => turnThenFit(whileAllowed(next, scope), scope),
+    handBack: (id, ready) => watchHandBack(runs, id, ready, turns.handsBack),
+    turnThenFit: (scope) =>
+      turnThenFit(whileAllowed({ ...next, asks: { front: true } }, scope), scope),
     stop: (id) => stopByPerson(runs, id),
     ...helperActs(runs),
     ...runs.approvals,
     ...noMoves(),
     leaveWork: (application, move, latest) =>
-      starting.inTurn(() => leaveWork(runs, application, move, latest)),
+      turns.freeing(starting.inTurn(() => leaveWork(runs, application, move, latest))),
     settle: (application) =>
-      cleanup([
-        () => cancelWaiting(runs, application),
-        () => settleClosed(runs, starting, application),
-      ]),
+      turns.freeing(
+        cleanup([
+          () => cancelWaiting(runs, application),
+          () => settleClosed(runs, starting, application),
+        ]),
+      ),
     working: (application) => runs.working.has(application),
     answeredAtWork: (id, current) => answeredAtWork(runs, id, current),
     anyWorking,
@@ -520,7 +526,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     ...tabUsers(readers),
     runForHold: (id) => heldRun(runs, id),
     personDrives: () => personDrives(runs),
-    ...heldTabs(runs, () => readers.currentApplication()),
-    ...endings(runs, starting),
+    ...heldTabs(runs, () => readers.currentApplication(), turns.used),
+    ...endings(runs, starting, line),
   });
 }

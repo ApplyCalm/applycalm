@@ -1,0 +1,97 @@
+// The rows of the waiting line. Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { lineRows, runningName, unreadJobs } from "../../../src/renderer/frame/line-rows.ts";
+
+const jobs = [
+  { id: "1", role: "Baker", company: "Nimbus Bakery" },
+  { id: "2", role: "مهندسة خرائط", company: "شركة النورس" },
+  { id: "3", role: "Mapmaker", company: "" },
+  { id: "4", role: "Gardener", company: "Fern & Co" },
+  { id: "5", role: "New application", company: "" },
+  { id: "6", role: "New application", company: "" },
+  { id: "7", role: "The map shop", company: "" },
+];
+const unread = unreadJobs(
+  [
+    { id: "1", role: "Baker", sourceUrl: "https://nimbus.example/jobs/1" },
+    { id: "5", role: null, sourceUrl: "https://www.kelp.example/jobs?id=7#apply" },
+    { id: "6", role: null, sourceUrl: null },
+    { id: "7", role: null, sourceUrl: "https://atlas.example/jobs/7" },
+  ],
+  [
+    { applicationId: "5", name: null },
+    { applicationId: "7", name: "The map shop" },
+  ],
+);
+const known = { jobs, unread };
+const entry = (application: string, why: "turn" | "forms" | "restart" = "turn", room = true) => ({
+  application,
+  why,
+  room,
+});
+
+void test("each application waits for the one right before it, by company or else by role", () => {
+  const line = { running: "1", entries: [entry("2"), entry("3"), entry("4"), entry("9")] };
+  assert.deepEqual(
+    lineRows(line, known).map(({ role, after }) => [role, after]),
+    [
+      ["مهندسة خرائط", "Nimbus Bakery"],
+      ["Mapmaker", "شركة النورس"],
+      ["Gardener", "Mapmaker"],
+      ["", "Fern & Co"],
+    ],
+  );
+  assert.equal(runningName(line, known), "Nimbus Bakery");
+  assert.equal(runningName({ running: null, entries: [] }, known), undefined);
+});
+
+void test("none waits for an application that starts nothing until the person asks", () => {
+  const line = {
+    running: "1",
+    entries: [entry("2", "restart"), entry("3"), entry("4", "forms", false)],
+  };
+  assert.deepEqual(
+    lineRows(line, known).map(({ why, after, room }) => [why, after, room]),
+    [
+      ["restart", undefined, true],
+      ["turn", "Nimbus Bakery", true],
+      ["forms", undefined, false],
+    ],
+  );
+});
+
+void test("a step up or down goes one place, and none leads past an end", () => {
+  const rows = lineRows({ running: null, entries: [entry("1"), entry("2"), entry("3")] }, known);
+  assert.deepEqual(
+    rows.map(({ up, down }) => [up, down]),
+    [
+      [undefined, { before: "3" }],
+      [{ before: "1" }, { before: null }],
+      [{ before: "2" }, undefined],
+    ],
+  );
+});
+
+void test("an application whose job the agent has not read goes by its link", () => {
+  const line = { running: "5", entries: [entry("6"), entry("5"), entry("2")] };
+  assert.deepEqual(
+    lineRows(line, known).map(({ role, after }) => [role, after]),
+    [
+      ["New application", "kelp.example/jobs?id=7"],
+      ["kelp.example/jobs?id=7", undefined],
+      ["مهندسة خرائط", "kelp.example/jobs?id=7"],
+    ],
+  );
+});
+
+void test("an unread job the person renamed goes by their name for it", () => {
+  const line = { running: null, entries: [entry("7"), entry("2")] };
+  assert.deepEqual(
+    lineRows(line, known).map(({ role, after }) => [role, after]),
+    [
+      ["The map shop", undefined],
+      ["مهندسة خرائط", "The map shop"],
+    ],
+  );
+});
