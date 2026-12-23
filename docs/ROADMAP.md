@@ -158,7 +158,7 @@ Prepare five applications on the desktop, walk away, and finish all five from a 
 - [ ] An MCP endpoint for outside agents, under the same guard.
 - [ ] An "Open in ApplyCalm" link that carries a job address.
 - [ ] Optional status tracking from the user's inbox.
-- [ ] More CV templates.
+- [x] More CV templates. Compact and Modern stand beside Classic, and each CV keeps the one the user picks.
 - [ ] Add profiles for more agents from the ACP registry.
 - [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P5**, as the owner chose on 2026-12-01.
 
