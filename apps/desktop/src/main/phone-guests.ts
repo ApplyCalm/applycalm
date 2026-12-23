@@ -150,12 +150,12 @@ export class PhoneGuests {
   /** Ends every connection, as Phone access is turned off or the app quits. */
   sendAway(): Promise<void> {
     return this.#steps.inTurn(async () => {
-      await this.#turnAway();
-      for (const [id, guest] of this.#here) {
-        cut(guest);
-        await this.#options.workspace(sawPhone(id));
-      }
+      const here = [...this.#here];
       this.#here.clear();
+      // Every phone is cut before anything is saved, which can fail.
+      for (const [, guest] of here) cut(guest);
+      await this.#turnAway();
+      for (const [id] of here) await this.#options.workspace(sawPhone(id));
     });
   }
 

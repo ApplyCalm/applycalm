@@ -1,18 +1,20 @@
 // Phone access from end to end inside the main process: a scripted phone on a real socket, a real
 // workspace and real settings. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
 import { PHONE_KEY_FILE } from "../../src/main/phone-key.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
 import { readSettings, settingsKeeper } from "../../src/main/settings-store.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { PairingShown } from "../../src/shared/phones.ts";
 import { scriptedPhone } from "../scripted-phone.ts";
 import { testFolder } from "./folder.ts";
@@ -23,6 +25,7 @@ const HERE = "127.0.0.1";
 interface Desk {
   readonly access: PhoneAccess;
   readonly data: string;
+  readonly workspace: Workspace;
   readonly faults: unknown[];
   /** The view once `fits` says it is the one looked for. */
   readonly until: <T>(
@@ -35,11 +38,12 @@ interface Desk {
 async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<Desk> {
   const file = join(data, "settings.json");
   const { settings } = await readSettings(file, ["en"]);
+  const workspace = openWorkspace(join(data, "workspace"));
   const faults: unknown[] = [];
   let news = Promise.withResolvers<void>();
   const access = new PhoneAccess({
     data,
-    workspace: openWorkspace(join(data, "workspace")),
+    workspace,
     settings: settingsKeeper(file, settings),
     addresses: () => desk.addresses,
     changed: () => {
@@ -51,6 +55,7 @@ async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<Desk> {
   const desk: Desk = {
     access,
     data,
+    workspace,
     faults,
     addresses: [HERE],
     until: async (fits) => {
@@ -297,6 +302,38 @@ void test("turning Phone access off ends the connections and keeps the phones an
   assert.deepEqual([...desk.faults, ...next.faults, ...third.faults], []);
 });
 
+void test("Phone access goes off though the time a phone was last here cannot be saved", async () => {
+  const desk = await deskOn();
+  await desk.access.turn(true);
+  const { phone, invite } = await paired(desk, "Rana’s phone");
+  await desk.workspace(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`DROP TABLE paired_devices`;
+    }),
+  );
+  await assert.rejects(desk.access.turn(false));
+  assert.deepEqual(await phone.next(), { type: "closed" });
+  assert.deepEqual(await scriptedPhone(invite, phone.own).next(), { type: "closed" });
+  const { settings } = await readSettings(join(desk.data, "settings.json"), ["en"]);
+  assert.equal(settings.phones?.on, false);
+});
+
+void test("On works after an Off that could not be saved", async () => {
+  const desk = await deskOn();
+  await desk.access.turn(true);
+  // A folder where the settings are written first.
+  const inTheWay = join(desk.data, "settings.json.next");
+  mkdirSync(inTheWay);
+  const off = desk.until(({ access }) => (access.state === "off" ? true : undefined));
+  await assert.rejects(desk.access.turn(false));
+  await off;
+  rmdirSync(inTheWay);
+  await desk.access.turn(true);
+  assert.deepEqual((await desk.access.view()).access, { state: "on" });
+  await desk.access.quit();
+});
+
 void test("no network, a port another program holds and a broken key are each said", async () => {
   const desk = await deskOn();
   mock.timers.enable({ apis: ["setInterval"] });
@@ -304,6 +341,20 @@ void test("no network, a port another program holds and a broken key are each sa
     desk.addresses = [];
     await desk.access.turn(true);
     assert.deepEqual((await desk.access.view()).access, { state: "noAddress" });
+    desk.addresses = [HERE];
+    mock.timers.tick(10_000);
+    await desk.until(({ access }) => (access.state === "on" ? true : undefined));
+    const hasty = scriptedPhone(await newInvite(desk));
+    assert.deepEqual(await hasty.next(), { type: "opened" });
+    await hasty.ask("Hasty phone");
+    await asking(desk);
+    await hasty.next();
+    // The question goes with the network, as no new code can take its place.
+    desk.addresses = [];
+    mock.timers.tick(10_000);
+    await desk.until(({ access }) => (access.state === "noAddress" ? true : undefined));
+    assert.deepEqual(await hasty.next(), { type: "closed" });
+    assert.equal((await desk.access.view()).pairing, null);
     desk.addresses = [HERE];
     mock.timers.tick(10_000);
     await desk.until(({ access }) => (access.state === "on" ? true : undefined));
