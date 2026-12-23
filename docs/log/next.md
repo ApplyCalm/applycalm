@@ -461,6 +461,9 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 525. Let a person point at one box of a group of checkboxes. The group is one question now, and their words say which box they mean (council on `field-picker`).
 526. Tell two fields of one name apart in a draft by their heading. `fieldKey` in `apps/desktop/src/renderer/workspace/field-draft.ts` leaves the heading out, so on a form that changes steps without a new address, the second field reads as added already and isn't. Its chip then needs the heading too (council on `field-picker`).
 527. Find a pointed field again after an answer that stands in its own question was chosen, such as "Yes" in "Do you have a licence? (Yes/No)". The answer is cut from the name, so the agent is told the field was not found and looks for the question itself (council on `field-picker`).
+528. Keep from the page a key or click of the person's that matches the agent's own input at that very moment while they point. It counts for no form today, but the page still hears it (council on `field-picker`).
+529. Show a site's address in its own letters beside its `xn--` form, so a person who confirms a Japanese or Hebrew site can read it. Keep the `xn--` form in view, as two alphabets can look the same (builder of `any-language-forms`).
+530. Read "Start assessment", "Take the test" and the like as a further step on a page of thanks, in all 36 languages. Only a button that says it goes on to something counts today (builder of `any-language-forms`).
 
 ## Job searches
 
