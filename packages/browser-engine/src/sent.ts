@@ -3,6 +3,7 @@
 import type { OnBeforeRequestListenerDetails, WebContents } from "electron";
 import {
   letGoJust,
+  noteSaved,
   noteSocket,
   pageGone,
   pressedPages,
@@ -70,6 +71,9 @@ function weighWorkers(details: OnBeforeRequestListenerDetails, sent: Sent, at: n
   // the agent's press may still count in another tab of its site.
   if (pages.some((page) => mayPost(page, at) || letGoJust(page, at))) return true;
   const fate = weighNobodys(sent, at, of);
+  // A worker that names no site may be any page's, so its send is no save of one.
+  const own = fate === "pass" && URL.canParse(referrer) ? pages : [];
+  for (const page of own) noteSaved(page, sent, at);
   if (fate === "hold") for (const page of pressedPages(at).filter(of)) refuseWorkers(page);
   return fate === "pass";
 }

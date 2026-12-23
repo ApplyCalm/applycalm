@@ -16,7 +16,7 @@ import { drawnOver } from "./covered.ts";
 import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
-import { heldChange, holdOnForm, typedChange } from "./held-step.ts";
+import { heldChange, holdOnFile, leftChange, typedChange } from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -193,7 +193,10 @@ async function choose(
 ): Promise<ActResult> {
   if (control.tag.toLowerCase() !== "select") {
     if (!opensDrawnList(control)) return { refused: "drawn_list" };
-    return chooseCombobox(element, control, option, { ...workingOf(state), timeout: ACT_MS });
+    const working = workingOf(state);
+    return leftChange(working, () =>
+      chooseCombobox(element, control, option, { ...working, timeout: ACT_MS }),
+    );
   }
   const options = await element.evaluate((node: PageNode) =>
     Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
@@ -270,7 +273,7 @@ async function perform(
     const press = () => pressKey(element, act.key, state);
     return keyPicks(control, act.key)
       ? heldChange(element, working, press)
-      : asAgent(state.page, press);
+      : leftChange(working, () => asAgent(state.page, press));
   }
   const change = async () => {
     if (act.kind === "type") await element.fill(act.text, timeout);
@@ -280,8 +283,8 @@ async function perform(
   };
   // The page hears a tick, and its label's click, and may send its form for either.
   if (act.kind === "check") await heldChange(element, working, change);
-  else if (act.kind === "upload") await heldChange(element, working, change, holdOnForm);
-  else await typedChange(element, working, change);
+  else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
+  else await typedChange(element, act.text, working, change);
   return ACTED;
 }
 

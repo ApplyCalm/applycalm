@@ -26,9 +26,64 @@
         <label>Baker's name <input name="baker" aria-required="true" /></label>
         <label>Baker's town <input name="town" aria-required="true" /></label>
       </form>
-      <!-- Asks its site about the one answer it was given. -->
+      <!-- Asks its site about the answer it was just given. -->
       <form data-sends="checks" method="post" action="/applications">
         <label>Your street <input name="street" required /></label>
+        <label>Your town <input name="town" required /></label>
+      </form>
+      <!-- Has one answer, so what carries that carries the whole form. -->
+      <form data-sends="alone" method="post" action="/applications">
+        <label>Your phone <input name="phone" required /></label>
+      </form>
+      <!-- The same, in a box drawn of parts. -->
+      <form data-sends="drawn" method="post" action="/applications">
+        <div contenteditable role="textbox" aria-label="Why us" aria-required="true"></div>
+      </form>
+      <!-- Keeps its answers from the first on, and still asks for one in a box drawn of parts. -->
+      <form data-sends="misses" method="post" action="/applications">
+        <label>Your oven <input name="oven" required /></label>
+        <div contenteditable role="textbox" aria-label="Why ovens" aria-required="true"></div>
+      </form>
+      <!-- Tells its site only of an answer that was taken out. -->
+      <form data-sends="clears" method="post" action="/applications">
+        <label>First loaf <input name="first_loaf" required /></label>
+        <label>Next loaf <input name="next_loaf" required /></label>
+      </form>
+      <!-- Sends itself once whole, though it still asks for what no one sees or its box never shows. -->
+      <form data-sends="shown" method="post" action="/applications">
+        <label>Shown name <input name="shown_name" required /></label>
+        <label>Shown town <input name="shown_town" required /></label>
+        <label>Shown skills <input role="combobox" name="shown_skills" required /></label>
+        <label>Shown visa <input name="shown_visa" aria-required="true" disabled /></label>
+        <div hidden>
+          <label>Last bakery <input name="last_bakery" required /></label>
+        </div>
+      </form>
+      <!-- Sends itself once whole and the last answer is left. -->
+      <form data-sends="left" data-hears="change" method="post" action="/applications">
+        <label>Left name <input name="left_name" required /></label>
+        <label>Left town <input name="left_town" required /></label>
+      </form>
+      <!-- Sends itself once whole, with a field of it in a part of the page of its own. -->
+      <form data-sends="parts" method="post" action="/applications">
+        <x-field data-label="Part name" data-name="part_name"></x-field>
+        <label>Part motto <input name="part_motto" /></label>
+      </form>
+      <form data-sends="parts" method="post" action="/applications">
+        <label>Outer name <input name="outer_name" value="Mira Haddad" required /></label>
+        <x-field data-label="Outer motto" data-name="outer_motto" data-optional></x-field>
+      </form>
+      <!-- Keeps its answers from the first on, and still asks for a tick and a choice. -->
+      <form data-sends="ticks" method="post" action="/applications">
+        <label>Tick name <input name="tick_name" aria-required="true" /></label>
+        <label>Tick motto <input name="tick_motto" /></label>
+        <label><input type="checkbox" name="tick_agree" aria-required="true" /> I agree</label>
+        <label><input type="radio" name="tick_shift" aria-required="true" /> Dawn</label>
+      </form>
+      <!-- Keeps each answer through its service worker. -->
+      <form data-sends="works" method="post" action="/applications">
+        <label>Worker's name <input name="worker_name" required /></label>
+        <label>Worker's town <input name="worker_town" required /></label>
       </form>
       <!-- Marks no field as required, so nothing tells when it is whole. -->
       <form data-sends="unmarked" method="post" action="/applications">
@@ -37,15 +92,44 @@
       </form>
     </main>
     <script>
-      const filled = (form) => [...form.elements].every((one) => !one.required || one.value !== "");
-      document.addEventListener("input", ({ target }) => {
-        const { form } = target;
-        const { sends } = form.dataset;
-        if (sends === "whole" && !filled(form)) return;
-        const body =
-          sends === "checks" ? JSON.stringify({ value: target.value }) : new FormData(form);
-        void fetch(`/typed/${sends}`, { method: "POST", body }).catch(() => undefined);
-      });
+      customElements.define(
+        "x-field",
+        class extends HTMLElement {
+          connectedCallback() {
+            const { label, name, optional } = this.dataset;
+            const needs = optional === undefined ? 'required value="Mira Haddad"' : "";
+            this.attachShadow({
+              mode: "open",
+            }).innerHTML = `<label>${label} <input name="${name}" ${needs} /></label>`;
+          }
+        },
+      );
+      const missing = (one) => one.required && one.value === "" && one.role !== "combobox";
+      const filled = (form) =>
+        ![...form.elements].some((one) => missing(one) && one.closest("[hidden]") === null);
+      const partsOf = (form) => {
+        const inside = form.querySelector("x-field").shadowRoot.querySelector("input");
+        return new URLSearchParams([inside, form.elements[0]].map((one) => [one.name, one.value]));
+      };
+      const hears = ({ type, target }) => {
+        const form = target.closest("form");
+        if (form.dataset.sends === "parts" && [...partsOf(form).values()].includes("")) return;
+        const { sends, hears = "input" } = form.dataset;
+        if (type !== hears) return;
+        const said = target.value ?? target.textContent;
+        if (["whole", "shown", "left"].includes(sends) && !filled(form)) return;
+        if (sends === "checks" && target.name !== "town") return;
+        if (sends === "clears" && said !== "") return;
+        const body = ["checks", "alone", "drawn"].includes(sends)
+          ? JSON.stringify({ value: said })
+          : sends === "parts"
+            ? partsOf(form)
+            : new FormData(form);
+        const by = sends === "works" ? "?by=worker" : "";
+        void fetch(`/typed/${sends}${by}`, { method: "POST", body }).catch(() => undefined);
+      };
+      document.addEventListener("input", hears);
+      document.addEventListener("change", hears);
     </script>
   </body>
 </html>

@@ -95,9 +95,9 @@ export async function formOf(element: ElementHandle, sends: boolean): Promise<Pr
 }
 
 // A shorter answer, such as "Yes", may stand in anything a page sends.
-const LEAST_CHARS = 4;
+export const LEAST_CHARS = 4;
 // The inputs that hold words of the person's. A tick or a choice says little by itself.
-const WORDED = ["text", "email", "tel", "url", "search", "number"];
+export const WORDED = ["text", "email", "tel", "url", "search", "number"];
 
 /** What the fields of the page of `node` hold, in open shadow roots too, or null when unread. */
 function answersOnPage(
