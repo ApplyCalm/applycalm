@@ -2,7 +2,13 @@
 // (ARCHITECTURE §3.3): that it asked, and how that ended.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerApproval, askApproval, endTurn, NoSuchApproval } from "../src/approvals.ts";
+import {
+  answerApproval,
+  askApproval,
+  endTurn,
+  NoSuchApproval,
+  yesNotHeard,
+} from "../src/approvals.ts";
 import { attentionOf } from "../src/attention.ts";
 import { handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
@@ -41,6 +47,22 @@ void test("a request waits on the person, and their yes puts the agent back to w
     assert.deepEqual(await lastEvents(folder, application, 2), [
       { kind: "approval", number: 1, asks: "command", at },
       { kind: "approvalAnswer", number: 1, answer: "allowed", at },
+    ]);
+  }));
+
+void test("a yes its agent was gone for is corrected, also once the run is over", () =>
+  inFolder(async (folder) => {
+    const { application, run, number } = await asked(folder);
+    await atTime(folder, NOW, answerApproval(run, number, "allowed"));
+    const second = await atTime(folder, NOW, askApproval(run, { asks: "files" }));
+    await atTime(folder, NOW, answerApproval(run, second, "allowed"));
+    await inStore(folder, endTurn(run, "ended"));
+    await inStore(folder, yesNotHeard(run, second));
+    assert.deepEqual(await lastEvents(folder, application, 4), [
+      { kind: "approval", number: 1, asks: "command", at },
+      { kind: "approvalAnswer", number: 1, answer: "allowed", at },
+      { kind: "approval", number: 2, asks: "files", at },
+      { kind: "approvalAnswer", number: 2, answer: "unanswered", at },
     ]);
   }));
 

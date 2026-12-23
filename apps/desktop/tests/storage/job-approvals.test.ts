@@ -40,8 +40,15 @@ async function asking(workspace: Workspace, folder: string) {
   const ended = new AbortController();
   const failures: unknown[] = [];
   let shown = Promise.withResolvers<void>();
+  // What happens once the next piece of work on the workspace has begun, if anything.
+  const next: { write?: () => void } = {};
   const live = approvals({
     ...options,
+    workspace: (effect) => {
+      const work = workspace(effect);
+      next.write?.();
+      return work;
+    },
     takeFailed: (error) => failures.push(error),
     cleanupFailed: assert.ifError,
     changed: (id) => {
@@ -50,6 +57,7 @@ async function asking(workspace: Workspace, folder: string) {
     },
   });
   const turn = { application, run, ended: ended.signal, onSite: async () => site.held };
+  const saved = async () => (await workspace(runsOf(application))).at(-1)?.events ?? [];
   return {
     application,
     run,
@@ -66,9 +74,9 @@ async function asking(workspace: Workspace, folder: string) {
     },
     /** How each request of the run ended, the first first. */
     kept: async () =>
-      ((await workspace(runsOf(application))).at(-1)?.events ?? []).flatMap((event) =>
-        event.kind === "approvalAnswer" ? [event.answer] : [],
-      ),
+      (await saved()).flatMap((event) => (event.kind === "approvalAnswer" ? [event.answer] : [])),
+    turn,
+    next,
     status: () => workspace(statusOf(application)),
   };
 }
@@ -175,6 +183,35 @@ void test("a yes on a site taken back a moment before is a no", () =>
     live.answerApproval(application, { run, number: 1, allowed: true });
     assert.deepEqual(await heard, { allowed: false });
     assert.deepEqual(await kept(), ["unanswered"]);
+  }));
+
+void test("a site taken back while a request is being kept refuses it, and no card opens", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, site, turn, live, ask, kept } = await asking(workspace, folder);
+    turn.onSite = async () => {
+      // The person takes the site back right after the first look, before the request can wait.
+      turn.onSite = async () => site.held;
+      site.held = false;
+      await live.siteTakenBack();
+      return true;
+    };
+    const { heard } = await ask(COMMAND);
+    assert.deepEqual(live.waitingApprovals(application), []);
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(await kept(), ["unanswered"]);
+  }));
+
+void test("a yes the agent stopped waiting for as it was kept is not kept as one", () =>
+  inWorkspace(async (workspace, folder) => {
+    const held = await asking(workspace, folder);
+    const { application, run, live, ask, kept, status } = held;
+    const gone = new AbortController();
+    const { heard } = await ask(COMMAND, gone.signal);
+    held.next.write = () => gone.abort();
+    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(await kept(), ["unanswered"]);
+    assert.equal(await status(), "in_progress");
   }));
 
 void test("a page that goes refuses all that waits", () =>
