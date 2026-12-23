@@ -1,0 +1,45 @@
+// Which site a frame counts as for layer 6 (ARCHITECTURE §4.5), and what the agent hears of a field
+// in a frame of a site the person has not confirmed. A change here is the owner's to read line by
+// line (AGENTS.md, rule 28).
+import type { Frame } from "playwright-core";
+import type { ActResult } from "./act.ts";
+import { onConfirmedSite, siteOf } from "./guard/site.ts";
+
+const BLANK = new Set(["about:blank", "about:srcdoc"]);
+
+/** Whether its page may read into the frame `node`, which gives nothing of one of another site. */
+const readsInto = (node: unknown): boolean =>
+  typeof node === "object" &&
+  node !== null &&
+  "contentDocument" in node &&
+  node.contentDocument !== null;
+
+/**
+ * The address whose site `frame` is on. A blank frame its page writes itself, which that page may
+ * read into, is part of that page. One no page may read into, as in a sandbox, keeps its own.
+ */
+export async function addressOf(frame: Frame): Promise<string> {
+  const parent = frame.parentFrame();
+  if (parent === null || !BLANK.has(frame.url())) return frame.url();
+  const element = await frame.frameElement();
+  try {
+    return (await element.evaluate(readsInto)) ? await addressOf(parent) : frame.url();
+  } finally {
+    await element.dispose();
+  }
+}
+
+/**
+ * The act is the person's, for `reason`. A field refused in a frame at `address` says when the page
+ * holding the frame is on a confirmed site, so the person can be asked about that frame alone.
+ */
+export function handedOver(
+  reason: "button_needs_human" | "site_not_confirmed",
+  { frame, address }: { readonly frame: Frame; readonly address: string },
+  confirmedSites: readonly string[],
+): ActResult {
+  const framed = reason === "site_not_confirmed" && frame.parentFrame() !== null;
+  if (!framed || !onConfirmedSite(frame.page().url(), confirmedSites)) return { handoff: reason };
+  const asks = siteOf(address) === undefined ? {} : { frame: address };
+  return { handoff: reason, pageConfirmed: true, ...asks };
+}

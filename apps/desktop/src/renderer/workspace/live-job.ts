@@ -370,16 +370,23 @@ function fitWaits(view: JobView): boolean {
 const cvWaits = (view: JobView): boolean =>
   view.tailored !== null && lastOnTailoring(view)?.kind !== "tailorApproved" && !revising(view);
 
-/** The site the latest card asked about, and whether the person confirmed it, if they did. */
+/**
+ * The site of the form, which the latest card but a frame's asked about, and whether the person
+ * confirmed it, if they did. A frame's card waits on them too.
+ */
 function siteOf(view: JobView): Pick<Application, "site" | "siteConfirmed" | "waiting"> {
   const events = view.runs.flatMap((run) => run.events);
-  const at = events.findLastIndex((event) => event.kind === "site");
+  const last = events.findLast((event) => event.kind === "site" || event.kind === "siteAnswer");
+  const waits = last?.kind === "site" && last.framed ? { waiting: "site" as const } : {};
+  const at = events.findLastIndex((event) => event.kind === "site" && !event.framed);
   const ask = events[at];
   if (ask?.kind !== "site") return { siteConfirmed: false };
   const reply = events.slice(at + 1).find((event) => event.kind === "siteAnswer");
   if (reply?.kind !== "siteAnswer")
     return { site: ask.domain, siteConfirmed: false, waiting: "site" };
-  return reply.confirmed ? { site: ask.domain, siteConfirmed: true } : { siteConfirmed: false };
+  return reply.confirmed
+    ? { site: ask.domain, siteConfirmed: true, ...waits }
+    : { siteConfirmed: false, ...waits };
 }
 
 /** Whether a prepared pack or email draft is ready for the person to mark as applied. */

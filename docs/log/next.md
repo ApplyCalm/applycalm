@@ -41,7 +41,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 37. Done.
 38. Done.
 39. Done.
-40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
+40. Done.
 41. Done.
 42. Done.
 43. Done.
@@ -182,7 +182,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 178. Done.
 179. Keep the guard's readings of a group between calls, to read a long question faster (rule 28; `ask-sensitive`).
 180. Done.
-181. Route a fill's first turn to a form framed from another site, and let a confirmed page's about:blank or srcdoc frame take typing (rule 28; `site-origin`).
+181. Done.
 182. Mark in a read each page and frame on a site not confirmed, and refuse in `ac_ask_user` a question for a field there, as its words then say (rule 28; `site-origin`).
 183. Done.
 184. End a move to a part of the same page, such as `#benefits`, when the tab gets there, not at its time limit.

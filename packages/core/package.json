@@ -23,6 +23,7 @@
     "./tailor": "./src/tailor.ts",
     "./tailor-ask": "./src/tailor-ask.ts",
     "./fit": "./src/fit.ts",
+    "./frame-ask": "./src/frame-ask.ts",
     "./fill": "./src/fill.ts",
     "./page-waits": "./src/page-waits.ts",
     "./questions": "./src/questions.ts",

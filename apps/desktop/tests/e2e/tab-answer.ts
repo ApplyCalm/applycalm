@@ -6,7 +6,8 @@ import { dropForms, holdForm } from "@applycalm/browser-engine/held";
 import { startFromWords } from "@applycalm/core/messages";
 import { listApplications, statusOf } from "@applycalm/core/applications";
 import { moveApplication } from "@applycalm/core/tracking";
-import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
+import { needsHandBack } from "@applycalm/core/page-waits";
+import { answerQuestion } from "@applycalm/core/questions";
 import { dueByAnswers } from "@applycalm/core/fit";
 import { endedEarly, runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -401,13 +402,12 @@ export async function stopWhileEnding(page: WebContents, folder: string) {
     const window = new BrowserWindow({ show: false, webPreferences: { partition: input } });
     try {
       await window.webContents.loadURL("about:blank");
-      const path = join(folder, input);
       if (extra.includes(input)) {
-        const result = await whileEnding(window.webContents, path, input);
+        const result = await whileEnding(window.webContents, join(folder, input), input);
         const answer = input === "answer";
         assert.deepEqual(result, { person: !answer, launches: answer ? 2 : 1, buttons: 1 }, input);
       } else {
-        const launches = await inputDuringSave(window.webContents, path, input);
+        const launches = await inputDuringSave(window.webContents, join(folder, input), input);
         assert.equal(launches, input === "switch" || input === "stale" ? 2 : 1, input);
       }
     } finally {

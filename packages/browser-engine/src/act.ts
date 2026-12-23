@@ -16,6 +16,7 @@ import { drawnOver } from "./covered.ts";
 import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
+import { addressOf, handedOver } from "./frame-site.ts";
 import { heldChange, holdOnFile, leaveLast, leftChange, typedChange } from "./held-step.ts";
 import {
   type Act,
@@ -27,7 +28,6 @@ import {
   listButton,
   pressedByBrowser,
 } from "./guard/act.ts";
-import { onConfirmedSite } from "./guard/site.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { stillDrawn } from "./labelled.ts";
 import { isOwnRef } from "./labelled-refs.ts";
@@ -95,8 +95,17 @@ type ActAnswer =
    * at once for a button, and at the agent's ac_handoff for a field off the site.
    */
   | { readonly handoff: "button_needs_human" | "site_not_confirmed" }
-  /** A field in a frame off the site goes to the person, and the page holding the frame is on it. */
-  | { readonly handoff: "site_not_confirmed"; readonly pageConfirmed: true }
+  /**
+   * A field in a frame off the site goes to the person, and the page holding the frame is on it.
+   * `frame` is the frame's web address, when it has one the person can be asked about.
+   */
+  | {
+      readonly handoff: "site_not_confirmed";
+      readonly pageConfirmed: true;
+      readonly frame?: string;
+    }
+  /** The person was just asked about such a frame's site, as a fill turn does (job-fill.ts). */
+  | { readonly handoff: "site_not_confirmed"; readonly frameAsked: true }
   /**
    * The act happened, and its page then sent its form, which the tab refused. `kept` is false when
    * the page does not show the answer the act was to give, or leaves before it can be read.
@@ -351,21 +360,6 @@ async function stillNamed({ tab, seen }: OnElement, ref: string): Promise<boolea
   }
 }
 
-/**
- * The act is the person's, for `reason`. A field refused in a frame says when the page holding
- * the frame is on a confirmed site, as the agent may then ask about that page's own fields.
- */
-function handedOver(
-  reason: "button_needs_human" | "site_not_confirmed",
-  frame: Frame,
-  confirmedSites: readonly string[],
-): ActResult {
-  const framed = reason === "site_not_confirmed" && frame.parentFrame() !== null;
-  return framed && onConfirmedSite(frame.page().url(), confirmedSites)
-    ? { handoff: reason, pageConfirmed: true }
-    : { handoff: reason };
-}
-
 /** What the guard reads of `element`, with the words beside a button that opens a list. */
 async function readControl(element: ElementHandle, on: OnElement): Promise<Control> {
   const read = await controlOfRef(on.tab, on.act.ref, element, on.seen);
@@ -375,14 +369,20 @@ async function readControl(element: ElementHandle, on: OnElement): Promise<Contr
   return beside === undefined ? control : { ...control, beside };
 }
 
-/** What the act answers when the guard does not let the agent take it on `control` of `frame`. */
-function notAllowed(on: OnElement, control: Control, frame: Frame): ActResult | undefined {
-  const matched = on.playbookFor?.(frame.url());
+/** The frame that holds an element, and the address whose site it is on (frame-site.ts). */
+interface FrameAt {
+  readonly frame: Frame;
+  readonly address: string;
+}
+
+/** What the act answers when the guard does not let the agent take it on `control` in `at`. */
+function notAllowed(on: OnElement, control: Control, at: FrameAt): ActResult | undefined {
+  const matched = on.playbookFor?.(at.address);
   // Layer 3 holds what follows any press, so no request a playbook names lets another submit through.
   const playbook = matched === undefined ? undefined : { ...matched, submitRequests: [] };
   // Layer 6 reads the site of the frame that holds the element, not the tab's (§4.5).
   const decision = decideAct(on.act, control, {
-    page: frame.url(),
+    page: at.address,
     confirmedSites: on.confirmedSites,
     playbook,
     applicationFolder: on.folder,
@@ -390,7 +390,7 @@ function notAllowed(on: OnElement, control: Control, frame: Frame): ActResult | 
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   return decision.verdict === "handoff"
-    ? handedOver(decision.reason, frame, on.confirmedSites)
+    ? handedOver(decision.reason, at, on.confirmedSites)
     : undefined;
 }
 
@@ -402,7 +402,8 @@ async function actOnElement(
   const frame = await element.ownerFrame();
   if (frame === null) return { refused: "unknown_element" };
   const control = await readControl(element, on);
-  const refused = notAllowed(on, control, frame);
+  const at = { frame, address: await addressOf(frame) };
+  const refused = notAllowed(on, control, at);
   if (refused !== undefined) return refused;
   const presses = on.act.kind === "click" || (on.act.kind === "check" && answerButton(control));
   if (presses && !ready) {
@@ -421,12 +422,12 @@ async function actOnElement(
   if (lies) {
     const drawnAt = await drawnAtFile(element);
     if (drawnAt === "unread") return { refused: "not_a_file_field" };
-    const looks = notAllowed(on, { ...control, drawnAt }, frame);
+    const looks = notAllowed(on, { ...control, drawnAt }, at);
     if (looks !== undefined) return looks;
   }
   const drawn = checks && !hidden ? await drawnOver(element, waitOf(on)) : undefined;
   // What is drawn over a box may read as a button that sends, as over one the page hides.
-  const sends = drawn === undefined ? undefined : notAllowed(on, { ...control, drawn }, frame);
+  const sends = drawn === undefined ? undefined : notAllowed(on, { ...control, drawn }, at);
   if (sends !== undefined) return sends;
   // No press can reach a box its page hides or draws over, so the tick goes to the control itself.
   const ticks = checks && (hidden || drawn !== undefined);

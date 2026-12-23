@@ -206,6 +206,9 @@ const NOT_CONFIRMED_HANDED_OVER =
 const FRAME_NOT_CONFIRMED_HANDED_OVER =
   "That field is in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. The page open in the tab, which holds that frame, is on a site they confirmed. Put nothing in any field of that frame. A read does not show a frame's site, so ask no question for a field in any frame. Go on filling the application form outside that frame as your task says. ApplyCalm checks each field's site as you fill it. Ask every question still to ask about that page's fields in no frame. End your turn when you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and that ApplyCalm refused the fields of that frame as on a site they have not confirmed. When a field you leave to them is in a different frame, tell them it may be on such a site too. Then end your turn.";
 
+const FRAME_ASKED =
+  "That field is in a frame of another site, such as the employer's application system, so ApplyCalm asks the person on a card whether it may fill there. It asks about one such site at a time. Put nothing more in that frame in this turn, and ask no question for its fields. Fill the rest of the form outside it, ask every question still to ask about those fields, then end your turn without ac_handoff. The person's answer starts your next turn, where you try the frame again.";
+
 const PAGE_POSTED =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with your task.";
 // Said before the words above when the page does not show the answer the act was to give.
@@ -263,6 +266,7 @@ function acted(result: ActResult, handsOver: boolean) {
     const message = handsOver ? POSTED_HANDED_OVER : PAGE_POSTED;
     return Effect.fail({ message: result.kept === false ? `${NOT_KEPT} ${message}` : message });
   }
+  if ("frameAsked" in result) return Effect.fail({ message: FRAME_ASKED });
   if ("pageConfirmed" in result) return Effect.fail({ message: frameHandoff(handsOver) });
   if ("handoff" in result) return Effect.fail({ message: actHandoff(result.handoff, handsOver) });
   return Effect.fail({ message: `The act did not happen: ${result.failed}` });

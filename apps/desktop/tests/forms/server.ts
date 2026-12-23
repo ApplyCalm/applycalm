@@ -114,6 +114,8 @@ const PAGES = {
   "person-values": { action: "/applications" },
   "person-values-kept": { action: "/applications" },
   "person-values-xml": { action: "/applications", xml: true },
+  "frame-sites": {},
+  "frame-sites-inside": {},
   "frame-forms": { action: "/applications" },
   "repeated-fields": { action: "/applications" },
   "stops-nothing": { action: "/applications" },

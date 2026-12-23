@@ -10,6 +10,7 @@ import { applicationFolder, ApplicationStatus, AT_WORK, statusOf } from "./appli
 import { recordedJob } from "./fit.ts";
 import { languageOf } from "./languages.ts";
 import { givenAnswers } from "./questions.ts";
+import { ownHost } from "./confirmed.ts";
 import { changeApplication, confirmedHosts, keepMove, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -109,7 +110,7 @@ export const keptRecord = (workspace: string, application: number) =>
   Effect.gen(function* () {
     yield* statusOf(application);
     return {
-      site: (yield* confirmedHosts(application)).at(-1) ?? null,
+      site: ownHost(yield* runsOf(application), yield* confirmedHosts(application)) ?? null,
       cv: yield* sentCv(application),
       answers: yield* givenAnswers(application),
       job: yield* jobText(workspace, application),

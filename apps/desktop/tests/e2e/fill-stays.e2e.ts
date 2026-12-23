@@ -41,12 +41,6 @@ const BOTH_READY = "Both names are filled. Read the form and press Submit yourse
 const OFF_SITE_REFUSAL =
   "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Do not open that page again. Read the page the tab is on and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page: first fill what the page the tab shows still lets you; then ask every question still to ask about that page's fields in no frame, once ApplyCalm has put a value of yours in one of them, since a read does not show a frame's site; then end your turn if you asked any question this turn, or call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn if you asked none. Otherwise end the fill as your task and every refusal before this one say.";
 
-// The employer's careers page frames the board's form from localhost, a host the person does not
-// confirm, so a field there is the person's (layer 6).
-const EMPLOYER = forms.pageUrl("employer");
-const FRAME_REFUSAL =
-  "That field is in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. The page open in the tab, which holds that frame, is on a site they confirmed. Put nothing in any field of that frame. A read does not show a frame's site, so ask no question for a field in any frame. Go on filling the application form outside that frame as your task says. ApplyCalm checks each field's site as you fill it. Ask every question still to ask about that page's fields in no frame. End your turn when you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and that ApplyCalm refused the fields of that frame as on a site they have not confirmed. When a field you leave to them is in a different frame, tell them it may be on such a site too. Then end your turn.";
-
 // The job link is the board's own form on localhost, a host the person does not confirm, so a
 // field of that page is the person's (layer 6).
 const BOARD_FORM = new URL(FORM);
@@ -223,61 +217,11 @@ void test(
 );
 
 void test(
-  "while it fills, a field in a frame from a site the person has not confirmed is left to the person",
-  LIMIT,
-  async () => {
-    // The confirmed form takes the name first, so the frame's refusal is for its site alone, and a
-    // scroll after it shows the tab is still the agent's.
-    const turn = {
-      calls: [
-        toForm,
-        read,
-        type("First name *", "Rana"),
-        toJob,
-        read,
-        type("First name *", "Rana"),
-        scroll,
-        handoff("site_not_confirmed", LEFT),
-      ],
-    };
-    const app = await appWith("fill-stays-frame", "en", turnsIn("en", FORM, [turn]));
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      const fit = await toFitCard(page, say, { link: EMPLOYER, form: FORM });
-      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-      await page
-        .locator("[data-part=feed]")
-        .getByRole("button", { name: say("workspace.approveCv") })
-        .click();
-      await untilKind(page, "handoff");
-      await shown(page.getByText(LEFT));
-      const [onForm, framed, scrolled, ...more] = heard(app.userData, "ac_browser_act");
-      assert.deepEqual(more, []);
-      Schema.decodeUnknownSync(Done)(onForm);
-      assert.equal(refusedWith(framed), FRAME_REFUSAL);
-      Schema.decodeUnknownSync(Done)(scrolled);
-      // The tab is back on the careers page, whose framed field holds nothing.
-      const board = tabPage(app, EMPLOYER)
-        .frames()
-        .find((frame) => new URL(frame.url()).hostname === "localhost");
-      assert.ok(board, "the careers page frames the board");
-      const field = board.getByRole("textbox", { name: "First name *" });
-      assert.equal(await field.inputValue({ timeout: STEP_MS }), "");
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
   "while it fills, a field of the job link's page on a site the person has not confirmed is left to the person",
   LIMIT,
   async () => {
-    // As in the frame's test, the confirmed form takes the name first and a scroll after the
-    // refusal shows the tab is still the agent's. Here the refused field is in no frame.
+    // The confirmed form takes the name first, so the refusal is for the page's site alone, and a
+    // scroll after it shows the tab is still the agent's.
     const turn = {
       calls: [
         toForm,

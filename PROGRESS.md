@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `applied-by-itself`, `hold-gaps`, `attachments`, `edit-saved-cvs`, `small-views`, `appearance-settings`, `crash-recovery` and `more-systems`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `framed-form`, `edit-saved-cvs`, `small-views`, `attachments`, `appearance-settings`, `crash-recovery`, `more-systems`, `saved-searches` and `steer-queue`. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -43,6 +43,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Measure the form of a saved CV and its removal dialog in the visual pass.
 - 2026-12-23 Let the person remove a saved CV, which the applications that use it keep with its file.
 - 2026-12-23 Let the person edit a saved CV: its name, title, summary, language, entries and the order of its skills.
+- 2026-12-23 Ask the person before the agent fills a part of the form that another site shows in a frame, and fill a frame the page writes itself as part of the page.
 - 2026-12-23 Count one tick of a marked group as its answer in the hold on typed forms, ignore fields that are off, and keep the hold through a reconnected reader, a frozen page and a tick that leaves the page.
 - 2026-12-23 Take no address that only heard the answer just typed for one a whole form may go to, count a worker's save for one tab alone, look past a drawn box no one sees, and leave a list the agent opens by a key alone.
 - 2026-12-23 Hold a form that sends itself in every way the council found: through a service worker, as the focus leaves, from drawn boxes and from web components.
@@ -54,3 +55,21 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say when ApplyCalm can't tell whether an application arrived, read the line out, and keep the main button off a sent form.
 - 2026-12-23 Read Arabic thanks for going forward as no application.
 - 2026-12-23 Ask while a form of the page still waits for the person, though the page gives thanks for another.
+- 2026-12-23 Fix what the second review of moving to Applied found: read a closing notice after a hidden icon or a script, know more Arabic buttons and receipts, leave a status the person chose meanwhile and take one form from one press.
+- 2026-12-23 Keep the move to Applied right with Delete, a restart and a quit.
+- 2026-12-23 Read a job's view in a file of its own.
+- 2026-12-23 Move a sent application to Applied by itself when its whole press arrived in plain words, and back once, read how a posting closed in words it shows and count every active minute.
+- 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
+- 2026-12-23 Read the parts of a request that name no field, and hold the tabs a page can reach for as long as the page after a CV.
+- 2026-12-23 Hold what follows a tick or a CV by the rule for presses, read the answers of every frame, and take a race out of the test of the person's own Submit.
+- 2026-12-23 Send each application once however often its page tried, and nothing to another site on a press meant for the first.
+- 2026-12-23 Keep the note of the person's own press when the app quits as they press Send it.
+- 2026-12-23 Give a file field no file when words that may lie over its ground say that it sends.
+- 2026-12-23 Hold a form its page sends once the agent ticks a box or a radio button the page shows.
+- 2026-12-23 Hold a form its page sends once it has a file, and give a CV to a field in a dialog.
+- 2026-12-23 Let Send it drop no request that may differ, and note the person's own Submit before it leaves.
+- 2026-12-23 Refuse a file to a see-through field drawn over a button that sends (Next 367, the first part).
+- 2026-12-23 Open no file dialog for an answer the agent presses.
+- 2026-12-23 Tell of a worker's send stopped between acts, and of one of several that had no answer.
+- 2026-12-23 Send what a page tried again and again once.
+- 2026-12-23 Count no press for a form whose frame Electron does not name.

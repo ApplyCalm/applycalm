@@ -66,7 +66,7 @@ export function routeWord(t: TFunction, route: Route): string {
   return words[route];
 }
 
-/** What a site card asks and the answers it takes, about the employer's site or a job board. */
+/** What a site card asks and the answers it takes, about the employer's site, a board or a frame. */
 export function siteWords(t: TFunction, item: Extract<FeedItem, { readonly kind: "site" }>) {
   if (item.board)
     return {
@@ -75,6 +75,14 @@ export function siteWords(t: TFunction, item: Extract<FeedItem, { readonly kind:
       reject: t("site.boardReject"),
       confirmed: t("site.boardConfirmed"),
       refused: t("site.boardRefused"),
+    };
+  if (item.framed)
+    return {
+      question: t("site.framedQuestion"),
+      confirm: t("site.framedConfirm"),
+      reject: t("site.framedReject"),
+      confirmed: t("site.framedConfirmed"),
+      refused: t("site.framedRefused"),
     };
   return {
     question: t("site.question"),
