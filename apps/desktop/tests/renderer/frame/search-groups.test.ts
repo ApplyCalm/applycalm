@@ -1,7 +1,12 @@
 // The folders of Working on, one for each job search. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { movedBefore, searchFolders, searchOf } from "../../../src/renderer/frame/search-groups.ts";
+import {
+  movedBefore,
+  searchFolders,
+  searchOf,
+  shownOrder,
+} from "../../../src/renderer/frame/search-groups.ts";
 import type { ThreadState } from "../../../src/shared/threads.ts";
 
 const row = (
@@ -59,6 +64,27 @@ void test("with no search, or before they are read, there are no folders", () =>
   assert.equal(searchFolders([row("10")], undefined, threads), undefined);
   assert.equal(searchOf(undefined, "10"), null);
   assert.equal(searchOf(threads, "10"), "2");
+});
+
+void test("the shortcuts follow the rows as the sidebar shows them, without the ones folded away", () => {
+  const rows = [
+    row("9", { pinned: true }),
+    ...["10", "11", "12", "14"].map((id) => row(id)),
+    row("13", { snoozed: true }),
+  ];
+  const order = (folded: string | undefined, openId?: string) =>
+    shownOrder(
+      rows,
+      searchFolders(rows, [BACKEND, DESIGN], threads)?.map((folder) => ({
+        ...folder,
+        open: folder.search?.id !== folded,
+      })),
+      openId,
+    ).map(({ id }) => id);
+  assert.deepEqual(order("none"), ["9", "12", "14", "10", "11", "13"]);
+  assert.deepEqual(order("1"), ["9", "10", "11", "13"]);
+  assert.deepEqual(order("1", "14"), ["9", "14", "10", "11", "13"]);
+  assert.equal(shownOrder(rows, undefined, undefined), rows);
 });
 
 void test("a search moves one place, and the first and the last have an end they can't pass", () => {

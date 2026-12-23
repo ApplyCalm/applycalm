@@ -3,6 +3,7 @@ import type { CvAsk, CvSwitches } from "./cv-ask.ts";
 import type { AnswerEdit, SavedAnswer } from "./answers.ts";
 import type { ListedApplication } from "./applications.ts";
 import type { Bounds, Look, PageAsk, PageFindEvent, TabState } from "./browser.ts";
+import type { KeyPress } from "./chords.ts";
 import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvEditInput, CvRow, CvToEdit } from "./cvs.ts";
@@ -148,6 +149,8 @@ export const CHANNELS = {
   findOnPage: "browser:find",
   stopFind: "browser:stop-find",
   pageFind: "browser:find-event",
+  focusPage: "browser:focus-page",
+  pageKey: "browser:page-key",
   tabState: "browser:state",
   getTabState: "browser:get-state",
   getProfile: "profile:get",
@@ -270,6 +273,10 @@ export interface ApplyCalmBridge {
   readonly stopFind: (toPage: boolean) => Promise<boolean>;
   /** Calls `listener` with what the find bar hears, and returns the way to stop. */
   readonly onPageFind: (listener: (event: PageFindEvent) => void) => () => void;
+  /** Moves the keys into the page on show. Gives false when the browser shows none. */
+  readonly focusPage: () => Promise<boolean>;
+  /** Calls `listener` with each shortcut of the app's pressed in the page, until stopped. */
+  readonly onPageKey: (listener: (press: KeyPress) => void) => () => void;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */
   readonly onTabState: (listener: (state: TabState) => void) => () => void;
   /** The tab's state now, or undefined before its first page. */

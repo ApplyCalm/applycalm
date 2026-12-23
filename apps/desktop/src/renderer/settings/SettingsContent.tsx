@@ -4,6 +4,7 @@ import { BrowserSettings } from "./BrowserSettings.tsx";
 import { GeneralSettings, SaveFailed } from "./GeneralSettings.tsx";
 import type { Section } from "./sections.ts";
 import { SettleAfter } from "./SettleAfter.tsx";
+import { ShortcutsSettings } from "./ShortcutsSettings.tsx";
 import { WhileWorking } from "./WhileWorking.tsx";
 
 interface SettingsContentProps {
@@ -44,6 +45,7 @@ export function SettingsContent(props: SettingsContentProps) {
           <WhileWorking state={state} />
         </>,
       )}
+      {part("shortcuts", <ShortcutsSettings state={state} />)}
       {part("browser", <BrowserSettings state={state} sites={props.sites} />)}
       {part("data", props.data)}
       {part("advanced", props.advanced)}

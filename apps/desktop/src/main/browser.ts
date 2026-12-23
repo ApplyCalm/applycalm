@@ -6,7 +6,7 @@ import type { SendWatch } from "@applycalm/browser-engine/send-watch";
 import { setLook } from "@applycalm/browser-engine/look";
 import { type BrowserTab, openTab, type TabState } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import type { BrowserWindow, WebContents } from "electron";
+import type { BrowserWindow, Input, WebContents } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
@@ -22,10 +22,11 @@ import {
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
-import { serveFind } from "./page-find.ts";
+import { serveFind, type ServedFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
+import { leavesPage, takenByApp } from "./page-keys.ts";
 
 function serveNavigation(
   window: BrowserWindow,
@@ -68,6 +69,27 @@ function followApplication(window: BrowserWindow, tab: BrowserTab) {
   window.webContents.on("did-navigate-in-page", (_event, url, mainFrame) => {
     if (mainFrame) follow(url, true);
   });
+}
+
+/** Sends the app each of its shortcuts pressed in a page, with the keys when it needs them. */
+function appKeys(window: BrowserWindow) {
+  const mac = process.platform === "darwin";
+  return (input: Input): boolean => {
+    const press = takenByApp(input, mac);
+    if (press === undefined) return false;
+    if (input.isAutoRepeat || window.isDestroyed()) return true;
+    // On macOS Electron brings the window forward with them, so only a window the person is in.
+    if (leavesPage(press, mac) && window.isFocused()) window.webContents.focus();
+    window.webContents.send(CHANNELS.pageKey, press);
+    return true;
+  };
+}
+
+/** Find on page, and the keys the app takes from a page: find's own, and its other shortcuts. */
+function serveKeys(window: BrowserWindow): ServedFind {
+  const { shows, takesKey } = serveFind(window);
+  const forApp = appKeys(window);
+  return { shows, takesKey: (input) => takesKey(input) || forApp(input) };
 }
 
 export interface BrowserOptions {
@@ -115,7 +137,7 @@ export function serveBrowser(
   // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
   const placed = () =>
     bounds === undefined ? undefined : toWindowPixels(bounds, window.webContents.getZoomFactor());
-  const { shows, takesKey } = serveFind(window);
+  const { shows, takesKey } = serveKeys(window);
   const send = (state: TabState, shown: WebContents) => {
     if (latest?.shown !== state.shown || latest.address !== state.address) moves += 1;
     latest = state;
@@ -167,6 +189,7 @@ export function serveBrowser(
     if (window.isFocused() && !tab.page.isFocused()) tab.page.focus();
     return true;
   });
+  handle(window, CHANNELS.focusPage, Schema.Undefined, () => tab?.focus() === true);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   // Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes.
   const lookAll = (chosen: Look) => void tab?.lookAll(chosen);

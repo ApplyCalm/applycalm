@@ -30,6 +30,7 @@ import {
   withShortcut,
 } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { useAppKeys } from "./app-keys.ts";
 import { CoveredContext } from "./covered.ts";
 import { Commands, useCommands } from "./Commands.tsx";
 import { useJobActions } from "./JobActions.tsx";
@@ -41,6 +42,7 @@ import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
 import { useSidebarSearchWords } from "./sidebar-search.ts";
 import { useRowDrop } from "./use-row-drop.ts";
 import { useSearchActions } from "./SearchActions.tsx";
+import { shownOrder } from "./search-groups.ts";
 import { useSearchFolders } from "./use-search-folders.tsx";
 import { isUnread, useVisits } from "./visits.ts";
 
@@ -294,6 +296,8 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const pages = destinations(t, base);
   const actions = { current: active, pages, close: commands.close, jobs, searches };
   const settled = useSettled();
+  const listed = shownOrder(workingOn.rows, workingOn.folders, openId);
+  useAppKeys({ base, rows: listed, openId });
   const search = useSidebarSearchWords();
   const sidebar = (onPick?: () => void) => (
     <Sidebar

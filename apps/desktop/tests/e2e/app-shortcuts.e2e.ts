@@ -1,0 +1,190 @@
+// The app's fixed shortcuts, and Settings' list of them (docs/T3_FEATURES.md §11), on made-up data
+// and the local form server: from the app's own screens and from a web page in the browser, in
+// English and Arabic. The list is drawn light and dark into apps/desktop/dist/e2e/app-shortcuts.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts app-shortcuts
+import assert from "node:assert/strict";
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import type { Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import {
+  freshFolder,
+  LIMIT,
+  openScreen,
+  setPageSize,
+  shown,
+  shownWhen,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
+import { browserBar, tabPage } from "./fill-steps.ts";
+import { boxOf } from "./find-steps.ts";
+import { attachmentShot } from "./fit-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+const FORM = forms.pageUrl("employer");
+const shots = join(import.meta.dirname, "../../dist/e2e/app-shortcuts");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
+/** The part of the window that holds the focus. */
+const partNow = (page: Page) =>
+  page.evaluate(() => {
+    const places = "[data-part=sidebar-dock], [data-part=agent], [data-part=browser]";
+    const part = document.activeElement?.closest<HTMLElement>(places);
+    return part?.dataset["part"] ?? document.activeElement?.closest("nav, main")?.tagName;
+  });
+
+const goesTo = (page: Page, address: string) =>
+  shownWhen(page, ({ hash }) => location.hash === hash, { hash: address });
+
+/** The list of applications is walked by its order, and Settings opens over the page. */
+async function walks(page: Page, say: Say): Promise<void> {
+  await openScreen(page, "workspace/kestrel");
+  const list = page.locator("[data-part=sidebar] .working-list a");
+  const order = await list.evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  const at = order.indexOf("#preview/workspace/kestrel");
+  const [second, next] = [order[1], order[at + 1]];
+  assert.ok(second && next);
+  await page.keyboard.press("ControlOrMeta+Shift+BracketRight");
+  await goesTo(page, next);
+  await page.keyboard.press("ControlOrMeta+Shift+BracketLeft");
+  await goesTo(page, "#preview/workspace/kestrel");
+  await page.keyboard.press("ControlOrMeta+2");
+  await goesTo(page, second);
+  await page.keyboard.press("ControlOrMeta+Comma");
+  await goesTo(page, "#preview/settings");
+  await shown(page.getByRole("dialog", { name: say("frame.settings") }));
+}
+
+/** F6 goes round the parts of the window, and back to the control each part had last. */
+async function parts(page: Page, say: Say): Promise<void> {
+  await openScreen(page, "workspace/kestrel");
+  await boxOf(page, say).focus();
+  const seen = [];
+  for (let step = 0; step < 3; step += 1) {
+    await page.keyboard.press("F6");
+    seen.push(await partNow(page));
+  }
+  assert.deepEqual(seen, ["browser", "sidebar-dock", "agent"]);
+  assert.equal(await boxOf(page, say).evaluate((box) => document.activeElement === box), true);
+  await page.keyboard.press("Shift+F6");
+  assert.equal(await partNow(page), "sidebar-dock");
+  // Settings stands over the app and keeps the keys among its own parts.
+  await openScreen(page, "settings/shortcuts");
+  // Asked for again, Settings stays on the section the person reads.
+  await page.keyboard.press("ControlOrMeta+Comma");
+  await goesTo(page, "#preview/settings/shortcuts");
+  await page.keyboard.press("F6");
+  assert.equal(await partNow(page), "NAV");
+  await page.keyboard.press("F6");
+  assert.equal(await partNow(page), "NAV", "The list of shortcuts holds nothing to press");
+}
+
+for (const language of ["en", "ar"] as const)
+  void test(`the shortcuts work on the app's own screens (${language})`, LIMIT, async () => {
+    const say = messagesOf(language);
+    const app = await startApp(freshFolder(`shortcuts-${language}`), {
+      language,
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 1280, height: 900 });
+      await walks(page, say);
+      await parts(page, say);
+    } finally {
+      await app.close();
+    }
+  });
+
+for (const language of ["en", "ar"] as const)
+  for (const appearance of ["light", "dark"] as const)
+    void test(`Settings lists every shortcut (${language}, ${appearance})`, LIMIT, async () => {
+      const say = messagesOf(language);
+      const folder = freshFolder(`shortcuts-${language}-${appearance}`);
+      const app = await startApp(folder, { language, appearance, sendKey: "modEnterForLines" });
+      try {
+        const { page } = app;
+        for (const [width, height] of [
+          [1280, 1100],
+          [960, 640],
+        ] as const) {
+          await setPageSize(page, { width, height });
+          await openScreen(page, "settings/shortcuts");
+          await shown(page.getByRole("heading", { name: say("settings.shortcuts.anywhere") }));
+          const file = `${language}-${appearance}-${String(width)}.png`;
+          await attachmentShot(page, join(shots, file));
+        }
+        assert.equal(await page.locator("kbd").count(), 15);
+      } finally {
+        await app.close();
+      }
+    });
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `a web page gives the app its shortcuts and keeps its own keys (${language})`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const app = await startApp(
+        freshFolder(`shortcuts-page-${language}`),
+        { language, appearance: "light" },
+        { main: join(import.meta.dirname, "page-keys-main.ts") },
+      );
+      try {
+        const { page } = app;
+        await page.goto("applycalm://app/index.html#workspace/new");
+        await shown(browserBar(page));
+        assert.ok(await page.evaluate((url) => window.applycalm.openPage(url), FORM));
+        await shown(page.getByRole("button", { name: "Careers at Orchard Lane" }), {
+          timeout: STEP_MS,
+        });
+        const tab = tabPage(app, FORM);
+        await tab.evaluate(() => {
+          window.addEventListener("keydown", ({ code }) => {
+            document.body.dataset["pressed"] = `${document.body.dataset["pressed"] ?? ""} ${code}`;
+          });
+        });
+        const press = (keys: string) =>
+          tab.evaluate((asked) => {
+            console.log(`press ${asked}`);
+          }, keys);
+        await press("F mod");
+        await press("A");
+        await press("K mod");
+        await shown(page.getByRole("dialog").getByRole("combobox"));
+        await page.keyboard.press("Escape");
+        await press("L mod");
+        const address = browserBar(page).getByRole("textbox", { name: say("browser.address") });
+        await shown(address.and(page.locator(":focus")));
+        await press("F6");
+        await shownWhen(
+          page,
+          () => document.activeElement?.closest("[data-part=sidebar-dock]") !== null,
+        );
+        await press(", mod");
+        await goesTo(page, "#settings");
+        const settings = page.getByRole("dialog", { name: say("frame.settings") });
+        await settings.getByRole("link", { name: say("settings.shortcuts.title") }).click();
+        await goesTo(page, "#settings/shortcuts");
+        const listed = settings.getByRole("heading", { name: say("settings.shortcuts.settings") });
+        await shown(listed);
+        const pressed = await tab.evaluate(() => document.body.dataset["pressed"]);
+        assert.doesNotMatch(String(pressed), /KeyK|KeyL|F6|Comma/);
+        assert.match(String(pressed), /KeyF.* KeyA/);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+void test("the app never came to the front while the tests ran", neverInFront);

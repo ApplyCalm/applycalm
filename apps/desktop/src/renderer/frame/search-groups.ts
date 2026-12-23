@@ -43,6 +43,27 @@ export function searchFolders<R extends Row>(
   ];
 }
 
+/**
+ * The rows Working on shows, from its top down as Sidebar.tsx draws them: pinned ones, each
+ * folder's, then snoozed ones. A folded folder shows the application open now alone.
+ */
+export function shownOrder<R extends Row>(
+  rows: readonly R[],
+  folders: readonly { readonly open: boolean; readonly rows: readonly R[] }[] | undefined,
+  openId: string | undefined,
+): readonly R[] {
+  if (folders === undefined) return rows;
+  const held = new Set(folders.flatMap((folder) => folder.rows.map(({ id }) => id)));
+  const loose = rows.filter(({ id }) => !held.has(id));
+  return [
+    ...loose.filter((row) => !row.snoozed),
+    ...folders.flatMap((folder) =>
+      folder.open ? folder.rows : folder.rows.filter(({ id }) => id === openId),
+    ),
+    ...loose.filter((row) => row.snoozed),
+  ];
+}
+
 /** The search the one at `at` moves before to go one place up or down, or none at that end. */
 export function movedBefore(
   searches: readonly SavedSearch[],
