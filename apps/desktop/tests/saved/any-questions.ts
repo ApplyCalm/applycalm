@@ -28,6 +28,10 @@ const CHOICES = new Set(["radio", "checkbox", "switch"]);
 const SENDS = /\b(submit|apply|send|next|continue)\b|إرسال|[أا]رسل|ارسال|التالي|متابعة|تقديم/i;
 const ALL = /all (the )?(fields|questions)[^.]*(mandatory|required)|جميع الحقول (مطلوبة|إلزامية)/i;
 const OPTIONAL = /\boptional\b|اختياري/i;
+// A button that opens a list says no more in a read than that it is required or waits for a choice.
+const LIST_BUTTON = /\brequired$|\b(select|choose) (one|an option)$/i;
+// A part of a date says which part it is, and its group says which date.
+const PART = /^(day|month|year)$/i;
 const REQUIRED = /^\s*[*✱]|[*✱]\s*$|\brequired\b|^\(?مطلوب\)?$|\((مطلوب|إلزامي)\)/i;
 
 interface Read {
@@ -68,8 +72,9 @@ function formIn({ lines, found }: Read): { readonly from: number; readonly to: n
 const blocksOf = (lines: readonly string[]) =>
   lines.flatMap((line, index) => (line.endsWith(":") ? [{ index }] : []));
 
-const isField = ({ role, inList }: ElementLine["seen"]) =>
-  inList !== true && (FIELDS.has(role) || CHOICES.has(role));
+const isField = ({ role, inList, name }: ElementLine["seen"]) =>
+  inList !== true &&
+  (FIELDS.has(role) || CHOICES.has(role) || (role === "button" && LIST_BUTTON.test(name)));
 
 /** What a line shows itself: its name and its text, less those with no letter, number or mark. */
 function wordsOf(line: string, seen: ElementLine["seen"] | undefined): readonly string[] {
@@ -136,9 +141,14 @@ const saysWhat = (words: string) => !asksNothing(words) && !NAMELESS.test(words)
 function labelOf({ controls, before, heading }: Gathered): string {
   const [{ seen }] = controls;
   const choices = CHOICES.has(seen.role) ? controls : [];
-  if (choices.length < 2 && saysWhat(seen.name)) return seen.name;
   const said = before.filter((one) => /\p{L}/u.test(one) && !namesChoice(one, choices));
+  // A button that opens a list holds its answer in its name, so the words before it stay.
+  if (seen.role === "button") return said.at(-1) ?? seen.name;
+  if (choices.length < 2 && saysWhat(seen.name)) return seen.name;
   const asked = said.filter(saysWhat);
+  const group = seen.groups?.at(-1);
+  if (seen.role === "spinbutton" && group !== undefined && PART.test(seen.name))
+    return `${group} ${seen.name}`;
   if (choices.length < 2) return said.at(-1) ?? seen.beside ?? seen.name;
   return (asked.includes(heading) ? heading : asked.at(-1)) ?? seen.groups?.at(-1) ?? seen.name;
 }
@@ -156,7 +166,10 @@ export function anyQuestionsIn(tree: string): AnyQuestion[] {
   const questions = gathered(read).map((each) => {
     const label = labelOf(each);
     const marks = markedBy(each, label);
-    const says = each.controls.some(({ index }) => (lines[index] ?? "").includes("[required]"));
+    const says = each.controls.some(
+      ({ index, seen }) =>
+        (lines[index] ?? "").includes("[required]") || REQUIRED.test(seen.groups?.at(-1) ?? ""),
+    );
     const spare = [...marks, each.heading].some((one) => OPTIONAL.test(one));
     return { each, label, marked: says || marks.some((one) => REQUIRED.test(one)), spare };
   });

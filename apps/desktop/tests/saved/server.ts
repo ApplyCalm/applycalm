@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { Schema } from "effect";
 import { askedOfAshby, type FormRead, formReadOf, isRead } from "./ashby-data.ts";
 import { type AshbyServer, ashbyServer } from "./ashby-server.ts";
+import { shapeAt } from "./shapes.ts";
 import { standInFor, storedBy } from "./stand-ins.ts";
 
 /** What the page sent that is not a GET, such as an application. None of it left this computer. */
@@ -148,6 +149,11 @@ async function answerTo(
   if (madeUp !== undefined) {
     const body = Buffer.from(JSON.stringify(madeUp));
     return { address, status: 200, type: "application/json", location: null, body };
+  }
+  const shape = shapeAt(address);
+  if (shape !== undefined) {
+    const type = "text/html; charset=utf-8";
+    return { address, status: 200, type, location: null, body: Buffer.from(shape) };
   }
   const kept = readCopy(folder, address);
   const origin = kept === undefined ? from?.(new URL(address)) : undefined;

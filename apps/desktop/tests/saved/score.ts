@@ -1,6 +1,6 @@
 // Scores ApplyCalm's fill engine on saved copies of public forms, as the owner chose on 2026-12-22:
 // the required fields filled correctly, and nothing submitted. Run it by hand:
-//   bun apps/desktop/tests/saved/score.ts [--save] [greenhouse] [lever] [ashby] [form's name ...]
+//   bun apps/desktop/tests/saved/score.ts [--save] [own] [others] [shapes] [greenhouse] [lever] [ashby] [name ...]
 // With --save it makes the copies that are missing, in apps/desktop/dist/saved-forms.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -16,7 +16,9 @@ import {
   type SavedForm,
 } from "./forms.ts";
 import { OTHER_FORMS, OWN_FORMS, type OwnForm } from "./own-forms.ts";
+import type { Person } from "./person.ts";
 import { copyPlace, makeCopy, readCopy, type SavedServer, startSavedServer } from "./server.ts";
+import { SHAPES } from "./shapes.ts";
 
 const root = join(import.meta.dirname, "..", "..", "dist");
 const copies = join(root, "saved-forms");
@@ -54,7 +56,7 @@ async function questionsFile({ name, questions }: SavedForm): Promise<string | u
 type Way = "look" | "known" | "any";
 
 /** A form, with what is known about one of any site. */
-type Scored = SavedForm & Partial<Pick<OwnForm, "opens" | "asks">>;
+type Scored = SavedForm & Partial<Pick<OwnForm, "opens" | "presses" | "adds" | "asks">>;
 
 /** Opens `form` in an Electron of its own, and gives the file it writes its score to. */
 async function runHost(form: Scored, server: SavedServer, way: Way): Promise<string> {
@@ -65,13 +67,15 @@ async function runHost(form: Scored, server: SavedServer, way: Way): Promise<str
   mkdirSync(folder, { recursive: true });
   const result = join(folder, "score.json");
   const questions = await questionsFile(form);
+  const { opens = [], presses = [], adds = false } = form;
+  const person: Person = { opens, presses, adds };
   const child = spawn(electron, [join(import.meta.dirname, "score-host.ts")], {
     stdio: "inherit",
     env: {
       ...process.env,
       APPLYCALM_FORM: form.address,
       ...(questions === undefined ? {} : { APPLYCALM_QUESTIONS: questions }),
-      ...(form.opens === undefined ? {} : { APPLYCALM_OPENS: form.opens }),
+      APPLYCALM_PERSON: JSON.stringify(person),
       APPLYCALM_WAY: way,
       APPLYCALM_RESULT: result,
       APPLYCALM_SAVED_PORT: String(server.port),
@@ -146,7 +150,7 @@ const servers = {
   any: await startSavedServer({ folder: copies }),
   known: await startSavedServer({ folder: copies, ...(save ? { from } : {}) }),
 };
-await scoreAll(own, servers.any, "any");
+await scoreAll([...own, ...picks("shapes", SHAPES)], servers.any, "any");
 await scoreAll(known, servers.known, "known");
 const sent = Object.values(servers)
   .flatMap((server) => server.sent)

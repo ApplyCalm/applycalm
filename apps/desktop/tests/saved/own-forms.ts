@@ -10,8 +10,12 @@ export interface OwnForm extends SavedForm {
    * the marks in its page. The person's own are left out: an ID, a birth date, a video, a photo.
    */
   readonly asks: number;
-  /** The button a person presses for the form to show, as the guard gives them any "Apply". */
-  readonly opens?: string;
+  /** The buttons a person presses for the form to show, as the guard gives them any "Apply". */
+  readonly opens?: readonly string[];
+  /** The buttons that end a step but say that they send, which the person presses too. */
+  readonly presses?: readonly string[];
+  /** Whether the run adds an entry to each part with an Add button, and counts its questions. */
+  readonly adds?: boolean;
 }
 
 /** Where sites load public libraries from, whose scripts draw their lists and dates. */
@@ -80,7 +84,7 @@ export const OTHER_FORMS: readonly OwnForm[] = [
   ),
   {
     ...form("bamboohr", 15, "https://semaphore.bamboohr.com/careers/44", "staticfe.bamboohr.com"),
-    opens: "Apply for This Job",
+    opens: ["Apply for This Job"],
   },
   form(
     "pinpoint",

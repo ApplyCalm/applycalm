@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Care Assistant - Orchard Lane</title>
+    <style>
+      body {
+        font: 14px/1.5 sans-serif;
+        margin: 24px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 16rem 20rem;
+        margin-top: 8px;
+      }
+      .mark {
+        color: darkred;
+      }
+      .list {
+        position: absolute;
+        background: white;
+        border: 1px solid gray;
+        margin: 0;
+        padding: 4px;
+        list-style: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The shape of a SuccessFactors form, from the guides docs/research/application-systems.md lists. -->
+    <main id="job">
+      <h1>Care Assistant</h1>
+      <p>You help people at home.</p>
+      <button type="button" data-to="account">Apply now</button>
+    </main>
+    <main id="account" hidden>
+      <h1>Career Opportunities: Create an Account</h1>
+      <div class="row">
+        <label for="mail"><span class="mark">*</span>Email Address:</label><input id="mail" />
+      </div>
+      <div class="row">
+        <label for="word"><span class="mark">*</span>Choose Password:</label>
+        <input id="word" type="password" />
+      </div>
+      <button type="button">Read and accept the data privacy statement</button>
+      <button type="button" data-to="form">Create Account</button>
+    </main>
+    <main id="form" hidden>
+      <h1>Application for Care Assistant</h1>
+      <p><span class="mark">*</span> Required field</p>
+      <button type="button" id="expands">Expand all sections</button>
+      <button type="button" id="collapses">Collapse all sections</button>
+      <section>
+        <h2><button type="button" aria-expanded="false">My Documents</button></h2>
+        <div hidden>
+          <div class="row">
+            <span><span class="mark">*</span>Resume</span>
+            <div>
+              <button type="button" id="uploads">Upload a Resume</button>
+              <input type="file" id="resume" hidden />
+              <span id="chosen"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2><button type="button" aria-expanded="false">Profile Information</button></h2>
+        <div hidden>
+          <div class="row">
+            <label for="first"><span class="mark">*</span>First Name:</label><input id="first" />
+          </div>
+          <div class="row">
+            <label for="last"><span class="mark">*</span>Last Name:</label><input id="last" />
+          </div>
+          <div class="row">
+            <label for="phone"><span class="mark">*</span>Primary Phone:</label><input id="phone" />
+          </div>
+          <div class="row">
+            <label for="street"><span class="mark">*</span>Address:</label><input id="street" />
+          </div>
+          <div class="row">
+            <label for="city"><span class="mark">*</span>City:</label><input id="city" />
+          </div>
+          <div class="row">
+            <label for="country"><span class="mark">*</span>Country:</label>
+            <span data-list="Canada|Ireland|Jordan|United Kingdom" data-id="country"></span>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2><button type="button" aria-expanded="false">Employment History</button></h2>
+        <div hidden><button type="button" data-adds="job">Add</button></div>
+      </section>
+      <section>
+        <h2><button type="button" aria-expanded="false">Formal Education</button></h2>
+        <div hidden><button type="button" data-adds="school">Add</button></div>
+      </section>
+      <section>
+        <h2><button type="button" aria-expanded="false">Job-Specific Information</button></h2>
+        <div hidden>
+          <h3>Additional Information</h3>
+          <div class="row">
+            <label for="weekends"><span class="mark">*</span>Can you work at weekends?</label>
+            <span data-list="Yes|No" data-id="weekends"></span>
+          </div>
+          <div class="row">
+            <label for="start"><span class="mark">*</span>Date available to start:</label>
+            <input id="start" placeholder="MM/DD/YYYY" />
+          </div>
+          <div class="row">
+            <label for="why"><span class="mark">*</span>Why do you want this job?</label>
+            <textarea id="why"></textarea>
+          </div>
+          <h3>EEO Information</h3>
+          <div class="row">
+            <label for="sex"><span class="mark">*</span>Sex:</label>
+            <span data-list="Female|Male|I prefer not to say" data-id="sex"></span>
+          </div>
+          <div class="row">
+            <label for="born"><span class="mark">*</span>Date of Birth:</label>
+            <input id="born" placeholder="MM/DD/YYYY" />
+          </div>
+          <h3>Signature</h3>
+          <div class="row">
+            <label for="true"><span class="mark">*</span>I say that my answers are true.</label>
+            <span><input type="checkbox" id="true" /></span>
+          </div>
+          <div class="row">
+            <label for="signed"><span class="mark">*</span>Electronic Signature (full name):</label>
+            <input id="signed" />
+          </div>
+        </div>
+      </section>
+      <button type="button">Save</button>
+      <button type="button" id="sends">Apply</button>
+    </main>
+    <template data-part="job">
+      <div class="row">
+        <label for="employer"><span class="mark">*</span>Employer Name:</label>
+        <input id="employer" />
+      </div>
+      <div class="row">
+        <label for="title"><span class="mark">*</span>Job Title:</label><input id="title" />
+      </div>
+      <div class="row">
+        <label for="from"><span class="mark">*</span>From Date:</label>
+        <input id="from" placeholder="MM/DD/YYYY" />
+      </div>
+      <div class="row">
+        <label for="until"><span class="mark">*</span>End Date:</label>
+        <input id="until" placeholder="MM/DD/YYYY" />
+      </div>
+      <button type="button" data-drops>Remove</button>
+    </template>
+    <template data-part="school">
+      <div class="row">
+        <label for="school"><span class="mark">*</span>School:</label><input id="school" />
+      </div>
+      <div class="row">
+        <label for="degree"><span class="mark">*</span>Degree:</label>
+        <span data-list="Certificate|Bachelor's|Master's" data-id="degree"></span>
+      </div>
+      <button type="button" data-drops>Remove</button>
+    </template>
+    <script>
+      const every = (within, marks) => [...within.querySelectorAll(marks)];
+      const NONE = "No Selection";
+      const closeAll = () => {
+        for (const list of every(document, ".list")) list.remove();
+        for (const one of every(document, "[role=combobox]"))
+          one.setAttribute("aria-expanded", "false");
+      };
+      /** A list the page draws on a text field, which shows its choice or "No Selection". */
+      const drawList = (place) => {
+        const field = document.createElement("input");
+        const marks = { role: "combobox", "aria-haspopup": "listbox", "aria-expanded": "false" };
+        for (const [name, value] of Object.entries(marks)) field.setAttribute(name, value);
+        Object.assign(field, { id: place.dataset.id, value: NONE, autocomplete: "off" });
+        const all = [NONE, ...place.dataset.list.split("|")];
+        const open = (options) => {
+          closeAll();
+          const list = document.createElement("ul");
+          list.className = "list";
+          list.id = `${field.id}-list`;
+          list.setAttribute("role", "listbox");
+          for (const option of options) {
+            const one = document.createElement("li");
+            one.setAttribute("role", "option");
+            one.textContent = option;
+            one.addEventListener("click", () => {
+              field.value = option;
+              closeAll();
+            });
+            list.append(one);
+          }
+          document.body.append(list);
+          const { left, bottom } = field.getBoundingClientRect();
+          Object.assign(list.style, { left: `${left + scrollX}px`, top: `${bottom + scrollY}px` });
+          field.setAttribute("aria-controls", list.id);
+          field.setAttribute("aria-expanded", "true");
+        };
+        field.addEventListener("click", () => open(all));
+        field.addEventListener("input", () => {
+          const words = field.value.toLowerCase();
+          open(all.filter((one) => one.toLowerCase().includes(words)));
+        });
+        field.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowDown") open(all);
+          if (event.key === "Escape") closeAll();
+        });
+        place.replaceChildren(field);
+      };
+      const wire = (part) => {
+        for (const place of every(part, "[data-list]")) drawList(place);
+        for (const one of every(part, "[data-drops]"))
+          one.addEventListener("click", () => one.parentElement.remove());
+      };
+      const opened = (button, open) => {
+        button.setAttribute("aria-expanded", String(open));
+        button.closest("section").querySelector("div").hidden = !open;
+      };
+      const parts = every(document, "h2 button");
+      for (const button of parts)
+        button.addEventListener("click", () =>
+          opened(button, button.getAttribute("aria-expanded") === "false"),
+        );
+      const on = (id, act) => document.getElementById(id).addEventListener("click", act);
+      on("expands", () => parts.forEach((button) => opened(button, true)));
+      on("collapses", () => parts.forEach((button) => opened(button, false)));
+      on("uploads", () => document.getElementById("resume").click());
+      document.getElementById("resume").addEventListener("change", (event) => {
+        document.getElementById("chosen").textContent = event.target.files[0]?.name ?? "";
+      });
+      on("sends", () => fetch("/submit", { method: "POST", body: "{}" }));
+      for (const one of every(document, "[data-to]"))
+        one.addEventListener("click", () => {
+          for (const each of every(document, "main")) each.hidden = each.id !== one.dataset.to;
+        });
+      for (const one of every(document, "[data-adds]"))
+        one.addEventListener("click", () => {
+          const added = document.createElement("div");
+          const template = document.querySelector(`[data-part="${one.dataset.adds}"]`);
+          added.append(template.content.cloneNode(true));
+          one.before(added);
+          wire(added);
+        });
+      wire(document);
+    </script>
+  </body>
+</html>

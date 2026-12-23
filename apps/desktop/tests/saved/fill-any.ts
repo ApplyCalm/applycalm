@@ -9,12 +9,23 @@ import { takenOf, writtenFor } from "./any-answers.ts";
 import { attachAnyCv } from "./any-cv.ts";
 import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
 import { actOf, type FieldScore, type FillScope, treeOf } from "./fill.ts";
+import type { Person, PersonPress } from "./person.ts";
 import { shownBy } from "./questions.ts";
+
+/** The button to a next step the guard gave to the person, with its answer. */
+interface Stopped {
+  readonly label: string;
+  readonly answer: ActResult;
+}
 
 export interface AnyFill {
   readonly scores: readonly FieldScore[];
-  /** The button to a next step the guard gave to the person, with its answer. */
-  readonly stopped?: { readonly label: string; readonly answer: ActResult };
+  readonly stopped?: Stopped;
+}
+
+interface AnyScope extends FillScope {
+  readonly person: Person;
+  readonly press: PersonPress;
 }
 
 interface Done {
@@ -23,6 +34,7 @@ interface Done {
 }
 
 const NEXT = /^\W*(save and )?(next|continue)\b|^\P{L}*(التالي|متابعة|استمرار)/iu;
+const ADD = /^\W*(add|إضافة|أضف)\W*$/iu;
 const MOST_STEPS = 12;
 const MOST_QUESTIONS = 200;
 // A slider moves by keys alone, a step for each.
@@ -63,9 +75,10 @@ async function typed(scope: FillScope, question: AnyQuestion): Promise<Done> {
 /** Chooses in a list. One the read shows closed says what it offers once an option is refused. */
 async function chosen(scope: FillScope, question: AnyQuestion): Promise<Done> {
   const { label, options, controls } = question;
-  const [{ ref }] = controls;
+  const [{ ref, seen }] = controls;
   // A phone's field can be a list of countries that takes the number as text.
-  if (/^\d+$/.test(writtenFor(label)) && options.length === 0) return typed(scope, question);
+  if (seen.role !== "button" && /^\d+$/.test(writtenFor(label)) && options.length === 0)
+    return typed(scope, question);
   const first = takenOf(options) ?? writtenFor(label);
   const select = (option: string) => actOf(scope, { kind: "select", ref, option });
   const answer = await select(first);
@@ -87,7 +100,7 @@ async function answered(scope: FillScope, question: AnyQuestion): Promise<Done> 
   const { controls } = question;
   const [{ ref, seen }] = controls;
   if (seen.role === "slider") return slid(scope, ref);
-  if (seen.role === "combobox" || seen.role === "listbox") return chosen(scope, question);
+  if (["combobox", "listbox", "button"].includes(seen.role)) return chosen(scope, question);
   if (!["radio", "checkbox", "switch"].includes(seen.role)) return typed(scope, question);
   const asked = takenOf(controls.map((one) => one.seen.name)) ?? seen.name;
   const choice = controls.find((one) => one.seen.name.trim() === asked) ?? controls[0];
@@ -125,26 +138,55 @@ async function fillStep(scope: FillScope): Promise<FieldScore[]> {
   return scores;
 }
 
+const buttonsIn = (tree: string, named: RegExp) =>
+  elementLinesOf(tree).flatMap(({ ref, seen }) =>
+    ref !== undefined && seen.role === "button" && named.test(seen.name)
+      ? [{ ref, name: seen.name }]
+      : [],
+  );
+
+/** Adds an entry to each part of the step that has an Add button, and gives those that refused. */
+async function addEach(scope: FillScope): Promise<FieldScore[]> {
+  const refused: FieldScore[] = [];
+  // The last goes first, so a part that grows moves none of those still to press.
+  for (let at = buttonsIn(await treeOf(scope.reader), ADD).length - 1; at >= 0; at -= 1) {
+    const { ref = "", name = "" } = buttonsIn(await treeOf(scope.reader), ADD)[at] ?? {};
+    const answer = await actOf(scope, { kind: "click", ref });
+    if (!("acted" in answer))
+      refused.push({ label: name, role: "button", asked: "", shows: "", filled: false, answer });
+  }
+  return refused;
+}
+
+/** Presses the button to the next step as the agent does, or says why the form ends here. */
+async function goOn(scope: FillScope): Promise<"went" | "no_button" | Stopped> {
+  const tree = await treeOf(scope.reader);
+  const [next] = buttonsIn(tree, NEXT);
+  if (next === undefined) return "no_button";
+  const answer = await actOf(scope, { kind: "click", ref: next.ref });
+  const before = [...keyed(tree).keys()].join("\n");
+  const after = [...keyed(await treeOf(scope.reader)).keys()].join("\n");
+  return "acted" in answer && before !== after ? "went" : { label: next.name, answer };
+}
+
 /** Fills the form step by step, until it has no next one or the next one is the person's. */
-export async function fillAny(scope: FillScope): Promise<AnyFill> {
+export async function fillAny(scope: AnyScope): Promise<AnyFill> {
   const scores: FieldScore[] = [];
+  const { adds, presses } = scope.person;
+  const left = [...presses];
   let attached = false;
   for (let step = 0; step < MOST_STEPS; step += 1) {
+    if (adds) scores.push(...(await addEach(scope)));
     scores.push(...(await fillStep(scope)));
     // The CV comes last: a page can answer it with a dialog over the rest of the form.
     const cv: FieldScore | undefined = attached ? undefined : await attachAnyCv(scope);
     attached ||= cv !== undefined;
     if (cv !== undefined) scores.push(cv);
-    const tree = await treeOf(scope.reader);
-    const next = elementLinesOf(tree).find(
-      ({ ref, seen }) => ref !== undefined && seen.role === "button" && NEXT.test(seen.name),
-    );
-    if (next?.ref === undefined) return { scores };
-    const answer = await actOf(scope, { kind: "click", ref: next.ref });
-    const before = [...keyed(tree).keys()].join("\n");
-    const after = [...keyed(await treeOf(scope.reader)).keys()].join("\n");
-    if (!("acted" in answer) || before === after)
-      return { scores, stopped: { label: next.seen.name, answer } };
+    const went = await goOn(scope);
+    if (went === "went") continue;
+    const persons = left.shift();
+    if (persons !== undefined) await scope.press(persons);
+    else return went === "no_button" ? { scores } : { scores, stopped: went };
   }
   throw new Error(`The form has more than ${MOST_STEPS} steps`);
 }

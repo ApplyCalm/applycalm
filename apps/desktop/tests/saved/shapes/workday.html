@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Night Baker - Orchard Lane</title>
+    <style>
+      body {
+        font: 16px/1.5 sans-serif;
+        margin: 24px;
+      }
+      label,
+      legend,
+      .label {
+        display: block;
+        margin-top: 12px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .list {
+        position: absolute;
+        background: white;
+        border: 1px solid gray;
+        margin: 0;
+        padding: 4px;
+        list-style: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="/jobs">Careers at Orchard Lane</a></header>
+    <main></main>
+    <!-- The shape of a Workday form, from the guides docs/research/application-systems.md lists. -->
+    <template data-step="Job">
+      <h1>Night Baker</h1>
+      <p>You bake bread for the morning.</p>
+      <button type="button" data-to="Start">Apply</button>
+    </template>
+    <template data-step="Start">
+      <div role="dialog" aria-label="Start Your Application">
+        <h2>Start Your Application</h2>
+        <button type="button">Autofill with Resume</button>
+        <button type="button" data-to="Account">Apply Manually</button>
+        <button type="button">Use My Last Application</button>
+      </div>
+    </template>
+    <template data-step="Account">
+      <h2>Create Account</h2>
+      <label for="email">Email Address*</label><input id="email" type="email" />
+      <label for="password">Password*</label><input id="password" type="password" />
+      <label for="again">Verify New Password*</label><input id="again" type="password" />
+      <label><input type="checkbox" /> I agree to the privacy notice</label>
+      <button type="button" data-to="My Information">Create Account</button>
+      <button type="button">Sign In</button>
+    </template>
+    <template data-step="My Information">
+      <h2>My Information</h2>
+      <p>* Indicates a required field</p>
+      <span class="label" id="heard-label">How Did You Hear About Us?*</span>
+      <div data-prompt="heard" data-required>
+        <input id="heard" placeholder="Search" aria-labelledby="heard-label" />
+      </div>
+      <fieldset>
+        <legend>Have you previously been employed by Orchard Lane?*</legend>
+        <label><input type="radio" name="worked" value="1" /> Yes</label>
+        <label><input type="radio" name="worked" value="0" /> No</label>
+      </fieldset>
+      <label for="country">Country*</label>
+      <button type="button" id="country" data-list="countries">Canada</button>
+      <h3>Legal Name</h3>
+      <label for="first">First Name*</label><input id="first" aria-required="true" />
+      <label for="middle">Middle Name</label><input id="middle" />
+      <label for="last">Last Name*</label><input id="last" aria-required="true" />
+      <label><input type="checkbox" /> I have a preferred name</label>
+      <h3>Address</h3>
+      <label for="line">Address Line 1*</label><input id="line" aria-required="true" />
+      <label for="city">City*</label><input id="city" aria-required="true" />
+      <label for="postal">Postal Code*</label><input id="postal" aria-required="true" />
+      <h3>Email Address</h3>
+      <p>rana.haddad@example.com</p>
+      <h3>Phone</h3>
+      <label for="device">Phone Device Type*</label>
+      <button type="button" id="device" data-list="devices">Select One</button>
+      <span class="label" id="code-label">Country Phone Code*</span>
+      <div data-prompt="codes" data-required>
+        <input id="code" placeholder="Search" aria-labelledby="code-label" />
+      </div>
+      <label for="phone">Phone Number*</label><input id="phone" aria-required="true" />
+      <label for="extension">Phone Extension</label><input id="extension" />
+    </template>
+    <template data-step="My Experience">
+      <h2>My Experience</h2>
+      <p>* Indicates a required field</p>
+      <section aria-labelledby="work-title">
+        <h3 id="work-title">Work Experience</h3>
+        <button type="button" data-adds="work">Add</button>
+      </section>
+      <section aria-labelledby="education-title">
+        <h3 id="education-title">Education</h3>
+        <button type="button" data-adds="education">Add</button>
+      </section>
+      <section aria-labelledby="languages-title">
+        <h3 id="languages-title">Languages</h3>
+        <button type="button" data-adds="language">Add</button>
+      </section>
+      <h3>Skills</h3>
+      <span class="label" id="skills-label">Type to Add Skills</span>
+      <div data-prompt="skills">
+        <input id="skills" placeholder="Search" aria-labelledby="skills-label" />
+      </div>
+      <h3>Resume/CV</h3>
+      <p>Upload a file (5MB max)*</p>
+      <div class="drop">
+        <p>Drop files here</p>
+        <button type="button" data-file>Select files</button>
+        <input type="file" hidden />
+        <p class="chosen"></p>
+      </div>
+      <section aria-labelledby="websites-title">
+        <h3 id="websites-title">Websites</h3>
+        <button type="button" data-adds="website">Add</button>
+      </section>
+    </template>
+    <template data-step="Application Questions">
+      <h2>Application Questions</h2>
+      <p>* Indicates a required field</p>
+      <div>
+        <div id="q1"><p>Are you legally able to work in the country of this job?*</p></div>
+        <button type="button" data-list="yesno" aria-label="Select One Required">Select One</button>
+      </div>
+      <fieldset>
+        <legend>Do you hold a food safety certificate?*</legend>
+        <label><input type="checkbox" data-one="food" /> Yes</label>
+        <label><input type="checkbox" data-one="food" /> No</label>
+      </fieldset>
+      <div>
+        <div id="q3"><p>Why do you want to bake for Orchard Lane?*</p></div>
+        <textarea aria-labelledby="q3" aria-required="true"></textarea>
+      </div>
+    </template>
+    <template data-step="Voluntary Disclosures">
+      <h2>Voluntary Disclosures</h2>
+      <p>* Indicates a required field</p>
+      <label for="gender">Gender*</label>
+      <button type="button" id="gender" data-list="genders">Select One</button>
+      <h3>Terms and Conditions</h3>
+      <p>Orchard Lane keeps your answers for one year.</p>
+      <label
+        ><input type="checkbox" aria-required="true" /> Yes, I have read and consent to the terms
+        and conditions*</label
+      >
+    </template>
+    <template data-step="Review">
+      <h2>Review</h2>
+      <p>Read your answers before you submit them.</p>
+    </template>
+    <template data-part="work">
+      <h4>Work Experience 1</h4>
+      <button type="button" data-drops>Delete</button>
+      <label for="job">Job Title*</label><input id="job" aria-required="true" />
+      <label for="company">Company*</label><input id="company" aria-required="true" />
+      <label for="location">Location</label><input id="location" />
+      <label><input type="checkbox" /> I currently work here</label>
+      <fieldset>
+        <legend>From*</legend>
+        <input role="spinbutton" aria-label="Month" placeholder="MM" data-most="12" /> /
+        <input role="spinbutton" aria-label="Year" placeholder="YYYY" data-most="9999" />
+      </fieldset>
+      <fieldset>
+        <legend>To*</legend>
+        <input role="spinbutton" aria-label="Month" placeholder="MM" data-most="12" /> /
+        <input role="spinbutton" aria-label="Year" placeholder="YYYY" data-most="9999" />
+      </fieldset>
+      <label for="did">Role Description</label><textarea id="did"></textarea>
+    </template>
+    <template data-part="education">
+      <h4>Education 1</h4>
+      <button type="button" data-drops>Delete</button>
+      <span class="label" id="school-label">School or University*</span>
+      <div data-prompt="schools" data-required>
+        <input id="school" placeholder="Search" aria-labelledby="school-label" />
+      </div>
+      <label for="degree">Degree*</label>
+      <button type="button" id="degree" data-list="degrees">Select One</button>
+    </template>
+    <template data-part="language">
+      <h4>Languages 1</h4>
+      <button type="button" data-drops>Delete</button>
+      <label for="language">Language*</label>
+      <button type="button" id="language" data-list="languages">Select One</button>
+      <label for="level">Overall*</label>
+      <button type="button" id="level" data-list="levels">Select One</button>
+    </template>
+    <template data-part="website">
+      <h4>Websites 1</h4>
+      <button type="button" data-drops>Delete</button>
+      <label for="url">URL*</label><input id="url" aria-required="true" />
+    </template>
+    <script>
+      const LISTS = {
+        countries: ["Canada", "Ireland", "Jordan", "United Kingdom"],
+        devices: ["Landline", "Mobile"],
+        yesno: ["Yes", "No"],
+        genders: ["Female", "Male", "I do not wish to answer"],
+        degrees: ["Certificate", "Bachelor's", "Master's"],
+        languages: ["Arabic", "English", "French"],
+        levels: ["Beginner", "Intermediate", "Fluent"],
+      };
+      // Each choice of the first list opens a list of its own.
+      const PROMPTS = {
+        heard: { "Job Board": ["Orchard Jobs", "Baker's Board"], Referral: ["A friend"] },
+        codes: { "Canada (+1)": [], "Ireland (+353)": [], "Jordan (+962)": [] },
+        schools: { "Trinity College Dublin": [], "Garden Row College": [], Other: [] },
+        skills: { "Bread making": [], "Cake icing": [] },
+      };
+      const STEPS = ["My Information", "My Experience", "Application Questions"];
+      STEPS.push("Voluntary Disclosures", "Review");
+      const main = document.querySelector("main");
+      const made = (tag, words, marks = {}) => {
+        const one = document.createElement(tag);
+        one.textContent = words;
+        for (const [name, value] of Object.entries(marks)) one.setAttribute(name, value);
+        return one;
+      };
+      const closeAll = () => {
+        for (const list of document.querySelectorAll(".list")) list.remove();
+        for (const one of document.querySelectorAll("[aria-expanded]"))
+          one.setAttribute("aria-expanded", "false");
+      };
+      /** Opens a list at the end of the page, as a layer over the form, and moves through it. */
+      const openList = (from, options, pick) => {
+        closeAll();
+        from.setAttribute("aria-expanded", "true");
+        const list = made("ul", "", { role: "listbox", class: "list", id: "options" });
+        const { left, bottom } = from.getBoundingClientRect();
+        list.style.left = `${left + scrollX}px`;
+        list.style.top = `${bottom + scrollY}px`;
+        for (const option of options) {
+          const one = made("li", option, { role: "option", "aria-selected": "false" });
+          one.addEventListener("click", () => pick(option));
+          list.append(one);
+        }
+        document.body.append(list);
+      };
+      const drawButton = (button) => {
+        const label = document.querySelector(`label[for="${button.id}"]`);
+        const say = () => {
+          if (label !== null)
+            button.setAttribute(
+              "aria-label",
+              `${label.textContent.replace("*", "")} ${button.textContent} Required`,
+            );
+        };
+        button.setAttribute("aria-haspopup", "listbox");
+        button.setAttribute("aria-expanded", "false");
+        say();
+        const open = () =>
+          openList(button, LISTS[button.dataset.list], (option) => {
+            button.textContent = option;
+            if (label === null) button.setAttribute("aria-label", `${option} Required`);
+            say();
+            closeAll();
+            button.focus();
+          });
+        button.addEventListener("click", open);
+        button.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowDown") open();
+          if (event.key === "Escape") closeAll();
+        });
+      };
+      const drawPrompt = (box) => {
+        const field = box.querySelector("input");
+        const known = PROMPTS[box.dataset.prompt];
+        field.setAttribute("aria-haspopup", "listbox");
+        field.setAttribute("aria-expanded", "false");
+        field.setAttribute("role", "combobox");
+        field.setAttribute("autocomplete", "off");
+        if ("required" in box.dataset) field.setAttribute("aria-required", "true");
+        const keep = (option) => {
+          box.querySelector(".kept")?.remove();
+          const pill = made("div", option, { class: "kept" });
+          box.append(pill);
+          field.value = "";
+          closeAll();
+        };
+        const open = () => {
+          const words = field.value.toLowerCase();
+          const fits = (option) => option.toLowerCase().includes(words);
+          const under = Object.entries(known).flatMap(([, within]) => within);
+          const all = words === "" ? Object.keys(known) : [...Object.keys(known), ...under];
+          openList(field, all.filter(fits), (option) => {
+            const within = known[option] ?? [];
+            if (within.length === 0) keep(option);
+            else openList(field, within, keep);
+          });
+        };
+        field.addEventListener("click", open);
+        field.addEventListener("input", open);
+        field.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowDown") open();
+          if (event.key === "Escape") closeAll();
+        });
+      };
+      /** A part of a date takes digits alone, and reads as a number between two others. */
+      const drawNumber = (field) => {
+        field.setAttribute("aria-valuemin", "1");
+        field.setAttribute("aria-valuemax", field.dataset.most);
+        field.addEventListener("input", () => {
+          field.value = field.value.replaceAll(/\D/g, "");
+          field.setAttribute("aria-valuenow", field.value);
+        });
+      };
+      const drawFile = (button) => {
+        const field = button.parentElement.querySelector("input");
+        button.addEventListener("click", () => field.click());
+        field.addEventListener("change", () => {
+          button.parentElement.querySelector(".chosen").textContent = field.files[0]?.name ?? "";
+        });
+      };
+      const shown = (template) => template.content.cloneNode(true);
+      const wire = (part) => {
+        for (const one of part.querySelectorAll("[data-to]"))
+          one.addEventListener("click", () => show(one.dataset.to));
+        for (const one of part.querySelectorAll("[data-list]")) drawButton(one);
+        for (const one of part.querySelectorAll("[data-prompt]")) drawPrompt(one);
+        for (const one of part.querySelectorAll("[data-most]")) drawNumber(one);
+        for (const one of part.querySelectorAll("[data-file]")) drawFile(one);
+        for (const one of part.querySelectorAll("[data-one]"))
+          one.addEventListener("change", () => {
+            for (const other of document.querySelectorAll("[data-one]"))
+              if (other !== one) other.checked = false;
+          });
+        for (const one of part.querySelectorAll("[data-adds]"))
+          one.addEventListener("click", () => {
+            const added = made("div", "", { role: "group" });
+            added.append(shown(document.querySelector(`[data-part="${one.dataset.adds}"]`)));
+            one.before(added);
+            wire(added);
+            one.textContent = "Add Another";
+          });
+        for (const one of part.querySelectorAll("[data-drops]"))
+          one.addEventListener("click", () => one.parentElement.remove());
+      };
+      const bar = (name) => {
+        const list = made("ol", "", { "aria-label": "Progress" });
+        for (const step of STEPS)
+          list.append(made("li", step === name ? `current step ${step}` : step));
+        return list;
+      };
+      const foot = (at) => {
+        const buttons = made("div", "");
+        const button = (words, act) => {
+          const one = made("button", words, { type: "button" });
+          one.addEventListener("click", act);
+          buttons.append(one);
+        };
+        if (at > 0) button("Back", () => show(STEPS[at - 1]));
+        if (at < STEPS.length - 1) button("Save and Continue", () => show(STEPS[at + 1]));
+        else button("Submit", () => fetch("/submit", { method: "POST", body: "{}" }));
+        return buttons;
+      };
+      const show = (name) => {
+        closeAll();
+        const at = STEPS.indexOf(name);
+        main.replaceChildren(shown(document.querySelector(`[data-step="${name}"]`)));
+        wire(main);
+        if (at === -1) return;
+        main.prepend(bar(name));
+        main.append(foot(at));
+      };
+      show("Job");
+    </script>
+  </body>
+</html>
