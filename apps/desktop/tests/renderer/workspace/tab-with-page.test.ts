@@ -19,9 +19,11 @@ void test("a tab that waits for its first page has none on show", () => {
   assert.equal(tabWithPage(EMPTY), undefined);
 });
 
-void test("a first page that loads or failed is on show, though it has no address yet", () => {
+void test("a first page that loads, failed or crashed is on show, though it has no address yet", () => {
   const loads: TabState = { ...EMPTY, loading: true };
   const failed: TabState = { ...EMPTY, failed: "ERR_TIMED_OUT" };
   assert.equal(tabWithPage(loads), loads);
   assert.equal(tabWithPage(failed), failed);
+  const crashed: TabState = { ...EMPTY, crashed: true };
+  assert.equal(tabWithPage(crashed), crashed);
 });

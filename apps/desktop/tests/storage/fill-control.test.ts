@@ -16,6 +16,7 @@ import {
   givePersonTab,
   sentByPerson,
   sharedRuns,
+  takeControl,
   tookControl,
 } from "../../src/main/job-tools.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -91,6 +92,32 @@ void test("a tab the person took is theirs after a crash", async () => {
   runs.working.set(application, Effect.runFork(Effect.never));
   await tookControl(runs, application, driven);
   assert.equal(await afterCrash(application), "person");
+});
+
+void test("a move from the bar, as the harness of a stopped turn exits, only takes the tab", async () => {
+  const { application, run, runs, driven } = await filling();
+  const fiber = Effect.runFork(Effect.never);
+  runs.working.set(application, fiber);
+  fillOwner(runs, application, driven, run);
+  runs.stoppedBy.set(fiber, "tabCrashed");
+  await takeControl(runs);
+  assert.equal(driven.owner.isPersons(), true);
+  assert.equal(runs.control.get(application)?.owner, "agent");
+  assert.equal(await afterCrash(application), "agent");
+});
+
+void test("Take control there, and a move from the bar in a turn at work, keep the tab theirs", async () => {
+  for (const press of ["button", "bar"] as const) {
+    const { application, run, runs, driven } = await filling();
+    const fiber = Effect.runFork(Effect.never);
+    runs.working.set(application, fiber);
+    fillOwner(runs, application, driven, run);
+    if (press === "button") runs.stoppedBy.set(fiber, "tabCrashed");
+    const fill = { application: String(application), turnId: driven.turnId };
+    await takeControl(runs, press === "button" ? fill : undefined);
+    assert.equal(runs.control.get(application)?.owner, "person", press);
+    assert.equal(await afterCrash(application), "person", press);
+  }
 });
 
 void test("the person's Send it while a later fill starts leaves them the tab after a crash", async () => {

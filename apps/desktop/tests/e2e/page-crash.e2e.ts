@@ -3,7 +3,7 @@
 // Reload sends a form.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts page-crash
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -13,8 +13,10 @@ import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.
 import { crash, endTabs, loaded, tabAgain } from "./crash-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
-import { endings } from "./job-steps.ts";
+import { endings, firstTurnCalls, heard, send, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { crashesInHost } from "./tab-host-run.ts";
+import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
@@ -151,6 +153,117 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test(
+  "a Reload as the agent of a crashed page still exits leaves its question open",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const form = forms.pageUrl("greenhouse");
+    const cues = freshFolder("page-crash-answer-cues");
+    const [stopAsked, stopsWhen] = [join(cues, "asked"), join(cues, "release")];
+    const asks = { ...ASK_TURN, waits: true, stopAsked, stopsWhen };
+    const app = await appWith(
+      "page-crash-answer",
+      "en",
+      turnsIn("en", form, [asks, ANSWERED_TURN]),
+    );
+    const before = posted();
+    try {
+      const { page, userData } = app;
+      await toFill(page, say, form, "question");
+      await crash(userData, (url) => url === form);
+      await until("stop of the agent", () => existsSync(stopAsked) || undefined);
+      await crashNotice(page, say).reload.click();
+      await pageBack(page, say);
+      await inTab(userData, form, (tab) => shown(tab.getByLabel("First name")));
+      writeFileSync(stopsWhen, "");
+      await untilEnded(page, "ended: tabCrashed");
+      const card = page.locator("article").filter({ hasText: WHY });
+      await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
+      await card.getByRole("button", { name: say("question.send") }).click();
+      const filled = page.locator("article").filter({ hasText: say("ready.filled") });
+      await shown(filled, { timeout: STEP_MS });
+      await inTab(userData, form, async (tab) => {
+        assert.equal(await tab.locator("#question_why").inputValue(), ANSWER);
+      });
+      assert.equal(posted(), before);
+    } finally {
+      writeFileSync(stopsWhen, "");
+      await app.close();
+    }
+  },
+);
+
+/** The app with one job's form handed over in the tab, and the page of a new job on show. */
+async function withNewJob(name: string, form: string, next: readonly object[]) {
+  const handed = { calls: [read, handoff("ready_to_submit", "Read the form.")] };
+  const app = await appWith(name, "en", turnsIn("en", form, [handed, ...next]));
+  const say = messagesOf("en");
+  try {
+    await toFill(app.page, say, form, "handoff");
+    await app.page.evaluate(() => {
+      location.hash = "#workspace";
+    });
+    return { ...app, say };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
+void test(
+  "a job's page that crashed leaves the next job's run to open its own",
+  LIMIT,
+  async () => {
+    const [form, other] = [forms.pageUrl("greenhouse"), forms.pageUrl("employer")];
+    const turn = { calls: [read, ...firstTurnCalls(other)] };
+    const { page, userData, say, close } = await withNewJob("page-crash-next", form, [turn]);
+    try {
+      await crash(userData, (url) => url === form);
+      await send(page, say, other);
+      await siteCard(page, say, other);
+    } finally {
+      await close();
+    }
+  },
+);
+
+void test("a job's page that crashes ends no run of another job", LIMIT, async () => {
+  const [form, other] = [forms.pageUrl("greenhouse"), forms.pageUrl("employer")];
+  const turn = { calls: [read], waits: true };
+  const { page, userData, say, close } = await withNewJob("page-crash-other", form, [turn]);
+  const reads = () => heard(userData, "ac_browser_snapshot").length;
+  const before = reads();
+  try {
+    await send(page, say, other);
+    // The new job's agent opened no page yet, so the tab still shows the other job's.
+    await until("read of the new job", () => reads() > before || undefined);
+    await crash(userData, (url) => url === form);
+    await shown(crashNotice(page, say).text, { timeout: STEP_MS });
+    await page
+      .getByRole("button", { name: say("composer.stop"), exact: true })
+      .click({ timeout: STEP_MS });
+    await untilEnded(page, "ended: byPerson");
+  } finally {
+    await close();
+  }
+});
+
+void test(
+  "a page that crashes just before it first shows says so, and Reload opens it",
+  LIMIT,
+  async () => {
+    // The state the pane draws from is the tab's own, so this asks the tab, on each look.
+    const each = {
+      crashed: { address: "", crashed: true },
+      back: { address: "the form" },
+      visits: 2,
+    };
+    const seen = await crashesInHost(freshFolder("page-crash-first"));
+    assert.deepEqual(seen, { system: each, light: each });
+  },
+);
 
 void test("a form sent before the crash is not sent again by a reload", LIMIT, async () => {
   const say = messagesOf("en");

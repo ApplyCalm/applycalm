@@ -23,7 +23,7 @@ import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
-import { agentTakes } from "./tab-driver.ts";
+import { agentTakes, harnessExits } from "./tab-driver.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
@@ -173,11 +173,16 @@ type Stops = Pick<Runs, "working" | "stoppedBy" | "ends" | "driven">;
 export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type): Promise<void> {
   // Counted though no turn drives the tab yet, so a fill about to start takes no tab after it.
   if (fill === undefined) barMoved(runs);
-  const turns = [...runs.driven].filter(([id, { owner, turnId }]) => {
+  const turns = [...runs.driven].filter(([id, driven]) => {
+    const { owner, turnId } = driven;
     if (fill && (id !== Number(fill.application) || turnId !== fill.turnId)) return false;
-    if (!owner.isPersons()) return true;
+    // A stopped turn is over, so a move from the bar, as Reload after a crash, only takes its tab:
+    // an answer to its question still goes on with the form.
+    const over = fill === undefined && harnessExits(runs, id);
+    if (!owner.isPersons() && !over) return true;
     // Theirs since a form was held: the turn goes on, and what its agent began in the tab stops.
     owner.toPerson();
+    if (over) refresh(runs.options, id);
     return false;
   });
   await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));

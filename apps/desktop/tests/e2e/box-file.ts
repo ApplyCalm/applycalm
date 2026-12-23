@@ -1,12 +1,12 @@
 // The system's message boxes in a hidden run, which writes each one to a file and reads the pressed
 // button from another (test-run.ts).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "./until.ts";
 
 /** What the open box of the app on `userData` says, or undefined while none is open. */
-function boxSays(userData: string): string | undefined {
+export function boxSays(userData: string): string | undefined {
   const asked = join(userData, "box-asked");
   if (!existsSync(asked)) return undefined;
   try {
@@ -25,7 +25,10 @@ export async function pressInBox(
   place: number | "return",
 ): Promise<void> {
   assert.equal(await until("box", () => boxSays(userData)), message);
-  writeFileSync(join(userData, "box-answer"), String(place));
+  // The app may look while a file is still empty, and an empty answer is its first button.
+  const written = join(userData, "box-answer-written");
+  writeFileSync(written, String(place));
+  renameSync(written, join(userData, "box-answer"));
   // The next box can be open before this looks again.
   await until("end of the box", () => boxSays(userData) !== message || undefined);
 }
