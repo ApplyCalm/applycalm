@@ -42,6 +42,14 @@
       "detailed": "Detailed",
       "description": "How much of the agent's work you see. Detailed adds everything it did in ApplyCalm and whether it worked. It never shows what the agent typed."
     },
+    "theme": {
+      "label": "Colors",
+      "description": "The colors of ApplyCalm's own screens, in light and dark. A site and a CV keep theirs.",
+      "paper": "Paper",
+      "slate": "Slate",
+      "pine": "Pine",
+      "plum": "Plum"
+    },
     "textSize": {
       "label": "Text size",
       "description": "How large the words on ApplyCalm's screens are. Pages in the browser keep their own size.",

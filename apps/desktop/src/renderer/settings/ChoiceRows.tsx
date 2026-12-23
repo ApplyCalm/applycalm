@@ -3,7 +3,7 @@
 // SettingsPanels.tsx), each with all its choices in view.
 import { type Choice, ChoiceGroup } from "@applycalm/ui";
 import { useTranslation } from "react-i18next";
-import { type Choices, choicesOf } from "../../shared/choices.ts";
+import { type Choices, choicesOf, THEMES } from "../../shared/choices.ts";
 import { isolated } from "../format.ts";
 import { onMac } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -28,6 +28,39 @@ function ChoiceRow<V extends string>({ label, description, ...choice }: ChoiceRo
       title={label}
       description={description}
       control={<ChoiceGroup<V> hideLabel label={label} {...choice} />}
+    />
+  );
+}
+
+/** A theme's name after a spot of its accent, which the theme's own tokens colour. */
+function ThemeName({ theme, name }: { readonly theme: Choices["theme"]; readonly name: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span data-theme={theme} className="size-3 rounded-full bg-accent" />
+      {name}
+    </span>
+  );
+}
+
+/** The colours of the app's own screens, in light and in dark. */
+export function ThemeRow({ state }: RowsProps) {
+  const { t } = useTranslation();
+  const names = {
+    paper: t("settings.theme.paper"),
+    slate: t("settings.theme.slate"),
+    pine: t("settings.theme.pine"),
+    plum: t("settings.theme.plum"),
+  };
+  return (
+    <ChoiceRow<Choices["theme"]>
+      label={t("settings.theme.label")}
+      description={t("settings.theme.description")}
+      value={choicesOf(state.settings).theme}
+      choices={THEMES.map((theme) => ({
+        value: theme,
+        label: <ThemeName theme={theme} name={names[theme]} />,
+      }))}
+      onChange={(theme) => state.choose({ theme })}
     />
   );
 }

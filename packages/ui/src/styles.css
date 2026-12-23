@@ -92,6 +92,7 @@
 /* A site draws its page in its own colours, and most forms are light, so the stand-in stays light. */
 /* A CV's sheet is a printed page, which stays light in dark mode too. */
 :root,
+[data-theme="paper"],
 [data-site],
 [data-paper] {
   color-scheme: light;
@@ -121,6 +122,57 @@
   --shade: rgb(29 28 26 / 0.12);
 }
 
+/* The other colours a person can choose in Settings: the grounds and the accent change, and the
+   colours of a status stay. A part that carries the attribute shows its colours on any theme. A dark
+   look keeps its neutral grounds (DESIGN.md) and takes the accent alone. */
+[data-theme="slate"] {
+  --surface: #f4f6f7;
+  --sunken: #eaedef;
+  --raised: #fafbfb;
+  --paper: #fdfefe;
+  --ink: #1a1c1e;
+  --ink-muted: #565b60;
+  --line: #d7dbdf;
+  --lit: #d7dbdf;
+  --line-strong: #80878e;
+  --accent: #1f5560;
+  --accent-soft: #dfebed;
+  --accent-ink: #153c44;
+  --on-accent: #fdfefe;
+}
+
+[data-theme="pine"] {
+  --surface: #f5f7f2;
+  --sunken: #ebefe6;
+  --raised: #fafbf7;
+  --paper: #fdfefa;
+  --ink: #1a1d19;
+  --ink-muted: #575c53;
+  --line: #d8ddd1;
+  --lit: #d8ddd1;
+  --line-strong: #82897a;
+  --accent: #2c5a3c;
+  --accent-soft: #e1ede3;
+  --accent-ink: #1d3f29;
+  --on-accent: #fdfefa;
+}
+
+[data-theme="plum"] {
+  --surface: #f8f5f6;
+  --sunken: #f0eaed;
+  --raised: #fcfafb;
+  --paper: #fffdfe;
+  --ink: #1e1a1c;
+  --ink-muted: #5f565b;
+  --line: #e0d7db;
+  --lit: #e0d7db;
+  --line-strong: #8d8288;
+  --accent: #6b3350;
+  --accent-soft: #f0e2e9;
+  --accent-ink: #4a2137;
+  --on-accent: #fffdfe;
+}
+
 /* More contrast, chosen in Settings: the same grounds, with text at 7 to 1 and lines at 3 to 1. A
    site's page and a CV's sheet keep their own colours. */
 :root[data-contrast="more"] {
@@ -135,8 +187,24 @@
   --danger: #841d14;
 }
 
+:root[data-contrast="more"][data-theme="slate"] {
+  --accent: #143f48;
+  --accent-ink: #0e2a30;
+}
+
+:root[data-contrast="more"][data-theme="pine"] {
+  --accent: #1c4029;
+  --accent-ink: #122b1b;
+}
+
+:root[data-contrast="more"][data-theme="plum"] {
+  --accent: #4f2239;
+  --accent-ink: #351625;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root,
+  [data-theme="paper"] {
     color-scheme: dark;
     --surface: #161616;
     --sunken: #111111;
@@ -164,6 +232,24 @@
     --shade: rgb(0 0 0 / 0.5);
   }
 
+  [data-theme="slate"] {
+    --accent: #8cc3cf;
+    --accent-soft: #1b292c;
+    --accent-ink: #c5e1e7;
+  }
+
+  [data-theme="pine"] {
+    --accent: #93c9a3;
+    --accent-soft: #1d2a20;
+    --accent-ink: #c9e6d1;
+  }
+
+  [data-theme="plum"] {
+    --accent: #dfa6c1;
+    --accent-soft: #2e2027;
+    --accent-ink: #f0d0df;
+  }
+
   :root[data-contrast="more"] {
     --ink: #ffffff;
     --ink-muted: #cfccc6;
@@ -174,6 +260,21 @@
     --attention: #f0cc80;
     --success: #a3deb8;
     --danger: #f5b3a7;
+  }
+
+  :root[data-contrast="more"][data-theme="slate"] {
+    --accent: #b2dce5;
+    --accent-ink: #e2f3f6;
+  }
+
+  :root[data-contrast="more"][data-theme="pine"] {
+    --accent: #b5dfc1;
+    --accent-ink: #e3f4e8;
+  }
+
+  :root[data-contrast="more"][data-theme="plum"] {
+    --accent: #efc5d8;
+    --accent-ink: #fae6ef;
   }
 }
 

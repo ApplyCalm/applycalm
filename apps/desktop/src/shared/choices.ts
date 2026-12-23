@@ -3,6 +3,7 @@
 // made is absent from settings.json, and the app is then as it was before the choices.
 import { Schema } from "effect";
 
+export const THEMES = ["paper", "slate", "pine", "plum"] as const;
 export const TEXT_SIZES = ["standard", "large", "larger"] as const;
 export const CONTRASTS = ["standard", "more"] as const;
 export const MOTIONS = ["system", "less"] as const;
@@ -12,6 +13,7 @@ export const SEND_KEYS = ["enter", "modEnterForLines", "modEnter"] as const;
 export const ANNOUNCEMENTS = ["status", "messages", "everything"] as const;
 
 export const choiceFields = {
+  theme: Schema.optionalKey(Schema.Literals(THEMES)),
   textSize: Schema.optionalKey(Schema.Literals(TEXT_SIZES)),
   contrast: Schema.optionalKey(Schema.Literals(CONTRASTS)),
   motion: Schema.optionalKey(Schema.Literals(MOTIONS)),
@@ -28,6 +30,7 @@ type MadeChoices = typeof Made.Type;
 export type Choices = Required<MadeChoices>;
 
 export const DEFAULT_CHOICES: Choices = {
+  theme: "paper",
   textSize: "standard",
   contrast: "standard",
   motion: "system",

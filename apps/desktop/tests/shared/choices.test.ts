@@ -4,6 +4,7 @@ import { choicesOf } from "../../src/shared/choices.ts";
 
 void test("with nothing chosen, the app looks and asks as it did before the choices", () => {
   assert.deepEqual(choicesOf({ language: "en", appearance: "system" }), {
+    theme: "paper",
     textSize: "standard",
     contrast: "standard",
     motion: "system",
