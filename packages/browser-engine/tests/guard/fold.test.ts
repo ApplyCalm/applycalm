@@ -45,6 +45,24 @@ void test("the signs for a number read as a word for one", () => {
   assert.equal(numberSigns("Canº"), "Canº");
 });
 
+const read = (text: string) => numberSigns(text).replaceAll(/\s+/g, " ").trim();
+
+void test("a short word for a number reads as one where a number's name follows or ends the text", () => {
+  assert.equal(read("No. de cuenta"), "nr de cuenta");
+  assert.equal(read("No de compte"), "nr de compte");
+  assert.equal(read("No. KTP"), "nr KTP");
+  assert.equal(read("N. del conto"), "nr del conto");
+  assert.equal(read("N. passaporto"), "nr passaporto");
+  assert.equal(read("Pasaporte No."), "Pasaporte nr");
+  assert.equal(read("# de cuenta"), "nr de cuenta");
+  assert.equal(read("Cuenta #"), "Cuenta nr");
+});
+
+void test("no as an answer, a name's first letter and a dotted short name keep their form", () => {
+  for (const text of ["No", "No.", "No pasaporte", "No. No tengo", "C.N.P.", "N.I.E.", "C#", "#1"])
+    assert.equal(numberSigns(text), text, text);
+});
+
 void test("a word is read with the marks inside it and without them", () => {
   assert.equal(fold("C.P.F.").spaced, " c p f \n cpf ");
   assert.equal(fold("Geburts-Datum").spaced, " geburts datum \n geburtsdatum ");

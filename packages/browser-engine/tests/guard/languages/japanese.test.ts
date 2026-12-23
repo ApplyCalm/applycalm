@@ -29,7 +29,7 @@ testLanguage(JAPANESE, {
     "add: 職歴を追加 | 学歴を追加する",
   ],
   sends: [
-    "send the application: 送信 | 送信する | 応募する | 応募 | 今すぐ応募 | 応募を完了する | 提出 | 申し込む | 申込 | エントリーする",
+    "send the application: 送信 | 送信する | 提出する | 送信する | 応募する | 応募 | 今すぐ応募 | 応募を完了する | 提出 | 申し込む | 申込 | エントリーする",
     "finish: 完了",
   ],
   persons: [

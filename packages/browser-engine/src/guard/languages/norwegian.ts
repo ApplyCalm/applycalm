@@ -14,6 +14,7 @@ export const NORWEGIAN: LanguageWords = {
   ],
   documents:
     "=pass, passet, id kort*, identitetskort*, legitimasjon*, førerkort*, oppholdstillatelse*, oppholdskort*, reisedokument*",
+  accounts: "konto, kontoen, kortet",
   numbers: "nummer*, nr",
   parts: "dag, måned, år, dato, nummer, nr, dd, åååå, utløpsdato, gyldig til",
   asking: "ditt, din, dine, oppgi, skriv, fyll, inn, vennligst, på, for",

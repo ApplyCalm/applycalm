@@ -14,7 +14,8 @@ export const SPANISH: LanguageWords = {
   capitals: "DNI, NIE, NIF, RFC, RUT, NSS",
   documents:
     "pasaporte*, carnet de conducir, carné de conducir, permiso de conducir, licencia de conducir, carnet de identidad, permiso de residencia, tarjeta de residencia, documento de viaje",
-  numbers: "número, núm, nr",
+  accounts: "cuenta, cta, tarjeta",
+  numbers: "número, núm, nro, nr",
   parts: "día, mes, año, fecha, número, nr, aaaa, fecha de caducidad, fecha de vencimiento",
   asking:
     "su, tu, el, la, de, del, o, y, introduzca, introduce, ingrese, ingresa, indique, escriba, por, favor",

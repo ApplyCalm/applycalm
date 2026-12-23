@@ -6,7 +6,7 @@ export const FRENCH: LanguageWords = {
     "date de naissance, jour de naissance, mois de naissance, année de naissance, né le, née le, né e le, êtes vous né, êtes vous née, =naissance",
     "mot de passe, mots de passe, code secret, code confidentiel, code d'accès, question de sécurité, question secrète",
     "code de vérification, code de confirmation, code de sécurité, code à usage unique",
-    "sécurité sociale, numéro d'inscription au répertoire, assurance sociale, numéro avs, numéro national, registre national",
+    "sécurité sociale, sécu, numéro ss, numéro d'inscription au répertoire, assurance sociale, numéro avs, numéro national, registre national",
     "numéro fiscal, identifiant fiscal, identification fiscale",
     "=rib, relevé d'identité bancaire, compte bancaire, numéro de compte, coordonnées bancaires, titulaire du compte, nom de la banque, code banque, code guichet, =banque",
     "carte bancaire, carte de crédit, carte de débit, carte bleue, numéro de carte, numéro de la carte, titulaire de la carte, cryptogramme*",
@@ -14,6 +14,7 @@ export const FRENCH: LanguageWords = {
   capitals: "NIR, NAS, RIB, CNI, NISS",
   documents:
     "passeport*, carte d'identité, carte nationale d'identité, pièce d'identité, document d'identité, permis de conduire, titre de séjour, carte de séjour, carte de résident, document de voyage",
+  accounts: "compte, carte",
   numbers: "numéro, nr, num",
   parts: "jour, mois, année, date, numéro, nr, jj, mm, aaaa, date d'expiration",
   asking:

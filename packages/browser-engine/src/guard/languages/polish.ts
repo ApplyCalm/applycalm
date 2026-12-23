@@ -13,6 +13,7 @@ export const POLISH: LanguageWords = {
   capitals: "PESEL, NIP",
   documents:
     "paszport*, dowód osobisty, dowodu osobistego, dowodu, prawo jazdy, prawa jazdy, karta pobytu, karty pobytu, dokument tożsamości, dokumentu tożsamości, dokument podróży, dokumentu podróży",
+  accounts: "konto, konta, rachunek, rachunku, karta, karty",
   numbers: "numer, nr, seria",
   parts: "dzień, miesiąc, rok, data, numer, nr, dd, rrrr, data ważności",
   asking: "twój, twoja, twoje, podaj, wpisz, proszę, podać, pana, pani, swój, swoje",

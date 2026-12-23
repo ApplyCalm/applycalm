@@ -12,6 +12,7 @@ export const CROATIAN: LanguageWords = {
   ],
   documents:
     "putovnic*, osobna iskaznica, osobne iskaznice, vozačka dozvola, vozačke dozvole, dozvola boravka, dozvole boravka, boravišna dozvola, boravišne dozvole, putna isprava, putne isprave",
+  accounts: "račun, računa, kartica, kartice",
   numbers: "broj, br",
   parts: "dan, mjesec, godina, datum, broj, br, dd, gggg, vrijedi do",
   asking: "vaš, vaša, vaše, tvoj, unesite, upišite, molimo, navedite",

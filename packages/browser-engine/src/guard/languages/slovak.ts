@@ -12,7 +12,8 @@ export const SLOVAK: LanguageWords = {
   ],
   documents:
     "=pas, pasu, cestovný pas, občiansky preukaz, občianskeho preukazu, vodičský preukaz, vodičského preukazu, povolenie na pobyt, povolenia na pobyt, doklad totožnosti, dokladu totožnosti, cestovný doklad, cestovného dokladu",
-  numbers: "číslo, čísla, č",
+  accounts: "účet, účtu, karta, karty",
+  numbers: "číslo, čísla, č, čís",
   parts: "deň, mesiac, rok, dátum, číslo, č, dd, rrrr, platnosť do",
   asking: "vaše, váš, zadajte, prosím, vyplňte, uveďte",
   answering: "vyberte, vyberte možnosť, vaša odpoveď, odpoveď, povinné, nepovinné",

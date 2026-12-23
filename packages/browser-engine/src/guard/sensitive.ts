@@ -585,8 +585,9 @@ function asksInALanguage({ name, placeholder = "", groups = [], ...field }: Fiel
   return (
     own.some((text) => asksInTables(text, !option)) ||
     groups.some((text) => asksInTables(text, true)) ||
-    (own.some(saysANumber) && [...groups, ...own].some(namesADocument)) ||
-    ([...groups, ...own].some(holdsADocument) && own.some(isNumberName))
+    // A choice named "No." is an answer.
+    (!option && own.some(saysANumber) && [...groups, ...own].some(namesADocument)) ||
+    (!option && [...groups, ...own].some(holdsADocument) && own.some(isNumberName))
   );
 }
 

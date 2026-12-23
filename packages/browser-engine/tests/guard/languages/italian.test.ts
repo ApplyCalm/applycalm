@@ -11,7 +11,7 @@ testLanguage(ITALIAN, {
     "health or social security number: Tessera sanitaria | Numero di previdenza sociale | SPID",
     "bank account: Conto corrente | Conto bancario | Numero di conto | Numero conto | Coordinate bancarie | Dati bancari | Intestatario del conto | Nome della banca | Codice ABI | Codice CAB | CIN | Banca",
     "bank card: Carta di credito | Carta di debito | Carta prepagata | Bancomat | Numero di carta | Numero della carta | Titolare della carta",
-    "passport number: Numero di passaporto | N. passaporto nº | Num. passaporto | Numero < Passaporto",
+    "passport number: Numero di passaporto | Nro. passaporto | N. passaporto nº | Num. passaporto | Numero < Passaporto",
     "ID card number: Numero della carta d'identità | Numero carta di identità | Numero del documento d’identità | Numero documento di identità",
     "driving licence number: Numero patente | Numero < Patente | Numero della patente di guida",
     "residence permit number: Numero del permesso di soggiorno | Numero carta di soggiorno | Numero documento di viaggio",

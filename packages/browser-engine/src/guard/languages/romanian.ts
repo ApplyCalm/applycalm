@@ -13,6 +13,7 @@ export const ROMANIAN: LanguageWords = {
   capitals: "CNP, CIF, CI, NIF",
   documents:
     "pașaport*, carte de identitate, cartea de identitate, cărții de identitate, act de identitate, actului de identitate, buletin*, permis de conducere, permisul de conducere, permisului de conducere, permis de ședere, permisului de ședere",
+  accounts: "cont, contul, contului, cardul, cardului",
   numbers: "număr, numărul, nr, seria și numărul, seria",
   parts: "zi, ziua, lună, luna, an, anul, dată, data, număr, nr, zz, aaaa, data expirării",
   asking: "dumneavoastră, dvs, tău, ta, introduceți, introdu, completați, vă, rugăm, să, de",

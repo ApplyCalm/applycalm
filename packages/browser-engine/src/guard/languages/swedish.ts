@@ -14,6 +14,7 @@ export const SWEDISH: LanguageWords = {
   ],
   documents:
     "=pass, passet, id kort*, identitetskort*, legitimation*, körkort*, uppehållstillstånd*, uppehållskort*, resedokument*",
+  accounts: "konto, kontot, kontots, kortet",
   numbers: "nummer*, numret, nr",
   parts: "dag, månad, år, datum, nummer, nr, dd, åååå, utgångsdatum, giltigt till",
   asking: "ditt, din, dina, ange, fyll, i, skriv, vänligen, på, för",

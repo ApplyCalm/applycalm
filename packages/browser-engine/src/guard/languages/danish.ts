@@ -13,6 +13,7 @@ export const DANISH: LanguageWords = {
   ],
   documents:
     "=pas, passet, id kort*, identitetskort*, legitimation*, kørekort*, opholdstilladelse*, opholdskort*, rejsedokument*",
+  accounts: "konto, kontoen, kortet",
   numbers: "nummer*, nr",
   parts: "dag, måned, år, dato, nummer, nr, dd, åååå, udløbsdato, gyldig til",
   asking: "dit, din, dine, angiv, indtast, skriv, venligst, på, for",
