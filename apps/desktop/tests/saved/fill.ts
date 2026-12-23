@@ -76,11 +76,17 @@ function wantedFor({ seen }: Wanted, options: Options): string | undefined {
   return optionFor(options.get(label) ?? []) ?? pickFor(label);
 }
 
-export function actOf(scope: FillScope, step: Act): Promise<ActResult> {
+// This script stands in for an agent, which would say what a question in another language asks.
+const MEANS = "A question about the work of the applicant";
+
+export async function actOf(scope: FillScope, step: Act): Promise<ActResult> {
   const { reader, folder, address } = scope;
   const ended = new AbortController().signal;
   const context = { folder, confirmedSites: [address], ended };
-  return actTab(reader, context, step);
+  const answer = await actTab(reader, context, step);
+  if (!("refused" in answer) || answer.refused !== "needs_meaning") return answer;
+  if (step.kind !== "type" && step.kind !== "select" && step.kind !== "check") return answer;
+  return actTab(reader, context, { ...step, means: MEANS });
 }
 
 /** Fills each required field once, reading the page afresh before each, as the agent does. */

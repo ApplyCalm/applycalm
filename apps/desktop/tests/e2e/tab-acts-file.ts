@@ -2,13 +2,14 @@
 import { Schema } from "effect";
 
 const Named = { role: Schema.String, name: Schema.String };
+const Field = { ...Named, means: Schema.optionalKey(Schema.String) };
 
 const Steps = Schema.Array(
   Schema.Union([
-    Schema.Struct({ ...Named, kind: Schema.Literal("select"), option: Schema.String }),
-    Schema.Struct({ ...Named, kind: Schema.Literal("check"), checked: Schema.Boolean }),
-    Schema.Struct({ ...Named, kind: Schema.Literal("press"), key: Schema.String }),
-    Schema.Struct({ ...Named, kind: Schema.Literal("type"), text: Schema.String }),
+    Schema.Struct({ ...Field, kind: Schema.Literal("select"), option: Schema.String }),
+    Schema.Struct({ ...Field, kind: Schema.Literal("check"), checked: Schema.Boolean }),
+    Schema.Struct({ ...Field, kind: Schema.Literal("press"), key: Schema.String }),
+    Schema.Struct({ ...Field, kind: Schema.Literal("type"), text: Schema.String }),
     Schema.Struct({ ...Named, kind: Schema.Literal("upload"), path: Schema.String }),
     Schema.Struct({ ...Named, kind: Schema.Literal("click") }),
   ]),

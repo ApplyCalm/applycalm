@@ -72,7 +72,7 @@ export interface PageReader {
       tab: Page,
       seen: ReadonlyMap<string, Seen>,
       page: WebContents,
-      guarded: ReadonlyMap<string, string>,
+      found: Found,
     ) => Promise<A>,
   ) => Promise<A | undefined>;
   /**
@@ -525,7 +525,7 @@ export function pageReaderFor(
         const [open, shown] = [playwright.current(), state.seen];
         if (closed() || held() || open === undefined || shown === undefined) return undefined;
         const { tab } = await open;
-        return byAgent(page, () => use(tab, shown, page, state.found.guarded));
+        return byAgent(page, () => use(tab, shown, page, state.found));
       }),
     aside: asideOf({ inTurn, read: reads.aside, connected: playwright.current, limit }),
     boxWaits: held,

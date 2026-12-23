@@ -1,0 +1,118 @@
+// Tells whether the guard can read what a field asks (ARCHITECTURE §4.4). Its word lists are finite
+// and the languages of the world's forms are not, so a field asked in words that are not plainly
+// English or Arabic takes nothing until the agent says in English what it asks. The guard then reads
+// the page's words and the agent's, and either can only add a refusal.
+import { ENGLISH_WORDS } from "./english-words.ts";
+import { saysHow, saysOnlyAPart } from "./private-words.ts";
+import { isShortName } from "./sensitive.ts";
+
+/** What tells what a field asks, as the read shows it. */
+export interface AskedWords {
+  readonly name: string;
+  readonly role?: string;
+  readonly groups?: readonly string[];
+  readonly placeholder?: string;
+  readonly beside?: string;
+  /** The words the page wrote for it, which hold a name the read left out for its length. */
+  readonly written?: readonly string[] | "unread";
+}
+
+// What an English word ends with that its entry in the list leaves out, and what it then ends with.
+const ENDINGS: readonly (readonly [RegExp, string])[] = [
+  [/ie[sd]$/, "y"],
+  [/[sd]$/, ""],
+  [/(?:e[sd]|ers?|ing|ly|ment)$/, ""],
+  [/(?:ing|er|or)$/, "e"],
+  [/(.)\1(?:ed|ing|er)$/, "$1"],
+];
+// A word of Arabic's own letters. Persian's, Urdu's and Kurdish's further letters are not among them.
+const ARABIC = /^[\u0621-\u063A\u0641-\u064A]+$/;
+const ARABIC_MARKS = /[\u064B-\u065F\u0670\u0640]/g;
+const LONE_LETTER = /^[a-z]$/;
+// The dots of initials, as in "N.I.D.", which make one word.
+const INITIALS = /(?<=(?<!\p{L})\p{L})\.(?=\p{L}(?!\p{L}))/gu;
+const WORDS = /[\p{L}\p{M}]+/gu;
+// Of a sentence's words, one in this many may be a name or a word the list lacks.
+const UNKNOWN = 4;
+
+// Two more words of the list, which the layout check would take for a style there.
+const SIDES = /^(?:left|right)$/;
+
+const isEnglishWord = (word: string): boolean =>
+  ENGLISH_WORDS.has(word) ||
+  SIDES.test(word) ||
+  (word.length > 3 &&
+    ENDINGS.some(([end, by]) => end.test(word) && ENGLISH_WORDS.has(word.replace(end, by))));
+
+const wordsOf = (text: string): readonly string[] =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replaceAll(/r[ée]sum[ée]/g, "resume")
+    .replaceAll(ARABIC_MARKS, "")
+    .replaceAll(INITIALS, "")
+    .match(WORDS)
+    ?.filter((word) => !LONE_LETTER.test(word)) ?? [];
+
+/**
+ * Whether `known` knows the words of `text`: the first, all of two or fewer, and all but one in four
+ * of a longer one, so an employer's name does not make a question unread, as in "Why Orchard?".
+ */
+function reads(text: string, known: (word: string) => boolean): boolean {
+  const words = wordsOf(text);
+  const [first] = words;
+  if (first === undefined || !known(first)) return false;
+  const unknown = words.filter((word) => !known(word)).length;
+  const allowed = words.length > 2 ? Math.floor(words.length / UNKNOWN) : Number(first === "why");
+  return unknown <= allowed;
+}
+
+/** Whether `text` is plainly English or Arabic. */
+export const isRead = (text: string): boolean =>
+  reads(text, (word) => isEnglishWord(word) || ARABIC.test(word));
+
+/** Whether `text` is plainly English, as what the agent says of a field must be. */
+export const isEnglish = (text: string): boolean => reads(text, isEnglishWord);
+
+// Words that only say that something is asked, which tell nothing of what.
+const HOLLOW = new Set(
+  "a an and answer answers box choose enter field fill for here in input one option optional or pick please provide question required response select text the this to type untitled value write your أجب إجابة إجابتك اختر اختياري أدخل ادخل اكتب الإجابة الرجاء سؤال مطلوب هنا يرجى".split(
+    " ",
+  ),
+);
+
+/**
+ * Whether `text` tells what a field asks, and not only a part of the answer or how to give it. A
+ * short name the guard cannot read whole, as "Number (…)" with another word in it, may tell it.
+ */
+const tells = (text: string | undefined): text is string =>
+  text !== undefined &&
+  wordsOf(text).some((word) => !HOLLOW.has(word)) &&
+  !(isShortName(text) && isRead(text)) &&
+  !saysOnlyAPart(text) &&
+  !saysHow(text);
+
+// The short form of an answer in brackets, as in "English (ENG)".
+const SHORT_FORM = /\(\p{Lu}{2,5}\)/gu;
+// What names itself by its answer, so that its question is in the words around it.
+const ANSWERS = new Set(
+  "button checkbox menuitemcheckbox menuitemradio option radio switch".split(" "),
+);
+
+/** The words that say what `field` asks, or none when it shows nothing that says it. */
+function askedWith({ name, role = "", groups = [], placeholder, beside, written }: AskedWords) {
+  const group = groups.findLast(tells);
+  const around = ANSWERS.has(role) ? (group ?? [beside, name].find(tells)) : undefined;
+  if (around !== undefined) return [around.replaceAll(SHORT_FORM, "")];
+  // The words beside a list that has a name may be the answer it shows.
+  if (tells(name)) return (role === "combobox" ? [name] : [name, beside]).filter(tells);
+  const wrote = written === "unread" ? [] : (written ?? []);
+  return [[beside, placeholder, group, ...wrote].find(tells)].filter(tells);
+}
+
+/**
+ * Whether the agent has still to say what `field` asks: its words are not plainly English or Arabic,
+ * and `means` is not plain English.
+ */
+export const needsMeaning = (field: AskedWords, means: string | undefined): boolean =>
+  !askedWith(field).every(isRead) && (means === undefined || !isEnglish(means));

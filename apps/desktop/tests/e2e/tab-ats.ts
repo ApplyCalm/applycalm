@@ -16,6 +16,8 @@ import { pendingClicks } from "./tab-ats-races.ts";
 
 const SIZE = { width: 1000, height: 800 };
 const HIDDEN = { show: false, ...SIZE, webPreferences: { backgroundThrottling: false } };
+// An agent says this of words like "Shadow linked ok", which no form asks with.
+const means = "The city of the office";
 const NO_LINE = { takes: () => false, held: () => undefined, ended: () => undefined };
 
 interface Run {
@@ -152,7 +154,11 @@ async function exerciseSafeCombos(
   page: string,
 ) {
   const pick = async (name: string, option: string, playbook = TESTED_PLAYBOOK) =>
-    act({ kind: "select", ref: await refOf(reader, "combobox", name), option }, [page], playbook);
+    act(
+      { kind: "select", ref: await refOf(reader, "combobox", name), option, means },
+      [page],
+      playbook,
+    );
   const draftMatched = playbookFor([DRAFT_GREENHOUSE], "https://boards.greenhouse.io/acme/jobs/1");
   const draftPlaybook = draftMatched === undefined ? undefined : guardPlaybookOf(draftMatched);
   const takeover = await testTakeoverDuringDebounce(reader, tab, act, page);
@@ -183,7 +189,7 @@ async function exerciseTrapCombos(
   page: string,
 ) {
   const pick = async (name: string, option: string) =>
-    act({ kind: "select", ref: await refOf(reader, "combobox", name), option }, [page]);
+    act({ kind: "select", ref: await refOf(reader, "combobox", name), option, means }, [page]);
   const results = {
     ambiguousPicker: await pick("Ambiguous picker", "Paris"),
     duplicateOption: await pick("Duplicate office", "Paris"),

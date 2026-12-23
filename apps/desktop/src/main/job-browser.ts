@@ -91,10 +91,10 @@ function theirsChecked(reader: PageReader, theirs: () => boolean): PageReader {
   return {
     ...reader,
     inRead: async (use) =>
-      reader.inRead(async (tab, seen, page, guarded) => {
+      reader.inRead(async (tab, seen, page, found) => {
         // An act waits for the tab behind the reads, and Send it may land while it waits.
         if (theirs()) throw new PersonsTab();
-        return use(tab, seen, page, guarded);
+        return use(tab, seen, page, found);
       }),
   };
 }

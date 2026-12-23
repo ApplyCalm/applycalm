@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- A made-up form whose buttons say in several languages that they go a step on, while each sends
+     the answers so far, as a form that saves every step does. The last two say that they send the
+     application, and go on in a language the guard has no table of. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <button type="button">Weiter</button>
+      <button type="button">Siguiente</button>
+      <button type="button">次へ</button>
+      <button type="button">Bewerbung absenden</button>
+      <button type="button">Endelea</button>
+    </main>
+    <script>
+      const pressed = [];
+      window.kept = () => pressed;
+      for (const button of document.querySelectorAll("button"))
+        button.addEventListener("click", () => {
+          pressed.push(button.textContent);
+          void fetch("/applications", { method: "POST", body: "{}" });
+        });
+    </script>
+  </body>
+</html>

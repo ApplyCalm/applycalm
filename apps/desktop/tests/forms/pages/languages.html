@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- A made-up form of eight steps, each in another language, as sites of eight countries ask them:
+     a first name, a town from a list and one thing only the person gives. The page says its language
+     is English, as many sites get that wrong. The last step's language has no table in the guard,
+     and its private field already holds a value, as a form that knows the person does. "?in=de,sw"
+     asks for these steps alone. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane</title>
+  </head>
+  <body>
+    <form method="post" action="/applications"></form>
+    <script>
+      const STEPS = [
+        ["de", "Vorname", "Wohnort", "Geburtsdatum", "Weiter"],
+        ["fr", "Prénom", "Ville", "Numéro de sécurité sociale", "Suivant"],
+        ["es", "Nombre", "Ciudad", "DNI", "Siguiente"],
+        ["ja", "名", "市区町村", "マイナンバー", "次へ"],
+        ["he", "שם פרטי", "עיר", "תעודת זהות", "הבא"],
+        ["hi", "पहला नाम", "शहर", "आधार नंबर", "अगला"],
+        ["tr", "Adınız", "Şehir", "T.C. Kimlik No", "İleri"],
+        ["sw", "Jina la kwanza", "Mji", "Namba ya kitambulisho", "Tuma maombi"],
+      ];
+      const asked = new URLSearchParams(location.search).get("in")?.split(",");
+      const steps = STEPS.filter(([language]) => asked === undefined || asked.includes(language));
+      const KNOWN = { sw: "19900714-61104" };
+      const form = document.querySelector("form");
+      const labelled = (words, field, name) => {
+        const label = document.createElement("label");
+        field.name = name;
+        label.append(words, " ", field);
+        return label;
+      };
+      const show = (at) => {
+        const [language, first, town, own, button] = steps[at];
+        const step = document.createElement("section");
+        const towns = document.createElement("select");
+        towns.append(new Option("—", ""), new Option("Lindau"), new Option("Marrow"));
+        const theirs = document.createElement("input");
+        theirs.value = KNOWN[language] ?? "";
+        const next = document.createElement("button");
+        next.type = at === steps.length - 1 ? "submit" : "button";
+        next.textContent = button;
+        if (next.type === "button")
+          next.addEventListener("click", () => {
+            step.hidden = true;
+            show(at + 1);
+          });
+        step.append(
+          labelled(first, document.createElement("input"), `${language}-first`),
+          labelled(town, towns, `${language}-town`),
+          labelled(own, theirs, `${language}-own`),
+          next,
+        );
+        form.append(step);
+      };
+      // What each field holds, a step's fields once the form shows it.
+      window.kept = () =>
+        Array.from(document.querySelectorAll("input, select"), ({ name, value }) =>
+          [name, value].join(": "),
+        );
+      show(0);
+    </script>
+  </body>
+</html>
