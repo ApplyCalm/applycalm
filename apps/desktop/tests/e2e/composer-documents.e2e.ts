@@ -45,6 +45,7 @@ const file = (name: string, fixture: string) => ({
 
 const documentWith = (summary: string) =>
   cvDocx({
+    template: "clean-classic",
     language: "en",
     direction: "ltr",
     name: "Rana Example",

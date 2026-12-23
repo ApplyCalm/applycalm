@@ -1,4 +1,5 @@
 import type { PrintableCv, PrintableEntry } from "@applycalm/resume-engine/print";
+import { LONG_CVS } from "../../../../packages/resume-engine/tests/long-cvs.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ROLE: PrintableEntry = {
@@ -20,6 +21,7 @@ const DESIGNER: PrintableEntry = {
 };
 
 const ENGLISH: PrintableCv = {
+  template: "clean-classic",
   language: "en",
   direction: "ltr",
   name: "Maya Haddad",
@@ -65,6 +67,7 @@ const HOSTILE: PrintableCv = {
 };
 
 const ARABIC: PrintableCv = {
+  template: "clean-classic",
   language: "ar",
   direction: "rtl",
   name: "مايا حداد",
@@ -118,6 +121,10 @@ export const PRINT_CVS = {
   hostile: HOSTILE,
   arabic: ARABIC,
   mixed: MIXED,
+  long: { ...LONG_CVS.long, template: "clean-classic" },
+  longArabic: { ...LONG_CVS.longArabic, template: "clean-classic" },
+  bare: { ...LONG_CVS.bare, template: "clean-classic" },
+  bareArabic: { ...LONG_CVS.bareArabic, template: "clean-classic" },
 } as const;
 
 export type PrintCvName = keyof typeof PRINT_CVS;

@@ -5,6 +5,7 @@ import { isLanguageCode } from "@applycalm/core/languages";
 import { cvSkills } from "@applycalm/core/cv-skills";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { PrintableCv, PrintableEntry, PrintableSection } from "@applycalm/resume-engine/print";
+import { templateOf } from "@applycalm/resume-engine/templates";
 import type { i18n } from "i18next";
 import { languageOfTag, SOURCE_LANGUAGE } from "../shared/languages.ts";
 import { directionOf } from "../shared/settings.ts";
@@ -111,6 +112,7 @@ export function printableCv(
   const unplaced = shown.filter((found) => isWork(found) && found.roleId === null);
   const contact = [profile?.email, profile?.phone, profile?.location, ...(profile?.links ?? [])];
   return {
+    template: templateOf(cv.template),
     language: cv.language,
     direction: isLanguageCode(cv.language) ? directionOf(cv.language) : "ltr",
     name: profile?.fullName ?? "",

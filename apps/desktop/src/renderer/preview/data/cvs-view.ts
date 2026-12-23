@@ -45,6 +45,7 @@ function jobOf(section: MadeUpCv["sections"][number]): PrintableEntry {
 function printableOf(cv: MadeUpCv, t: TFunction): PrintableCv {
   const lines = cv.sections.flatMap((section) => section.lines);
   return {
+    template: "clean-classic",
     language: cv.language,
     direction: cv.language === "ar" ? "rtl" : "ltr",
     name: PRINTED_NAME[cv.language],

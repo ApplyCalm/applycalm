@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { textOf } from "@applycalm/resume-engine/extract";
+import { CV_TEMPLATES } from "@applycalm/resume-engine/templates";
+import { linesOf } from "../../../../packages/resume-engine/tests/long-cvs.ts";
 import { LIMIT } from "./app.ts";
 import { PRINT_CVS } from "./print-cvs.ts";
 import { printed } from "./print-run.ts";
@@ -67,4 +69,49 @@ void test("an Arabic CV prints in the Arabic face the page carries", LIMIT, asyn
   const pdf = Buffer.from(await printed("arabic")).toString("latin1");
   assert.match(pdf, /\/BaseFont\s*\/[A-Z]{6}\+IBMPlexSansArabic/);
   assert.match(pdf, /\/BaseFont\s*\/[A-Z]{6}\+IBMPlexSans-/);
+});
+
+const textIn = async (pdf: Uint8Array) =>
+  (await textOf({ kind: "pdf", bytes: pdf })).replace(/\s+/g, " ").trim();
+
+const linesUnder = (entry: { readonly org: string; readonly bullets: readonly string[] }) => [
+  entry.org,
+  ...entry.bullets,
+];
+
+for (const template of CV_TEMPLATES) {
+  void test(
+    `in ${template}, a reader gets a long English CV and a bare one whole, and nothing more`,
+    LIMIT,
+    async () => {
+      for (const name of ["long", "bare"] as const)
+        assert.equal(
+          await textIn(await printed(name, template)),
+          linesOf(PRINT_CVS[name]).join(" "),
+        );
+    },
+  );
+
+  // PDF.js misreads some Arabic words of any PDF Chromium prints (spikes/arabic-pdf), so an Arabic
+  // CV also gets a DOCX. A template must not make that worse.
+  void test(
+    `in ${template}, a reader gets of an Arabic CV what it gets of Classic, and each English line whole`,
+    LIMIT,
+    async () => {
+      for (const name of ["longArabic", "bareArabic"] as const) {
+        const cv = PRINT_CVS[name];
+        const text = await textIn(await printed(name, template));
+        assert.equal(text, await textIn(await printed(name)));
+        const latin = [...cv.contact, ...cv.sections.flatMap((s) => s.entries.flatMap(linesUnder))];
+        const lines = latin.filter((line) => !/\p{Script=Arabic}/u.test(line));
+        assert.ok(lines.length > 2);
+        assertInOrder(text, lines);
+      }
+    },
+  );
+}
+
+void test("Compact puts a long CV on fewer pages than Classic does", LIMIT, async () => {
+  const [classic, compact] = [await printed("long"), await printed("long", "compact")];
+  assert.deepEqual([pageCount(classic), pageCount(compact)], [3, 2]);
 });
