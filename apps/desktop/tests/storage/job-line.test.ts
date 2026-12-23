@@ -7,6 +7,7 @@ import { setImmediate } from "node:timers/promises";
 import { addApplication, statusOf } from "@applycalm/core/applications";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
+import { waitingLine } from "@applycalm/core/waiting-line";
 import { type JobLine, jobLine, type LineOptions } from "../../src/main/job-line.ts";
 import type { Asks } from "../../src/main/job-next.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -220,6 +221,99 @@ void test("a page the person used after Hand back is theirs, and its entry leave
     assert.equal(await line.placeOf(second), undefined);
     started[0]?.end();
     (await nth(2, t.signal)).end();
+  }),
+);
+
+/** `workspace`, which runs what `then` holds, once, right after the line is read. */
+const pressing =
+  (workspace: Workspace, then: { press?: (() => void) | undefined }): Workspace =>
+  async (effect) => {
+    const read = await workspace(effect);
+    if (Object.is(effect, waitingLine)) {
+      const { press } = then;
+      then.press = undefined;
+      press?.();
+    }
+    return read;
+  };
+
+void test("a press in the page while its entry is about to start keeps the page", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second, third] = await three(workspace);
+    const then: { press?: (() => void) | undefined } = {};
+    const { line, started, ask, nth } = lineOf(workspace, { workspace: pressing(workspace, then) });
+    void ask(first);
+    await nth(1, t.signal);
+    await ask(second, { handedBack: true });
+    await ask(third);
+    then.press = () => void line.used(second);
+    started[0]?.end();
+    const next = await nth(2, t.signal);
+    assert.equal(next.application, third);
+    assert.deepEqual(await order(line), []);
+    next.end();
+  }),
+);
+
+void test("a press in the page right after Start now keeps the page", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const then: { press?: (() => void) | undefined } = {};
+    const { line, started, ask, nth } = lineOf(workspace, { workspace: pressing(workspace, then) });
+    void ask(first);
+    await nth(1, t.signal);
+    await ask(second, { handedBack: true });
+    let left: Promise<void> | undefined;
+    then.press = () => {
+      left = line.used(second);
+    };
+    // A tab was free for it, so the page shows no word of a full app.
+    assert.equal(await line.startNow(second), true);
+    await left;
+    assert.deepEqual(await order(line), []);
+    assert.equal(started.length, 1);
+    started[0]?.end();
+  }),
+);
+
+void test("a press in the page while Hand back joins the line takes the page back", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const { line, started, ask, nth } = lineOf(workspace);
+    void ask(first);
+    await nth(1, t.signal);
+    const joining = ask(second, { handedBack: true });
+    void line.used(second);
+    await joining;
+    assert.deepEqual(await order(line), []);
+    started[0]?.end();
+  }),
+);
+
+void test("a turn that begins hears of a press in its page before it has the tab", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second, third] = await three(workspace);
+    const heard: [number, boolean][] = [];
+    const { line, started, ask, nth } = lineOf(workspace, {
+      start: async ({ application }, _asks, unused) => {
+        void line.used(application);
+        heard.push([application, unused()]);
+      },
+    });
+    void ask(first);
+    await nth(1, t.signal);
+    await ask(second, { handedBack: true });
+    // A first turn takes no page of the person's, so a press takes nothing from it.
+    await ask(third);
+    started[0]?.end();
+    while (heard.length < 2) {
+      t.signal.throwIfAborted();
+      await setImmediate();
+    }
+    assert.deepEqual(heard, [
+      [second, false],
+      [third, true],
+    ]);
   }),
 );
 

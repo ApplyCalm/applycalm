@@ -2,6 +2,7 @@
 // minutes old by then, so the turn is the one the application is due now.
 import { type Confirmed, confirmedTurns, goOn, type NextTurns } from "./job-next.ts";
 import { noting } from "./job-going.ts";
+import { currentWhile } from "./fill-control.ts";
 import { stopPrevious } from "./job-handover.ts";
 import { type HandsBack, handedBackTurns } from "./hand-back.ts";
 import { type JobLine, jobLine, type LineOptions } from "./job-line.ts";
@@ -59,16 +60,16 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
   });
   const linkOf = async (application: number) =>
     (await workspace(storedJob(application))).application.sourceUrl;
-  const start: LineOptions["start"] = async (one, { confirmed, again }) => {
+  const start: LineOptions["start"] = async (one, { confirmed, again }, unused) => {
     const { application, handedBack, chosen, searchModel } = one;
     if (handedBack && confirmed === undefined) {
       const ready = async () => ({
         link: await linkOf(application),
         current: stillCurrent(application),
       });
-      return afterHandBack(runs, application, ready, { unlessAtWork });
+      return afterHandBack(runs, application, ready, { unlessAtWork, gaveBack: true });
     }
-    const current: Current = stillCurrent(application);
+    const current: Current = currentWhile(stillCurrent(application), unused);
     const link = await linkOf(application);
     const agreed = agreedTo(confirmed, searchModel);
     const base: NextTurns =
@@ -81,7 +82,7 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
     unlessAtWork,
     ...(line === undefined
       ? {}
-      : { line, start: (application) => start({ application, handedBack: true }, {}) }),
+      : { line, start: (application) => start({ application, handedBack: true }, {}, () => true) }),
   };
   /** Keeps `change`, after which a tab may have come free for the next in the line. */
   const freeing = async <T>(change: Promise<T>): Promise<T> => {

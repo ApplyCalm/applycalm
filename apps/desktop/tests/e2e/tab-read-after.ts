@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { runsOf } from "@applycalm/core/runs";
-import { handedTo } from "@applycalm/browser-engine/page-owners";
+import { handedTo, pageEmptied, readableFor } from "@applycalm/browser-engine/page-owners";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { fakeHarness, type FakeReply } from "@applycalm/harness-bridge/fake-harness";
@@ -18,7 +18,7 @@ import type { Current } from "../../src/main/job-run.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { nextTurnsOf, type TurnScope } from "../../src/main/job-run.ts";
-import { watchHandBack } from "../../src/main/hand-back.ts";
+import { handedBackTurns, watchHandBack } from "../../src/main/hand-back.ts";
 import { type Runs, sentByPerson, sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
@@ -56,6 +56,7 @@ export async function sentDuringFill(page: WebContents, folder: string, local: r
   await page.loadURL("about:blank");
   await sentBeforeHarness(page, join(folder, "start"));
   await sentWhileHandBackWaits(page, join(folder, "waiting"));
+  await handedBackBefore(page, join(folder, "before"));
 }
 
 /** The runs of the host's tab, each turn of them on the harness `harness` gives. */
@@ -98,7 +99,9 @@ async function fillOnTab(
 ) {
   const workspace = openWorkspace(folder);
   const application = await approvedFill(workspace, folder, [ORCHARD]);
-  // The host opened the page here for this application, as its agent does.
+  // The host opened the page here for this application, as its agent does. An earlier case's Hand
+  // back can have made the tab another application's.
+  pageEmptied(page);
   handedTo(page, application);
   const heard: FakeReply[] = [];
   let started = 0;
@@ -258,5 +261,21 @@ async function sentWhileHandBackWaits(page: WebContents, folder: string) {
     // A fill the Hand back queued would keep its watch on the tab until it ends.
     assert.equal(runs.driven.has(application), false, took ? "after Take control" : "fresh");
     assert.equal(started, 0);
+  }
+}
+
+/**
+ * A Hand back gives the agent the page the person took the tab to. One whose turn starts later, from
+ * the line, gives it no page the tab came to since.
+ */
+async function handedBackBefore(page: WebContents, folder: string) {
+  for (const gaveBack of [false, true]) {
+    const at = join(folder, gaveBack ? "late" : "now");
+    const application = await approvedFill(openWorkspace(at), at, [ORCHARD]);
+    const { runs } = runsOnTab(page, at, () => fakeHarness([]));
+    const { unlessAtWork } = nextTurnsOf(runs, oneAtATime());
+    pageEmptied(page);
+    await handedBackTurns(runs, application, async () => undefined, { unlessAtWork, gaveBack });
+    assert.equal(readableFor(page, application), !gaveBack);
   }
 }
