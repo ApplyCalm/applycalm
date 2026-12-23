@@ -81,6 +81,7 @@ async function confirms(page: Page, say: Say, ask: () => Promise<void>, name: st
   await shown(question.getByText(name, { exact: true }));
   await shown(question.getByText(say("commands.deleteGoes")));
   await shown(question.getByText(say("commands.deleteStays")));
+  await shown(question.getByText(say("remove.final"), { exact: true }));
   const before = (await kept(page)).length;
   await question.getByRole("button", { name: say("commands.cancel") }).click();
   await shown(question, { state: "hidden" });
@@ -128,7 +129,7 @@ async function fromRow(page: Page, say: Say) {
   await shown(row);
   const ask = async () => {
     await row.click({ button: "right" });
-    const option = page.getByRole("option", { name: say("commands.delete"), exact: true });
+    const option = page.getByRole("option", { name: say("commands.deleteAsk"), exact: true });
     await option.click();
   };
   await confirms(page, say, ask, JOB.role);

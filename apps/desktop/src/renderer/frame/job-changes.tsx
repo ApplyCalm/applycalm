@@ -87,6 +87,7 @@ export function AskJob({ job, kind, onClose, finalFocus }: AskProps) {
         <>
           <p>{t("commands.deleteGoes")}</p>
           <p>{t("commands.deleteStays")}</p>
+          <p className="font-medium">{t("remove.final")}</p>
         </>
       ),
       run: deleteJob,
