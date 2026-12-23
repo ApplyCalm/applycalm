@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { CornerUpRight } from "lucide-react";
+import { CopyMessage } from "./CopyMessage.tsx";
 import { KeepPlace } from "./feed-follow.ts";
 import { hasFiles, type Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
@@ -144,9 +145,12 @@ export function PersonText({ item, join }: PersonTextProps) {
     <div className="flex justify-end ps-12">
       <div className="flex min-w-0 flex-col items-end gap-2">
         <SentFiles {...item} />
-        <div data-from="person" className={`rounded-card ${ground} ${before} ${after}`}>
-          <span className="sr-only">{t("feed.yourMessage")}</span>
-          <Words item={item} />
+        <div className="group/message relative max-w-full">
+          <div data-from="person" className={`rounded-card ${ground} ${before} ${after}`}>
+            <span className="sr-only">{t("feed.yourMessage")}</span>
+            <Words item={item} />
+          </div>
+          <CopyMessage text={item.text} className="end-full bottom-2 pe-1" />
         </div>
         {queued === undefined ? null : (
           <QueuedRow

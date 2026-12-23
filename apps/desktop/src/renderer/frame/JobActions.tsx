@@ -1,5 +1,15 @@
 import type { Renaming } from "@applycalm/ui";
-import { AppWindow, Archive, FileText, MailOpen, PenLine, Pin, PinOff, Trash2 } from "lucide-react";
+import {
+  AppWindow,
+  Archive,
+  Copy,
+  FileText,
+  MailOpen,
+  PenLine,
+  Pin,
+  PinOff,
+  Trash2,
+} from "lucide-react";
 import type { TFunction } from "i18next";
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +18,7 @@ import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
 import { ChoicesContext } from "../choices.ts";
 import { isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import { copyId } from "./copied-id.ts";
 import { CommandDismissed } from "./covered.ts";
 import { useFrameData } from "./frame-data.ts";
 import type { Command } from "./Commands.tsx";
@@ -116,6 +127,13 @@ const renameItem = (t: TFunction, run: () => void): Command => ({
   run,
 });
 
+const copyIdItem = (t: TFunction, id: string): Command => ({
+  label: t("commands.copyId"),
+  icon: Copy,
+  keepRow: true,
+  run: () => void copyId(id),
+});
+
 export function useJobGroup(
   row: { id: string; anchor: HTMLElement } | undefined,
   find: Command,
@@ -160,6 +178,7 @@ export function useJobGroup(
     renameItem(t, () => renaming.onStart(application)),
     ...(workingOn.includes(job) ? [unreadItem(t, application)] : []),
     ...moveItems({ t, job, searches, now: state?.searchId ?? null, save: saved }),
+    copyIdItem(t, application),
   );
   const asks = (kind: AskedKind) => () =>
     ask({ kind, id: job.id, role: job.role, company: job.company, anchor: row.anchor });

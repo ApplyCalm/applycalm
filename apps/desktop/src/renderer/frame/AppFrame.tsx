@@ -38,6 +38,7 @@ import {
 } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { useAppKeys } from "./app-keys.ts";
+import { useCopiedId } from "./copied-id.ts";
 import { CoveredContext } from "./covered.ts";
 import { Commands, useCommands } from "./Commands.tsx";
 import { useJobActions } from "./JobActions.tsx";
@@ -308,6 +309,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   useAppKeys({ base, rows: listed, openId });
   const search = useSidebarSearchWords();
   const undo = useUndo();
+  const copiedId = useCopiedId();
   const sidebar = (onPick?: () => void) => (
     <Sidebar
       product={t("product")}
@@ -318,6 +320,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       search={search}
       person={<Person state={state} />}
       undo={undo}
+      said={copiedId}
       onPick={onPick}
     />
   );

@@ -31,6 +31,7 @@ import { FitCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
 import { FindBar, useFindKeys } from "./FindBar.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
+import { CopyMessage } from "./CopyMessage.tsx";
 import { PersonText } from "./PersonText.tsx";
 import { Rail } from "./Rail.tsx";
 import { Run } from "./Run.tsx";
@@ -43,9 +44,12 @@ import { foldsOf, foldStates, joinsOf, keysOf, type Join, type Press } from "./f
 import { marksOf, type RailMark } from "./rail.ts";
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
-  const language = useLanguage();
+  const words = wordsIn(item.text, useLanguage());
   return (
-    <ContentText className="text-body leading-relaxed">{wordsIn(item.text, language)}</ContentText>
+    <div className="group/message relative">
+      <ContentText className="text-body leading-relaxed">{words}</ContentText>
+      <CopyMessage text={words} className="start-0 top-full -ms-0.5 -mt-1" />
+    </div>
   );
 }
 

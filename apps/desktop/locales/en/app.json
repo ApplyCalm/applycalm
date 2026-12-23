@@ -564,6 +564,9 @@
     "record": "View record",
     "rename": "Rename…",
     "nameField": "Name in the sidebar",
+    "copyId": "Copy application ID",
+    "idCopied": "ID copied",
+    "idNotCopied": "ID not copied",
     "archive": "Archive",
     "archiveTitle": "Archive this application?",
     "jobFailed": "Could not save the change to “{{role}}”. Try again.",
@@ -820,6 +823,9 @@
     "cvVersion": "{{cv}}, v{{version}}"
   },
   "feed": {
+    "copyMessage": "Copy message",
+    "messageCopied": "Copied",
+    "messageNotCopied": "Could not copy. Try again.",
     "notDone": "Not done.",
     "previewDocument": "Preview text from {{name}}",
     "hideDocument": "Hide text from {{name}}",
