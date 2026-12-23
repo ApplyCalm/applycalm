@@ -1,6 +1,6 @@
 // The providers whose own installed command line tool ApplyCalm starts for each turn, as T3 Code does.
 import { Data } from "effect";
-import type { HarnessTurn, SearchTurn } from "../harness.ts";
+import type { HarnessTurn, ListedModel, SearchTurn } from "../harness.ts";
 
 export const cliProviders = ["claude", "antigravity", "grok", "kiro"] as const;
 export type CliProvider = (typeof cliProviders)[number];
@@ -11,10 +11,18 @@ export interface CliSetup {
   readonly env: Readonly<Record<string, string>>;
 }
 
-export interface CliModel {
-  readonly id: string;
-  readonly name: string;
+export type CliModel = ListedModel;
+
+/** The model a turn runs, as the tool names it, and its reasoning level when the person chose one. */
+export interface CliPick {
+  readonly model: string;
+  readonly effort?: string | undefined;
 }
+
+/** Whether `models` lists the picked model with the picked level. No level needs no check. */
+export const takesEffort = (models: readonly CliModel[], { model, effort }: CliPick) =>
+  effort === undefined ||
+  models.some(({ id, reasoningEfforts = [] }) => id === model && reasoningEfforts.includes(effort));
 
 export class CliFailure extends Data.TaggedError("CliFailure")<{
   readonly provider: CliProvider;

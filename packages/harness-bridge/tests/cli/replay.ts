@@ -23,7 +23,19 @@ async function claude() {
   if (input.includes("control_request"))
     return print({
       type: "control_response",
-      response: { response: { models: [{ value: "opus", displayName: "Opus" }] } },
+      response: {
+        response: {
+          models: [
+            {
+              value: "opus",
+              displayName: "Opus",
+              supportsEffort: true,
+              supportedEffortLevels: ["low", "high", "max"],
+            },
+            { value: "haiku", displayName: "Haiku" },
+          ],
+        },
+      },
     });
   writeFileSync(join(folder, "input"), input);
   writeFileSync(join(folder, "env"), JSON.stringify(process.env));
@@ -56,6 +68,17 @@ const use = (name: string, input: object) => ({
   function: { name, arguments: JSON.stringify(input) },
 });
 
+/** Grok names each model's levels only as it greets a client of its agent. */
+function grokLevels() {
+  const levels = ["high", "low"].map((value) => ({ value, label: value }));
+  const availableModels = [
+    { modelId: "grok-one", _meta: { supportsReasoningEffort: true, reasoningEfforts: levels } },
+    { modelId: "grok-two", _meta: { supportsReasoningEffort: false } },
+  ];
+  if (!existsSync(join(folder, "old-grok")))
+    print({ jsonrpc: "2.0", id: 1, result: { _meta: { modelState: { availableModels } } } });
+}
+
 async function grok() {
   if (args[0] === "models") {
     writeFileSync(join(folder, "models-pid"), String(process.pid));
@@ -69,6 +92,7 @@ async function grok() {
     process.stdout.write(`${first}\n\nAvailable models:\n${list}`);
     return;
   }
+  if (args[0] === "agent") return grokLevels();
   writeFileSync(join(folder, "env"), JSON.stringify(process.env));
   process.once("SIGTERM", () => {
     writeFileSync(join(folder, "wound-down"), "");
@@ -128,7 +152,14 @@ const chosen = new Map([
   ["mode", "default"],
   ["autopilot", "on"],
 ]);
+const LEVEL = tool === "kiro" ? "effortLevel" : "thought_level";
+/** The levels of a model come and go with it. The model named one has none. */
+const levels = () =>
+  chosen.get("model") === "two"
+    ? [option(LEVEL, chosen.get(LEVEL) ?? "medium", ["low", "medium", "high"])]
+    : [];
 const options = () => [
+  ...levels(),
   option("model", chosen.get("model") ?? "", ["one", "two"]),
   option("mode", chosen.get("mode") ?? "", ["default", "applycalm"]),
   option("autopilot", chosen.get("autopilot") ?? "", ["on", "off"]),
@@ -156,7 +187,8 @@ async function agent() {
       print({ jsonrpc: "2.0", id, error: { code: -32000, message: "Sign in first" } });
     else if (method === "session/new") answer({ sessionId: "s", configOptions: options() });
     if (method === "session/set_config_option") {
-      if (params.value !== "stuck") chosen.set(params.configId, params.value);
+      if (params.value !== "stuck" && !existsSync(join(folder, "keeps-" + params.configId)))
+        chosen.set(params.configId, params.value);
       answer({ configOptions: options() });
     }
     if (method === "session/close" && existsSync(join(folder, "stuck-close")))

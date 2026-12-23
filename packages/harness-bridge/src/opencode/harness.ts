@@ -9,12 +9,12 @@ export { AcpFailure };
 
 export function openCodeHarness(
   setup: Installation | undefined,
-  choice: { readonly source: ModelSource; readonly model: string },
+  choice: { readonly source: ModelSource; readonly model: string; readonly effort?: string },
   deletionFailed?: () => void,
 ): Harness<AcpFailure> {
   const run = (turn: HarnessTurn | SearchTurn) =>
     Effect.gen(function* () {
-      const { source, model } = choice;
+      const { source, model, effort } = choice;
       const provider = model.split("/")[0];
       // The owner held hosted runs pending confirmation of OpenCode's terms.
       if (source !== "direct" || !provider || !eligibleModels(source, [model], [provider]).length)
@@ -38,7 +38,7 @@ export function openCodeHarness(
         try: () => openCodeCommand(launch, { ...turn, prompt }, model),
         catch: () => new AcpFailure({ step: "config" }),
       });
-      const end = yield* runAcp(command, turn, model, deletionFailed);
+      const end = yield* runAcp({ ...command, effort }, turn, model, deletionFailed);
       if (end !== "completed") return yield* Effect.fail(new AcpFailure({ step: "prompt" }));
       return end;
     });

@@ -79,6 +79,14 @@ const runs = (pid: number) => {
   }
 };
 
+/** Waits until the stand-in in `folder` has gone. */
+async function gone(folder: string) {
+  const pid = Number(await readFile(join(folder, "pid"), "utf8"));
+  for (const last = Date.now() + 5000; runs(pid);)
+    if (Date.now() > last) throw new Error("The tool still runs");
+    else await new Promise((done) => setImmediate(done));
+}
+
 function toolIn(folder: string, provider: CliProvider) {
   const env = { PATH: process.env["PATH"] ?? "", HOME: folder, OPENAI_API_KEY: "sample" };
   const setup = { program: plantCli(folder, provider), env };
@@ -106,8 +114,8 @@ function toolIn(folder: string, provider: CliProvider) {
       found.push(...addresses);
     },
   };
-  const harness = (model: string) => {
-    const made = cliHarness(() => setup, `${provider}/${model}`);
+  const harness = (model: string, effort?: string) => {
+    const made = cliHarness(() => setup, `${provider}/${model}`, effort);
     if (!made) throw new Error("No harness");
     return made;
   };
@@ -119,23 +127,20 @@ function toolIn(folder: string, provider: CliProvider) {
     turn: (model: string) => harness(model).runTurn(turn),
     run: (model: string, pictures: { kind: "png"; bytes: Uint8Array }[] = []) =>
       ended(harness(model).runTurn({ ...turn, pictures })),
+    runAt: (model: string, effort: string) => ended(harness(model, effort).runTurn(turn)),
     steer: (model: string, words: string | readonly string[], scenario = "") => {
       if (scenario) writeFileSync(join(folder, "steers"), scenario);
       return steered((part) => harness(model).runTurn({ ...turn, ...part }), [words].flat());
     },
-    search: (model: string) => ended(harness(model).runSearch(search)),
+    search: (model: string, effort?: string) => ended(harness(model, effort).runSearch(search)),
     models: () => Effect.runPromise(Effect.result(inspectCli(provider, setup, folder))),
     stray: (path = "/sample.txt", id = "foreign") =>
       writeFileSync(join(folder, "strays"), JSON.stringify({ path, id })),
     /** Stands in for a workspace that keeps no words until the tool has gone. */
     saveOnceGone: () => {
-      save = async () => {
-        const pid = Number(await readFile(join(folder, "pid"), "utf8"));
-        for (const last = Date.now() + 5000; runs(pid);)
-          if (Date.now() > last) throw new Error("The tool still runs");
-          else await new Promise((done) => setImmediate(done));
-      };
+      save = () => gone(folder);
     },
+    plant: (name: string) => writeFileSync(join(folder, name), ""),
     failClose: () => writeFileSync(join(folder, "stuck-close"), ""),
     kept: (name: string) => readFile(join(folder, name), "utf8"),
   };

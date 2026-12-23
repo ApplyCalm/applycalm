@@ -5,6 +5,14 @@ import type { Effect } from "effect";
 import type { ApplyCalmServer } from "./codex/lockdown.ts";
 import type { Steer } from "./steer.ts";
 
+/** A model an agent offers the person. */
+export interface ListedModel {
+  readonly id: string;
+  readonly name: string;
+  /** The levels the agent says the model takes, none when empty, or left out when it did not say. */
+  readonly reasoningEfforts?: readonly string[];
+}
+
 /** A picture the person attached to a message, as a turn's input takes it: its kind and bytes. */
 export type TurnPicture = Pick<ToldPicture, "kind" | "bytes">;
 

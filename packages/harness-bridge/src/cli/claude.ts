@@ -7,9 +7,11 @@ import {
   cliEnv,
   CliFailure,
   type CliModel,
+  type CliPick,
   type CliSetup,
   type CliTurn,
   instructions,
+  takesEffort,
 } from "./provider.ts";
 
 const fail = (step: string) => new CliFailure({ provider: "claude", step });
@@ -43,7 +45,7 @@ const steer = (uuid: string, text: string) => {
   return JSON.stringify({ type: "user", message, uuid, priority: "next" }) + "\n";
 };
 
-async function commandOf(setup: CliSetup, turn: CliTurn, model: string): Promise<CliCommand> {
+async function commandOf(setup: CliSetup, turn: CliTurn, pick: CliPick): Promise<CliCommand> {
   const search = "found" in turn;
   const file = join(turn.cwd, "mcp.json");
   // The token goes in the environment, never on a command line another program can read.
@@ -80,7 +82,8 @@ async function commandOf(setup: CliSetup, turn: CliTurn, model: string): Promise
       "--system-prompt-file",
       prompt,
       "--model",
-      model,
+      pick.model,
+      ...(pick.effort === undefined ? [] : ["--effort", pick.effort]),
     ],
     cwd: turn.cwd,
     env: {
@@ -200,27 +203,34 @@ const signedIn = (setup: CliSetup, cwd: string) =>
     Effect.flatMap((loggedIn) => (loggedIn ? Effect.void : Effect.fail(fail("sign-in")))),
   );
 
-export const runClaude = (setup: CliSetup, turn: CliTurn, model: string) =>
-  Effect.gen(function* () {
-    yield* signedIn(setup, turn.cwd);
-    const command = yield* Effect.tryPromise({
-      try: () => commandOf(setup, turn, model),
-      catch: () => fail("config"),
-    });
-    return yield* runLines("claude", command, turn, claudeReader("found" in turn));
-  });
-
 const catalog = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
       response: Schema.Struct({
         response: Schema.Struct({
-          models: Schema.Array(Schema.Struct({ value: Schema.String, displayName: Schema.String })),
+          models: Schema.Array(
+            Schema.Struct({
+              value: Schema.String,
+              displayName: Schema.String,
+              supportsEffort: Schema.optionalKey(Schema.Boolean),
+              supportedEffortLevels: Schema.optionalKey(Schema.Array(Schema.String)),
+            }),
+          ),
         }),
       }),
     }),
   ),
 );
+
+/** The models of Claude Code's answer. A version that names no level of any model says nothing. */
+function listedModels(answer: string): readonly CliModel[] {
+  const { models } = catalog(answer).response.response;
+  const tells = models.some((model) => model.supportedEffortLevels !== undefined);
+  return models.map(({ value, displayName, supportsEffort, supportedEffortLevels }) => {
+    const levels = supportedEffortLevels ?? (tells && !supportsEffort ? [] : undefined);
+    return { id: value, name: displayName, ...(levels ? { reasoningEfforts: levels } : {}) };
+  });
+}
 
 /** The models the person's own Claude Code offers, asked for without sending a message. */
 export const claudeModels = (setup: CliSetup, cwd: string) =>
@@ -240,11 +250,20 @@ export const claudeModels = (setup: CliSetup, cwd: string) =>
     });
     const answer = lines.find((line) => line.includes('"control_response"'));
     return yield* Effect.try({
-      try: (): readonly CliModel[] =>
-        catalog(answer ?? "").response.response.models.map(({ value, displayName }) => ({
-          id: value,
-          name: displayName,
-        })),
+      try: () => listedModels(answer ?? ""),
       catch: () => fail("models"),
     });
+  });
+
+export const runClaude = (setup: CliSetup, turn: CliTurn, pick: CliPick) =>
+  Effect.gen(function* () {
+    if (pick.effort === undefined) yield* signedIn(setup, turn.cwd);
+    // Claude Code runs a level the model lacks at another one and says nothing, so it is asked first.
+    else if (!takesEffort(yield* claudeModels(setup, turn.cwd), pick))
+      return yield* Effect.fail(fail("effort"));
+    const command = yield* Effect.tryPromise({
+      try: () => commandOf(setup, turn, pick),
+      catch: () => fail("config"),
+    });
+    return yield* runLines("claude", command, turn, claudeReader("found" in turn));
   });

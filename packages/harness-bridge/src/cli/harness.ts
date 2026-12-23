@@ -34,32 +34,39 @@ export const inspectCli = (provider: CliProvider, setup: CliSetup | undefined, r
           (dir) => Effect.promise(() => rm(dir, { recursive: true, force: true })),
         ).pipe(
           Effect.flatMap((cwd) => modelsOf(provider, setup, cwd)),
-          Effect.map((models) => models.map(({ id, name }) => ({ id: `${provider}/${id}`, name }))),
+          Effect.map((models) =>
+            models.map((model) => ({ ...model, id: `${provider}/${model.id}` })),
+          ),
         ),
       );
 
-/** The harness of the model `id` names, such as `claude/opus`, or undefined for no such provider. */
+/**
+ * The harness of the model `id` names, such as `claude/opus`, at a reasoning level when the person
+ * chose one, or undefined for no such provider.
+ */
 export function cliHarness(
   setupOf: (provider: CliProvider) => CliSetup | undefined,
   id: string,
+  effort?: string,
 ): Harness<CliFailure> | undefined {
   const chosen = cliModelOf(id);
   if (!chosen) return undefined;
   const { provider, model } = chosen;
+  const pick = { model, effort };
   const failed = (step: string) => Effect.fail(new CliFailure({ provider, step }));
   return {
     runTurn: (turn) => {
       const setup = setupOf(provider);
       if (!setup) return failed("missing");
-      if (provider === "claude") return runClaude(setup, turn, model);
-      if (provider === "grok") return runGrok(setup, turn, model);
-      return runAcpCli(provider, setup, turn, model);
+      if (provider === "claude") return runClaude(setup, turn, pick);
+      if (provider === "grok") return runGrok(setup, turn, pick);
+      return runAcpCli(provider, setup, turn, pick);
     },
     // Only Claude Code hands over the addresses its search listed, which a search turn needs.
     runSearch: (turn) => {
       const setup = setupOf(provider);
       if (!setup) return failed("missing");
-      return provider === "claude" ? runClaude(setup, turn, model) : failed("link");
+      return provider === "claude" ? runClaude(setup, turn, pick) : failed("link");
     },
   };
 }
