@@ -74,10 +74,11 @@ export class PhoneGuests {
   /** Meets a caller that knows nothing yet but this computer's address. */
   meet(own: KeyPair, { wire, known }: Caller): Visit {
     // What the messages so far still wait for, such as a look in the store.
-    let work: Promise<unknown> = Promise.resolve();
+    let work = Promise.resolve();
     const step = (run: () => Promise<void>) => {
       const done = this.#steps.inTurn(async () => (guest.gone ? undefined : run()));
-      work = Promise.all([work, done]);
+      // It keeps no answer, as a connection can last for days.
+      work = Promise.all([work, done]).then(() => undefined);
     };
     const end: ComputerEnd = new ComputerEnd(nodeCrypto, own, wire, {
       opened: (theirKey) => step(() => this.#opened(guest, theirKey)),
@@ -126,13 +127,18 @@ export class PhoneGuests {
     return this.#steps.inTurn(async () => {
       const [asking, guest] = [this.#pairing, this.#asker];
       if (asking?.state !== "asking" || asking.ask !== ask || guest?.key === undefined) return;
-      if (allow) {
-        const phone = { name: asking.name, publicKey: guest.key };
-        const id = await this.#options.workspace(pairPhone(phone));
-        this.#forgetPairing();
-        await this.#admit(guest, id);
-      } else await this.#turnAway();
-      this.#options.changed();
+      // The phone left first, and `#went`, which comes next, says so with a way to try again.
+      if (allow && guest.gone) return;
+      try {
+        if (allow) {
+          const phone = { name: asking.name, publicKey: guest.key };
+          const id = await this.#options.workspace(pairPhone(phone));
+          this.#forgetPairing();
+          await this.#admit(guest, id);
+        } else await this.#turnAway();
+      } finally {
+        this.#options.changed();
+      }
     });
   }
 
@@ -161,7 +167,12 @@ export class PhoneGuests {
 
   async #opened(guest: Guest, theirKey: Uint8Array): Promise<void> {
     guest.key = theirKey;
-    const phone = await this.#options.workspace(findPhone(theirKey));
+    await this.#recognize(guest, theirKey);
+  }
+
+  /** Lets the caller in when its key is of a phone the person allowed, and refuses a removed one. */
+  async #recognize(guest: Guest, key: Uint8Array): Promise<void> {
+    const phone = await this.#options.workspace(findPhone(key));
     if (guest.gone || phone === undefined) return;
     if (phone.removed) await this.#refuse(guest);
     else await this.#admit(guest, phone.id);
@@ -176,8 +187,15 @@ export class PhoneGuests {
     const before = this.#here.get(id);
     this.#here.set(id, guest);
     if (before !== undefined) cut(before);
-    await guest.end.allow(this.#options.place());
+    await this.#welcome(guest);
     await this.#options.workspace(sawPhone(id));
+  }
+
+  /** Tells an allowed phone where this computer is. Between two networks its connection is over. */
+  async #welcome(guest: Guest): Promise<void> {
+    const place = this.#options.place();
+    if (place.hosts.length === 0) cut(guest);
+    else await guest.end.allow(place);
   }
 
   async #heard(guest: Guest, message: FromPhone): Promise<void> {
@@ -188,17 +206,21 @@ export class PhoneGuests {
   }
 
   async #asked(guest: Guest, { code, name }: PairAsk): Promise<void> {
+    await this.#lookAgain(guest);
+    if (guest.gone) return;
     // A code the person put away is not on show, and works no more.
     const fits =
       this.#pairing?.state === "code" && (await Effect.runPromise(this.#codes.spend(code)));
     if (!fits) {
       // An allowed phone loses nothing by an old code.
-      if (guest.phone === undefined) await this.#refuse(guest);
+      if (guest.phone === undefined) await this.#turnDown(guest);
       return;
     }
-    if (guest.phone !== undefined) {
+    // It left as its code was spent, and the code works for no other phone.
+    if (guest.gone) this.#pairing = { state: "gone" };
+    else if (guest.phone !== undefined) {
       this.#forgetPairing();
-      await guest.end.allow(this.#options.place());
+      await this.#welcome(guest);
     } else {
       guest.known();
       this.#asks += 1;
@@ -222,8 +244,27 @@ export class PhoneGuests {
 
   /** The caller's time is up, unless it was let in or asks by now. */
   async #late(guest: Guest): Promise<void> {
-    if (guest.key === undefined) guest.end.end();
-    else if (guest.phone === undefined && guest !== this.#asker) await this.#refuse(guest);
+    if (guest === this.#asker) return;
+    if (guest.key === undefined) cut(guest);
+    await this.#lookAgain(guest);
+    if (guest.phone === undefined) await this.#turnDown(guest);
+  }
+
+  /** The person can have allowed this phone since it called, on another connection of its own. */
+  async #lookAgain(guest: Guest): Promise<void> {
+    if (guest.key === undefined || guest.phone !== undefined || guest.gone) return;
+    await this.#recognize(guest, guest.key);
+  }
+
+  /** Refuses the caller. While the person is asked about the same phone, it only ends. */
+  async #turnDown(guest: Guest): Promise<void> {
+    const asker = this.#asker;
+    const same =
+      asker?.key !== undefined &&
+      guest.key !== undefined &&
+      Buffer.compare(asker.key, guest.key) === 0;
+    if (same && asker !== guest) cut(guest);
+    else await this.#refuse(guest);
   }
 
   /** Refuses the phone that asks, if any, and takes the code away. */
@@ -247,7 +288,10 @@ export class PhoneGuests {
     const id = guest.phone;
     if (id === undefined || this.#here.get(id) !== guest) return;
     this.#here.delete(id);
-    await this.#options.workspace(sawPhone(id));
-    this.#options.changed();
+    try {
+      await this.#options.workspace(sawPhone(id));
+    } finally {
+      this.#options.changed();
+    }
   }
 }

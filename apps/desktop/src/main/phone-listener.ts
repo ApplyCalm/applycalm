@@ -133,7 +133,11 @@ export class PhoneListener {
       return;
     }
     const [oldest] = this.#strangers.keys();
-    if (oldest !== undefined && this.#strangers.size >= MOST_STRANGERS) oldest.destroy();
+    if (oldest !== undefined && this.#strangers.size >= MOST_STRANGERS) {
+      // Its `close` comes later, and the next caller must not count it or end it again.
+      this.#known(oldest);
+      oldest.destroy();
+    }
     socket.setKeepAlive(true, KEEP_ALIVE_MS);
     this.#sockets.set(socket, address);
     this.#strangers.set(

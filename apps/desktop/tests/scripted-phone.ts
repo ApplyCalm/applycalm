@@ -43,8 +43,15 @@ export function inOrder<T>() {
   };
 }
 
-/** Calls the computer of `invite`. A phone that calls again gives the key it had. */
-export function scriptedPhone(invite: Invite, own = nodeCrypto.newKeyPair()): ScriptedPhone {
+/**
+ * Calls the computer of `invite`. A phone that calls again gives the key it had. It says its first
+ * word once `ready` is over.
+ */
+export function scriptedPhone(
+  invite: Invite,
+  own = nodeCrypto.newKeyPair(),
+  ready: Promise<void> = Promise.resolve(),
+): ScriptedPhone {
   const [host] = invite.hosts;
   const socket = new WebSocket(`ws://${host}:${invite.port}`);
   const heard = inOrder<Heard>();
@@ -59,7 +66,7 @@ export function scriptedPhone(invite: Invite, own = nodeCrypto.newKeyPair()): Sc
   const then = (step: Promise<void>) => {
     work = Promise.all([work, step]);
   };
-  socket.on("open", () => then(end.start()));
+  socket.on("open", () => then(ready.then(() => end.start())));
   socket.on("message", (data) => {
     if (data instanceof Uint8Array) then(end.receive(data));
   });
