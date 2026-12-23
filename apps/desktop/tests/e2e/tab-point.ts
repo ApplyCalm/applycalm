@@ -11,6 +11,8 @@ import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, nativeImage, type WebContents } from "electron";
 import { Schema } from "effect";
+import { pointEndsOnTab } from "./tab-point-ends.ts";
+import { pointNamesOnTab } from "./tab-point-names.ts";
 
 const SIZE = { width: 900, height: 700 };
 const VIEW = { x: 120, y: 60, width: 600, height: 640 };
@@ -71,7 +73,8 @@ function hears() {
   return { said, tell: (field: PointedField | undefined) => next.resolve(field) };
 }
 
-const IDS = ["city", "arrow", "legend", "yes", "birth", "start", "send"];
+// The page says nothing new between two answers of one question, so another field is in between.
+const IDS = ["city", "yes", "arrow", "legend", "birth", "start", "send"];
 
 /** How many dots of the page's picture have the outline's own colour, which the page never uses. */
 async function outlined(page: WebContents): Promise<number> {
@@ -143,8 +146,8 @@ async function pointsOn(tab: BrowserTab, takes: { mouse?: Takes }) {
   const heard = await heardOn(page);
   // The agent's refs still name what its read showed, and a pick is found again by the next read.
   const again = await reader.snapshot();
-  const found = await reader.aside(async (one, read) =>
-    kept === undefined ? undefined : fieldAgain(await fieldsOf(one, read), kept),
+  const found = await reader.aside(async (one, read, stops) =>
+    kept === undefined ? undefined : fieldAgain(await fieldsOf(one, read, stops), kept),
   );
   pointer.stop();
   delete takes.mouse;
@@ -167,7 +170,12 @@ async function pointsOn(tab: BrowserTab, takes: { mouse?: Takes }) {
 
 type Takes = (type: string, at: { x: number; y: number }) => void;
 
+const OTHERS = { "#ends": pointEndsOnTab, "#names": pointNamesOnTab };
+
+/** What the end of its address names, as point-names.e2e.ts asks, or the run of point.e2e.ts. */
 export async function pointOnTab(run: { readonly page: string; readonly result: string }) {
+  const other = Object.entries(OTHERS).find(([end]) => run.page.endsWith(end));
+  if (other !== undefined) return other[1](run);
   const window = new BrowserWindow({
     show: false,
     ...SIZE,

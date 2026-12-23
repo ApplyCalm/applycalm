@@ -18,6 +18,7 @@
     "./links": "./src/links.ts",
     "./look": "./src/look.ts",
     "./navigate": "./src/navigate.ts",
+    "./outline": "./src/outline.ts",
     "./owner": "./src/owner.ts",
     "./own-load": "./src/own-load.ts",
     "./page-owners": "./src/page-owners.ts",

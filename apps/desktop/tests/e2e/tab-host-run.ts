@@ -147,6 +147,14 @@ export const findInHost = (folder: string, address: string) => runHost(folder, a
 /** Runs tab-host.ts's pointing at the fields of the page at `address`, by mouse and by keys. */
 export const pointInHost = (folder: string, address: string) => runHost(folder, address, "point");
 
+/** Runs tab-host.ts's look at what the fields of the page at `address` are named by. */
+export const pointNamesInHost = (folder: string, address: string) =>
+  runHost(folder, `${address}#names`, "point");
+
+/** Runs tab-host.ts's pointings that are stopped, cut off or left behind by their page. */
+export const pointEndsInHost = (folder: string, address: string) =>
+  runHost(folder, `${address}#ends`, "point");
+
 /** Runs tab-host.ts's answers on a form that hides its choices and file fields, on `address`. */
 export const labelledInHost = (folder: string, address: string) =>
   runHost(folder, address, "labelled");

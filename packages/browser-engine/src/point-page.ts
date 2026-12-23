@@ -19,7 +19,7 @@ export const readPlace = Schema.decodeUnknownSync(Schema.Int);
 export const BLOCK_MOST = 200;
 
 /** How the steps below read where things stand. */
-interface Layout {
+export interface Layout {
   readonly rectOf: (element: unknown) => Point & { width: number; height: number };
   /** The element around another as the page draws them, out of a slot and a shadow root too. */
   readonly outOf: (element: unknown) => unknown;
@@ -88,13 +88,20 @@ export function holderOnPage(
   const [top] = pathAt(at);
   const holder = holders.indexOf(top);
   if (holder === -1) return null;
-  const { x, y, width } = rectOf(top);
-  const own = Number(call("HTMLElement", "offsetWidth", top));
-  const scale = own > 0 && width > 0 ? width / own : 1;
+  const { x, y, width, height } = rectOf(top);
+  // A page can stretch a frame more one way than the other.
+  const scaleOf = (drawn: number, name: string) => {
+    const own = Number(call("HTMLElement", name, top));
+    return own > 0 && drawn > 0 ? drawn / own : 1;
+  };
   const [left = 0, over = 0] = ["clientLeft", "clientTop"].map((name) =>
     Number(call("Element", name, top)),
   );
-  return { holder, x: (at.x - x) / scale - left, y: (at.y - y) / scale - over };
+  return {
+    holder,
+    x: (at.x - x) / scaleOf(width, "offsetWidth") - left,
+    y: (at.y - y) / scaleOf(height, "offsetHeight") - over,
+  };
 }
 
 /**

@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- A made-up form whose controls show what they hold, each in a way real forms do: on a button, in
+  a label, in chips, in a drawn list, in a file's name and in a text of the page. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply to Orchard Bakery</title>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 24px;
+        max-width: 480px;
+        color: #222;
+        background: #fff;
+      }
+      .field {
+        margin: 0 0 14px;
+      }
+      .control {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-height: 36px;
+        padding: 4px 10px;
+        border: 1px solid #888;
+        border-radius: 4px;
+      }
+      .control input {
+        flex: 1;
+        border: 0;
+        outline: none;
+        background: none;
+      }
+      iframe {
+        width: 200px;
+        height: 100px;
+        border: 0;
+        transform-origin: 0 0;
+        transform: scale(2, 1);
+      }
+    </style>
+  </head>
+  <body>
+    <form action="/applications" method="post">
+      <div class="field">
+        <button type="button" id="alone" aria-haspopup="listbox">jane@example.com</button>
+      </div>
+      <div class="field">
+        <div>Degree</div>
+        <button type="button" id="degree" aria-haspopup="listbox">Master of Arts</button>
+      </div>
+      <div class="field">
+        <span id="place-label">Location</span>
+        <button
+          type="button"
+          id="place"
+          aria-expanded="false"
+          aria-labelledby="place-label place-value"
+        >
+          <span id="place-value">Porto</span>
+        </button>
+      </div>
+      <div class="field">
+        <span id="age-label">Notice period</span>
+        <div
+          id="period"
+          role="combobox"
+          tabindex="0"
+          aria-expanded="false"
+          aria-labelledby="age-label period"
+        >
+          Ten weeks
+        </div>
+      </div>
+      <div class="field">
+        <div>Languages</div>
+        <div class="control">
+          <span class="chip"
+            >Arabic<button type="button" id="chip" aria-label="Remove Arabic">×</button></span
+          >
+          <span class="chip">English</span>
+          <input id="languages" role="combobox" aria-expanded="false" />
+        </div>
+      </div>
+      <div class="field">
+        <div>Your nickname</div>
+        <div class="control" id="nickname" role="textbox" contenteditable="true">Janey</div>
+      </div>
+      <div class="field">
+        <input id="street" aria-label="Street: Orchard Lane 5" value="Orchard Lane 5" />
+      </div>
+      <div class="field">
+        <p>We will write to Orchard Lane 5</p>
+        <input id="note" />
+      </div>
+      <ul>
+        <li>
+          Reference from Marta
+          <button type="button" id="remove" aria-label="Delete Reference from Marta">×</button>
+        </li>
+      </ul>
+      <button type="button" id="file">Jane Doe CV.pdf</button>
+      <a href="/applications" id="mail">jane@example.com</a>
+      <div class="field">
+        <div>Shift</div>
+        <label><input type="radio" name="shift" value="early" checked id="early" />Early</label>
+        <label><input type="radio" name="shift" value="late" id="late" />Late</label>
+        <div>Contract</div>
+        <label
+          ><input type="radio" name="contract" value="full" checked id="full" />Full time</label
+        >
+        <label><input type="radio" name="contract" value="part" id="part" />Part time</label>
+      </div>
+      <h2>Current employer</h2>
+      <label>Company <input id="current" value="Mill and Sons" /></label>
+      <h2>Previous employer</h2>
+      <label>Company <input id="previous" /></label>
+      <button id="send">Submit application</button>
+    </form>
+    <iframe
+      id="frame"
+      title="Stretched"
+      srcdoc='<body style="margin:0"><input id="top" aria-label="Upper field" style="position:absolute;left:0;top:0;width:90px;height:30px"><input id="low" aria-label="Lower field" style="position:absolute;left:0;top:50px;width:90px;height:30px">'
+    ></iframe>
+  </body>
+</html>

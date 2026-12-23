@@ -2,7 +2,7 @@
 // (ARCHITECTURE §4.2). Playwright connects through the relay at the first read.
 import type { WebContents } from "electron";
 import type { Page } from "playwright-core";
-import { type Aside, asideOf, takingTurns } from "./aside.ts";
+import { asideOf, type ReadsAside, takingTurns, timedReads } from "./aside.ts";
 import { asksPerson } from "./asks-person.ts";
 import { byAgent } from "./box-owner.ts";
 import { type BoxesRead, type BoxesTold, boxWaits, onceFree, readsBoxes } from "./boxes.ts";
@@ -77,9 +77,10 @@ export interface PageReader {
   /**
    * Reads the tab for the person, as `snapshot` does for the agent, and runs `use` on what it gave
    * before any other read or act. The agent's last read, the hosts it may open and what boxes told
-   * stay as they were, so it learns nothing from this one.
+   * stay as they were, so it learns nothing from this one, also when it fails, runs out of time or
+   * is stopped. Only once a frame shows another document since that read is it no longer good.
    */
-  readonly aside: <A>(use: (tab: Page, read: Snapshot) => Promise<A>) => Promise<Aside<A>>;
+  readonly aside: ReadsAside;
   /** Whether a box that waits for the person holds the reads and the acts of the tab. */
   readonly boxWaits: () => boolean;
   /**
@@ -399,6 +400,8 @@ interface ReaderState {
   links: ReadonlyMap<string, string>;
   seen: ReadonlyMap<string, Seen> | undefined;
   documents: number;
+  /** How many documents the frames had committed at the agent's last read. */
+  commits: number;
   /** The refs of the fields found the person's in the document, theirs until another one comes. */
   readonly found: Found;
 }
@@ -412,7 +415,7 @@ function forgetFound(found: Found): void {
 /** A reader's state before its first read. */
 function newState(): ReaderState {
   const found: Found = { theirs: new Map(), guarded: new Map() };
-  return { links: new Map(), seen: undefined, documents: 0, found };
+  return { links: new Map(), seen: undefined, documents: 0, commits: 0, found };
 }
 
 function resetSnapshot(state: ReaderState): void {
@@ -500,19 +503,18 @@ export function pageReaderFor(
     if (late.over) return undefined;
     // The tab may have gone back to one while this waited, and the read is of what it shows since.
     if (isOthers(page, application)) return { refused: "no_page" };
-    return aside ? found.result : applyRead(state, named, state.documents === reading, found);
+    if (aside) return found.result;
+    state.commits = frames.commits();
+    return applyRead(state, named, state.documents === reading, found);
   };
-  const drop = async () => {
-    resetSnapshot(state);
-    await playwright.end();
-  };
-  const readInTime = async (stops?: AbortSignal, aside = false): Promise<SnapshotResult> => {
+  const isOld = () => state.commits !== frames.commits();
+  const last = { isOld, forget: () => resetSnapshot(state) };
+  const reads = timedReads(playwright, last, async (aside, drop, stops) => {
     if (closed()) throw new Error("The page reader is closed");
-    const result = await readWithin(limit, (late) => read(late, aside), drop, stops);
-    return unlessBox(held, result);
-  };
+    return unlessBox(held, await readWithin(limit, (late) => read(late, aside), drop, stops));
+  });
   return {
-    snapshot: (stops) => inTurn(() => readInTime(stops)),
+    snapshot: (stops) => inTurn(() => reads.agents(stops)),
     inTurn,
     inRead: (use) =>
       inTurn(async () => {
@@ -521,7 +523,7 @@ export function pageReaderFor(
         const { tab } = await open;
         return byAgent(page, () => use(tab, shown, page, state.found.guarded));
       }),
-    aside: asideOf(inTurn, () => readInTime(undefined, true), playwright.current),
+    aside: asideOf({ inTurn, read: reads.aside, connected: playwright.current, limit }),
     boxWaits: held,
     links: () => state.links,
     namedHosts: () => [...named],

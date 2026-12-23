@@ -1,0 +1,110 @@
+<!doctype html>
+<!-- A made-up form that mixes what it asks with what it holds: two fields in one label, two
+  questions in one group, a button whose label tells the answer, and answers drawn over a field. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply to Orchard Bakery</title>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 16px;
+        max-width: 480px;
+        color: #222;
+        background: #eee;
+      }
+      .field {
+        margin: 0 0 10px;
+      }
+      .card {
+        padding: 10px;
+        border: 1px solid #ccc;
+        background: #fff;
+      }
+      [role="combobox"] {
+        padding: 6px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <form action="/applications" method="post">
+      <input type="hidden" name="action" value="apply" />
+      <div class="field">
+        <label
+          >Phone
+          <select id="code">
+            <option value="">None</option>
+            <option value="351" selected>+351</option>
+          </select>
+          <input id="phone" type="tel" value="912345678" />
+        </label>
+      </div>
+      <div class="field">
+        <label
+          ><input type="checkbox" id="other" /> Other: <input id="otherText" value="Gardening"
+        /></label>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="news" /> Send updates to jane@example.com</label>
+      </div>
+      <div class="field">
+        <label for="day">Start date</label>
+        <input id="day" value="05/12/1990" />
+        <button type="button" id="choose" aria-label="Choose date, selected date is May 12, 1990">
+          Open
+        </button>
+      </div>
+      <div class="field">
+        <button
+          type="button"
+          id="flag"
+          aria-expanded="false"
+          aria-label="Change country, selected Portugal (+351)"
+        >
+          +351
+        </button>
+      </div>
+      <fieldset class="field">
+        <legend>Eligibility</legend>
+        <p>May you work here?</p>
+        <label><input type="radio" name="work" value="yes" id="work" checked />Yes</label>
+        <label><input type="radio" name="work" value="no" />No</label>
+        <p>Do you need a visa?</p>
+        <label><input type="radio" name="visa" value="yes" id="visa" />Yes</label>
+        <label><input type="radio" name="visa" value="no" checked />No</label>
+      </fieldset>
+      <div class="field">
+        <label>Job title <input id="title" /></label>
+      </div>
+      <div class="field">
+        <div>Skills</div>
+        <div>
+          <span>Sourdough <button type="button" id="drop" aria-label="Remove">×</button></span>
+        </div>
+        <input id="tags" />
+      </div>
+      <div class="field">
+        <select id="country" aria-label="Country">
+          <option>Country</option>
+          <option>Portugal</option>
+        </select>
+      </div>
+      <div class="field">
+        <button type="button" id="cv">Resume/CV (.pdf, .docx)</button>
+      </div>
+      <ul>
+        <li>
+          <p>Studied</p>
+          <button type="button" id="studied" aria-haspopup="listbox">Master of Arts</button>
+        </li>
+      </ul>
+      <div class="field card">
+        <div>Notice</div>
+        <div id="notice" role="combobox" tabindex="0" aria-expanded="false">Ten weeks</div>
+      </div>
+      <button id="apply">Apply</button>
+    </form>
+  </body>
+</html>

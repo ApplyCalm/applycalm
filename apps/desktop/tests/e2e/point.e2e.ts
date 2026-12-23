@@ -61,7 +61,8 @@ void test(
       city,
       arrow: country,
       legend: { question: work, kind: "group", ...alone },
-      yes: { question: "Yes", kind: "radio", group: work, ...alone },
+      // An answer means its question, and never says which one is given.
+      yes: { question: work, kind: "group", ...alone },
       birth: { question: "Date of birth", kind: "textbox", ...alone },
       start: { question: "When can you start?", kind: "textbox", ...alone },
       send,

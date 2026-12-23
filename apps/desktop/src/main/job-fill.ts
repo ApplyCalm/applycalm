@@ -5,6 +5,7 @@
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { pictureOf } from "@applycalm/browser-engine/look";
+import { withoutOutline } from "@applycalm/browser-engine/outline";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { FillOwner } from "./fill-control.ts";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
@@ -23,7 +24,7 @@ import { fileWriters } from "./file-writers.ts";
 import { type Place, placeOf } from "./filled-place.ts";
 import { browserCalls } from "./job-calls.ts";
 import type { NextTurns } from "./job-next.ts";
-import { type FieldReads, pointedOn } from "./job-pointed.ts";
+import { type FieldReads, pointedOn, whileAgents } from "./job-pointed.ts";
 import { toldAfterSiteTo } from "./job-told.ts";
 import type { TurnScope } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -176,7 +177,7 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwn
 async function keepReadyPicture(next: NextTurns, key: FormPictureKey, page: WebContents) {
   if (page.isDestroyed()) return;
   const address = page.getURL();
-  const picture = await pictureOf(page);
+  const picture = await withoutOutline(page, () => pictureOf(page));
   if (picture === undefined || page.isDestroyed() || page.getURL() !== address) return;
   const { application, run, handoff } = key;
   const { sites } = await next.workspace(confirmedSite(application));
@@ -192,6 +193,7 @@ async function keepReadyPicture(next: NextTurns, key: FormPictureKey, page: WebC
 
 /** What a turn whose tools have not started knows of the page. */
 const noFields: FieldReads["fields"] = () => Promise.resolve([]);
+const notYetPersons = () => false;
 
 /** The fill turn of `application`, whose job link is `link`. */
 export async function fillingTurn(
@@ -202,20 +204,23 @@ export async function fillingTurn(
   const data = await next.workspace(fillData(next.folder, application));
   // Read once at work, so a message kept while the turn waited to start is in it.
   let fields = noFields;
-  const told = async () => {
+  let persons = notYetPersons;
+  const told = async (stops: AbortSignal) => {
     const { pointed, ...rest } = await toldAfterSiteTo(next, application);
-    return pointed === undefined ? rest : { ...rest, pointed: pointedOn(pointed, await fields()) };
+    if (pointed === undefined) return rest;
+    return { ...rest, pointed: pointedOn(pointed, await whileAgents(fields, persons, stops)) };
   };
   return {
     application,
     link,
-    turn: async () => fillTurn({ ...data, ...(await told()) }),
+    turn: async (stops) => fillTurn({ ...data, ...(await told(stops)) }),
     // The sites are read afresh for each move, the form is the one the turn was given: a form whose
     // host the person takes back is refused as taken back, not swapped for an older card's (§4.4).
     fillSite: async () => ({ ...(await next.workspace(fillSite(application))), form: data.form }),
     tools: async ({ run, browser, drive, page, fields: shown }) => {
-      fields = shown;
       const owner = drive();
+      fields = shown;
+      persons = () => personsNow(owner) !== undefined;
       const scope = { folder: next.folder, application, run };
       // A run's tools start once, so its handoffs are counted here in the order they were kept.
       let handoffs = 0;
