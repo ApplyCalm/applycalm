@@ -102,7 +102,7 @@ Built in three steps, each usable on its own.
 - [x] Prepared pack for job-board-only applications, and email drafts.
 - [ ] Packaged builds for macOS, Windows and Linux (unsigned, with instructions). The release job has built and started the app on all three systems, and the README has the instructions. Still missing: a release job that passes to its end, and a published release.
 - [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video. Still missing: the demo video.
-- [ ] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents. Still missing: the merge gates, which [CONTRIBUTING.md](../CONTRIBUTING.md) does not explain.
+- [x] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents, in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md). Not started. It needs the owner's API keys.
 - [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01. Still missing: Sign in with ChatGPT, preparing several applications one after another, queue or steer, `/clear` and `/compact`, slash commands, `@model`, a link to an application, related threads, force stop, undo, rename and Send and go to next, files in answers, long pastes and locked PDFs, **Ask before each step**, helpers on another provider and their cards, pointing at a field, Claude's compaction settings and the command line tool.
 

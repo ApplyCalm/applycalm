@@ -27,6 +27,26 @@ You need [Bun](https://bun.sh) 1.4.5 and git. The desktop end-to-end tests run o
 
 A change to what the agent may press, to its tools or to how its AI harness is locked down gets a slower review. The owner reads those line by line.
 
+## Get your change merged
+
+GitHub runs these jobs on every pull request. Click a failed one to read what it refused.
+
+| Job                            | What it asks for                                                                                                                                 |
+| :----------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check`                        | Everything `bun run check` runs on your computer                                                                                                 |
+| `tests-changed`                | A change to code adds or changes a test                                                                                                          |
+| `red-check`                    | At least one changed test fails on the old code, which shows that it tests your change                                                           |
+| `coverage`                     | Each package's tests cover at least its recorded share of the code                                                                               |
+| `audit`, `dependency-review`   | No package with a known security hole                                                                                                            |
+| `secrets`, CodeQL, `workflows` | No key or password in the files, no unsafe code and no unsafe CI job                                                                             |
+| `end-to-end on macOS`          | The app still fills forms, holds a submission and hands the tab over. GitHub doesn't require it, but a maintainer reads a failure before merging |
+
+Some changes can't have a failing test, such as a rename or a fix to a sentence. Write a line in the pull request that starts with `Exemption:` and gives the reason. A maintainer then adds the label `refactor`, `tests-only`, `text-only` or `spike`.
+
+Never weaken a test or a check to turn a job green. If you think one is wrong, say so in the pull request.
+
+A maintainer runs the rest of the end-to-end tests, in Arabic and English, and the long safety tests when you touched the action guard. For a change to the guard, the agent's tools, the harness lockdown, Electron's security settings, the database or the checks, AI models from three vendors review it too. Each finding is fixed or answered in the pull request. You need no account with any of them. The owner then reads and merges that change. [ENGINEERING §6](./docs/ENGINEERING.md) has the full list of gates.
+
 ## Write a playbook
 
 A playbook is a Markdown file in [playbooks](./playbooks) that tells the agent what is odd about one application system, such as a list that only opens when you type. ApplyCalm fills forms without one too, so write a playbook only when the agent gets something wrong.
