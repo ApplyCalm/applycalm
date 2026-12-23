@@ -230,3 +230,31 @@ void test("a short form that fits two options proves neither, however each write
   assert.equal(shown("United States（+1）", { texts: ["United States"] }), true);
   assert.equal(shown("Egypt（+20）", { value: "+20" }), true);
 });
+
+void test("an accent written as a mark of its own is the same letter as one written with it", () => {
+  const [one, two] = ["Qu\u00E9bec", "Que\u0301bec"];
+  const offered = ["Quebec City", "Ontario"];
+  for (const [words, shown] of [
+    [one, two],
+    [two, one],
+  ] as const) {
+    const kept = (now: Answer, was = EMPTY) => showsPick(words, { was, now }, [...offered, words]);
+    assert.equal(kept({ ...SHUT, value: shown }), true);
+    assert.equal(kept({ ...EMPTY, texts: [shown] }), true);
+    assert.equal(kept({ ...EMPTY, texts: [`Ontario, ${shown}`] }), true);
+    // The page wrote the words it had before in the other form, so nothing is new.
+    const had = { ...EMPTY, texts: [shown] };
+    assert.equal(kept({ ...EMPTY, texts: [words] }, had), false);
+    assert.equal(holdsPick(words, { ...EMPTY, chosen: true }, { ...SHUT, value: shown }), true);
+    assert.equal(sameAnswer({ ...SHUT, texts: [words] }, { ...SHUT, texts: [shown] }), true);
+    const now = { ...SHUT, value: shown, texts: ["Ontario"] };
+    assert.equal(typedStays("Ontario", { was: EMPTY, now }, words), true);
+    const reads = { was: EMPTY, now: { ...SHUT, value: shown }, end: { ...SHUT, value: words } };
+    assert.equal(lostPick(words, reads, offered), false);
+  }
+  // Another option's words stay another option's, with an accent or none.
+  assert.equal(
+    showsPick(one, { was: EMPTY, now: { ...SHUT, value: "Quebec" } }, [one, "Quebec"]),
+    false,
+  );
+});

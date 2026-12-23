@@ -170,11 +170,14 @@ function answerOnPage(
     : { ...shown, there, chosen, several, open };
 }
 
+// A page may write an accent as a mark of its own, which is the same letter to a person.
+const composed = (words: string): string => words.normalize("NFC");
+
 // Wide letters, digits and marks and half-width kana, which Japanese and Chinese pages mix with the
 // usual ones, as one. No other letter is folded, as "10²" and "102" may be two options.
 const OTHER_WIDTH = /[\uFF01-\uFF5E\u3000\uFF61-\uFF9F]+/gu;
 const plain = (words: string) =>
-  words.replaceAll(OTHER_WIDTH, (run) => run.normalize("NFKC")).toLowerCase();
+  composed(words.replaceAll(OTHER_WIDTH, (run) => run.normalize("NFKC"))).toLowerCase();
 const lettersOf = (words: string) =>
   plain(words)
     .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
@@ -197,7 +200,8 @@ function shortens(text: string, words: string): boolean {
 }
 
 /** `text`, and each part of it when it lists several, as "Spade, Rake" does. */
-const partsOf = (text: string): readonly string[] => {
+const partsOf = (one: string): readonly string[] => {
+  const text = composed(one);
   const parts = text.split(/\s*[,;،؛、，；]\s*/);
   return parts.length > 1 ? [text, ...parts] : [text];
 };
@@ -209,26 +213,26 @@ const partsOf = (text: string): readonly string[] => {
  */
 export const holdsPick = (words: string, { chosen }: Answer, start?: Answer): boolean => {
   const shown = start === undefined ? [] : [...start.texts, start.value];
-  return words !== "" && chosen && shown.flatMap(partsOf).includes(words);
+  return words !== "" && chosen && shown.flatMap(partsOf).includes(composed(words));
 };
 
 /** Whether a press took out an option its list had chosen, as the field showed no words of it. */
 export const tookOut = (was: Answer, now: Answer): boolean =>
   was.chosen && now.several && now.there && !now.chosen;
 
-const newTexts = (was: Answer, now: Answer) =>
-  [...now.texts, ...now.named].filter(
-    (one) => !was.texts.includes(one) && !was.named.includes(one),
-  );
+const newTexts = (was: Answer, now: Answer) => {
+  const before = [...was.texts, ...was.named].map(composed);
+  return [...now.texts, ...now.named].map(composed).filter((one) => !before.includes(one));
+};
 
 /** What tells whether an answer shows the option of `words`, one of `offered`, against `was`. */
 function shownBy(words: string, was: Answer, offered: readonly string[]) {
-  const others = offered.filter((one) => one !== words);
+  const others = offered.map(composed).filter((one) => one !== composed(words));
   const alike = !others.some((one) => lettersOf(one) === lettersOf(words));
   // A page may join an option's parts with a comma that the option itself does not write.
   const same = (one: string) =>
     words !== "" &&
-    (one.toLowerCase() === words.toLowerCase() ||
+    (composed(one).toLowerCase() === composed(words).toLowerCase() ||
       (alike && lettersOf(one) !== "" && lettersOf(one) === lettersOf(words)));
   const times = (texts: readonly string[]) => texts.flatMap(partsOf).filter(same).length;
   const beside = (now: Answer) =>
@@ -257,7 +261,8 @@ export function showsPick(words: string, { was, now }: Reads, offered: readonly 
   if (now.chosen && !was.chosen) return true;
   const { others, newly, shows } = shownBy(words, was, offered);
   if (newly(now) || (!now.open && shows(now))) return true;
-  const fresh = [...newTexts(was, now), ...(now.value === was.value ? [] : [now.value])];
+  const [had, holds] = [composed(was.value), composed(now.value)];
+  const fresh = [...newTexts(was, now), ...(holds === had ? [] : [holds])];
   // The same option written with other brackets is no other one.
   const written = wordsOf(words).join(" ");
   const unlike = others.filter((other) => wordsOf(other).join(" ") !== written);
@@ -292,16 +297,16 @@ export function lostPick(
  * a list with one pick they can be the answer, so they count only when they are not its words.
  */
 export function typedStays(words: string, { was, now }: Reads, typed: string): boolean {
-  if (now.value !== typed.replace(/\s+/g, " ").trim()) return false;
+  if (composed(now.value) !== composed(typed.replace(/\s+/g, " ").trim())) return false;
   if (now.several) return newTexts(was, now).length > 0;
-  return now.value !== words && shownBy(words, was, []).beside(now);
+  return composed(now.value) !== composed(words) && shownBy(words, was, []).beside(now);
 }
 
 /** Whether both show the same answer, so nothing of a pick that did not hold is left. */
 export const sameAnswer = (one: Answer, other: Answer): boolean =>
-  one.value === other.value &&
-  one.texts.join("\n") === other.texts.join("\n") &&
-  one.named.join("\n") === other.named.join("\n");
+  composed(one.value) === composed(other.value) &&
+  composed(one.texts.join("\n")) === composed(other.texts.join("\n")) &&
+  composed(one.named.join("\n")) === composed(other.named.join("\n"));
 
 export interface Read {
   readonly before: JSHandle<Before>;

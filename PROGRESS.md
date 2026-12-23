@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Keep a picked option when the page writes its accents as marks of their own.
 - 2026-12-24 Ask the person when a page of thanks has a button that goes on to a test, a questionnaire or the documents, in all 36 languages, and read a date on it as no step.
 - 2026-12-24 Move an application to Applied in the 34 languages only when the page says the application itself arrived. Thanks alone, a received CV and an unfinished step ask the person.
 - 2026-12-24 Print a CV whose language is written with an underscore, such as ar_EG, in its own language and direction, with its Word copy.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say in the Allow question that a phone can replace saved answers and how to remove it, and send a phone only the lines of a CV that change.
 - 2026-12-23 Let an allowed phone answer what waits on the person: one list of calls through the desktop's own functions, a short view of an application and the "Needs you" list. A phone cannot submit or delete an application, or change the profile or settings.
 - 2026-12-23 The calls that a phone will share with the desktop's page know who asks, and do nothing more for a phone once the person removes it. One list names them, and a phone gets a short view of an application.
-- 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
