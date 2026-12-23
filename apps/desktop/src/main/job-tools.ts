@@ -326,12 +326,6 @@ export function sentByPerson(runs: Runs, application: number): void {
   toPersonOf(runs, application, driven);
 }
 
-/** Whether no turn is at work, or the tab a turn drives is the person's, as its owner says. */
-export function personDrives(runs: Activity): boolean {
-  const activity = browserActivityOf(runs);
-  return activity === "person" || activity === "idle";
-}
-
 export function cancelWaiting(runs: Runs, application: number, notify = runs.options.changed) {
   const driven = runs.driven.get(application);
   if (!driven || driven.run === "starting" || typeof driven.run === "number") return;

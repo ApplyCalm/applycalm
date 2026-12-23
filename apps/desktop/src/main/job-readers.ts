@@ -101,6 +101,17 @@ function tabUser(tab: () => WebContents, changed: (application: number) => void)
 }
 
 /**
+ * The application of each tab. A turn takes the tab its application had before its tools open it, so
+ * where each application has a tab, the last `user` of the agent's is late.
+ */
+const usersOf = (kept: KeptForms["kept"], user: () => number | undefined) => (tabId?: number) => {
+  if (tabId === undefined) return user();
+  const owner = tabOwners.ownerOf(tabId);
+  if (tabOwners.isChild(tabId) || waitsApart(kept, tabId)) return owner;
+  return kept === undefined ? user() : (owner ?? user());
+};
+
+/**
  * Keeps one reader at a time while preserving named hosts per application across switches, and
  * tells `changed` of each application the tab passes from or to, as its held forms' Send it waits
  * while another application's turn has the tab (Next 340). The tabs `beside` keeps apart from the
@@ -130,10 +141,7 @@ export function readerManager(
     bind(application);
     if (begins) tellChildOwners(changed);
   };
-  const userOf = (tabId?: number) =>
-    tabId !== undefined && (tabOwners.isChild(tabId) || waitsApart(kept, tabId))
-      ? tabOwners.ownerOf(tabId)
-      : user.now();
+  const userOf = usersOf(kept, user.now);
   return {
     currentApplication: user.now,
     userOf,

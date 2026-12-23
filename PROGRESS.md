@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Ask whose tab it is where a form is held, so the person's own Submit, a refused form and a download stay with their application.
 - 2026-12-24 Keep a page the person uses theirs while its application joins the line or is about to start.
 - 2026-12-24 Prepare several applications one after another: the next ones wait in a line in the sidebar, and a filled form stays as it is.
 - 2026-12-24 Keep a filled form in a tab of its own while the next application runs.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Take the picture of a yes that came too late again, with its new words.
 - 2026-12-24 Name on the card of a file change the place each path leads to, and refuse the yes when a link leads elsewhere by then.
 - 2026-12-24 Refuse a yes to a file change when a file it deletes changed while the card waited.
-- 2026-12-24 Keep Allow once off for its second also when another request comes and goes within it.

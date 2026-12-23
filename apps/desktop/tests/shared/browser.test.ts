@@ -6,6 +6,7 @@ import {
   BoundsSchema,
   LONGEST_PHRASE,
   PageAskSchema,
+  pageOnShow,
   parsePageFindEvent,
   parseTabState,
   PlaceSchema,
@@ -15,6 +16,22 @@ import {
 const isBounds = Schema.is(BoundsSchema);
 const isPlace = Schema.is(PlaceSchema);
 const isAddressText = Schema.is(AddressTextSchema);
+
+void test("two tabs at one address and one place are two pages", () => {
+  const address = "https://jobs.example.test/apply";
+  const at = (id: number) => ({
+    address,
+    title: "Apply",
+    canGoBack: false,
+    canGoForward: false,
+    loading: false,
+    tabs: [{ id, title: "Apply", address }],
+    shown: 0,
+    look: "system" as const,
+  });
+  assert.equal(pageOnShow(at(1)), pageOnShow(at(1)));
+  assert.notEqual(pageOnShow(at(1)), pageOnShow(at(2)));
+});
 
 void test("bounds are whole, finite pixels inside a window", () => {
   assert.ok(isBounds({ x: 648, y: 80, width: 632, height: 720 }));

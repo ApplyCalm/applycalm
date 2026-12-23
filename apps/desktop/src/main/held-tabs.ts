@@ -1,9 +1,19 @@
 // What the held lines ask of the runs' turns (ARCHITECTURE §4.4): which application's line shows a
 // form held on a tab, and the tab given to the person for it.
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { holdsPage } from "./fill-control.ts";
+import type { BrowserActivity } from "../shared/job.ts";
+import { barMoved, holdsPage } from "./fill-control.ts";
 import { browserActivityOf, givePersonTab, refresh, type Runs, sentByPerson } from "./job-tools.ts";
 import { type KeptPages, waitsApart } from "./kept-tabs.ts";
+
+/**
+ * The application whose page the agent's own tab shows, where each has a tab. A turn that opens no
+ * page takes no tab, and one about to open its page has the tab before it binds it.
+ */
+const agentsPageOf = (kept: KeptPages | undefined): number | undefined => {
+  const first = kept?.agentTabs()[0];
+  return first === undefined ? undefined : tabOwners.ownerOf(first);
+};
 
 /** The application whose line shows a form held now on `tabId`, given the last primary-tab user. */
 export function heldFor(
@@ -22,6 +32,8 @@ export function heldFor(
   for (const [application, driven] of runs.driven) {
     if (typeof driven.run === "number") return application;
   }
+  const owner = tabId === undefined ? undefined : agentsPageOf(kept);
+  if (owner !== undefined) return runs.working.has(owner) ? undefined : owner;
   return runs.working.size === 0 ? lastUser : undefined;
 }
 
@@ -43,21 +55,47 @@ export interface HeldTabs {
 
 /** What the browser and its pane ask of the turns. */
 export interface PagesKept {
+  /**
+   * Whether no turn is at work in the agent's tabs, or the one that drives them gave them to the
+   * person: they took them, the agent handed them over, or a button the guard refused did. A turn
+   * that does not drive its tab still counts, as a first turn moves it without driving it.
+   */
+  readonly personDrives: () => boolean;
   /** Who drives the tabs on show. */
   readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
   /** Whether the page of `application` waits for the person, so its tabs are no other's to use. */
   readonly holdsPage: (application: number) => boolean;
+  /** The person moved the first tab of `application` from the bar, where no agent works. */
+  readonly keptTabMoved: (application: number) => void;
   /** The pane shows the tabs of `application` now, so the page asks again who drives them. */
   readonly tabsSwitched: (application: number) => void;
 }
 
+type OnTabs = Parameters<typeof browserActivityOf>[0] & {
+  readonly options: Pick<Runs["options"], "kept" | "changed">;
+};
+
+/** Who drives the agent's tabs. While a turn that took none works, their page is as it was left. */
+function agentsActivity(runs: OnTabs): BrowserActivity {
+  const owner = agentsPageOf(runs.options.kept);
+  const left = owner !== undefined && !runs.working.has(owner) && runs.driven.size === 0;
+  return left && runs.working.size > 0 ? "person" : browserActivityOf(runs);
+}
+
+export function personDrives(runs: OnTabs): boolean {
+  const activity = agentsActivity(runs);
+  return activity === "person" || activity === "idle";
+}
+
 export const pagesKept = (runs: Runs): PagesKept => ({
+  personDrives: () => personDrives(runs),
   browserActivity: () => {
     runs.options.checkActivity?.();
     // The tabs of an application that waits are the person's, whoever works beside them.
-    return runs.options.kept?.showsAgents() === false ? "person" : browserActivityOf(runs);
+    return runs.options.kept?.showsAgents() === false ? "person" : agentsActivity(runs);
   },
   holdsPage: (application) => holdsPage(runs, application),
+  keptTabMoved: (application) => barMoved(runs, application),
   tabsSwitched: (application) => refresh(runs.options, application),
 });
 

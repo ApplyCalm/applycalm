@@ -35,12 +35,22 @@ export const currentWhile = (current: Current, still: () => boolean): Current =>
 export const askedBy = ({ still }: Asker, current: Current): Current =>
   Object.assign(() => still() && current(), { unsent: current.unsent, allowed: still });
 
-// How many times the person moved the first tab from the browser bar, in each app's runs.
-const moves = new WeakMap<Pick<Runs, "driven">, number>();
+/** The tab a move from the browser bar was in: the agent's first one, or that of an application. */
+type MovedTab = number | "agents";
 
-const movesOf = (runs: Pick<Runs, "driven">): number => moves.get(runs) ?? 0;
+// How many times the person moved each first tab from the browser bar, in each app's runs.
+const moves = new WeakMap<Pick<Runs, "driven">, Map<MovedTab, number>>();
 
-export const barMoved = (runs: Pick<Runs, "driven">) => moves.set(runs, movesOf(runs) + 1);
+/** The moves of the tabs a fill of `application` may take: its own and the agent's. */
+const movesOf = (runs: Pick<Runs, "driven">, application: number): number => {
+  const of = moves.get(runs);
+  return (of?.get("agents") ?? 0) + (of?.get(application) ?? 0);
+};
+
+export function barMoved(runs: Pick<Runs, "driven">, tab: MovedTab = "agents"): void {
+  const of = moves.get(runs) ?? new Map<MovedTab, number>();
+  moves.set(runs, of.set(tab, (of.get(tab) ?? 0) + 1));
+}
 
 // How many of those moves came before each request was made.
 const movesBefore = new WeakMap<() => boolean, number>();
@@ -49,7 +59,7 @@ const movesBefore = new WeakMap<() => boolean, number>();
 export function unsentSince(runs: Pick<Runs, "sent" | "driven">, application: number) {
   const sends = runs.sent.get(application);
   const unsent = () => runs.sent.get(application) === sends;
-  movesBefore.set(unsent, movesOf(runs));
+  movesBefore.set(unsent, movesOf(runs, application));
   return unsent;
 }
 
@@ -61,8 +71,9 @@ export function asQueued(runs: Runs, scope: AnyScope): AnyScope {
   const asked = { unsent: unsentSince(runs, scope.application), ...scope };
   if (!("fillSite" in asked)) return asked;
   const { unsent } = asked;
-  const before = movesBefore.get(unsent) ?? movesOf(runs);
-  return { ...asked, unsent: () => unsent() && movesOf(runs) === before };
+  const now = () => movesOf(runs, scope.application);
+  const before = movesBefore.get(unsent) ?? now();
+  return { ...asked, unsent: () => unsent() && now() === before };
 }
 
 // The applications whose page waits for the person, or for the rest of its fill, in each app's runs.
