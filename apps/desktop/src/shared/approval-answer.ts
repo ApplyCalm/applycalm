@@ -1,16 +1,12 @@
 // What the page sends back when the agent asks the person before it acts (ARCHITECTURE §3.3). The
 // main process checks it with this schema (rule 26).
+import { ASK_ANSWER_MAX } from "@applycalm/harness-bridge/asks";
 import { Schema } from "effect";
 import { ApprovalRequest } from "./approvals.ts";
 import { ApplicationIdSchema } from "./job.ts";
 
-/** The longest answer the person may write to a question the agent's own setup asks. */
-export const ASK_ANSWER_MAX = 4000;
-
-const Answers = Schema.Record(
-  Schema.String.check(Schema.isMaxLength(200)),
-  Schema.String.check(Schema.isMaxLength(ASK_ANSWER_MAX)),
-);
+// In the questions' own order. An id is the agent's, and one such as `__proto__` names no safe key.
+const Answers = Schema.Array(Schema.String.check(Schema.isMaxLength(ASK_ANSWER_MAX)));
 
 /** The person's answer to one request of one run. A yes to questions holds the answer to each. */
 export const ApprovalAnswerSchema = Schema.Struct({

@@ -57,10 +57,10 @@ const takes = ({ options, other }: AskQuestion, answer: string | undefined): boo
 };
 
 /** The yes `given` holds for `ask`. A yes to questions needs an answer to each. */
-function yesTo(ask: HarnessAsk, { answers = {} }: ApprovalGiven): AskAnswer {
+function yesTo(ask: HarnessAsk, { answers = [] }: ApprovalGiven): AskAnswer {
   if (ask.kind !== "questions") return { allowed: true };
-  const kept = ask.questions.map((question) => {
-    const answer = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined;
+  const kept = ask.questions.map((question, index) => {
+    const answer = answers.length === ask.questions.length ? answers[index] : undefined;
     if (answer === undefined || !takes(question, answer))
       throw new Error("The answers do not fit the agent's questions");
     return [question.id, answer] as const;

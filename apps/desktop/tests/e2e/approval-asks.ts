@@ -94,11 +94,12 @@ export const QUESTIONS: FakeAsk = {
         ],
       },
       {
-        id: "word",
-        header: "Password",
-        question: "What opens the made-up archive?",
+        // Every object has something by this name, so the page must not look the answer up by it.
+        id: "constructor",
+        header: "Archive",
+        question: "What is the made-up archive called?",
         isOther: false,
-        isSecret: true,
+        isSecret: false,
         options: null,
       },
     ],

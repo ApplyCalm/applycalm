@@ -13,7 +13,7 @@ export function approvalTitle(t: TFunction, ask: HarnessAsk): string {
   if (ask.kind === "server") return t("approval.server");
   if (ask.kind === "questions") return t("approval.questions");
   if (ask.command === undefined) return t("approval.site");
-  return ask.typed ? t("approval.typing") : t("approval.command");
+  return ask.into === undefined ? t("approval.command") : t("approval.typing");
 }
 
 function askedWords(t: TFunction, { asks, server }: ApprovalItem): string {

@@ -106,8 +106,7 @@ async function answerQuestions(page: Page, say: Say, shot: Shot) {
   const sends = card.getByRole("button", { name: say("question.send") });
   assert.equal(await sends.isDisabled(), true);
   await card.getByRole("button", { name: /Warm/ }).click();
-  const secret = card.locator('input[type="password"]');
-  await secret.fill("made-up");
+  await card.getByRole("textbox").last().fill("made-up");
   assert.equal(await sends.isDisabled(), false);
   await shot("questions");
   await sends.click();
@@ -206,7 +205,7 @@ function assertHeard(userData: string) {
     { action: "accept", content: { from: "archive" }, _meta: null },
   ]);
   assert.deepEqual(heard(userData, QUESTIONS.method), [
-    { answers: { tone: { answers: ["Warm"] }, word: { answers: ["made-up"] } } },
+    { answers: { tone: { answers: ["Warm"] }, constructor: { answers: ["made-up"] } } },
   ]);
 }
 

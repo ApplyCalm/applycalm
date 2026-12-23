@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
 - 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
 - 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Show the command that a request types into, name places without a path in plain words, and take answers whatever the agent calls its questions.
 - 2026-12-24 Refuse a request of the agent when its site is taken back as it comes in, and keep a yes it never heard as unanswered.
 - 2026-12-24 Keep Allow once off while a request is too long for its card, until Show more has put all of it there.
 - 2026-12-24 Say in the specs and in PRIVACY.md how a permission card works, what gets none and what the history keeps.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
 - 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
 - 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
-- 2026-12-23 Show in the sidebar and in a notification that a helper waits for a yes, name the place a Codex helper sends to, hold a question to a model in the box until its helper starts, keep a helper asked during Stop within reach of Stop, and follow the feed as the message box shrinks, after a designer and the council's second round.
