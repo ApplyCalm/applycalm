@@ -12,6 +12,8 @@ export interface RunActions {
   readonly retryOff?: boolean;
   /** Hand back is not offered, so a run the person took over does not tell them to press it. */
   readonly handBackOff?: boolean;
+  /** The agent picked now can't do this job, so Try again waits for another one. */
+  readonly agentWanted?: boolean;
   readonly searchModel?: string | null;
   readonly tryAgain: () => void;
   /** The person sends the run to the provider their Codex names (ARCHITECTURE §3.3). */
@@ -48,13 +50,21 @@ export interface RunActions {
   readonly formPicture?: (run: number, handoff: number) => Promise<string | null>;
 }
 
+/** Some agents can't search for a job with no link. */
+const needsLink = (view: JobView): boolean =>
+  linkOnly(view.agent) && view.application.sourceUrl === null;
+
 /**
- * Whether Try again would start no turn: the main process starts none while no turn is due, and some
- * agents can't search for a job with no link. While the page waits for the person, as at a sign-in,
+ * Whether Try again would start no turn: the main process starts none while no turn is due, and the
+ * agent may need a link the job has not. While the page waits for the person, as at a sign-in,
  * only their Hand back goes on, so an earlier run's Try again can't take the tab from them.
  */
 export const retryOffFor = (view: JobView): boolean =>
-  !view.turnDue || pageWaits(view) || (linkOnly(view.agent) && view.application.sourceUrl === null);
+  !view.turnDue || pageWaits(view) || needsLink(view);
+
+/** Whether another agent is all Try again waits for. */
+export const agentWantedFor = (view: JobView): boolean =>
+  view.turnDue && !pageWaits(view) && needsLink(view);
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);
 

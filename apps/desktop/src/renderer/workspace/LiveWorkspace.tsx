@@ -37,7 +37,7 @@ import type { DraftAttachment } from "./picture-draft.ts";
 import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Status } from "../preview/model.ts";
-import { type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
+import { agentWantedFor, type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
 
 interface ReadFailure {
   readonly error: unknown;
@@ -338,9 +338,15 @@ function useRunActionsFor(id: string, view: JobView | undefined, handBack: boole
       ? view.agent.model
       : null;
   const retryOff = view !== undefined && retryOffFor(view);
+  const agentWanted = view !== undefined && agentWantedFor(view);
   return useMemo(
-    () => ({ ...actionsFor(id, address, searchModel), retryOff, handBackOff: !handBack }),
-    [id, address, searchModel, retryOff, handBack],
+    () => ({
+      ...actionsFor(id, address, searchModel),
+      retryOff,
+      agentWanted,
+      handBackOff: !handBack,
+    }),
+    [id, address, searchModel, retryOff, agentWanted, handBack],
   );
 }
 
