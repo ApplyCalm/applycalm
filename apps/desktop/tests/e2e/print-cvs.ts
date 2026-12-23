@@ -115,12 +115,27 @@ const MIXED: PrintableCv = {
   ],
 };
 
+/** A CV of so many short sections that in every template some page ends at a heading. */
+const SECTIONS: PrintableCv = {
+  ...ENGLISH,
+  sections: Array.from({ length: 60 }, (_, at) => ({
+    heading: `Part ${at + 1}`,
+    entries: [{ ...DESIGNER, bullets: ROLE.bullets.slice(at % 4) }],
+  })),
+};
+
+// 36 wide letters and hyphens, which no template's line can hold.
+export const WIDE_WORD = "WWWWWWWWWWW-MMMMMMMMMMMM-WWWWWWWWWWW";
+
 /** The CVs print-cv.e2e.ts prints, by the name print-host.ts takes. */
 export const PRINT_CVS = {
   english: ENGLISH,
   hostile: HOSTILE,
   arabic: ARABIC,
   mixed: MIXED,
+  sections: SECTIONS,
+  wideName: { ...ENGLISH, name: `Rana ${WIDE_WORD}` },
+  wideNameArabic: { ...ARABIC, name: `رنا ${WIDE_WORD}` },
   long: { ...LONG_CVS.long, template: "clean-classic" },
   longArabic: { ...LONG_CVS.longArabic, template: "clean-classic" },
   bare: { ...LONG_CVS.bare, template: "clean-classic" },

@@ -209,7 +209,10 @@ void test("a hyphen in the person's name ends no line, so a reader gets the name
   const html = cvHtml({ ...CV, name: "Rana Example-Haddad" }, FONTS);
   assert.match(html, /<h1>Rana <span class="whole">Example-Haddad<\/span><\/h1>/);
   assert.match(html, /\.whole \{ white-space: nowrap; \}/);
-  // One that no line can hold may still break, since it would run off the page.
+  // One that may be too wide for a line gets a box, which breaks it only when it is.
   const long = `${"Example-".repeat(8)}Haddad`;
-  assert.match(cvHtml({ ...CV, name: long }, FONTS), new RegExp(`<h1>${long}</h1>`));
+  assert.match(
+    cvHtml({ ...CV, name: long }, FONTS),
+    new RegExp(`<h1><span class="roomy">${long}</span></h1>`),
+  );
 });

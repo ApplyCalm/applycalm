@@ -3,8 +3,12 @@ import { test } from "node:test";
 import { textOf } from "@applycalm/resume-engine/extract";
 import { CV_TEMPLATES } from "@applycalm/resume-engine/templates";
 import { linesOf } from "../../../../packages/resume-engine/tests/long-cvs.ts";
+import {
+  pagesOf,
+  type PrintedPage,
+} from "../../../../packages/resume-engine/tests/printed-page.ts";
 import { LIMIT } from "./app.ts";
-import { PRINT_CVS } from "./print-cvs.ts";
+import { PRINT_CVS, WIDE_WORD } from "./print-cvs.ts";
 import { printed } from "./print-run.ts";
 import { assertInOrder } from "./read-back.ts";
 
@@ -109,6 +113,67 @@ for (const template of CV_TEMPLATES) {
       }
     },
   );
+}
+
+/**
+ * What the pages draw past the sides of their text, by half a point or more. A heading's line runs
+ * from one side to the other, and the pages of a CV share their sides.
+ */
+function pastTheSides(pages: readonly PrintedPage[]) {
+  const [line] = pages
+    .flatMap((page) => page.shapes)
+    .toSorted((a, b) => b.x[1] - b.x[0] - (a.x[1] - a.x[0]));
+  if (line === undefined) throw new Error("The CV has no heading with a line");
+  const [from, to] = line.x;
+  return pages
+    .flatMap((page) => [...page.texts, ...page.shapes])
+    .filter(({ x }) => x[0] < from - 0.5 || x[1] > to + 0.5);
+}
+
+const typeOf = (pages: readonly PrintedPage[], text: string) =>
+  pages[0]?.texts.find((drawn) => drawn.text === text)?.size;
+
+for (const template of CV_TEMPLATES) {
+  void test(
+    `in ${template}, every line and every list's dot prints whole, inside the sides of the text`,
+    LIMIT,
+    async () => {
+      for (const name of ["english", "mixed", "long", "longArabic"] as const)
+        assert.deepEqual(pastTheSides(await pagesOf(await printed(name, template))), [], name);
+    },
+  );
+
+  // Chromium makes the whole CV smaller to fit a line that is too wide, and cuts one that starts
+  // at the page's other side.
+  void test(
+    `in ${template}, a hyphenated name wider than the page breaks, and the CV keeps its size`,
+    LIMIT,
+    async () => {
+      for (const [wide, usual] of [
+        ["wideName", "english"],
+        ["wideNameArabic", "arabic"],
+      ] as const) {
+        const pages = await pagesOf(await printed(wide, template));
+        assert.deepEqual(pastTheSides(pages), [], wide);
+        const [email = ""] = PRINT_CVS[wide].contact;
+        const size = typeOf(await pagesOf(await printed(usual, template)), email);
+        assert.ok(size !== undefined);
+        assert.equal(typeOf(pages, email), size, wide);
+        const drawn = pages.flatMap((page) => page.texts.map((text) => text.text)).join("");
+        assert.ok(drawn.includes(WIDE_WORD), wide);
+      }
+    },
+  );
+
+  void test(`in ${template}, no page ends at a heading`, LIMIT, async () => {
+    const pages = await pagesOf(await printed("sections", template));
+    assert.ok(pages.length > 3);
+    const feet = pages.map((page) => page.texts.toSorted((a, b) => a.y[0] - b.y[0])[0]?.text);
+    assert.deepEqual(
+      feet.filter((text) => text === undefined || text.startsWith("Part ")),
+      [],
+    );
+  });
 }
 
 void test("Compact puts a long CV on fewer pages than Classic does", LIMIT, async () => {
