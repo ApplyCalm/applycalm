@@ -5,7 +5,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { changeApplication } from "@applycalm/core/runs";
+import { askQuestion } from "@applycalm/core/questions";
+import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
@@ -33,6 +34,14 @@ const seed = (folder: string) => {
   );
   return Effect.runPromise(Effect.provide(add, saved(folder)));
 };
+
+/** The agent asks something about `application` and its turn ends. */
+const asks = (application: number) =>
+  Effect.gen(function* () {
+    const run = yield* startRun(application, "codex");
+    yield* askQuestion(run, { question: "When could you start?" });
+    yield* endRun(run, "ended");
+  });
 
 const row = (page: Page, role: string) =>
   page.locator("[data-part=sidebar]").getByRole("link", { name: new RegExp(role, "u") });
@@ -65,13 +74,18 @@ for (const language of ["en", "ar"] as const) {
       } finally {
         await first.close();
       }
-      const change = changeApplication(planner, { status: "needs_you" });
-      await Effect.runPromise(Effect.provide(change, saved(folder)));
+      await Effect.runPromise(Effect.provide(asks(planner), saved(folder)));
       const { page, close } = await startApp(folder, { language, appearance });
       try {
         await setPageSize(page, { width: 1280, height: 768 });
         await shown(mark(page, "Garden Planner"));
-        assert.equal(await mark(page, "Garden Planner").textContent(), say("frame.unread"));
+        // A reader hears the job before that it is unread, and a pointer on the dot says so too.
+        const words = await row(page, "Garden Planner").innerText();
+        assert.ok(words.indexOf("Garden Planner") < words.indexOf(say("frame.unread")));
+        assert.equal(await mark(page, "Garden Planner").getAttribute("title"), say("frame.unread"));
+        await shown(
+          row(page, "Garden Planner").getByText(say("waiting.question"), { exact: true }),
+        );
         assert.equal(await mark(page, "Head Baker").count(), 0);
         await page.screenshot({ path: join(shots, `${language}-waits.png`) });
         await open(page, "Garden Planner");
