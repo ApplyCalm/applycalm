@@ -41,6 +41,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Offer a bookmark in Settings that opens a job's page from the person's usual browser in ApplyCalm.
 - 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
 - 2026-12-23 Add the encrypted connection between a phone and the computer: the handshake, checked against published Noise vectors, whole messages in order, what each side may say, and the one-time code. Nothing uses it before Phones in Settings.
+- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, and the page never shows a phone as connected once it has gone.
 - 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
 - 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.
 - 2026-12-23 Copy through the main process, as the app's page may not write to the clipboard, and mend five smaller faults a review found, most of them in undo and rename.
@@ -63,8 +64,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
 - 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
 - 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, allows a phone by its six digits and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, and no agent tool reaches it.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, and no agent tool reaches it.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
 - 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
 - 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
