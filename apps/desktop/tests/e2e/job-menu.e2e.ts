@@ -72,7 +72,7 @@ async function openMenu(page: Page, say: Say, language: string) {
     "record.settle",
     "record.snooze",
     "commands.archive",
-    "commands.delete",
+    "commands.deleteAsk",
   ])
     await shown(option(page, say(key)));
   await page.screenshot({ path: join(shots, language + "-menu.png") });

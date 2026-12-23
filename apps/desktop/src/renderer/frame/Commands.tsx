@@ -1,6 +1,13 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
-import { FOCUS, Icon, type NavigationItem, useFrame, useInertBehind } from "@applycalm/ui";
+import {
+  FOCUS,
+  Icon,
+  measureEdges,
+  type NavigationItem,
+  useFrame,
+  useInertBehind,
+} from "@applycalm/ui";
 import {
   AppWindow,
   ChevronRight,
@@ -30,6 +37,8 @@ import { COMPOSER_FIELD } from "../workspace/composer-send.ts";
 import { CommandDismissed } from "./covered.ts";
 import { FindRequest } from "./find-request.ts";
 import { useFrameData } from "./frame-data.ts";
+import { MENU_SIZE, menuPlace } from "./menu-place.ts";
+import { useFade } from "./use-fade.ts";
 import { commandOrder } from "./working-on.ts";
 import { type JobActions, returnToRow, useJobGroup } from "./JobActions.tsx";
 
@@ -97,6 +106,8 @@ interface CommandLook {
   readonly shortcut?: Chord;
   readonly terms?: string;
   readonly detail?: string;
+  /** Draws it as the choice that removes, as T3 Code's menu draws Delete. */
+  readonly danger?: boolean;
 }
 
 interface Group {
@@ -205,6 +216,9 @@ function matches(groups: Group[], query: string) {
 
 type Pick = (item: Command, event?: Event) => void;
 
+const PLAIN = "data-highlighted:bg-accent-soft data-highlighted:text-accent-ink";
+const DANGER = "text-danger data-highlighted:bg-danger/10";
+
 function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) {
   const { t } = useTranslation();
   const words = { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") };
@@ -212,7 +226,7 @@ function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) 
     <Autocomplete.Item
       value={item}
       onClick={(event) => pick(item, event.nativeEvent)}
-      className="flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-accent-soft data-highlighted:text-accent-ink"
+      className={`flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none ${item.danger ? DANGER : PLAIN}`}
     >
       <Icon icon={item.icon} pointing={item.icon === PanelLeft} />
       <span className="min-w-0 flex-1 truncate" title={item.label}>
@@ -229,18 +243,6 @@ function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) 
       )}
     </Autocomplete.Item>
   );
-}
-
-function placement(menu: Menu) {
-  if (menu === "palette") return undefined;
-  const box = (menu.anchor.closest("li") ?? menu.anchor).getBoundingClientRect();
-  const start = document.dir === "rtl" ? innerWidth - box.right : box.x;
-  return {
-    insetInlineStart: start,
-    ...(box.top < innerHeight - box.bottom
-      ? { top: Math.min(box.bottom, innerHeight / 2) }
-      : { bottom: Math.min(innerHeight - box.top, innerHeight / 2) }),
-  };
 }
 
 function Hints() {
@@ -295,6 +297,7 @@ interface ChoicesProps {
 
 function Choices({ groups, search, query, setQuery, pick }: ChoicesProps) {
   const { t } = useTranslation();
+  const list = useFade();
   return (
     <Autocomplete.Root
       inline
@@ -318,7 +321,11 @@ function Choices({ groups, search, query, setQuery, pick }: ChoicesProps) {
       <Autocomplete.Empty className="px-2 py-2 text-small text-ink-muted empty:hidden">
         {t("picker.none")}
       </Autocomplete.Empty>
-      <Autocomplete.List className="min-h-0 overflow-y-auto px-2 pb-2">
+      <Autocomplete.List
+        ref={list}
+        onScroll={(event) => measureEdges(event.currentTarget)}
+        className="working-list min-h-0 overflow-y-auto px-2 pb-2"
+      >
         {(group: Group) => (
           <Autocomplete.Group key={group.label} items={group.items}>
             <Autocomplete.GroupLabel className="truncate px-2 pt-2 pb-1 text-small text-ink-muted">
@@ -389,12 +396,12 @@ export function Commands(props: Props) {
         <Dialog.Backdrop className={`fixed inset-0 z-40 ${palette ? "bg-(--shade)" : ""}`} />
         <Dialog.Popup
           ref={hold}
-          style={placement(menu)}
+          style={palette ? undefined : menuPlace(menu.anchor)}
           finalFocus={() => {
             release();
             return focusAfter(menu, chosen.current);
           }}
-          className={`fixed z-50 flex flex-col rounded-card border border-line bg-raised text-ink shadow-menu outline-none ${palette ? PALETTE_PLACE : "w-64 max-h-1/2"}`}
+          className={`fixed z-50 flex flex-col rounded-card border border-line bg-raised text-ink shadow-menu outline-none ${palette ? PALETTE_PLACE : MENU_SIZE}`}
         >
           <Dialog.Title className="sr-only">{title}</Dialog.Title>
           <Choices

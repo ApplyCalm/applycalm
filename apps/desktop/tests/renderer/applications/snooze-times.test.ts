@@ -1,6 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { morningAfter } from "../../../src/renderer/applications/snooze-times.ts";
+import { createInstance } from "i18next";
+import { morningAfter, snoozeTimes } from "../../../src/renderer/applications/snooze-times.ts";
+
+void test("the days a snooze offers run in date order, each day once", async () => {
+  const instance = createInstance();
+  const t = await instance.init({
+    lng: "en",
+    resources: {
+      en: { translation: { record: { snoozeTomorrow: "Tomorrow", snoozeWeek: "In a week" } } },
+    },
+  });
+  const now = new Date(2026, 11, 23, 16);
+  const times = snoozeTimes(t, now, "en");
+  assert.deepEqual(
+    times.map(({ until }) => until),
+    Array.from({ length: 60 }, (_, index) => morningAfter(now, index + 1).toISOString()),
+  );
+  assert.equal(times[0]?.label, "Tomorrow");
+  assert.equal(times[6]?.label, "In a week");
+});
 
 void test("a snooze ends at nine in the morning, on the person's own clock", () => {
   const late = new Date(2026, 11, 31, 23, 59);

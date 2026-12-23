@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { hrefOf } from "../applications/live-record.ts";
 import { NextStep } from "../applications/NextStep.tsx";
-import { count, sinceShort } from "../format.ts";
+import { count, dayMonth, sinceShort } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { screenLanguages } from "../language-names.ts";
 import { pickerWords } from "../picker-words.ts";
@@ -169,13 +169,16 @@ function useRows() {
     .map((application) => {
       const state = states.get(application.id);
       const until = state?.snoozedUntil;
+      const snoozed = !!until && Date.parse(until) > now.getTime();
       return {
         pinned: state?.pinned ?? false,
-        snoozed: !!until && Date.parse(until) > now.getTime(),
+        snoozed,
         id: application.id,
         href: `${base}workspace/${application.id}`,
         role: application.role,
-        when: sinceShort(application.changed, now, locale),
+        when: snoozed
+          ? dayMonth(new Date(until), locale)
+          : sinceShort(application.changed, now, locale),
         company: application.company,
         menuName: t("commands.jobMenu", { role: application.role }),
         step: application.waiting ? <NextStep application={application} /> : null,
