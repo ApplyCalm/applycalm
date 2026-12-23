@@ -35,7 +35,9 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { boxReads } from "./draft-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { JOB, linkTo, noticeOf } from "./open-link-steps.ts";
 import { endAgain } from "./restarted.ts";
 import { shownWhen } from "./shown.ts";
 import { until } from "./until.ts";
@@ -183,6 +185,12 @@ async function showsRestored(userData: string, port: string | undefined, languag
       timeout: STEP_MS,
     });
     await page.screenshot({ path: join(shots, `${language}-cv-gone.png`) });
+    // The link the first start came with is spent, so the new start leaves the box empty.
+    await page.evaluate(() => {
+      location.hash = "workspace/new";
+    });
+    await boxReads(page, "");
+    assert.equal(await noticeOf(page).count(), 0);
   } finally {
     await close();
   }
@@ -209,9 +217,14 @@ for (const language of ["en", "ar"] as const) {
     const say = messagesOf(language);
     const { userData, folder, copy } = await madeUp(language);
     const choose = (chosen: string) => writeFileSync(join(userData, "chosen-folder"), chosen);
-    const app = await startApp(userData, { language, appearance: "light" });
+    const app = await startApp(
+      userData,
+      { language, appearance: "light" },
+      { words: [linkTo(JOB)] },
+    );
     try {
       const { page } = app;
+      await boxReads(page, JOB);
       const settings = await openData(page, say);
       const restore = settings.getByRole("button", { name: say("settings.data.restore") });
       choose(freshFolder(`restore-empty-${language}`));

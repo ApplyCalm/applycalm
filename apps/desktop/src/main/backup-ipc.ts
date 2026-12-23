@@ -4,6 +4,7 @@ import { app, type BrowserWindow, dialog } from "electron";
 import { Schema } from "effect";
 import type { BackupChoice } from "../shared/backup.ts";
 import { CHANNELS } from "../shared/bridge.ts";
+import { withoutJobLinks } from "../shared/job-link.ts";
 import { handle } from "./ipc.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { stamp, stampedAt } from "./workspace-export.ts";
@@ -37,7 +38,7 @@ export function serveBackup(window: BrowserWindow, data: string, exporting: OneA
     chosen = undefined;
     await stageBackup(data, folder, time);
     // The quit ends the agent's work first, as any quit does, and the next start uses the copy.
-    app.relaunch();
+    app.relaunch({ args: withoutJobLinks(process.argv.slice(1)) });
     app.quit();
   };
   handle(window, CHANNELS.chooseBackup, Schema.Undefined, () => exporting.inTurn(choose));
