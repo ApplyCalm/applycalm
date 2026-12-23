@@ -38,7 +38,7 @@ export function SettledGroup({ settled, menu, openId, onPick }: SettledGroupProp
         aria-expanded={open}
         aria-controls={list}
         onClick={() => onOpen(!open)}
-        className={`flex h-8 shrink-0 items-center gap-2 rounded-control px-2 text-small font-medium text-ink-muted hover:bg-line ${FOCUS}`}
+        className={`flex h-8 shrink-0 items-center gap-2 rounded-control px-2 text-small font-medium text-ink-muted hover:bg-lit ${FOCUS}`}
       >
         <span>{title}</span>
         <span className="flex-1 text-start font-normal tabular-nums">{count}</span>

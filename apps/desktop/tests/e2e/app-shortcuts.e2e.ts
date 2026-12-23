@@ -42,6 +42,17 @@ const partNow = (page: Page) =>
     return part?.dataset["part"] ?? document.activeElement?.closest("nav, main")?.tagName;
   });
 
+/** Waits until the page has drawn its first words, since Chromium drops every key before that. */
+const drawn = (tab: Page) =>
+  tab.evaluate(async () => {
+    await new Promise<void>((done) => {
+      new PerformanceObserver((list) => {
+        if (list.getEntriesByName("first-contentful-paint").length > 0) done();
+      }).observe({ type: "paint", buffered: true });
+    });
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+
 const goesTo = (page: Page, address: string) =>
   shownWhen(page, ({ hash }) => location.hash === hash, { hash: address });
 
@@ -149,6 +160,7 @@ for (const language of ["en", "ar"] as const)
           timeout: STEP_MS,
         });
         const tab = tabPage(app, FORM);
+        await drawn(tab);
         await tab.evaluate(() => {
           window.addEventListener("keydown", ({ code }) => {
             document.body.dataset["pressed"] = `${document.body.dataset["pressed"] ?? ""} ${code}`;
