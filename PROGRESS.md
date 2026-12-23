@@ -24,10 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-23 Open an agent that is ready, and never the one that failed, from a refused CV import, and give Check again its words.
-- 2026-12-23 Tell a screen reader that the form or the site needs the person when the agent hands the tab over, and only the start of a long message or question.
-- 2026-12-23 Say what happened and what to do in the errors that needed a terminal, with buttons that install a missing agent, open its page in Settings or open the agent menu.
-- 2026-12-23 Tick what is built and tested on `main` in the roadmap, say under each open item what is missing, and name the jobs the branch rules require.
+- 2026-12-23 Finish keeping an answer with a file before the app quits, say on the card where its files go, and tidy up after a closed PDF preview.
 - 2026-12-23 Fix the five marks of the attachments' screen review.
 - 2026-12-23 Read a PDF of a draft in a worker that ends after 15 seconds, and let an unlock that comes too late change nothing.
 - 2026-12-23 Leave the names of an answer's files out of answers.json, and read its documents before other answers wait.
@@ -36,6 +33,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
 - 2026-12-23 Attach a paste too long for a message as a text file.
 - 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
+- 2026-12-23 Open an agent that is ready, and never the one that failed, from a refused CV import, and give Check again its words.
+- 2026-12-23 Tell a screen reader that the form or the site needs the person when the agent hands the tab over, and only the start of a long message or question.
+- 2026-12-23 Say what happened and what to do in the errors that needed a terminal, with buttons that install a missing agent, open its page in Settings or open the agent menu.
+- 2026-12-23 Tick what is built and tested on `main` in the roadmap, say under each open item what is missing, and name the jobs the branch rules require.
 - 2026-12-23 Test what a tab hears of a phone's tap, text and key, which of them let a form leave, and which pictures it gives, with its window hidden, minimized, covered or in view.
 - 2026-12-23 Find the hyphenated words of a name in one pass, and count an apostrophe as one letter.
 - 2026-12-23 Show the top corner of a CV large enough to read on each template's card, and stop the window scrolling behind the CV's form.
@@ -53,8 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Count Shift, Alt and their like alone as no press, as Cmd and Ctrl, and test that a shortcut the app takes leaves the watch of a sent form on.
 - 2026-12-23 Add the Slate, Pine and Plum colours to Settings, and leave custom CSS out because it could hide the guard's questions.
 - 2026-12-23 Tell a screen reader what an application needs, and keep the keyboard by the feed when a card loses its button.
-- 2026-12-23 Hide and order the models of the agent menu in each provider's page of Settings.
-- 2026-12-23 Test that no shortcut the app takes counts as a press in a web page, so no form leaves on one.
-- 2026-12-23 Let a row of the Settings list grow with a long name, which the new Keyboard shortcuts row was cut by in longer translations.
-- 2026-12-23 Add the fixed set of keyboard shortcuts, list them in Settings and hear them while the browser's page has the keyboard.
-- 2026-12-23 Add text size, contrast, motion, time format, the send key and two confirmations to Settings, General.

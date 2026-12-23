@@ -30,6 +30,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.sendJobPictures,
   CHANNELS.answerSite,
   CHANNELS.answerQuestion,
+  CHANNELS.answerQuestionPictures,
   CHANNELS.chooseCv,
   CHANNELS.approveCv,
   CHANNELS.askCvChanges,
