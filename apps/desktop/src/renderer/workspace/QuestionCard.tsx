@@ -42,7 +42,11 @@ export function focusAnswer() {
   const fold = form?.closest("article")?.querySelector(`[${FIND_FOLD}]`);
   // The field must be visible before the browser will focus it.
   if (fold) flushSync(() => fold.dispatchEvent(new Event(FIND_OPENS)));
-  form?.querySelector<HTMLElement>("textarea, [data-choice]")?.focus();
+  // A question of the person's own setup has inputs alone. Here one is the box that saves.
+  const field =
+    form?.querySelector<HTMLElement>("textarea, [data-choice]") ??
+    form?.querySelector<HTMLElement>("input");
+  field?.focus();
 }
 
 function Answered({ item }: QuestionProps) {

@@ -398,6 +398,15 @@ const readyByPack = (view: JobView): boolean =>
     run.events.some((event) => event.kind === "pack" || event.kind === "emailDraft"),
   );
 
+/** What the first request of the agent's own setup waits for: a yes or a no, or an answer. */
+function approvalWaits({ approvals = [] }: JobView) {
+  const [first] = approvals;
+  if (first === undefined) return {};
+  return {
+    waiting: first.ask.kind === "questions" ? ("question" as const) : ("approval" as const),
+  };
+}
+
 /** Whether any run of this application ran with the person's own Codex setup (§3.3). */
 const ranWithOwnSetup = (view: JobView): boolean =>
   view.runs.some((run) => run.events.some((event) => event.kind === "ownSetup"));
@@ -422,7 +431,7 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
     ...(readyByPack(view) ? { waiting: "ready" as const } : {}),
     ...helperWaits(view),
     ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
-    ...(view.approvals?.length ? { waiting: "approval" as const } : {}),
+    ...approvalWaits(view),
     ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),

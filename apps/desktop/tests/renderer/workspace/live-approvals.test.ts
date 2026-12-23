@@ -39,6 +39,13 @@ void test("a request that waits shows what it asks for, and the application wait
   ]);
 });
 
+void test("an application whose agent asks a question first waits on that question", () => {
+  const events = [{ ...asked(1, 12), asks: "questions" } as const, asked(2, 13)];
+  const question = { ...waits(1, 1), ask: { kind: "questions", questions: [] } } as const;
+  assert.equal(shown([events], [question, waits(1, 2)]).waiting, "question");
+  assert.equal(shown([events], [waits(1, 2), question]).waiting, "approval");
+});
+
 void test("each answer ends its own request, in the run that asked", () => {
   const first = [asked(1, 10), ended(1, "refused", 11)];
   const second = [asked(1, 12), asked(2, 13), ended(1, "allowed", 14)];

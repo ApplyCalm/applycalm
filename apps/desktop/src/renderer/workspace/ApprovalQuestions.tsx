@@ -74,6 +74,7 @@ export function ApprovalQuestions({ waiting, questions }: ApprovalQuestionsProps
   const missing = answers.some((text) => text.trim() === "");
   return (
     <form
+      data-part="answer"
       onSubmit={(event) => {
         event.preventDefault();
         if (!missing) answer({ allowed: true, answers });
