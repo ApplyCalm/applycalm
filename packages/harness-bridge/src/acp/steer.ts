@@ -50,7 +50,8 @@ function byPrompt(asks: Asks, takesWords: TakesWords): AcpSteers {
     try {
       const { stopReason } = await prompt;
       if (stopReason === "end_turn") steers.read(id, one.at);
-      else if (one.at !== undefined) ended = stopReason;
+      // Words cancelled unread wait for the next turn, and leave this one as it ended.
+      else if (stopReason !== "cancelled") ended = stopReason;
       steers.dropped(id);
     } catch (error) {
       // An agent that turns the words down goes on with the turn. One that is gone ended it.

@@ -73,8 +73,8 @@ void test("words count as told only once Antigravity ended their own prompt", as
     });
   await withTool("antigravity", async (tool) => {
     const both = [WORDS, "Keep the letter short."];
-    const { at, later } = await tool.steer("two", both, "one-of-two 1.5.0");
-    assert.deepEqual([typeof at, later], ["number", undefined]);
+    const { end, at, later } = await tool.steer("two", both, "one-of-two 1.5.0");
+    assert.deepEqual([end, typeof at, later], ["completed", "number", undefined]);
   });
 });
 
