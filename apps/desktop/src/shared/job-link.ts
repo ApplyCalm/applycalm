@@ -65,10 +65,14 @@ export function jobLinkIn(words: readonly string[]): JobLink | undefined {
   return links.length === 1 ? readJobLink(link) : REFUSED;
 }
 
+/** The bookmark's address: a press opens the link with the address of the page it is pressed on. */
+export const JOB_BOOKMARK = `javascript:void(location.href='${START}'+encodeURIComponent(location.href))`;
+
 /** The channels of {@link JobLinkBridge}. */
 export const LINK_CHANNELS = {
   came: "job-link:came",
   take: "job-link:take",
+  copyBookmark: "job-link:copy-bookmark",
 } as const;
 
 /** What the page asks of the main process about links from outside the app. */
@@ -77,4 +81,6 @@ export interface JobLinkBridge {
   readonly takeJobLink: () => Promise<JobLink | undefined>;
   /** Calls `listener` as a link comes from outside the app, and returns the way to stop. */
   readonly onJobLink: (listener: () => void) => () => void;
+  /** Copies the bookmark that sends such a link, and answers whether that worked. */
+  readonly copyJobBookmark: () => Promise<boolean>;
 }

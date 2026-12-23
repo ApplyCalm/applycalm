@@ -3,6 +3,7 @@
 import { app, type BrowserWindow } from "electron";
 import { Schema } from "effect";
 import {
+  JOB_BOOKMARK,
   type JobLink,
   jobLinkIn,
   LINK_CHANNELS,
@@ -10,6 +11,7 @@ import {
   readJobLink,
 } from "../shared/job-link.ts";
 import { handle } from "./ipc.ts";
+import { copied } from "./open-link.ts";
 
 interface ServedLinks {
   /** Brings the window to the front, as the person's press on the bookmark asks. */
@@ -59,6 +61,7 @@ export function hearJobLinks(words: readonly string[]): JobLinks {
         waiting = undefined;
         return link;
       });
+      handle(window, LINK_CHANNELS.copyBookmark, Schema.Undefined, () => copied(JOB_BOOKMARK));
       if (registersItself() && !app.setAsDefaultProtocolClient(LINK_SCHEME))
         failed(new Error("Windows did not let ApplyCalm open its job links"));
     },

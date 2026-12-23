@@ -356,6 +356,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     ipcRenderer.on(LINK_CHANNELS.came, receive);
     return () => ipcRenderer.off(LINK_CHANNELS.came, receive);
   },
+  copyJobBookmark: () => answeredTrue(LINK_CHANNELS.copyBookmark),
   getErrors: async () => parseErrorsSeen(await ipcRenderer.invoke(CHANNELS.getErrors)) ?? undefined,
   dismissErrors: () => done(CHANNELS.dismissErrors),
   showErrorLog: () => done(CHANNELS.showErrorLog),

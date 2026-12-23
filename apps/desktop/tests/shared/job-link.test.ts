@@ -2,7 +2,9 @@
 // address or nothing. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 import {
+  JOB_BOOKMARK,
   type JobLink,
   jobLinkIn,
   LINK_SCHEME,
@@ -123,4 +125,27 @@ void test("the page takes a link only as the main process reads one", () => {
   assert.equal(parseJobLink(null), null);
   for (const raw of [undefined, JOB, { kind: "address" }, { kind: "send", address: JOB }])
     assert.throws(() => parseJobLink(raw));
+});
+
+void test("the bookmark hands over the page's address and touches nothing else", () => {
+  assert.match(JOB_BOOKMARK, /^javascript:/);
+  // Browsers cut a bookmark's address at a space or a line end when it is pasted in some fields.
+  assert.doesNotMatch(JOB_BOOKMARK, /[\s"<>]/);
+  const read: string[] = [];
+  const written: string[] = [];
+  const location = {
+    get href() {
+      read.push("href");
+      return JOB;
+    },
+    set href(next: string) {
+      written.push(next);
+    },
+  };
+  // Any other name of the page, such as document, is missing here, so using one would throw.
+  const answer: unknown = runInNewContext(JOB_BOOKMARK.slice("javascript:".length), { location });
+  // A browser would write a string the bookmark answers over the page.
+  assert.equal(answer, undefined);
+  assert.deepEqual(read, ["href"]);
+  assert.deepEqual(written.map(readJobLink), [{ kind: "address", address: JOB }]);
 });

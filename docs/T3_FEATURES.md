@@ -190,7 +190,7 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 | QR pairing on a local network or Tailscale                                         | Same                                                                                          | **P4**   |
 | T3 Connect: hosted link between devices, with device approval and revocation       | Transport still to decide. Device approval and revocation are required either way             | **P4**   |
 | Push notifications and live activity                                               | "Needs you" notifications                                                                     | **P4**   |
-| Prompt links: a link that opens the app with a prompt filled in and never sends it | An "Open in ApplyCalm" link carrying a job address, for a browser bookmarklet or extension    | **P5**   |
+| Prompt links: a link that opens the app with a prompt filled in and never sends it | An "Open in ApplyCalm" link carrying a job address, opened by a bookmark from Settings. Built | **P5**   |
 | WSL                                                                                | Detect and drive a harness installed inside WSL on Windows                                    | **P3**   |
 | Continue a thread on another machine: it leaves this computer                      | Not copied, README principle 2: an application's personal data stays on the person's computer | **No**   |
 | Multi-route failover, scoped tokens                                                | The phone companion's connection and its per-device tokens                                    | **P4**   |

@@ -29,6 +29,7 @@ export const CALLS: Record<keyof (ApplyCalmBridge & FollowUpBridge), true> = {
   confirmJobProvider: true,
   copyCodexSignInLink: true,
   copyDiagnostics: true,
+  copyJobBookmark: true,
   copyProviderSignInLink: true,
   cvSheet: true,
   deleteApplication: true,
