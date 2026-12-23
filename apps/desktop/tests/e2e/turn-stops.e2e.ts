@@ -1,5 +1,5 @@
 // A turn that a newer one stops, in the real app (gap review of 2026-12-13, finding 23): one
-// application is worked on at a time, so a turn the person starts on another application stops
+// application is worked on at a time, so a turn the person starts now on another application stops
 // the one at work, and that turn's feed says so. Two messages sent at once to one application
 // start one turn, and the second stops nothing (council on #212). A turn reads the messages once
 // it is at work, so one kept while it waited to start is in it (council on #215).
@@ -28,6 +28,7 @@ import {
   send,
   stopNote,
   shownId,
+  startNow,
   toldData,
   toldTasks,
 } from "./job-steps.ts";
@@ -82,8 +83,8 @@ const readNew = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ newMessages: Schema.Array(Schema.String) })),
 );
 
-/** Starts a second application from the sidebar's New application, and waits for its turn. */
-async function startOther(page: Page, say: Say, first: string): Promise<void> {
+/** Sends a second application from the sidebar's New application, and waits until its page shows. */
+async function sendOther(page: Page, say: Say, first: string): Promise<void> {
   await page.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
   await shownWhen(page, () => location.hash.endsWith("workspace/new"));
   await send(page, say, OTHER);
@@ -93,7 +94,6 @@ async function startOther(page: Page, say: Say, first: string): Promise<void> {
       !location.hash.endsWith(`workspace/${String(id)}`) && /workspace\/\d+$/.test(location.hash),
     { first },
   );
-  await shown(stopOf(page, say), { timeout: STEP_MS });
 }
 
 for (const [language, appearance] of [
@@ -113,13 +113,17 @@ for (const [language, appearance] of [
         await send(page, say, LINK);
         await shown(stopOf(page, say), { timeout: STEP_MS });
         const first = shownId(page);
-        await startOther(page, say, first);
+        await sendOther(page, say, first);
+        await startNow(page, say);
+        await shown(stopOf(page, say), { timeout: STEP_MS });
         await page.locator(`nav a[href$='workspace/${first}']`).click();
         const line = page.getByText(say("run.ended.otherApplication"));
         await shown(line, { timeout: STEP_MS });
         assert.deepEqual(await endings(page), ["ended: otherApplication"]);
         await page.screenshot({ path: join(shots, `${language}-${appearance}.png`) });
         await page.getByRole("button", { name: say("run.tryAgain") }).click();
+        // The other application's turn works now, so this one waits for it too.
+        await startNow(page, say);
         await shown(stopOf(page, say), { timeout: STEP_MS });
         assert.deepEqual(await endings(page), ["ended: otherApplication", "working"]);
       } finally {
@@ -181,8 +185,10 @@ void test(
       await stopOf(page, say).click({ timeout: STEP_MS });
       await shown(stopNote(page, say), { timeout: STEP_MS });
       const first = shownId(page);
-      await startOther(page, say, first);
+      await sendOther(page, say, first);
+      await shown(stopOf(page, say), { timeout: STEP_MS });
       await sendTo(page, first, TWO[0]);
+      assert.equal(await page.evaluate((id) => window.applycalm.startWaiting(id), first), true);
       await until(() => existsSync(asked), "the stop of the other application's turn");
       // The first message's turn waits for the other one to end, and the second message comes.
       await sendTo(page, first, TWO[1]);

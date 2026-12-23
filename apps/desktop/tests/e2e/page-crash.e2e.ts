@@ -13,7 +13,7 @@ import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.
 import { crash, endTabs, loaded, tabAgain } from "./crash-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
-import { endings, firstTurnCalls, heard, send, siteCard } from "./job-steps.ts";
+import { endings, firstTurnCalls, heard, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { crashesInHost } from "./tab-host-run.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
@@ -202,10 +202,11 @@ async function withNewJob(name: string, form: string, next: readonly object[]) {
   const say = messagesOf("en");
   try {
     await toFill(app.page, say, form, "handoff");
+    const first = shownId(app.page);
     await app.page.evaluate(() => {
       location.hash = "#workspace";
     });
-    return { ...app, say };
+    return { ...app, say, first };
   } catch (error) {
     await app.close();
     throw error;
@@ -255,15 +256,22 @@ void test("a crash that stops a run's first page on its way ends that run", LIMI
 void test("a job's page that crashes ends no run of another job", LIMIT, async () => {
   const [form, other] = [forms.pageUrl("greenhouse"), forms.pageUrl("employer")];
   const turn = { calls: [read], waits: true };
-  const { page, userData, say, close } = await withNewJob("page-crash-other", form, [turn]);
+  const opened = await withNewJob("page-crash-other", form, [turn]);
+  const { page, userData, say, first, close } = opened;
+  const openJob = (id: string) => page.locator(`nav a[href$='workspace/${id}']`).click();
   const reads = () => heard(userData, "ac_browser_snapshot").length;
   const before = reads();
   try {
     await send(page, say, other);
-    // The new job's agent opened no page yet, so the tab still shows the other job's.
     await until("read of the new job", () => reads() > before || undefined);
+    const second = shownId(page);
+    // The other job's form waits in a tab of its own, beside the new job's.
     await crash(userData, (url) => url === form);
+    await openJob(first);
     await shown(crashNotice(page, say).text, { timeout: STEP_MS });
+    await openJob(second);
+    await shown(crashNotice(page, say).text, { state: "detached", timeout: STEP_MS });
+    assert.deepEqual(await endings(page), ["working"]);
     await page
       .getByRole("button", { name: say("composer.stop"), exact: true })
       .click({ timeout: STEP_MS });

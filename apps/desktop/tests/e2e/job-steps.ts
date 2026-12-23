@@ -57,6 +57,13 @@ export async function siteCard(page: Page, say: Say, form: string) {
   return card;
 }
 
+/** Starts the open application, which waits in the line while the other's turn is at work. */
+export async function startNow(page: Page, say: Say) {
+  const waits = page.locator("[data-part=waits-in-line]");
+  await shown(waits, { timeout: STEP_MS });
+  await waits.getByRole("button", { name: say("line.start"), exact: true }).click();
+}
+
 /** The application the page shows, by its id. */
 export const shownId = (page: Page) => /workspace\/(\d+)/.exec(page.url())?.[1] ?? "";
 

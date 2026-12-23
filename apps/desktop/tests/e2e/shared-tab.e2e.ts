@@ -25,6 +25,7 @@ import {
   send,
   shownId,
   siteCard,
+  startNow,
   toldTasks,
   untilKind,
 } from "./job-steps.ts";
@@ -199,13 +200,6 @@ async function reopenPaused(page: Page, say: Say) {
   await openJob(page, say, first);
   await shown(page.getByText("Review the form."), { timeout: STEP_MS });
   return { first, active };
-}
-
-/** Starts the open application, which waits in the line while the other's turn is at work. */
-async function startNow(page: Page, say: Say) {
-  const waits = page.locator("[data-part=waits-in-line]");
-  await shown(waits, { timeout: STEP_MS });
-  await waits.getByRole("button", { name: say("line.start"), exact: true }).click();
 }
 
 const openJob = (page: Page, say: Say, id: string) =>
