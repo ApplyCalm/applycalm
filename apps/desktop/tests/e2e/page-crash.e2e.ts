@@ -257,6 +257,7 @@ void test(
     // The state the pane draws from is the tab's own, so this asks the tab, on each look.
     const each = {
       crashed: { address: "", crashed: true },
+      letGo: false,
       back: { address: "the form" },
       visits: 2,
     };

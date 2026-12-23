@@ -64,7 +64,7 @@ interface Press extends PressKind {
   /** Whether something it led to was stopped, so its page shows nothing more of it. */
   stopped: boolean;
   /** Where the person just let the page send, which it may go on with for a while. */
-  readonly goesOn?: string | undefined;
+  goesOn?: string | undefined;
   readonly running: Set<number>;
 }
 
@@ -247,6 +247,13 @@ export function personActs(page: object): void {
 export function personLetsGo(page: object, at: number): void {
   letGo.set(page, at);
   personActs(page);
+}
+
+/** `page` crashed, so what the person let go there goes on to nothing the tab opens next. */
+export function letGoEnds(page: object): void {
+  letGo.delete(page);
+  const press = countOf.get(page)?.press;
+  if (press !== undefined) press.goesOn = undefined;
 }
 
 /** Whether the person let go what `page` held just before `at`, and the agent pressed nothing since. */

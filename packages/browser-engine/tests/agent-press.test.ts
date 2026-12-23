@@ -5,6 +5,7 @@ import { beforeEach, test } from "node:test";
 import {
   agentPressed,
   answerOver,
+  letGoEnds,
   letGoJust,
   listOpens,
   MOST_MS,
@@ -448,4 +449,13 @@ void test("a worker's send stopped for a tab the press reached is a try of the p
   answerOver(page, 10);
   assert.equal(workerStopped(page), true);
   for (const each of [page, opened]) personActs(each);
+});
+
+void test("a crash ends what the person let the page send, and what still waits holds the rest", () => {
+  const page = {};
+  personLetsGo(page, 20);
+  waitsStill(page, 20, `${SITE}/api/step`);
+  letGoEnds(page);
+  assert.equal(letGoJust(page, 30), false);
+  assert.equal(weighSent(page, sent(), 30), "hold");
 });

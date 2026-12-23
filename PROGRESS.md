@@ -68,6 +68,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Choose a CV's template on its page or in its form, from pictures of that CV in each one.
 - 2026-12-23 Keep the template a person chooses for a CV, and print the CVs tailored from it in that template.
 - 2026-12-23 Print a CV in one of three templates, Classic, Compact and Modern, as its PDF and as its DOCX.
+- 2026-12-23 End what a Send it lets a page go on sending when that page crashes.
 - 2026-12-23 Leave another job's run alone when a page crashes, keep a question open through a Reload, and take the blank window away under the box of a failed start.
 - 2026-12-23 Set what happened apart from what to do in the crash messages, say what to do with no copy, and quit first on data from a newer version.
 - 2026-12-23 Say that a browser page crashed, with a Reload that sends nothing, and end the agent's work on it with that reason.
@@ -97,4 +98,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Mark a refused or failed step in the detailed activity, and say when the page showed no sign of keeping an answer.
 - 2026-12-23 Close find on page when the site changes the page in place, and leave it out of More while no page is on show.
 - 2026-12-23 Take back the yes to a Codex account's email and plan in the main process at each sign-in and sign-out, and drop hidden ones from memory.
-- 2026-12-23 Count the find shortcut pressed in the page, and Cmd or Ctrl alone, as no press there, so neither lets a form go nor takes the tab.
