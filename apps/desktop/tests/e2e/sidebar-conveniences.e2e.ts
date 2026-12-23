@@ -313,7 +313,7 @@ const copied = (folder: string) => readFileSync(join(folder, "copied"), "utf8");
 
 /** The button shows by the pointer or the keyboard on its message, and copies that message alone. */
 async function copiesMessages(page: Page, say: Say, folder: string, words: Words) {
-  const buttons = page.locator("[data-part=feed] [data-part=copy-message]");
+  const buttons = page.locator("[data-part=feed] [data-copy-message]");
   // The link that began the application is the person's first message.
   const texts = [linkOf("Map Editor"), words.person, words.agent];
   assert.equal(await buttons.count(), texts.length);
