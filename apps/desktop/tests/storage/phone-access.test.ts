@@ -18,6 +18,7 @@ import {
   asking,
   deskOn,
   HERE,
+  isAllowed,
   isRefused,
   newInvite,
   paired,
@@ -37,23 +38,12 @@ void test("a phone the person allows is listed, and is known when it calls again
     // Its network came back before this computer saw that it had gone.
     const again = scriptedPhone(invite, phone.own);
     assert.deepEqual(await again.next(), { type: "opened" });
-    assert.deepEqual(await again.next(), {
-      type: "pair",
-      state: "allowed",
-      hosts: invite.hosts,
-      port: invite.port,
-    });
+    const { hosts, port } = await isAllowed(again);
+    assert.deepEqual([hosts, port], [invite.hosts, invite.port]);
     assert.deepEqual(await phone.next(), { type: "closed" });
     assert.equal((await desk.access.view()).phones[0]?.here, true);
     again.leave();
     await desk.until(({ phones }) => (phones[0]?.here === false ? true : undefined));
-  }));
-
-void test("an allowed phone hears at once that a call does nothing yet", () =>
-  withPhones(async (desk) => {
-    const { phone } = await paired(desk, "Rana’s phone");
-    await phone.send({ type: "call", id: 4, name: "getJob", input: "1" });
-    assert.deepEqual(await phone.next(), { type: "answer", id: 4, done: false });
   }));
 
 void test("a phone the person refuses is told so, and is not listed", () =>
@@ -195,9 +185,7 @@ void test("turning Phone access off ends the connections and keeps the phones an
   await third.access.start();
   const again = scriptedPhone(invite, phone.own);
   assert.deepEqual(await again.next(), { type: "opened" });
-  const heard = await again.next();
-  assert.ok(heard.type === "pair" && heard.state === "allowed");
-  assert.equal(heard.port, invite.port);
+  assert.equal((await isAllowed(again)).port, invite.port);
   await third.access.quit();
   assert.deepEqual(await again.next(), { type: "closed" });
   assert.deepEqual([...desk.faults, ...next.faults, ...third.faults], []);
@@ -339,7 +327,7 @@ void test("another port that cannot be saved leaves the phones where they were",
     assert.deepEqual(await phone.next(), { type: "closed" });
     const again = scriptedPhone(invite, phone.own);
     assert.deepEqual(await again.next(), { type: "opened" });
-    assert.equal((await again.next()).type, "pair");
+    await isAllowed(again);
     // From the moment the new port is looked for, nothing can be saved.
     const inTheWay = join(desk.data, "settings.json.next");
     Object.defineProperty(desk, "addresses", {

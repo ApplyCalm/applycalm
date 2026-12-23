@@ -83,9 +83,11 @@ export async function asks(
   return phone;
 }
 
+/** The phone hears that it is allowed, and then that nothing waits on the person. */
 export async function allowed(phone: ScriptedPhone): Promise<void> {
   const heard = await phone.next();
   assert.ok(heard.type === "pair" && heard.state === "allowed");
+  assert.deepEqual(await phone.next(), { type: "needsYou", waiting: [] });
 }
 
 export const phoneRow = (page: Page, name: string) =>

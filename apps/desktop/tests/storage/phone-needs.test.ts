@@ -1,0 +1,137 @@
+// What an allowed phone is told of by itself: that an application changed, and everything that
+// waits on the person. A scripted phone hears it over a real socket (phone-desk.ts), from a real
+// workspace. Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+import { answerQuestion, askQuestion } from "@applycalm/core/questions";
+import { endRun, startRun } from "@applycalm/core/runs";
+import { moveApplication } from "@applycalm/core/tracking";
+import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
+import { approvedFill, ORCHARD } from "./approved-fill.ts";
+import { type Desk, newInvite, paired, withPhones } from "./phone-desk.ts";
+
+const WHY = "Why do you want to work at Orchard Lane?";
+
+/** An application whose agent asked a question, as the desktop's own code would leave it. */
+async function asked({ workspace, data }: Desk) {
+  const application = await approvedFill(workspace, data, [ORCHARD]);
+  const fill = await workspace(startRun(application, "codex"));
+  const number = await workspace(askQuestion(fill, { question: WHY }));
+  await workspace(endRun(fill, "ended"));
+  const reply = { number, text: "I run a community garden.", save: false };
+  const needs: NeedsYou["waiting"][number] = {
+    application: String(application),
+    company: "Orchard Lane",
+    role: "Support Engineer",
+    kind: "question",
+    key: `question:${fill}`,
+  };
+  return { application, answers: () => workspace(answerQuestion(application, reply)), needs };
+}
+
+const changed = (application: number) => ({
+  type: "jobChanged",
+  application: String(application),
+});
+const list = (...waiting: NeedsYou["waiting"]) => ({ type: "needsYou", waiting });
+
+/** A phone that calls again with the key it had, up to where it heard that it is allowed. */
+async function callsAgain(desk: Desk, phone: ScriptedPhone) {
+  const again = scriptedPhone(await newInvite(desk), phone.own);
+  assert.deepEqual(await again.next(), { type: "opened" });
+  const heard = await again.next();
+  assert.ok(heard.type === "pair" && heard.state === "allowed");
+  return again;
+}
+
+void test("a phone hears what waits as something new does, and that nothing waits once it is answered", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { application, answers, needs } = await asked(desk);
+    desk.access.jobChanged(application);
+    assert.deepEqual(await phone.next(), changed(application));
+    assert.deepEqual(await phone.next(), list(needs));
+    // Something else about it changed, and the same question still waits.
+    desk.access.jobChanged(application);
+    assert.deepEqual(await phone.next(), changed(application));
+    await answers();
+    desk.access.jobChanged(application);
+    assert.deepEqual(await phone.next(), changed(application));
+    assert.deepEqual(await phone.next(), list());
+  }));
+
+void test("a phone that connects hears what waits, also what changed while no phone was here", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const first = await asked(desk);
+    desk.access.jobChanged(first.application);
+    assert.deepEqual(await phone.next(), changed(first.application));
+    assert.deepEqual(await phone.next(), list(first.needs));
+    phone.leave();
+    await desk.until(({ phones }) => (phones[0]?.here === false ? true : undefined));
+    await first.answers();
+    const [second, third] = [await asked(desk), await asked(desk)];
+    const again = await callsAgain(desk, phone);
+    // The one that changed last comes first, as in the sidebar.
+    assert.deepEqual(await again.next(), list(third.needs, second.needs));
+  }));
+
+void test("an application the person applied for waits on nothing", () =>
+  withPhones(async (desk) => {
+    const { application } = await asked(desk);
+    await desk.workspace(moveApplication(application, "applied"));
+    const { phone } = await paired(desk, "Rana’s phone");
+    desk.access.jobChanged(application);
+    assert.deepEqual(await phone.next(), changed(application));
+  }));
+
+void test("many changes at once are one list, which holds them all", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const first = await asked(desk);
+    const second = await asked(desk);
+    const release = desk.holdWorkspace();
+    for (const { application } of [first, second, first]) desk.access.jobChanged(application);
+    for (const { application } of [first, second, first])
+      assert.deepEqual(await phone.next(), changed(application));
+    release();
+    assert.deepEqual(await phone.next(), list(second.needs, first.needs));
+    await phone.send({ type: "call", id: 1, name: "getJob", input: "1" });
+    assert.deepEqual(await phone.next(), { type: "answer", id: 1, done: false });
+  }));
+
+void test("a phone the person did not allow yet hears nothing of any application", () =>
+  withPhones(async (desk) => {
+    const { application } = await asked(desk);
+    const stranger = scriptedPhone(await newInvite(desk));
+    assert.deepEqual(await stranger.next(), { type: "opened" });
+    desk.access.jobChanged(application);
+    await stranger.ask("Another phone");
+    const heard = await stranger.next();
+    assert.ok(heard.type === "pair" && heard.state === "waiting");
+    desk.access.jobChanged(application);
+    // Its next word is the answer of the person.
+    const { pairing } = await desk.access.view();
+    assert.ok(pairing?.state === "asking");
+    await desk.access.answer(pairing.ask, false);
+    assert.deepEqual(await stranger.next(), { type: "pair", state: "refused" });
+  }));
+
+void test("each phone hears of a change, and one that came later hears the whole list", () =>
+  withPhones(async (desk) => {
+    const { phone: one } = await paired(desk, "Rana’s phone");
+    const { phone: two } = await paired(desk, "Rana’s tablet");
+    const { application, needs } = await asked(desk);
+    desk.access.jobChanged(application);
+    for (const phone of [one, two]) {
+      assert.deepEqual(await phone.next(), changed(application));
+      assert.deepEqual(await phone.next(), list(needs));
+    }
+    const again = await callsAgain(desk, two);
+    assert.deepEqual(await again.next(), list(needs));
+    assert.deepEqual(await two.next(), { type: "closed" });
+    // The other phone knows the list already.
+    desk.access.jobChanged(application);
+    assert.deepEqual(await one.next(), changed(application));
+  }));

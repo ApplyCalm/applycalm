@@ -76,7 +76,9 @@ If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor'
 
 Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is open, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there. Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server of ApplyCalm's.
 
-A phone needs the code you show in Settings and your **Allow**. You can remove it there at any time, which cuts it off at once. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
+A phone needs the code you show in Settings and your **Allow**. ApplyCalm then sends it the list of applications that wait for you, with the company and role of each. The phone can ask for any application's questions, proposed CV, CV changes and approved PDF. It can answer the agent, confirm an employer's site, choose and approve a CV, skip a job, stop the agent or start it again, and mark an application as applied. An answer can join your saved answers, if you ask for that on the phone. What the agent does next can send text to your AI provider, as it does when you answer on the computer. A phone cannot submit an application, delete anything, or change your profile or settings.
+
+You can remove a phone in Settings at any time, which cuts it off at once. Anything it asked for that has not started is dropped. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
 
 A copy you made with **Export workspace** names your phones, without this computer's key. When you restore a copy, no phone is allowed any more, and you add each one again.
 

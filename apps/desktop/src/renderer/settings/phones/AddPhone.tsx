@@ -190,6 +190,7 @@ function AskStep({
           </dd>
         </div>
       </dl>
+      <p className="text-small text-ink-muted">{t("settings.phones.askCan")}</p>
       <p className="text-small text-ink-muted">{t("settings.phones.askLasts")}</p>
     </StepDialog>
   );

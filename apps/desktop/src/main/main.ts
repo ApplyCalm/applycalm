@@ -63,7 +63,7 @@ import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
 import { settleStart } from "./last-quit.ts";
-import { servePhones } from "./phones-ipc.ts";
+import { type ServedPhones, servePhones } from "./phones-ipc.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { cliCatalog, cliSetup } from "./cli-catalog.ts";
@@ -134,6 +134,7 @@ const signIns = codexSignIns();
 const quitting = new AbortController();
 const stops: (() => Promise<void>)[] = [async () => quitting.abort(), signIns.quit];
 let finishForms: HeldLines["quit"] | undefined;
+let phones: ServedPhones | undefined;
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
 let startLanguage: Language | undefined;
@@ -332,6 +333,7 @@ const tellingIn = (
     ...of,
     toFront: () => toFront(window),
     failed: caught.actionFailed,
+    phones: (application) => phones?.jobChanged(application),
     draw: inBackground ? noticesByFile(app.getPath("userData")) : undefined,
   });
 
@@ -391,7 +393,6 @@ async function start(): Promise<void> {
   serveCvs(window, { workspace, messages: text, faces });
   serveApplications(window, workspace, folder, changed);
   serveAnswers(window, workspace);
-  const endPhones = servePhones(window, { ...last, settings, addresses });
   const going = await settleStart(last, tell, settings.current);
   const { endVendors, targets } = serveProviders(window, {
     workspace,
@@ -405,7 +406,9 @@ async function start(): Promise<void> {
   });
   const active = watchActive(window, { ...last, background: inBackground });
   runs = serveJobRuns(window, workspace, { ...setup, targets, active }, { messages: text, faces });
-  stops.push(imports.quit, runs.quit, endVendors, active.leaves, endPhones);
+  // A phone can call as soon as this listens, so what its calls run is served before it.
+  phones = servePhones(window, { ...last, settings, addresses });
+  stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
   // A page that crashes before this is a start that failed, which says so itself.

@@ -6,10 +6,11 @@ import { join } from "node:path";
 import { after } from "node:test";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
+import { PhoneCalls } from "../../src/main/phone-calls.ts";
 import { readSettings, settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { PairingShown } from "../../src/shared/phones.ts";
-import { inTime, scriptedPhone } from "../scripted-phone.ts";
+import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { testFolder } from "./folder.ts";
 
 const desks: PhoneAccess[] = [];
@@ -22,6 +23,8 @@ export interface Desk {
   readonly access: PhoneAccess;
   readonly data: string;
   readonly workspace: Workspace;
+  /** What a phone may call. A test serves the calls it needs, as ipc.ts does for the app. */
+  readonly calls: PhoneCalls;
   /** Makes each use of the workspace wait from now on, until what it answers is called. */
   readonly holdWorkspace: () => () => void;
   /** Ends a wait a test began and did not end, as it failed first. */
@@ -41,6 +44,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
   const file = join(data, "settings.json");
   const { settings } = await readSettings(file, ["en"]);
   const workspace = openWorkspace(join(data, "workspace"));
+  const calls = new PhoneCalls();
   const faults: unknown[] = [];
   let news = Promise.withResolvers<void>();
   let told = 0;
@@ -54,6 +58,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     },
     settings: settingsKeeper(file, settings),
     addresses: () => desk.addresses,
+    makeCall: (call, asker) => calls.make(call, asker, workspace),
     changed: () => {
       told += 1;
       news.resolve();
@@ -66,6 +71,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     access,
     data,
     workspace,
+    calls,
     holdWorkspace: () => {
       hold = Promise.withResolvers();
       return hold.resolve;
@@ -119,6 +125,14 @@ export async function asking({ until }: Desk) {
   return shown;
 }
 
+/** Waits until `phone` hears that it is allowed, and then that nothing waits on the person. */
+export async function isAllowed(phone: ScriptedPhone) {
+  const allowed = await phone.next();
+  assert.ok(allowed.type === "pair" && allowed.state === "allowed", JSON.stringify(allowed));
+  assert.deepEqual(await phone.next(), { type: "needsYou", waiting: [] });
+  return allowed;
+}
+
 /** Pairs a phone called `name`, up to where the person has pressed Allow and it heard so. */
 export async function paired(desk: Desk, name: string) {
   const invite = await newInvite(desk);
@@ -130,13 +144,13 @@ export async function paired(desk: Desk, name: string) {
   assert.deepEqual(question, { state: "asking", name, digits });
   assert.deepEqual(await phone.next(), { type: "pair", state: "waiting", digits });
   await desk.access.answer(ask, true);
-  const place = { hosts: invite.hosts, port: invite.port };
-  assert.deepEqual(await phone.next(), { type: "pair", state: "allowed", ...place });
+  const { hosts, port } = await isAllowed(phone);
+  assert.deepEqual([hosts, port], [invite.hosts, invite.port]);
   return { phone, invite };
 }
 
 const REFUSED = { type: "pair", state: "refused" };
-export const isRefused = async (phone: ReturnType<typeof scriptedPhone>) => {
+export const isRefused = async (phone: ScriptedPhone) => {
   assert.deepEqual(await phone.next(), REFUSED);
   assert.deepEqual(await phone.next(), { type: "closed" });
 };
