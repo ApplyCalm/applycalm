@@ -48,8 +48,11 @@ const SERVER = {
   toolTimeoutSec: 60,
 };
 
-const ended = async (run: Effect.Effect<string, { readonly step: string }>) => {
-  const result = await Effect.runPromise(Effect.result(run));
+const ended = async (
+  run: Effect.Effect<string, { readonly step: string }>,
+  options?: Effect.RunOptions,
+) => {
+  const result = await Effect.runPromise(Effect.result(run), options);
   return Result.isFailure(result) ? result.failure.step : result.success;
 };
 
@@ -62,7 +65,8 @@ async function steered(
   const takesWords = (steer: Steer) => {
     got.push(...words.map(steer));
   };
-  const end = await ended(run({ takesWords }));
+  // A stand-in the words never reach waits for good, and would keep the test's process alive.
+  const end = await ended(run({ takesWords }), { signal: AbortSignal.timeout(10_000) });
   const [at, later] = await Promise.all(got);
   return { end, taken: got.length > 0, at, later };
 }

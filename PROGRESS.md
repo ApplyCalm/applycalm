@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 End a turn of a stand-in tool after 10 seconds when the words sent to it never arrive.
 - 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
 - 2026-12-23 Keep a finished turn finished when Antigravity cancels a second message unread.
 - 2026-12-23 Queue a message with Shift too when the agent at work takes no words.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Attach files and pictures to the answer on a question card, and let the next turn read them.
 - 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
 - 2026-12-23 Attach a paste too long for a message as a text file.
-- 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
