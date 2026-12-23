@@ -509,7 +509,7 @@
     "followUp": {
       "section": "Applications you sent",
       "label": "Remind me to follow up after",
-      "description": "Each application you send gets a reminder this long after it. You can change the day on the application. Off sets no new reminders and stops every follow-up notification.",
+      "description": "Each application you send gets a reminder this many days later. You can change the day on the application. Its notification follows your Notifications choice below. Off sets no new reminders and stops every follow-up notification.",
       "off": "Off"
     },
     "settle": {
@@ -655,7 +655,7 @@
     "set": "Set a follow-up reminder",
     "change": "Change the follow-up day",
     "remove": "Remove the reminder",
-    "done": "Follow-up done",
+    "done": "Mark followed up",
     "later": "Remind me in {{days}}",
     "at": "Reminds you at {{time}}"
   },

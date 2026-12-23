@@ -269,7 +269,7 @@ An application that is not in progress opens from its row of the list. Its recor
 
 A section with nothing in it is left out, so an application in the Inbox shows only its job description and its activity. The record offers no action that would change what was sent.
 
-While the application is Applied, a line of the header between the status and the facts holds its follow-up reminder. With none, it offers "Set a follow-up reminder". A reminder to come reads "Follow up on" and its day, with "Change the follow-up day" and "Remove the reminder". A due one shows the row's mark with "Follow-up done", "Remind me in 3 days" and "Change the follow-up day". Both lists of days are Snooze's, with the day already set ticked. Claude chose this on 2026-12-23 and the owner has not seen it.
+While the application is Applied, a line of the header between the status and the facts holds its follow-up reminder. With none, it offers "Set a follow-up reminder". A reminder to come reads "Follow up on" and its day, with "Change the follow-up day" and "Remove the reminder". A due one shows the row's mark with "Mark followed up", "Remind me in 3 days" and "Change the follow-up day". Both lists of days are Snooze's, with the day already set ticked. Claude chose this on 2026-12-23 and the owner has not seen it.
 
 When the posting closed before the person applied, the header shows "Posting closed" after the status. Activity lists the day the posting closed, whether the person had applied or not.
 
