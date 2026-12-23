@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
 - 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
 - 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Hand what Codex asks before it acts to the person, in a run with their own setup. A locked run still refuses.
 - 2026-12-24 Keep a pick with its own application, leave the outline out of the kept picture, and tell fields of one name apart in the row and the chips.
 - 2026-12-24 Name a field a person points at by its question and heading, never by its value, and say it is gone when the match isn't certain.
 - 2026-12-24 While a person points at a field, no press of theirs reaches the page or releases a form, even while the agent types.
@@ -54,3 +55,17 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Refuse a phone's Try again while the person has the tab or a form waits for Send it, asked again just before the turn starts, and refuse a phone's new calls once the app quits.
 - 2026-12-23 When the person removes a phone, the turns that would follow from its calls do not start, the computer offers Try again for what it had chosen, and its waiting move leaves the person's own alone. The CV switches moved on a phone show on the computer at once.
 - 2026-12-23 Say in the Allow question that a phone can replace saved answers and how to remove it, and send a phone only the lines of a CV that change.
+- 2026-12-23 Let an allowed phone answer what waits on the person: one list of calls through the desktop's own functions, a short view of an application and the "Needs you" list. A phone cannot submit or delete an application, or change the profile or settings.
+- 2026-12-23 The calls that a phone will share with the desktop's page know who asks, and do nothing more for a phone once the person removes it. One list names them, and a phone gets a short view of an application.
+- 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
+- 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
+- 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
+- 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
+- 2026-12-23 Show in the sidebar and in a notification that a helper waits for a yes, name the place a Codex helper sends to, hold a question to a model in the box until its helper starts, keep a helper asked during Stop within reach of Stop, and follow the feed as the message box shrinks, after a designer and the council's second round.
+- 2026-12-23 Send nothing with Enter while the @ list is open, list starred models first, keep Stop beside Ask a helper, and give a message that could not go back with its own model.
+- 2026-12-23 Keep a helper the person asked for private from the application's agent, name the place a yes to Codex covers and read it again before the text goes, end every helper with Stop, and count five helpers for an application, after the council's first round.
+- 2026-12-23 Test an application that moves from Codex to Claude Code in the middle, whose next turn gets the record, the answers and the messages, and say in ARCHITECTURE §3.7 how a change of agent works.
+- 2026-12-23 Type @ in the message box to ask a helper on any model of the agent menu. Its row in the feed names the provider and model, and a helper that needs the person's yes asks for it there.
+- 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.
+- 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
+- 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.

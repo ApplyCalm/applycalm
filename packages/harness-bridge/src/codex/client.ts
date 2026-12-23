@@ -16,8 +16,12 @@ export class CodexRefused extends Data.TaggedError("CodexRefused")<{
 /** ApplyCalm will not do what Codex asked. Codex gets an error answer. */
 export class Declined extends Data.TaggedError("Declined")<{ readonly message: string }> {}
 
-/** How the client answers a request Codex makes of it, such as an approval. */
-export type Answerer = (method: string, params: unknown) => Effect.Effect<unknown, Declined>;
+/** How the client answers a request Codex makes of it, such as an approval, by Codex's own `id`. */
+export type Answerer = (
+  method: string,
+  params: unknown,
+  id?: number | string,
+) => Effect.Effect<unknown, Declined>;
 
 // With no answerer, the client refuses every request (ARCHITECTURE §3.3, item 4).
 const refuseAll: Answerer = (method) =>
@@ -34,6 +38,9 @@ export interface CodexEvent {
   readonly method: string;
   readonly params: unknown;
 }
+
+/** Hears each event before the client reads the line after it, such as a request about it. */
+export type Heard = (event: CodexEvent) => Effect.Effect<void>;
 
 export interface CodexClient {
   /** Sends one request, and reads Codex's answer with `answer`. */
@@ -63,6 +70,7 @@ interface Session {
   readonly events: PubSub.PubSub<CodexEvent>;
   readonly reply: (message: unknown) => Effect.Effect<void, CodexGone>;
   readonly answer: Answerer;
+  readonly heard: Heard;
   nextId: number;
 }
 
@@ -100,13 +108,14 @@ const handle = (
   message: Incoming,
 ): Effect.Effect<void, CodexGone, Scope.Scope> => {
   if (!("id" in message)) {
+    const event = { method: message.method, params: message.params };
     return Effect.asVoid(
-      PubSub.publish(session.events, { method: message.method, params: message.params }),
+      Effect.andThen(session.heard(event), PubSub.publish(session.events, event)),
     );
   }
   if ("method" in message) {
     const { id } = message;
-    return session.answer(message.method, message.params).pipe(
+    return session.answer(message.method, message.params, id).pipe(
       Effect.matchEffect({
         onSuccess: (result) => session.reply({ id, result }),
         onFailure: (declined) =>
@@ -147,6 +156,7 @@ const requestOn =
 export const makeCodexClient = (
   transport: Transport,
   answer: Answerer = refuseAll,
+  heard: Heard = () => Effect.void,
 ): Effect.Effect<CodexClient, never, Scope.Scope> =>
   Effect.gen(function* () {
     const ended = yield* Deferred.make<CodexGone>();
@@ -159,6 +169,7 @@ export const makeCodexClient = (
       events,
       reply,
       answer,
+      heard,
       nextId: 0,
     };
     const stop = (gone: CodexGone) => stopSession(session, gone);

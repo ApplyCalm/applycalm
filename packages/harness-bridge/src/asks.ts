@@ -1,0 +1,75 @@
+// What an agent that runs with the person's own setup asks them before it acts (ARCHITECTURE §3.3,
+// "User override"), in the words of no one harness. A locked run asks nothing.
+import { Schema } from "effect";
+
+const Reason = { reason: Schema.optionalKey(Schema.String) };
+
+/** One thing the agent wants to reach: a path it reads or writes, one kept from it, or the network. */
+export const AskAccess = Schema.Union([
+  Schema.Struct({ to: Schema.Literals(["read", "write", "block"]), path: Schema.String }),
+  Schema.Struct({ to: Schema.Literal("network") }),
+]);
+export type AskAccess = typeof AskAccess.Type;
+
+/** A file the agent wants to change. A file it moves has the place it goes to. */
+export const AskChange = Schema.Struct({
+  change: Schema.Literals(["add", "update", "delete"]),
+  path: Schema.String,
+  movedTo: Schema.optionalKey(Schema.String),
+});
+export type AskChange = typeof AskChange.Type;
+
+export const AskQuestion = Schema.Struct({
+  id: Schema.String,
+  header: Schema.String,
+  question: Schema.String,
+  /** None when the person writes the answer. */
+  options: Schema.Array(Schema.Struct({ label: Schema.String, description: Schema.String })),
+  /** The person can write an answer beside the options. */
+  other: Schema.Boolean,
+  /** The answer is not shown as the person types it. */
+  secret: Schema.Boolean,
+});
+export type AskQuestion = typeof AskQuestion.Type;
+
+export const HarnessAsk = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("command"),
+    /** The command, or the words typed into one that runs. Absent when it asks for a site alone. */
+    command: Schema.optionalKey(Schema.String),
+    typed: Schema.optionalKey(Schema.Literal(true)),
+    cwd: Schema.optionalKey(Schema.String),
+    /** The site the command wants to reach, such as `https example.com`. */
+    site: Schema.optionalKey(Schema.String),
+    access: Schema.Array(AskAccess),
+    ...Reason,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("files"),
+    changes: Schema.Array(AskChange),
+    ...Reason,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("permissions"),
+    cwd: Schema.String,
+    access: Schema.Array(AskAccess),
+    ...Reason,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("server"),
+    server: Schema.String,
+    message: Schema.String,
+    /** What a yes sends the server, as JSON, when it is more than the yes. */
+    sends: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({ kind: Schema.Literal("questions"), questions: Schema.Array(AskQuestion) }),
+]);
+export type HarnessAsk = typeof HarnessAsk.Type;
+
+/** The person's answer. A yes holds for this one request, with an answer to each question it asks. */
+export type AskAnswer =
+  | { readonly allowed: false }
+  | { readonly allowed: true; readonly answers?: Readonly<Record<string, string>> };
+
+/** Shows the person `ask`, and answers once they do. `gone` aborts when nothing waits for it now. */
+export type AskPerson = (ask: HarnessAsk, gone: AbortSignal) => Promise<AskAnswer>;

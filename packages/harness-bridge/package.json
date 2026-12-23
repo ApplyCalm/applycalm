@@ -5,6 +5,7 @@
   "description": "ApplyCalm's bridge to the AI harness: the Codex client and ApplyCalm's MCP tool server, and later the ACP client.",
   "type": "module",
   "exports": {
+    "./asks": "./src/asks.ts",
     "./cli/harness": "./src/cli/harness.ts",
     "./cli/provider": "./src/cli/provider.ts",
     "./cli/sign-in": "./src/cli/sign-in.ts",

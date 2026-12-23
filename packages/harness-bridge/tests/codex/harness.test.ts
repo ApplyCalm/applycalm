@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
+import type { HarnessAsk } from "../../src/asks.ts";
 import { CodexGone } from "../../src/codex/client.ts";
 import { codexHarness } from "../../src/codex/harness.ts";
 import {
@@ -192,4 +193,52 @@ void test("codexHarness in ownSetup mode refuses unconfirmed providers and taken
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+/** Runs a turn in which Codex asks to run a command. Answers what the person saw, and Codex got. */
+async function askingTurn(ownSetup: boolean) {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "harness-asks-"));
+  const log = join(folder, "answers.jsonl");
+  const asked: HarnessAsk[] = [];
+  try {
+    const harness = codexHarness({
+      program: mockServer,
+      ownSetup,
+      env: { PATH: process.env["PATH"] ?? "", APPLYCALM_ASK_LOG: log },
+    });
+    const ended = await Effect.runPromise(
+      harness.runTurn({
+        cwd: folder,
+        prompt: "test",
+        compactPrompt: "test",
+        task: "say hi",
+        server: SERVER,
+        asks: (ask) => {
+          asked.push(ask);
+          return Promise.resolve({ allowed: true });
+        },
+      }),
+    );
+    const answer: unknown = JSON.parse(readFileSync(log, "utf8"));
+    return { ended, asked, answer };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+void test("a run with the person's own setup asks them before a command, and a yes reaches Codex", async () => {
+  assert.deepEqual(await askingTurn(true), {
+    ended: "completed",
+    asked: [{ kind: "command", command: "npm test", cwd: "/stand-in/project", access: [] }],
+    answer: { id: "ask-1", result: { decision: "accept" } },
+  });
+});
+
+void test("a locked run refuses the same command and never asks, also when it could", async () => {
+  assert.deepEqual(await askingTurn(false), {
+    ended: "completed",
+    asked: [],
+    answer: { id: "ask-1", result: { decision: "decline" } },
+  });
 });

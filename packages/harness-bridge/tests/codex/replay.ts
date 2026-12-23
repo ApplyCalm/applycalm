@@ -8,6 +8,7 @@ import {
   type Answerer,
   type CodexClient,
   CodexGone,
+  type Heard,
   makeCodexClient,
   type Transport,
 } from "../../src/codex/client.ts";
@@ -78,12 +79,14 @@ export const replaySession = (session: readonly Line[]) =>
 
 /**
  * Runs `body` with a client on a named recording or supplied exchange, answering Codex's requests with
- * `answer`, and checks the client sent every message the recording holds.
+ * `answer`, which can hear its events first, and checks the client sent every message the recording
+ * holds.
  */
 export const onSession = <A, E>(
   session: string | readonly Line[],
   body: (client: CodexClient) => Effect.Effect<A, E, Scope.Scope>,
   answer?: Answerer,
+  heard?: Heard,
 ) =>
   Effect.runPromise(
     Effect.scoped(
@@ -91,7 +94,7 @@ export const onSession = <A, E>(
         const replay = yield* replaySession(
           typeof session === "string" ? readSession(session) : session,
         );
-        const client = yield* makeCodexClient(replay.transport, answer);
+        const client = yield* makeCodexClient(replay.transport, answer, heard);
         const result = yield* body(client);
         yield* replay.finished;
         return result;
