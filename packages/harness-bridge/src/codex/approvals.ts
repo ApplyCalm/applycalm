@@ -20,6 +20,8 @@ import { lockedAnswer } from "./lockdown.ts";
 export interface CodexAsk {
   readonly ask: HarnessAsk;
   readonly allow: (answers: Readonly<Record<string, string>>) => unknown;
+  /** Whether a yes still does what the card said, where that can change while it waits. */
+  readonly stands?: () => boolean;
 }
 
 const Text = Schema.optionalKey(Schema.NullOr(Schema.String));
@@ -171,6 +173,8 @@ function filesAsk(params: unknown, files: AtWork["files"]): CodexAsk | undefined
   if (changes === undefined || changes.some(writesOver)) return undefined;
   return {
     ask: { kind: "files", changes, ...because(read.reason) },
+    // A file can come to stand where the change writes while the card waits.
+    stands: () => !changes.some(writesOver),
     allow: () => ({ decision: "accept" }),
   };
 }
@@ -243,7 +247,8 @@ export interface OwnSetupAnswers {
 
 /**
  * Hands each request the person can judge to `asks`, and answers as they do. A no, a card that
- * fails and a request Codex takes back all get a no, as does all else Codex asks.
+ * fails, a yes that no longer stands and a request Codex takes back all get a no, as does all else
+ * Codex asks.
  */
 export function ownSetupAnswers(asks: AskPerson | undefined): OwnSetupAnswers {
   if (asks === undefined) return { answer: lockedAnswer, heard: () => Effect.void };
@@ -256,12 +261,13 @@ export function ownSetupAnswers(asks: AskPerson | undefined): OwnSetupAnswers {
       if (asked === undefined) return refused;
       // Kept before the answer's own fiber runs, as Codex can take the request back at once.
       const takenBack = Deferred.makeUnsafe<AskAnswer>();
+      const stands = asked.stands ?? (() => true);
       open.set(id, takenBack);
-      return Effect.tryPromise((gone) => asks(asked.ask, gone)).pipe(
+      return Effect.tryPromise((gone) => asks(asked.ask, gone, stands)).pipe(
         Effect.orElseSucceed((): AskAnswer => ({ allowed: false })),
         Effect.raceFirst(Deferred.await(takenBack)),
         Effect.flatMap((given) =>
-          given.allowed ? Effect.sync(() => asked.allow(given.answers ?? {})) : refused,
+          given.allowed && stands() ? Effect.sync(() => asked.allow(given.answers ?? {})) : refused,
         ),
         Effect.ensuring(Effect.sync(() => open.delete(id))),
       );

@@ -71,17 +71,21 @@ void test("a change and a command stay from their start to their end", () => {
   assert.equal(work.files.size, 0);
 });
 
-/** How many cards a request to make `change` puts up, and what a yes to them answers. */
-async function cards(change: unknown) {
+/** How many cards a request to make `change` puts up, and what a yes after `meanwhile` answers. */
+async function cards(change: unknown, meanwhile?: () => void) {
   const asked: HarnessAsk[] = [];
-  const { answer, heard } = ownSetupAnswers((ask) => {
+  const stood: boolean[] = [];
+  const { answer, heard } = ownSetupAnswers((ask, _gone, stands) => {
     asked.push(ask);
+    stood.push(stands());
+    meanwhile?.();
+    if (meanwhile !== undefined) stood.push(stands());
     return Promise.resolve({ allowed: true });
   });
   await Effect.runPromise(heard(started(changing(change))));
   const method = "item/fileChange/requestApproval";
   const answered = await Effect.runPromise(answer(method, { ...TURN, itemId: "files" }, 1));
-  return { asked: asked.length, answered };
+  return { asked: asked.length, answered, stood };
 }
 
 void test("a change that would write over a file nobody was shown gets no card", async () => {
@@ -95,8 +99,8 @@ void test("a change that would write over a file nobody was shown gets no card",
     diff: `\n\nMoved to: ${move_path}`,
   });
   const [shown, refused] = [
-    { asked: 1, answered: { decision: "accept" } },
-    { asked: 0, answered: { decision: "decline" } },
+    { asked: 1, answered: { decision: "accept" }, stood: [true] },
+    { asked: 0, answered: { decision: "decline" }, stood: [] },
   ];
   try {
     assert.deepEqual(await cards({ ...add("Hello"), path: at("new.md") }), shown);
@@ -109,6 +113,30 @@ void test("a change that would write over a file nobody was shown gets no card",
     // Windows signs in to the computer such a path names, only to look the file up.
     assert.deepEqual(await cards({ ...add("Hello"), path: "//made-up/share/new.md" }), refused);
     assert.deepEqual(await cards(moved("\\\\made-up\\share\\new.md")), refused);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
+
+void test("a yes to a change is a no once a file stands where it writes", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-meanwhile-"));
+  const at = (name: string) => join(folder, name);
+  const appears = (name: string) => () => writeFileSync(at(name), "Somebody else's");
+  const overtaken = { asked: 1, answered: { decision: "decline" }, stood: [true, false] };
+  try {
+    const added = { ...add("Hello"), path: at("new.md") };
+    assert.deepEqual(await cards(added, appears("new.md")), overtaken);
+    writeFileSync(at("old.md"), "Kept");
+    const move_path = at("moved.md");
+    const moved = { path: at("old.md"), kind: { type: "update", move_path }, diff: "" };
+    assert.deepEqual(await cards(moved, appears("moved.md")), overtaken);
+    // A file beside the target changes nothing.
+    const beside = { ...added, path: at("second.md") };
+    assert.deepEqual(await cards(beside, appears("third.md")), {
+      asked: 1,
+      answered: { decision: "accept" },
+      stood: [true, true],
+    });
   } finally {
     rmSync(folder, { recursive: true });
   }

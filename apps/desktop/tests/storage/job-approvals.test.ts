@@ -67,7 +67,7 @@ async function asking(workspace: Workspace, folder: string) {
     /** Asks for `wanted` and resolves once the page can show it, with the agent's own wait. */
     ask: async (wanted: HarnessAsk, gone: AbortSignal = never) => {
       shown = Promise.withResolvers();
-      const heard = live.asking(turn)(wanted, gone);
+      const heard = live.asking(turn)(wanted, gone, () => true);
       await Promise.race([shown.promise, heard]);
       return { heard };
     },
