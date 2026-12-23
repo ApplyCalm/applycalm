@@ -180,6 +180,10 @@ async function renamed(page: Page, say: Say, names: Names, language: string) {
   assert.deepEqual(await headings(page), [names.renamed, names.maps]);
 }
 
+/** The job search over a header's title, inside `part` of the page. */
+const crumb = (page: Page, part: string, search: string) =>
+  page.locator(`[data-part=${part}] [data-part=search-crumb]`).getByRole("link", { name: search });
+
 const list = (page: Page) => page.locator("[data-part=list]");
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 
@@ -212,23 +216,32 @@ async function filtered(page: Page, say: Say, names: Names, language: string) {
     .getByRole("link", { name: /Seed Librarian/u })
     .click();
   await shown(record.getByRole("heading", { name: /Seed Librarian/u }));
+  await shown(crumb(page, "record", names.renamed));
   await shown(title(page).filter({ hasText: names.renamed }));
   assert.equal(await list(page).getByRole("listitem").count(), 2);
   await page.screenshot({ path: join(shots, `${language}-record.png`) });
 }
 
 /** A new application started from a search's folder is in it. */
-async function startsInside(page: Page, say: Say, names: Names) {
+async function startsInside(page: Page, say: Say, names: Names, language: string) {
   await heading(page, names.renamed).hover();
   await folder(page, names.renamed)
     .getByRole("button", { name: say("searches.newIn", { name: names.renamed }), exact: true })
     .click();
   const box = page.locator("[data-part=agent]").getByRole("textbox");
   await shown(box);
+  await shown(crumb(page, "agent", names.renamed));
   await box.fill("http://127.0.0.1:1/orchard-keeper");
   await box.press("Enter");
   await shown(job(page, names.renamed, new RegExp(say("start.newApplication"), "u")));
   await shown(folder(page, names.renamed).locator('[aria-current="page"]'));
+  // The header of an open application names its search too, and the name opens the search.
+  await job(page, names.renamed, /Garden Planner/u).click();
+  await shown(title(page).filter({ hasText: "Garden Planner" }));
+  await shown(crumb(page, "agent", names.renamed));
+  await page.screenshot({ path: join(shots, `${language}-crumb.png`) });
+  await crumb(page, "agent", names.renamed).click();
+  await shown(title(page).filter({ hasText: names.renamed }));
 }
 
 /** Removing a search keeps its applications. With no search left the list is as it was. */
@@ -270,7 +283,7 @@ for (const [language, appearance] of [
       await shown(heading(app.page, names.maps));
       assert.equal(await heading(app.page, names.maps).getAttribute("aria-expanded"), "false");
       await filtered(app.page, say, names, language);
-      await startsInside(app.page, say, names);
+      await startsInside(app.page, say, names, language);
       await removed(app.page, say, names, language);
     } finally {
       await app.close();

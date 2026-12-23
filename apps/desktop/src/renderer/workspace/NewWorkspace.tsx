@@ -4,6 +4,7 @@ import { use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
 import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
+import { SearchCrumb } from "../applications/SearchCrumb.tsx";
 import { useKnownSearch } from "../applications/use-known-search.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { AgentPane } from "./AgentPane.tsx";
@@ -125,7 +126,10 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
       <AgentPane>
         <header className="flex items-start gap-2 border-b border-line px-4 pt-3 pb-4">
           <SidebarButton />
-          <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
+          <div className="min-w-0 flex-1">
+            <SearchCrumb search={search} />
+            <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
+          </div>
         </header>
         <AddJob live={live} settings={state.settings} />
         {/* A link written and not sent is there when the person comes back (kept.ts). */}
