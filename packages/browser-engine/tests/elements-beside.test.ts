@@ -34,6 +34,20 @@ void test("a field named by its hint alone carries the words beside it too", () 
   assert.equal(besideOf(tree, "e3"), "Date of birth");
 });
 
+/** The words beside a text field named `name`, right after a line of `words`. */
+const besideOne = (words: string, name: string) =>
+  besideOf([`- text: ${words}`, `- textbox "${name}" [ref=e1]`], "e1");
+
+void test("a field that names only a part or how to answer carries the words beside it in any language", () => {
+  assert.equal(besideOne("Geburtsdatum", "Jahr"), "Geburtsdatum");
+  assert.equal(
+    besideOne("¿Qué equipo prefiere?", "Seleccione una opción"),
+    "¿Qué equipo prefiere?",
+  );
+  assert.equal(besideOne("生年月日", "選択してください"), "生年月日");
+  assert.equal(besideOne("Doğum tarihi", "Gün"), "Doğum tarihi");
+});
+
 void test("a field whose name shows in the words before it carries none, nor does one with no words", () => {
   const tree = [
     "- generic [ref=e1]:",

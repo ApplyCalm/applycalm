@@ -1,7 +1,10 @@
 // Layer 1 of the action guard for the fields only the person fills: a government ID, a date of
 // birth, bank details or a password (README; ARCHITECTURE §4.4). It reads the words a read shows,
-// in English and Arabic, and a field's type and autocomplete, which hold in every language.
+// in English and Arabic here and in every language that has a table in private-words.ts, and a
+// field's type and autocomplete, which hold in every language.
 
+import { asksByKind } from "./field-kind.ts";
+import { asksInTables, holdsADocument, isBrief, saysANumber } from "./private-words.ts";
 import { ARABIC, ARABIC_PATTERNS, ownForm } from "./sensitive-arabic.ts";
 import { CAPITALS, CARD_NAME, ENGLISH, SHORT_OR_BESIDE } from "./sensitive-english.ts";
 import { lessClitics, partsOf, POSSESSIVE } from "./sensitive-glued.ts";
@@ -82,9 +85,6 @@ const OPTION_ROLES = new Set([
 // A bank alone is the person's bank, and "رقم الرخصة" alone is a driving licence's number, with
 // more words a licence for work.
 const WHOLE = new Set(["bank", "البنك", "المصرف", "بنك", "مصرف", "بنكي", "رقم الرخصه", "رقم رخصه"]);
-
-const AUTOCOMPLETE = new Set(["current-password", "new-password", "bday", "one-time-code"]);
-const AUTOCOMPLETE_STARTS = ["bday-", "cc-"];
 
 /** A name as the page wrote it, and in plain words. */
 interface Words {
@@ -195,17 +195,6 @@ const joined = (first: Words, second: Words): Words => ({
   written: `${first.written} ${second.written}`,
   plain: `${first.plain} ${second.plain}`,
 });
-
-/** Whether `autocomplete`, a list of tokens, names a password, a birthday or a card. */
-function sensitiveToken(autocomplete: string): boolean {
-  return autocomplete
-    .toLowerCase()
-    .split(/\s+/)
-    .some(
-      (token) =>
-        AUTOCOMPLETE.has(token) || AUTOCOMPLETE_STARTS.some((start) => token.startsWith(start)),
-    );
-}
 
 /** Where the brackets of `chars` that close stand, so a bracket left open is no bracket. */
 function closedBrackets(chars: readonly string[]): ReadonlySet<number> {
@@ -554,6 +543,7 @@ const shortNamesOf = (name: string): Words[] =>
  * words, as "Number" does under "Card".
  */
 export const isShortName = (name: string): boolean =>
+  saysANumber(name) ||
   shortNamesOf(name).some(({ plain }) => SHORT_NAME.test(plain) || NUMBER_NAME.test(plain));
 
 /**
@@ -561,11 +551,11 @@ export const isShortName = (name: string): boolean =>
  * under a group that names a document, whatever language each is in (`shortNameAsks`).
  */
 export const isNumberName = (name: string): boolean =>
-  shortNamesOf(name).some(({ plain }) => NUMBER_NAME.test(plain));
+  saysANumber(name) || shortNamesOf(name).some(({ plain }) => NUMBER_NAME.test(plain));
 
 /** Whether the guard reads `group`, as a group's name, as naming a document that has a number, as "Passport". */
 export const namesADocument = (group: string): boolean =>
-  groupForms(wordsOf(group)).some(namesDocument);
+  holdsADocument(group) || groupForms(wordsOf(group)).some(namesDocument);
 
 /**
  * Whether `field` asks for a government ID, a date of birth, bank details or a password: by its
@@ -573,9 +563,7 @@ export const namesADocument = (group: string): boolean =>
  * character or a pile of marks.
  */
 export function isSensitive(field: FieldWords): boolean {
-  if (field.type?.toLowerCase() === "password") return true;
-  if (field.autocomplete !== undefined && sensitiveToken(field.autocomplete)) return true;
-  if (asksByWords(field)) return true;
+  if (asksByKind(field) || asksByWords(field) || asksInALanguage(field)) return true;
   const { name, placeholder, groups = [] } = field;
   if (![name, placeholder ?? "", ...groups].some((text) => ODD_MARKS.test(text))) return false;
   return asksByWords({
@@ -584,6 +572,22 @@ export function isSensitive(field: FieldWords): boolean {
     ...(placeholder === undefined ? {} : { placeholder: marksApart(placeholder) }),
     groups: groups.map(marksApart),
   });
+}
+
+/**
+ * Whether the words of `field` ask for one in a language that has a table: its own, a group's, or a
+ * number's name beside a document's, whichever language each is in.
+ */
+function asksInALanguage({ name, placeholder = "", groups = [], ...field }: FieldWords): boolean {
+  const names = field.tag?.toLowerCase() === "textarea" && !isBrief(placeholder);
+  const own = names ? [name] : [name, placeholder];
+  const option = OPTION_ROLES.has(field.role ?? "");
+  return (
+    own.some((text) => asksInTables(text, !option)) ||
+    groups.some((text) => asksInTables(text, true)) ||
+    (own.some(saysANumber) && [...groups, ...own].some(namesADocument)) ||
+    ([...groups, ...own].some(holdsADocument) && own.some(isNumberName))
+  );
 }
 
 /**
