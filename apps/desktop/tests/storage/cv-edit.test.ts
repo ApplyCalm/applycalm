@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv, CvNotFound, EntryKeptOut, listCvs } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
+import { changeEntry } from "@applycalm/core/keep-out";
 import { addEntry, type Entry } from "@applycalm/core/profile";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
 import { keepTailoring } from "@applycalm/core/tailor";
@@ -14,7 +15,7 @@ import en from "../../locales/en/app.json" with { type: "json" };
 import { toApprove } from "../../src/main/cv-approval.ts";
 import { cvToEdit, saveCvEdit } from "../../src/main/cv-edit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
-import type { CvEditInput } from "../../src/shared/cvs.ts";
+import { type CvEditInput, parseCvToEdit } from "../../src/shared/cvs.ts";
 import { testFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -117,6 +118,18 @@ void test("a skill none of the CV's entries names is not kept", async () => {
   const { workspace, save } = await withCv();
   await save({ skillOrder: ["Welding", "SQL", "QGIS"] });
   assert.deepEqual((await workspace(listCvs))[0]?.skillOrder, ["SQL", "QGIS"]);
+});
+
+void test("a skill an entry gained while the form was open is not kept in the order, and prints after it", async () => {
+  const { workspace, cv, role, save } = await withCv();
+  const many = Array.from({ length: 1000 }, (_, at) => `Skill ${String(at)}`);
+  await workspace(changeEntry(Number(role), { ...ROLE, skills: [...many, "Welding"] }, []));
+  const order = many.toReversed();
+  await save({ skillOrder: order });
+  assert.deepEqual((await workspace(listCvs))[0]?.skillOrder, order);
+  // The page refuses a form with a longer order, so the CV would never open again.
+  const form = parseCvToEdit(await workspace(cvToEdit(String(cv))));
+  assert.equal(form?.skillOrder.length, 1000);
 });
 
 void test("a save of an entry kept out of CVs, or of a CV that is gone, changes nothing", async () => {

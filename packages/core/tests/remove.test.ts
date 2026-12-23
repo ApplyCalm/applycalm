@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { addCv, type Cv, listCvs, updateCv } from "../src/cvs.ts";
-import { addEntry, type Entry, EntryNotFound, listEntries } from "../src/profile.ts";
+import { addEntry, type Entry, EntryNotFound, listEntries, updateEntry } from "../src/profile.ts";
 import { removeEntry } from "../src/remove.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
@@ -77,13 +77,17 @@ void test("removing a job removes the entries saved under it, from the profile a
     });
   }));
 
-void test("removing an entry leaves the person's order of a CV's skills as it was", () =>
+void test("removing an entry leaves the person's order of the skills a CV still has, and none of its own", () =>
   inFolder(async (folder) => {
     const store = storageLayer(folder);
     const ids = await run(store, profile);
+    await run(store, updateEntry(ids.role, { ...ROLE, skills: ["SQL", "Zendesk"] }));
+    const pages = { ...project(ids.role, "Help pages"), skills: ["Welding", "SQL"] };
+    await run(store, updateEntry(ids.pages, pages));
     const id = (await run(store, listCvs)).find((cv) => cv.name === "Support")?.id ?? 0;
-    const order = { ...cvOf("Support", [ids.role, ids.pages]), skillOrder: ["Zendesk", "SQL"] };
-    await run(store, updateCv(id, order));
+    const order = ["Zendesk", "Welding", "SQL"];
+    const showing = cvOf("Support", [ids.role, ids.pages]);
+    await run(store, updateCv(id, { ...showing, skillOrder: order }));
     await run(store, removeEntry(ids.pages));
     const kept = (await run(store, listCvs)).find((cv) => cv.id === id);
     assert.deepEqual([kept?.entryIds, kept?.skillOrder], [[ids.role], ["Zendesk", "SQL"]]);

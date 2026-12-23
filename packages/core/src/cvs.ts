@@ -93,7 +93,7 @@ const columns = (row: typeof SavedRow.Encoded) => ({
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/** Keeps a new CV, and answers with its id. */
+/** Keeps a new CV, and answers with its id, which no CV before it had. */
 export const addCv = (cv: Cv) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -101,7 +101,14 @@ export const addCv = (cv: Cv) =>
     const add = SqlSchema.findOne({
       Request: SavedRow,
       Result: Schema.Struct({ id: Schema.Int }),
-      execute: (row) => sql`INSERT INTO cvs ${sql.insert(columns(row))} RETURNING id`,
+      execute: (row) => sql`
+        INSERT INTO cvs (id, name, language, title, summary, entry_ids_json, skills_json, template,
+          updated_at)
+        SELECT 1 + MAX(last_id, (SELECT COALESCE(MAX(id), 0) FROM cvs)), ${row.name},
+          ${row.language}, ${row.title}, ${row.summary}, ${row.entryIds}, ${row.skillOrder},
+          ${row.template}, ${row.updatedAt}
+        FROM deleted_cvs RETURNING id
+      `,
     });
     return (yield* add({ ...cv, skillOrder: [], updatedAt: yield* now })).id;
   });
@@ -147,6 +154,27 @@ export const listCvs = readCvs("saved");
  * reads the CV of one application takes these.
  */
 export const everyCv = readCvs("every");
+
+/**
+ * Takes each skill no entry of its CV names any more out of the order the person gave that CV's
+ * skills, so what they removed from the profile is not kept there. Run it after the change.
+ */
+export const dropGoneSkills = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`
+    UPDATE cvs SET skills_json = (
+      SELECT json_group_array(ordered.value ORDER BY ordered.key)
+      FROM json_each(cvs.skills_json) AS ordered
+      WHERE EXISTS (
+        SELECT 1 FROM json_each(cvs.entry_ids_json) AS shown
+        JOIN experience_items ON experience_items.id = shown.value
+        JOIN json_each(experience_items.skills_json) AS skill
+        WHERE skill.value = ordered.value
+      )
+    )
+    WHERE skills_json <> '[]'
+  `;
+});
 
 /** Only the supplied CVs may change. Keep their remaining entries in order. */
 export const dropFromCvs = (cvs: readonly StoredCv[], gone: ReadonlySet<number>) =>

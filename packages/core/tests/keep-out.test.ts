@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { addCv, type Cv, listCvs } from "../src/cvs.ts";
+import { addCv, type Cv, listCvs, updateCv } from "../src/cvs.ts";
 import { changeEntry, CvsNotNamed } from "../src/keep-out.ts";
 import { addEntry, type Entry, EntryNotFound, listEntries, updateEntry } from "../src/profile.ts";
 import { storageLayer } from "../src/storage.ts";
@@ -67,6 +67,24 @@ void test("an entry kept out of CVs leaves each CV that shows it, when those CVs
       ],
       cvs: { Support: [ids.role], Writing: [], Short: [ids.role] },
     });
+  }));
+
+void test("a CV's order of skills forgets those of an entry kept out of it, and those an entry lost", () =>
+  inFolder(async (folder) => {
+    const store = storageLayer(folder);
+    const ids = await run(store, profile);
+    const pages = { ...pagesOf(ids.role), skills: ["Welding"] };
+    await run(store, changeEntry(ids.role, { ...ROLE, skills: ["SQL", "Rust"] }, []));
+    await run(store, changeEntry(ids.pages, pages, []));
+    const showing = cvOf("Support", [ids.role, ids.pages]);
+    await run(store, updateCv(ids.support, { ...showing, skillOrder: ["Welding", "Rust", "SQL"] }));
+    const order = async () =>
+      (await run(store, listCvs)).find(({ id }) => id === ids.support)?.skillOrder;
+    const named = [ids.support, ids.writing];
+    await run(store, changeEntry(ids.pages, { ...pages, useInCvs: false }, named));
+    assert.deepEqual(await order(), ["Rust", "SQL"]);
+    await run(store, changeEntry(ids.role, { ...ROLE, skills: ["SQL"] }, []));
+    assert.deepEqual(await order(), ["SQL"]);
   }));
 
 void test("one confirmation removes all already excluded entries from only the named CVs", () =>

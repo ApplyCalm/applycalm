@@ -2,7 +2,7 @@
 // showed it stops showing it, once the person was told which CVs those are.
 import { Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { dropFromCvs, everyCv, listCvs, type StoredCv } from "./cvs.ts";
+import { dropFromCvs, dropGoneSkills, everyCv, listCvs, type StoredCv } from "./cvs.ts";
 import { type Entry, updateEntry } from "./profile.ts";
 
 /** The CVs named are not the ones that show the entry now. Nothing is changed. */
@@ -34,7 +34,8 @@ export const changeEntry = (id: number, entry: Entry, named: readonly number[]) 
           yield* dropFromCvs(affected, new Set([id, ...excluded.map((row) => row.id)]));
         }
       }
-      return yield* updateEntry(id, entry);
+      yield* updateEntry(id, entry);
+      return yield* dropGoneSkills;
     });
     yield* sql.withTransaction(changing);
   });

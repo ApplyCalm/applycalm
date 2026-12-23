@@ -1,11 +1,13 @@
 // Deleting an application with everything kept of it (T3_FEATURES §2), as T3 Code deletes a
-// thread. Saved answers, the profile and the CVs are the person's own and stay.
+// thread. Saved answers, the profile and the CVs are the person's own and stay. A CV they removed
+// goes with the last application that names it.
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationFolder } from "./applications.ts";
 import { folderOf } from "./attachments.ts";
+import { dropRemovedCvs } from "./remove-cv.ts";
 
 /** Deletes the rows that name application `id`, each before the row it names. */
 const deleteRows = (id: number) =>
@@ -26,6 +28,7 @@ const deleteRows = (id: number) =>
     yield* sql`DELETE FROM applications WHERE id = ${id}`;
     // A link or a notification that names this one must never open a later one (applications.ts).
     yield* sql`UPDATE deleted_applications SET last_id = MAX(last_id, ${id})`;
+    yield* dropRemovedCvs;
   });
 
 /** The folders of application `id`: its own, once its job is recorded, and its attachments. */

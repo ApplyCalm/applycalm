@@ -1,9 +1,12 @@
 // Removing a CV: it goes from the person's CVs, and the applications that used it keep it.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { CvNotFound, everyCv, listCvs } from "../src/cvs.ts";
+import { addApplication } from "../src/applications.ts";
+import { addCv, CvNotFound, everyCv, listCvs } from "../src/cvs.ts";
+import { deleteApplication } from "../src/delete.ts";
 import { chooseCv, cvsForAgent, dueTurn, proposeCv } from "../src/fit.ts";
 import { changeEntry } from "../src/keep-out.ts";
 import { removeEntry } from "../src/remove.ts";
@@ -33,6 +36,23 @@ void test("a CV no application used is deleted, with all it said", () =>
     await later(folder, removeCv(support));
     assert.deepEqual(await names(folder), { saved: ["Maps"], every: ["Maps"] });
     assert.deepEqual(await failure(folder, removeCv(support)), new CvNotFound({ id: support }));
+  }));
+
+void test("a CV added after one was deleted never takes its number, so a fit turn cannot propose it by mistake", () =>
+  inFolder(async (folder) => {
+    const { runId, maps, support } = await recorded(folder);
+    const last = Math.max(maps, support);
+    const [cv] = (await later(folder, listCvs)).filter(({ id }) => id === last);
+    assert.ok(cv !== undefined);
+    await later(folder, removeCv(last));
+    const added = await later(folder, addCv(cv));
+    assert.equal(added, last + 1);
+    const proposing = proposeCv(runId, { cv: last, reasons: REASONS, fit: FIT });
+    assert.deepEqual(await failure(folder, proposing), new CvNotFound({ id: last }));
+    // The highest number stays used once an earlier CV is deleted after it.
+    await later(folder, removeCv(added));
+    await later(folder, removeCv(Math.min(maps, support)));
+    assert.equal(await later(folder, addCv(cv)), last + 2);
   }));
 
 void test("a CV an application goes out with leaves the person's CVs, and tailoring still reads it", () =>
@@ -76,6 +96,41 @@ void test("the record of an application keeps the name and the file of the CV it
     assert.ok(before !== null);
     await later(folder, removeCv(before.id));
     assert.deepEqual((await later(folder, keptRecord(folder, application))).cv, before);
+  }));
+
+void test("a removed CV goes with the last application that names it", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    const other = await later(
+      folder,
+      addApplication({
+        company: "Rihla Maps",
+        roleTitle: "Editor",
+        location: null,
+        sourceUrl: "https://jobs.example.com/2",
+        status: "needs_you",
+      }),
+    );
+    await later(
+      folder,
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE applications SET cv_id = ${maps} WHERE id = ${other}`;
+      }),
+    );
+    await later(folder, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
+    await later(folder, chooseCv(application, maps, "en"));
+    await later(folder, removeCv(maps));
+    const deleteOne = (id: number) =>
+      later(folder, deleteApplication(folder, id, join(folder, "aside", String(id))));
+    await deleteOne(application);
+    assert.deepEqual(await names(folder), { saved: ["Support"], every: ["Maps", "Support"] });
+    await deleteOne(other);
+    assert.deepEqual(await names(folder), { saved: ["Support"], every: ["Support"] });
+    // Its number stays used, as when the person's own removal deletes it.
+    const [cv] = await later(folder, listCvs);
+    assert.ok(cv !== undefined);
+    assert.ok((await later(folder, addCv(cv))) > Math.max(maps, cv.id));
   }));
 
 void test("a removed CV still in use loses an entry the person removes or keeps out, unnamed", () =>
