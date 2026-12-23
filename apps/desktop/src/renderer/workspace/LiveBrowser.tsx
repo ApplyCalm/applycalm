@@ -139,7 +139,7 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
 
 /** Whether the native view has a place on the page: a page is open, and nothing is said instead. */
 const hasPlace = (state: TabState | undefined, trouble: boolean): boolean =>
-  !trouble && state !== undefined && state.failed === undefined;
+  !trouble && state !== undefined && state.failed === undefined && state.crashed !== true;
 
 interface PageAreaProps extends PlacedProps {
   readonly state: TabState | undefined;
@@ -152,7 +152,29 @@ function PageArea({ state, trouble, ...placed }: PageAreaProps) {
   if (trouble) return <NoPage text={t("browser.trouble")} />;
   if (state === undefined) return <NoPage />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
+  if (state.crashed === true) return <Crashed onTrouble={placed.onTrouble} />;
   return <Placed {...placed} />;
+}
+
+/** What the pane says of a page that crashed, and the Reload that opens it again. */
+function Crashed({ onTrouble }: Pick<PlacedProps, "onTrouble">) {
+  const { t } = useTranslation();
+  return (
+    <NoPage text={t("browser.crashed")}>
+      <p className="max-w-80 px-4 text-center text-small text-balance">
+        {t("browser.crashedDetail")}
+      </p>
+      <Button
+        icon={RotateCw}
+        className="mt-2"
+        onClick={() => {
+          void window.applycalm.reload().catch(onTrouble);
+        }}
+      >
+        {t("browser.reload")}
+      </Button>
+    </NoPage>
+  );
 }
 
 interface PlacedProps {

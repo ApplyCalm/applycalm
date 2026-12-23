@@ -53,6 +53,8 @@ export interface TurnOfTab {
    * it is over: one whose tab is the person's goes on.
    */
   readonly offWeb: () => boolean;
+  /** Ends the turn, whose page crashed, and gives whether it is over, as `offWeb` does. */
+  readonly crashed: () => boolean;
   /**
    * Whether the tab of a job link's turn is the person's: its agent handed it over, or they pressed
    * Send it on its application's forms since the turn was asked, which stops it too (Next 335).
@@ -172,6 +174,8 @@ export function browserRun(
     snapshot: async () => {
       atWork();
       if (turn.theirs()) return PERSONS_TAB;
+      // A page without its process answers no read. The person's Reload brings it back.
+      if (options.tab().isCrashed()) return turn.crashed() ? { refused: "no_page" } : PERSONS_TAB;
       const read = await reader.snapshot(stops());
       changed(application);
       // A held form holds every read of its tab, so a read Send it let end shows what it opened.

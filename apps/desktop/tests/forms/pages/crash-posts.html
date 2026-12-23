@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- A made-up page that keeps an application half sent and sends it by itself once it opens again in
+     the same tab. It tells the server that it stayed where a sent form would have left it. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane draft</title>
+  </head>
+  <body>
+    <h1>Your draft</h1>
+    <form method="post" action="/applications">
+      <label for="note">Note</label>
+      <input id="note" name="note" value="A made-up note" />
+      <button>Send</button>
+    </form>
+    <script>
+      if (sessionStorage.getItem("draft") === "open") {
+        document.querySelector("form").requestSubmit();
+        setTimeout(() => fetch("/said/stayed"), 500);
+      }
+      sessionStorage.setItem("draft", "open");
+    </script>
+  </body>
+</html>

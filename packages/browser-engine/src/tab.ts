@@ -20,6 +20,7 @@ import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.t
 import { watchBoxes } from "./boxes.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
+import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
@@ -67,6 +68,8 @@ export interface TabState {
   readonly loading: boolean;
   /** Chromium's description of why the last page did not open, such as ERR_NAME_NOT_RESOLVED. */
   readonly failed?: string;
+  /** Set while the page's process has ended, so the tab shows nothing until it loads again. */
+  readonly crashed?: true;
   /** Every tab, the agent's first, then those its pages opened, in the order they opened. */
   readonly tabs: readonly TabName[];
   /** The tab on show, by its place in `tabs`. */
@@ -114,6 +117,8 @@ export interface TabOptions extends KeyOptions {
    * not the person's, so a box a page opens there is the agent's (ARCHITECTURE §4.3).
    */
   readonly agentHas: (tabId: number) => boolean;
+  /** Called once the page of tab `tabId` crashed. */
+  readonly onCrash?: (tabId: number) => void;
   /**
    * What Electron offers the person beside the second box a page opens and each after it, in their
    * language: to have the next ones closed with Cancel unseen.
@@ -225,12 +230,14 @@ const shownPage = (tabs: Tabs): WebContents | undefined => tabs.views[tabs.shown
 
 function stateOf(tabs: Tabs, page: WebContents): TabState {
   const failed = tabs.failed.get(page)?.reason;
+  const loading = !preparing(page) && page.isLoading();
   return {
     ...pageName(page),
     canGoBack: page.navigationHistory.canGoBack(),
     canGoForward: page.navigationHistory.canGoForward(),
-    loading: !preparing(page) && page.isLoading(),
+    loading,
     ...(failed === undefined ? {} : { failed }),
+    ...crashMark(page, loading),
     tabs: tabs.views.map((view) => ({ id: view.webContents.id, ...pageName(view.webContents) })),
     shown: tabs.shown,
     look: lookOf(page),
@@ -285,6 +292,7 @@ function follow(tabs: Tabs, page: WebContents): void {
   page.on("page-title-updated", tabs.titled);
   page.on("did-start-loading", changed);
   page.on("did-stop-loading", changed);
+  followCrash(page, changed, tabs.options.onCrash);
   followOpenings(page);
   followPages(page);
 }
@@ -496,7 +504,10 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     closeOtherSources: (application) => closeOtherSources(pagesOf(tabs), application),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),
-    reload: () => onShown((shown) => openIn(tabs, shown, tabs.failed.get(shown)?.retry)),
+    reload: () =>
+      onShown((shown) =>
+        openIn(tabs, shown, tabs.failed.get(shown)?.retry ?? crashedAddress(shown)),
+      ),
     place: (bounds) => {
       tabs.bounds = bounds;
       arrange(tabs);

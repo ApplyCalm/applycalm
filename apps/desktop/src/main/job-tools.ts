@@ -233,11 +233,20 @@ export async function tookControl(
  * Gives whether the turn is over, so the agent of one left to go on hears the tab is the person's.
  * The turn awaits the stop in cleanup because this call runs on the server it closes.
  */
-export function offTheWeb(runs: Stops, application: number, ended: AbortSignal): boolean {
+export const offTheWeb = (runs: Stops, application: number, ended: AbortSignal): boolean =>
+  endedByTools(runs, application, ended, "notPublic");
+
+/** Ends the turn of `application` for the reason `by`, as `offTheWeb` says. */
+export function endedByTools(
+  runs: Stops,
+  application: number,
+  ended: AbortSignal,
+  by: "notPublic" | "tabCrashed",
+): boolean {
   const fiber = runs.working.get(application);
   if (fiber === undefined || ended.aborted || runs.stoppedBy.has(fiber)) return true;
   if (runs.driven.get(application)?.owner.isPersons() === true) return false;
-  runs.stoppedBy.set(fiber, "notPublic");
+  runs.stoppedBy.set(fiber, by);
   runs.ends.requestStop(fiber);
   return true;
 }
@@ -364,11 +373,12 @@ async function toolsOf(
   const openPages = async () => {
     made.onTab = true;
     const offWeb = () => offTheWeb(runs, application, scope.ended);
+    const crashed = () => endedByTools(runs, application, scope.ended, "tabCrashed");
     // A fill's own tools ask who drives before each step. A first turn has only these.
     const handed = () => scope.tools === undefined && made.owner?.owner.isPersons() === true;
     const theirs = () => stoppedBySend(runs, scope, made.fiber) || handed();
     const reader = await runs.readers.readerFor(application);
-    return browserRun(options, reader, scope, { owner, offWeb, theirs });
+    return browserRun(options, reader, scope, { owner, offWeb, crashed, theirs });
   };
   // A yes for this run alone is in no file, and its helpers are part of the run.
   const readProvider = async () =>

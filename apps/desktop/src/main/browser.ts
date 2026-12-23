@@ -104,6 +104,8 @@ export interface BrowserOptions {
    */
   readonly personMoves: () => Promise<void>;
   readonly forms: FormWatch;
+  /** Called once the page of tab `tabId` crashed. */
+  readonly onCrash: (tabId: number) => void;
   /** Hears how each form the person sends ended. */
   readonly sends: SendWatch;
   /** The words that let the person stop a page that opens box after box. */

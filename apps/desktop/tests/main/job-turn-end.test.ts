@@ -171,45 +171,62 @@ void test("an error of the app's own is not a reason, and rises", async () => {
 
 // The tools end a turn whose page is off the public web, and the harness may finish or fail
 // before the stop reaches it, as a call that stop cut off fails (Question 77).
-void test("a turn the tools ended off the public web ends the run with that note, whatever its harness did after", async () => {
-  const offWeb = { state: "ended", note: { kind: "ended", reason: "notPublic" } };
-  const exits = [
-    await interrupted(),
-    await ended(Effect.succeed("completed")),
-    await ended(Effect.fail(new Error("socket hang up"))),
-  ];
-  assert.deepEqual(
-    exits.map((exit) => turnEnd(exit, "notPublic")),
-    [offWeb, offWeb, offWeb],
-  );
-  // An error of the app's own still rises.
-  const own = new Error("the app's own mistake");
-  assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own)), "notPublic"), own);
-});
+for (const { what, reason } of [
+  { what: "the tools ended off the public web", reason: "notPublic" },
+  { what: "the tools ended as its page crashed", reason: "tabCrashed" },
+] as const)
+  void test(`a turn ${what} ends the run with that note, whatever its harness did after`, async () => {
+    const note = { state: "ended", note: { kind: "ended", reason } };
+    const exits = [
+      await interrupted(),
+      await ended(Effect.succeed("completed")),
+      await ended(Effect.fail(new Error("socket hang up"))),
+    ];
+    assert.deepEqual(
+      exits.map((exit) => turnEnd(exit, reason)),
+      [note, note, note],
+    );
+    // An error of the app's own still rises.
+    const own = new Error("the app's own mistake");
+    assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own)), reason), own);
+  });
 
 void test("a start on another application keeps who stopped a turn first, and a direct stop names itself", () => {
   // One the person stopped, took over, the posting watch or the tools ended keeps that reason.
-  for (const had of ["byPerson", "tookControl", "postingClosed", "notPublic"] as const)
+  for (const had of [
+    "byPerson",
+    "tookControl",
+    "postingClosed",
+    "notPublic",
+    "tabCrashed",
+  ] as const)
     assert.equal(stoppedFor(had, "otherApplication"), had);
   assert.equal(stoppedFor(undefined, "otherApplication"), "otherApplication");
   assert.equal(stoppedFor("otherApplication", "byPerson"), "byPerson");
   assert.equal(stoppedFor(undefined, "tookControl"), "tookControl");
 });
 
-void test("a turn its tools ended off the public web keeps that reason when it is stopped again before it is over", () => {
+void test("a turn its tools ended keeps that reason when it is stopped again before it is over", () => {
   // Its stop waits for Codex to exit, so the person's Stop, their Take control or the posting
   // watch can come before the turn is over, and a call the stop cut off may fail.
   for (const by of ["byPerson", "tookControl", "otherApplication"] as const)
-    assert.equal(stoppedFor("notPublic", by), "notPublic");
+    for (const had of ["notPublic", "tabCrashed"] as const) assert.equal(stoppedFor(had, by), had);
   // A posting that closed meanwhile wins, as Try again starts no turn for it (council of
   // off-web-ends).
-  assert.equal(stoppedFor("notPublic", "postingClosed"), "postingClosed");
+  for (const had of ["notPublic", "tabCrashed"] as const)
+    assert.equal(stoppedFor(had, "postingClosed"), "postingClosed");
 });
 
 void test("a turn whose posting closed keeps that reason when it is stopped again before it is over", () => {
   // Try again starts no turn for a closed posting, so a later Stop or Take control must not offer
   // one, and a call its stop cut off failing is no error of Codex's (council of off-web-ends).
-  for (const by of ["byPerson", "tookControl", "otherApplication", "notPublic"] as const)
+  for (const by of [
+    "byPerson",
+    "tookControl",
+    "otherApplication",
+    "notPublic",
+    "tabCrashed",
+  ] as const)
     assert.equal(stoppedFor("postingClosed", by), "postingClosed");
 });
 

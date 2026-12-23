@@ -53,7 +53,12 @@ export function connectionTo(page: WebContents, limit: number, application?: num
       if (connection !== undefined) return unlessLate(connection);
       const made = connect(page, limit, application);
       connection = made;
-      void made.then(({ browser }) => browser.on("disconnected", forget), forget);
+      void made.then(({ browser, tab }) => {
+        browser.on("disconnected", forget);
+        // Playwright gives a page that crashed up for good, so the next read connects anew.
+        tab.on("crash", () => void browser.close());
+        return undefined;
+      }, forget);
       return unlessLate(made);
     },
     /** The connection there is, without making one. */

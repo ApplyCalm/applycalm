@@ -137,7 +137,10 @@ export async function crashWindow(userData: string, times = 1): Promise<void> {
 }
 
 /** Whether the page at an address `is` takes has loaded, and undefined while it is not there. */
-async function loaded(userData: string, is: (url: string) => boolean): Promise<true | undefined> {
+export async function loaded(
+  userData: string,
+  is: (url: string) => boolean,
+): Promise<true | undefined> {
   const list = await fetch(`${devTools(userData)}/json/list`).then((answer) => answer.json());
   if (!readTargets(list).some(({ url }) => is(url))) return undefined;
   const page = await connected(userData, is);

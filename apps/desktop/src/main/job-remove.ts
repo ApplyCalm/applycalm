@@ -1,9 +1,11 @@
-// What ends an application's turns for good: the app's quit, and the person's delete.
+// What ends an application's turns from outside: the app's quit and the person's delete, for good,
+// and a crash of the page a turn works on.
 import { dropForms } from "@applycalm/browser-engine/held";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { forgetTab, quitRuns, stopTurn } from "./job-cleanup.ts";
 import { cancelWaiting, refresh, type Runs } from "./job-tools.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
+import { pageCrashed } from "./page-crash.ts";
 
 export interface Endings {
   /** Ends every turn, waits until each one's end is kept, Codex gone, and starts none after. */
@@ -14,6 +16,8 @@ export interface Endings {
    * second delete of the same application ends as the first one does.
    */
   readonly remove: (application: number, erase: () => Promise<void>) => Promise<void>;
+  /** The page of tab `tabId` crashed, so the turn whose agent works on it ends (ARCHITECTURE §9). */
+  readonly pageCrashed: (tabId: number) => void;
 }
 
 async function removeJob(
@@ -48,6 +52,7 @@ export function endings(runs: Runs, starting: OneAtATime): Endings {
   const removed = new Map<number, Promise<void>>();
   return {
     quit: () => quitRuns(runs, starting),
+    pageCrashed: (tabId) => pageCrashed(runs, tabId),
     remove: (application, erase) => {
       const before = removed.get(application);
       if (before !== undefined) return before;
