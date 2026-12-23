@@ -41,7 +41,7 @@ void test("a scripted request waits for the person and logs what Codex would hea
   }));
   assert.deepEqual(shown, [
     { kind: "command", command: "pwd", cwd: "/run", access: [] },
-    { kind: "files", changes: [{ change: "add", path: "/run/notes.md" }] },
+    { kind: "files", changes: [{ change: "add", path: "/run/notes.md", diff: "+made up" }] },
   ]);
   assert.deepEqual(answers, [
     [COMMAND.method, { result: { decision: "decline" } }],

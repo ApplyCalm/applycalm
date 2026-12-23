@@ -1,12 +1,19 @@
 // Shows the person what Codex asks before it acts, in a run with their own setup alone
 // (ARCHITECTURE §3.3, "User override"). A request the person cannot judge from what it says, and
-// one a single yes cannot answer, gets the locked answer. The owner reads every change to this
-// file line by line (rule 28). The shapes are Codex 0.179.0's own, from `codex app-server
-// generate-ts --experimental`.
+// one a single yes cannot answer, gets a no. The owner reads every change to this file line by line
+// (rule 28). The shapes are Codex 0.180.0's own, from `codex app-server generate-ts
+// --experimental`, and are the same in 0.179.0.
 import { Deferred, Effect, Option, Schema } from "effect";
-import type { AskAccess, AskAnswer, AskChange, AskPerson, HarnessAsk } from "../asks.ts";
+import {
+  ASK_ANSWER_MAX,
+  type AskAccess,
+  type AskAnswer,
+  type AskPerson,
+  type HarnessAsk,
+} from "../asks.ts";
+import { type AtWork, makeAtWork } from "./at-work.ts";
 import type { Answerer, CodexEvent } from "./client.ts";
-import { readElicitation } from "./elicitation.ts";
+import { declinedElicitation, readElicitation } from "./elicitation.ts";
 import { lockedAnswer } from "./lockdown.ts";
 
 /** What Codex asks, and what a yes of the person sends back. */
@@ -50,6 +57,7 @@ type Permissions = typeof Permissions.Type;
 
 const readCommand = Schema.decodeUnknownOption(
   Schema.Struct({
+    itemId: Schema.String,
     kind: Schema.optionalKey(Schema.Literals(["command", "humanCommand", "writeStdin"])),
     reason: Text,
     networkApprovalContext: Schema.optionalKey(
@@ -75,9 +83,15 @@ const readInput = Schema.decodeUnknownOption(
         header: Schema.String,
         question: Schema.String,
         isOther: Schema.Boolean,
-        isSecret: Schema.Boolean,
+        // The agent never handles a password (PRD §6.4), so a request with a secret is not read.
+        isSecret: Schema.Literal(false),
         options: Schema.NullOr(
-          Schema.Array(Schema.Struct({ label: Schema.String, description: Schema.String })),
+          Schema.Array(
+            Schema.Struct({
+              label: Schema.String.check(Schema.isMaxLength(ASK_ANSWER_MAX)),
+              description: Schema.String,
+            }),
+          ),
         ),
       }),
     ),
@@ -87,16 +101,17 @@ const readInput = Schema.decodeUnknownOption(
 const under = (folder: string, path: string | null | undefined) =>
   path === undefined || path === null || path === "" ? folder : `${folder}/${path}`;
 
-const PLACES = { root: "/", slash_tmp: "/tmp", tmpdir: "$TMPDIR", minimal: ":minimal" };
-
-/** A place as the person knows it: its path, or the name Codex's own settings give it. */
-function placeOf(path: typeof EntryPath.Type, cwd: string | undefined): string {
-  if (path.type === "path") return path.path;
-  if (path.type === "glob_pattern") return path.pattern;
+/** A place as the person knows it: its path, or which place it is when Codex gives no path. */
+function placeOf(path: typeof EntryPath.Type, cwd: string | undefined) {
+  if (path.type === "path") return { path: path.path };
+  if (path.type === "glob_pattern") return { path: path.pattern };
   const { value } = path;
-  if (value.kind === "project_roots") return under(cwd ?? ":project_roots", value.subpath);
-  if (value.kind === "unknown") return under(value.path, value.subpath);
-  return PLACES[value.kind];
+  if (value.kind === "project_roots")
+    return { path: under(cwd ?? ":project_roots", value.subpath) };
+  if (value.kind === "unknown") return { path: under(value.path, value.subpath) };
+  if (value.kind === "tmpdir") return { place: "temp" as const };
+  if (value.kind === "minimal") return { place: "system" as const };
+  return { path: value.kind === "root" ? "/" : "/tmp" };
 }
 
 /** Each thing `permissions` asks to reach, once. Codex can name a path in the old list and the new. */
@@ -107,7 +122,7 @@ function accessIn(permissions: Permissions | null | undefined, cwd: string | und
     ...(files?.write ?? []).map((path) => ({ to: "write" as const, path })),
     ...(files?.entries ?? []).map((entry) => ({
       to: entry.access === "deny" ? ("block" as const) : entry.access,
-      path: placeOf(entry.path, cwd),
+      ...placeOf(entry.path, cwd),
     })),
     ...(permissions?.network?.enabled === true ? [{ to: "network" as const }] : []),
   ];
@@ -118,7 +133,11 @@ function accessIn(permissions: Permissions | null | undefined, cwd: string | und
 const because = (reason: string | null | undefined) =>
   reason === undefined || reason === null || reason.trim() === "" ? {} : { reason };
 
-function commandAsk(params: unknown): CodexAsk | undefined {
+/** The address of a site, or its name alone when it is reached another way than a page is. */
+const siteOf = ({ protocol, host }: { readonly protocol: string; readonly host: string }) =>
+  protocol === "https" || protocol === "http" ? `${protocol}://${host}` : host;
+
+function commandAsk(params: unknown, commands: AtWork["commands"]): CodexAsk | undefined {
   const read = Option.getOrUndefined(readCommand(params));
   if (read === undefined) return undefined;
   const command = read.command ?? undefined;
@@ -126,14 +145,17 @@ function commandAsk(params: unknown): CodexAsk | undefined {
   const network = read.networkApprovalContext;
   const decisions = read.availableDecisions;
   if (command === undefined && !network) return undefined;
+  // Words typed into a command mean nothing without it, and Codex names its item alone.
+  const into = read.kind === "writeStdin" ? commands.get(read.itemId) : undefined;
+  if (read.kind === "writeStdin" && into === undefined) return undefined;
   if (decisions && !decisions.includes("accept")) return undefined;
   return {
     ask: {
       kind: "command",
       ...(command === undefined ? {} : { command }),
-      ...(read.kind === "writeStdin" ? { typed: true as const } : {}),
+      ...(into === undefined ? {} : { into }),
       ...(cwd === undefined ? {} : { cwd }),
-      ...(network ? { site: `${network.protocol} ${network.host}` } : {}),
+      ...(network ? { site: siteOf(network) } : {}),
       access: accessIn(read.additionalPermissions, cwd),
       ...because(read.reason),
     },
@@ -141,15 +163,12 @@ function commandAsk(params: unknown): CodexAsk | undefined {
   };
 }
 
-/** The files each change at work names, by the change's item, as a request names the item alone. */
-export type FilesAtWork = ReadonlyMap<string, readonly AskChange[]>;
-
-function filesAsk(params: unknown, files: FilesAtWork): CodexAsk | undefined {
+function filesAsk(params: unknown, files: AtWork["files"]): CodexAsk | undefined {
   const read = Option.getOrUndefined(readFiles(params));
   // A `grantRoot` opens a folder for the rest of the session, which one yes here never does.
   if (read === undefined || (read.grantRoot ?? null) !== null) return undefined;
-  const changes = files.get(read.itemId) ?? [];
-  if (changes.length === 0) return undefined;
+  const changes = files.get(read.itemId);
+  if (changes === undefined) return undefined;
   return {
     ask: { kind: "files", changes, ...because(read.reason) },
     allow: () => ({ decision: "accept" }),
@@ -175,12 +194,11 @@ function inputAsk(params: unknown): CodexAsk | undefined {
   const asked = Option.getOrUndefined(readInput(params))?.questions ?? [];
   const ids = new Set(asked.map(({ id }) => id));
   if (asked.length === 0 || ids.size !== asked.length) return undefined;
-  const questions = asked.map(({ id, header, question, isOther, isSecret, options }) => ({
+  const questions = asked.map(({ id, header, question, isOther, options }) => ({
     id,
     header,
     question,
     options: options ?? [],
-    secret: isSecret,
     other: isOther || (options ?? []).length === 0,
   }));
   return {
@@ -195,50 +213,27 @@ function inputAsk(params: unknown): CodexAsk | undefined {
   };
 }
 
-/** What a request of Codex asks the person, or nothing when the locked answer stands. */
-export function readAsk(method: string, params: unknown, files: FilesAtWork): CodexAsk | undefined {
-  if (method === "item/commandExecution/requestApproval") return commandAsk(params);
-  if (method === "item/fileChange/requestApproval") return filesAsk(params, files);
+const SERVER_ASKS = "mcpServer/elicitation/request";
+
+/** What a request of Codex asks the person, or nothing when a no stands. */
+function readAsk(method: string, params: unknown, work: AtWork): CodexAsk | undefined {
+  if (method === "item/commandExecution/requestApproval") return commandAsk(params, work.commands);
+  if (method === "item/fileChange/requestApproval") return filesAsk(params, work.files);
   if (method === "item/permissions/requestApproval") return permissionsAsk(params);
   if (method === "item/tool/requestUserInput") return inputAsk(params);
-  if (method === "mcpServer/elicitation/request") return readElicitation(params);
+  if (method === SERVER_ASKS) return readElicitation(params);
   return undefined;
 }
 
-const readChange = Schema.decodeUnknownOption(
-  Schema.Struct({
-    item: Schema.Struct({
-      type: Schema.Literal("fileChange"),
-      id: Schema.String,
-      changes: Schema.Array(
-        Schema.Struct({
-          path: Schema.String,
-          kind: Schema.Struct({
-            type: Schema.Literals(["add", "update", "delete"]),
-            move_path: Text,
-          }),
-        }),
-      ),
-    }),
-  }),
-);
 const readResolved = Schema.decodeUnknownOption(
   Schema.Struct({ requestId: Schema.Union([Schema.String, Schema.Number]) }),
 );
 
-/** Keeps the files of a change from its start to its end, never what is written in them. */
-function noteFiles(event: CodexEvent, files: Map<string, readonly AskChange[]>) {
-  const item = Option.getOrUndefined(readChange(event.params))?.item;
-  if (item === undefined) return;
-  if (event.method === "item/completed") files.delete(item.id);
-  if (event.method !== "item/started") return;
-  const changes = item.changes.map(({ path, kind }) => ({
-    change: kind.type,
-    path,
-    ...(typeof kind.move_path === "string" ? { movedTo: kind.move_path } : {}),
-  }));
-  files.set(item.id, changes);
-}
+/** The no to a request, which for a form of the person's own server never depends on the form. */
+const refusalOf: Answerer = (method, params, id) => {
+  const declined = method === SERVER_ASKS ? declinedElicitation(params) : undefined;
+  return declined === undefined ? lockedAnswer(method, params, id) : Effect.succeed(declined);
+};
 
 /** How a run with the person's own setup answers Codex, and what it hears of Codex for that. */
 export interface OwnSetupAnswers {
@@ -248,16 +243,16 @@ export interface OwnSetupAnswers {
 
 /**
  * Hands each request the person can judge to `asks`, and answers as they do. A no, a card that
- * fails and a request Codex takes back all get the locked answer, as does all else Codex asks.
+ * fails and a request Codex takes back all get a no, as does all else Codex asks.
  */
 export function ownSetupAnswers(asks: AskPerson | undefined): OwnSetupAnswers {
   if (asks === undefined) return { answer: lockedAnswer, heard: () => Effect.void };
-  const files = new Map<string, readonly AskChange[]>();
+  const work = makeAtWork();
   const open = new Map<string | number | undefined, Deferred.Deferred<AskAnswer>>();
   return {
     answer: (method, params, id) => {
-      const asked = readAsk(method, params, files);
-      const refused = lockedAnswer(method, params);
+      const asked = readAsk(method, params, work);
+      const refused = refusalOf(method, params, id);
       if (asked === undefined) return refused;
       // Kept before the answer's own fiber runs, as Codex can take the request back at once.
       const takenBack = Deferred.makeUnsafe<AskAnswer>();
@@ -272,7 +267,7 @@ export function ownSetupAnswers(asks: AskPerson | undefined): OwnSetupAnswers {
       );
     },
     heard: (event) => {
-      noteFiles(event, files);
+      work.heard(event);
       if (event.method !== "serverRequest/resolved") return Effect.void;
       const resolved = Option.getOrUndefined(readResolved(event.params));
       const takenBack = resolved === undefined ? undefined : open.get(resolved.requestId);
