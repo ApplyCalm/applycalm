@@ -3,8 +3,8 @@
 // queued one stands at the end until a run takes it. The person's clears split the feed into parts.
 // A time places nothing across a clear's line, as the clock can be set back.
 import type { JobView } from "../../shared/job.ts";
+import { linkOnly } from "../../shared/shown-agent.ts";
 import type { FeedItem } from "../preview/model.ts";
-import { linkOnly } from "./live-agent.ts";
 
 type Sent = JobView["messages"][number];
 type Clear = NonNullable<JobView["clears"]>[number];

@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { isAppAddress } from "./app-address.ts";
+import { type Asker, THE_PAGE } from "./asker.ts";
 
 /** Where an IPC call came from, as Electron reports it. */
 export interface Sender {
@@ -24,15 +25,16 @@ export function isAppPage(sender: Sender): boolean {
 
 /**
  * Wraps an IPC handler so that it runs only for the app's own page, and only on input its schema
- * accepts (rule 26). The page and any frame in it are untrusted callers.
+ * accepts (rule 26). The page and any frame in it are untrusted callers. A phone's call is checked
+ * the same way, and `run` hears who asks.
  */
 export function checkedHandler<T, R>(
   input: Schema.ConstraintDecoder<T>,
-  run: (value: T) => R | Promise<R>,
-): (trusted: boolean, raw: unknown) => Promise<R> {
+  run: (value: T, asker: Asker) => R | Promise<R>,
+): (trusted: boolean, raw: unknown, asker?: Asker) => Promise<R> {
   const decode = Schema.decodeUnknownSync(input);
-  return async (trusted, raw) => {
+  return async (trusted, raw, asker = THE_PAGE) => {
     if (!trusted) throw new Error("The sender is not the app's own page.");
-    return run(decode(raw));
+    return run(decode(raw), asker);
   };
 }

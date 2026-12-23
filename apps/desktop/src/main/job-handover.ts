@@ -36,7 +36,7 @@ export async function startAfterHandover<T>(
   start: Pick<HandoverChecks, "when" | "claim">,
   begin: (runs: Runs, scope: AnyScope, agent: RunAgent) => Promise<T>,
 ) {
-  const { application, recipient } = scope;
+  const { application, recipient, allowed } = scope;
   const { workspace, agentOf, changed } = runs.options;
   let watching = "handBack" in scope ? scope.handBack : undefined;
   // A Send it since the turn was asked, or a move from the browser bar while a fill was queued, gave
@@ -77,7 +77,12 @@ export async function startAfterHandover<T>(
       runs.working.has(application)
         ? undefined
         : providerStop(agent, scope.unsaved).catch(() => undefined);
-    const chosen = await agentAfterHandover(recipient, read, handover, { ...start, claim, stops });
+    const chosen = await agentAfterHandover(recipient, read, handover, {
+      ...start,
+      allowed,
+      claim,
+      stops,
+    });
     if (!chosen || runs.quitting.now) return undefined;
     const handBack = watching ? { handBack: watching } : {};
     const unsaved = chosen.stop ? { unsaved: chosen.stop } : {};

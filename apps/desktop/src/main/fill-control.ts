@@ -2,6 +2,7 @@ import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { pauseQuestions } from "@applycalm/core/questions";
 import { tabWithPerson } from "@applycalm/core/resume";
 import { Effect } from "effect";
+import type { Asker } from "./asker.ts";
 import type { Driven, Made, Runs } from "./job-tools.ts";
 import type { AnyScope, Current, JobRunOptions } from "./job-run.ts";
 import { jobUnderWay } from "./turn-ends.ts";
@@ -13,8 +14,14 @@ export interface FillControl {
 }
 
 /** `current`, standing only while `still` holds too. */
-export const currentWhile = (current: Current, still: () => boolean): Current =>
-  Object.assign(() => still() && current(), { unsent: current.unsent });
+export const currentWhile = (current: Current, still: () => boolean): Current => {
+  const { unsent, allowed } = current;
+  return Object.assign(() => still() && current(), { unsent, allowed });
+};
+
+/** `current` for a request of `asker`, whose turns start only while the person allows it. */
+export const askedBy = ({ still }: Asker, current: Current): Current =>
+  Object.assign(() => still() && current(), { unsent: current.unsent, allowed: still });
 
 // How many times the person moved the first tab from the browser bar, in each app's runs.
 const moves = new WeakMap<Pick<Runs, "driven">, number>();

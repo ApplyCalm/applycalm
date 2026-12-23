@@ -43,6 +43,8 @@ import {
   PicturedMessageSchema,
 } from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
+import { type Asker, checkStill, queueOf } from "./asker.ts";
+import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { recordOf } from "./applications-view.ts";
@@ -271,18 +273,21 @@ async function answer(
   services: JobServices,
   { application, ...given }: SiteAnswer,
   current: Current,
+  asker: Asker,
 ) {
   const id = Number(application);
   const { link, asked } = await linkOf(services, id);
+  checkStill(asker);
   await services.runs.answerSite(id, given);
   if (asked?.framed === true) return goesOnFilling(services, id, current);
   if (given.confirmed || asked?.board === true) {
-    if (!services.runs.working(id)) void services.runs.goOn(id, link);
+    const now = askedBy(asker, services.runs.stillCurrent(id));
+    if (!services.runs.working(id)) void services.runs.goOn(id, link, undefined, now);
   } else if (asked !== undefined) {
     const { workspace, changed } = services;
     const told = { workspace, changed, appLanguage: () => services.settings().language };
     const turn = jobTurnOf(told, id, link);
-    void services.runs.turnThenFit({ application: id, link, turn });
+    void services.runs.turnThenFit({ application: id, link, turn, allowed: asker.still });
   }
 }
 
@@ -303,11 +308,11 @@ async function tailorAndFill(
 }
 
 function serveRecord(window: BrowserWindow, services: JobServices): void {
-  handle(window, CHANNELS.moveApplication, MoveSchema, (move) =>
-    moved(services, services.runs.moves, move).catch((error: unknown) => {
+  handle(window, CHANNELS.moveApplication, MoveSchema, (move, asker) =>
+    moved(services, services.runs.moves, move, asker).catch((error: unknown) => {
       // The row menu names the job even after the person opens a different one.
       if (move.fromRow && move.status === "archived") throw error;
-      services.actionFailed(error);
+      asker.failed(services.actionFailed)(error);
       return false;
     }),
   );
@@ -356,9 +361,9 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
       services.changed(Number(application));
     else services.actionFailed(error);
   };
-  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) =>
-    ordered(choice.application, (current) => tailorAndFill(services, choice, current)).catch(
-      cardFailed(choice.application),
+  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice, asker) =>
+    ordered(choice.application, (current) => tailorAndFill(services, choice, current), asker).catch(
+      asker.failed(cardFailed(choice.application)),
     ),
   );
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) =>
@@ -367,9 +372,9 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
   handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) =>
     services.held.send(Number(application), form).catch(services.actionFailed),
   );
-  handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry) =>
-    ordered(retry.application, (current) => again(services, retry, current)).catch(
-      services.actionFailed,
+  handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry, asker) =>
+    ordered(retry.application, (current) => again(services, retry, current), asker).catch(
+      asker.failed(services.actionFailed),
     ),
   );
   handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, (id) =>
@@ -387,13 +392,13 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) =>
     pickAgent(services, pick).catch(services.actionFailed),
   );
-  handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) =>
-    ordered(given.application, (current) => answer(services, given, current)).catch(
-      cardFailed(given.application),
+  handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given, asker) =>
+    ordered(given.application, (current) => answer(services, given, current, asker), asker).catch(
+      asker.failed(cardFailed(given.application)),
     ),
   );
-  handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) =>
-    runs.skip(Number(id)).catch(cardFailed(id)),
+  handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id, asker) =>
+    runs.skip(Number(id)).catch(asker.failed(cardFailed(id))),
   );
 }
 
@@ -422,10 +427,14 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   serveTailored(window, services, ordered, (id, current) =>
     againUnlessAtWork(services, id, current),
   );
-  const answered = (given: Reply) =>
-    ordered(given.application, (current) => answeredQuestion(services, answering, given, current));
-  handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (reply) =>
-    answered({ application: reply.application, ...givenAnswer(reply) }),
+  const answered = (given: Reply, asker: Asker) =>
+    ordered(
+      given.application,
+      (current) => answeredQuestion(services, queueOf(answering, asker), given, current),
+      asker,
+    );
+  handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (reply, asker) =>
+    answered({ application: reply.application, ...givenAnswer(reply) }, asker),
   );
   handle(window, CHANNELS.answerQuestionPictures, PicturedAnswerSchema, answered);
   serveMessages(window, services, ordered);

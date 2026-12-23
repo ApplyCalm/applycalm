@@ -5,6 +5,7 @@ import type { BrowserWindow } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { CvAskSchema, CvSwitchesSchema } from "../shared/cv-ask.ts";
 import { CvApprovalSchema } from "../shared/job.ts";
+import { type Asker, queueOf } from "./asker.ts";
 import { approveCv } from "./cv-approve.ts";
 import { askCvChanges } from "./cv-ask.ts";
 import { handle } from "./ipc.ts";
@@ -29,12 +30,14 @@ export function serveTailored(
   // After a failed save the page reads the card again, which drops a change that no longer fits.
   // What the person decided starts the turn it makes due. Decisions go one at a time, so a second
   // approval finds the first kept and writes no file over its CV.
-  const decided = (application: string, decide: () => Promise<boolean>) => {
+  const decided = (application: string, asker: Asker, decide: () => Promise<boolean>) => {
     const id = Number(application);
     const sameJob = runs.stillCurrent(id);
-    return ordered(application, async (current) => {
+    const step = async (current: Current) => {
       try {
-        const kept = await deciding.inTurn(async () => !(await agents(id)) && decide());
+        const kept = await queueOf(deciding, asker).inTurn(
+          async () => !(await agents(id)) && decide(),
+        );
         if (!kept) return false;
         if (!current()) await services.workspace(notePausedApproval(id, !sameJob()));
       } finally {
@@ -42,17 +45,20 @@ export function serveTailored(
       }
       if (current() && !runs.working(id)) goOn(id, current);
       return true;
-    });
+    };
+    return ordered(application, step, asker);
   };
-  handle(window, CHANNELS.approveCv, CvApprovalSchema, (request) =>
-    decided(request.application, () => approveCv(services.files, request)),
+  handle(window, CHANNELS.approveCv, CvApprovalSchema, (request, asker) =>
+    decided(request.application, asker, () => approveCv(services.files, request, asker)),
   );
-  handle(window, CHANNELS.askCvChanges, CvAskSchema, (ask) =>
-    decided(ask.application, () => askCvChanges(services.files, ask)),
+  handle(window, CHANNELS.askCvChanges, CvAskSchema, (ask, asker) =>
+    decided(ask.application, asker, () => askCvChanges(services.files, ask)),
   );
   // It asks for no turn, so it is no request on the application, which would take Continue away. A
   // turn at work read the switches as it started, so one moved since is for the next try.
-  handle(window, CHANNELS.keepCvSwitches, CvSwitchesSchema, ({ application, dropped }) =>
-    services.workspace(keepSwitches(Number(application), dropped)).catch(services.actionFailed),
+  handle(window, CHANNELS.keepCvSwitches, CvSwitchesSchema, ({ application, dropped }, asker) =>
+    services
+      .workspace(keepSwitches(Number(application), dropped))
+      .catch(asker.failed(services.actionFailed)),
   );
 }

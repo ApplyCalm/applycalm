@@ -169,7 +169,7 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
   const { inspecting } = services.signIns;
   const overview = (account: CodexAccountRef, home?: string) =>
     inspecting.inTurn(() => overviewOf(services, account, { home }));
-  handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, overview);
+  handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, (account) => overview(account));
   handle(window, CHANNELS.signOutCodex, CodexLoginTargetSchema, (request) =>
     signOutOf(services, request),
   );

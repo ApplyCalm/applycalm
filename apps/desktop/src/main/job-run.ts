@@ -138,7 +138,7 @@ export type TurnWords = Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | 
  * it has them, as the fit, tailoring and filling do. Without them it has the first turn's: the
  * browser and the job's tools, and nothing that reads the profile.
  */
-export interface TurnScope {
+export interface TurnScope extends Pick<HandoverChecks, "allowed"> {
   readonly application: number;
   readonly handBack?: Driven;
   readonly sequence?: FillSequence;
@@ -175,13 +175,14 @@ export interface TurnScope {
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
-export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed>;
+export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed> & Pick<TurnScope, "allowed">;
 
 /**
  * Whether a request still stands, as a save asks, and whether the person pressed no Send it on its
  * application's forms since it was asked, as a turn that would take the tab asks too (Next 335).
+ * A phone's request says whether the person still allows the phone, which each turn it starts asks.
  */
-export type Current = (() => boolean) & { readonly unsent: () => boolean };
+export type Current = (() => boolean) & { unsent: () => boolean } & Pick<TurnScope, "allowed">;
 
 /**
  * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
@@ -485,7 +486,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   const unlessAtWork = (current: Current, handBack?: Driven): NextTurns => ({
     ...next,
     runTurn: (scope) => {
-      const asked = { ...scope, unsent: current.unsent };
+      const asked = { ...scope, unsent: current.unsent, allowed: current.allowed };
       const fill = handBack && "fillSite" in scope ? { ...asked, handBack } : asked;
       return queued(fill, () => freeFor(runs, scope, handBack) && current());
     },
@@ -494,7 +495,8 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     ...next,
     runTurn: (scope) => {
       const free = () => current() && !activityOf(runs, scope.application).working;
-      return queued({ ...scope, unsent: current.unsent }, () => !("fillSite" in scope) || free());
+      const { unsent, allowed } = current;
+      return queued({ ...scope, unsent, allowed }, () => !("fillSite" in scope) || free());
     },
   });
   return { next, unlessAtWork, stillCurrent, retry, anyWorking };

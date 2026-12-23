@@ -88,6 +88,7 @@ const NeedsYou = Schema.Struct({
     }),
   ),
 });
+export type NeedsYou = typeof NeedsYou.Type;
 
 /** The desktop's `job:changed`: something about this application is new, so ask for it again. */
 const JobChanged = Schema.Struct({ type: Schema.Literal("jobChanged"), application: Application });
@@ -109,8 +110,9 @@ const BrowserState = Schema.Struct({
 });
 
 /**
- * A call of the desktop's own that the phone may make, by the name the desktop's page uses. A name
- * that is not here does not exist for a phone.
+ * What a phone may ask for, by the name the desktop's page uses. A name that is not here does not
+ * exist for a phone. Which of them the desktop carries out is its own list (phone-calls.ts), and
+ * the rest wait for the live tab.
  */
 export const CallName = Schema.Literals([
   "getJob",
@@ -133,6 +135,7 @@ export const CallName = Schema.Literals([
   "showTab",
   "moveApplication",
 ]);
+export type CallName = typeof CallName.Type;
 
 const Call = Schema.Struct({
   type: Schema.Literal("call"),

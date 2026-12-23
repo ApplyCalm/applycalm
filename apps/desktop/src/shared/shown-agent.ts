@@ -1,5 +1,6 @@
 // The AI a new application goes to, as the page shows it when the person presses Send. The main
 // process starts nothing when Settings names another by then (PROGRESS, Next 361).
+import { type CliProvider, cliSearches } from "@applycalm/harness-bridge/cli/provider";
 import { Schema } from "effect";
 import { SentLinkSchema } from "./job.ts";
 import { type SavedSearch, SearchIdSchema } from "./searches.ts";
@@ -41,6 +42,10 @@ export function shownAgentOf({ piModel, openCode, cliModel }: StartsWith): Shown
   if (cli !== undefined && cliModel !== undefined) return { provider: cli, model: cliModel };
   return { provider: "codex", model: null };
 }
+
+/** Whether the agent works only from a job link, as it can't search for a job named in words. */
+export const linkOnly = ({ pi, cli }: { pi?: true; cli?: CliProvider | undefined }): boolean =>
+  pi === true || (cli !== undefined && !cliSearches(cli));
 
 export const sameAgent = (one: ShownAgent, other: ShownAgent): boolean =>
   one.provider === other.provider && one.model === other.model;
