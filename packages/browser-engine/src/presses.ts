@@ -3,6 +3,7 @@
 // on 2026-12-03. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
 import { personActs } from "./agent-press.ts";
+import { type HeardInput, isSentAs, type SentInput } from "./sent-input.ts";
 
 /** How long a press counts for what the page then sends, as Chromium counts a press. */
 export const PRESS_COUNTS_MS = 5000;
@@ -14,7 +15,7 @@ interface Press {
 }
 
 const pressed = new WeakMap<WebContents, Press>();
-/** How many times the person's presses in a page ended at once, by Hand back or a fill turn's start. */
+/** How many times the person's presses in a page ended at once: by Hand back, pointing or a fill turn's start. */
 const ended = new WeakMap<WebContents, number>();
 const actingOn = new WeakMap<WebContents, number>();
 // The tabs the agent drives, each with the watch that drives it, and each press that took a tab
@@ -67,16 +68,21 @@ export const agentActing = (): boolean => running > 0;
 /** Whether an act of the agent's runs on `page` now. */
 export const agentActsOn = (page: WebContents): boolean => (actingOn.get(page) ?? 0) > 0;
 
-// How many inputs the relay sends to each page now, for Playwright.
-const sending = new WeakMap<WebContents, number>();
+// The inputs the relay sends to each page now, for Playwright.
+const sending = new WeakMap<WebContents, Set<SentInput>>();
 
-/** Sends `page` an input for Playwright, which Chromium has heard once `send` ends. */
-export async function sendsInput<A>(page: WebContents, send: () => Promise<A>): Promise<A> {
-  sending.set(page, (sending.get(page) ?? 0) + 1);
+/** Sends `page` the `input` of Playwright's, which Chromium has heard once `send` ends. */
+export async function sendsInput<A>(
+  page: WebContents,
+  input: SentInput,
+  send: () => Promise<A>,
+): Promise<A> {
+  const inputs = sending.get(page) ?? new Set();
+  sending.set(page, inputs.add(input));
   try {
     return await send();
   } finally {
-    sending.set(page, (sending.get(page) ?? 1) - 1);
+    inputs.delete(input);
   }
 }
 
@@ -85,7 +91,35 @@ export async function sendsInput<A>(page: WebContents, send: () => Promise<A>): 
  * its element sends none, so a press then is the person's.
  */
 export const agentPresses = (page: WebContents): boolean =>
-  agentActsOn(page) && (sending.get(page) ?? 0) > 0;
+  agentActsOn(page) && (sending.get(page)?.size ?? 0) > 0;
+
+/**
+ * Whether the input `page` hears now is one an act of the agent's sends, by its kind, its key and
+ * its place, as the person's own can come while the agent's is under way.
+ */
+export const agentSends = (page: WebContents, heard: HeardInput): boolean =>
+  agentActsOn(page) && [...(sending.get(page) ?? [])].some((input) => isSentAs(input, heard));
+
+// How many times the person points at a field of each page now.
+const pointedAt = new WeakMap<WebContents, number>();
+
+/**
+ * The person points at a field of `page` until what this returns runs. The app takes their presses
+ * from the page meanwhile, and one that reached it all the same counts for no form the page sends,
+ * nor does one they made before.
+ */
+export function personPoints(page: WebContents): () => void {
+  endPresses(page);
+  pointedAt.set(page, (pointedAt.get(page) ?? 0) + 1);
+  let over = false;
+  return () => {
+    if (over) return;
+    over = true;
+    pointedAt.set(page, (pointedAt.get(page) ?? 1) - 1);
+  };
+}
+
+const isPointedAt = (page: WebContents): boolean => (pointedAt.get(page) ?? 0) > 0;
 
 /**
  * Runs `move`, a step of the agent's such as opening a page, which sends no input. A press before
@@ -145,11 +179,13 @@ export function personTakes(page: WebContents, by: object, press?: object): void
 /**
  * Notes, from now on, the time `now` gives for each press of the person's in `page`. A press while
  * an act runs on any tab is not noted, as that act's page may send this one's form. Nor is the
- * press that takes the tab from the agent, which the watch of who drives it may hear first.
+ * press that takes the tab from the agent, which the watch of who drives it may hear first, nor
+ * any while the person points at a field.
  */
 export function watchPresses(page: WebContents, now: () => number): void {
   const input = (event: Heard, seen: Seen) => {
-    if (!pressesIn(event, seen) || agentActing() || driven.has(page) || taking.has(seen)) return;
+    if (!pressesIn(event, seen) || agentActing() || isPointedAt(page)) return;
+    if (driven.has(page) || taking.has(seen)) return;
     pressed.set(page, { at: now(), acts: started });
     personActs(page);
   };
