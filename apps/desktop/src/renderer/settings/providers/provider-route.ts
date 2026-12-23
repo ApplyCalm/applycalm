@@ -14,3 +14,11 @@ export function providerInRoute(route: string): {
   if (named === undefined) return { id: "codex", rest: [] };
   return { id: named, rest: parts.slice(at + 2) };
 }
+
+/** The agent that failed, in the address of the list of the others, as "settings/others/codex". */
+export function failedInRoute(route: string): ProviderId | undefined {
+  const parts = route.split("/");
+  const at = parts.indexOf("settings");
+  if (at < 0 || parts[at + 1] !== "others") return undefined;
+  return PROVIDER_IDS.find((id) => id === parts[at + 2]);
+}

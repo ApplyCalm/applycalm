@@ -26,7 +26,7 @@ import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
-import { providerInRoute } from "./settings/providers/provider-route.ts";
+import { failedInRoute, providerInRoute } from "./settings/providers/provider-route.ts";
 import { isSettings, sectionInRoute } from "./settings/sections.ts";
 import { SettingsContent } from "./settings/SettingsContent.tsx";
 import { SettingsWindow } from "./settings/SettingsWindow.tsx";
@@ -85,6 +85,7 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
             visible={section === "providers"}
             state={state}
             selected={id}
+            failed={failedInRoute(route)}
             selectedAccount={account}
           />
         }

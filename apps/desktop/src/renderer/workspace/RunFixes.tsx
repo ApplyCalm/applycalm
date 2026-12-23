@@ -4,6 +4,7 @@ import { Bot, Download, type LucideIcon, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { useFrameData } from "../frame/frame-data.ts";
+import type { ProviderId } from "../../shared/providers.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import { type Fix, fixesOf } from "./run-fixes.ts";
 
@@ -38,7 +39,14 @@ export function SettingsLink({ icon, size = "small", page, words }: SettingsLink
   );
 }
 
-function FixButton({ fix, menu }: { readonly fix: Fix; readonly menu: boolean }) {
+interface FixButtonProps {
+  readonly fix: Fix;
+  readonly menu: boolean;
+  /** The agent that failed, which the list of the others leaves shut. */
+  readonly failed: ProviderId | undefined;
+}
+
+function FixButton({ fix, menu, failed }: FixButtonProps) {
   const { t } = useTranslation();
   if (fix.kind === "install" || fix.kind === "open") {
     const name = providerName(t, fix.provider);
@@ -52,11 +60,13 @@ function FixButton({ fix, menu }: { readonly fix: Fix; readonly menu: boolean })
       />
     );
   }
-  const words = fix.kind === "agent" ? t("run.fix.agent") : t("run.fix.menu");
-  if (!menu) return <SettingsLink icon={Bot} page="" words={words} />;
+  if (!menu) {
+    const page = failed === undefined ? "" : `/others/${failed}`;
+    return <SettingsLink icon={Bot} page={page} words={t("run.fix.all")} />;
+  }
   return (
     <Button size="small" icon={Bot} onClick={openAgentMenu}>
-      {words}
+      {fix.kind === "agent" ? t("run.fix.agent") : t("run.fix.menu")}
     </Button>
   );
 }
@@ -68,10 +78,11 @@ type RunFixesProps = Parameters<typeof fixesOf>[1] & {
 export function RunFixes({ reason, ...ended }: RunFixesProps) {
   const fixes = fixesOf(reason, ended);
   if (fixes.length === 0) return null;
+  const failed = fixes.find((fix) => "provider" in fix)?.provider;
   return (
     <div className="flex flex-wrap items-center gap-2" data-part="run-fixes">
       {fixes.map((fix) => (
-        <FixButton key={fix.kind} fix={fix} menu={ended.menu} />
+        <FixButton key={fix.kind} fix={fix} menu={ended.menu} failed={failed} />
       ))}
     </div>
   );

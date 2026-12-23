@@ -322,6 +322,7 @@ interface LiveProvidersProps {
   readonly visible: boolean;
   readonly state: SettingsState;
   readonly selected: ProviderId;
+  readonly failed?: ProviderId | undefined;
   /** The Codex account the address names, if any. */
   readonly selectedAccount: string | undefined;
 }
@@ -437,7 +438,7 @@ export function useLiveProviders({
 }
 
 const CheckedProviders = (props: LiveProvidersProps) => (
-  <ProvidersSection {...useLiveProviders(props)} />
+  <ProvidersSection {...useLiveProviders(props)} failed={props.failed} />
 );
 
 /**

@@ -5,7 +5,7 @@ import {
   type ProvidersActions,
   ProvidersSection,
 } from "../settings/providers/ProvidersSection.tsx";
-import { providerInRoute } from "../settings/providers/provider-route.ts";
+import { failedInRoute, providerInRoute } from "../settings/providers/provider-route.ts";
 import { useState } from "react";
 import {
   ACCOUNTS,
@@ -168,6 +168,7 @@ export function PreviewProviders({
       read={variant.read}
       now={NOW}
       selected={id}
+      failed={failedInRoute(route)}
       selectedAccount={account?.id}
       codex={signedOut === "codex" ? CODEX_SIGNED_OUT : variant.codex}
       signingOut={undefined}

@@ -1,11 +1,12 @@
 import { RefreshCw } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon, IconButton } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
 import type { ProviderId } from "../../../shared/providers.ts";
 import type { AccountColour } from "../../../shared/settings.ts";
 import { ColourDot } from "../../account-colour.tsx";
 import { useFrameData } from "../../frame/frame-data.ts";
+import { placeOf } from "./other-agent.ts";
 import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./provider-words.ts";
 
 /** What the list says about one provider, or about one of the Codex accounts the person added. */
@@ -48,7 +49,6 @@ export function Version({ version }: { readonly version: string }) {
 function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: boolean }) {
   const { t } = useTranslation();
   const { base } = useFrameData();
-  const place = row.account === undefined ? row.id : `codex/${row.account.id}`;
   const name =
     row.account === undefined
       ? providerName(t, row.id)
@@ -58,7 +58,7 @@ function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: 
         });
   return (
     <a
-      href={`${base}settings/${place}`}
+      href={`${base}settings/${placeOf(row)}`}
       aria-current={selected ? "true" : undefined}
       className={`flex h-14 items-center gap-3 px-4 hover:bg-sunken aria-[current=true]:bg-lit ${RING}`}
     >
@@ -78,8 +78,8 @@ function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: 
 
 interface ProvidersPanelProps {
   readonly rows: readonly ProviderRow[];
-  /** The key of the row whose settings show. */
-  readonly selected: string;
+  /** The key of the row whose settings show, if one is open. */
+  readonly selected: string | undefined;
   /** How long ago the providers were checked, in words, or undefined when no check answered. */
   readonly checked: string | undefined;
   readonly checking: boolean;
@@ -102,18 +102,21 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
       data-part="providers"
       className="@container/providers flex w-full max-w-4xl flex-col gap-3"
     >
-      <div className="flex min-h-8 items-center justify-between gap-4 px-4">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4">
         <h2 id={heading} className="text-heading font-medium text-ink">
           {t("settings.providers.title")}
         </h2>
         <div className="flex items-center gap-2 text-small text-ink-muted">
           {checked === undefined ? null : <span role="status">{checked}</span>}
-          <IconButton
+          <Button
+            size="small"
             icon={RefreshCw}
-            name={t("settings.providers.refresh")}
+            className="disabled:text-line-strong disabled:hover:bg-raised"
             disabled={props.checking}
             onClick={props.onRefresh}
-          />
+          >
+            {t("settings.providers.refresh")}
+          </Button>
         </div>
       </div>
       <div className="flex flex-col overflow-hidden rounded-card border border-line bg-raised @min-[48rem]/providers:flex-row">
