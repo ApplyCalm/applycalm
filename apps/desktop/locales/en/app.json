@@ -40,7 +40,7 @@
       "label": "Level of detail",
       "simple": "Simple",
       "detailed": "Detailed",
-      "description": "How much each run of the agent shows. Detailed adds everything it did in ApplyCalm and what came of it, without the words it typed."
+      "description": "How much of the agent's work you see. Detailed adds everything it did in ApplyCalm and whether it worked. It never shows what the agent typed."
     },
     "browserLook": {
       "label": "Pages in the browser",
@@ -642,6 +642,7 @@
     "cvVersion": "{{cv}}, v{{version}}"
   },
   "feed": {
+    "notDone": "Not done.",
     "previewDocument": "Preview text from {{name}}",
     "hideDocument": "Hide text from {{name}}",
     "loadingDocument": "Opening text…",
@@ -732,7 +733,7 @@
       "askPerson": "Asked you a question",
       "tellPerson": "Wrote to you",
       "handOver": "Handed the browser to you",
-      "readPlaybook": "Read ApplyCalm's notes on this kind of form",
+      "readPlaybook": "Looked for ApplyCalm's notes on this kind of form",
       "preparePack": "Prepared your CV and answers",
       "draftEmail": "Drafted the email",
       "startHelper": "Started a helper",
@@ -761,7 +762,7 @@
       "askPerson": "Tried to ask you a question",
       "tellPerson": "Tried to write to you",
       "handOver": "Tried to hand the browser to you",
-      "readPlaybook": "Tried to read ApplyCalm's notes on this kind of form",
+      "readPlaybook": "Tried to look for ApplyCalm's notes on this kind of form",
       "preparePack": "Tried to prepare your CV and answers",
       "draftEmail": "Tried to draft the email",
       "startHelper": "Tried to start a helper",
@@ -771,6 +772,7 @@
       "personsTab": "The browser was yours.",
       "personsButton": "Only you press that button.",
       "pageSends": "The page then tried to send the form, and ApplyCalm stopped it.",
+      "sendsNotHeld": "The page tried to send the form. ApplyCalm stopped it, and saw no sign that the answer was kept.",
       "personsField": "Only you fill that kind of field.",
       "siteNotConfirmed": "You have not confirmed that site.",
       "boxWaits": "The page showed a box that waits for your answer.",

@@ -44,6 +44,7 @@ export const CallCame = Schema.Literals([
   "personsTab",
   "personsButton",
   "pageSends",
+  "sendsNotHeld",
   "personsField",
   "siteNotConfirmed",
   "boxWaits",

@@ -1,7 +1,7 @@
 // One run of the agent in the feed, and its steps. A step opens as T3 Code's work row does
 // (TimelineWorkEntryRow.tsx) when its detail is cut or the search has links to show.
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronRight, CircleAlert, LoaderCircle } from "lucide-react";
 import {
   useContext,
   useLayoutEffect,
@@ -147,6 +147,22 @@ function useStepButton(
   return { button, opens, reading, onBlur: () => setReading(false) };
 }
 
+/** What stands before a step's words: that it is at work, or that its call did not go. */
+function StepMark({ live, failed }: { readonly live: boolean; readonly failed: boolean }) {
+  const { t } = useTranslation();
+  if (live)
+    return (
+      <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
+    );
+  if (!failed) return null;
+  return (
+    <>
+      <Icon icon={CircleAlert} className="text-attention" />
+      <span className="sr-only">{t("feed.notDone")}</span>
+    </>
+  );
+}
+
 function Step(props: StepProps) {
   const { row, live } = props;
   const { t } = useTranslation();
@@ -154,6 +170,8 @@ function Step(props: StepProps) {
     "did" in row ? callWords(t, row) : { label: stepWords(t, row.step), detail: row.detail };
   // The reason a call was refused is what its row is for, so it stands whole from the start.
   const refused = "did" in row && row.came !== "done";
+  // An act whose page then tried to send its form went, so its row has a reason and no mark.
+  const failed = refused && row.came !== "pageSends";
   const open = props.open || refused;
   const { detail, cut } = useCut(open, words.detail);
   const { button, opens, reading, onBlur } = useStepButton(props, words.detail, cut);
@@ -179,12 +197,7 @@ function Step(props: StepProps) {
       >
         <When at={row.at} />
         <span className={`w-4 shrink-0 ${open ? "mt-0.5 self-start" : "self-center"}`}>
-          {live ? (
-            <Icon
-              icon={LoaderCircle}
-              className="animate-spin text-accent motion-reduce:animate-none"
-            />
-          ) : null}
+          <StepMark live={live} failed={failed} />
         </span>
         <span className={words.detail === undefined ? "min-w-0" : "shrink-0"}>{words.label}</span>
         {words.detail === undefined ? null : (
@@ -255,7 +268,7 @@ export function Run({ item, fold }: RunProps) {
       }}
     >
       <Collapsible.Trigger
-        className={`group flex h-7 items-center gap-2 rounded-control text-small text-ink-muted hover:text-ink ${FOCUS}`}
+        className={`group flex h-7 items-center gap-2 rounded-control text-start text-small text-ink-muted hover:text-ink ${FOCUS}`}
       >
         <When at={item.at} />
         <Icon

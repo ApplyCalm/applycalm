@@ -93,6 +93,14 @@ void test("a field or file whose page then tried to send its form is one row, wi
   ]);
 });
 
+void test("a choice the page did not say it kept takes no field from the step before it", () => {
+  const events = [filled("Country", 3), call("choose", 3), call("choose", 5, "sendsNotHeld")];
+  assert.deepEqual(stepsOf(events, true), [
+    { ...row("choose", 3), detail: "Country" },
+    row("choose", 5, "sendsNotHeld"),
+  ]);
+});
+
 void test("a step that already tells of a call is shown once, and a call with no step of its own shows", () => {
   const read: FeedEvent = { kind: "step", step: "readJob", at: at(3) };
   assert.deepEqual(stepsOf([read, call("keepJob", 4), call("keepJob", 5, "failed")], true), [

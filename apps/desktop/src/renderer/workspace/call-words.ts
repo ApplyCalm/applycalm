@@ -68,6 +68,7 @@ const cameWords = (t: TFunction): Record<Exclude<CallCame, "done">, string> => (
   personsTab: t("feed.came.personsTab"),
   personsButton: t("feed.came.personsButton"),
   pageSends: t("feed.came.pageSends"),
+  sendsNotHeld: t("feed.came.sendsNotHeld"),
   personsField: t("feed.came.personsField"),
   siteNotConfirmed: t("feed.came.siteNotConfirmed"),
   boxWaits: t("feed.came.boxWaits"),
