@@ -5,8 +5,19 @@ export interface StartOptions {
   readonly siteHere?: string;
   /** A file that starts the main process in place of the packed app's own. */
   readonly main?: string;
+  /** Draws without the graphics card, as a virtual Mac does, such as those CI runs on. */
+  readonly withoutGpu?: boolean;
 }
 
 /** Sends `site` to this computer, and finds no other site. */
-export const resolverRules = (site: string): string =>
+const resolverRules = (site: string): string =>
   `--host-resolver-rules=MAP ${site} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`;
+
+/** What Chromium is started with for these options. */
+export const switchesOf = (
+  siteHere: StartOptions["siteHere"],
+  withoutGpu: StartOptions["withoutGpu"],
+): string[] => [
+  ...(siteHere === undefined ? [] : [resolverRules(siteHere)]),
+  ...(withoutGpu === true ? ["--disable-gpu"] : []),
+];

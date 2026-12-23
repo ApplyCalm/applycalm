@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
+import type { SheetScale } from "../../shared/cv-sheet.ts";
+import { scaleFor } from "./card-scale.ts";
 
 /** The picture drawn of one CV, or that it could not be drawn. */
 export type Drawn =
@@ -23,45 +25,37 @@ function once(draw: Draw): Draw {
   };
 }
 
-// A template's card and the sheet under it show one CV, which the main process draws once.
-const page = once((cv) => window.applycalm.cvSheet(cv));
+/** Draws the CV's page at one scale. A card and the preview that ask for the same share it. */
+const pageAt = (scale: SheetScale): Draw => once((cv) => window.applycalm.cvSheet({ cv, scale }));
 
-// How many times smaller than on the page each picture for a card is.
-const SHRUNK = [1, 2, 4];
-
-/**
- * The square at the top of the page, half as wide as the page, on the side the CV's lines start at.
- * It comes at three sizes, as a srcset. The browser skips rows when it makes a picture more than
- * twice as small, and thin lines with them.
- */
-const corner = once(async (cv) => {
-  const image = new Image();
-  image.src = await page(cv);
-  await image.decode();
-  const side = Math.floor(image.naturalWidth / 2);
-  const from = cv.direction === "rtl" ? image.naturalWidth - side : 0;
-  const sizes = SHRUNK.map(async (times) => {
-    const width = Math.round(side / times);
+/** The square at the top of the page, half as wide as it, on the side the CV's lines start at. */
+const cornerOf = (page: Draw): Draw =>
+  once(async (cv) => {
+    const image = new Image();
+    image.src = await page(cv);
+    await image.decode();
+    const side = Math.floor(image.naturalWidth / 2);
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = width;
-    const small = await createImageBitmap(image, from, 0, side, side, {
-      resizeWidth: width,
-      resizeHeight: width,
-      resizeQuality: "high",
-    });
-    const pen = canvas.getContext("bitmaprenderer");
-    if (pen === null) throw new Error("The page has no canvas to shrink a picture on");
-    pen.transferFromImageBitmap(small);
-    return `${canvas.toDataURL()} ${width}w`;
+    canvas.width = side;
+    canvas.height = side;
+    const pen = canvas.getContext("2d");
+    if (pen === null) throw new Error("The page has no canvas to cut a picture on");
+    pen.drawImage(image, cv.direction === "rtl" ? side - image.naturalWidth : 0, 0);
+    return canvas.toDataURL();
   });
-  return (await Promise.all(sizes)).join(", ");
-});
+
+const page = pageAt(2);
+const CORNERS: Record<SheetScale, Draw> = {
+  2: cornerOf(page),
+  1: cornerOf(pageAt(1)),
+  0.5: cornerOf(pageAt(0.5)),
+};
 
 /** The last picture drawn, which is of another CV until this one's is there. */
-function useDrawn(cv: PrintableCv, draw: Draw): Drawn | undefined {
+function useDrawn(cv: PrintableCv, draw: Draw | undefined): Drawn | undefined {
   const [drawn, setDrawn] = useState<Drawn | undefined>(undefined);
   useEffect(() => {
+    if (draw === undefined) return undefined;
     let open = true;
     const show = async () => {
       try {
@@ -84,5 +78,9 @@ function useDrawn(cv: PrintableCv, draw: Draw): Drawn | undefined {
 /** The CV's printed page. */
 export const usePicture = (cv: PrintableCv): Drawn | undefined => useDrawn(cv, page);
 
-/** The top corner of the CV's printed page, as a srcset for a small square picture. */
-export const useCorner = (cv: PrintableCv): Drawn | undefined => useDrawn(cv, corner);
+/**
+ * The top corner of the CV's printed page, drawn for a card `width` of the screen's own pixels
+ * wide. Nothing is drawn until the card has a width.
+ */
+export const useCorner = (cv: PrintableCv, width: number | undefined): Drawn | undefined =>
+  useDrawn(cv, width === undefined ? undefined : CORNERS[scaleFor(width)]);
