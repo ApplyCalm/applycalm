@@ -32,6 +32,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
 - 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
 - 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
+- 2026-12-23 Keep one follow-up reminder for each Applied application, as a day of the person's calendar that ends when the application moves on.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
 - 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
 - 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
@@ -54,3 +55,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
 - 2026-12-23 Keep how a turn's own tools end it in a file of its own, as the file it was in had grown past its limit.
 - 2026-12-23 Keep a finished turn finished when Antigravity cancels a second message unread.
+- 2026-12-23 Queue a message with Shift too when the agent at work takes no words.
+- 2026-12-23 Keep every file of a queued message when one of them can't be removed.
+- 2026-12-23 Explain in the contributor guide what each job asks for and how a change gets merged.
+- 2026-12-23 Take the pictures of waiting messages again, with the changed words, the narrow pane and the new shortcut.
+- 2026-12-23 Leave the bubble of a message the agent has read at the size it had, and keep a waiting one within it.
+- 2026-12-23 Queue a message with Shift too where Cmd or Ctrl with Enter sends, and list the key in Settings.
+- 2026-12-23 Tell the next turn what was read after a handoff as new.
