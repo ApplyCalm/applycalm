@@ -17,7 +17,7 @@ export type Stays = "default" | "inUse" | "favorite";
 /**
  * Why a model of a source stays in the menu, as in T3 Code, or the menu would lack what it names:
  * Settings names it for new applications, the application runs on it, or it is a favorite. With no
- * model named or picked, that is the provider's `own`.
+ * model picked, that is the provider's `own`, and with none named, Codex's.
  */
 export function staysIn(
   defaults: ReadonlyMap<string, string>,
@@ -27,7 +27,8 @@ export function staysIn(
   return (id, model, own = false) => {
     const source = entrySource(id);
     const names = (named: string | null) => (named === null ? own : named === model);
-    if (names(defaults.get(source) ?? null)) return "default";
+    const starts = defaults.size === 0 ? source === "codex" && own : defaults.get(source) === model;
+    if (starts) return "default";
     if (agent !== undefined && entrySource(sourceOf(agent)) === source && names(agent.model))
       return "inUse";
     const starred = favorites.some(
