@@ -27,8 +27,13 @@ export async function steeredClaude(folder: string, scenario: string) {
     // Claude Code lists its tools again as it begins a reply of its own to the words.
     if (scenario === "steer-again") begins(["mcp__applycalm__ac_ping"]);
     if (scenario === "steer-unlocked") begins(["mcp__applycalm__ac_ping", "Bash"]);
-    if (scenario === "steer-cut")
-      print({ ...ended, is_error: true, terminal_reason: "aborted_streaming" });
+    const cut = () => print({ ...ended, is_error: true, terminal_reason: "aborted_streaming" });
+    if (scenario === "steer-cut" || scenario === "steer-cut-dropped") cut();
+    if (scenario === "steer-read-cut") told("started");
+    if (scenario === "steer-read-cut") cut();
+    if (scenario === "steer-cut-dropped") told("cancelled");
+    // Claude Code has nothing more to say here, and waits for its input to go on.
+    if (scenario === "steer-read-cut" || scenario === "steer-cut-dropped") continue;
     if (scenario === "steer-refused") told("refused");
     if (["steer", "steer-cut", "steer-again"].includes(scenario)) told("started");
     print(ended);

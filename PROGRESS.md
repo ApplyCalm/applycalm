@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
 - 2026-12-23 Attach a paste too long for a message as a text file.
 - 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
+- 2026-12-23 End a Claude Code turn that is cut off with no words waiting.
 - 2026-12-23 Wait up to two seconds for Kiro's answer about words sent as its turn ends.
 - 2026-12-23 Start a Claude Code turn once however often it lists its tools.
 - 2026-12-23 Keep a message queued when its files cannot be removed.
@@ -62,4 +63,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Take only the keys the shortcuts page shows: Cmd+Enter alone sends on a Mac, a comma or a minus counts by what it types, and F6 stops at the browser's bar.
 - 2026-12-23 Count Shift, Alt and their like alone as no press, as Cmd and Ctrl, and test that a shortcut the app takes leaves the watch of a sent form on.
 - 2026-12-23 Add the Slate, Pine and Plum colours to Settings, and leave custom CSS out because it could hide the guard's questions.
-- 2026-12-23 Tell a screen reader what an application needs, and keep the keyboard by the feed when a card loses its button.
