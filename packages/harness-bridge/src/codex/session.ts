@@ -32,6 +32,7 @@ import {
 } from "./lockdown.ts";
 import { AccountAnswer, ConfigUnread, type Provider } from "./provider.ts";
 import type { HarnessTurn, SearchTurn, TurnPicture } from "../harness.ts";
+import { type Steers, steersOf } from "../steer.ts";
 import { startCodex } from "./process.ts";
 import { checkPictures, modelTraits, type TurnChoice } from "./traits.ts";
 import { CodexTurnFailed, type LastError, lastError, whyFailed } from "./turn-failure.ts";
@@ -268,6 +269,29 @@ const addressesOf = (params: unknown, turnId: string) =>
     return (results ?? []).flatMap((result) => (hasAddress(result) ? [result.url] : []));
   });
 
+const TurnSteered = Schema.Struct({ turnId: Schema.String });
+const isSentMessage = Schema.is(
+  Schema.Struct({ type: Schema.Literal("userMessage"), clientId: Schema.String }),
+);
+
+/** Sends the person's words into turn `turnId`, as T3 Code steers Codex, under the id `id`. */
+const steerWith = (client: CodexClient, threadId: string, expectedTurnId: string) => {
+  const steer = (clientUserMessageId: string, text: string) => {
+    const input = [{ type: "text", text }];
+    const params = { threadId, clientUserMessageId, expectedTurnId, input };
+    return Effect.runPromise(client.request("turn/steer", params, TurnSteered));
+  };
+  return steer;
+};
+
+// Codex can take words and stop before the agent reads them. Only their own item in the thread
+// shows that the agent has them, as T3 Code found.
+const noteSteered = (params: unknown, steers: Steers) =>
+  Effect.gen(function* () {
+    const { item } = yield* Schema.decodeUnknownEffect(ItemCompleted)(params);
+    if (isSentMessage(item)) steers.read(item.clientId);
+  });
+
 /** What a run hears of a turn while it runs. */
 type Said = (words: string) => Promise<void>;
 type Found = (addresses: readonly string[]) => Promise<void>;
@@ -327,23 +351,30 @@ export const turnParamsFor = (
  * Sends one turn on the thread, and answers how the turn ended. `heard.started` hears that the
  * turn starts, once Codex took the task. Each answer the agent gives goes to
  * `heard.said` as it completes, and the addresses each web search lists go to `heard.found`.
+ * `heard.takesWords` gets the way to send the person's words into the turn.
  * A turn Codex ends as failed fails with `CodexTurnFailed` when Codex said why, in the words
  * T3 Code shows (`whyFailed`).
  */
 export const runTurn = (
   client: CodexClient,
   params: ReturnType<typeof turnStartParams>,
-  heard: Partial<Pick<SearchTurn, "said" | "found" | "started">> = {},
+  heard: Partial<Pick<SearchTurn, "said" | "found" | "started">> &
+    Pick<HarnessTurn, "takesWords"> = {},
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
       const events = yield* client.subscribe;
       const started = yield* client.request("turn/start", params, TurnStarted);
       heard.started?.();
+      const steer = steerWith(client, params.threadId, started.turn.id);
+      const steers = steersOf(heard.takesWords, steer);
+      yield* Effect.addFinalizer(() => Effect.sync(steers.end));
+      steers.open();
       let last: LastError | undefined;
       const ended = Effect.gen(function* () {
         const event = yield* nextEvent(client, events);
         if (event.method === "item/completed") {
+          yield* noteSteered(event.params, steers);
           yield* tell(event.params, started.turn.id, heard.said, heard.found);
           return undefined;
         }
