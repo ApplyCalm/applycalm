@@ -74,6 +74,8 @@ interface SidebarProps {
     readonly drop?: RowDrop | undefined;
     readonly menu?: RowMenu;
   };
+  /** The applications that wait for their turn, under Working on. */
+  readonly waiting?: ReactNode;
   /** The applications settled, under Working on. A preview page has none. */
   readonly settled?: Settled | undefined;
   /** The button that starts a new application, as T3 Code's New thread. */
@@ -343,6 +345,7 @@ export function Sidebar(props: SidebarProps) {
       ) : (
         <>
           <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+          {props.waiting}
           {props.settled === undefined ? null : (
             <SettledGroup
               settled={props.settled}

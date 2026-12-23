@@ -2,8 +2,10 @@ import { createContext, useContext, useMemo } from "react";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import type { SavedSearch } from "../../shared/searches.ts";
 import type { ThreadState } from "../../shared/threads.ts";
+import type { WaitingLine } from "../../shared/waiting-line.ts";
 import { NOW } from "../preview/data/index.ts";
 import type { Listed } from "../preview/model.ts";
+import type { LineJobs } from "./line-rows.ts";
 import { named } from "./names.ts";
 import type { WaitingLink } from "./use-job-link.ts";
 import type { FrameSearch } from "./use-sidebar-search.ts";
@@ -14,6 +16,10 @@ export interface FrameData {
   /** The applications at rest, which Settled holds under Working on. A preview page has none. */
   readonly settled?: readonly Listed[];
   readonly threads?: readonly ThreadState[];
+  /** The applications that wait for the one at work. A preview page has none. */
+  readonly line?: WaitingLine;
+  /** Each application whose job the agent has not read, with its link when the person gave one. */
+  readonly unread?: LineJobs["unread"];
   /** The job searches, in the person's order. Undefined on a preview page and until they are read. */
   readonly searches?: readonly SavedSearch[];
   /** The job search whose change could not be saved, by its name. */

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Prepare several applications one after another: the next ones wait in a line in the sidebar, and a filled form stays as it is.
 - 2026-12-24 Keep a filled form in a tab of its own while the next application runs.
 - 2026-12-24 Keep the line of applications that wait for their turn in the workspace.
 - 2026-12-24 Made the guard's word lists of 38 languages quick to load and to read. A text is compared only with the phrases whose first letters it holds, and each of a field's words is read once. No answer of the guard changed.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Refuse a yes to a file change when a file it deletes changed while the card waited.
 - 2026-12-24 Keep Allow once off for its second also when another request comes and goes within it.
 - 2026-12-24 Add the pictures of the cards that show what Codex asks before it acts.
-- 2026-12-24 Check that a message about a field of the form queues while the agent's request waits, and answers nothing.

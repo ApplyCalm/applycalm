@@ -19,6 +19,8 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     return { stored: read, heldOpen: held.open(id), heldWaiting: held.waiting(id) };
   });
   const asked = runs.waitingApprovals(id);
+  // Read before `goingOn` below, as it forgets an entry the application left since.
+  const place = await runs.line?.placeOf(id);
   const agent = shownAgent(services.agentOf(stored.picked));
   // A job an earlier build recorded keeps no language, and only the fit card shows one.
   const kept = stored.application.language;
@@ -45,7 +47,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
       stored.runs.flatMap((run) => run.events),
     ),
     ...runs.activity(id),
-    ...dueShown(stored, runs.touched(id)),
+    ...dueShown(stored, runs.touched(id), place),
     goingOn: runs.goingOn(id),
     messages: stored.messages,
     ...(stored.clears.length === 0 ? {} : { clears: stored.clears }),

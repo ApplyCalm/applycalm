@@ -147,11 +147,11 @@ export async function startAfterHandover<T>(
 }
 
 /** The turn at work gives way to that of `scope`, but to a `cancelled` one only its own watch does. */
-async function stopPrevious(
+export async function stopPrevious(
   runs: Runs,
-  { application: next, tabFree }: AnyScope,
-  handBack: Driven | undefined,
-  cancelled: boolean,
+  { application: next, tabFree }: Pick<AnyScope, "application" | "tabFree">,
+  handBack?: Driven,
+  cancelled = false,
 ): Promise<void> {
   const { working } = runs;
   // A queued Hand back may still be waiting for a document. It has no fiber to interrupt.

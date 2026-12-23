@@ -56,6 +56,7 @@ import { useSearchActions } from "./SearchActions.tsx";
 import { shownOrder } from "./search-groups.ts";
 import { useSearchFolders } from "./use-search-folders.tsx";
 import { isUnread, useVisits } from "./visits.ts";
+import { WaitingLine } from "./WaitingLine.tsx";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
 
@@ -323,6 +324,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       product={t("product")}
       navigation={{ name: t("frame.navigation"), items: pages, current }}
       workingOn={workingOn}
+      waiting={<WaitingLine openId={active} onPick={onPick} />}
       settled={settled}
       newApplication={newApplication}
       search={search}

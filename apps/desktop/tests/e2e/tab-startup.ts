@@ -319,7 +319,7 @@ async function pendingTurns(page: WebContents, folder: string, workspace: Worksp
   const { next, unlessAtWork, retry, stillCurrent } = nextTurnsOf(runs, oneAtATime());
   const scope = startupFill(application);
   const ready = Promise.withResolvers<undefined>();
-  const waiting = watchHandBack(runs, other, () => ready.promise, unlessAtWork);
+  const waiting = watchHandBack(runs, other, () => ready.promise, { unlessAtWork });
   const before = browserActivityOf(runs);
   const automatic = await next.runIfIdle(scope);
   const preserved = browserActivityOf(runs);
@@ -330,7 +330,7 @@ async function pendingTurns(page: WebContents, folder: string, workspace: Worksp
   const restarted = await retry(stillCurrent(application)).runTurn(scope);
   runs.working.delete(application);
   const save = Promise.withResolvers<undefined>();
-  const queued = watchHandBack(runs, application, () => save.promise, unlessAtWork);
+  const queued = watchHandBack(runs, application, () => save.promise, { unlessAtWork });
   await takeControl(runs);
   const fresh = await retry(stillCurrent(application)).runTurn(scope);
   save.resolve(undefined);

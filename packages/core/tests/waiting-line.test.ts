@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { addApplication, type ApplicationStatus } from "../src/applications.ts";
+import { addApplication, type ApplicationStatus, statusOf } from "../src/applications.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { endRun, startRun } from "../src/runs.ts";
@@ -43,6 +43,24 @@ void test("a new application joins the end, and one the person answered joins th
         // One already in the line keeps its place.
         yield* joinLine(third, { front: true });
         assert.deepEqual(yield* order, [answered, first, second, third]);
+      }),
+    );
+  }));
+
+void test("an application that joins is awake, and waits on the person no more", () =>
+  inFolder(async (folder) => {
+    await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const answered = yield* job("Kestrel", "needs_you");
+        const ready = yield* job("Orchard", "ready");
+        yield* setSettled(answered, true);
+        yield* joinLine(answered, { front: true });
+        yield* joinLine(ready, {});
+        assert.deepEqual(yield* order, [answered, ready]);
+        assert.equal(yield* statusOf(answered), "in_progress");
+        // A form ready to submit stays ready until its turn works.
+        assert.equal(yield* statusOf(ready), "ready");
       }),
     );
   }));

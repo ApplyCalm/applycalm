@@ -52,6 +52,8 @@ export function resumed(runs: Started, { next, stillCurrent }: Turns) {
     (await workspace(goesOn)).some((one) => one.application === application);
   const alone: NextTurns = {
     ...next,
+    // The app started with these at work, so they don't wait behind the line.
+    asks: { atOnce: true },
     runTurn: (scope) => next.runIfIdle({ ...scope, stands: () => goes(scope.application) }),
   };
   const resumes: Resumed = {
@@ -76,9 +78,18 @@ export function resumed(runs: Started, { next, stillCurrent }: Turns) {
   return { ...resumes, kept };
 }
 
-/** What the page shows of the turn `due`: one left over counts only until something is asked. */
-export const dueShown = (stored: { due: DueTurn; left: boolean }, touched: boolean) => ({
-  fillDue: stored.due === "fill",
-  turnDue: stored.due !== "none",
-  leftOver: stored.left && !touched,
+interface StoredDue {
+  readonly due: DueTurn;
+  readonly left: boolean;
+}
+
+/**
+ * What the page shows of the turn `due`, given the application's `place` in the line. One left over
+ * counts only until something is asked, or again once it left the line with no turn.
+ */
+export const dueShown = ({ due, left }: StoredDue, touched: boolean, place?: "waits" | "out") => ({
+  fillDue: due === "fill",
+  turnDue: due !== "none",
+  leftOver: left && (place === "out" || !touched),
+  ...(place === "waits" ? { waitsInLine: true as const, leftOver: false } : {}),
 });

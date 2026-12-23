@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent, JobView } from "../../../src/shared/job.ts";
-import { fillsAgain } from "../../../src/renderer/workspace/live-fill.ts";
+import { drivingOf, fillsAgain } from "../../../src/renderer/workspace/live-fill.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import { retryOffFor } from "../../../src/renderer/workspace/run-actions.ts";
 import { approval, attached, at, filled, NOW, run, view, WORDS } from "./fill-view.ts";
@@ -277,6 +277,17 @@ void test("after its handoff the person drives the tab, though the turn may stil
 
 // Found by the council on #115: a button the guard refused gives the person the tab before the
 // agent's handoff, and the bar shows it at once.
+void test("a form given back that waits in the line offers no second Hand back", () => {
+  const events = [filled("First name", 3), handoff("button_needs_human", NEXT)];
+  const left = view([run(events)]);
+  assert.equal(drivingOf(left).handBack, true);
+  const waits = drivingOf({ ...left, waitsInLine: true });
+  assert.deepEqual(
+    [waits.handBack, waits.waiting, waits.agentDriving],
+    [undefined, undefined, false],
+  );
+});
+
 void test("after a button the guard refused, the person drives the tab while the turn works", () => {
   const refused = view([run(FILLING, "working")], {
     working: true,

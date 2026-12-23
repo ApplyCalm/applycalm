@@ -5,6 +5,7 @@ import { childPagesOf } from "@applycalm/browser-engine/child-tabs";
 import type { PlaceDownload } from "@applycalm/browser-engine/downloads";
 import type { FormWatch } from "@applycalm/browser-engine/held";
 import type { SendWatch } from "@applycalm/browser-engine/send-watch";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { setLook } from "@applycalm/browser-engine/look";
 import { type BrowserTab, openTab, type TabState } from "@applycalm/browser-engine/tab";
 import type { BrowserWindow, Input, WebContents } from "electron";
@@ -30,6 +31,7 @@ import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
 import { leavesPage, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
+import { watchUses } from "./page-uses.ts";
 
 function serveNavigation(
   window: BrowserWindow,
@@ -135,6 +137,8 @@ export interface BrowserOptions {
   readonly personMoves: (move?: "reload") => Promise<void>;
   /** Whether the page of `application` waits for the person, so no other's turn may use its tabs. */
   readonly holdsPage: (application: number) => boolean;
+  /** The person pressed in a page of `application`, or moved it from the browser bar. */
+  readonly personUses: (application: number) => void;
   /** Called as the pane shows the tabs of another application, with the one that is open. */
   readonly onSwitch: (application: number) => void;
   readonly forms: FormWatch;
@@ -246,6 +250,21 @@ function tabsOnShow(
   };
 }
 
+/** Gives the keys to the page on show, as Review the form and the app's shortcut do. */
+function serveKeysTo(window: BrowserWindow, { tabs, now }: OnShow): void {
+  // Review the form gives the keys to the page as T3 Code's preview takes them (Manager.ts). On
+  // macOS Electron brings the window forward with them, so a window the person is not in keeps
+  // its place. Only tabs whose first page is this application's show for it.
+  handle(window, CHANNELS.reviewForm, ApplicationIdSchema, (application) => {
+    const tab = tabs.of(Number(application));
+    if (tab === undefined || tab !== now() || tab.page.isDestroyed()) return false;
+    tab.show(0);
+    if (window.isFocused() && !tab.page.isFocused()) tab.page.focus();
+    return true;
+  });
+  handle(window, CHANNELS.focusPage, Schema.Undefined, () => now()?.focus() === true);
+}
+
 /**
  * Answers the page's browser calls, and gives the agent's page to a run. The tabs are made when
  * the first page opens, by the person or by a run.
@@ -272,8 +291,11 @@ export function serveBrowser(
   // from it before the page moves, as a click in the page does.
   const byPerson: ByPerson = async (move, named) => {
     const first = showsAgents() && (latest === null || latest.shown === 0);
+    const owner = tabOwners.ownerOf(now()?.page.id ?? -1);
+    if (owner !== undefined) options.personUses(owner);
     await Promise.all([first ? options.personMoves(named) : undefined, move()]);
   };
+  watchUses(options.personUses);
   serveNavigation(window, workspace, onShow.made, byPerson);
   servePlace(window, onShow.place);
   serveBar(window, now, byPerson);
@@ -284,17 +306,7 @@ export function serveBrowser(
     const picture = await now()?.picture();
     return picture === undefined || moves !== before ? null : picture;
   });
-  // Review the form gives the keys to the page as T3 Code's preview takes them (Manager.ts). On
-  // macOS Electron brings the window forward with them, so a window the person is not in keeps
-  // its place. Only tabs whose first page is this application's show for it.
-  handle(window, CHANNELS.reviewForm, ApplicationIdSchema, (application) => {
-    const tab = tabs.of(Number(application));
-    if (tab === undefined || tab !== now() || tab.page.isDestroyed()) return false;
-    tab.show(0);
-    if (window.isFocused() && !tab.page.isFocused()) tab.page.focus();
-    return true;
-  });
-  handle(window, CHANNELS.focusPage, Schema.Undefined, () => now()?.focus() === true);
+  serveKeysTo(window, onShow);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return {
     tab: () => {
@@ -308,6 +320,7 @@ export function serveBrowser(
         tabs.take(application);
         onShow.follow();
       },
+      pageOf: tabs.pageOf,
       agentTabs: tabs.agentTabs,
       showsAgents,
     },

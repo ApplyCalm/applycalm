@@ -139,14 +139,14 @@ export const tabWithPerson = (application: number) =>
   });
 
 /**
- * Whether `application` is due a turn that its last run led to and that never started, as when
- * the app closed between the two. No run says why, so the feed offers Continue. A form's fill is
- * left out, as the browser's bar offers Hand back for it.
+ * Whether `application` is due a turn that never started: its first, or one its last run led to,
+ * as when the app closed between the two. No run says why, so the feed offers Continue. A form's
+ * fill is left out, as the browser's bar offers Hand back for it.
  */
 export const leftOver = (application: number) =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
-    if (last === undefined || last.state === "working" || leftUndone(last)) return false;
+    if (last !== undefined && (last.state === "working" || leftUndone(last))) return false;
     const due = yield* dueTurn(application);
     return due !== "none" && due !== "noCv" && due !== "fill";
   });

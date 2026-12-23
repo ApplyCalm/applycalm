@@ -1,0 +1,311 @@
+// One application after another: the next one waits in the line, says for which, and starts by
+// itself once the one at work is over (T3_FEATURES §2). A filled form keeps its tab and its text
+// meanwhile, and after a restart nothing in the line starts until the person asks.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts waiting-line
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import type { Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  setPageSize,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
+import { read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { appWith, attachmentShot } from "./fit-steps.ts";
+import { endings, firstTurnCalls, JOB, send, shownId, siteCard, toldTasks } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(() => forms.close());
+const shots = join(import.meta.dirname, "../../dist/e2e/waiting-line");
+mkdirSync(shots, { recursive: true });
+
+// Made-up data only (AGENTS.md, rule 8).
+const FORM = forms.pageUrl("greenhouse");
+const OTHER_FORM = `${FORM}?other`;
+const linkOf = (name: string) => `${forms.pageUrl("employer")}?${name}`;
+/** A link as the line shows it until the agent reads the job. */
+const shortOf = (name: string) => linkOf(name).replace("http://", "");
+const sent = () => forms.requests.filter((request) => request.submit).length;
+
+/** The first turn of a job at `company`, which ends as it asks about the site of the form. */
+const firstTurn = (company: string, role: string) => ({
+  calls: firstTurnCalls(OTHER_FORM).map((call) =>
+    call.name === "ac_job_record" ? { ...call, arguments: { ...JOB, company, role } } : call,
+  ),
+});
+/** A first turn that has read its job and works until it is stopped. */
+const AT_WORK = { calls: firstTurnCalls(OTHER_FORM).slice(0, 3), waits: true };
+
+const lineOf = (page: Page) => page.locator("[data-part=waiting-line]");
+const notice = (page: Page) => page.locator("[data-part=waits-in-line]");
+/** Text as a person reads it, without the marks that keep a name's own direction. */
+const plain = (text: string) => text.replaceAll(/\p{Cf}/gu, "");
+
+/** Sends `link` as a new application and gives its id. */
+async function sendNew(page: Page, say: Say, link: string): Promise<string> {
+  await page
+    .getByRole("navigation", { name: say("frame.workingOn") })
+    .getByRole("button", { name: say("start.newApplication"), exact: true })
+    .click();
+  await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+  await send(page, say, link);
+  return until("new application", () => shownId(page) || undefined);
+}
+
+/** Waits until the line's rows are `roles`, in their order. */
+const untilLine = (page: Page, roles: readonly string[]) =>
+  until(`line of ${roles.join(", ")}`, async () => {
+    const rows = await lineOf(page).locator("li a > :first-child").allInnerTexts();
+    return rows.join("\n") === roles.join("\n") ? true : undefined;
+  });
+
+const reasons = async (page: Page) =>
+  (await lineOf(page).locator("li a > :last-child").allInnerTexts()).map(plain);
+
+/** Presses the button of the line named `name` with the keyboard. */
+async function pressIn(page: Page, name: string) {
+  const button = lineOf(page).getByRole("button", { name, exact: true });
+  await button.press("Enter");
+  return button;
+}
+
+/** Moves the last of three up to the first place, by keyboard. */
+async function toTheFront(page: Page, say: Say, name: string) {
+  const up = await pressIn(page, say("line.moveUp", { role: shortOf("dune") }));
+  await untilLine(page, ["birch", "dune", "cedar"].map(shortOf));
+  // The button keeps the keyboard, so the next press moves the same application on.
+  await up.press("Enter");
+  await untilLine(page, ["dune", "birch", "cedar"].map(shortOf));
+  assert.equal(await up.evaluate((button) => button === document.activeElement), true);
+  assert.equal(await up.getAttribute("aria-disabled"), "true");
+  const place = say("line.place", {
+    role: shortOf("dune"),
+    place: "1",
+    total: "3",
+  });
+  assert.equal(await lineOf(page).getByRole("status").innerText(), place);
+  await shown(lineOf(page));
+  await attachmentShot(page, join(shots, `line-${name}.png`));
+}
+
+const looks = [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const;
+
+for (const [language, appearance] of looks)
+  void test(
+    `in ${language}, the next application starts once the form before it is filled, which keeps its text`,
+    LIMIT,
+    async () => {
+      const over = join(freshFolder(`line-over-${language}`), "over");
+      const calls = [read, type("First name *", "Rana")];
+      const turns = [
+        ...turnsIn(language, FORM, [{ calls, endsWhen: over }]),
+        firstTurn("Larch Maps", "Map Designer"),
+      ];
+      const app = await appWith(`line-next-${language}`, language, turns, appearance);
+      const { page } = app;
+      const say = messagesOf(language);
+      const before = sent();
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await toFill(page, say, FORM);
+        const first = shownId(page);
+        const tasks = toldTasks(app.userData).length;
+        await sendNew(page, say, linkOf("maps"));
+        // It waits, says for which, and the one at work goes on.
+        await shown(notice(page), { timeout: STEP_MS });
+        await untilLine(page, [shortOf("maps")]);
+        const waits = say("line.waitsFor", { name: JOB.company });
+        assert.deepEqual(await reasons(page), [waits]);
+        assert.equal(plain(await notice(page).getByRole("status").innerText()), waits);
+        assert.equal(toldTasks(app.userData).length, tasks);
+        await attachmentShot(page, join(shots, `waits-${language}-${appearance}.png`));
+        // The person writes in the form as its turn ends.
+        const form = tabPage(app, FORM);
+        writeFileSync(over, "");
+        await siteCard(page, say, OTHER_FORM);
+        assert.equal(await lineOf(page).count(), 0);
+        assert.equal(await notice(page).count(), 0);
+        await shown(page.getByRole("heading", { name: "Map Designer" }), { timeout: STEP_MS });
+        await form.getByLabel("Last name").first().fill("Example");
+        // The filled form stands as it was, in its own tab, which its application shows.
+        assert.equal(await form.getByLabel("First name").first().inputValue(), "Rana");
+        await page
+          .getByRole("navigation", { name: say("frame.workingOn") })
+          .locator(`a[href$="workspace/${first}"]`)
+          .click();
+        await shown(page.getByRole("button", { name: say("browser.handBack") }), {
+          timeout: STEP_MS,
+        });
+        const shows = await page.evaluate((id) => window.applycalm.reviewForm(id), first);
+        assert.equal(shows, true);
+        assert.equal(await form.getByLabel("Last name").first().inputValue(), "Example");
+        assert.equal(sent(), before);
+      } finally {
+        writeFileSync(over, "");
+        await app.close();
+      }
+    },
+  );
+
+for (const language of ["en", "ar"] as const)
+  for (const appearance of ["light", "dark"] as const) {
+    const name = `${language}-${appearance}`;
+    void test(
+      `the line is reordered and shortened by keyboard, and one starts now in ${name}`,
+      LIMIT,
+      async () => {
+        const turns = [AT_WORK, firstTurn("Dune Tours", "Guide"), firstTurn("Birch Co", "Baker")];
+        const app = await appWith(`line-order-${name}`, language, turns, appearance);
+        const { page } = app;
+        const say = messagesOf(language);
+        try {
+          await setPageSize(page, { width: 1280, height: 800 });
+          await send(page, say, linkOf("orchard"));
+          await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+          const first = shownId(page);
+          await sendNew(page, say, linkOf("birch"));
+          const removed = await sendNew(page, say, linkOf("cedar"));
+          const dune = await sendNew(page, say, linkOf("dune"));
+          await untilLine(page, ["birch", "cedar", "dune"].map(shortOf));
+          assert.deepEqual(await reasons(page), [
+            say("line.waitsFor", { name: JOB.company }),
+            say("line.waitsFor", { name: shortOf("birch") }),
+            say("line.waitsFor", { name: shortOf("cedar") }),
+          ]);
+          await toTheFront(page, say, name);
+          await pressIn(page, say("line.removeRole", { role: shortOf("cedar") }));
+          await untilLine(page, ["dune", "birch"].map(shortOf));
+          const left = await page.evaluate((id) => window.applycalm.getJob(id), removed);
+          assert.equal(left.application.status, "needsYou");
+          // Start now stops the one at work, which waits for its person, and the line goes on.
+          assert.equal(shownId(page), dune);
+          await notice(page)
+            .getByRole("button", { name: say("line.start") })
+            .click();
+          await siteCard(page, say, OTHER_FORM);
+          await shown(page.getByRole("heading", { name: "Guide" }), { timeout: STEP_MS });
+          await until("end of the line", async () =>
+            (await lineOf(page).count()) === 0 ? true : undefined,
+          );
+          await until("start of the last", () =>
+            toldTasks(app.userData).length === 3 ? true : undefined,
+          );
+          const stopped = await page.evaluate((id) => window.applycalm.getJob(id), first);
+          assert.deepEqual(
+            stopped.runs
+              .map((run) => run.events.at(-1))
+              .map((end) => end?.kind === "ended" && end.reason),
+            ["otherApplication"],
+          );
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
+
+for (const [language, appearance] of looks)
+  void test(
+    `in ${language}, a restart keeps the line and starts nothing of it until the person goes on`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`line-restart-${language}`);
+      const say = messagesOf(language);
+      const script = (turns: readonly object[]) =>
+        writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const start = () => startApp(userData, { language, appearance });
+      script([AT_WORK]);
+      const app = await start();
+      let first = "";
+      try {
+        await send(app.page, say, linkOf("orchard"));
+        await shown(app.page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+        first = shownId(app.page);
+        await sendNew(app.page, say, linkOf("birch"));
+        await sendNew(app.page, say, linkOf("cedar"));
+        await untilLine(app.page, ["birch", "cedar"].map(shortOf));
+      } finally {
+        await app.close();
+      }
+      // The turn the app closed on goes on, as before the line, and is over once it asks.
+      script([
+        { calls: firstTurnCalls(OTHER_FORM).slice(3) },
+        firstTurn("Birch Co", "Baker"),
+        firstTurn("Cedar Ltd", "Carver"),
+      ]);
+      const again = await start();
+      const { page } = again;
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await page.evaluate((id) => {
+          location.hash = `#workspace/${id}`;
+        }, first);
+        await siteCard(page, say, OTHER_FORM);
+        await until("end of the first", async () =>
+          (await page.evaluate(() => window.applycalm.getLine())).running === null
+            ? true
+            : undefined,
+        );
+        await untilLine(page, ["birch", "cedar"].map(shortOf));
+        assert.deepEqual(await reasons(page), Array(2).fill(say("line.waitsForYou")));
+        assert.equal(toldTasks(userData).length, 2);
+        assert.equal((await endings(page)).length, 2);
+        await shown(lineOf(page).getByText(say("line.afterRestart")));
+        await attachmentShot(page, join(shots, `restart-${language}-${appearance}.png`));
+        await lineOf(page)
+          .getByRole("button", { name: say("line.goOn"), exact: true })
+          .click();
+        await until("start of both", () => (toldTasks(userData).length === 4 ? true : undefined));
+        await until("end of the line", async () =>
+          (await lineOf(page).count()) === 0 ? true : undefined,
+        );
+      } finally {
+        await again.close();
+      }
+    },
+  );
+
+void test(
+  "one archived while it waits offers Continue once undone, and waits again",
+  LIMIT,
+  async () => {
+    const app = await appWith("line-undo", "en", [AT_WORK], "light");
+    const { page } = app;
+    const say = messagesOf("en");
+    try {
+      await send(page, say, linkOf("orchard"));
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      const birch = await sendNew(page, say, linkOf("birch"));
+      await untilLine(page, [shortOf("birch")]);
+      await page.evaluate(
+        (application) => window.applycalm.moveApplication({ application, status: "archived" }),
+        birch,
+      );
+      await until("end of the line", async () =>
+        (await lineOf(page).count()) === 0 ? true : undefined,
+      );
+      assert.equal(await page.evaluate((id) => window.applycalm.undoArchive(id), birch), true);
+      await page.getByRole("button", { name: say("run.continue"), exact: true }).click();
+      await untilLine(page, [shortOf("birch")]);
+      assert.equal(toldTasks(app.userData).length, 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);

@@ -11,7 +11,7 @@ import {
 } from "../shared/browser.ts";
 import { parsePagePointEvent } from "../shared/page-point.ts";
 import { parsePrintableCv, parseSavedPdf, parseSheetPicture } from "../shared/cv-sheet.ts";
-import { parseCvRows, parseCvToEdit, parseOwnFileAdded } from "../shared/cvs.ts";
+import { parseCvRows, parseCvToEdit } from "../shared/cvs.ts";
 import { parseErrorsSeen } from "../shared/errors.ts";
 import { FOLLOW_UP_CHANNELS, type FollowUpBridge } from "../shared/follow-ups.ts";
 import {
@@ -74,6 +74,8 @@ import { parseSavedSearches, parseSearchId } from "../shared/searches.ts";
 import { parsePhones, PHONE_CHANNELS } from "../shared/phones.ts";
 import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
+import { cvChoiceCalls } from "./cv-choice.ts";
+import { lineBridge } from "./line.ts";
 
 async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
   return (await ipcRenderer.invoke(channel, input)) === true;
@@ -84,6 +86,7 @@ async function done(channel: string, input?: unknown): Promise<void> {
 }
 
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
+  ...cvChoiceCalls,
   getSettings: async () => parseLoadedSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
@@ -159,12 +162,6 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   listCvs: async () => parseCvRows(await ipcRenderer.invoke(CHANNELS.listCvs)),
   cvToEdit: async (id) => parseCvToEdit(await ipcRenderer.invoke(CHANNELS.cvToEdit, id)),
   saveCv: (input) => done(CHANNELS.saveCv, input),
-  chooseCvTemplate: (input) => done(CHANNELS.chooseCvTemplate, input),
-  addCvOwnFile: async (id) =>
-    parseOwnFileAdded(await ipcRenderer.invoke(CHANNELS.addCvOwnFile, id)),
-  chooseCvSent: (input) => done(CHANNELS.chooseCvSent, input),
-  showCvOwnFile: (id) => done(CHANNELS.showCvOwnFile, id),
-  removeCv: (id) => done(CHANNELS.removeCv, id),
   cvSheet: async (input) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, input)),
   listApplications: async () =>
     parseListedApplications(await ipcRenderer.invoke(CHANNELS.listApplications)),
@@ -403,4 +400,4 @@ window.addEventListener("focus", () => {
   void done(CHANNELS.getPiModels, "retire");
   void done(CHANNELS.getOpenCodeModels, "retire");
 });
-contextBridge.exposeInMainWorld("applycalm", bridge);
+contextBridge.exposeInMainWorld("applycalm", { ...bridge, ...lineBridge });

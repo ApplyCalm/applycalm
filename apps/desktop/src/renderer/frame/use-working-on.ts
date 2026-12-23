@@ -6,18 +6,23 @@ import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import { applicationOf } from "../workspace/live-job.ts";
 import type { FrameData } from "./frame-data.ts";
+import { unreadJobs } from "./line-rows.ts";
 import { workingOnRows } from "./working-on.ts";
 
 type Words = Parameters<typeof applicationOf>[1];
 
 /** Each application of Working on as the Workspace draws it, so its row says what it waits on. */
-type Working = Pick<FrameData, "workingOn" | "settled" | "now" | "threads" | "searches">;
+type Working = Pick<
+  FrameData,
+  "workingOn" | "settled" | "now" | "threads" | "searches" | "line" | "unread"
+>;
 
 async function readWorkingOn(words: Words): Promise<Working> {
-  const [rows, threads, searches] = await Promise.all([
+  const [rows, threads, searches, line] = await Promise.all([
     window.applycalm.listApplications(),
     window.applycalm.listThreadStates(),
     window.applycalm.listSearches(),
+    window.applycalm.getLine(),
   ]);
   const { working, settled } = workingOnRows(rows, settledIn(threads));
   const views = await Promise.all(
@@ -45,6 +50,8 @@ async function readWorkingOn(words: Words): Promise<Working> {
     now,
     threads,
     searches,
+    line,
+    unread: unreadJobs(rows, threads),
   };
 }
 

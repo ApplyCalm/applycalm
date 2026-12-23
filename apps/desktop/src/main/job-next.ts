@@ -11,6 +11,7 @@ import { queuedMessages, takeSearchWords, toldMessages, whole } from "@applycalm
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, leftUndone, runsOf } from "@applycalm/core/runs";
 import { askedTailoring, markAsked } from "@applycalm/core/tailor-ask";
+import type { Joins } from "@applycalm/core/waiting-line";
 import { Clock, Effect } from "effect";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { fitTurn, jobTurn, lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -26,6 +27,20 @@ import { messagesTo, toldAfterSiteTo } from "./job-told.ts";
 import type { Language } from "../shared/settings.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
+
+/** What a request says of its place in the line, and what it goes on with once its turn comes. */
+export interface Asks extends Pick<Joins, "front" | "handedBack" | "chosen"> {
+  readonly confirmed?: Confirmed;
+  /** Whether it is the person's Try again, which starts a fill though the tab is theirs. */
+  readonly again?: true;
+  /** Whether the request still stands as it would join the line. */
+  readonly stands?: () => boolean;
+  /** Whether it runs beside the line, as what a restart goes on with. */
+  readonly atOnce?: true;
+}
+
+/** Runs `turns` of `application` now, or keeps the application in the line until the agent is free. */
+export type LineUp = (application: number, asks: Asks, turns: () => Promise<void>) => Promise<void>;
 
 export interface NextTurns {
   readonly workspace: Workspace;
@@ -46,7 +61,17 @@ export interface NextTurns {
   readonly runIfIdle: (scope: AnyScope) => Promise<boolean>;
   /** What a quit waits for, which holds the steps from one turn to the next until they are over. */
   readonly underWay?: UnderWay;
+  /** The line the turns of one application wait in while another's are at work. None without it. */
+  readonly line?: LineUp | undefined;
+  readonly asks?: Asks;
 }
+
+/** Runs `turns` once `application`'s turn in the line comes. A quit waits until they are over. */
+const inLine = (next: NextTurns, application: number, turns: () => Promise<void>): Promise<void> =>
+  untilOver(
+    next.underWay,
+    next.line === undefined ? turns() : next.line(application, next.asks ?? {}, turns),
+  );
 
 /** What the person agreed to: the recipient shown then, and what their yes to a provider gives. */
 export interface Confirmed extends Agreed {
@@ -57,7 +82,8 @@ export interface Confirmed extends Agreed {
 
 // A queued retry belongs to the recipient shown when the person agreed. A yes for one run goes to
 // the first turn alone.
-export function confirmedTurns(next: NextTurns, { once, ...confirmed }: Confirmed): NextTurns {
+export function confirmedTurns(next: NextTurns, given: Confirmed): NextTurns {
+  const { once, ...confirmed } = given;
   let left = once;
   const scoped = (scope: AnyScope): AnyScope => {
     const yes = left;
@@ -66,6 +92,7 @@ export function confirmedTurns(next: NextTurns, { once, ...confirmed }: Confirme
   };
   return {
     ...next,
+    asks: { ...next.asks, confirmed: given },
     runTurn: (scope) => next.runTurn(scoped(scope)),
     runIfIdle: (scope) => next.runIfIdle(scoped(scope)),
   };
@@ -261,7 +288,7 @@ export const turnThenFit = (
   next: NextTurns,
   scope: TurnScope,
   run: NextTurns["runTurn"] = next.runTurn,
-): Promise<void> => untilOver(next.underWay, thenFit(next, scope, run));
+): Promise<void> => inLine(next, scope.application, () => thenFit(next, scope, run));
 
 async function thenFit(
   next: NextTurns,
@@ -308,7 +335,7 @@ async function searched(next: NextTurns, application: number): Promise<string | 
  * (message-reads.ts).
  */
 export const searchThenJob = (next: NextTurns, application: number): Promise<void> =>
-  untilOver(next.underWay, thenJob(next, application));
+  inLine(next, application, () => thenJob(next, application));
 
 async function thenJob(next: NextTurns, application: number): Promise<void> {
   const link = await searched(next, application);
@@ -329,7 +356,7 @@ export const goOn = (
   application: number,
   link: string | null,
   handedBack = false,
-): Promise<void> => untilOver(next.underWay, dueFrom(next, application, link, handedBack));
+): Promise<void> => inLine(next, application, () => dueFrom(next, application, link, handedBack));
 
 async function dueFrom(
   next: NextTurns,

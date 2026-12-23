@@ -201,6 +201,13 @@ async function reopenPaused(page: Page, say: Say) {
   return { first, active };
 }
 
+/** Starts the open application, which waits in the line while the other's turn is at work. */
+async function startNow(page: Page, say: Say) {
+  const waits = page.locator("[data-part=waits-in-line]");
+  await shown(waits, { timeout: STEP_MS });
+  await waits.getByRole("button", { name: say("line.start"), exact: true }).click();
+}
+
 const openJob = (page: Page, say: Say, id: string) =>
   rows(page, say).locator(`a[href$="workspace/${id}"]`).click();
 
@@ -250,6 +257,7 @@ for (const action of ["Space", "double click", "refusal"]) {
         assert.ok(otherJob.working && otherJob.personsTab);
       }
       await back.click();
+      if (action === "refusal") await startNow(page, say);
       await shown(take, { timeout: STEP_MS });
       const driver = await page.evaluate(() => window.applycalm.getBrowserActivity());
       assert.ok(typeof driver === "object" && driver.application === pressed);
@@ -286,6 +294,7 @@ for (const action of ["en", "ar", "retry", "driving"] as const) {
       await shown(back, { timeout: STEP_MS });
       if (retry) await page.evaluate((id) => window.applycalm.tryJobAgain(id), first);
       else await back.click();
+      await startNow(page, say);
       const deadline = Date.now() + STEP_MS;
       while (!existsSync(stopAsked)) {
         assert.ok(Date.now() < deadline, "Hand back never stopped the earlier turn");
@@ -322,24 +331,29 @@ for (const action of ["en", "ar", "retry", "driving"] as const) {
   });
 }
 
-void test("a stale Hand back leaves a paused job and the active fill alone", LIMIT, async () => {
-  const next = turnsIn("en", second, [fill]);
-  const turns = [...turnsIn("en", form, [paused]), ...next.slice(1)];
-  const app = await appWith("stale-hand-back", "en", turns);
-  try {
-    const { page } = app;
-    const { first, active } = await reopenPaused(page, messagesOf("en"));
-    const job = await page.evaluate(async (id) => {
-      await window.applycalm.handBack(id);
-      return window.applycalm.getJob(id);
-    }, first);
-    assert.equal(job.application.status, "needsYou");
-    const activity = await page.evaluate((id) => window.applycalm.getJobActivity(id), active);
-    assert.equal(activity.drives, true);
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "a Hand back while another job fills waits in the line and leaves the fill alone",
+  LIMIT,
+  async () => {
+    const next = turnsIn("en", second, [fill]);
+    const turns = [...turnsIn("en", form, [paused]), ...next.slice(1)];
+    const app = await appWith("waiting-hand-back", "en", turns);
+    try {
+      const { page } = app;
+      const { first, active } = await reopenPaused(page, messagesOf("en"));
+      const line = await page.evaluate(async (id) => {
+        await window.applycalm.handBack(id);
+        return window.applycalm.getLine();
+      }, first);
+      assert.equal(line.running, active);
+      assert.deepEqual(line.entries, [{ application: first, why: "turn", room: true }]);
+      const activity = await page.evaluate((id) => window.applycalm.getJobActivity(id), active);
+      assert.equal(activity.drives, true);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("Take control updates the bar before a slow stop finishes", LIMIT, async () => {
   const say = messagesOf("en");
