@@ -238,15 +238,17 @@ export interface JobRuns extends Resumed, Endings, TabUsers {
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
   readonly stop: (application: number) => Promise<void>;
+  /** The number of the latest move the person made of each application, counted as each arrives. */
+  readonly moves: Map<number, number>;
   /**
    * The person's move of `application` out of work: once every turn queued before has begun, its
    * turn ends as their Stop ends it, and `move` is kept before a turn queued after asks to start.
    * A later move of theirs, which `latest` tells of, leaves the turn and the status as it made them.
-   * Gives whether `move` was kept.
+   * Gives whether `move` was kept. One that gives "stays" left the application at work after all.
    */
   readonly leaveWork: (
     application: number,
-    move: () => Promise<void>,
+    move: () => Promise<unknown>,
     latest: () => boolean,
   ) => Promise<boolean>;
   /**
@@ -524,6 +526,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (id) => stopByPerson(runs, id),
+    moves: new Map(),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
     settle: (application) =>

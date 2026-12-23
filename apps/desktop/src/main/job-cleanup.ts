@@ -174,7 +174,7 @@ export async function stopTurn(
 
 /** The tab is `application`'s no more, nor goes back to it after another turn's failed start. */
 export function forgetTab(readers: Runs["readers"], application: number): void {
-  tabOwners.forgetOwner(application);
+  tabOwners.leaveOwner(application);
   readers.forget(application);
 }
 
@@ -194,6 +194,8 @@ export async function settleClosed(
     () => (runs.working.get(application) !== current ? stop() : undefined),
     () => dropForms(runs.options.heldForms(application)),
     () => forgetTab(runs.readers, application),
+    // A status the person gives a closed job later brings it no tab back.
+    () => tabOwners.forgetOwner(application),
   ]);
 }
 
@@ -201,7 +203,7 @@ export async function settleClosed(
 export async function leaveWork(
   runs: Runs,
   application: number,
-  move: () => Promise<void>,
+  move: () => Promise<unknown>,
   latest: () => boolean,
 ): Promise<boolean> {
   if (!latest()) return false;
@@ -212,8 +214,8 @@ export async function leaveWork(
   // from one status out of work to another, or one that fails, drops none.
   const leaving = AT_WORK.includes(await runs.options.workspace(statusOf(application)));
   if (!latest()) return false;
-  await move();
-  if (leaving) {
+  const moved = await move();
+  if (leaving && moved !== "stays") {
     dropForms(runs.options.heldForms(application));
     forgetTab(runs.readers, application);
   }

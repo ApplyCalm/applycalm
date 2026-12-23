@@ -13,7 +13,7 @@ import type { Workspace } from "./workspace.ts";
 export interface SentOptions {
   readonly workspace: Workspace;
   /** The runs, once they are served. */
-  readonly runs: () => Pick<JobRuns, "tabUser" | "leaveWork" | "returnToWork"> | undefined;
+  readonly runs: () => Pick<JobRuns, "tabUser" | "leaveWork" | "moves"> | undefined;
   readonly changed: (application: number) => void;
   /** Reports a move that could not be kept, as the error log and the page's notice do. */
   readonly failed: (error: unknown) => void;
@@ -44,26 +44,38 @@ export function otherPosting(sent: readonly string[], confirmed: readonly string
   });
 }
 
-/** Moves `application` to Applied, unless it moved since its last move `since` as the form left. */
-async function moves(options: SentOptions, application: number, site: string, since: number) {
-  const kept: { noted?: "applied" | "maybeSent" } = {};
-  const move = async () => {
-    const noted = await options.workspace(appliedByItself(application, site, since));
-    if (noted !== undefined) kept.noted = noted;
-  };
-  await options.runs()?.leaveWork(application, move, () => true);
-  // It stays at work, so its tab does too.
-  if (kept.noted === "maybeSent") options.runs()?.returnToWork(application);
+/** An application whose form arrived on `site`. */
+interface Arrived {
+  readonly application: number;
+  readonly site: string;
+  /** Its last move kept as the form left. */
+  readonly since: number;
+  /** Whether the person asked for no other move since, also for one still waiting to be kept. */
+  readonly latest: () => boolean;
 }
 
-/** Settles how the form of `application` ended, whose last move as it left was `since`. */
+/**
+ * Moves an application to Applied. A status the person chose since its form left stands, with the
+ * work they go on with, and the line asks.
+ */
+async function moves(options: SentOptions, { application, site, since, latest }: Arrived) {
+  const { workspace } = options;
+  const move = async () => {
+    const noted = await workspace(appliedByItself(application, site, since));
+    return noted === "applied" ? noted : "stays";
+  };
+  const kept = await options.runs()?.leaveWork(application, move, latest);
+  if (kept !== true) await workspace(noteMaybeSent(application, site));
+}
+
+/** Settles how the form of `application` ended. Its last move kept as it left may be unknown. */
 async function settle(
   options: SentOptions,
-  application: number,
   end: SendEnd,
-  since: number | undefined,
+  left: Pick<Arrived, "application" | "latest"> & { readonly since: number | undefined },
 ): Promise<void> {
   const { workspace } = options;
+  const { application, latest, since } = left;
   if (!AT_WORK.includes(await workspace(statusOf(application)))) return;
   const { sites } = await workspace(confirmedSite(application));
   const onSite = end.from.some((address) => onConfirmedSite(address, sites));
@@ -72,7 +84,8 @@ async function settle(
   if (!onSite && !arrived) return;
   const own = onSite && !otherPosting([...end.from, ...end.shownAt], sites);
   const stands = since !== undefined && (await workspace(lastMoveOf(application))) === since;
-  if (arrived && own && stands) await moves(options, application, end.site, since);
+  if (arrived && own && stands)
+    await moves(options, { application, site: end.site, since, latest });
   else await workspace(noteMaybeSent(application, end.site));
   options.changed(application);
 }
@@ -80,15 +93,20 @@ async function settle(
 /** What the tabs tell of each form the person sends, for the application that has the tab. */
 export const sentForms = (options: SentOptions): SendWatch => ({
   begins: (tabId) => {
-    const application = options.runs()?.tabUser(tabId);
-    if (application === undefined) return undefined;
+    const runs = options.runs();
+    const application = runs?.tabUser(tabId);
+    if (runs === undefined || application === undefined) return undefined;
+    const asked = runs.moves.get(application);
+    const latest = () => runs.moves.get(application) === asked;
     // Without it no one can tell a status the person chose meanwhile, so the form's line asks.
     const since = options.workspace(lastMoveOf(application)).catch((error: unknown) => {
       options.failed(error);
       return undefined;
     });
     return (end) => {
-      const settling = since.then((last) => settle(options, application, end, last));
+      const settling = since.then((last) =>
+        settle(options, end, { application, latest, since: last }),
+      );
       void untilOver(options.underWay, settling).catch((error: unknown) => {
         // The person deleted the application meanwhile, so there is none to move or to ask about.
         if (!(error instanceof ApplicationNotFound)) options.failed(error);

@@ -20,11 +20,13 @@ export interface TabOwners {
   readonly tabsOfOwner: (application: number) => ReadonlySet<number>;
   /** Removes ownership state for a destroyed tab. */
   readonly forget: (tabId: number) => void;
-  /** Removes all tab ownership bindings for an application that left work or closed. */
+  /** Removes all tab ownership bindings of an application whose posting closed, for good. */
   readonly forgetOwner: (application: number) => void;
+  /** Removes those of an application that left work, until `returnOwner` brings them back. */
+  readonly leaveOwner: (application: number) => void;
   /**
-   * Binds `application`, back at work, to the tabs it had that no other application took since, and
-   * gives whether the primary tab is among them.
+   * Binds `application`, back at work, to the tabs it left with that no other application took
+   * since, and gives whether the primary tab is among them.
    */
   readonly returnOwner: (application: number) => boolean;
 }
@@ -85,7 +87,11 @@ export function createTabOwners(): TabOwners {
       children.delete(tabId);
       left.delete(tabId);
     },
-    forgetOwner: (application) => void handOver(application, owners, left),
+    forgetOwner: (application) => {
+      handOver(application, owners, left);
+      for (const [tabId, owner] of left) if (owner === application) left.delete(tabId);
+    },
+    leaveOwner: (application) => void handOver(application, owners, left),
     returnOwner: (application) =>
       handOver(application, left, owners).some((tabId) => !children.has(tabId)),
   };

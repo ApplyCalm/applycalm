@@ -1,5 +1,6 @@
 // What ends an application's turns for good: the app's quit, and the person's delete.
 import { dropForms } from "@applycalm/browser-engine/held";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { forgetTab, quitRuns, stopTurn } from "./job-cleanup.ts";
 import { cancelWaiting, refresh, type Runs } from "./job-tools.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
@@ -38,6 +39,7 @@ async function removeJob(
     throw error;
   }
   forgetTab(runs.readers, application);
+  tabOwners.forgetOwner(application);
   for (const kept of [runs.latestRun, runs.tailoring, runs.asked, runs.control, runs.sent])
     kept.delete(application);
 }
