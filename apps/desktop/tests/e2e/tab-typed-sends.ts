@@ -27,6 +27,14 @@ async function leaves(tab: Tab) {
   return { typed, byKey, byField: await types(tab, "Favourite loaf", "Rye") };
 }
 
+const opening = (ref: string): Act => ({ kind: "press", ref, key: "ArrowDown" });
+
+/** Types in a drawn list whose page asks for what it offers once an arrow opens it. */
+async function opens(tab: Tab) {
+  const typed = await types(tab, "Mill street", "12 Mill");
+  return { typed, opened: await acts(tab, "Mill street", opening) };
+}
+
 /** Types in a form whose page keeps each answer through its worker. */
 async function works(tab: Tab) {
   await inPage(tab.page, WORKS);
@@ -35,14 +43,17 @@ async function works(tab: Tab) {
 }
 
 async function typedIn(tab: Tab) {
+  // No other form of the page has all it requires yet, so the first save is seen as one.
+  const saves = await types(tab, "Baker's name", "Omar Farouk");
+  const savesLast = await types(tab, "Baker's town", "Orchard Lane");
   const name = await types(tab, "Full name", "Mira Haddad");
   await takeOn(tab, "Shift", (ref) => ({ kind: "select", ref, option: "Dawn shift" }));
   return {
+    saves,
+    savesLast,
     name,
     last: await types(tab, "Email", "mira@orchard.example"),
     more: await types(tab, "Motto", "Bread and butter"),
-    saves: await types(tab, "Baker's name", "Omar Farouk"),
-    savesLast: await types(tab, "Baker's town", "Orchard Lane"),
     street: await types(tab, "Your street", "12 Mill Street"),
     // Another form of the page holds the same words.
     checks: await types(tab, "Your town", "Orchard Lane"),
@@ -58,6 +69,7 @@ async function typedIn(tab: Tab) {
     inPart: await types(tab, "Outer motto", "Bread and butter"),
     ticks: await types(tab, "Tick name", "Samir Khoury"),
     leaves: await leaves(tab),
+    opens: await opens(tab),
     unmarked: await types(tab, "Favourite loaf", "Sourdough"),
     unmarkedLast: await types(tab, "Favourite oven", "Wood fired"),
     works: await works(tab),
