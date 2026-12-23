@@ -20,7 +20,7 @@ import {
   writtenIn,
 } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
-import type { AttachmentBlock } from "./picture-draft.ts";
+import { type AttachmentBlock, pastRoom } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { useDraftFiles } from "./use-draft-files.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
@@ -114,10 +114,12 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
   const pictured = draft.pictures.length > 0;
   const locked = draft.pictures.some(isLockedFile);
   const { reading } = draft;
-  const held = busy || reading || interrupted || locked;
+  const past = pastRoom(draft.pictures);
+  const held = busy || reading || interrupted || locked || past;
+  const waits = { busy, reading, interrupted, locked, pastRoom: past };
   return {
     ...sendStateOf({ off: off !== undefined || held, sends, canSend }, text),
-    why: offReasonOf({ off, busy, reading, interrupted, locked, pictured, max }, text),
+    why: offReasonOf({ off, ...waits, pictured, max }, text),
     // A draft cannot be queued until the job loads. Keep Stop within reach.
     written: off === undefined && writtenIn({ sends, pictured }, text),
   };

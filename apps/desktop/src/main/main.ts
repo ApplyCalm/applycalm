@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, session, shell } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
@@ -44,7 +44,6 @@ import {
 } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
-import { menuTemplate } from "./menu.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
@@ -61,6 +60,7 @@ import { openCodeInstallation } from "./opencode.ts";
 import { environmentRoots, findTool, piInstallation } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
 import { quitAfter } from "./quit.ts";
+import { showMenu } from "./show-menu.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { settingsKeeper } from "./settings-store.ts";
 import { startSettings } from "./setup-due.ts";
@@ -144,10 +144,6 @@ function lockDown(window: BrowserWindow): void {
   page.session.setPermissionCheckHandler(() => false);
   // The app's page has nothing to download, so a download it starts is cancelled.
   page.session.on("will-download", (event) => event.preventDefault());
-}
-
-function showMenu(text: i18n): void {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(text.t, process.platform)));
 }
 
 // A test run never shows its window, so it never covers the owner's work or takes the focus,

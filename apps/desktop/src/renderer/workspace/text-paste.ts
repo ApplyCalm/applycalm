@@ -12,11 +12,14 @@ interface PastedInto {
   readonly selectionEnd: number;
 }
 
+/** `text` as a text field holds it, with one character for each line break. */
+const inField = (text: string) => text.replace(/\r\n?/gu, "\n");
+
 /** Whether `text` pasted into `field` would make a message of more than `max` characters. */
 export function pasteIsLong(field: PastedInto, text: string, max: number): boolean {
   if (text.trim() === "") return false;
   const { value, selectionStart, selectionEnd } = field;
-  return value.length - (selectionEnd - selectionStart) + text.length > max;
+  return value.length - (selectionEnd - selectionStart) + inField(text).length > max;
 }
 
 /** The name of the next pasted file beside `names`, as T3 Code numbers them. */
@@ -30,8 +33,7 @@ export function nextPastedName(names: readonly string[]): string {
 
 /** The draft with a long paste as its last file, or with the reason it holds none. */
 export function foldedInto(box: BoxDraft, pasted: string): BoxDraft {
-  // A text field breaks its lines this way too.
-  const text = pasted.replace(/\r\n?/gu, "\n");
+  const text = inField(pasted);
   if (text.length > DOCUMENT_TEXT_MAX)
     return { ...box, folded: undefined, refused: { reason: "pasteLong" } };
   const name = nextPastedName(box.pictures.map((file) => file.name));

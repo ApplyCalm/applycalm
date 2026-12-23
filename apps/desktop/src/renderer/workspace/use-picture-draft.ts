@@ -13,8 +13,9 @@ import {
   type DraftAttachment,
   type DraftRefusal,
   joinEach,
+  pastRoom,
   pictureOf,
-  restored,
+  putBackInto,
   told,
 } from "./picture-draft.ts";
 import { foldedInto } from "./text-paste.ts";
@@ -199,13 +200,11 @@ function useReading(key: string) {
     <T>(step: () => Promise<T>, signal?: AbortSignal) => whileRead(key, step, signal),
     [key],
   );
-  const blocked = useCallback(
-    () =>
-      reads.get(key) > 0 ||
-      boxes.get(key).interrupted.length > 0 ||
-      boxes.get(key).pictures.some(isLockedFile),
-    [key],
-  );
+  const blocked = useCallback(() => {
+    const { interrupted, pictures } = boxes.get(key);
+    const waits = reads.get(key) > 0 || interrupted.length > 0;
+    return waits || pictures.some(isLockedFile) || pastRoom(pictures);
+  }, [key]);
   return { reading: count > 0, blocked, during };
 }
 
@@ -271,11 +270,7 @@ export function usePictureDraft(block: AttachmentBlock | undefined, key: string)
         change((now) => ({ ...now, pictures: [], refused: undefined, folded: undefined }));
         return taken;
       },
-      putBack: (back, why) =>
-        change((now) => {
-          const after = restored(back, now.pictures);
-          return { ...now, pictures: after.pictures, refused: why ?? after.refused };
-        }),
+      putBack: (back, why) => change((now) => putBackInto(now, back, why)),
       refuse: (why) => setRefused(told(block, why)),
     }),
     [box, key, block, refused, reading, blocked, add, change, setRefused],

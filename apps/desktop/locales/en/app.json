@@ -1008,6 +1008,7 @@
     "answer": "Your answer",
     "other": "Or type your own answer",
     "send": "Send answer",
+    "sending": "Sending answer",
     "save": "Save for later applications",
     "sentAt": "Sent at {{time}}",
     "saved": "Saved for later applications",
@@ -1141,6 +1142,7 @@
       "reading": "A file is still being read",
       "interrupted": "Attach the missing files again or remove them to send",
       "locked": "Unlock the PDF or remove it to send",
+      "room": "An application holds up to {{max}} files and {{size}} in total. Remove a file to send",
       "long": "You can write up to {{max}} characters"
     },
     "agent": "Agent",

@@ -35,6 +35,7 @@ export type OffReason =
   | "reading"
   | "interrupted"
   | "locked"
+  | "room"
   | "long"
   | "words";
 
@@ -47,6 +48,8 @@ export interface OffWith {
   readonly interrupted?: boolean;
   /** A PDF waits for its password. */
   readonly locked?: boolean;
+  /** The draft holds more files than an application takes. */
+  readonly pastRoom?: boolean;
   readonly pictured: boolean;
   /** The most characters a message holds, when the box has a limit. */
   readonly max: number | undefined;
@@ -59,6 +62,7 @@ export function offReasonOf(box: OffWith, text: string): OffReason | undefined {
   if (box.reading) return "reading";
   if (box.interrupted) return "interrupted";
   if (box.locked) return "locked";
+  if (box.pastRoom) return "room";
   const { length } = text.trim();
   if (box.max !== undefined && length > box.max) return "long";
   return box.pictured && length === 0 ? "words" : undefined;

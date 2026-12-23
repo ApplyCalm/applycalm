@@ -85,6 +85,12 @@ void test("Send waits for a locked PDF, once every file is read", () => {
   assert.equal(offReasonOf({ ...locked, off: "unavailable" }, LINE), "unavailable");
 });
 
+void test("Send waits while the draft holds more files than an application takes", () => {
+  const past = { ...BOX, pastRoom: true };
+  assert.equal(offReasonOf(past, LINE), "room");
+  assert.equal(offReasonOf({ ...past, locked: true }, LINE), "locked");
+});
+
 void test("Send explains an interrupted attachment even when the message has words", () => {
   const interrupted = { ...BOX, interrupted: true };
   assert.equal(offReasonOf(interrupted, LINE), "interrupted");
