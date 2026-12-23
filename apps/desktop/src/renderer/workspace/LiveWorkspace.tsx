@@ -22,7 +22,6 @@ import { AgentHeader } from "./AgentHeader.tsx";
 import { AttachmentPreview } from "./AttachmentPreview.tsx";
 import type { Preview } from "./attachment-preview.ts";
 import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
-import { Composer } from "./Composer.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext } from "./kept.ts";
@@ -32,6 +31,7 @@ import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { proposalsIn, turnedOff } from "./live-cv.ts";
 import { applicationOf, workOnIn } from "./live-job.ts";
 import type { AttachmentBlock } from "./picture-draft.ts";
+import { QueuedComposer } from "./QueuedComposer.tsx";
 import { atWork } from "../applications/live-record.ts";
 import type { Status } from "../preview/model.ts";
 import { agentWantedFor, type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
@@ -208,6 +208,7 @@ const actionsFor = (
   },
   showCvFile: () => window.applycalm.showCvFile(application),
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
+  removeQueued: (of) => window.applycalm.removeJobMessage({ application, ...of }),
   documentText: (id, copy) =>
     window.applycalm.jobDocument({
       application,
@@ -344,7 +345,9 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                     <Feed key={id} application={application} />
                   </>
                 )}
-                <Composer
+                <QueuedComposer
+                  application={id}
+                  messages={view?.messages}
                   working={working}
                   off={off}
                   canSend={sendable}

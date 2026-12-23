@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { handOff } from "@applycalm/core/fill";
-import { keepMessage } from "@applycalm/core/messages";
+import { keepMessage, startFromWords } from "@applycalm/core/messages";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { askSite, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { Schema } from "effect";
@@ -161,7 +161,7 @@ void test("the turn after Not this site and a Hand back still names the site the
     await workspace(proposeRoute(run, { kind: "employer_site", url: refused, evidence }));
     await workspace(askSite(run, "not-kestrel.example"));
     await workspace(answerCard(application, { domain: "not-kestrel.example", confirmed: false }));
-    const next = { workspace, appLanguage: () => "en" as const };
+    const next = { workspace, appLanguage: () => "en" as const, changed: () => undefined };
     const { task } = await jobTurnOf(next, application, link, true)();
     assert.deepEqual(searchData(task.slice(task.lastIndexOf("\n") + 1)), {
       refused,
@@ -229,16 +229,7 @@ const SEARCH = `a search for ${JSON.stringify({ words: WORDS })}`;
  */
 async function named(folder: string, listed: readonly string[]) {
   const workspace = openWorkspace(folder);
-  const application = await workspace(
-    addApplication({
-      company: null,
-      roleTitle: null,
-      location: null,
-      sourceUrl: null,
-      status: "in_progress",
-    }),
-  );
-  await workspace(keepMessage(application, WORDS));
+  const application = await workspace(startFromWords(WORDS));
   const ran: string[] = [];
   const next: NextTurns = {
     workspace,

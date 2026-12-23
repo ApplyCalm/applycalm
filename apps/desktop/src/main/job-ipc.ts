@@ -31,6 +31,7 @@ import {
   SiteAnswerSchema,
   StopJobSchema,
 } from "../shared/job.ts";
+import { QueuedEditSchema, QueuedMessageSchema } from "../shared/job-queued.ts";
 import { StartJobSchema } from "../shared/shown-agent.ts";
 import { SearchIdSchema, searchNumber } from "../shared/searches.ts";
 import {
@@ -53,6 +54,7 @@ import { serveTailored } from "./job-cv-ipc.ts";
 import { jobDocument } from "./job-document.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
+import { editQueued, removeQueued } from "./job-queued.ts";
 import type { Current, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
 import { jobView } from "./job-view.ts";
@@ -199,6 +201,10 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
       ),
     ),
   );
+  handle(window, CHANNELS.editJobMessage, QueuedEditSchema, (edit) => editQueued(services, edit));
+  handle(window, CHANNELS.removeJobMessage, QueuedMessageSchema, (of) =>
+    removeQueued(services, of),
+  );
   handle(window, CHANNELS.jobDocument, DocumentAskSchema, (ask) =>
     jobDocument(services.workspace, services.files.folder, ask, (text) =>
       clipboard.writeText(text),
@@ -260,7 +266,8 @@ async function answer(
   if (given.confirmed || asked?.board === true) {
     if (!services.runs.working(id)) void services.runs.goOn(id, link);
   } else if (asked !== undefined) {
-    const told = { workspace: services.workspace, appLanguage: () => services.settings().language };
+    const { workspace, changed } = services;
+    const told = { workspace, changed, appLanguage: () => services.settings().language };
     const turn = jobTurnOf(told, id, link);
     void services.runs.turnThenFit({ application: id, link, turn });
   }

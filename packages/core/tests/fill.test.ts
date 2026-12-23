@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
 import { dueByAnswers, dueTurn } from "../src/fit.ts";
 import { loadProfile, saveProfile } from "../src/profile.ts";
-import { keepMessage, startsOnMessage, toldMessages } from "../src/messages.ts";
+import { keepMessage, startsOnMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { endRun, RunEnded, startRun } from "../src/runs.ts";
 import { moveApplication } from "../src/tracking.ts";
@@ -181,6 +181,7 @@ void test("a message after a form ready to submit makes the fill due again, whic
     assert.equal(await inStore(folder, startsOnMessage(application)), false);
     assert.deepEqual((await inStore(folder, toldMessages(application))).newMessages, [asked]);
     const next = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 3 * MINUTE, takeMessages(application));
     // While that turn works, the old ready form waits on it, not on the person (council on #210).
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
     await atTime(folder, NOW + 4 * MINUTE, handOff(next, ready));
@@ -196,6 +197,7 @@ void test("a message stays unread while the fill turn Hand back started is stopp
     await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
     await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Is my phone in?"));
     const next = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 3 * MINUTE, takeMessages(application));
     const stopped = { kind: "ended" as const, reason: "byPerson" as const };
     await atTime(folder, NOW + 4 * MINUTE, endRun(next, "ended", stopped));
     assert.equal(await inStore(folder, dueTurn(application)), "fill");

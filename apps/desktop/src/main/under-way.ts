@@ -28,6 +28,8 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.saveTabJob,
   CHANNELS.sendJobMessage,
   CHANNELS.sendJobPictures,
+  CHANNELS.editJobMessage,
+  CHANNELS.removeJobMessage,
   CHANNELS.answerSite,
   CHANNELS.answerQuestion,
   CHANNELS.answerQuestionPictures,

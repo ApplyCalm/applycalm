@@ -6,6 +6,7 @@ import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { FormEventSchema } from "./sent-form.ts";
+import { ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { SENT_MAX } from "./sent-job.ts";
 import {
   CliProviderSchema,
@@ -408,17 +409,6 @@ const JobActivitySchema = Schema.Struct({
 export type JobActivity = typeof JobActivitySchema.Type;
 export const parseJobActivity = Schema.decodeUnknownSync(JobActivitySchema);
 
-/** Files the person sent, by number and name. A picture's bytes are asked for one by one. */
-const FileSchema = Schema.Struct({ id: Schema.Int, name: Schema.String });
-const DocumentSchema = Schema.Struct({ ...FileSchema.fields, size: Schema.Int });
-const ShownFilesSchema = Schema.Struct({
-  pictures: Schema.Array(FileSchema),
-  otherFiles: Schema.optionalKey(Schema.Array(FileSchema)),
-  documents: Schema.optionalKey(Schema.Array(DocumentSchema)),
-});
-export type ShownFiles = typeof ShownFilesSchema.Type;
-const files = ShownFilesSchema.fields;
-
 /** An application and its runs, the first first, and whether a turn is at work now. */
 export const JobViewSchema = Schema.Struct({
   application: ListedApplicationSchema,
@@ -461,9 +451,11 @@ export const JobViewSchema = Schema.Struct({
    * What the person wrote to the agent, the first first, each with when they sent it and the
    * files they attached to it.
    */
-  messages: Schema.Array(Schema.Struct({ text: Schema.String, sentAt: Schema.String, ...files })),
+  messages: Schema.Array(ShownMessageSchema),
   /** The files of each question the person answered with any, by the question's number. */
-  answerFiles: Schema.optionalKey(Schema.Array(Schema.Struct({ question: Schema.Int, ...files }))),
+  answerFiles: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ question: Schema.Int, ...ShownFilesSchema.fields })),
+  ),
   /** Whether a message or an answer may hold a file now: the job, route and site are ready. */
   takesPictures: Schema.Boolean,
   /**

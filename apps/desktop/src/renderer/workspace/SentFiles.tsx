@@ -1,7 +1,7 @@
 import { Icon } from "@applycalm/ui";
 import { FileQuestionMark } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { ShownFiles } from "../../shared/job.ts";
+import type { ShownFiles } from "../../shared/job-message.ts";
 import { DocumentList } from "./DocumentList.tsx";
 import { FeedPictures } from "./FeedPictures.tsx";
 

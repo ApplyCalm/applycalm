@@ -18,6 +18,7 @@ import {
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
+import { type MessageRead, readsOf } from "./message-reads.ts";
 import { readyStands } from "./page-waits.ts";
 import { listEntries } from "./profile.ts";
 import {
@@ -299,31 +300,25 @@ const due = (turn: DueTurn) => turn;
 export const messageStarts = (turn: DueTurn): boolean =>
   turn !== "none" && turn !== "fill" && turn !== "search";
 
-/** When the person last wrote to `application`, or null when they never did. */
-const latestMessage = (application: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const [row] = yield* sql<{ latest: string | null }>`
-      SELECT MAX(sent_at) AS latest FROM messages WHERE application_id = ${application}
-    `;
-    return row?.latest ?? null;
-  });
-
 /**
  * After Approve CV: filling, while no question waits on the person, until the agent hands over a
- * form ready to submit that still stands after their answers (page-waits.ts), in a run that
- * started after the person's `latest` message, so it read that message. Until then the form
- * waits on a turn, also while one works or after one was stopped.
+ * form ready to submit that still stands after their answers (page-waits.ts), in a run that had
+ * read each of the person's messages by then, as `reads` tells. Until then the form waits on a
+ * turn, also while one works or after one was stopped.
  */
-const fillDue = (runs: readonly StoredRun[], latest: string | null): DueTurn => {
+const fillDue = (runs: readonly StoredRun[], reads: readonly MessageRead[]): DueTurn => {
   const events = runs.flatMap((run) => run.events);
   const asked = events.filter((event) => event.kind === "question").length;
   const answered = events.filter((event) => event.kind === "answer").length;
   if (answered < asked) return "none";
   const last = events.findLast((event) => event.kind === "handoff");
   const handedIn = runs.find((run) => last !== undefined && run.events.includes(last));
-  const read = latest === null || (handedIn !== undefined && handedIn.startedAt > latest);
-  return readyStands(runs) && read ? "none" : "fill";
+  const by = ({ run, steeredAt }: MessageRead) =>
+    run !== null &&
+    handedIn !== undefined &&
+    (run < handedIn.id ||
+      (run === handedIn.id && (steeredAt === null || steeredAt <= (last?.at ?? ""))));
+  return readyStands(runs) && reads.every(by) ? "none" : "fill";
 };
 
 /**
@@ -353,19 +348,19 @@ const routeOf = (application: number) =>
 
 /**
  * After Approve CV, each route has its own next turn: fill, pack, or email. A pack or draft is
- * kept until the person writes after the start of the last run that did not end early, which no
- * turn then read, so its turn reads the message.
+ * kept until the person writes what the last run that did not end early has not read, so its turn
+ * reads the message.
  */
 const postApproveDue = (
   route: string | null,
   runs: readonly StoredRun[],
-  latest: string | null,
+  reads: readonly MessageRead[],
 ): DueTurn => {
-  const reader = runs.findLast((run) => !endedEarly(run));
-  const unread = latest !== null && (reader === undefined || latest > reader.startedAt);
+  const reader = runs.findLast((run) => !endedEarly(run))?.id ?? 0;
+  const unread = reads.some(({ run }) => run === null || run > reader);
   const kept = (kind: "pack" | "emailDraft") =>
     !unread && runs.some((run) => run.events.some((event) => event.kind === kind));
-  if (fillsForm(route)) return fillDue(runs, latest);
+  if (fillsForm(route)) return fillDue(runs, reads);
   if (route === "board_only") return kept("pack") ? "none" : "pack";
   if (route === "email") return kept("emailDraft") ? "none" : "email";
   return "none";
@@ -420,8 +415,8 @@ const dueOf = (application: number, heed: boolean) =>
     if (runs.some((run) => run.events.some((event) => event.kind === "fit"))) {
       const turn = tailorDue(runs);
       if (turn !== "fill") return due(turn);
-      const latest = heed ? yield* latestMessage(application) : null;
-      return due(postApproveDue(yield* routeOf(application), runs, latest));
+      const reads = heed ? yield* readsOf(application) : [];
+      return due(postApproveDue(yield* routeOf(application), runs, reads));
     }
     if (!(yield* readyForCv(application))) return due("job");
     return due((yield* listCvs).length === 0 ? "noCv" : "fit");

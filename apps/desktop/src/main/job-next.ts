@@ -6,7 +6,7 @@ import { addressToOpen } from "@applycalm/browser-engine/address";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
-import { messagesOf } from "@applycalm/core/messages";
+import { messagesOf, queuedMessages, toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, leftUndone, runsOf } from "@applycalm/core/runs";
 import { askedTailoring, markAsked } from "@applycalm/core/tailor-ask";
@@ -77,7 +77,7 @@ export function confirmedTurns(next: NextTurns, { once, ...confirmed }: Confirme
  */
 export const jobTurnOf =
   (
-    next: Pick<NextTurns, "workspace" | "appLanguage">,
+    next: Pick<NextTurns, "workspace" | "appLanguage" | "changed">,
     application: number,
     link: string,
     handedBack = false,
@@ -169,15 +169,14 @@ async function runDeliverable(
 ): Promise<void> {
   const scope = await deliverable.scope();
   const { application } = scope;
-  const told = (await next.workspace(messagesOf(application))).length;
   const made = deliverable.expected === "pack" ? "pack" : "emailDraft";
   const missingOutput = async () =>
     !(await next.workspace(keeps(application, made))) &&
     (await next.workspace(dueTurn(application))) === deliverable.expected;
   if (!(await run({ ...scope, missingOutput }))) return;
   if ((await next.workspace(dueTurn(application))) !== deliverable.expected) return;
-  // Count messages so a clock set back cannot start turn after turn.
-  const wrote = (await next.workspace(messagesOf(application))).length > told;
+  // Each turn takes what is queued, so one that ended well leaves only what came after it did.
+  const wrote = (await next.workspace(queuedMessages(application))).length > 0;
   if (wrote) await runDeliverable(next, next.runIfIdle, deliverable);
 }
 
@@ -241,7 +240,7 @@ async function drainQueuedJobTurns(
   while ((await next.workspace(dueTurn(application))) === "job") {
     // The tab is the person's, as at a sign-in, so the job goes on with their Hand back alone.
     if (await next.workspace(waitsForHandBack(application))) return;
-    if ((await messagesTo(next, application)).newMessages.length === 0) return;
+    if ((await next.workspace(toldMessages(application))).newMessages.length === 0) return;
     const turn = jobTurnOf(next, application, parsed.href);
     if (!(await next.runIfIdle({ application, link: parsed.href, turn }))) return;
   }

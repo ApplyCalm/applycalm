@@ -40,6 +40,7 @@ void test("a file from another version keeps its name while only known files rea
         sentAt: iso(NOW),
         pictures: [{ id: 2, name: "photo.png" }],
         otherFiles: [{ id: 1, name: "sample.example" }],
+        queued: 1,
       },
     ]);
     assert.equal(await inStore(folder, shownPicture(folder, application, 1)), null);
