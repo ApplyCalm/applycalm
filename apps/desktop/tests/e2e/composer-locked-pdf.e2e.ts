@@ -123,6 +123,8 @@ void test(
     try {
       const { page } = app;
       await toFit(page, say);
+      const workers: string[] = [];
+      page.on("worker", (worker) => workers.push(worker.url()));
       const open = pdf("letter.pdf", "owner-locked.pdf");
       await pick(page, [open, LOCKED]);
       const unlock = say("composer.unlockNamed", { name: LOCKED.name });
@@ -130,6 +132,9 @@ void test(
       await shown(
         page.getByRole("button", { name: say("composer.previewPicture", { name: open.name }) }),
       );
+      // A worker of its own reads each PDF that may be locked, and none is left behind.
+      assert.equal(workers.filter((url) => url.includes("pdf-lock-worker")).length, 2);
+      assert.equal(page.workers().length, 0);
       await page.locator("#composer").fill(WORDS.en);
       await page
         .getByRole("button", { name: say("composer.removePicture", { name: LOCKED.name }) })

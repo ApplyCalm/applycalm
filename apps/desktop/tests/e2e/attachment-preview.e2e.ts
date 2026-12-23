@@ -115,9 +115,12 @@ for (const [language, appearance] of LOOKS) {
         const words = dialog.locator("[data-pdf-text][data-drawn]").first();
         await shown(words, { timeout: STEP_MS });
         assert.match((await words.textContent()) ?? "", /Rana Example/u);
+        // One worker reads the file and one paints it, and both end with the preview.
+        assert.equal(page.workers().length, 2);
         await attachmentShot(page, join(shots, `${label}-pdf.png`));
         await dialog.getByRole("button", { name: say("pdf.close") }).click();
         await shown(dialog, { state: "detached" });
+        assert.equal(page.workers().length, 0);
         assert.ok(await opener.evaluate((button) => button === document.activeElement));
         // The preview takes a copy, so the bytes still go with the message.
         await page.locator("#composer").fill(WORDS[language]);
