@@ -92,13 +92,19 @@ function listOf(className: string, items: readonly string[], line: (item: string
   return `<ul class="${className}">${items.map((item) => `<li>${line(item)}</li>`).join("")}</ul>`;
 }
 
-// The longest word of a name that is kept on one line. A longer one could run off the page.
-const NAME_WORD_MAX = 36;
+// The longest word of a name that fits a line of every template, whatever its letters.
+const SURE_TO_FIT = 20;
 
-/** A name's line with each hyphenated word kept whole, since a reader takes its halves for two. */
+/**
+ * A name's line with each hyphenated word kept whole while a line can hold it, since a reader takes
+ * its halves for two. A box of its own breaks a word too long for the line, but it stands apart in
+ * a line of two directions, so a word that is sure to fit gets none.
+ */
 const wholeWords = (html: string) =>
   html.replace(/[^\s<>]+-[^\s<>]+/g, (word) =>
-    word.length > NAME_WORD_MAX ? word : `<span class="whole">${word}</span>`,
+    word.length > SURE_TO_FIT
+      ? `<span class="roomy">${word}</span>`
+      : `<span class="whole">${word}</span>`,
   );
 
 // Each part of the head is a flex item, which lays out as a line of its own.

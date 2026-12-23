@@ -8,13 +8,14 @@ import type { CvTemplate } from "./templates.ts";
 const CLASSIC = `
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif; font-size: 10pt; line-height: 1.45; color: black; }
-h1 { font-size: 18pt; font-weight: 500; line-height: 1.2; }
+h1 { font-size: 18pt; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
 .whole { white-space: nowrap; }
+.roomy { display: inline-block; }
 .title { font-size: 11pt; color: dimgray; }
 .contact, .skills { display: flex; flex-wrap: wrap; gap: 0 10pt; list-style: none; font-size: 9pt; color: dimgray; margin-top: 4pt; }
 .summary { margin-top: 10pt; }
 section { margin-top: 14pt; }
-h2 { font-size: 10.5pt; font-weight: 500; padding-bottom: 2pt; border-bottom: 0.5pt solid black; }
+h2 { font-size: 10.5pt; font-weight: 500; padding-bottom: 2pt; border-bottom: 0.5pt solid black; break-after: avoid; }
 .entry { margin-top: 7pt; break-inside: avoid; }
 .head { display: flex; flex-wrap: wrap; gap: 0 8pt; align-items: baseline; }
 .role { font-weight: 500; }
@@ -46,7 +47,7 @@ section { margin-top: 8pt; }
 h2 { font-size: 9.5pt; padding-bottom: 1pt; border-bottom-color: darkgray; }
 .entry { margin-top: 4pt; }
 .dates { font-size: 8.5pt; }
-ul.bullets { padding-inline-start: 10pt; margin-top: 1pt; }
+ul.bullets { margin-top: 1pt; }
 .skills { font-size: 9pt; margin-top: 3pt; }
 `,
   },
