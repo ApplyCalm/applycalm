@@ -6,16 +6,18 @@ import { LinkRefused } from "./refused.ts";
 const PROTOCOL_NAME = "Noise_IK_25519_AESGCM_SHA256";
 const KEY_BYTES = 32;
 /** What sealing adds to a message. */
-const TAG_BYTES = 16;
+export const TAG_BYTES = 16;
+/** The longest message Noise allows, the tag counted (§3). */
+export const NOISE_MESSAGE_MAX = 65_535;
 /**
  * How many messages one key may seal. RFC 8446 §5.5 stops an AES-GCM key at 2^24.5 records of
  * 2^14 bytes, and a Noise message holds up to 2^16. The next connection has new keys.
  */
 export const MAX_MESSAGES = 2 ** 22;
 
-const NOTHING = new Uint8Array();
+export const NOTHING = new Uint8Array();
 
-function join(...parts: readonly Uint8Array[]): Uint8Array {
+export function join(...parts: readonly Uint8Array[]): Uint8Array {
   const whole = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
   let at = 0;
   for (const part of parts) {

@@ -12,10 +12,11 @@ import {
   answerHandshake,
   CipherState,
   MAX_MESSAGES,
+  NOTHING,
   type Session,
   startHandshake,
 } from "../../src/phone-link/noise.ts";
-import { LinkRefused } from "../../src/phone-link/refused.ts";
+import { refusedAs, utf8 } from "./two-sides.ts";
 
 const Bytes = Schema.Uint8ArrayFromHex;
 const Vectors = Schema.fromJsonString(
@@ -45,10 +46,6 @@ const drawing = (ephemeral: Uint8Array): LinkCrypto => ({
   ...nodeCrypto,
   newKeyPair: () => pairOf(ephemeral),
 });
-const utf8 = (text: string) => new TextEncoder().encode(text);
-const NOTHING = new Uint8Array();
-const refusedAs = (why: string) => (error: unknown) =>
-  error instanceof LinkRefused && error.why === why;
 
 for (const vector of vectors) {
   const [first, second, ...later] = vector.messages;
