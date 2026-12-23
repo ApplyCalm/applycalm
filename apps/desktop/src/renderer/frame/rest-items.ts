@@ -37,7 +37,7 @@ function settleItems({ t, job, state, save }: RestAbout): Command[] {
 function snoozeItems({ t, locale, now, job, state, save }: RestAbout): Command[] {
   const settledIds = new Set(state !== undefined && state.settledAt !== null ? [job.id] : []);
   if (atRest(job, settledIds)) return [];
-  const until = (time: string | null) => () => save(snooze(job, time));
+  const until = (time: string | null) => () => save(snooze(job, time, state?.snoozedUntil ?? null));
   if (state?.snoozedUntil && Date.parse(state.snoozedUntil) > now.getTime())
     return [{ label: t("record.unsnooze"), icon: Bell, keepRow: true, run: until(null) }];
   const today = new Date();

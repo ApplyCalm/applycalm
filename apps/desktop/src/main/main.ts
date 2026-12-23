@@ -3,7 +3,16 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  nativeTheme,
+  protocol,
+  session,
+  shell,
+} from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
@@ -102,9 +111,9 @@ const {
 allowLocalSites(localSites);
 if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
-// Electron draws a page's alert() and confirm() over whatever the owner does, and a link it opens
-// brings the owner's browser to the front.
-if (inBackground) hideSystem({ dialog, shell }, app.getPath("userData"));
+// Electron draws a page's alert() and confirm() over whatever the owner does, a link it opens
+// brings the owner's browser to the front, and a copy takes the place of what the owner copied.
+if (inBackground) hideSystem({ clipboard, dialog, shell }, app.getPath("userData"));
 // A dev build keeps its data apart from a person's build, and trusts its own dev server only.
 const devPage = devOrigin(process.env, APPLYCALM_DEV_BUILD);
 if (devPage !== undefined) {

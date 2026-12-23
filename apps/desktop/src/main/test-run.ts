@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type {
   BaseWindow,
+  Clipboard,
   Dialog,
   MessageBoxOptions,
   MessageBoxReturnValue,
@@ -66,6 +67,7 @@ export function folderByFile(folder: string) {
 }
 
 interface SystemParts {
+  readonly clipboard: Pick<Clipboard, "writeText">;
   readonly dialog: Pick<Dialog, "showMessageBox" | "showOpenDialog">;
   readonly shell: Pick<Shell, "openExternal">;
 }
@@ -73,9 +75,13 @@ interface SystemParts {
 /**
  * Keeps a hidden run from the owner's screen: its boxes and choosers go to files, and a link for the
  * person's browser is written to "opened-links" in `folder`. A file named "no-browser" makes
- * opening fail.
+ * opening fail. What the app copies is written to "copied", and "no-clipboard" makes that fail.
  */
-export function hideSystem({ dialog, shell }: SystemParts, folder: string): void {
+export function hideSystem({ clipboard, dialog, shell }: SystemParts, folder: string): void {
+  clipboard.writeText = async (text) => {
+    if (existsSync(join(folder, "no-clipboard"))) throw new Error("Nothing copied");
+    writeFileSync(join(folder, "copied"), text);
+  };
   dialog.showMessageBox = boxesByFile(folder);
   dialog.showOpenDialog = folderByFile(folder);
   shell.openExternal = async (link) => {

@@ -50,6 +50,10 @@ export const RenameInputSchema = Schema.Struct({
 });
 export type RenameInput = typeof RenameInputSchema.Type;
 
+/** The most text one press copies, well over what an agent writes in a message. */
+export const COPY_TEXT_MAX = 1_000_000;
+export const CopyTextSchema = Schema.String.check(Schema.isMaxLength(COPY_TEXT_MAX));
+
 /** The channels of an application's place in the sidebar, which the app's own list takes in. */
 export const THREAD_CHANNELS = {
   listThreadStates: "applications:thread-states",
@@ -58,6 +62,7 @@ export const THREAD_CHANNELS = {
   setSettled: "applications:settle",
   undoArchive: "applications:undo-archive",
   renameApplication: "applications:rename",
+  copyText: "applications:copy-text",
 } as const;
 
 export interface ThreadsBridge {
@@ -76,4 +81,6 @@ export interface ThreadsBridge {
   readonly undoArchive: (application: string) => Promise<boolean>;
   /** Names an application in the sidebar. Its employer and role stay as the job has them. */
   readonly renameApplication: (input: RenameInput) => Promise<void>;
+  /** Copies a message or an application's ID. The page itself may not write to the clipboard. */
+  readonly copyText: (text: string) => Promise<void>;
 }

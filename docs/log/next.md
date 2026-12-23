@@ -467,6 +467,7 @@ The numbers from 443 to 459 are left for other branches.
 492. Ask whether a pack or an email is due again after the person cleared a message a stopped turn had read. `postApproveDue` in `packages/core/src/fit.ts` still counts it, so Try again runs a turn with nothing new to answer. A fill stays due on purpose, as the stopped turn may have changed the form (council on `slash-commands`).
 493. Tell again of a follow-up reminder whose notification Linux could not show. Electron reports a failed notification on macOS and Windows only, so on Linux the reminder counts as told of. Its mark still shows in the app (`telling.ts`).
 494. Follow a change of the computer's time zone while the app is awake. The timer set for nine in the old zone stays until the next change, wake or start, and the main process may keep the old zone until it starts again (`follow-up-watch.ts`).
+495. Copy a drafted answer (`PackCards.tsx`) and a sign-in code (`ToolSignIn.tsx`) through the main process, as `copyText` does. Both still write from the app's page, whose session refuses the clipboard, so the button says that copying failed (review of `sidebar-conveniences`).
 
 ## Crash recovery
 

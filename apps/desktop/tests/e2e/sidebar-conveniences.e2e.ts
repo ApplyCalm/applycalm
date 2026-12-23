@@ -1,7 +1,7 @@
 // What the sidebar and the message box offer for going through applications one after another, as
 // T3 Code's do (T3_FEATURES §2). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, listApplications } from "@applycalm/core/applications";
@@ -9,7 +9,9 @@ import { keepMessage, takeMessages } from "@applycalm/core/messages";
 import { askQuestion } from "@applycalm/core/questions";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
+import { setSnoozed } from "@applycalm/core/threads";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import { drawn } from "./find-steps.ts";
@@ -23,9 +25,12 @@ const ROLES = ["Seed Librarian", "Map Editor", "Garden Planner"] as const;
 
 const linkOf = (role: string) => `http://127.0.0.1:1/${encodeURIComponent(role)}`;
 
+/** Runs `work` on the workspace in `folder`. */
+const stored = <A, E>(folder: string, work: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+  Effect.runPromise(Effect.provide(work, storageLayer(join(folder, "workspace"))));
+
 async function seed(folder: string): Promise<readonly number[]> {
-  const workspace = join(folder, "workspace");
-  mkdirSync(workspace);
+  mkdirSync(join(folder, "workspace"));
   const add = Effect.forEach(ROLES, (roleTitle) =>
     addApplication({
       company: "Orchard Lane",
@@ -35,7 +40,7 @@ async function seed(folder: string): Promise<readonly number[]> {
       status: "in_progress",
     }),
   );
-  return Effect.runPromise(Effect.provide(add, storageLayer(workspace)));
+  return stored(folder, add);
 }
 
 const sidebar = (page: Page) => page.locator("[data-part=sidebar-dock]");
@@ -91,6 +96,37 @@ async function undoesArchiving(page: Page, say: Say): Promise<void> {
   await shown(page.getByRole("textbox", { name: say("composer.label") }));
 }
 
+/** Archived in the Workspace's own status menu, it offers the same undo. */
+async function undoesMove(page: Page, say: Say): Promise<void> {
+  await open(page, "Garden Planner");
+  await page.locator('header [data-part="status"]').click();
+  await page.getByRole("option", { name: say("status.archived"), exact: true }).click();
+  await shown(page.locator("[data-part=record]"));
+  await shown(notice(page).getByText(say("undo.one", { what: say("undo.archived") })));
+  await undoButton(page).click();
+  await shown(row(page, "Garden Planner").and(page.locator('[aria-current="page"]')));
+}
+
+const ENDED = "2026-01-05T09:00:00.000Z";
+const snoozes = (page: Page) =>
+  page.evaluate(async () =>
+    (await window.applycalm.listThreadStates()).flatMap(({ snoozedUntil }) => snoozedUntil ?? []),
+  );
+
+/** A snooze that is over still puts off settling, so an undo leaves it as it stood. */
+async function undoesSnoozing(page: Page, say: Say): Promise<void> {
+  assert.deepEqual(await snoozes(page), [ENDED]);
+  await choose(page, "Seed Librarian", say("record.snooze"));
+  await page.getByRole("option", { name: say("record.snoozeTomorrow") }).click();
+  await shown(notice(page).getByText(say("undo.one", { what: say("undo.snoozed") })));
+  assert.notDeepEqual(await snoozes(page), [ENDED]);
+  await undoButton(page).click();
+  await shown(notice(page), { state: "detached" });
+  const said = page.locator("[data-part=undo-said]").getByText(say("undo.done"));
+  await shown(said, { state: "attached" });
+  assert.deepEqual(await snoozes(page), [ENDED]);
+}
+
 /** The key is the message box's own again once the person types there. */
 async function leavesTyping(page: Page, say: Say): Promise<void> {
   const box = page.getByRole("textbox", { name: say("composer.label") });
@@ -103,6 +139,22 @@ async function leavesTyping(page: Page, say: Say): Promise<void> {
   assert.equal(await row(page, "Map Editor").count(), 0);
 }
 
+/** Archiving ends the follow-up reminder of a sent application, and an undo gives it back. */
+async function keepsReminder(page: Page, application: string): Promise<void> {
+  const days = await page.evaluate(async (id) => {
+    const day = async () =>
+      (await window.applycalm.listApplications()).find((one) => one.id === id)?.followUpOn ?? "";
+    await window.applycalm.moveApplication({ application: id, status: "applied" });
+    const sent = await day();
+    await window.applycalm.moveApplication({ application: id, status: "archived" });
+    const archived = await day();
+    await window.applycalm.undoArchive(id);
+    return { sent, archived, back: await day() };
+  }, application);
+  assert.match(days.sent, /^\d{4}-/u);
+  assert.deepEqual(days, { sent: days.sent, archived: "", back: days.sent });
+}
+
 for (const [language, appearance] of [
   ["en", "light"],
   ["ar", "dark"],
@@ -112,14 +164,19 @@ for (const [language, appearance] of [
     LIMIT,
     async () => {
       const folder = freshFolder(`sidebar-conveniences-undo-${language}`);
-      await seed(folder);
+      const [librarian, , planner] = await seed(folder);
+      assert.ok(librarian !== undefined && planner !== undefined);
+      await stored(folder, setSnoozed(librarian, ENDED));
       const say = messagesOf(language);
       const { page, close } = await startApp(folder, { language, appearance });
       try {
         await setPageSize(page, { width: 1280, height: 800 });
+        await undoesSnoozing(page, say);
         await undoesSettling(page, say, `${language}-${appearance}`);
         await undoesArchiving(page, say);
+        await undoesMove(page, say);
         await leavesTyping(page, say);
+        await keepsReminder(page, String(planner));
       } finally {
         await close();
       }
@@ -160,13 +217,49 @@ async function namesBack(page: Page, say: Say, name: string): Promise<void> {
   await shown(row(page, "Map Editor"));
 }
 
+/** A named row takes no command from the others' menus. */
+async function keepsMenus(page: Page, say: Say): Promise<void> {
+  await row(page, "Garden Planner").click({ button: "right" });
+  await shown(page.getByRole("option", { name: say("record.markUnread"), exact: true }));
+  await page.keyboard.press("Escape");
+}
+
+/** A role the agent records while the field is open is not lost to the words it opened with. */
+async function leavesRole(page: Page, say: Say, folder: string, editor: number): Promise<void> {
+  await choose(page, "Map Editor", say("commands.rename"));
+  await shown(nameField(page, say).and(page.locator(":focus")));
+  await stored(folder, recordJob(editor, "Atlas House", "Atlas Editor"));
+  await page.evaluate(
+    (application) => window.applycalm.setPinned({ application, pinned: false }),
+    String(editor),
+  );
+  // The row with the field has read the job again.
+  await shown(
+    working(page)
+      .filter({ has: page.locator("[data-part=name-field]") })
+      .getByText("Atlas House"),
+  );
+  await page.getByRole("textbox", { name: say("composer.label") }).click();
+  await shown(row(page, "Atlas Editor"));
+  const names = await page.evaluate(async () =>
+    (await window.applycalm.listThreadStates()).flatMap(({ name }) => name ?? []),
+  );
+  assert.deepEqual(names, []);
+}
+
+const recordJob = (application: number, company: string, role: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const job = { company, role_title: role };
+    yield* sql`UPDATE applications SET ${sql.update(job)} WHERE id = ${application}`;
+  });
+
 /** What the agent and the guard read of every job, which a name must never change. */
 const jobsIn = async (folder: string) =>
-  (
-    await Effect.runPromise(
-      Effect.provide(listApplications, storageLayer(join(folder, "workspace"))),
-    )
-  ).map(({ company, roleTitle }) => ({ company, roleTitle }));
+  (await stored(folder, listApplications)).map(({ company, roleTitle }) => ({
+    company,
+    roleTitle,
+  }));
 
 for (const [language, appearance] of [
   ["en", "dark"],
@@ -177,7 +270,8 @@ for (const [language, appearance] of [
     LIMIT,
     async () => {
       const folder = freshFolder(`sidebar-conveniences-rename-${language}`);
-      await seed(folder);
+      const [, editor] = await seed(folder);
+      assert.ok(editor !== undefined);
       const before = await jobsIn(folder);
       const say = messagesOf(language);
       const { page, close } = await startApp(folder, { language, appearance });
@@ -185,7 +279,10 @@ for (const [language, appearance] of [
         await setPageSize(page, { width: 1280, height: 800 });
         await renames(page, say, language, `${language}-${appearance}`);
         assert.deepEqual(await jobsIn(folder), before);
+        await keepsMenus(page, say);
+        await row(page, NAMES[language]).focus();
         await namesBack(page, say, NAMES[language]);
+        await leavesRole(page, say, folder, editor);
       } finally {
         await close();
       }
@@ -197,6 +294,8 @@ const SAID = {
   ar: { person: "ابدأ بعمل الخرائط.", agent: "وجدت النموذج في موقع جهة العمل." },
 } as const;
 
+type Words = (typeof SAID)[keyof typeof SAID];
+
 /** One message of the person and one of the agent, in the application of `role`. */
 async function seedTalk(folder: string, application: number, language: "en" | "ar") {
   const talk = Effect.gen(function* () {
@@ -206,22 +305,14 @@ async function seedTalk(folder: string, application: number, language: "en" | "a
     yield* addRunEvent(run, { kind: "agent", text: SAID[language].agent });
     yield* endRun(run, "ended");
   });
-  await Effect.runPromise(Effect.provide(talk, storageLayer(join(folder, "workspace"))));
+  await stored(folder, talk);
 }
 
-/** What the page copies goes to its root, so no test touches the person's own clipboard. */
-const keepCopies = (page: Page) =>
-  page.evaluate(() => {
-    navigator.clipboard.writeText = (text) => {
-      if (document.documentElement.dataset["refuses"]) return Promise.reject(new Error("Refused"));
-      document.documentElement.dataset["copied"] = text;
-      return Promise.resolve();
-    };
-  });
-const copied = (page: Page) => page.locator("html").getAttribute("data-copied");
+/** What the app copied, which a hidden run writes to a file in place of the person's clipboard. */
+const copied = (folder: string) => readFileSync(join(folder, "copied"), "utf8");
 
 /** The button shows by the pointer or the keyboard on its message, and copies that message alone. */
-async function copiesMessages(page: Page, say: Say, words: { person: string; agent: string }) {
+async function copiesMessages(page: Page, say: Say, folder: string, words: Words) {
   const buttons = page.locator("[data-part=feed] [data-part=copy-message]");
   // The link that began the application is the person's first message.
   const texts = [linkOf("Map Editor"), words.person, words.agent];
@@ -236,21 +327,19 @@ async function copiesMessages(page: Page, say: Say, words: { person: string; age
     );
     await button.click();
     await shown(button.and(page.getByRole("button", { name: say("feed.messageCopied") })));
-    assert.equal(await copied(page), text);
+    assert.equal(copied(folder), text);
   }
 }
 
 /** The menu copies the ID, and the foot of the sidebar says so for a moment. */
-async function copiesId(page: Page, say: Say, id: number, shot: string): Promise<void> {
+async function copiesId(page: Page, say: Say, folder: string, shot: string): Promise<void> {
   const said = sidebar(page).locator("[data-part=said]");
   await choose(page, "Map Editor", say("commands.copyId"));
   await shown(said.getByText(say("commands.idCopied")));
-  assert.equal(await copied(page), String(id));
+  assert.equal(`#workspace/${copied(folder)}`, new URL(page.url()).hash);
   await page.screenshot({ path: join(shots, `copy-${shot}.png`) });
   await shown(said, { state: "detached" });
-  await page.evaluate(() => {
-    document.documentElement.dataset["refuses"] = "yes";
-  });
+  writeFileSync(join(folder, "no-clipboard"), "");
   await choose(page, "Map Editor", say("commands.copyId"));
   await shown(said.getByText(say("commands.idNotCopied")));
 }
@@ -268,10 +357,9 @@ for (const [language, appearance] of [
     const { page, close } = await startApp(folder, { language, appearance });
     try {
       await setPageSize(page, { width: 1280, height: 800 });
-      await keepCopies(page);
       await open(page, "Map Editor");
-      await copiesMessages(page, say, SAID[language]);
-      await copiesId(page, say, editor, `${language}-${appearance}`);
+      await copiesMessages(page, say, folder, SAID[language]);
+      await copiesId(page, say, folder, `${language}-${appearance}`);
     } finally {
       await close();
     }
@@ -281,16 +369,14 @@ const WORDS = { en: "I can start in March.", ar: "أستطيع البدء في �
 
 /** The agent asked something about each of `applications`, and its turn ended. */
 const ask = (folder: string, applications: readonly number[]) =>
-  Effect.runPromise(
-    Effect.provide(
-      Effect.forEach(applications, (application) =>
-        Effect.gen(function* () {
-          const run = yield* startRun(application, "codex");
-          yield* askQuestion(run, { question: "When could you start?" });
-          yield* endRun(run, "ended");
-        }),
-      ),
-      storageLayer(join(folder, "workspace")),
+  stored(
+    folder,
+    Effect.forEach(applications, (application) =>
+      Effect.gen(function* () {
+        const run = yield* startRun(application, "codex");
+        yield* askQuestion(run, { question: "When could you start?" });
+        yield* endRun(run, "ended");
+      }),
     ),
   );
 
@@ -316,7 +402,8 @@ for (const [language, appearance] of [
       const say = messagesOf(language);
       const { page, close } = await startApp(folder, { language, appearance });
       try {
-        await setPageSize(page, { width: 1280, height: 800 });
+        // A picture gives the page the window's own height again, so the test keeps to it.
+        await setPageSize(page, { width: 1280, height: 768 });
         await open(page, "Garden Planner");
         const box = page.getByRole("textbox", { name: say("composer.label") });
         await box.fill(WORDS[language]);
@@ -326,10 +413,6 @@ for (const [language, appearance] of [
         assert.deepEqual(await messagesIn(page, planner), [WORDS[language]]);
         assert.deepEqual(await messagesIn(page, librarian), []);
         assert.equal(await box.inputValue(), "");
-        // The page has drawn itself at its new size before the picture.
-        await page.evaluate(
-          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-        );
         await page.screenshot({ path: join(shots, `next-${language}-${appearance}.png`) });
         // Enter alone sends and stays.
         await box.fill(WORDS[language]);

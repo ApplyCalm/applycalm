@@ -132,7 +132,7 @@ void test("a hidden run writes what a box says, and answers it as the test does"
   }
 });
 
-void test("a hidden run writes down the pages it would open, and fails to open on cue", async () => {
+void test("a hidden run writes down what it would open or copy, and fails to on cue", async () => {
   const data = mkdtempSync(join(tmpdir(), "applycalm-links-"));
   const parts = {
     dialog: {
@@ -140,6 +140,7 @@ void test("a hidden run writes down the pages it would open, and fails to open o
       showOpenDialog: folderByFile(join(data, "elsewhere")),
     },
     shell: { openExternal: (link: string): Promise<void> => Promise.reject(new Error(link)) },
+    clipboard: { writeText: (text: string): Promise<void> => Promise.reject(new Error(text)) },
   };
   try {
     hideSystem(parts, data);
@@ -150,6 +151,11 @@ void test("a hidden run writes down the pages it would open, and fails to open o
     writeFileSync(join(data, "no-browser"), "");
     await assert.rejects(parts.shell.openExternal("https://vendor.example/three"), /No browser/);
     assert.equal(readFileSync(join(data, "opened-links"), "utf8"), opened);
+    await parts.clipboard.writeText("Lead with the map work.");
+    assert.equal(readFileSync(join(data, "copied"), "utf8"), "Lead with the map work.");
+    writeFileSync(join(data, "no-clipboard"), "");
+    await assert.rejects(parts.clipboard.writeText("Not this"), /Nothing copied/);
+    assert.equal(readFileSync(join(data, "copied"), "utf8"), "Lead with the map work.");
     const box = parts.dialog.showMessageBox({ message: "Send it?", signal: AbortSignal.abort() });
     assert.equal((await box).response, 0);
     writeFileSync(join(data, "chosen-folder"), "/chosen");

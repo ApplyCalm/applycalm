@@ -26,11 +26,12 @@ export async function settle(job: Changed, settled: boolean): Promise<void> {
   else undos.forget(job.id);
 }
 
-export async function snooze(job: Changed, until: string | null): Promise<void> {
+/** `before` is the time that stood there. One that is over still counts as activity (settle.ts). */
+export async function snooze(job: Changed, until: string | null, before: string | null) {
   const { setSnoozed } = window.applycalm;
   await setSnoozed({ application: job.id, until });
   if (until === null) undos.forget(job.id);
-  else offer(job, "snoozed", () => setSnoozed({ application: job.id, until: null }));
+  else offer(job, "snoozed", () => setSnoozed({ application: job.id, until: before }));
 }
 
 /** Puts `job` in the job search `to`, or in none, from the one it is in. */

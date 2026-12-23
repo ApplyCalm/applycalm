@@ -210,6 +210,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge = {
   moveApplication: (move) => answeredTrue(CHANNELS.moveApplication, move),
   undoArchive: (application) => answeredTrue(CHANNELS.undoArchive, application),
   renameApplication: (input) => done(CHANNELS.renameApplication, input),
+  copyText: (text) => done(CHANNELS.copyText, text),
   getRecord: async (application) =>
     parseRecord(await ipcRenderer.invoke(CHANNELS.getRecord, application)),
   checkPosting: (application) => done(CHANNELS.checkPosting, application),

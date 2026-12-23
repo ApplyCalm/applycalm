@@ -12,6 +12,7 @@ import { Button, SidebarButton } from "@applycalm/ui";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
+import { type Changed, offerArchive } from "../frame/job-saves.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { undos } from "../frame/undo.ts";
 import { useLanguage } from "../i18n.ts";
@@ -176,7 +177,7 @@ function useNow(ticking: boolean, readAt: Date | undefined): Date {
 }
 
 const actionsFor = (
-  application: string,
+  { id: application, role }: Changed,
   address: PageAddress,
   searchModel: string | null,
 ): RunActions => ({
@@ -201,7 +202,7 @@ const actionsFor = (
   answerChoice: (number, choice, save) =>
     window.applycalm.answerQuestion({ application, number, choice, save }),
   move: (status) => {
-    void moved(application, status, address);
+    void moved({ id: application, role }, status, address);
   },
   reviewForm: () => window.applycalm.reviewForm(application),
   stopHelper: (helper) => window.applycalm.stopHelper(application, helper),
@@ -227,10 +228,12 @@ const actionsFor = (
  * Keeps the person's move. An application moved out of work opens its record (Questions 16),
  * unless a later move of theirs stood in its place.
  */
-async function moved(application: string, status: Status, address: PageAddress): Promise<void> {
-  const kept = await window.applycalm.moveApplication({ application, status });
-  if (kept) undos.forget(application);
-  if (kept && !atWork(status)) address.go(`#applications/${application}`);
+async function moved(job: Changed, status: Status, address: PageAddress): Promise<void> {
+  const kept = await window.applycalm.moveApplication({ application: job.id, status });
+  if (!kept) return;
+  if (status === "archived") offerArchive(job, address, true);
+  else undos.forget(job.id);
+  if (!atWork(status)) address.go(`#applications/${job.id}`);
 }
 
 /** Whether the message box holds a message the main process takes (Questions 19). */
@@ -309,8 +312,10 @@ function useRunActionsFor(
   const retryOff = view !== undefined && retryOffFor(view);
   const agentWanted = view !== undefined && agentWantedFor(view);
   const takesWords = view?.takesWords === true;
+  const { t } = useTranslation();
+  const role = view?.application.role ?? t("start.newApplication");
   return useMemo<RunActions>(() => {
-    const { steerQueued, ...actions } = actionsFor(id, address, searchModel);
+    const { steerQueued, ...actions } = actionsFor({ id, role }, address, searchModel);
     return {
       ...actions,
       ...(takesWords && steerQueued ? { steerQueued } : {}),
@@ -321,7 +326,7 @@ function useRunActionsFor(
       attach,
       openPreview: open,
     };
-  }, [id, address, searchModel, retryOff, agentWanted, handBack, takesWords, attach, open]);
+  }, [id, role, address, searchModel, retryOff, agentWanted, handBack, takesWords, attach, open]);
 }
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
