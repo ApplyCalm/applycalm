@@ -33,15 +33,15 @@ export const isCommand = (text: string, name: string): boolean =>
 
 const plain = (text: string): string => text.normalize("NFC").toLowerCase();
 
-/** The commands `query` finds, by their name or by the words that say what they do. */
-export function offered<C extends { readonly name: string; readonly about: string }>(
+/**
+ * The commands whose name begins with `query`. T3 Code also looks in what a command does, but Enter
+ * picks at once, so a guess such as "/cv" must not find /clear.
+ */
+export function offered<C extends { readonly name: string }>(
   commands: readonly C[],
   query: string,
 ): C[] {
-  const typed = plain(query);
-  return commands.filter(
-    ({ name, about }) => plain(name).includes(typed) || plain(about).includes(typed),
-  );
+  return commands.filter(({ name }) => plain(name).startsWith(plain(query)));
 }
 
 /** The place of the highlight after an arrow, which goes round the list. */

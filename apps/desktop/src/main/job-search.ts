@@ -111,12 +111,17 @@ export function searchScope(
 /** A search turn at work: its scope and the folder made for it. */
 export type SearchRun = SearchScope & Pick<HarnessTurn, "cwd"> & { readonly run: number };
 
-/** The search a harness runs for `scope`. Words cleared as its run began end it with nothing found. */
+/**
+ * The search a harness runs for `scope`, which calls `started` once its agent gets the task, so its
+ * run keeps the words it read. Words cleared as its run began end it with nothing found.
+ */
 export async function searchWork({ search, cwd, run }: SearchRun) {
   const { said, found } = search;
   const turn = await search.turn(run);
-  return (harness: Harness<unknown>): Effect.Effect<string, unknown> =>
-    turn === undefined ? Effect.succeed("") : harness.runSearch({ ...turn, cwd, said, found });
+  return (harness: Harness<unknown>, started: () => void): Effect.Effect<string, unknown> =>
+    turn === undefined
+      ? Effect.succeed("")
+      : harness.runSearch({ ...turn, cwd, said, found, started });
 }
 
 /** How a search turn's run ends: as `ended` says, or, for one that ended well, by what it named. */

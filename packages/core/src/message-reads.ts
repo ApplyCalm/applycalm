@@ -21,6 +21,7 @@ export const readColumns = (sql: SqlClient.SqlClient) =>
  * The clear of `application` that takes a message `run` says it read only now: the first one since
  * that run began or, for a message sent into it, since `steeredAt`, when its agent got it. Null when
  * there is none. The feed puts such a message before a clear of the same moment (live-messages.ts).
+ * It stands in an UPDATE of `messages`, whose row it reads: no clear takes what was sent after it.
  */
 export const clearOf = (application: number, run: number, steeredAt?: string) =>
   Effect.map(SqlClient.SqlClient, (sql) => {
@@ -29,7 +30,8 @@ export const clearOf = (application: number, run: number, steeredAt?: string) =>
         ? sql`last_run >= ${run}`
         : sql`(last_run > ${run} OR (last_run = ${run} AND cleared_at >= ${steeredAt}))`;
     return sql`(
-      SELECT MIN(id) FROM message_clears WHERE application_id = ${application} AND ${since}
+      SELECT MIN(id) FROM message_clears
+      WHERE application_id = ${application} AND cleared_at >= messages.sent_at AND ${since}
     )`;
   });
 
@@ -47,27 +49,32 @@ export const readsOf = (application: number) =>
     return yield* findAll(application);
   });
 
-const Words = Schema.Struct({ text: Schema.String, first: Schema.Int, told: Schema.Int });
+const Words = Schema.Struct({ id: Schema.Int, text: Schema.String });
 
 /**
- * The words a search for the job of `application` may be told: those it started from or, once the
- * person cleared them, every message since. Undefined when none is left. `run`, the search at work,
- * still gets the words of a clear made after it began.
+ * The message a search for the job of `application` is told: the words it started from or, once
+ * the person cleared them, their first message since. Every other message waits for the turn that reads
+ * the posting (the owner, 2026-12-08), as one queued before the clear does. Undefined when there is
+ * none. `run`, the search at work, still gets the words of a clear made after it began.
  */
-export const searchWords = (application: number, run?: number) =>
+export const searchMessage = (application: number, run?: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const began = run === undefined ? sql`TRUE` : sql`last_run < ${run}`;
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
       Result: Words,
       execute: (key) => sql`
-        SELECT m.text, m.id = MIN(m.id) OVER () AS first,
-               c.id IS NULL OR c.last_run >= ${run ?? null} IS TRUE AS told
-        FROM messages m LEFT JOIN message_clears c ON c.id = m.clear_id
-        WHERE m.application_id = ${key} ORDER BY m.id
+        SELECT id, text FROM messages
+        WHERE application_id = ${key} AND sent_at > COALESCE(
+          (SELECT MAX(cleared_at) FROM message_clears WHERE application_id = ${key} AND ${began}), ''
+        )
+        ORDER BY id LIMIT 1
       `,
     });
-    const told = (yield* findAll(application)).filter((message) => message.told === 1);
-    if (told[0]?.first === 1) return told[0].text;
-    return told.length === 0 ? undefined : told.map(({ text }) => text).join("\n");
+    return (yield* findAll(application))[0];
   });
+
+/** The words of that message (`searchMessage`). */
+export const searchWords = (application: number, run?: number) =>
+  Effect.map(searchMessage(application, run), (message) => message?.text);

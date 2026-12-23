@@ -24,10 +24,12 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Mark the words a search is told after a clear as read, so the person can clear them too.
+- 2026-12-23 Find a command in the "/" menu by the start of its name alone, say there what the agent stops reading, and show in full ink that a cleared search needs its words.
+- 2026-12-23 Tell a job search after a clear only the first message sent since, never a note that waited or a later one.
 - 2026-12-23 A helper in the feed stands on the side of a clear it started on.
 - 2026-12-23 Leave the draft after the caret alone when the person picks /clear.
 - 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
-- 2026-12-23 Open a workspace whose last migration has a higher number than the count of them.
 - 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
 - 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
@@ -52,5 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
 - 2026-12-23 Keep how a turn's own tools end it in a file of its own, as the file it was in had grown past its limit.
 - 2026-12-23 Keep a finished turn finished when Antigravity cancels a second message unread.
-- 2026-12-23 Queue a message with Shift too when the agent at work takes no words.
-- 2026-12-23 Keep every file of a queued message when one of them can't be removed.

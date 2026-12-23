@@ -59,17 +59,13 @@ void test("the pick takes nothing past the caret, though the draft goes on as th
   assert.equal(taken("/clear the salary field", 1), "clear the salary field");
 });
 
-void test("a command is found by its name, or by the words that say what it does", () => {
-  const commands = [
-    { name: "clear", about: "Start fresh with the agent" },
-    { name: "example", about: "ابدأ من جديد مع الوكيل" },
-  ] as const;
+void test("a command is found by the start of its name alone, as Enter picks what is found", () => {
+  const commands = [{ name: "clear" }, { name: "example" }] as const;
   const names = (query: string) => offered(commands, query).map(({ name }) => name);
   assert.deepEqual(names(""), ["clear", "example"]);
   assert.deepEqual(names("CL"), ["clear"]);
-  assert.deepEqual(names("fresh"), ["clear"]);
-  assert.deepEqual(names("جديد"), ["example"]);
-  assert.deepEqual(names("zzz"), []);
+  assert.deepEqual(names("cv"), []);
+  assert.deepEqual(names("ear"), []);
 });
 
 void test("the arrows move the highlight round the list, and a shorter list keeps it inside", () => {

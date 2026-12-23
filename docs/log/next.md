@@ -462,6 +462,9 @@ The numbers from 443 to 459 are left for other branches.
 487. Show the owner the pictures of every screen in Ember's colours, then replace the ones in `docs/design/approved/`. Until then the measured pass finds every one of them changed.
 488. Check that a tool opened the model and the mode it was asked for before its reasoning level is set. Today `settled` in `acp/client.ts` sets the level first, so when a tool falls back to another model the person is told to pick another level, and the model was the fault (council on `effort-every-provider`).
 489. Refuse an empty reasoning level in the settings file and in `settings:change`. `Effort` in `apps/desktop/src/shared/settings.ts` lets one through, and each run then stops while Settings shows Default. The app itself never saves one (council on `effort-every-provider`).
+490. Keep a cleared message from later turns when the computer's clock goes back between an Antigravity reply and the `/clear`. `clearOf` in `packages/core/src/message-reads.ts` compares the two by time, and the message is told to the same agent once more (council on `slash-commands`).
+491. Keep the Continue button an application shows after a restart when the person clears its words first. `/clear` goes through `ordered` (`apps/desktop/src/main/job-request-order.ts`), which counts the application as touched, so the button goes until the next restart or message (council on `slash-commands`).
+492. Ask whether a pack or an email is due again after the person cleared a message a stopped turn had read. `postApproveDue` in `packages/core/src/fit.ts` still counts it, so Try again runs a turn with nothing new to answer. A fill stays due on purpose, as the stopped turn may have changed the form (council on `slash-commands`).
 
 ## Crash recovery
 

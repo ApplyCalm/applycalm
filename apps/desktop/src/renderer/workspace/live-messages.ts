@@ -144,13 +144,14 @@ export function withMessages(
 }
 
 /**
- * `feed` with its last clear saying that the search has no words left, once the person cleared all
- * of them and no turn works. Their next message gives it words again (core message-reads.ts).
+ * `feed` with its last clear saying that the search has no words left, when the person sent nothing
+ * since and no turn works. Their next message gives it words again (core message-reads.ts).
  */
 export function withWordsWanted(view: JobView, feed: FeedItem[]): FeedItem[] {
-  const { messages, runs, application, agent } = view;
+  const { messages, runs, application, agent, clears = [] } = view;
   const waits = !view.working && !view.goingOn && runs.length > 0 && !linkOnly(agent);
-  const gone = messages.length > 0 && messages.every(({ clear }) => clear !== undefined);
+  const cleared = clears.at(-1)?.at;
+  const gone = cleared !== undefined && messages.every(({ sentAt }) => sentAt <= cleared);
   if (application.sourceUrl !== null || !waits || !gone) return feed;
   const last = feed.findLast((item) => item.kind === "cleared");
   return feed.map((item) =>

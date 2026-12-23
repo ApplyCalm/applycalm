@@ -177,6 +177,9 @@ void test("the last line says a search has no words left, until the person write
   assert.deepEqual(wants({ ...job, working: true }), [false, false]);
   const more = [...messages, wrote("Alder Shop", 50, { queued: 5 })];
   assert.deepEqual(wants({ ...job, messages: more }), [false, false]);
+  // One queued before the clear waits for the turn that reads the posting, so no search is told it.
+  const before = [...messages, wrote("Keep it short.", 47, { queued: 5 })];
+  assert.deepEqual(wants({ ...job, messages: before }), [false, true]);
   // An application with its link searches for nothing, and one agent needs a link in any case.
   assert.deepEqual(wants({ ...job, application: base.application }), [false, false]);
   assert.deepEqual(wants({ ...job, agent: { ...base.agent, pi: true } }), [false, false]);

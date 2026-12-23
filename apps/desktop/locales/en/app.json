@@ -866,7 +866,7 @@
     "maybeSent": "You sent a form on {{site}}, but ApplyCalm can't tell whether your application arrived. Check the page. If it arrived, mark it as applied.",
     "formSent": "You sent a form on {{site}}.",
     "cleared": "You started fresh here. From its next turn, the agent won’t read the messages above.",
-    "clearedSearch": "You started fresh here, so this search has no words left. Send the company and role in a message, then press Try again.",
+    "clearedSearch": "You started fresh here, so this search has no words left. Send the company and role in a message. Try again then appears above.",
     "agentChanged": "Agent changed",
     "agentChangedTo": "to",
     "helper": {
@@ -1163,7 +1163,7 @@
     },
     "notSent": "Your message was not sent. Send it again",
     "commands": "Commands",
-    "clearAbout": "Start fresh with the agent. The job, your answers, your CV and the form stay.",
+    "clearAbout": "The agent stops reading earlier messages, which stay in view. Your answers, your CV and the form stay.",
     "noCommand": "No matching command.",
     "nothingToClear": "There is nothing to clear now.",
     "notCleared": "ApplyCalm couldn’t start fresh, so the agent still reads your earlier messages. Try again.",

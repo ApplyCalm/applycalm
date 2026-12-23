@@ -56,11 +56,11 @@ void test("what the feed shows above the line is what no later turn is told, how
     await workspace(endRun(first, "ended"));
     await queue("Taken late.");
     const run = await workspace(startRun(application, "antigravity"));
-    assert.equal(await clearSaid(services, String(application)), true);
-    await messagesTo(next, application);
-    const { at: line = "" } = (await workspace(storedJob(application))).clears[0] ?? {};
     const early = await queue("Sent in before.");
+    assert.equal(await clearSaid(services, String(application)), true);
+    const { at: line = "" } = (await workspace(storedJob(application))).clears[0] ?? {};
     await workspace(keepSteered(application, { ...early, run, at: Date.parse(line) - 1 }));
+    await messagesTo(next, application);
     const late = await queue("Sent in after.");
     await workspace(keepSteered(application, { ...late, run, at: Date.parse(line) + 1 }));
     await workspace(endRun(run, "ended"));
