@@ -31,6 +31,15 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
 - 2026-12-23 Delete OpenCode's session when it refuses a reasoning level, and list Grok Build's models when its levels can't be read.
 - 2026-12-23 Pass a reasoning level to Claude Code, Antigravity, Grok Build, Kiro and OpenCode, and read each model's levels from the tool.
+- 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
+- 2026-12-23 A folded run hides its helpers that are over, and Stop on a helper is a red square level with its task.
+- 2026-12-23 Read a waiting step of the agent out before a helper's end, where the end dropped it.
+- 2026-12-23 Say when the app's quit cut a helper off, why one failed and when its end was not kept, and leave agents that never ran out of the record.
+- 2026-12-23 A helper stopped while it starts makes no folder and sends nothing to its AI.
+- 2026-12-23 Hold the person's Stop on a helper that is still starting, and let one that was not saved fail.
+- 2026-12-23 Show each helper an agent asked in the feed with its own Stop, list who worked in the record, and tell a screen reader of a helper's end.
+- 2026-12-23 Let a scripted call in a test wait for the person to act.
+- 2026-12-23 Keep what a helper was asked and how it ended, and let one be stopped while its turn goes on.
 - 2026-12-23 End a turn of a stand-in tool after 10 seconds when the words sent to it never arrive.
 - 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
 - 2026-12-23 Keep how a turn's own tools end it in a file of its own, as the file it was in had grown past its limit.
@@ -52,42 +61,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep pictures of messages the agent has not read and of words sent to a turn at work.
 - 2026-12-23 Send a message into the turn at work from the message box or the queue, and show when the agent has read it.
 - 2026-12-23 Send the person's words into a running Codex turn, and count them only once Codex lists them.
-- 2026-12-23 Let Claude Code, Kiro, Antigravity and Pi take the person's words while a turn works.
-- 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
-- 2026-12-23 End a run whose first page a crash cuts off on its way, so it opens nothing again by itself.
-- 2026-12-23 Take the tab with every move but Reload once a crash ended the turn, and keep it the person's when the app closes then.
-- 2026-12-23 Let Reload after a crash open only an address that ApplyCalm itself opened, so a form that waits in a new tab stays held.
-- 2026-12-23 End what a Send it lets a page go on sending when that page crashes.
-- 2026-12-23 Leave another job's run alone when a page crashes, keep a question open through a Reload, and take the blank window away under the box of a failed start.
-- 2026-12-23 Set what happened apart from what to do in the crash messages, say what to do with no copy, and quit first on data from a newer version.
-- 2026-12-23 Say that a browser page crashed, with a Reload that sends nothing, and end the agent's work on it with that reason.
-- 2026-12-23 A folded run hides its helpers that are over, and Stop on a helper is a red square level with its task.
-- 2026-12-23 Read a waiting step of the agent out before a helper's end, where the end dropped it.
-- 2026-12-23 Say when the app's quit cut a helper off, why one failed and when its end was not kept, and leave agents that never ran out of the record.
-- 2026-12-23 A helper stopped while it starts makes no folder and sends nothing to its AI.
-- 2026-12-23 Hold the person's Stop on a helper that is still starting, and let one that was not saved fail.
-- 2026-12-23 Show each helper an agent asked in the feed with its own Stop, list who worked in the record, and tell a screen reader of a helper's end.
-- 2026-12-23 Let a scripted call in a test wait for the person to act.
-- 2026-12-23 Keep what a helper was asked and how it ended, and let one be stopped while its turn goes on.
-- 2026-12-23 Finish keeping an answer with a file before the app quits, say on the card where its files go, and tidy up after a closed PDF preview.
-- 2026-12-23 Fix the five marks of the attachments' screen review.
-- 2026-12-23 Read a PDF of a draft in a worker that ends after 15 seconds, and let an unlock that comes too late change nothing.
-- 2026-12-23 Leave the names of an answer's files out of answers.json, and read its documents before other answers wait.
-- 2026-12-23 Keep every paste and file a person adds while a message or an answer is on its way, and let the Edit menu paste long text as it is.
-- 2026-12-23 Attach files and pictures to the answer on a question card, and let the next turn read them.
-- 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
-- 2026-12-23 Attach a paste too long for a message as a text file.
-- 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
-- 2026-12-23 Open an agent that is ready, and never the one that failed, from a refused CV import, and give Check again its words.
-- 2026-12-23 Tell a screen reader that the form or the site needs the person when the agent hands the tab over, and only the start of a long message or question.
-- 2026-12-23 Say what happened and what to do in the errors that needed a terminal, with buttons that install a missing agent, open its page in Settings or open the agent menu.
-- 2026-12-23 Tick what is built and tested on `main` in the roadmap, say under each open item what is missing, and name the jobs the branch rules require.
-- 2026-12-23 Test what a tab hears of a phone's tap, text and key, which of them let a form leave, and which pictures it gives, with its window hidden, minimized, covered or in view.
-- 2026-12-23 Find the hyphenated words of a name in one pass, and count an apostrophe as one letter.
-- 2026-12-23 Show the top corner of a CV large enough to read on each template's card, and stop the window scrolling behind the CV's form.
-- 2026-12-23 Print Compact's list dots whole, keep a heading with what follows it, and break a name too wide for the page.
-- 2026-12-23 Leave a CV's newest template on the page when the save of an earlier choice fails after it.
-- 2026-12-23 Describe the three CV templates in the specs, with pictures of each page and of the picker.
-- 2026-12-23 Choose a CV's template on its page or in its form, from pictures of that CV in each one.
-- 2026-12-23 Keep the template a person chooses for a CV, and print the CVs tailored from it in that template.
-- 2026-12-23 Print a CV in one of three templates, Classic, Compact and Modern, as its PDF and as its DOCX.

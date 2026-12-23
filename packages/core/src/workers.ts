@@ -43,12 +43,16 @@ const OF_THE_APP: ReadonlySet<string> = new Set<RunEvent["kind"]>([
   "ended",
 ]);
 
-/** Whether a run whose feed holds `events` ended before its AI could run. */
-const neverRan = (events: readonly RunEvent[]): boolean =>
-  events.every(({ kind }) => OF_THE_APP.has(kind)) &&
-  events.some(
+/**
+ * Whether a run whose feed holds `events` ended before its AI could run. What the person does later
+ * is kept on the last run too, so only what stands before that end tells.
+ */
+const neverRan = (events: readonly RunEvent[]): boolean => {
+  const end = events.findIndex(
     (event) => event.kind === "provider" || (event.kind === "ended" && NEVER_RAN.has(event.reason)),
   );
+  return end !== -1 && events.slice(0, end).every(({ kind }) => OF_THE_APP.has(kind));
+};
 
 /**
  * Each agent that worked on `application`, once and the first first, with the helpers it asked.
