@@ -34,6 +34,8 @@ interface Host {
   readonly pointing: PagePointing;
   readonly told: PagePointEvent[];
   readonly held: HeldForm[];
+  /** Ends once the tab holds its first form. */
+  readonly firstHeld: Promise<void>;
   /** The reader the pointing asks for, once it is given one. */
   reads: () => Promise<PageReader | undefined>;
   now: number;
@@ -101,8 +103,6 @@ async function whileTyping(host: Host, reader: PageReader) {
     await presses(page, submit);
     entersKey(page);
     pressed += 1;
-    // The agent would wait for the page of a form the tab holds.
-    if (host.held.length > 0) throw new Error("A press meant to point sent the form");
   }
   await act;
   // A pick waits for the agent's own read of the page to end.
@@ -114,6 +114,13 @@ async function whileTyping(host: Host, reader: PageReader) {
   page.setZoomFactor(1);
   return { began, many: pressed > 20, heard, whole: city === TYPED, answer };
 }
+
+/** What `work` gives. It fails as soon as the page sent a form, whose page `work` could wait for. */
+const sendsNoForm = <A>({ firstHeld }: Host, work: Promise<A>): Promise<A> =>
+  Promise.race([
+    work,
+    firstHeld.then(() => Promise.reject(new Error("A press meant to point sent the form"))),
+  ]);
 
 /** Another button than the one that clicks picks nothing, and the page hears none of it either. */
 async function otherButtons({ page, open, pointing, told }: Host) {
@@ -263,6 +270,7 @@ const noReader = () => Promise.resolve(undefined);
 
 function hostOn(window: BrowserWindow, address: string): Host {
   const [told, held]: [PagePointEvent[], HeldForm[]] = [[], []];
+  const first = Promise.withResolvers<void>();
   const pointing = pagePointing({
     reads: () => host.reads(),
     tell: (event) => void told.push(event),
@@ -277,7 +285,14 @@ function hostOn(window: BrowserWindow, address: string): Host {
     personDrives: () => true,
     agentHas: () => false,
     noMoreBoxes: () => "",
-    forms: { takes: () => true, held: (form) => void held.push(form), ended: () => undefined },
+    forms: {
+      takes: () => true,
+      held: (form) => {
+        held.push(form);
+        first.resolve();
+      },
+      ended: () => undefined,
+    },
   });
   const { page } = tab;
   const open = async () => {
@@ -289,7 +304,9 @@ function hostOn(window: BrowserWindow, address: string): Host {
     pointing.shows(page);
   };
   const other = window.webContents;
-  const host: Host = { tab, page, other, open, pointing, told, held, reads: noReader, now: 1_000 };
+  const firstHeld = first.promise;
+  const parts = { tab, page, other, open, pointing, told, held, firstHeld };
+  const host: Host = { ...parts, reads: noReader, now: 1_000 };
   return host;
 }
 
@@ -303,7 +320,7 @@ export async function pointBusyOnTab(run: { readonly page: string; readonly resu
   tabOwners.bindPrimary(host.page.id, APPLICATION);
   host.tab.place(VIEW);
   const reader = pageReaderFor(host.page, undefined, [], APPLICATION);
-  const typing = await whileTyping(host, reader);
+  const typing = await sendsNoForm(host, whileTyping(host, reader));
   const buttons = await otherButtons(host);
   const hidden = await whileHidden(host, reader);
   const waits = await whileWaiting(host);

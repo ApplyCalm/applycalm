@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `waiting-line`, `field-picker`, `own-setup-approvals`, `phone-calls`, `phone-pictures`, `any-language-guard` and `any-language-forms`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `waiting-line`, `own-setup-approvals`, `phone-pictures`, `any-language-guard`, `any-language-forms` and `phone-app`. `phone-press` comes after `field-picker`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,14 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Keep a pick with its own application, leave the outline out of the kept picture, and tell fields of one name apart in the row and the chips.
+- 2026-12-24 Name a field a person points at by its question and heading, never by its value, and say it is gone when the match isn't certain.
+- 2026-12-24 While a person points at a field, no press of theirs reaches the page or releases a form, even while the agent types.
+- 2026-12-24 The layout check lets the exact text `button: "left"` pass, the debugger protocol's name for the main mouse button (the owner).
+- 2026-12-23 Press the pointing button in the browser bar, pick fields and send them as chips with a message.
+- 2026-12-23 Find the fields a person pointed at again when the turn starts.
+- 2026-12-23 Keep the fields a message points at, and tell the agent which they are or that one is gone.
+- 2026-12-23 Point at a field of any page by mouse or keys, and the page hears nothing of it.
 - 2026-12-23 A last read of the phone's calls found two small gaps, items 513 and 515 of next.md. Neither can submit anything.
 - 2026-12-23 Tell a phone which waiting things only the computer answers: a form in the tab, a helper's question, the AI provider and the first CV.
 - 2026-12-23 A phone's Try again asks who has the tab again once the turn at work made way. It starts nothing when that turn handed over a form or a page, or the person used the tab as it stopped, and a refused turn leaves Try again on the computer.
@@ -33,15 +41,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say in the Allow question that a phone can replace saved answers and how to remove it, and send a phone only the lines of a CV that change.
 - 2026-12-23 Let an allowed phone answer what waits on the person: one list of calls through the desktop's own functions, a short view of an application and the "Needs you" list. A phone cannot submit or delete an application, or change the profile or settings.
 - 2026-12-23 The calls that a phone will share with the desktop's page know who asks, and do nothing more for a phone once the person removes it. One list names them, and a phone gets a short view of an application.
-- 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
-- 2026-12-24 Keep a pick with its own application, leave the outline out of the kept picture, and tell fields of one name apart in the row and the chips.
-- 2026-12-24 Name a field a person points at by its question and heading, never by its value, and say it is gone when the match isn't certain.
-- 2026-12-24 While a person points at a field, no press of theirs reaches the page or releases a form, even while the agent types.
-- 2026-12-24 The layout check lets the exact text `button: "left"` pass, the debugger protocol's name for the main mouse button (the owner).
-- 2026-12-23 Press the pointing button in the browser bar, pick fields and send them as chips with a message.
-- 2026-12-23 Find the fields a person pointed at again when the turn starts.
-- 2026-12-23 Keep the fields a message points at, and tell the agent which they are or that one is gone.
-- 2026-12-23 Point at a field of any page by mouse or keys, and the page hears nothing of it.
 - 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
 - 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
 - 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
@@ -55,12 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
 - 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
 - 2026-12-23 Shorten the words about a job's link, so its notice and the bookmark say what is lost and what to press.
-- 2026-12-23 Move the handlers of the settings out of main.ts, which had reached its line limit.
-- 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
-- 2026-12-23 Keep what is typed in Settings when a job's link comes, let a job wait while a message is being sent, and say when the bookmark could not be copied.
-- 2026-12-23 Start the app again without the job's link after a restore.
-- 2026-12-23 Let a job's link wait while an application or unsaved words are open, keep the first address that waits, and take the keyboard before the window comes forward.
-- 2026-12-23 Offer a bookmark in Settings that opens a job's page from the person's usual browser in ApplyCalm.
-- 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
-- 2026-12-23 Add the encrypted connection between a phone and the computer: the handshake, checked against published Noise vectors, whole messages in order, what each side may say, and the one-time code. Nothing uses it before Phones in Settings.
-- 2026-12-23 Add Phones to Settings, where the person turns Phone access on, adds a phone by a QR code and its six digits, and removes it, over an encrypted connection between a phone and the computer. A restore empties the list of allowed phones, no agent tool reaches it, the page never shows a phone as connected once it has gone, a second connection of a phone gets in when the newer one leaves, and the page says when Off was not saved or a port is taken on one network. The page says that the phone app is not out yet, and the phones stay connected when a new port cannot be saved.
