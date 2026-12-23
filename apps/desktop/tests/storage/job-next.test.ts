@@ -196,6 +196,11 @@ void test("a first turn that gave the tab to the person starts no other, and the
     assert.deepEqual(handedBack, [undefined]);
     await goOn(next, application, link, true);
     assert.deepEqual(handedBack, [undefined, true]);
+    // One that waits in the line is told of it too, once its turn comes.
+    const asked: unknown[] = [];
+    const line: NextTurns["line"] = async (_application, asks) => void asked.push(asks);
+    await goOn({ ...next, line, asks: { front: true } }, application, link, true);
+    assert.deepEqual(asked, [{ front: true, handedBack: true }]);
     // Try again starts the turn with nothing handed back.
     await goOn(next, application, link);
     assert.deepEqual(handedBack, [undefined, true, undefined]);

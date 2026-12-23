@@ -4,12 +4,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { statusOf } from "@applycalm/core/applications";
-import { runsOf } from "@applycalm/core/runs";
+import { changeStatus, runsOf } from "@applycalm/core/runs";
+import { setSettled } from "@applycalm/core/settle";
+import { listThreadStates } from "@applycalm/core/threads";
 import { moveApplication } from "@applycalm/core/tracking";
 import { waitingLine } from "@applycalm/core/waiting-line";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { askCvChanges } from "../../src/main/cv-ask.ts";
 import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
 import type { KeptPages } from "../../src/main/kept-tabs.ts";
 import { link, waiting } from "./cv-changes.ts";
 import { emptyServer, setup, words } from "./job-run-setup.ts";
@@ -33,6 +36,8 @@ async function besideOne(signal: AbortSignal, change: Partial<JobRunOptions> = {
   const held = await waiting();
   const { workspace, folder, application: answered } = held;
   const over = Promise.withResolvers<void>();
+  // A test that failed leaves no turn at work, so its process ends.
+  signal.addEventListener("abort", () => over.resolve());
   const working: FakeEnd = { released: () => over.promise };
   const ends = [working];
   const base = await setup(workspace, folder, () => fakeHarness([], ends.shift() ?? {}));
@@ -169,6 +174,50 @@ void test(
     assert.equal(await held.runs(), 0);
   },
 );
+
+void test(
+  "an application settled as its turn comes starts nothing and stays settled",
+  LIMIT,
+  async (t) => {
+    // Settled as the app reads which agent it uses, after the line picked it.
+    const settling: (() => Promise<unknown>)[] = [];
+    const settled: Promise<unknown>[] = [];
+    const { workspace, answered, line, ...held } = await besideOne(t.signal, {
+      agentOf: (pick) => {
+        const settle = settling.pop();
+        if (settle) settled.push(settle());
+        return runAgent("", { language: "en", appearance: "light" }, pick);
+      },
+    });
+    settling.push(() => workspace(setSettled(answered, true)));
+    assert.equal(await line.startNow(answered), true);
+    await held.until(() => settled.length > 0);
+    await Promise.all(settled);
+    held.release();
+    await held.going;
+    await held.until(async () => (await line.view()).running === null);
+    assert.equal(await held.runs(), 0);
+    const states = await workspace(listThreadStates);
+    assert.notEqual(states.find((one) => one.applicationId === answered)?.settledAt, null);
+    assert.deepEqual(await held.inLine(), []);
+  },
+);
+
+void test("a Hand back the person takes back as it saves waits on them again", LIMIT, async (t) => {
+  const { answered, jobs, line, workspace, ...held } = await besideOne(t.signal);
+  await line.remove(answered);
+  const current = jobs.stillCurrent(answered);
+  await jobs.handBack(answered, async () => {
+    await workspace(changeStatus(answered, "in_progress", ["needs_you"]));
+    jobs.used(answered);
+    return { link, current };
+  });
+  assert.deepEqual(await held.inLine(), []);
+  assert.equal(await workspace(statusOf(answered)), "needs_you");
+  held.release();
+  await held.going;
+  assert.equal(await held.runs(), 0);
+});
 
 void test("a quit starts nothing more, and the line is kept", LIMIT, async (t) => {
   const { jobs, answered, ...held } = await besideOne(t.signal);

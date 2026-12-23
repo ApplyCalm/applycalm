@@ -356,7 +356,13 @@ export const goOn = (
   application: number,
   link: string | null,
   handedBack = false,
-): Promise<void> => inLine(next, application, () => dueFrom(next, application, link, handedBack));
+): Promise<void> => {
+  // Its turn is told of the Hand back once its place in the line comes too.
+  const asks = handedBack ? { ...next.asks, handedBack } : next.asks;
+  return inLine({ ...next, ...(asks && { asks }) }, application, () =>
+    dueFrom(next, application, link, handedBack),
+  );
+};
 
 async function dueFrom(
   next: NextTurns,

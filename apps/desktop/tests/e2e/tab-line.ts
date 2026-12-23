@@ -1,0 +1,142 @@
+// Hand back beside the line (ARCHITECTURE §4.3): the agent gets the page the person gave back, and
+// no page the site led to while the turn waited. A press while it starts keeps the page theirs, and
+// another application asked for meanwhile takes nothing over.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
+import { addApplication, statusOf } from "@applycalm/core/applications";
+import { runsOf } from "@applycalm/core/runs";
+import { waitingLine } from "@applycalm/core/waiting-line";
+import { pageEmptied, readableFor } from "@applycalm/browser-engine/page-owners";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
+import type { WebContents } from "electron";
+import { handedBackTurns } from "../../src/main/hand-back.ts";
+import { type Current, jobRuns, nextTurnsOf } from "../../src/main/job-run.ts";
+import type { KeptPages } from "../../src/main/kept-tabs.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { approvedFill, LINK, ORCHARD } from "../storage/approved-fill.ts";
+import { emptyServer } from "../storage/job-run-setup.ts";
+import { startupOptions } from "./tab-startup.ts";
+import { runsOnTab } from "./tab-read-after.ts";
+
+const pageOf = (title: string) => `data:text/html,<title>${title}</title>`;
+
+/**
+ * Runs with a line on the host's tab, where `application` is due its fill. `asked` hears each time
+ * a start reads which agent to use.
+ */
+async function lined(page: WebContents, folder: string, asked: () => void = () => undefined) {
+  const workspace = openWorkspace(folder);
+  const application = await approvedFill(workspace, folder, [ORCHARD]);
+  const kept: KeptPages = {
+    take: () => undefined,
+    room: () => true,
+    pageOf: () => page,
+    agentTabs: () => [page.id],
+    showsAgents: () => true,
+  };
+  const jobs = jobRuns({
+    ...startupOptions(page, folder, workspace),
+    harness: () => fakeHarness([]),
+    changed: () => undefined,
+    agentOf: (pick) => {
+      asked();
+      return runAgent(folder, { language: "en", appearance: "light" }, pick);
+    },
+    kept,
+  });
+  const { line } = jobs;
+  assert.ok(line);
+  const before = (await workspace(runsOf(application))).length;
+  const until = async (done: () => Promise<boolean>): Promise<void> => {
+    if (await done()) return;
+    await setImmediate();
+    return until(done);
+  };
+  return {
+    workspace,
+    application,
+    jobs,
+    line,
+    ran: async () => (await workspace(runsOf(application))).length - before,
+    /** Waits until its turn came and no turn works or starts. */
+    over: () => until(async () => !line.waits(application) && (await line.view()).running === null),
+    current: jobs.stillCurrent(application),
+  };
+}
+
+/** The agent reads the page the person gave back, and none the site led to since. */
+async function handedBackThenMoved(page: WebContents, folder: string) {
+  for (const moved of [false, true]) {
+    const at = join(folder, moved ? "moved" : "stays");
+    const { application, jobs, line, current, ...held } = await lined(page, at);
+    pageEmptied(page);
+    await page.loadURL(pageOf("Form"));
+    const release = line.holds(application + 1);
+    await jobs.handBack(application, async () => ({ link: LINK, current }));
+    assert.equal(line.waits(application), true);
+    if (moved) await page.loadURL(pageOf("Elsewhere"));
+    release();
+    await held.over();
+    assert.equal(await held.ran(), 1);
+    assert.equal(readableFor(page, application), !moved, moved ? "after a move" : "as given");
+  }
+}
+
+/** A use of the page as the turn of an earlier Hand back starts leaves the page the person's. */
+async function usedAsItStarts(page: WebContents, folder: string) {
+  const uses: (() => void)[] = [];
+  const asked = () => uses.pop()?.();
+  const { application, jobs, line, current, ...held } = await lined(page, folder, asked);
+  const release = line.holds(application + 1);
+  await jobs.handBack(application, async () => ({ link: LINK, current }));
+  uses.push(() => jobs.used(application));
+  release();
+  await held.over();
+  assert.equal(await held.ran(), 0);
+  assert.deepEqual(await held.workspace(waitingLine), []);
+  assert.equal(await held.workspace(statusOf(application)), "needs_you");
+}
+
+/** An application asked for while a Hand back saves waits for the turn of the Hand back. */
+async function askedDuringHandBack(page: WebContents, folder: string) {
+  const { workspace, application, jobs, current, ...held } = await lined(page, folder);
+  const ready = Promise.withResolvers<{ link: string; current: Current }>();
+  const handing = jobs.handBack(application, () => ready.promise);
+  const link = "https://orchard-lane.example/jobs/2";
+  const job = { company: null, roleTitle: null, location: null, sourceUrl: link };
+  const other = await workspace(addApplication({ ...job, status: "in_progress" }));
+  const turn = jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" });
+  const asked = jobs.turnThenFit({ application: other, link, turn, tools: emptyServer });
+  await asked;
+  assert.equal((await workspace(runsOf(other))).length, 0);
+  ready.resolve({ link: LINK, current });
+  await handing;
+  await held.over();
+  assert.equal(await held.ran(), 1);
+  assert.equal((await workspace(runsOf(other))).length > 0, true);
+}
+
+/** A Hand back whose turn starts at once gives the page. One given before gives no page since. */
+async function handedBackBefore(page: WebContents, folder: string) {
+  for (const gaveBack of [false, true]) {
+    const at = join(folder, gaveBack ? "late" : "now");
+    const application = await approvedFill(openWorkspace(at), at, [ORCHARD]);
+    const { runs } = runsOnTab(page, at, () => fakeHarness([]));
+    const { unlessAtWork } = nextTurnsOf(runs, oneAtATime());
+    pageEmptied(page);
+    await handedBackTurns(runs, application, async () => undefined, { unlessAtWork, gaveBack });
+    assert.equal(readableFor(page, application), !gaveBack);
+  }
+}
+
+/** The cases of Hand back beside the line, each in its own folder. */
+export async function handedBackInLine(page: WebContents, folder: string) {
+  await handedBackBefore(page, join(folder, "before"));
+  await handedBackThenMoved(page, join(folder, "moves"));
+  await usedAsItStarts(page, join(folder, "used"));
+  await askedDuringHandBack(page, join(folder, "asked"));
+}

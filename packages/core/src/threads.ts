@@ -4,6 +4,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { ApplicationNotFound } from "./applications.ts";
+import { leaveLine } from "./leave-line.ts";
 
 const TATWEEL = /\u0640/g;
 const ARABIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
@@ -101,11 +102,15 @@ export const setSnoozed = (applicationId: number, until: string | null) =>
   Effect.gen(function* () {
     yield* ensureApplication(applicationId);
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`
-      INSERT INTO thread_state (application_id, snoozed_until)
-      VALUES (${applicationId}, ${until})
-      ON CONFLICT(application_id) DO UPDATE SET snoozed_until = excluded.snoozed_until
-    `;
+    const setting = Effect.gen(function* () {
+      yield* sql`
+        INSERT INTO thread_state (application_id, snoozed_until)
+        VALUES (${applicationId}, ${until})
+        ON CONFLICT(application_id) DO UPDATE SET snoozed_until = excluded.snoozed_until
+      `;
+      if (until !== null) yield* leaveLine(applicationId);
+    });
+    yield* sql.withTransaction(setting);
   });
 
 /**

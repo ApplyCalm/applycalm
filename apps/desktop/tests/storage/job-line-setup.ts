@@ -1,0 +1,73 @@
+// The line of one start of the app and three made-up applications, for the tests of the line. The
+// turns are stand-ins that keep a run as a real one does.
+import { setImmediate } from "node:timers/promises";
+import { addApplication } from "@applycalm/core/applications";
+import { endRun, startRun } from "@applycalm/core/runs";
+import { type JobLine, jobLine, type LineOptions } from "../../src/main/job-line.ts";
+import type { Asks } from "../../src/main/job-next.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+
+export const LIMIT = { timeout: 20_000 };
+
+export const job = (workspace: Workspace, name: string) =>
+  workspace(
+    addApplication({
+      company: name,
+      roleTitle: "Map designer",
+      location: null,
+      sourceUrl: `https://${name.toLowerCase()}.example/jobs/1`,
+      status: "in_progress",
+    }),
+  );
+
+interface Turn {
+  readonly application: number;
+  readonly end: () => void;
+}
+
+/** The line of one start of the app, whose turns work until the test ends them. */
+export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) {
+  const started: Turn[] = [];
+  const failures: unknown[] = [];
+  const full = new Set<number>();
+  const quitting = { now: false };
+  const turn = async (application: number) => {
+    const run = await workspace(startRun(application, "codex"));
+    const over = Promise.withResolvers<void>();
+    started.push({ application, end: over.resolve });
+    await over.promise;
+    await workspace(endRun(run, "ended"));
+  };
+  const line = jobLine({
+    workspace,
+    kept: { room: (application) => !full.has(application) },
+    changed: () => undefined,
+    failed: (error) => failures.push(error),
+    quitting,
+    latestRun: (application) => started.findLast((one) => one.application === application),
+    start: ({ application }) => turn(application),
+    ...change,
+  });
+  const ask = (application: number, asks: Asks = {}) =>
+    line.up(application, asks, () => turn(application));
+  /** Waits until `count` turns started, and answers with the last of them. */
+  const nth = async (count: number, signal: AbortSignal): Promise<Turn> => {
+    const last = started[count - 1];
+    if (last !== undefined) return last;
+    signal.throwIfAborted();
+    await setImmediate();
+    return nth(count, signal);
+  };
+  return { line, started, failures, full, quitting, ask, nth };
+}
+
+export const order = async (line: JobLine) =>
+  (await line.view()).entries.map(({ application }) => Number(application));
+
+/** Three applications of made-up companies. */
+export const three = async (workspace: Workspace) =>
+  [
+    await job(workspace, "Kestrel"),
+    await job(workspace, "Orchard"),
+    await job(workspace, "Tidewater"),
+  ] as const;

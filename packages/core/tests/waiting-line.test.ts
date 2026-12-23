@@ -5,11 +5,13 @@ import { Effect } from "effect";
 import { addApplication, type ApplicationStatus, statusOf } from "../src/applications.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
+import { leaveLine } from "../src/leave-line.ts";
 import { endRun, startRun } from "../src/runs.ts";
 import { setSettled } from "../src/settle.ts";
 import { storageLayer } from "../src/storage.ts";
-import { setSnoozed } from "../src/threads.ts";
-import { joinLine, leaveLine, moveInLine, waitingLine } from "../src/waiting-line.ts";
+import { listThreadStates, setSnoozed } from "../src/threads.ts";
+import { moveApplication, placeOf, undoArchive } from "../src/tracking.ts";
+import { joinLine, moveInLine, startWaiting, waitingLine } from "../src/waiting-line.ts";
 import { inFolder, run } from "./folder.ts";
 
 const job = (company: string, status: ApplicationStatus = "in_progress") =>
@@ -104,6 +106,43 @@ void test("the line and what the person agreed to stay across a restart", () =>
       { application: ids[0], handedBack: false, chosen, searchModel: null },
       { application: ids[1], handedBack: true },
     ]);
+  }));
+
+void test("one that rests or leaves work, and comes back at once, is out of the line", () =>
+  inFolder(async (folder) => {
+    await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const [settled, asleep, archived] = yield* three;
+        yield* setSettled(settled, true);
+        yield* setSettled(settled, false);
+        yield* setSnoozed(asleep, "2999-01-01T00:00:00.000Z");
+        yield* setSnoozed(asleep, null);
+        const place = yield* placeOf(archived);
+        yield* moveApplication(archived, "archived");
+        yield* undoArchive(archived, place);
+        assert.deepEqual(yield* order, []);
+      }),
+    );
+  }));
+
+void test("a turn the line picked starts no run once its application rests", () =>
+  inFolder(async (folder) => {
+    await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const [settled, asleep, waits] = yield* three;
+        yield* setSettled(settled, true);
+        yield* setSnoozed(asleep, "2999-01-01T00:00:00.000Z");
+        assert.equal(yield* startWaiting(settled, "codex"), undefined);
+        assert.equal(yield* startWaiting(asleep, "codex"), undefined);
+        assert.equal(typeof (yield* startWaiting(waits, "codex")), "number");
+        const rests = (yield* listThreadStates).flatMap(({ applicationId, settledAt }) =>
+          settledAt === null ? [] : [applicationId],
+        );
+        assert.deepEqual(rests, [settled]);
+      }),
+    );
   }));
 
 void test("an application that no longer waits for a turn is not in the line", () =>

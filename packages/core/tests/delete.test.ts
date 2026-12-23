@@ -66,8 +66,8 @@ async function full(folder: string): Promise<number> {
   const words = { number, text: "The one in the picture.", save: false };
   const garden = [{ name: "garden.png", bytes: PNG }];
   await atTime(folder, NOW, answerWithFiles(folder, id, words, garden));
-  await atTime(folder, NOW, joinLine(id, {}));
   await atTime(folder, NOW, moveApplication(id, "applied", "2026-12-10"));
+  await atTime(folder, NOW, joinLine(id, {}));
   return id;
 }
 

@@ -4,6 +4,7 @@ import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { attentionOf } from "./attention.ts";
+import { leaveLine } from "./leave-line.ts";
 import { ensureApplication } from "./threads.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -21,11 +22,15 @@ export const setSettled = (application: number, settled: boolean) =>
     const times = settled
       ? { settled_at: at, unsettled_at: null }
       : { settled_at: null, unsettled_at: at };
-    yield* sql`
-      INSERT INTO thread_state ${sql.insert({ application_id: application, ...times })}
-      ON CONFLICT(application_id) DO UPDATE SET
-        settled_at = excluded.settled_at, unsettled_at = excluded.unsettled_at
-    `;
+    const setting = Effect.gen(function* () {
+      yield* sql`
+        INSERT INTO thread_state ${sql.insert({ application_id: application, ...times })}
+        ON CONFLICT(application_id) DO UPDATE SET
+          settled_at = excluded.settled_at, unsettled_at = excluded.unsettled_at
+      `;
+      if (settled) yield* leaveLine(application);
+    });
+    yield* sql.withTransaction(setting);
   });
 
 /** Brings `application` back from its snooze or from Settled, and says whether it rested. */

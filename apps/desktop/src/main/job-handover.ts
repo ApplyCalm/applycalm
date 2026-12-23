@@ -78,7 +78,7 @@ export async function startAfterHandover<T>(
   runs: Runs,
   scope: AnyScope,
   start: Pick<HandoverChecks, "when" | "claim">,
-  begin: (runs: Runs, scope: AnyScope, agent: RunAgent) => Promise<T>,
+  begin: (runs: Runs, scope: AnyScope, agent: RunAgent) => Promise<T | undefined>,
 ) {
   const { application, recipient } = scope;
   const free = stillFree(scope);
@@ -136,7 +136,7 @@ export async function startAfterHandover<T>(
     const unsaved = chosen.stop ? { unsaved: chosen.stop } : {};
     const begun = await begin(runs, { ...scope, ...handBack, ...unsaved }, chosen.agent);
     // Once a run exists, finish owns its cleanup.
-    watching = undefined;
+    if (begun !== undefined) watching = undefined;
     return begun;
   } finally {
     if (watching && typeof watching.run !== "number" && runs.driven.get(application) === watching) {
