@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Made-up forms that send something as text is typed in them (typed-sends.e2e.ts). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <!-- Sends itself once every field it requires has an answer, with no press at all. -->
+      <form data-sends="whole" method="post" action="/applications">
+        <label>Full name <input name="full_name" required /></label>
+        <label
+          >Shift
+          <select name="shift" required>
+            <option></option>
+            <option>Dawn shift</option>
+          </select></label
+        >
+        <label>Email <input type="email" name="email" required /></label>
+        <label>Motto <input name="motto" /></label>
+      </form>
+      <!-- Keeps each answer with its site as it is typed, the last one it requires too. -->
+      <form data-sends="saves" method="post" action="/applications">
+        <label>Baker's name <input name="baker" aria-required="true" /></label>
+        <label>Baker's town <input name="town" aria-required="true" /></label>
+      </form>
+      <!-- Asks its site about the one answer it was given. -->
+      <form data-sends="checks" method="post" action="/applications">
+        <label>Your street <input name="street" required /></label>
+      </form>
+      <!-- Marks no field as required, so nothing tells when it is whole. -->
+      <form data-sends="unmarked" method="post" action="/applications">
+        <label>Favourite loaf <input name="loaf" /></label>
+        <label>Favourite oven <input name="oven" /></label>
+      </form>
+    </main>
+    <script>
+      const filled = (form) => [...form.elements].every((one) => !one.required || one.value !== "");
+      document.addEventListener("input", ({ target }) => {
+        const { form } = target;
+        const { sends } = form.dataset;
+        if (sends === "whole" && !filled(form)) return;
+        const body =
+          sends === "checks" ? JSON.stringify({ value: target.value }) : new FormData(form);
+        void fetch(`/typed/${sends}`, { method: "POST", body }).catch(() => undefined);
+      });
+    </script>
+  </body>
+</html>

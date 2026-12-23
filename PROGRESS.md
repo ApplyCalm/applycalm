@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the move to Applied right with Delete, a restart and a quit.
 - 2026-12-23 Read a job's view in a file of its own.
 - 2026-12-23 Move a sent application to Applied by itself when its whole press arrived in plain words, and back once, read how a posting closed in words it shows and count every active minute.
+- 2026-12-23 Hold a form that its page sends by itself once the agent has typed the last answer it requires.
 - 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
 - 2026-12-23 Read the parts of a request that name no field, and hold the tabs a page can reach for as long as the page after a CV.
 - 2026-12-23 Hold what follows a tick or a CV by the rule for presses, read the answers of every frame, and take a race out of the test of the person's own Submit.
@@ -54,3 +55,13 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Make the saved forms' test certificate with a curve's key, as a new RSA key took five seconds on a busy machine and failed the check.
 - 2026-12-23 Hold a restored backup another program wrote to the person's Continue too.
 - 2026-12-23 Expect the held-form test's early read to answer that the tab shows no page, since a turn no longer reads another application's page.
+- 2026-12-23 Wait in the picker tests until the search box has the keys, which it gets a frame after it shows. GitHub's Mac read the box inside that frame.
+- 2026-12-23 Test the end-to-end runner's limit with a file that never ends.
+- 2026-12-23 Stop an end-to-end file that still runs after fifteen minutes, and print what it had said.
+- 2026-12-23 Read a sign-in link's end in one pass, and write a dev test's settings only when new, as CodeQL asked.
+- 2026-12-23 Add pictures of the first run for its review.
+- 2026-12-23 Fix what the screen critique of the set-up found: its buttons stay in view, its cards say what to do, and the CV step has plainer words.
+- 2026-12-23 Fix what the second review of the set-up found, in its installs, its checks and its stopped sign-ins.
+- 2026-12-23 Name the set-up's journeys, and end every program of a stopped sign-in on Windows.
+- 2026-12-23 Fix what the first review of the set-up found, in its Codex account, its saves and its sign-ins.
+- 2026-12-23 First run with an AI's install and sign-in, and its buttons in Settings.

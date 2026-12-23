@@ -41,6 +41,7 @@ async function runHost(
     | "covered"
     | "file-covers"
     | "file-sends"
+    | "typed-sends"
     | "acts"
     | "takes"
     | "picks"
@@ -145,6 +146,10 @@ export const fileCoversInHost = (folder: string, address: string) =>
   runHost(folder, address, "file-covers");
 export const fileSendsInHost = (folder: string, address: string) =>
   runHost(folder, address, "file-sends");
+
+/** Runs tab-host.ts's answers in forms that send something as they are typed in, on `address`. */
+export const typedSendsInHost = (folder: string, address: string) =>
+  runHost(folder, address, "typed-sends");
 
 /** Runs tab-host.ts's acts of `steps` on `address`, each by its element's role and name. */
 export async function actsInHost(folder: string, address: string, steps: Steps) {

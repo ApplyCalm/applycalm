@@ -12,6 +12,7 @@ import { answersIn, formOf } from "./pressed-form.ts";
 import { asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded } from "./step.ts";
+import { wholeOnce } from "./whole-form.ts";
 
 // A request reaches the hold a moment after the press, and the agent's next act ends the hold.
 const HEARD_MS = 250;
@@ -34,8 +35,11 @@ export async function holdOn(page: WebContents, field: ElementHandle): Promise<H
   return { page, form: await formOf(field, false) };
 }
 
-/** Starts the hold on `page` as `holdOn` does, for a file that `field` gets. */
-export async function holdOnFile(page: WebContents, field: ElementHandle): Promise<HeldOn> {
+/**
+ * Starts the hold on `page` as `holdOn` does, for a file that `field` gets or for the last answer
+ * its form requires: only what carries the form then waits.
+ */
+export async function holdOnForm(page: WebContents, field: ElementHandle): Promise<HeldOn> {
   agentPressed(page, Date.now(), { answers: true, form: null, file: null }, reachedFrom(page));
   const file = await answersIn(field);
   return { page, form: file && { names: file.names }, file };
@@ -108,4 +112,18 @@ export async function heldChange<A>(
   } finally {
     await stepHeard(page, state);
   }
+}
+
+/**
+ * Runs `change`, the agent's typing in `field`. A page may send its form by itself once it has all
+ * it requires, so the form then waits as after a file. Until then the page may save as it likes.
+ */
+export async function typedChange<A>(
+  field: ElementHandle,
+  working: Working & { readonly page: WebContents },
+  change: () => Promise<A>,
+): Promise<A> {
+  if (await wholeOnce(field)) return heldChange(field, working, change, holdOnForm);
+  working.stillAtWork();
+  return asAgent(working.page, change);
 }
