@@ -165,6 +165,21 @@ export function testRun(
   };
 }
 
+// No request goes to this port (posting-request.ts), so nothing answers there.
+const NO_SYSTEMS = "http://127.0.0.1:1";
+
+/**
+ * Where a test build finds the systems whose job lists the scout reads: at the test's own server, or
+ * nowhere, so no test ever asks a live one. A person's build gives undefined and asks the systems.
+ */
+export const systemsStandIn = (
+  env: Readonly<Record<string, string | undefined>>,
+  testBuild: boolean,
+): string | undefined => {
+  if (!testBuild) return undefined;
+  return folderOf(env["APPLYCALM_JOB_SYSTEMS"]) ?? NO_SYSTEMS;
+};
+
 /** How long a provider's sign-in may take in a test, which cannot wait the whole ten minutes. */
 export function signInLimit(
   env: Readonly<Record<string, string | undefined>>,

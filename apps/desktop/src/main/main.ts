@@ -58,6 +58,7 @@ import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
 import { postingWatch, watchDaily } from "./posting-watch.ts";
+import { serveScout } from "./scout-ipc.ts";
 import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
@@ -313,6 +314,7 @@ function serveJobRuns(
     runs.takeControl(fill).catch(caught.takeFailed),
   );
   watchDaily(watch);
+  serveScout(window, { workspace, start: runs.start, changed });
   return runs;
 }
 

@@ -8,6 +8,8 @@ import { defaultModels, entryOf, MenuModelsContext } from "./menu-models.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { searchOfNew } from "./applications/search-route.ts";
+import { EmployersScreen } from "./employers/EmployersScreen.tsx";
+import { EMPLOYERS_ROUTE } from "./employers/use-followed.ts";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvFormScreen } from "./cvs/CvFormScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
@@ -101,6 +103,7 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
 /** The app's own pages. It opens on a new application (DESIGN.md). */
 function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   if (route === "cv/import") return <ImportScreen route={route} state={state} />;
+  if (route === EMPLOYERS_ROUTE) return <EmployersScreen route={route} state={state} />;
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;
   const [page, id, part] = route.split("/");

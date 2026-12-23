@@ -69,7 +69,7 @@ const StoredEmployer = Schema.Struct({
 });
 export type StoredEmployer = typeof StoredEmployer.Type;
 
-/** Every employer the person follows, in the order they followed them. */
+/** Every employer the person follows, the one followed last first. */
 const storedEmployers = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const list = SqlSchema.findAll({
@@ -77,7 +77,7 @@ const storedEmployers = Effect.gen(function* () {
     Result: StoredEmployer,
     execute: () => sql`
       SELECT id, system, board, name, words, due_at AS dueAt, read_at AS readAt, failed, problem
-      FROM followed_employers ORDER BY id
+      FROM followed_employers ORDER BY id DESC
     `,
   });
   return yield* list();
