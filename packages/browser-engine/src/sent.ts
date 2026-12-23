@@ -17,6 +17,7 @@ import {
   forAnother,
   type FormWatch,
   holdForm,
+  holdsAny,
   loadsPage,
   sentByPerson,
 } from "./held.ts";
@@ -31,12 +32,12 @@ const watching = new WeakMap<WebContents, FormWatch>();
 const shown = new WeakMap<object, Set<string>>();
 
 /**
- * Shows what `page` may not send by itself through `watch`, from now on, and tells `sends` how each
+ * Shows what `page` may not send by itself through `watch`, from now on, and tells `ends` how each
  * form the person sends ended.
  */
-export function watchSent(page: WebContents, watch: FormWatch, sends?: SendWatch): void {
+export function watchSent(page: WebContents, watch: FormWatch, ends?: SendWatch): void {
   watching.set(page, watch);
-  if (sends !== undefined) watchSends(page, sends);
+  if (ends !== undefined) watchSends(page, ends, holdsAny);
   watchReach(page);
   const origins = new Set<string>();
   shown.set(page, origins);

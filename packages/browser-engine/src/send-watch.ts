@@ -38,6 +38,9 @@ export interface SendWatch {
   readonly begins: (tabId: number) => ((end: SendEnd) => void) | undefined;
 }
 
+/** Whether a page holds something it sent, which waits for the person's Send it. */
+type Holds = (page: WebContents) => boolean;
+
 /** A request the guard let go, as far as the watch needs it. */
 export interface Left {
   readonly id: number;
@@ -74,6 +77,7 @@ interface Sending {
   /** The last request of it that loads a page, which a second click puts in the first one's place. */
   form: number | undefined;
   readonly tell: (end: SendEnd) => void;
+  readonly holds: Holds;
   /** The requests no site has answered yet, and whether each left on the press. */
   readonly open: Map<number, boolean>;
   /** Whether a site had any of it. */
@@ -93,7 +97,7 @@ const LATER_WITHIN_MS = 60_000;
 // The page must say it twice, so a word of thanks shown before a last request leaves counts for none.
 const TIMES_SAID = 2;
 
-const watches = new WeakMap<WebContents, SendWatch>();
+const watches = new WeakMap<WebContents, SendWatch & { readonly holds: Holds }>();
 const sendings = new WeakMap<WebContents, Sending>();
 // The form each press sent, by the look taken then. Once it is over, the press sends no other.
 const byPress = new WeakMap<Look, Sending>();
@@ -103,9 +107,12 @@ const MODIFIERS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsL
 
 const answered = ({ open, until }: Sending): boolean => until !== undefined && open.size === 0;
 
-/** Tells `watch` how each form the person sends from `page` ended, from now on. */
-export function watchSends(page: WebContents, watch: SendWatch): void {
-  watches.set(page, watch);
+/**
+ * Tells `watch` how each form the person sends from `page` ended, from now on. `holds` tells which
+ * pages hold something back.
+ */
+export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): void {
+  watches.set(page, { ...watch, holds });
   // What the page shows after a newer press may be what that press opened, with no request to tell.
   const goesOn = () => {
     const sending = sendings.get(page);
@@ -235,12 +242,17 @@ const mayYetSay = ({ open, until = 0 }: Sending): boolean =>
 /** Reads the page of `sending` until it says thanks, or its time is up. */
 async function follow(sending: Sending): Promise<void> {
   const seen = await sending.before.said;
+  const { before, holds } = sending;
   let times = 0;
+  let kept = false;
   while (!sending.over && mayYetSay(sending) && !sending.page.isDestroyed()) {
+    // What the page holds back may be the application, whatever it says of the rest.
+    kept ||= holds(sending.page) || holds(before.page);
     const at = answered(sending) ? await saysNow(sending, seen) : undefined;
     // A request that left while the page was read may still fail.
     times = at !== undefined && answered(sending) ? times + 1 : 0;
-    if (at !== undefined && times === TIMES_SAID) return endAs(sending, "applied", at);
+    if (at !== undefined && times === TIMES_SAID)
+      return endAs(sending, kept ? "unclear" : "applied", at);
     await wait(LOOK_EVERY_MS);
   }
   return endAs(sending, "unclear");
@@ -285,8 +297,9 @@ export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void 
   if (same !== undefined) return joins(same, page, left, leaving);
   // A newer press tells more than the one before it.
   if (known !== undefined) void endAs(known, "goesOn");
-  const tell = watches.get(page)?.begins(page.id);
-  if (tell === undefined) return;
+  const watch = watches.get(page);
+  const tell = watch?.begins(page.id);
+  if (watch === undefined || tell === undefined) return;
   const sending: Sending = {
     page,
     before,
@@ -296,6 +309,7 @@ export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void 
     letGo: false,
     form: undefined,
     tell,
+    holds: watch.holds,
     open: new Map(),
     reached: false,
     lost: false,
