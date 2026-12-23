@@ -51,7 +51,7 @@ const withPhone = (
       runs: jobRuns({ ...options, changed: (id) => changed.push(id), ...more }),
       workspace,
       folder,
-      phone: phoneAsker(() => allowed),
+      phone: phoneAsker(() => allowed, 1),
       remove: () => {
         allowed = false;
       },

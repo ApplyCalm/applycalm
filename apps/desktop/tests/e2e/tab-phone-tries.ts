@@ -109,7 +109,11 @@ async function triedBeside(page: WebContents, folder: string, other: Other) {
   assert.equal(jobs.tabUser(), application);
   const asked = Object.assign(() => true, { unsent: () => true, allowed: () => true });
   const view = await viewOf(workspace, tried, { turnDue: true });
-  const services = { workspace, held: { any: () => false }, runs: jobs };
+  const services = {
+    workspace,
+    held: { any: () => false, formsOf: () => new Set<string>() },
+    runs: jobs,
+  };
   const { ...tries } = await phoneTries(services, view, asked);
   const stands = async () => {
     const stood = (await tries.stands?.()) === true;

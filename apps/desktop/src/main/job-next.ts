@@ -30,9 +30,14 @@ import type { Workspace } from "./workspace.ts";
 
 /** What a request says of its place in the line, and what it goes on with once its turn comes. */
 export interface Asks extends Pick<Joins, "front" | "handedBack" | "chosen"> {
+  /** The paired phone that asks, and whether the person allows it still. */
+  readonly phone?: number | undefined;
+  readonly allowed?: (() => boolean) | undefined;
   readonly confirmed?: Confirmed;
   /** Whether it is the person's Try again, which starts a fill though the tab is theirs. */
   readonly again?: true;
+  /** Whether it is a phone's Try again, whose turn takes no tab from the person. */
+  readonly leavesTab?: boolean;
   /** Whether the request still stands as it would join the line. */
   readonly stands?: () => boolean;
   /** Whether it runs beside the line, as what a restart goes on with. */

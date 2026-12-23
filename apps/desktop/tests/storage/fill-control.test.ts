@@ -174,6 +174,16 @@ void test("a form the page sent by itself leaves them the tab before its note is
   assert.equal(await afterCrash(application), "person");
 });
 
+void test("a page whose form was held stays its application's as the person sends that form", async () => {
+  const { application, runs } = await filling();
+  runs.driven.delete(application);
+  const { holdsPage } = heldTabs(runs, () => undefined);
+  assert.equal(holdsPage(application), false);
+  // No turn drives the page, and no form of it is held any more once theirs is on its way.
+  givePersonTab(runs, application);
+  assert.equal(holdsPage(application), true);
+});
+
 void test("their move of the tab a fill is about to take, by the browser bar, starts no fill", async () => {
   const { application, runs } = await filling();
   const { keptTabMoved } = pagesKept(runs);

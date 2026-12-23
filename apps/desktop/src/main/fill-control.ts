@@ -18,6 +18,8 @@ export interface FillControl {
 
 /** What the turns a request starts ask of it. */
 export interface Asked extends Pick<HandoverChecks, "allowed"> {
+  /** The paired phone that asks, which its place in the line keeps. */
+  readonly phone?: number | undefined;
   readonly unsent: () => boolean;
   /** For a phone's Try again: whether the runs leave its turn the tab, asked before it starts. */
   readonly stands?: () => Promise<boolean>;
@@ -32,8 +34,8 @@ export const currentWhile = (current: Current, still: () => boolean): Current =>
 };
 
 /** `current` for a request of `asker`, whose turns start only while the person allows it. */
-export const askedBy = ({ still }: Asker, current: Current): Current =>
-  Object.assign(() => still() && current(), { unsent: current.unsent, allowed: still });
+export const askedBy = ({ still, phone }: Asker, current: Current): Current =>
+  Object.assign(() => still() && current(), { unsent: current.unsent, allowed: still, phone });
 
 /** The tab a move from the browser bar was in: the agent's first one, or that of an application. */
 type MovedTab = number | "agents";
@@ -164,6 +166,8 @@ export function fillOwner(runs: Runs, application: number, driven: Driven, run: 
 }
 
 export function formHeld(runs: Runs, application: number) {
+  // The page stays its application's as the person sends that form, or types it again.
+  pageWaits(runs, application);
   // An idle tab can post again while an earlier answer is still saving.
   if (runs.control.get(application)?.owner !== "person")
     runs.control.set(application, { owner: "held" });

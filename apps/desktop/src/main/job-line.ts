@@ -4,7 +4,13 @@
 import { dueTurn } from "@applycalm/core/fit";
 import { leaveLine } from "@applycalm/core/leave-line";
 import { changeStatus } from "@applycalm/core/runs";
-import { joinLine, moveInLine, type Waiting, waitingLine } from "@applycalm/core/waiting-line";
+import {
+  joinLine,
+  type Joins,
+  moveInLine,
+  type Waiting,
+  waitingLine,
+} from "@applycalm/core/waiting-line";
 import type { WaitingLine } from "../shared/waiting-line.ts";
 import type { Asks, LineUp } from "./job-next.ts";
 import type { KeptPages } from "./kept-tabs.ts";
@@ -25,6 +31,8 @@ export interface LineOptions {
    * person left alone, since it began, the page such a turn takes.
    */
   readonly start: (one: Waiting, asks: Asks, unused: () => boolean) => Promise<void>;
+  /** Leaves Try again on the computer for a phone that may start no turn of an application any more. */
+  readonly refused: (application: number) => Promise<void>;
 }
 
 /** What the person does with the line, each a plain call for any page that shows it. */
@@ -32,8 +40,8 @@ export interface LineCalls {
   readonly view: () => Promise<WaitingLine>;
   /** Moves an entry to right before `before`, or to the end when it is null. */
   readonly move: (application: number, before: number | null) => Promise<void>;
-  /** Takes an entry out. Its turn stays due. */
-  readonly remove: (application: number) => Promise<void>;
+  /** Takes an entry out, if whoever asks may `still` do so by then. Its turn stays due. */
+  readonly remove: (application: number, still?: () => boolean) => Promise<void>;
   /** Starts an entry ahead of the others, and answers whether a tab was free for it. */
   readonly startNow: (application: number) => Promise<boolean>;
   /** Goes on with the entries that waited as the app closed. */
@@ -44,7 +52,7 @@ export interface LineCalls {
 export const reported = (line: LineCalls, failed: (error: unknown) => void): LineCalls => ({
   view: line.view,
   move: (application, before) => line.move(application, before).catch(failed),
-  remove: (application) => line.remove(application).catch(failed),
+  remove: (...one) => line.remove(...one).catch(failed),
   startNow: (application) =>
     line.startNow(application).catch((error: unknown) => {
       failed(error);
@@ -113,15 +121,35 @@ const lineKnown = () => ({
   sends: pageUses(),
 });
 
-/** Notes what an application asked for, once its entry is kept. */
+/** Notes what an application asked for, once its entry is kept, beside what it asked `before`. */
 const wakes =
   (workspace: Workspace, { asked, left, takesPage }: ReturnType<typeof lineKnown>) =>
-  async ({ application, handedBack }: Pick<Waiting, "application" | "handedBack">, asks: Asks) => {
+  async (
+    { application, handedBack }: Pick<Waiting, "application" | "handedBack">,
+    asks: Asks,
+    before: "keep" | "drop" = "keep",
+  ) => {
     const due = await workspace(dueTurn(application));
     takesPage.set(application, handedBack || due === "fill");
-    asked.set(application, { ...asked.get(application), ...asks });
+    asked.set(application, { ...(before === "keep" ? asked.get(application) : {}), ...asks });
     left.delete(application);
   };
+
+/** What the line keeps of a request on an application, given its entry until now. */
+function joinsAs(
+  { front, handedBack, chosen, confirmed, phone, leavesTab }: Asks,
+  before: Waiting | undefined,
+): Joins {
+  const recipient = confirmed?.recipient;
+  const tries = leavesTab === true || before?.phone?.again === true;
+  return {
+    ...(front === undefined ? {} : { front }),
+    ...(handedBack === undefined ? {} : { handedBack }),
+    ...(chosen === undefined ? {} : { chosen }),
+    ...(typeof recipient === "object" ? { searchModel: recipient.searchModel } : {}),
+    ...(phone === undefined ? {} : { phone: { id: phone, ...(tries ? { again: true } : {}) } }),
+  };
+}
 
 /** The line as the workspace keeps it, less the entries whose turn is over or never began. */
 function lineKept(
@@ -159,40 +187,54 @@ function lineKept(
 function lineEntries(options: LineOptions) {
   const { workspace, kept, changed } = options;
   const known = lineKnown();
-  const { chains, takesPage, unstarted } = known;
+  const { chains, asked, takesPage, unstarted } = known;
   const { drop, line } = lineKept(options, known);
   const wake = wakes(workspace, known);
   const entry = async (application: number) =>
     (await line()).find((one) => one.application === application);
   const join = async (application: number, asks: Asks) => {
-    const { front, handedBack, chosen, confirmed } = asks;
-    const recipient = confirmed?.recipient;
     unstarted.delete(application);
-    await workspace(
-      joinLine(application, {
-        ...(front === undefined ? {} : { front }),
-        ...(handedBack === undefined ? {} : { handedBack }),
-        ...(chosen === undefined ? {} : { chosen }),
-        ...(typeof recipient === "object" ? { searchModel: recipient.searchModel } : {}),
-      }),
-    );
+    const before = await entry(application);
+    const phones = asks.phone !== undefined;
+    // What the person asked for at the computer stays theirs, whatever a phone asks since.
+    const theirs = phones && before?.phone === undefined && asked.has(application);
+    const given: Asks = theirs ? {} : asks;
+    await workspace(joinLine(application, joinsAs(given, before)));
     const one = await entry(application);
-    if (one !== undefined) await wake(one, asks);
+    // They ask for it at the computer now, so nothing a phone asked for counts any more.
+    const taken = !phones && before?.phone !== undefined;
+    if (one !== undefined) await wake(one, given, taken ? "drop" : "keep");
     changed(application);
   };
+  /** Keeps a request that still stands. One of a phone that may do nothing more leaves Try again. */
+  const joinStanding = async (application: number, asks: Asks) => {
+    const refused = asks.allowed?.() === false;
+    if (refused && (await entry(application)) === undefined) await options.refused(application);
+    // One the person stopped or moved since joins nothing.
+    else if (!refused && asks.stands?.() !== false) await join(application, asks);
+  };
   const free = (application: number) => chains.size === 0 && kept.room(application);
+  // Kept before its turn starts, as the app can quit in between.
+  const takeOver = async (application: number) => {
+    if ((await entry(application))?.phone !== undefined) await workspace(joinLine(application, {}));
+  };
   return {
     ...known,
     line,
     drop,
     wake,
+    /** Keeps the entry of `application` as the person's, who asked for it at the computer now. */
+    takeOver,
     /** Puts `application` in the line, or answers that its turns may run now. */
     joins: async (application: number, asks: Asks, since: Since): Promise<boolean> => {
-      if (asks.atOnce === true || free(application)) return false;
+      if (asks.atOnce === true) return false;
+      if (free(application)) {
+        if (asks.phone === undefined) await takeOver(application);
+        return false;
+      }
       const due = await workspace(dueTurn(application));
       if (due === "none" || due === "noCv") return false;
-      // One the person stopped or moved since joins nothing.
-      if (asks.stands?.() !== false) await join(application, asks);
+      await joinStanding(application, asks);
       const taken = takesPage.get(application) === true && !since.unused();
       if (taken || !since.unsent()) await drop(application, false);
       return true;
@@ -323,9 +365,9 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
       await workspace(moveInLine(application, before));
       changed(application);
     },
-    remove: (application) =>
+    remove: (application, still) =>
       steps.inTurn(async () => {
-        if (chains.has(application)) return;
+        if (chains.has(application) || still?.() === false) return;
         if ((await entries.entry(application)) !== undefined) await entries.drop(application);
       }),
     startNow: (application) => {
@@ -335,7 +377,12 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         // The person used its page since, so it leaves the line and nothing is said of its tab.
         if (known && !asked.has(application)) return true;
         if (one === undefined || chains.has(application) || !kept.room(application)) return false;
-        begin(one);
+        // They press for it at the computer now, so it is no phone's any more.
+        const { phone, ...theirs } = one;
+        await entries.takeOver(application);
+        if (phone?.again === true)
+          asked.set(application, { ...asked.get(application), again: true });
+        begin(theirs);
         return true;
       });
     },

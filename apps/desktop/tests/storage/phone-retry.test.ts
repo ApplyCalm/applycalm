@@ -49,7 +49,7 @@ function theTab(workspace: Workspace, user?: number) {
   const tab = { user, formHeld: false, persons: [] as readonly number[] };
   const services = {
     workspace,
-    held: { any: () => tab.formHeld },
+    held: { any: () => tab.formHeld, formsOf: () => new Set<string>() },
     runs: { tabUser: () => tab.user, personHasTab: (id: number) => tab.persons.includes(id) },
   };
   return { tab, services };

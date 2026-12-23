@@ -3,7 +3,7 @@
 import { type Confirmed, confirmedTurns, goOn, type NextTurns } from "./job-next.ts";
 import { noting } from "./job-going.ts";
 import { currentWhile } from "./fill-control.ts";
-import { stopPrevious } from "./job-handover.ts";
+import { noteRefused, stopPrevious } from "./job-handover.ts";
 import { type HandsBack, handedBackTurns } from "./hand-back.ts";
 import { type JobLine, jobLine, type LineOptions } from "./job-line.ts";
 import { type AnyScope, nextTurnsOf } from "./job-run.ts";
@@ -11,6 +11,7 @@ import { firstTurnWith } from "./job-start.ts";
 import type { Runs } from "./job-tools.ts";
 import { resumed } from "./job-resume.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
+import { askedInLine } from "./phone-line.ts";
 import { storedJob } from "./stored-job.ts";
 
 /** What the runs do with the line, beside starting its turns. */
@@ -63,13 +64,15 @@ function entryStarts(
   const linkOf = async (application: number) =>
     (await workspace(storedJob(application))).application.sourceUrl;
   return async (
-    ...[one, { confirmed, again }, unused, picked]: [
+    ...[one, { confirmed, again, allowed }, unused, picked]: [
       ...Parameters<LineOptions["start"]>,
       picked: (next: NextTurns) => NextTurns,
     ]
   ) => {
-    const { application, handedBack, chosen, searchModel } = one;
-    const current = currentWhile(stillCurrent(application), unused);
+    const { application, handedBack, chosen, searchModel, phone } = one;
+    const asks = currentWhile(stillCurrent(application), unused);
+    const current = await askedInLine(runs, one, asks, allowed);
+    if (current === undefined) return;
     if (handedBack && confirmed === undefined) {
       const ready = async () => ({ link: await linkOf(application), current });
       const turnsOf: HandsBack["unlessAtWork"] = (...of) => picked(unlessAtWork(...of));
@@ -78,7 +81,9 @@ function entryStarts(
     const link = await linkOf(application);
     const agreed = agreedTo(confirmed, searchModel);
     const base: NextTurns =
-      again === true || agreed !== undefined ? retry(current) : unlessAtWork(current);
+      again === true || phone?.again === true || agreed !== undefined
+        ? retry(current)
+        : unlessAtWork(current);
     const asked = agreed === undefined ? base : confirmedTurns(base, agreed);
     const next = picked(chosen === undefined ? asked : firstTurnWith(asked, chosen));
     return noted(application, () => goOn(next, application, link, handedBack));
@@ -101,6 +106,7 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
       failed,
       quitting,
       latestRun: (application) => runs.latestRun.get(application),
+      refused: (application) => noteRefused(runs, application),
       start: (one, asks, unused) => start(one, asks, unused, pickedTurns),
     });
   const turns = nextTurnsOf(runs, starting, line?.up);

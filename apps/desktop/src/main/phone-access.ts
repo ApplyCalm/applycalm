@@ -3,7 +3,7 @@
 import { randomInt } from "node:crypto";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
-import { listPhones } from "@applycalm/core/paired-devices";
+import { listPhones, stillPaired } from "@applycalm/core/paired-devices";
 import type { PairingShown, PhonesView } from "../shared/phones.ts";
 import type { Settings } from "../shared/settings.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -138,6 +138,17 @@ export class PhoneAccess {
 
   remove(phone: number): Promise<void> {
     return this.#guests.remove(phone);
+  }
+
+  /**
+   * What tells from now on whether the person still allows `phone`, or nothing once they do not.
+   * After a restart the store alone decides, as an Off and On before it left no trace there.
+   */
+  async allowed(phone: number): Promise<(() => boolean) | undefined> {
+    const still = this.#guests.still(phone);
+    const on = () => this.#saved()?.on === true && this.#looking !== undefined;
+    const paired = on() && (await this.#options.workspace(stillPaired(phone)));
+    return paired && on() && still() ? still : undefined;
   }
 
   /** Tells the phones connected now that `application` changed. */

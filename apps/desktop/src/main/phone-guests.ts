@@ -105,6 +105,12 @@ export class PhoneGuests {
     return this.#here.has(phone);
   }
 
+  /** Tells, from now on, whether the person still allows `phone`. */
+  still(phone: number): () => boolean {
+    const turnedOff = this.#turnedOff;
+    return () => this.#turnedOff === turnedOff && !this.#removed.has(phone);
+  }
+
   /** Meets a caller that knows nothing yet but this computer's address. */
   meet(own: KeyPair, { wire, known }: Caller): Visit {
     // What the messages so far still wait for, such as a look in the store.
@@ -323,14 +329,13 @@ export class PhoneGuests {
 
   /** Carries out a call for as long as the person allows `phone`, also once its network is gone. */
   async #carryOut(guest: Guest, phone: number, { id, ...call }: Call): Promise<void> {
-    const turnedOff = this.#turnedOff;
-    const still = () => this.#turnedOff === turnedOff && !this.#removed.has(phone);
+    const still = this.still(phone);
     const refused = { type: "answer", id, done: false } as const;
     const underWay = this.#underWay.get(phone) ?? 0;
     if (this.#closed || underWay >= CALLS_AT_ONCE) return tell(guest, refused);
     this.#underWay.set(phone, underWay + 1);
     try {
-      const value = await this.#options.makeCall(call, phoneAsker(still));
+      const value = await this.#options.makeCall(call, phoneAsker(still, phone));
       const answer = { type: "answer", id, done: true } as const;
       await tell(guest, value === undefined ? answer : { ...answer, value });
     } catch {

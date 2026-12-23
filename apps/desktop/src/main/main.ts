@@ -291,6 +291,7 @@ function serveJobRuns(
   const runs = jobRuns({
     ...setup,
     heldForms: setup.held.formsOf,
+    phoneAllowed: async (phone) => phones?.allowed(phone),
     workspace,
     folder,
     tab: setup.tab,

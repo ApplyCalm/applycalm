@@ -34,14 +34,16 @@ export function tabReaders(options: JobRunOptions): ReaderManager {
 }
 
 /**
- * `next` for what a phone asked for. The turns that follow from its first start only while the
- * person allows the phone too, and those of its Try again only while the tab is free.
+ * `next` for what a phone asked for, which its place in the line names. The turns that follow from
+ * its first start only while the person allows the phone too, and those of its Try again only while
+ * the tab is free.
  */
 export const whileAllowed = (
   next: NextTurns,
-  { allowed, stands, tabFree }: Partial<Asked>,
+  { allowed, phone, stands, tabFree }: Partial<Asked>,
 ): NextTurns => ({
   ...next,
+  asks: { ...next.asks, allowed, phone, leavesTab: tabFree !== undefined },
   runIfIdle: (scope) =>
     next.runIfIdle({ ...scope, allowed, tabFree, ...(stands === undefined ? {} : { stands }) }),
 });
@@ -50,7 +52,7 @@ export const whileAllowed = (
  * Leaves the person Try again on the computer when a turn a phone asked for may not start any more,
  * as what they chose on the phone, or what its turn before found, is kept.
  */
-async function noteRefused(runs: Runs, application: number): Promise<void> {
+export async function noteRefused(runs: Runs, application: number): Promise<void> {
   if (runs.quitting.now || runs.working.has(application)) return;
   await runs.options.workspace(noteNotStarted(application, false));
   runs.options.changed(application);
