@@ -14,6 +14,7 @@ export function useOffReason(
   if (why === "loading") return t("composer.off.loading");
   if (why === "unavailable") return t("composer.off.unavailable");
   if (why === "sending") return t("composer.sending");
+  if (why === "askFiles") return t("composer.off.askFiles");
   if (why === "reading") return t("composer.off.reading");
   if (why === "interrupted") return t("composer.off.interrupted");
   if (why === "locked") return t("composer.off.locked");

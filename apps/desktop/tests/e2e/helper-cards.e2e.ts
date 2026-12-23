@@ -17,15 +17,24 @@ import {
   fakeHarnessFile,
   freshFolder,
   LIMIT,
-  openSettings,
   shown,
-  shownWhen,
   startApp,
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { appWith, attachmentShot, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
-import { firstTurnCalls, heard, JOB, send, siteCard, stopNote } from "./job-steps.ts";
+import { appWith, FIT_TURN, fitCard, IMPORT_TURN } from "./fit-steps.ts";
+import {
+  hearEachStep,
+  hears,
+  listen,
+  picture,
+  rowOf,
+  skipToRecord,
+  stands,
+  timesSaid,
+  toFitTurn,
+} from "./helper-steps.ts";
+import { firstTurnCalls, heard, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -87,73 +96,12 @@ function helperTurns(language: "en" | "ar", cues: ReturnType<typeof cuesIn>) {
   return [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, asks, slowHelper, quickHelper];
 }
 
-const rowOf = (page: Page, task: string) =>
-  page.locator("[data-part=helper]").filter({ hasText: task });
-
-/** `key`'s words before the length of time in them, which a clock decides. */
-const beforeTime = (say: Say, key: string) => say(key, { duration: "|" }).split("|")[0] ?? "";
-
 /** Waits until every run is folded with the helpers that are over, then opens the newest. */
 async function openLastRun(page: Page, gone: readonly Locator[]) {
   const folded = page.locator("[data-part=run] > button[aria-expanded=false]").last();
   await shown(folded, { timeout: STEP_MS });
   for (const row of gone) assert.equal(await row.count(), 0, "a folded run hides its helper");
   await folded.click();
-}
-
-const stands = (row: Locator, say: Say, key: string) =>
-  shown(row.getByText(beforeTime(say, key)), { timeout: STEP_MS });
-
-/** Keeps every text the live region is given, on the page's root, one to a line. */
-const listen = (page: Page) =>
-  page.evaluate(() => {
-    const root = document.documentElement;
-    let last = "";
-    new MutationObserver(() => {
-      const said = document.querySelector("[data-part=announcer]")?.textContent ?? "";
-      if (said !== last && said !== "")
-        root.setAttribute("data-said", `${root.getAttribute("data-said") ?? ""}${said.trim()}\n`);
-      last = said;
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
-  });
-
-const hears = (page: Page, words: string) =>
-  shownWhen(
-    page,
-    ({ text }) =>
-      document.documentElement.getAttribute("data-said")?.includes(String(text)) === true,
-    { text: words },
-    { timeout: STEP_MS },
-  );
-
-const timesSaid = async (page: Page, words: string) =>
-  ((await page.locator("html").getAttribute("data-said")) ?? "").split(words).length - 1;
-
-async function hearEachStep(page: Page, say: Say) {
-  await openSettings(page, "general");
-  const group = page.getByRole("radiogroup", { name: say("settings.announcements.label") });
-  await group.getByRole("radio", { name: say("settings.announcements.everything") }).click();
-  await shown(
-    group.locator("[aria-checked=true]").getByText(say("settings.announcements.everything")),
-  );
-  await page.goto("applycalm://app/index.html#workspace/new");
-}
-
-async function picture(page: Page, part: Locator, name: string) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    await shown(part);
-    await attachmentShot(page, join(shots, `${name}-${colorScheme}.png`));
-  }
-  await page.emulateMedia({ colorScheme: "light" });
-}
-
-/** Sends the job link and confirms the site, after which the fit turn starts. */
-async function toFitTurn(page: Page, say: Say) {
-  await importCvs(page);
-  await send(page, say, LINK);
-  const site = await siteCard(page, say, FORM);
-  await site.getByRole("button", { name: say("site.confirm") }).click();
 }
 
 const Status = Schema.Struct({
@@ -176,20 +124,13 @@ function agentHeardOfStop(userData: string) {
 /** Skips the application, opens its record and checks who the record says worked on it. */
 async function readRecord(page: Page, say: Say, language: "en" | "ar") {
   const { slow, quick } = WORDS[language];
-  const card = page.locator("article").filter({ hasText: say("fit.title") });
-  await card.getByRole("button", { name: say("fit.skip") }).click();
-  await shown(card.getByText(say("fit.skipped"), { exact: true }), { timeout: STEP_MS });
-  await page.goto("applycalm://app/index.html#applications");
-  await page.locator("main").getByRole("link", { name: JOB.role }).click();
-  const workers = page.locator("[data-part=workers]");
-  await workers.scrollIntoViewIfNeeded();
-  await shown(page.getByRole("heading", { name: say("record.workers"), exact: true }));
+  const workers = await skipToRecord(page, say);
   assert.equal(await workers.locator(":scope > li").count(), 1);
   const helpers = workers.locator("li li");
   assert.equal(await helpers.count(), 2);
   await stands(helpers.filter({ hasText: slow }), say, "feed.helper.stoppedByYou");
   await stands(helpers.filter({ hasText: quick }), say, "feed.helper.finished");
-  await picture(page, workers, `${language}-record`);
+  await picture(page, workers, join(shots, `${language}-record`));
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -206,14 +147,14 @@ for (const language of ["en", "ar"] as const) {
         const { page } = app;
         await hearEachStep(page, say);
         await listen(page);
-        await toFitTurn(page, say);
+        await toFitTurn(page, say, LINK, FORM);
         const first = rowOf(page, slow);
         const second = rowOf(page, quick);
         await stands(first, say, "feed.helper.working");
         await stands(second, say, "feed.helper.working");
         // Its task is longer than the line, so the row opens to it.
         await shown(first.locator("button[aria-expanded=false]"));
-        await picture(page, second, `${language}-working`);
+        await picture(page, second, join(shots, `${language}-working`));
 
         writeFileSync(cues.quickEnds, "");
         await stands(second, say, "feed.helper.finished");
@@ -227,11 +168,11 @@ for (const language of ["en", "ar"] as const) {
         await stands(first, say, "feed.helper.stoppedByYou");
         await hears(page, say("announce.helperStopped", { task: slow }));
 
-        await picture(page, second, `${language}-closed`);
+        await picture(page, second, join(shots, `${language}-closed`));
         await second.locator("button[aria-expanded=false]").click();
         const whole = second.getByText(answer.split("\n").at(-1) ?? "");
         await shown(whole);
-        await picture(page, whole, `${language}-open`);
+        await picture(page, whole, join(shots, `${language}-open`));
 
         // The turn works on: it asks how the helper stands, hears of the Stop and proposes a CV.
         writeFileSync(cues.agentAsks, "");
@@ -245,7 +186,7 @@ for (const language of ["en", "ar"] as const) {
         await shown(page.locator("[data-part=run] > button[aria-expanded=false]").nth(1), {
           timeout: STEP_MS,
         });
-        await picture(page, card, `${language}-folded`);
+        await picture(page, card, join(shots, `${language}-folded`));
         await openLastRun(page, [first, second]);
         await stands(first, say, "feed.helper.stoppedByYou");
         await stands(second, say, "feed.helper.finished");
@@ -289,14 +230,14 @@ for (const language of ["en", "ar"] as const)
       ]);
       try {
         const { page } = app;
-        await toFitTurn(page, say);
+        await toFitTurn(page, say, LINK, FORM);
         await stands(rowOf(page, quick), say, "feed.helper.failed");
         await shown(rowOf(page, quick).getByText(say("feed.helper.noAnswer"), { exact: true }));
         await stands(rowOf(page, slow), say, "feed.helper.working");
         await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
         await shown(stopNote(page, say), { timeout: STEP_MS });
         await stands(rowOf(page, slow), say, "feed.helper.stoppedWithRun");
-        await picture(page, rowOf(page, slow), `${language}-stopped-with-turn`);
+        await picture(page, rowOf(page, slow), join(shots, `${language}-stopped-with-turn`));
       } finally {
         await app.close();
       }
@@ -318,7 +259,7 @@ void test(
     const db = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
     try {
       const { page } = app;
-      await toFitTurn(page, say);
+      await toFitTurn(page, say, LINK, FORM);
       const row = rowOf(page, slow);
       await stands(row, say, "feed.helper.working");
       db.exec("PRAGMA busy_timeout = 5000");
@@ -328,7 +269,7 @@ void test(
       await stop.click();
       await shown(page.locator('[data-part="error-notice"]'), { timeout: STEP_MS });
       await stands(row, say, "feed.helper.working");
-      await picture(page, row, "en-stop-not-saved");
+      await picture(page, row, join(shots, "en-stop-not-saved"));
       db.exec("DROP TRIGGER refuse_stop");
       await stop.click();
       await stands(row, say, "feed.helper.stoppedByYou");
@@ -365,7 +306,7 @@ void test(
     ]);
     const { userData } = app;
     try {
-      await toFitTurn(app.page, say);
+      await toFitTurn(app.page, say, LINK, FORM);
       await stands(rowOf(app.page, slow), say, "feed.helper.working");
       const address = app.page.url();
       await app.close();
@@ -392,7 +333,7 @@ void test(
         inset !== null && Math.abs(inset) < 2,
         `the last line begins ${String(inset)} px in`,
       );
-      await picture(page, row, "en-stopped-with-app");
+      await picture(page, row, join(shots, "en-stopped-with-app"));
     } finally {
       await app.close();
     }

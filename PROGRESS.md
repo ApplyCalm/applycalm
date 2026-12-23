@@ -46,6 +46,16 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Read a list whose jobs are all hidden as empty, and find a word after a hyphen in a job's title.
 - 2026-12-23 Read the public job lists of followed employers about once a day, one at a time, and keep what is new.
 - 2026-12-23 Keep the employers a person follows and the new jobs of each one's public job list, for the job scout.
+- 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
+- 2026-12-23 Keep what is typed in Settings when a job's link comes, let a job wait while a message is being sent, and say when the bookmark could not be copied.
+- 2026-12-23 Start the app again without the job's link after a restore.
+- 2026-12-23 Let a job's link wait while an application or unsaved words are open, keep the first address that waits, and take the keyboard before the window comes forward.
+- 2026-12-23 Offer a bookmark in Settings that opens a job's page from the person's usual browser in ApplyCalm.
+- 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
+- 2026-12-23 Type @ in the message box to ask a helper on any model of the agent menu. Its row in the feed names the provider and model, and a helper that needs the person's yes asks for it there.
+- 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.
+- 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
+- 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
 - 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
 - 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.
 - 2026-12-23 Copy through the main process, as the app's page may not write to the clipboard, and mend five smaller faults a review found, most of them in undo and rename.
@@ -68,11 +78,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
 - 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
 - 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
-- 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.
-- 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
-- 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
 - 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
 - 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
 - 2026-12-23 A folded run hides its helpers that are over, and Stop on a helper is a red square level with its task.
-- 2026-12-23 Read a waiting step of the agent out before a helper's end, where the end dropped it.

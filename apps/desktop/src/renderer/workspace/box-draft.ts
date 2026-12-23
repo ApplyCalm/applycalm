@@ -2,6 +2,7 @@
 // files under way, kept per application in the page (kept.ts). A send that fails after the person
 // left comes back to its own box, and a picture read after they left joins it.
 import { keptStore } from "./kept.ts";
+import type { AskedModel } from "./model-mention.ts";
 import type { DraftAttachment } from "./picture-draft.ts";
 import type { Refused } from "./use-picture-draft.ts";
 
@@ -20,6 +21,8 @@ export interface BoxDraft {
     readonly stop?: AbortController;
   }[];
   readonly text: string;
+  /** The model the person named with "@", so the message asks a helper on it. */
+  readonly asks?: AskedModel | undefined;
   readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
@@ -27,9 +30,17 @@ export interface BoxDraft {
   readonly folded?: string | undefined;
   /**
    * The last message was not kept, until the next send. "alreadyRead" is a change to a queued
-   * message that came after a turn read it, and "notCleared" a /clear the app did not keep.
+   * message that came after a turn read it, and "notCleared" a /clear the app did not keep. The
+   * helper ones say why a message that named a model started no helper.
    */
-  readonly unsent: boolean | "agentChanged" | "alreadyRead" | "notCleared";
+  readonly unsent:
+    | boolean
+    | "agentChanged"
+    | "alreadyRead"
+    | "notCleared"
+    | "helperLimit"
+    | "helperNoRun"
+    | "helperChanged";
 }
 
 const EMPTY: BoxDraft = {
@@ -44,6 +55,7 @@ export const boxes = keptStore(
   EMPTY,
   (box) =>
     box.text === "" &&
+    box.asks === undefined &&
     box.pictures.length === 0 &&
     box.interrupted.length === 0 &&
     !box.sending &&

@@ -9,7 +9,7 @@ export interface Heard {
   /** The run at work, by its key. */
   readonly run: string | undefined;
   readonly steps: number;
-  /** The helpers at work, by their keys. */
+  /** The helpers at work or waiting for a yes, by their keys. */
   readonly helping: ReadonlySet<string>;
 }
 
@@ -57,7 +57,8 @@ const works = (item: FeedItem): boolean =>
 const stepsOf = (item: FeedItem | undefined): readonly RunRow[] =>
   item?.kind === "run" ? item.steps : [];
 
-const helps = (item: FeedItem): boolean => item.kind === "helper" && item.state === "working";
+const helps = (item: FeedItem): boolean =>
+  item.kind === "helper" && (item.state === "working" || item.state === "asking");
 
 /** The newest of `steps` when there are more than were `heard`. */
 const newest = (steps: readonly RunRow[], heard: number): RunRow | undefined =>

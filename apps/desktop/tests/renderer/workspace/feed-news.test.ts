@@ -141,6 +141,19 @@ void test("a helper is news when it starts and once when it ends, and never when
   );
 });
 
+void test("a helper that waits for a yes is news once, and again only when it is over", () => {
+  const live = run(1, true);
+  const [asking, over] = [helper(2, "asking"), helper(2, "failed")];
+  const news = readings([live], [live, asking], [live, helper(2, "working")], [live, over]);
+  assert.deepEqual(
+    news.map((read) => read?.entries),
+    [undefined, [asking], [], [over]],
+  );
+  // One that fails as it starts is never seen at work.
+  const [, , failed] = readings([live], [live, asking], [live, over]);
+  assert.deepEqual(failed?.entries, [over]);
+});
+
 void test("a helper's end leaves the end of its run to be told", () => {
   const [, ended] = readings(
     [run(1, true), helper(2, "working")],

@@ -3,7 +3,7 @@ import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
-import type { Helper } from "../../shared/helpers.ts";
+import type { HelperRow } from "./helper-row.ts";
 import type { ShownFiles } from "../../shared/job-message.ts";
 import type { Money } from "../format.ts";
 
@@ -99,21 +99,6 @@ export interface CallRow {
   readonly links?: undefined;
 }
 export type RunRow = StepRow | CallRow;
-
-/** A helper an agent asked: its task, how it stands and for how long, and the answer it ended with. */
-export interface HelperRow {
-  readonly id: number;
-  /** Left out for a helper from before the app kept what it was asked. */
-  readonly task?: string;
-  /** The agent that did it, left out for a helper from before the app kept that. */
-  readonly agent?: AgentWords;
-  readonly state: Helper["state"];
-  /** Null for one whose end is not known, or while the page can't read what the app keeps. */
-  readonly seconds: number | null;
-  /** Why a failed one failed, where the app kept it. */
-  readonly why?: NonNullable<Helper["why"]>;
-  readonly result?: string;
-}
 
 export interface CvLine {
   readonly text: string;

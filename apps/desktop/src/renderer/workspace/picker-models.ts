@@ -29,6 +29,7 @@ import { accountOf, type AccountStatus, type Catalogs, useCatalogs } from "./cod
 import { useInMenu } from "./in-menu.ts";
 import { toolInUse } from "./tool-in-use.ts";
 import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
+import { starredGroups } from "./starred-models.ts";
 
 export interface Source {
   readonly id: string;
@@ -89,11 +90,6 @@ function useSources(props: ModelProps, cli: CliPicker): Source[] {
   for (const id of cli.providers) sources.push({ id, name: providerName(t, id), kind: "cli" });
   return sources.map((source) => ({ ...source, colour: colourIn(props, source.id) }));
 }
-
-export const favoriteOf = (item: Item): FavoriteModel => ({
-  source: item.source.id,
-  model: item.value,
-});
 
 export const selected = (agent: Agent, item: Item) =>
   item.source.id === sourceOf(agent) &&
@@ -245,23 +241,12 @@ export function keepFavorites(
   });
 }
 
-function starredItems(group: ItemGroup, favorites: ReturnType<typeof useFavorites>) {
-  if (isCodexSource(group.id)) return group.items.filter((item) => favorites.has(favoriteOf(item)));
-  // Keep the keyboard on the same favorite when discovery returns a different order.
-  const items = new Map(group.items.map((item) => [item.value, item]));
-  const order = favorites.entries.flatMap((one) => (one.source === group.id ? one.model : []));
-  return [...new Set(order)].flatMap((model) => items.get(model) ?? []);
-}
-
-const starredGroups = (groups: readonly ItemGroup[], favorites: ReturnType<typeof useFavorites>) =>
-  groups
-    .map((group) => ({ ...group, items: starredItems(group, favorites) }))
-    .filter((group) => group.items.length > 0);
-
 export function useModelBrowser(
   props: ModelProps,
   read: Parameters<typeof useCatalogs>[0],
   open: boolean,
+  /** Reads the models of every Codex account, for a list that shows them all at once. */
+  everyAccount = false,
 ) {
   const cli = useCliPicker(props, open);
   const sources = useSources(props, cli);
@@ -269,9 +254,9 @@ export function useModelBrowser(
   const favorites = useFavorites();
   const [tab, browse] = useState<string>();
   const change = usePending(props.agent);
+  const holdsStar = (id: string) => favorites.entries.some((entry) => entry.source === id);
   const active = preferred(sources, current).filter(
-    ({ id }) =>
-      id === current || id === tab || favorites.entries.some((entry) => entry.source === id),
+    ({ id }) => everyAccount || id === current || id === tab || holdsStar(id),
   );
   const { catalogs, statusOf } = useCatalogs(read, active, open);
   const direct = useDirectCatalogs(props, open, favorites.entries);
@@ -281,7 +266,7 @@ export function useModelBrowser(
       : directChoices(source, props, direct);
   const groups = useInMenu(useGroups(props, sources, catalogs, choices), props, favorites.entries);
   const starred = starredGroups(groups.models, favorites);
-  const saved = sources.filter(({ id }) => favorites.entries.some((entry) => entry.source === id));
+  const saved = sources.filter(({ id }) => holdsStar(id));
   const initial = favorites.entries.length ? "favorites" : "all";
   const view =
     tab && ["all", "favorites", ...sources.map(({ id }) => id)].includes(tab) ? tab : initial;

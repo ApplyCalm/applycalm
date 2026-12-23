@@ -32,7 +32,7 @@ import { accountOf } from "./codex-catalogs.ts";
 import { type ModelProps, useModelBrowser } from "./picker-models.ts";
 
 /** Each mark in its company's own colour. Codex and Grok Build are in the colour of the text. */
-const MARKS: Marks = {
+export const MARKS: Marks = {
   codex: <CodexMark />,
   claude: (
     <span className="contents text-mark-claude">

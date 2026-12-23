@@ -29,15 +29,19 @@ export function cliStatus(view: string, { providers, viewOf, retry }: CliPicker)
   return { provider, state, retry: () => retry(provider) };
 }
 
-/** The providers with no models to pick, whose own tabs say why, and the name of the model in use. */
+/**
+ * The providers with no models to pick, whose own tabs say why, whether a list is on
+ * its way, and the name of the model in use.
+ */
 export function cliNotes({ cli, model }: Agent, { providers, viewOf }: CliPicker) {
   const cliNotReady = providers.filter((id) => {
     const catalog = viewOf(id);
     return catalog !== "loading" && catalog.state !== "models";
   });
+  const cliReading = providers.some((id) => viewOf(id) === "loading");
   const current = cli ? viewOf(cli) : "loading";
   const listed = current === "loading" ? [] : current.models;
-  return { cliNotReady, cliModelName: listed.find(({ id }) => id === model)?.name };
+  return { cliNotReady, cliReading, cliModelName: listed.find(({ id }) => id === model)?.name };
 }
 
 type CliSource = Source & { readonly id: CliProvider };

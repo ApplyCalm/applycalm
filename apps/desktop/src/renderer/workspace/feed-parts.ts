@@ -1,6 +1,7 @@
 // How a part of the feed stands by its neighbours, as T3 Code's timeline derives it
 // (MessagesTimeline.logic.ts): when a run's fold is open and what it hides, and which messages join.
-import type { FeedItem, HelperRow } from "../preview/model.ts";
+import type { HelperRow } from "../preview/helper-row.ts";
+import type { FeedItem } from "../preview/model.ts";
 
 /** What a run's fold goes by. */
 export interface Fold {
@@ -46,8 +47,10 @@ export const foldOpen = (fold: Fold, press: Press | undefined): boolean =>
     ? press.open
     : fold.live || (fold.stopped && fold.latest);
 
-/** The helpers a folded run still shows. */
-const STAYS: ReadonlySet<HelperRow["state"]> = new Set(["working", "failed"] as const);
+const STAYS: ReadonlySet<HelperRow["state"]> = new Set(["asking", "working", "failed"] as const);
+
+/** Whether a folded run still shows the helper. The person asked for the answer of their own. */
+const stays = ({ state, forPerson }: HelperRow): boolean => forPerson === true || STAYS.has(state);
 
 /**
  * The places of the runs that stand open after the person's `presses`, kept by the run's key, and of
@@ -67,7 +70,7 @@ export function foldStates(
     if (fold !== undefined) {
       folded = !foldOpen(fold, presses.get(keys[index] ?? ""));
       if (!folded) open.add(index);
-    } else if (folded && item.kind === "helper" && !STAYS.has(item.state)) hidden.add(index);
+    } else if (folded && item.kind === "helper" && !stays(item)) hidden.add(index);
   }
   return { open, hidden };
 }

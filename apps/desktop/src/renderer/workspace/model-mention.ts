@@ -1,0 +1,80 @@
+// The rules of the message box's "@" menu, which names a provider's model for a helper to work on, as
+// T3 Code's composer names one (composerTrigger.ts and composerModelMentions.ts).
+import type { HelperAsk } from "../../shared/helper-calls.ts";
+import type { ItemGroup, Source } from "./picker-models.ts";
+import type { Slash } from "./slash-commands.ts";
+
+/** A model the person can ask. */
+export interface AskedModel {
+  readonly key: string;
+  readonly source: Source;
+  readonly label: string;
+  /** What the search looks in, besides the label. */
+  readonly alias?: string | undefined;
+  readonly agent: HelperAsk["agent"];
+}
+
+/** The model the person is naming, up to the caret. An `@` inside a word, as an address has, names none. */
+export function mentionAt(text: string, caret: number): Slash | undefined {
+  const query = /(?<!\S)@([^\s@]*)$/u.exec(text.slice(0, caret))?.[1];
+  return query === undefined ? undefined : { query, start: caret - query.length - 1, end: caret };
+}
+
+const TYPED: ReadonlySet<string> = new Set(["insertText", "insertCompositionText"]);
+
+/** Where the person just typed an `@` that names a model. One that was pasted or put back names none. */
+export function typedMention(text: string, caret: number, inputType: string): number | undefined {
+  const at = mentionAt(text, caret);
+  return at?.query === "" && TYPED.has(inputType) ? at.start : undefined;
+}
+
+/** `text` once a model was picked for `at`, and where the caret goes. The words around it stay. */
+export function withoutMention(text: string, { start, end }: Slash) {
+  const [before, after] = [text.slice(0, start), text.slice(end)];
+  // The spaces that stood on both sides of the name would be two together.
+  const joined = /(?:^|\s)$/u.test(before) ? after.replace(/^ /u, "") : after;
+  return { text: `${before}${joined}`, caret: start };
+}
+
+/** The part of an agent that a pick of a model of `source` names. */
+function agentOf({ id, kind }: Source, model: string): HelperAsk["agent"] {
+  if (kind === "pi") return { pi: true, model };
+  if (kind === "openCode") return { openCode: true, model };
+  if (id === "claude" || id === "antigravity" || id === "grok" || id === "kiro")
+    return { cli: id, model };
+  const account = id === "codex" ? null : id;
+  return { account, model: model || null, effort: null, serviceTier: null };
+}
+
+/** The models of the agent menu that can be asked now, in the menu's order. */
+export const askable = (groups: readonly ItemGroup[]): AskedModel[] =>
+  groups.flatMap(({ items }) =>
+    items.flatMap(({ key, source, label, alias, value, kind, unavailable }) =>
+      kind === "account" || unavailable
+        ? []
+        : [{ key, source, label, alias, agent: agentOf(source, value) }],
+    ),
+  );
+
+const plain = (text: string): string => text.normalize("NFKC").toLowerCase();
+const squashed = (text: string): string => plain(text).replaceAll(/[^\p{L}\p{M}\p{N}]/gu, "");
+
+/**
+ * The `models` that `query` finds: those with a word that begins with each of its words, or else,
+ * as "gpt55" for GPT-5.5, those that hold it once both lose their marks and spaces.
+ */
+export function namedBy(models: readonly AskedModel[], query: string): AskedModel[] {
+  const namesOf = ({ label, alias = "", source, agent }: AskedModel) =>
+    plain([label, alias, source.name, agent.model ?? ""].join(" "));
+  const words = plain(query)
+    .split(/[^\p{L}\p{M}\p{N}.]+/u)
+    .filter(Boolean);
+  const begins = models.filter((model) => {
+    const names = namesOf(model).split(/[^\p{L}\p{M}\p{N}.]+/u);
+    return words.every((word) => names.some((name) => name.startsWith(word)));
+  });
+  const whole = squashed(query);
+  return begins.length > 0
+    ? begins
+    : models.filter((model) => squashed(namesOf(model)).includes(whole));
+}

@@ -5,9 +5,10 @@ import { createInstance } from "i18next";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
 import { duration } from "../../../src/renderer/format.ts";
-import type { HelperRow } from "../../../src/renderer/preview/model.ts";
+import type { HelperRow } from "../../../src/renderer/preview/helper-row.ts";
 import {
   answerOf,
+  askerOf,
   helperEnd,
   standingOf,
   taskOf,
@@ -77,6 +78,16 @@ void test("a screen reader hears nothing of a helper at work, then its end with 
   assert.equal(helperEnd(t, row("failed"), brief), "A helper failed: Check");
   for (const state of ["declined", "byPerson", "turnEnded", "appClosed", "unknown"] as const)
     assert.equal(helperEnd(t, row(state), brief), "A helper stopped: Check");
+});
+
+void test("a helper the person asked is told apart from one the agent asked", () => {
+  for (const language of ["en", "ar"] as const) {
+    const t = i18n.getFixedT(language);
+    const { name, yours } = { en, ar }[language].feed.helper;
+    assert.equal(askerOf(t, row("working")), name);
+    assert.equal(askerOf(t, { ...row("working"), forPerson: true }), yours);
+    assert.notEqual(name, yours);
+  }
 });
 
 void test("a helper whose task was not kept says so", () => {

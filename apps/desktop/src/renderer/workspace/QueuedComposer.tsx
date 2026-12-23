@@ -3,11 +3,14 @@
 import { type ComponentProps, useEffect, useRef } from "react";
 import type { JobView } from "../../shared/job.ts";
 import { useFocusOnArrival, useGoOn } from "../frame/next-waiting.ts";
+import type { Settings } from "../../shared/settings.ts";
+import type { Ask } from "./ask-send.ts";
 import { boxes } from "./box-draft.ts";
 import { Composer } from "./Composer.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { type Editing, editBox, editGone, edits, saveEdit } from "./queued-edit.ts";
+import { settingsModels } from "./settings-models.ts";
 
 /** Gives the box the keys as an edit begins, after its last word. */
 function useFocusOnEdit(application: string, edit: Editing | undefined): void {
@@ -24,13 +27,14 @@ function useFocusOnEdit(application: string, edit: Editing | undefined): void {
 
 interface QueuedComposerProps extends ComponentProps<typeof Composer> {
   readonly application: string;
-  readonly messages: JobView["messages"] | undefined;
-  /** Whether /clear has anything to clear, once the application is read. */
-  readonly canClear: boolean | undefined;
+  /** The application, once it is read. */
+  readonly view: JobView | undefined;
+  readonly settings: Settings;
 }
 
 export function QueuedComposer(props: QueuedComposerProps) {
-  const { application, messages, canClear, ...box } = props;
+  const { application, view, settings, ...box } = props;
+  const messages = view?.messages;
   const [edit] = useKept(edits, application);
   const goOn = useGoOn();
   const [{ sending = false }] = useKept(boxes, editBox(application));
@@ -48,16 +52,23 @@ export function QueuedComposer(props: QueuedComposerProps) {
     await saveEdit(application, text, window.applycalm.editJobMessage);
     return undefined;
   };
-  const clearing =
-    canClear === undefined || edit !== undefined || box.off !== undefined
-      ? undefined
-      : { can: canClear, clear: () => window.applycalm.clearJobMessages(application) };
+  const ask: Ask = (asked) => window.applycalm.askHelper({ application, ...asked });
+  // Neither menu opens over a change of words, or before the application is read.
+  const menus = view &&
+    edit === undefined &&
+    box.off === undefined && {
+      clearing: {
+        can: view.canClear === true,
+        clear: () => window.applycalm.clearJobMessages(application),
+      },
+      asking: { models: settingsModels(view.agent, settings), ask },
+    };
   // Files go with a new message alone, so the box takes none for a change of words.
   const words = { onSend: save, attach: undefined, dropsOf: undefined, goOn: undefined };
   const editing = edit && { editing: true, ...words };
   return (
     <DraftOwnerContext value={edit === undefined ? application : editBox(application)}>
-      <Composer {...box} goOn={goOn} {...editing} clearing={clearing} />
+      <Composer {...box} goOn={goOn} {...editing} {...menus} />
     </DraftOwnerContext>
   );
 }

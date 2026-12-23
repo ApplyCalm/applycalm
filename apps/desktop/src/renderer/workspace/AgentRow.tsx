@@ -5,7 +5,8 @@ import { Icon, IconButton } from "@applycalm/ui";
 import { chordLabel, onMac } from "../shortcuts.ts";
 import { Note, Words } from "./AgentTraits.tsx";
 import { AccountMark, type Marks } from "./ProviderRail.tsx";
-import { favoriteOf, type Item, type ModelBrowser } from "./picker-models.ts";
+import type { Item, ModelBrowser } from "./picker-models.ts";
+import { favoriteOf } from "./starred-models.ts";
 
 export interface ListProps {
   readonly marks: Marks;

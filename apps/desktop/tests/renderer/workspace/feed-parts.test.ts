@@ -3,7 +3,8 @@
 // one starts, and a fold the person opened stays open.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FeedItem, HelperRow } from "../../../src/renderer/preview/model.ts";
+import type { HelperRow } from "../../../src/renderer/preview/helper-row.ts";
+import type { FeedItem } from "../../../src/renderer/preview/model.ts";
 import {
   foldOpen,
   foldsOf,
@@ -98,6 +99,12 @@ const stateOf = (items: readonly FeedItem[], presses: ReadonlyMap<string, Press>
 
 void test("a folded run hides its helpers that are over, and keeps those at work or failed", () => {
   assert.deepEqual(stateOf([run, ...HELPERS, said]), { open: [], hidden: [3, 4, 5, 6, 7] });
+});
+
+void test("a folded run keeps a helper that waits for a yes, and each the person asked", () => {
+  const asked = { ...helper("finished"), forPerson: true } as const;
+  const items = [run, helper("asking"), asked, helper("declined"), said];
+  assert.deepEqual(stateOf(items), { open: [], hidden: [3] });
 });
 
 void test("an open run shows every helper, and a fold hides no other run's", () => {

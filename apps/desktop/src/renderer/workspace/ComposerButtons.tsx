@@ -24,13 +24,21 @@ export interface ComposerButtonsProps {
   readonly editing: boolean;
   /** The turn at work takes what is written now, unless a press on the button asks for the queue. */
   readonly steers: boolean;
+  /** The message names a model, so it asks a helper on it. */
+  readonly asks: boolean;
   /** Cmd or Ctrl with Enter sends, so the key that asks for the queue takes Shift too. */
   readonly modSends: boolean;
   /** Hears each press on the button before it submits, with whether it asks for the other way. */
   readonly onOther: (other: boolean) => void;
 }
 
-const ICONS = { steer: CornerUpRight, send: ArrowUp, queue: ListPlus, update: Check } as const;
+const ICONS = {
+  steer: CornerUpRight,
+  send: ArrowUp,
+  ask: ArrowUp,
+  queue: ListPlus,
+  update: Check,
+} as const;
 
 /** The keys keep their order in a line that reads right to left. */
 const inOrder = (keys: string) => `\u2066${keys}\u2069`;
@@ -59,7 +67,7 @@ async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
  * A button keeps its name, and its hover text says what it waits for or why it is off.
  */
 export function ComposerButtons(props: ComposerButtonsProps) {
-  const { working, run, written, sendOff, busy, onStop, editing, steers } = props;
+  const { working, run, written, sendOff, busy, onStop, editing, steers, asks } = props;
   const { t } = useTranslation();
   const { phase, press, fail } = useStopPhase(run, working);
   const reason = useOffReason(props.why, props.max);
@@ -71,10 +79,11 @@ export function ComposerButtons(props: ComposerButtonsProps) {
     press();
     void asked(onStop(), fail);
   };
-  const { submit, stop } = buttonsOf({ working, written, phase, editing, steers });
+  const { submit, stop } = buttonsOf({ working, written, phase, editing, steers, asks });
   const bothWays = useBothWays(props.modSends);
   const names = {
     send: t("composer.send"),
+    ask: t("composer.ask"),
     steer: t("composer.steer"),
     queue: t("composer.queue"),
     update: t("composer.update"),
