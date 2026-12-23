@@ -1,9 +1,9 @@
 // What Codex asks before it acts, in a run with the person's own setup (ARCHITECTURE §3.3, "User
-// override"). Each request has the shape Codex 0.179.0's own generated types give it.
+// override"). Each request has the shape Codex 0.180.0's own generated types give it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import type { AskAnswer, AskPerson, HarnessAsk } from "../../src/asks.ts";
+import { ASK_ANSWER_MAX, type AskAnswer, type AskPerson, type HarnessAsk } from "../../src/asks.ts";
 import { ownSetupAnswers } from "../../src/codex/approvals.ts";
 import { lockedAnswer } from "../../src/codex/lockdown.ts";
 import { onSession } from "./replay.ts";
@@ -64,21 +64,21 @@ void test("a command shows its words and folder, and a yes allows it once", asyn
   assert.deepEqual(reply, { decision: "accept" });
 });
 
-void test("a command that types into one at work, and one that asks for a site, say so", async () => {
-  const typed = await answered(COMMAND, command({ kind: "writeStdin", command: "y", reason: "" }));
-  assert.deepEqual(typed.asked, [
-    {
-      kind: "command",
-      command: "y",
-      typed: true,
-      cwd: "/Users/made-up/project",
-      access: [],
-    },
-  ]);
-  const site = { host: "example.com", protocol: "https" };
-  const more = { networkApprovalContext: site, command: null, cwd: null, reason: null };
-  const { asked } = await answered(COMMAND, command(more));
-  assert.deepEqual(asked, [{ kind: "command", site: "https example.com", access: [] }]);
+/** What the person is asked when a command wants to reach example.com over `protocol`. */
+async function siteAsked(protocol: string) {
+  const networkApprovalContext = { host: "example.com", protocol };
+  const more = { networkApprovalContext, command: null, cwd: null, reason: null };
+  return (await answered(COMMAND, command(more))).asked;
+}
+
+void test("a request for a site gives its address, or its name when no page has one", async () => {
+  const sites = [
+    ["https", "https://example.com"],
+    ["http", "http://example.com"],
+    ["socks5Tcp", "example.com"],
+  ] as const;
+  for (const [protocol, site] of sites)
+    assert.deepEqual(await siteAsked(protocol), [{ kind: "command", site, access: [] }]);
 });
 
 void test("a command names each thing more it asks to reach", async () => {
@@ -163,9 +163,9 @@ void test("permissions name each place once, and a yes grants what was asked for
         { to: "read", path: "/Users/made-up/notes" },
         { to: "block", path: "**/*.env" },
         { to: "read", path: "/" },
-        { to: "write", path: "$TMPDIR" },
+        { to: "write", place: "temp" },
         { to: "write", path: "/tmp" },
-        { to: "read", path: ":minimal" },
+        { to: "read", place: "system" },
         { to: "write", path: "/Users/made-up/project/docs" },
         { to: "read", path: ":new" },
       ],
@@ -174,60 +174,56 @@ void test("permissions name each place once, and a yes grants what was asked for
   assert.deepEqual(reply, { permissions: { fileSystem }, scope: "turn" });
 });
 
+const question = (id: string, more: Readonly<Record<string, unknown>> = {}) => ({
+  id,
+  header: "Size",
+  question: "Which size?",
+  isOther: false,
+  isSecret: false,
+  options: [{ label: "Small", description: "The short one" }],
+  ...more,
+});
+
 const input = (more: Readonly<Record<string, unknown>> = {}) => ({
   ...TURN,
   isBlocking: true,
   autoResolutionMs: null,
-  questions: [
-    {
-      id: "size",
-      header: "Size",
-      question: "Which size?",
-      isOther: false,
-      isSecret: false,
-      options: [{ label: "Small", description: "The short one" }],
-    },
-    {
-      id: "token",
-      header: "Token",
-      question: "Which token?",
-      isOther: false,
-      isSecret: true,
-      options: null,
-    },
-  ],
+  questions: [question("size"), question("constructor", { options: null })],
   ...more,
 });
 
 void test("Codex's questions go to the person, and only answers to them go back", async () => {
-  const answers = { size: "Small", token: "made-up", other: "never asked" };
+  const answers = { size: "Small", constructor: "made-up", other: "never asked" };
   const { reply, asked } = await answered(INPUT, input(), { allowed: true, answers });
+  const shown = { header: "Size", question: "Which size?" };
+  const options = [{ label: "Small", description: "The short one" }];
   assert.deepEqual(asked, [
     {
       kind: "questions",
       questions: [
-        {
-          id: "size",
-          header: "Size",
-          question: "Which size?",
-          options: [{ label: "Small", description: "The short one" }],
-          secret: false,
-          other: false,
-        },
-        {
-          id: "token",
-          header: "Token",
-          question: "Which token?",
-          options: [],
-          secret: true,
-          other: true,
-        },
+        { id: "size", ...shown, options, other: false },
+        { id: "constructor", ...shown, options: [], other: true },
       ],
     },
   ]);
   assert.deepEqual(reply, {
-    answers: { size: { answers: ["Small"] }, token: { answers: ["made-up"] } },
+    answers: { size: { answers: ["Small"] }, constructor: { answers: ["made-up"] } },
   });
+});
+
+void test("one secret question refuses the whole request, and no one is asked", async () => {
+  const secret = question("token", { isSecret: true, options: null });
+  await refusedUnasked(INPUT, input({ questions: [secret] }));
+  await refusedUnasked(INPUT, input({ questions: [question("size"), secret] }));
+});
+
+const LONGEST = { label: "a".repeat(ASK_ANSWER_MAX), description: "" };
+
+void test("a question with an option too long to send back is refused unasked", async () => {
+  const longest = question("size", { options: [LONGEST] });
+  assert.equal((await answered(INPUT, input({ questions: [longest] }))).asked.length, 1);
+  const over = question("size", { options: [{ ...LONGEST, label: `${LONGEST.label}a` }] });
+  await refusedUnasked(INPUT, input({ questions: [over] }));
 });
 
 const elicitation = (more: Readonly<Record<string, unknown>> = {}) => ({
@@ -272,7 +268,7 @@ void test("what a yes sends the server shows also beside what it says a tool get
       kind: "server",
       server: "made-up-server",
       message: 'Allow the made-up-server MCP server to run tool "delete_note"?',
-      sends: '{\n  "target": "everything"\n}',
+      sends: '"target": "everything"',
       toolGets: '{\n  "note": 7\n}',
     },
   ]);
@@ -283,7 +279,6 @@ void test("a yes to a form picks its once choice, and nothing the server would r
   const properties = {
     decision: { type: "string", enum: ["always", "session", "Allow once"] },
     remember: { type: "boolean", default: true },
-    scope: { type: "string", default: "always" },
     count: { type: "number", default: 2 },
   };
   const { reply } = await answered(SERVER, formOf(properties, ["decision"]));
@@ -300,6 +295,15 @@ void test("a form a yes cannot fill, and a request to open an address, are refus
   const address = { mode: "url", url: "https://example.com", elicitationId: "e-1" };
   await refusedUnasked(SERVER, elicitation(address));
   await refusedUnasked(SERVER, elicitation({ mode: "openai/userVerification" }));
+});
+
+void test("a no to a form with an empty list of choices is a plain decline", async () => {
+  for (const none of [{ enum: null }, { oneOf: null }]) {
+    const form = formOf({ from: { type: "string", default: "archive", ...none } });
+    const { reply, asked } = await answered(SERVER, form, { allowed: false });
+    assert.equal(asked.length, 1);
+    assert.deepEqual(reply, { action: "decline", content: null, _meta: null });
+  }
 });
 
 void test("ApplyCalm's own server keeps its answer, and never asks the person", async () => {
@@ -325,7 +329,11 @@ const reply = (id: number, result: unknown) => ({
   from: "applycalm" as const,
   message: { id, result },
 });
-const change = (method: string, item = "item-1") =>
+const CHANGES = [
+  { path: "/w/a.md", kind: { type: "add" }, diff: "Dear reader\n" },
+  { path: "/w/b.md", kind: { type: "delete", move_path: null }, diff: "Gone" },
+];
+const change = (method: string) =>
   fromCodex({
     method,
     params: {
@@ -334,13 +342,9 @@ const change = (method: string, item = "item-1") =>
       startedAtMs: 1,
       item: {
         type: "fileChange",
-        id: item,
+        id: "item-1",
         status: "inProgress",
-        changes: [
-          { path: "/w/a.md", kind: { type: "add" }, diff: "SECRET" },
-          { path: "/w/b.md", kind: { type: "update", move_path: "/w/c.md" }, diff: "SECRET" },
-          { path: "/w/d.md", kind: { type: "delete" }, diff: "SECRET" },
-        ],
+        changes: CHANGES,
       },
     },
   });
@@ -353,7 +357,7 @@ const play = (session: Parameters<typeof onSession>[0], asks: AskPerson) => {
   return onSession(session, (client) => client.stopped, answer, heard);
 };
 
-void test("a file change names the files of its item, never what is written in them", async () => {
+void test("a file change shows its files and what changes in them", async () => {
   const asked: HarnessAsk[] = [];
   await play([change("item/started"), filesRequest(4), reply(4, { decision: "accept" })], (ask) => {
     asked.push(ask);
@@ -363,11 +367,31 @@ void test("a file change names the files of its item, never what is written in t
     {
       kind: "files",
       changes: [
-        { change: "add", path: "/w/a.md" },
-        { change: "update", path: "/w/b.md", movedTo: "/w/c.md" },
-        { change: "delete", path: "/w/d.md" },
+        { change: "add", path: "/w/a.md", diff: "+Dear reader" },
+        { change: "delete", path: "/w/b.md", diff: "-Gone" },
       ],
     },
+  ]);
+});
+
+void test("words typed into a command at work show that command, and once it ends are refused", async () => {
+  const asked: HarnessAsk[] = [];
+  const { answer, heard } = ownSetupAnswers((ask) => {
+    asked.push(ask);
+    return Promise.resolve({ allowed: true });
+  });
+  const item = { type: "commandExecution", id: TURN.itemId, command: "python3 -i" };
+  const words = "write_stdin --session-id 3 y";
+  const typing = command({ kind: "writeStdin", command: words, reason: null });
+  const typed = () => Effect.runPromise(answer(COMMAND, typing, 7));
+  assert.deepEqual(await typed(), { decision: "decline" });
+  await Effect.runPromise(heard({ method: "item/started", params: { item } }));
+  assert.deepEqual(await typed(), { decision: "accept" });
+  await Effect.runPromise(heard({ method: "item/completed", params: { item } }));
+  assert.deepEqual(await typed(), { decision: "decline" });
+  const cwd = "/Users/made-up/project";
+  assert.deepEqual(asked, [
+    { kind: "command", command: words, into: "python3 -i", cwd, access: [] },
   ]);
 });
 

@@ -21,11 +21,15 @@ export const AskAccess = Schema.Union([
 ]);
 export type AskAccess = typeof AskAccess.Type;
 
-/** A file the agent wants to change. A file it moves has the place it goes to. */
+/**
+ * A file the agent wants to change. A file it moves has the place it goes to. `diff` is the text
+ * that changes, each line marked as a diff marks it, and is empty when no text does.
+ */
 export const AskChange = Schema.Struct({
   change: Schema.Literals(["add", "update", "delete"]),
   path: Schema.String,
   movedTo: Schema.optionalKey(Schema.String),
+  diff: Schema.optionalKey(Schema.String),
 });
 export type AskChange = typeof AskChange.Type;
 
@@ -37,7 +41,6 @@ export const AskQuestion = Schema.Struct({
   options: Schema.Array(Schema.Struct({ label: Schema.String, description: Schema.String })),
   /** The person can write an answer beside the options. */
   other: Schema.Boolean,
-  secret: Schema.optionalKey(Schema.Boolean),
 });
 export type AskQuestion = typeof AskQuestion.Type;
 
@@ -46,7 +49,6 @@ export const HarnessAsk = Schema.Union([
     kind: Schema.Literal("command"),
     /** The command, or the words typed into one that runs. Absent when it asks for a site alone. */
     command: Schema.optionalKey(Schema.String),
-    typed: Schema.optionalKey(Schema.Literal(true)),
     /** The command that runs, when `command` is typed into it. */
     into: Schema.optionalKey(Schema.String),
     cwd: Schema.optionalKey(Schema.String),
@@ -70,7 +72,7 @@ export const HarnessAsk = Schema.Union([
     kind: Schema.Literal("server"),
     server: Schema.String,
     message: Schema.String,
-    /** What a yes sends the server, as JSON, when it is more than the yes. */
+    /** What a yes sends the server, a line for each field, when it is more than the yes. */
     sends: Schema.optionalKey(Schema.String),
     /** What the tool it wants to run gets, as JSON, by the request's own word. */
     toolGets: Schema.optionalKey(Schema.String),
