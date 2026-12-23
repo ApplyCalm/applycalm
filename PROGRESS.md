@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 A press on what a phone asked for waits when a Hand back takes the line at that moment. One of the two turns stopped the other.
 - 2026-12-24 A phone sees that an application waits in the line and can take it out.
 - 2026-12-24 What a person says on a phone is kept at once and its turn waits in the line. As it comes, the app asks whether that phone is still allowed, also after a restart, and what they pressed at the computer since stays theirs. A page whose form was held keeps its tab until they are done with it.
 - 2026-12-24 The waiting line keeps which phone asked for an application's turn, and an application joins it whole or not at all.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Show a computer the phone could not forget after Cancel, so the person can forget it there.
 - 2026-12-24 Add pictures of the phone app, and what its reviewers and designers left for later.
 - 2026-12-24 The phone app opens on iOS and Android: scan or paste the computer's code, compare the six digits, see each application that waits, and change the language, the look or forget the computer. Rows open nothing yet.
-- 2026-12-24 The computer repeats to each phone what waits every ten seconds, so a phone can tell a computer that went to sleep from one with nothing new to say.
