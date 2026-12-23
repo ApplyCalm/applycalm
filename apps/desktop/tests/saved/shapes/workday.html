@@ -248,7 +248,7 @@
           if (label !== null)
             button.setAttribute(
               "aria-label",
-              `${label.textContent.replace("*", "")} ${button.textContent} Required`,
+              `${label.textContent.replaceAll("*", "")} ${button.textContent} Required`,
             );
         };
         button.setAttribute("aria-haspopup", "listbox");

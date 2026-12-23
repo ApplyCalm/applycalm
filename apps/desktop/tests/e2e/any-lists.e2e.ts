@@ -64,6 +64,7 @@ void test(
         select("What next?", "Submit application"),
         select("What next?", "Call me"),
         select("What next?", "Wait"),
+        select("How did you hear about us?", "Our own site"),
         select("Branch", "Hill branch"),
         select("Season", "Summer"),
         select("Bed", "Herb bed"),
@@ -85,7 +86,7 @@ void test(
       { refused: "no_such_option", options: ["Ground floor", "First floor"], more: false },
       ACTED,
       // The press opened a second list in place of the first, so the pick is one of its options.
-      { refused: "no_such_option", options: ["Harbour Jobs", "Orchard Jobs"], more: false },
+      { refused: "answer_not_kept", options: ["Harbour Jobs", "Orchard Jobs"], more: false },
       ACTED,
       // A press would take a picked option out of a list with several picks.
       ACTED,
@@ -94,6 +95,8 @@ void test(
       { refused: "drawn_list" },
       { refused: "drawn_list" },
       POSTED,
+      // The press opened a second list, and its page sent the form with it.
+      { ...POSTED, kept: false },
       // The list its field names stood on the page before the field opened.
       { refused: "drawn_list" },
       // The arrow key alone would pick the first option.
