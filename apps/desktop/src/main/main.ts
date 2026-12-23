@@ -53,6 +53,7 @@ import {
   importHarness,
 } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
+import { hearJobLinks } from "./job-links.ts";
 import { followLanguage, startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
@@ -124,6 +125,7 @@ if (devPage !== undefined) {
 // An error nothing catches goes to a log file in the app's data folder (ARCHITECTURE §9).
 const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
 const caught = catchUncaught(errors);
+const jobLinks = hearJobLinks(process.argv);
 // The one Codex sign-in at a time, and what a quit waits for: it, the CV import and the runs.
 const signIns = codexSignIns();
 // A quit also ends a stop the fake harness holds in a test, which the runs' quit waits for.
@@ -193,7 +195,7 @@ async function openWindow(): Promise<BrowserWindow> {
   lockDown(window);
   place.keep(window);
   window.once("ready-to-show", () => reveal(window, place.maximized));
-  app.on("second-instance", () => toFront(window));
+  jobLinks.serve(window, { toFront: () => toFront(window), failed: caught.actionFailed });
   return window;
 }
 

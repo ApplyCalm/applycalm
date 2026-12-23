@@ -2,6 +2,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AfterPackContext, Configuration } from "electron-builder";
+import { LINK_SCHEME } from "../src/shared/job-link.ts";
 import type { BuildTarget } from "./build-target.ts";
 import { tightenTransport } from "./mac-app.ts";
 import type { Signing } from "./signing.ts";
@@ -95,6 +96,15 @@ const linux = {
   desktop: { entry: { Comment: ABOUT.description, "Comment[ar]": ABOUT.arabic } },
 };
 
+/**
+ * The links the system hands to an installed app ("Open in ApplyCalm"). A build that is not an
+ * installer names none, so no development or test copy takes the links of the app a person has.
+ */
+const protocolsOf = ({ installer }: BuildTarget) =>
+  installer === undefined
+    ? []
+    : [{ name: "Open in ApplyCalm", schemes: [LINK_SCHEME], role: "Viewer" as const }];
+
 export function packConfig(target: BuildTarget, parts: PackParts) {
   const { forTests } = target;
   const { signed, azure } = parts.signing;
@@ -102,6 +112,7 @@ export function packConfig(target: BuildTarget, parts: PackParts) {
     // The tests watch which app is in front by bundle ID, so a person's own copy must not share it.
     appId: forTests ? "com.applycalm.desktop.test" : "com.applycalm.desktop",
     productName: "ApplyCalm",
+    protocols: protocolsOf(target),
     // Test builds unpack resources/app so unchanged Electron binaries can be updated in place.
     asar: !forTests,
     directories: { output: parts.output },

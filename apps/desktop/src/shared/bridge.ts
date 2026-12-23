@@ -9,6 +9,7 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { SheetInput } from "./cv-sheet.ts";
 import type { CvEditInput, CvRow, CvTemplateInput, CvToEdit } from "./cvs.ts";
 import type { ErrorsSeen } from "./errors.ts";
+import type { JobLinkBridge } from "./job-link.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
 import type {
@@ -95,7 +96,7 @@ import type {
   SearchAgentPick,
 } from "./searches.ts";
 import { THREAD_CHANNELS, type ThreadsBridge } from "./threads.ts";
-import type { BackupChoice } from "./backup.ts";
+import type { BackupBridge } from "./backup.ts";
 
 export const CHANNELS = {
   getSettings: "settings:get",
@@ -242,7 +243,8 @@ export const CHANNELS = {
   errorsChanged: "errors:changed",
 } satisfies Record<string, string>;
 
-export interface ApplyCalmBridge extends JobStops, MessageCalls, ThreadsBridge {
+export interface ApplyCalmBridge
+  extends BackupBridge, JobLinkBridge, JobStops, MessageCalls, ThreadsBridge {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;
   /** Saves one change and answers with the settings as saved. */
@@ -518,10 +520,6 @@ export interface ApplyCalmBridge extends JobStops, MessageCalls, ThreadsBridge {
   readonly copyDiagnostics: () => Promise<string>;
   /** Prompts for a folder and exports a backup copy of the workspace into it. */
   readonly exportWorkspace: () => Promise<ExportResult>;
-  /** Prompts for a folder an export made, and tells what it holds. Nothing changes yet. */
-  readonly chooseBackup: () => Promise<BackupChoice>;
-  /** Uses the copy chosen last: the app closes and starts again on it. */
-  readonly restoreBackup: () => Promise<void>;
   /** Every answer the person saved on a question card, the one changed last first. */
   readonly listSavedAnswers: () => Promise<readonly SavedAnswer[]>;
   /** Keeps the person's new words for a saved answer. */

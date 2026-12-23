@@ -442,12 +442,12 @@ export async function startApp(
   options: Cues & StartOptions = {},
   shaderCache: "default" | "off" = "off",
 ): Promise<RunningApp> {
-  const { preserveTabScheme = false, siteHere, withoutGpu, main, ...cues } = options;
+  const { preserveTabScheme = false, siteHere, withoutGpu, main, words = [], ...cues } = options;
   if (settings !== undefined) {
     writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
   }
   const args = shaderCache === "default" ? [DEBUG_PORT] : FRESH_PROFILE_ARGS;
-  const switches = switchesOf(siteHere, withoutGpu);
+  const switches = [...switchesOf(siteHere, withoutGpu), ...words];
   const from = main === undefined ? [] : [main];
   const child = spawn(main ? process.execPath : appExecutable(), [...from, ...args, ...switches], {
     stdio: ["ignore", "ignore", "pipe"],

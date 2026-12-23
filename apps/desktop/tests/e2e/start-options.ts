@@ -5,6 +5,8 @@ export interface SystemsCue {
 }
 
 export interface StartOptions {
+  /** What else the app is started with, such as a link the system hands it. */
+  readonly words?: readonly string[];
   readonly preserveTabScheme?: boolean;
   /** A site that is this computer, and no other site is found then. */
   readonly siteHere?: string;

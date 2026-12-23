@@ -1,0 +1,126 @@
+// The "Open in ApplyCalm" link (ARCHITECTURE §9): any web page can send one, so it carries one job
+// address or nothing. Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  type JobLink,
+  jobLinkIn,
+  LINK_SCHEME,
+  parseJobLink,
+  readJobLink,
+} from "../../src/shared/job-link.ts";
+import { SENT_MAX } from "../../src/shared/sent-job.ts";
+
+const JOB = "https://orchard-lane.example/careers/support?ref=a&lang=ar#apply";
+const linkTo = (address: string) => `${LINK_SCHEME}://new?address=${encodeURIComponent(address)}`;
+const REFUSED: JobLink = { kind: "refused" };
+
+void test("a link gives the one address it carries, whole", () => {
+  assert.deepEqual(readJobLink(linkTo(JOB)), { kind: "address", address: JOB });
+  assert.deepEqual(readJobLink(linkTo("http://orchard-lane.example/jobs/7")), {
+    kind: "address",
+    address: "http://orchard-lane.example/jobs/7",
+  });
+});
+
+void test("a link reads the same when the system wrote its scheme in capitals or added a slash", () => {
+  const rest = `address=${encodeURIComponent(JOB)}`;
+  for (const link of [
+    `${LINK_SCHEME.toUpperCase()}://new?${rest}`,
+    `${LINK_SCHEME}://new/?${rest}`,
+  ])
+    assert.deepEqual(readJobLink(link), { kind: "address", address: JOB }, link);
+});
+
+void test("an address in another alphabet comes out in the letters the network uses", () => {
+  const read = readJobLink(linkTo("https://وظائف.example/دعم\u202e"));
+  assert.equal(read.kind, "address");
+  // A letter that turns the text around, or looks like another, cannot hide in the box.
+  assert.match(read.kind === "address" ? read.address : "", /^https:\/\/xn--[\x21-\x7e]+$/);
+});
+
+void test("a link that carries anything but one web address is refused", () => {
+  for (const address of [
+    "",
+    "Orchard Lane, support engineer",
+    "orchard-lane.example/careers",
+    "javascript:alert(1)",
+    "JaVaScRiPt:alert(1)",
+    "data:text/html,<p>job</p>",
+    "file:///Users/rana/cv.pdf",
+    "/Users/rana/cv.pdf",
+    "C:\\Users\\rana\\cv.pdf",
+    "applycalm://app/index.html#settings/advanced",
+    linkTo(JOB),
+    "ftp://orchard-lane.example/job",
+    "view-source:https://orchard-lane.example/careers",
+    "https://rana@orchard-lane.example/careers",
+    "https://rana:secret@orchard-lane.example/careers",
+    "https://orchard-lane.example/one https://orchard-lane.example/two",
+    "https://orchard-lane.example/one\nhttps://orchard-lane.example/two",
+    "https://",
+  ])
+    assert.deepEqual(readJobLink(linkTo(address)), REFUSED, address);
+});
+
+void test("a link that asks for anything but a new application is refused", () => {
+  const address = encodeURIComponent(JOB);
+  for (const link of [
+    "",
+    LINK_SCHEME,
+    `${LINK_SCHEME}:`,
+    `${LINK_SCHEME}://new`,
+    `${LINK_SCHEME}://new?`,
+    `${LINK_SCHEME}://new?url=${address}`,
+    `${LINK_SCHEME}://new?address=${address}&address=${address}`,
+    `${LINK_SCHEME}://new?address=${address}&send=1`,
+    `${LINK_SCHEME}://new/settings?address=${address}`,
+    `${LINK_SCHEME}://settings?address=${address}`,
+    `${LINK_SCHEME}://app/index.html?address=${address}`,
+    `${LINK_SCHEME}://rana:secret@new?address=${address}`,
+    `${LINK_SCHEME}://new:80?address=${address}`,
+    `${LINK_SCHEME}://new?address=${address}#send`,
+    `${LINK_SCHEME}:new?address=${address}`,
+    `applycalm://new?address=${address}`,
+    `https://new?address=${address}`,
+    JOB,
+  ])
+    assert.deepEqual(readJobLink(link), REFUSED, link);
+});
+
+void test("a link takes an address as long as the box does, and no longer", () => {
+  const start = "https://orchard-lane.example/";
+  const longest = start.padEnd(SENT_MAX, "a");
+  assert.deepEqual(readJobLink(linkTo(longest)), { kind: "address", address: longest });
+  assert.deepEqual(readJobLink(linkTo(`${longest}a`)), REFUSED);
+  // Two letters that grow past the box's limit once they are written as the network does.
+  assert.deepEqual(readJobLink(linkTo(`${start.padEnd(SENT_MAX - 2, "a")}وو`)), REFUSED);
+  assert.deepEqual(readJobLink(`${linkTo(JOB)}${"%20".repeat(1_000_000)}`), REFUSED);
+});
+
+void test("the words a program started with hold one link, more than one, or none", () => {
+  const one = linkTo(JOB);
+  const program = "/Applications/ApplyCalm.app/Contents/MacOS/ApplyCalm";
+  assert.equal(jobLinkIn([program, "--allow-file-access-from-files", "/Users/rana"]), undefined);
+  // Chromium adds switches of its own, and may put them after the link.
+  assert.deepEqual(jobLinkIn([program, "--original-process-start-time=1", one, "--flag"]), {
+    kind: "address",
+    address: JOB,
+  });
+  assert.deepEqual(jobLinkIn([program, one, one]), REFUSED);
+  assert.deepEqual(jobLinkIn([program, linkTo("javascript:alert(1)")]), REFUSED);
+  assert.deepEqual(jobLinkIn([program, `${LINK_SCHEME.toUpperCase()}:x`]), REFUSED);
+  // The app's own pages and a bare address are no link of this kind.
+  assert.equal(jobLinkIn([program, "applycalm://app/index.html#settings", JOB]), undefined);
+});
+
+void test("the page takes a link only as the main process reads one", () => {
+  assert.deepEqual(parseJobLink({ kind: "address", address: JOB }), {
+    kind: "address",
+    address: JOB,
+  });
+  assert.deepEqual(parseJobLink({ kind: "refused" }), REFUSED);
+  assert.equal(parseJobLink(null), null);
+  for (const raw of [undefined, JOB, { kind: "address" }, { kind: "send", address: JOB }])
+    assert.throws(() => parseJobLink(raw));
+});

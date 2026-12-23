@@ -5,6 +5,7 @@ import type { ThreadState } from "../../shared/threads.ts";
 import { NOW } from "../preview/data/index.ts";
 import type { Listed } from "../preview/model.ts";
 import { named } from "./names.ts";
+import type { WaitingLink } from "./use-job-link.ts";
 import type { FrameSearch } from "./use-sidebar-search.ts";
 
 /** What the frame shows of the person's own data: their applications in progress and name. */
@@ -41,6 +42,8 @@ export interface FrameData {
         readonly dismiss: (() => void) | undefined;
       }
     | undefined;
+  /** A job's link from outside the app that waits for the person. A preview page has none. */
+  readonly jobLink?: WaitingLink | undefined;
 }
 
 /** The frame of a first run: nothing in progress and no profile yet. */

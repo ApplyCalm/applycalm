@@ -1743,6 +1743,16 @@
     "removeHint": "The agent will no longer type it into a form.",
     "readFailed": "Your saved answers could not be read. Restart ApplyCalm to try again."
   },
+  "jobLink": {
+    "title": "A job’s page came from your browser",
+    "form": "You have a form open. Save it first, because opening the job leaves the form.",
+    "words": "The message box of your new application has words in it. They stay there unless you replace them.",
+    "setup": "It goes in the message box when you leave the set-up.",
+    "open": "Open in a new application",
+    "replace": "Replace my words",
+    "refused": "ApplyCalm did not use a link from your browser",
+    "refusedHelp": "A link can hold the address of one web page. It has to start with https or http, have no user name or password in it, and be no longer than {{max}} characters."
+  },
   "errors": {
     "openCodeCleanup": "OpenCode couldn’t confirm deletion. Your CV or application details may still be in its local database.",
     "openCodeModelCleanup": "OpenCode couldn’t confirm that it deleted the empty session used to check available models.",
